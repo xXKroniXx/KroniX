@@ -1,0 +1,16 @@
+{
+  "name": "undrzone-brand-build",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "build": "node build.mjs .. && node render.cjs .."
+  },
+  "dependencies": {
+    "opentype.js": "^2.0.1",
+    "@fontsource/unbounded": "^5.3.1",
+    "png-to-ico": "^3.0.2"
+  },
+  "devDependencies": {
+    "playwright": "*"
+  }
+}

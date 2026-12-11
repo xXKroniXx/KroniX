@@ -1,0 +1,26 @@
+/* UNDRZONE: kolory, fonty i logo. Paleta jest ta sama co w TrapBrain, więc reszta strony nie musi się zmieniać. */
+:root {
+  --uz-bg: #07070b;          /* tło */
+  --uz-surface: #0d0d14;     /* sekcje */
+  --uz-card: #15151f;        /* karty, kafelki */
+  --uz-ink: #f0f0f5;         /* tekst */
+  --uz-muted: #8e8e9a;       /* tekst pomocniczy */
+  --uz-line: rgba(255, 255, 255, .08);
+  --uz-purple: #8b5cf6;      /* główny fiolet: dolna część logo na ciemnym tle */
+  --uz-purple-deep: #6c3bff; /* przyciski; dolna część logo na jasnym tle */
+  --uz-purple-soft: #a78bfa; /* linki, wyróżnienia */
+  --uz-font-display: 'Unbounded', system-ui, sans-serif;
+  --uz-font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+/* Logo w nawigacji: <a class="uz-brand" href="/"><img class="uz-logo" src="/brand/logo/undrzone-logo.svg" alt="UNDRZONE"></a> */
+.uz-brand { display: inline-flex; align-items: center; text-decoration: none; }
+.uz-logo { display: block; height: 22px; width: auto; }
+.uz-logo--lg { height: 48px; }
+@media (max-width: 600px) { .uz-logo { height: 18px; } }
+
+/* Nagłówki w stylu logo */
+.uz-display { font-family: var(--uz-font-display); font-weight: 800; line-height: 1.05; letter-spacing: -.01em; }
+
+/* "Linia gruntu" z logo: separator sekcji */
+.uz-ground { height: 0; margin: 0; border: 0; border-top: 2px solid var(--uz-purple); }

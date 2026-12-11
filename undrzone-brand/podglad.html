@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UNDRZONE brand kit</title>
+<meta name="claude:search" content="Zestaw marki UNDRZONE: logo z napisem przeciętym linią gruntu, ikona U na horyzoncie, favicony, obrazek do udostępniania linku, paleta kolorów i fonty. Ciemna strona z fioletem, z gotowym kodem do wklejenia w head strony. Brand kit, księga znaku, identyfikacja wizualna.">
+<link rel="icon" href="favicon/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#07070b;--sf:#0d0d14;--card:#15151f;--ink:#f0f0f5;--mut:#8e8e9a;--line:rgba(255,255,255,.08);--p:#8b5cf6;--pd:#6c3bff;--ps:#a78bfa}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Unbounded,system-ui,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(28px,5vw,44px);font-weight:800}
+h2{font-size:clamp(22px,3vw,30px);font-weight:800;margin-bottom:8px}
+h3{font-size:15px;font-weight:600}
+p{margin:0}
+a{color:var(--ps)}
+img{max-width:100%;display:block}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.lead{color:var(--mut);max-width:62ch;margin-top:10px}
+.hero{padding-top:0;padding-left:0;padding-right:0;background:var(--p)}
+.hero img{width:100%;height:auto}
+.intro{background:var(--p);color:var(--bg);padding-top:0}
+.intro .lead{color:#1a1030}
+.intro a{color:var(--bg);font-weight:700}
+.alt{background:var(--sf)}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-top:24px}
+.tile{border-radius:16px;padding:32px 24px;display:grid;place-items:center;min-height:180px;background:var(--card)}
+.tile.light{background:#f4f4f7}
+.tile.purple{background:var(--pd)}
+.cap{color:var(--mut);font-size:14px;margin-top:8px}
+.tile img.wm{width:min(100%,380px)}
+.tile img.st{width:min(70%,220px)}
+.tile img.mk{width:120px}
+figure{margin:0}
+.uses{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin-top:24px}
+.tab{background:#202029;border-radius:12px 12px 0 0;padding:10px 14px;display:flex;gap:10px;align-items:center;font-size:14px;width:min(100%,260px)}
+.tab img{width:16px;height:16px}
+.bar{background:#2b2b36;height:34px;border-radius:0 12px 12px 12px;width:min(100%,260px)}
+.phone{display:flex;gap:18px;align-items:flex-end}
+.phone figure{text-align:center;font-size:13px;color:var(--mut)}
+.phone img{width:72px;border-radius:17px;margin:0 auto 6px}
+.ava img{width:96px;border-radius:50%;margin:0 auto 6px}
+.sw{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));margin-top:24px}
+.sw button{all:unset;cursor:pointer;border-radius:14px;overflow:hidden;background:var(--card);display:block}
+.sw button:focus-visible{outline:2px solid var(--ps);outline-offset:3px}
+.sw i{display:block;height:84px;border-bottom:1px solid var(--line)}
+.sw span{display:block;padding:10px 12px 12px;font-size:14px}
+.sw b{display:block;font-family:ui-monospace,Menlo,monospace;font-weight:500;color:var(--mut)}
+.type{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));margin-top:24px}
+.type div{background:var(--card);border-radius:16px;padding:24px}
+.big{font-family:Unbounded,sans-serif;font-weight:800;font-size:clamp(28px,4vw,40px);line-height:1.05;margin:12px 0}
+.body{font-size:17px;margin:12px 0}
+ol{margin:20px 0 0;padding-left:1.3em;display:grid;gap:10px;max-width:70ch}
+.code{margin-top:20px;background:var(--card);border-radius:16px;overflow:hidden}
+.code header{display:flex;justify-content:space-between;align-items:center;padding:8px 8px 8px 16px;border-bottom:1px solid var(--line);font-size:14px;color:var(--mut)}
+.code button{font:600 14px Inter,sans-serif;color:var(--bg);background:var(--ps);border:0;border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer}
+.code button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px;font:13px/1.6 ui-monospace,Menlo,monospace;color:#d6d6e0}
+.files{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px;align-items:center}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:12px;background:var(--pd);color:#fff;text-decoration:none;font-weight:600}
+footer{border-top:2px solid var(--p);color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+
+<header class="band hero" aria-label="Logo UNDRZONE">
+  <img src="social/og-image.png" width="1200" height="630" alt="Napis UNDRZONE przecina linię horyzontu: górna część jasna na nocnym tle, dolna schodzi w fiolet">
+</header>
+
+<section class="band intro">
+  <div class="wrap">
+    <h1>UNDRZONE</h1>
+    <p class="lead">Logo, ikony, kolory i gotowy kod pod undrzone.com. Napis przecina linia gruntu: to, co nad nią, jest jasne, a dolna część liter schodzi pod ziemię. Underground dosłownie.</p>
+  </div>
+</section>
+
+<section class="band" id="logo">
+  <div class="wrap">
+    <h2>Logo</h2>
+    <p class="lead">Główna wersja idzie na ciemne tło. Pozostałe są na jasne tła, nadruki i kwadratowe miejsca.</p>
+    <div class="grid">
+      <figure><div class="tile"><img class="wm" src="logo/undrzone-logo.svg" alt="Logo UNDRZONE na ciemne tło"></div><figcaption class="cap">Główne: undrzone-logo.svg</figcaption></figure>
+      <figure><div class="tile light"><img class="wm" src="logo/undrzone-logo-light.svg" alt="Logo UNDRZONE na jasne tło"></div><figcaption class="cap">Jasne tło: undrzone-logo-light.svg</figcaption></figure>
+      <figure><div class="tile purple"><img class="wm" src="logo/undrzone-logo-white.svg" alt="Białe logo UNDRZONE"></div><figcaption class="cap">Jeden kolor: undrzone-logo-white.svg</figcaption></figure>
+      <figure><div class="tile"><img class="st" src="logo/undrzone-stacked.svg" alt="Logo UNDR nad ZONE"></div><figcaption class="cap">Piętrowe: undrzone-stacked.svg</figcaption></figure>
+      <figure><div class="tile"><img class="mk" src="logo/undrzone-mark.svg" alt="Ikona U na linii horyzontu"></div><figcaption class="cap">Ikona: undrzone-mark.svg</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="ikony">
+  <div class="wrap">
+    <h2>Ikony w praktyce</h2>
+    <p class="lead">Ikona „U” na horyzoncie działa od karty przeglądarki po zdjęcie profilowe.</p>
+    <div class="uses">
+      <figure><div class="tab"><img src="favicon/favicon-32.png" alt="">UNDRZONE</div><div class="bar"></div><figcaption class="cap">Karta przeglądarki: favicon.ico, favicon.svg</figcaption></figure>
+      <figure><div class="phone"><figure><img src="favicon/apple-touch-icon.png" alt="">UNDRZONE</figure><figure class="ava"><img src="social/avatar-1080.png" alt="">@undrzone</figure></div><figcaption class="cap">Ekran telefonu i zdjęcie profilowe</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="kolory">
+  <div class="wrap">
+    <h2>Kolory</h2>
+    <p class="lead">Ta sama paleta co w TrapBrain, więc strona nie wymaga przemalowania. Kliknij kolor, żeby skopiować jego kod.</p>
+    <div class="sw" id="sw"></div>
+  </div>
+</section>
+
+<section class="band alt" id="fonty">
+  <div class="wrap">
+    <h2>Fonty</h2>
+    <div class="type">
+      <div><h3>Unbounded: nagłówki</h3><p class="big">Scena pod powierzchnią</p><p class="cap">Wagi 600, 800, 900. Logo jest z niego zbudowane, z prostą literą E.</p></div>
+      <div><h3>Inter: tekst</h3><p class="body">Nowe bity, wydarzenia i nauka produkcji w jednym miejscu, bez szukania po grupach.</p><p class="cap">Strona już go używa. Oba fonty są darmowe, także do użytku komercyjnego.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="podpiecie">
+  <div class="wrap">
+    <h2>Jak podpiąć pod stronę</h2>
+    <ol>
+      <li>Skopiuj folder <b>undrzone-brand</b> do głównego folderu strony i zmień jego nazwę na <b>brand</b>.</li>
+      <li>Wklej kod poniżej do sekcji <b>&lt;head&gt;</b> w każdym pliku HTML.</li>
+      <li>Podmień logo w nawigacji na drugi fragment kodu.</li>
+    </ol>
+    <div class="code"><header>W &lt;head&gt;<button type="button" data-copy="head">Kopiuj</button></header><pre id="head"></pre></div>
+    <div class="code"><header>Logo w nawigacji<button type="button" data-copy="nav">Kopiuj</button></header><pre id="nav"></pre></div>
+  </div>
+</section>
+
+<section class="band alt" id="pliki">
+  <div class="wrap">
+    <h2>Pliki</h2>
+    <p class="lead">Wszystkie pliki, instrukcja i kod, z którego powstało logo, są na GitHubie w repozytorium KroniX, na gałęzi claude/great-hawking-gz2egy, w folderze undrzone-brand.</p>
+    <div class="files"><a class="btn" href="https://github.com/xXKroniXx/KroniX/tree/claude/great-hawking-gz2egy/undrzone-brand">Otwórz pliki na GitHubie</a></div>
+  </div>
+</section>
+
+<footer class="band"><div class="wrap">UNDRZONE · undrzone.com</div></footer>
+
+<script>
+{
+  const colors = [
+    ['Noc', '#07070b', 'tło'], ['Powierzchnia', '#0d0d14', 'sekcje'], ['Karta', '#15151f', 'karty'],
+    ['Tekst', '#f0f0f5', 'tekst, górna część logo'], ['Szary', '#8e8e9a', 'tekst pomocniczy'],
+    ['Fiolet', '#8b5cf6', 'dolna część logo'], ['Głęboki fiolet', '#6c3bff', 'przyciski'], ['Jasny fiolet', '#a78bfa', 'linki']
+  ];
+  const sw = document.getElementById('sw');
+  sw.innerHTML = colors.map(([n, h, u]) => `<button type="button" data-hex="${h}" aria-label="Kopiuj ${h}"><i style="background:${h}"></i><span>${n}<b>${h}</b>${u}</span></button>`).join('');
+
+  const head = `<link rel="icon" href="/brand/favicon/favicon.ico" sizes="any">
+<link rel="icon" href="/brand/favicon/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/brand/favicon/apple-touch-icon.png">
+<link rel="manifest" href="/brand/favicon/site.webmanifest">
+<meta name="theme-color" content="#07070b">
+<meta property="og:site_name" content="UNDRZONE">
+<meta property="og:title" content="UNDRZONE">
+<meta property="og:description" content="Scena underground w jednym miejscu.">
+<meta property="og:url" content="https://undrzone.com/">
+<meta property="og:image" content="https://undrzone.com/brand/social/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800;900&family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/brand/brand.css">`;
+  const nav = `<a class="uz-brand" href="/"><img class="uz-logo" src="/brand/logo/undrzone-logo.svg" alt="UNDRZONE"></a>`;
+  document.getElementById('head').textContent = head;
+  document.getElementById('nav').textContent = nav;
+  const texts = { head, nav };
+
+  const copy = async (btn, text, label) => {
+    try { await navigator.clipboard.writeText(text); btn.dataset.l = label; flash(btn, 'Skopiowano'); }
+    catch { flash(btn, 'Zaznacz i skopiuj ręcznie'); }
+  };
+  const flash = (btn, msg) => {
+    const t = btn.querySelector('b') || btn, old = t.textContent;
+    t.textContent = msg; setTimeout(() => { t.textContent = old; }, 1400);
+  };
+  document.addEventListener('click', e => {
+    const c = e.target.closest('[data-copy]');
+    if (c) return copy(c, texts[c.dataset.copy]);
+    const s = e.target.closest('[data-hex]');
+    if (s) copy(s, s.dataset.hex);
+  });
+}
+</script>
+</body>
+</html>
