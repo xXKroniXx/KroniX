@@ -349,7 +349,7 @@ static void t_window(void) {
   rectc(0, N / 4 - 4, N, 8, m, 0, 0);
   rectc(0, 3 * N / 4 - 4, N, 8, m, 0, 0);
 }
-/* witryny: atlas 2x2 — [0,0] konfekcja, [1,0] spożywczy, [0,1] apteka i alkohole, [1,1] dom towarowy */
+/* witryny: cztery warstwy po 2x2 (16 wystaw, patrz enum WIN_ w town_bld.c); pierwsza — [0,0] konfekcja, [1,0] spożywczy, [0,1] apteka i alkohole, [1,1] dom towarowy */
 static int swx, swy;
 static void sw_ell(float cx, float cy, float rx, float ry, uint32_t col) { /* bryłka z cieniowaniem */
   C4 c = rgb(col);
@@ -391,18 +391,103 @@ static void sw_dummy(int x, uint32_t coat, uint32_t shirt, int dress) {
   }
   sw_box(x - 5, 88, 10, 14, 0xD8B898, 1); sw_ell(x, 78, 11, 14, 0xE0C0A0);
 }
-static void t_shopwin(void) {
+static void sw_line(float x0, float y0, float x1, float y1, float w, uint32_t col) {
+  int n = (int)(fmaxf(fabsf(x1 - x0), fabsf(y1 - y0)) / fmaxf(1, w * 0.5f)) + 1;
+  for (int i = 0; i <= n; i++) sw_ell(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, w * 0.5f + 0.6f, w * 0.5f + 0.6f, col);
+}
+static void sw_ring(float cx, float cy, float rx, float ry, float w, uint32_t col) {
+  for (int i = 0; i < 64; i++) sw_ell(cx + cosf(i * 0.0982f) * rx, cy + sinf(i * 0.0982f) * ry, w * 0.5f + 0.5f, w * 0.5f + 0.5f, col);
+}
+static void sw_bunch(float x, float y, float r, int seed, const uint32_t *C, int nc) { /* bukiet w wiadrze */
+  sw_box((int)(x - r * 0.52f), (int)y, (int)(r * 1.04f), 30, 0x8A9494, 1); sw_box((int)(x - r * 0.6f), (int)y - 2, (int)(r * 1.2f), 4, 0xA8B2B2, 1);
+  for (int k = 0; k < 26; k++) { float a = rnd01(k, seed, 301) * 6.28f, d = sqrtf(rnd01(k, seed, 302)) * r; sw_ell(x + cosf(a) * d, y - r * 0.8f + sinf(a) * d * 0.8f, 6, 3 + rnd01(k, seed, 304) * 5, k & 1 ? 0x2E5A2E : 0x44743A); }
+  for (int k = 0; k < 20; k++) { float a = rnd01(k, seed, 311) * 6.28f, d = sqrtf(rnd01(k, seed, 312)) * r * 0.95f; float fx = x + cosf(a) * d, fy = y - r * 0.9f + sinf(a) * d * 0.8f; uint32_t c = C[(k + seed) % nc]; sw_ell(fx, fy, 6.5f, 6, c); sw_ell(fx, fy, 2.4f, 2.2f, 0xF0D060); }
+}
+static void sw_goods(int kind) { /* wystawy 4..15 */
+  if (kind == 4) { /* kwiaciarnia */
+    static const uint32_t R[3] = {0xC82838, 0xE04858, 0xA01828}, Y[3] = {0xF0C840, 0xF0A030, 0xF8E8B0}, P[3] = {0xE8A0C0, 0xF4E8EC, 0xC878A8}, V[3] = {0x7A58B8, 0xB098E0, 0xE8E0F4};
+    sw_shelf(126); sw_bunch(40, 92, 30, 1, P, 3); sw_bunch(110, 92, 30, 2, Y, 3); sw_bunch(180, 92, 30, 3, V, 3); sw_bunch(232, 94, 22, 4, R, 3);
+    sw_bunch(30, 206, 34, 5, R, 3); sw_bunch(98, 206, 36, 6, V, 3); sw_bunch(166, 206, 36, 7, P, 3); sw_bunch(228, 206, 32, 8, Y, 3);
+  } else if (kind == 5) { /* księgarnia */
+    static const uint32_t C[8] = {0x7A2A24, 0x2A4A3A, 0x3A3A6A, 0x8A6A2A, 0x5A2A4A, 0x3A5A6A, 0xB8A070, 0x22303A};
+    for (int r = 0; r < 2; r++) { sw_shelf(74 + r * 66); for (int x = 6, k = 0; x < 246; k++) { int w = 8 + (int)(rnd01(k, r, 321) * 9), h = 36 + (int)(rnd01(k, r, 322) * 20); uint32_t c = C[(int)(rnd01(k, r, 323) * 7.99f)]; sw_box(x, 74 + r * 66 - h, w, h, c, 1); sw_box(x, 74 + r * 66 - h + 8, w, 2, 0xD8B860, 1); sw_box(x, 74 + r * 66 - 12, w, 2, 0xD8B860, 1); x += w + (k % 7 == 6 ? 14 : 1); } }
+    sw_box(18, 190, 60, 44, 0xE8DCC0, 0); sw_box(47, 188, 3, 46, 0x8A7A60, 0); for (int k = 0; k < 7; k++) { sw_box(23, 197 + k * 5, 21, 1, 0x5A5048, 0); sw_box(53, 197 + k * 5, 21, 1, 0x5A5048, 0); } /* otwarta księga */
+    sw_ell(128, 196, 27, 27, 0x3A6A8A); sw_ell(120, 190, 11, 9, 0x8A9A58); sw_ell(136, 204, 9, 11, 0xA8945A); sw_ring(128, 196, 30, 30, 3, 0xB89448); sw_box(124, 226, 8, 10, 0x6A4A2C, 1); /* globus */
+    for (int k = 0; k < 5; k++) sw_box(176 + (k & 1) * 5, 222 - k * 13, 60 - k * 5, 12, C[(k * 3) % 8], 0);
+  } else if (kind == 6) { /* jubiler i zegarmistrz */
+    for (int y = 130; y < 236; y++) sw_box(0, y, 256, 1, y < 136 ? 0x8A3040 : 0x5A1824, 0);
+    static const float K[4][3] = {{40, 62, 30}, {112, 52, 24}, {176, 66, 32}, {232, 54, 20}};
+    for (int k = 0; k < 4; k++) { float x = K[k][0], y = K[k][1], r = K[k][2]; sw_ell(x, y, r, r, k & 1 ? 0xC8A040 : 0x5A3418); sw_ell(x, y, r * 0.82f, r * 0.82f, 0xF2EAD4); for (int h = 0; h < 12; h++) sw_ell(x + cosf(h * 0.5236f) * r * 0.66f, y + sinf(h * 0.5236f) * r * 0.66f, 1.6f, 1.6f, 0x201818); sw_line(x, y, x + r * 0.2f, y - r * 0.4f, 2.4f, 0x181414); sw_line(x, y, x + r * 0.5f, y + r * 0.22f, 1.6f, 0x181414); }
+    for (int k = 0; k < 3; k++) { int x = 44 + k * 84; for (int y = 148; y < 200; y++) { int w = 9 + (int)((y - 148) * (y < 170 ? 0.35f : 0.05f)) + (y > 160 ? 6 : 0); sw_box(x - w, y, w * 2, 1, 0x2A2228, 1); } for (int q = -6; q <= 6; q++) sw_ell(x + q * 2.1f, 168 + sqrtf(fmaxf(0, 49 - q * q)) * 1.7f, 2.2f, 2.2f, k == 1 ? 0xF4F0E4 : 0xE8C050); sw_ell(x, 184, 3.5f, 4.5f, k ? 0x58B0E0 : 0xE04858); }
+    for (int k = 0; k < 9; k++) { float x = 18 + k * 27; sw_ell(x, 224, 9, 5, 0xE8E0D0); sw_ring(x, 217, 5, 5, 2, 0xF0D068); sw_ell(x, 211, 2.6f, 2.6f, k % 3 == 0 ? 0xE04858 : k % 3 == 1 ? 0xE8F4FF : 0x48C088); }
+  } else if (kind == 7) { /* narzędzia */
+    for (int y = 10; y < 130; y += 12) for (int x = 10; x < 250; x += 12) sw_ell(x, y, 1.4f, 1.4f, 0x2A2018); /* tablica z otworami */
+    for (int k = 0; k < 2; k++) { int y = 34 + k * 34; for (int x = 0; x < 78; x++) sw_box(28 + x, y - 9 + x / 9, 1, 20 - x / 7, 0xB8C0C4, 0); sw_ell(24, y, 11, 13, 0x7A4826); } /* piły */
+    for (int k = 0; k < 3; k++) { int x = 128 + k * 24; sw_box(x - 2, 34, 5, 70, 0xA8784A, 1); sw_box(x - 10, 24, 21, 12, 0x6A7278, 1); } /* młotki */
+    for (int k = 0; k < 4; k++) { int x = 200 + k * 13; sw_box(x - 2, 26, 4, 44 + k * 8, 0xA8B0B4, 1); sw_ring(x, 24, 4, 5, 2.5f, 0xA8B0B4); } /* klucze */
+    sw_shelf(136);
+    static const uint32_t C[5] = {0xB03428, 0x2A5A7A, 0xD8A030, 0x3A6A4A, 0xE8E0D0};
+    for (int k = 0; k < 6; k++) { int x = 12 + k * 26; sw_box(x, 192, 22, 24, C[k % 5], 1); sw_box(x, 190, 22, 3, 0xC0C4C4, 1); if (k < 5) { sw_box(x + 13, 166, 22, 24, C[(k + 2) % 5], 1); sw_box(x + 13, 164, 22, 3, 0xC0C4C4, 1); } sw_box(x, 217, 22, 19, C[(k + 3) % 5], 1); }
+    for (int k = 0; k < 4; k++) sw_ring(208, 204, 32 - k * 5, 28 - k * 4, 4, k & 1 ? 0xA08458 : 0xC0A070); /* zwój liny */
+  } else if (kind == 8) { /* piekarnia */
+    for (int r = 0; r < 2; r++) { sw_shelf(80 + r * 72); for (int k = 0; k < 6; k++) { float x = 24 + k * 42; sw_ell(x, 66 + r * 72, 20, 13, k & 1 ? 0xB87434 : 0xC88A48); for (int q = -1; q <= 1; q++) sw_line(x + q * 9 - 3, 58 + r * 72, x + q * 9 + 3, 66 + r * 72, 2.4f, 0xE8C48A); } }
+    sw_box(8, 158, 40, 78, 0x8A6A3A, 0); for (int k = 0; k < 5; k++) sw_line(14 + k * 7, 232, 8 + k * 9, 124 + (k & 1) * 10, 8, k & 1 ? 0xC08040 : 0xD09850); /* bagietki w koszu */
+    sw_box(80, 208, 66, 28, 0xF4E8E0, 1); sw_box(88, 184, 50, 24, 0xF8F0E8, 1); sw_box(97, 164, 32, 20, 0xF4E8E0, 1); for (int k = 0; k < 7; k++) sw_ell(84 + k * 10, 208, 4, 5, 0xE89AA8); for (int k = 0; k < 5; k++) sw_ell(92 + k * 10, 184, 4, 4, 0xE89AA8); sw_ell(113, 160, 6, 6, 0xC82838); /* tort */
+    for (int k = 0; k < 8; k++) { float x = 170 + (k % 4) * 22, y = 224 - (k / 4) * 24; sw_ring(x, y, 8, 7, 5, 0xB06A2A); }
+  } else if (kind == 9) { /* szewc */
+    for (int r = 0; r < 3; r++) { int y = 84 + r * 76; sw_shelf(y); for (int k = 0; k < 4; k++) { int x = 14 + k * 62; uint32_t c = (uint32_t[]){0x5A2E1A, 0x1C1818, 0x8A5A30, 0x6A2420, 0xB8A890}[(k + r * 2) % 5]; int boot = (k + r) % 3 == 0; for (int p = 0; p < 2; p++) { int q = x + p * 9; sw_ell(q + 22, y - 7, 17, 7, c); sw_box(q + 2, y - (boot ? 44 : 20), 16, boot ? 42 : 18, c, 1); sw_box(q + 2, y - 3, 38, 3, 0x181210, 0); sw_box(q + 2, y - 6, 9, 6, 0x181210, 0); if (boot) for (int l = 0; l < 4; l++) sw_box(q + 13, y - 38 + l * 8, 6, 2, 0xD8C8A8, 0); } } }
+  } else if (kind == 10) { /* muzyka */
+    sw_shelf(116);
+    for (int k = 0; k < 2; k++) { float x = 44 + k * 58; sw_ell(x, 82, 20, 22, k ? 0x8A3A1A : 0xA85A24); sw_ell(x, 52, 15, 17, k ? 0x8A3A1A : 0xA85A24); sw_box((int)x - 2, 8, 5, 74, 0x201410, 1); sw_ell(x, 6, 6, 5, 0x4A2210); sw_box((int)x - 7, 84, 14, 3, 0x201410, 0); } /* skrzypce */
+    sw_ring(168, 66, 26, 16, 6, 0xE0B040); sw_line(142, 66, 204, 58, 6, 0xE0B040); for (int k = 0; k < 14; k++) sw_ell(204 + k * 2, 58, 2, 5 + k * 1.3f, 0xE8C050); for (int k = 0; k < 3; k++) sw_box(160 + k * 9, 38, 4, 20, 0xF0D078, 1); /* trąbka */
+    for (int k = 0; k < 3; k++) { float x = 40 + k * 32; sw_ell(x, 198 + k * 4, 32, 32, 0x141216); sw_ring(x, 198 + k * 4, 22, 22, 1, 0x34303A); sw_ell(x, 198 + k * 4, 10, 10, k == 1 ? 0x2A5A7A : 0xB03428); sw_ell(x, 198 + k * 4, 2, 2, 0xE8E0D0); } /* płyty */
+    for (int y = 150; y < 236; y++) { int w = 16 + (int)(fabsf(y - 172.0f) < 14 ? 4 : 0) + (y > 182 ? (int)(14 - fabsf(y - 212.0f) * 0.2f) : 0); sw_box(196 - w, y, w * 2, 1, 0xC07A38, 1); } sw_box(193, 124, 7, 90, 0x2A1810, 1); sw_ell(196, 200, 9, 9, 0x181010); /* gitara */
+  } else if (kind == 11) { /* fryzjer */
+    sw_box(100, 14, 116, 100, 0xC8A050, 0); sw_box(107, 21, 102, 86, 0xA8C0C8, 0); sw_line(120, 90, 180, 32, 5, 0xD8E8EC); sw_line(140, 98, 200, 42, 3, 0xD8E8EC); /* lustro */
+    for (int y = 30; y < 200; y++) for (int x = 26; x < 58; x++) { int st = ((x - 26 + y) / 11) % 4; uint32_t c = st == 0 ? 0xC82838 : st == 2 ? 0x2A4A9A : 0xF4F0E8; sw_box(x, y, 1, 1, c, 0); PX(swx + x, swy + y) = mulc(rgb(c), 0.55f + 0.6f * (1 - fabsf((x - 38) / 16.0f))); PX(swx + x, swy + y).a = 0.85f; }
+    sw_ell(42, 26, 19, 11, 0xE0C060); sw_ell(42, 204, 19, 9, 0xE0C060); /* słup */
+    sw_shelf(136); for (int k = 0; k < 6; k++) sw_bottle(88 + k * 26, 135, 13, 30, (uint32_t[]){0x4A8A5A, 0xD8A030, 0x3A6A9A, 0xB04848}[k % 4]);
+    sw_box(118, 190, 62, 16, 0x7A2028, 1); sw_box(168, 146, 16, 50, 0x7A2028, 1); sw_box(140, 206, 14, 22, 0xC0C8CC, 1); sw_ell(147, 232, 30, 6, 0xC0C8CC); sw_box(112, 178, 52, 5, 0xC0C8CC, 0); sw_ell(176, 142, 12, 8, 0x8A2830); /* fotel */
+  } else if (kind == 12) { /* pralnia: koszule na wieszakach i paczki */
+    sw_box(0, 22, 256, 4, 0x9A9A98, 1);
+    static const uint32_t C[6] = {0xF4F0E8, 0xD8E4F0, 0xF0E4D0, 0xE8E8E8, 0xC8D8C8, 0xF4F0E8};
+    for (int k = 0; k < 6; k++) { int x = 24 + k * 42; sw_ring(x, 26, 4, 5, 2, 0x8A8A88); for (int y = 34; y < 130; y++) { int w = y < 46 ? 6 + (y - 34) : 17; sw_box(x - w, y, w * 2, 1, C[k], 1); } sw_box(x - 1, 40, 2, 86, 0xB8B0A4, 0); for (int q = 0; q < 5; q++) sw_ell(x, 52 + q * 15, 1.7f, 1.7f, 0x6A6460); sw_line(x - 14, 48, x - 19, 104, 9, C[k]); sw_line(x + 14, 48, x + 19, 104, 9, C[k]); }
+    sw_shelf(160); for (int k = 0; k < 4; k++) for (int r = 0; r < 3 - (k & 1); r++) { sw_box(10 + k * 46, 216 - r * 21, 42, 20, r & 1 ? 0xB89A68 : 0xC8AA78, 0); sw_box(30 + k * 46, 216 - r * 21, 2, 20, 0xF0E8D8, 0); }
+    sw_ell(222, 226, 22, 9, 0x4A5056); sw_box(202, 214, 38, 12, 0x5A6268, 1); sw_ring(222, 206, 12, 9, 5, 0x2A1810); /* żelazko */
+  } else if (kind == 13) { /* trafika */
+    sw_shelf(92); for (int k = 0; k < 4; k++) { int x = 8 + k * 62; sw_box(x, 58, 54, 34, 0x9A6A34, 0); sw_box(x, 40, 54, 18, 0xC89A54, 0); sw_ell(x + 27, 49, 12, 7, 0xB03428); for (int q = 0; q < 6; q++) sw_box(x + 3 + q * 8, 62, 7, 12, 0x5A3218, 1); } /* pudła cygar */
+    sw_shelf(162); for (int k = 0; k < 5; k++) { int x = 26 + k * 50; sw_ell(x - 8, 146, 10, 12, 0x5A2A14); sw_ell(x - 8, 138, 7, 3, 0x1A100C); sw_line(x, 152, x + 24, 140, 5, 0x3A1C10); } /* fajki */
+    static const uint32_t C[4] = {0x3A5A3A, 0x7A2A24, 0x2A3A6A, 0xC8A040};
+    for (int k = 0; k < 5; k++) { int x = 12 + k * 34; sw_box(x, 194, 28, 42, C[k % 4], 1); sw_box(x, 206, 28, 14, 0xE8DCC0, 1); sw_box(x - 1, 190, 30, 6, 0xC0A050, 1); }
+    for (int r = 0; r < 4; r++) for (int k = 0; k < 4 - r; k++) sw_box(188 + k * 17 + r * 8, 218 - r * 19, 15, 18, (k + r) & 1 ? 0xF0E8D8 : 0xB83430, 0);
+  } else if (kind == 14) { /* chińska herbaciarnia */
+    for (int k = 0; k < 3; k++) { float x = 42 + k * 86; sw_box((int)x - 1, 0, 2, 22, 0xC8A040, 0); sw_ell(x, 48, 27, 25, 0xD03020); for (int q = -2; q <= 2; q++) sw_line(x + q * 9, 26 + abs(q) * 3, x + q * 9, 70 - abs(q) * 3, 1.4f, 0x8A1810); sw_box((int)x - 11, 22, 22, 5, 0xE0B848, 1); sw_box((int)x - 11, 70, 22, 5, 0xE0B848, 1); for (int q = -2; q <= 2; q++) sw_box((int)x + q * 4, 75, 2, 18, 0xE8C050, 0); }
+    sw_shelf(154); static const uint32_t C[4] = {0x1E5A48, 0x8A2420, 0x24406A, 0xB88A30};
+    for (int k = 0; k < 7; k++) { int x = 8 + k * 35; sw_box(x, 118, 29, 36, C[k % 4], 1); sw_ell(x + 14, 136, 9, 9, 0xF0DCA0); sw_box(x + 5, 112, 19, 7, C[k % 4], 1); } /* puszki herbaty */
+    for (int k = 0; k < 2; k++) { float x = 42 + k * 170; sw_ell(x, 206, 24, 30, 0xF0F2F4); sw_box((int)x - 9, 168, 18, 14, 0xF0F2F4, 1); sw_ell(x, 168, 13, 4, 0x2A4A9A); for (int q = 0; q < 6; q++) sw_ell(x - 12 + (q % 3) * 12, 198 + (q / 3) * 15, 4.5f, 4, 0x3458A8); } /* wazy */
+    sw_ell(127, 214, 25, 21, 0x4A6A4A); sw_ell(127, 192, 11, 4, 0x3A583A); sw_ell(127, 187, 4, 4, 0xC8A040); sw_line(150, 214, 170, 196, 7, 0x4A6A4A); sw_ring(100, 212, 12, 13, 5, 0x4A6A4A); /* imbryk */
+  } else { /* 15: jadłodajnia i restauracja: zazdrostka, stolik w środku, ciasta */
+    for (int y = 0; y < 112; y++) sw_box(0, y, 256, 1, 0x6A4A28 - (y / 14) * 0x010101, 0);
+    for (int k = 0; k < 3; k++) { float x = 44 + k * 84; sw_box((int)x - 1, 0, 2, 26, 0x2A2018, 0); sw_ell(x, 36, 20, 12, 0xF8E0A0); sw_ell(x, 44, 11, 6, 0xFFF4D0); } /* lampy nad stolikami */
+    for (int k = 0; k < 2; k++) { float x = 74 + k * 112; sw_ell(x - 22, 88, 8, 10, 0xD8B090); sw_box((int)x - 34, 97, 24, 20, k ? 0x3A4456 : 0x6A2A34, 1); sw_ell(x + 22, 88, 8, 10, 0xD8B090); sw_box((int)x + 10, 97, 24, 20, k ? 0x8A7A5A : 0x2A2A30, 1); sw_ell(x - 22, 80, 9, 5, 0x2A1810); sw_ell(x + 22, 80, 10, 5, 0x3A2A1A); } /* goście */
+    sw_box(0, 110, 256, 5, 0xC8A040, 1);
+    for (int y = 114; y < 190; y++) for (int x = 0; x < 256; x++) { int c = ((x / 12) + (y / 12)) & 1; C4 q = mulc(rgb(c ? 0xB83430 : 0xF4ECDC), 0.8f + 0.24f * sinf(x * 0.33f)); q.a = 0.85f; PX(swx + x, swy + y) = q; } /* zazdrostka w kratę */
+    for (int k = 0; k < 3; k++) { float x = 46 + k * 82; sw_ell(x, 226, 30, 8, 0xE8E8E4); sw_ell(x, 216, 26, 11, k == 1 ? 0xE8D8B8 : 0xC8883C); sw_ell(x, 211, 20, 6, k == 0 ? 0x9A2430 : k == 1 ? 0xF8F0E0 : 0xE0A850); }
+  }
+}
+static void t_shopwin(int base) {
   for (int q = 0; q < 4; q++) {
     swx = (q & 1) * 256; swy = (q >> 1) * 256;
     static const uint32_t B0[4] = {0x8A6A58, 0xA89468, 0x5A6A60, 0x7A6A7A}, B1[4] = {0x3A2420, 0x4A3A22, 0x20302C, 0x302834};
     for (int y = 0; y < 256; y++)
       for (int x = 0; x < 256; x++) { /* tło: zasłona w fałdach, u dołu blat */
-        C4 c = mixc(rgb(B0[q]), rgb(B1[q]), y / 256.0f);
+        C4 c = mixc(rgb(B0[(q + base / 4) & 3]), rgb(B1[(q + base / 4) & 3]), y / 256.0f);
         c = mulc(c, 0.86f + 0.14f * sinf(x * 0.21f + sinf(y * 0.02f) * 0.7f));
         if (y > 236) c = mulc(rgb(0x6A4A2C), 1.1f - (y - 236) * 0.02f);
         c.a = 0.85f; PX(swx + x, swy + y) = c;
       }
-    if (q == 0) {
+    if (base) sw_goods(base + q);
+    else if (q == 0) {
       sw_dummy(66, 0x3A4456, 0xE8E4DA, 0); sw_dummy(190, 0x9A3444, 0xE8D8A0, 1);
       sw_hat(66, 62, 0x3A3430); sw_ell(190, 64, 14, 11, 0x8A2C3A);
       sw_shelf(48); sw_hat(26, 46, 0x6A5A48); sw_hat(128, 46, 0x2A2A30); sw_hat(232, 46, 0x8A7A60);
@@ -1207,7 +1292,10 @@ void tex_generate(void) {
       case L_CONCRETE: t_concrete(); break;
       case L_ROOF: t_roof(); break;
       case L_WINDOW: t_window(); break;
-      case L_SHOPWIN: t_shopwin(); break;
+      case L_SHOPWIN: t_shopwin(0); break;
+      case L_SHOPWIN2: t_shopwin(4); break;
+      case L_SHOPWIN3: t_shopwin(8); break;
+      case L_SHOPWIN4: t_shopwin(12); break;
       case L_DOOR: t_door(); break;
       case L_AWNING: t_awning(); break;
       case L_WOOD: t_wood(0x3A2214, 0x5E3A22, 0.45f, 441); break;

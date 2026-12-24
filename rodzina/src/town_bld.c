@@ -196,6 +196,7 @@ static void house_door(const Face *f, const Look *l, float c, float H, int steps
   mb_paint(l->wc, l->wall); P_.uvs = l->uvs;
   fq(f, a, c - hw, 0, H, 0); fq(f, c + hw, b, 0, H, 0); fq(f, c - hw, c + hw, y1 + 0.2f, H, 0);
   mb_paint(0xFF4A3826, L_WOOD); reveal(f, c - hw, c + hw, 0, y1 + 0.2f, dep);
+  mb_paint(0xFF2A2018, L_WOOD); fq(f, c - hw - 0.01f, c + hw + 0.01f, 0, y1 + 0.21f, -dep - 0.004f); /* futryna za skrzydłem: bez szpar */
   mb_paint(H32((int)(f->ox * 3), (int)(f->oz * 3 + c * 5), 9) % 3 ? 0xFFFFFFFF : 0xFFB8D0B8, L_DOOR);
   fquv(f, c - hw + 0.02f, c + hw - 0.02f, 0.06f, y1, -dep, 0, 0, 1, 1);
   mb_paint(0xFFFFDCA0, L_STAINED); P_.emis = 0.3f; P_.flags = VF_NIGHT;
@@ -225,6 +226,7 @@ static int shop_units(const CBld *b, const Face *f, float n, Unit *u) {
   for (int i = 0; i < k; i++) {
     u[i].a = n * i / k; u[i].b = n * (i + 1) / k;
     u[i].sign = i == 0 && b->sign >= 0 ? b->sign : EXTRA[(h >> (i * 4)) % 14];
+    if (i && u[i].sign == u[i - 1].sign) for (int q = 0; q < 14; q++) if (EXTRA[q] == u[i].sign) { u[i].sign = EXTRA[(q + 5) % 14]; break; } /* sąsiedzi nie prowadzą tego samego */
     float w = u[i].b - u[i].a;
     u[i].door = u[i].a + w * ((h >> (i + 9)) % 3 == 0 ? 0.5f : (h >> (i + 9)) % 3 == 1 ? 0.24f : 0.76f);
     u[i].story = 0;
@@ -237,16 +239,21 @@ static int shop_units(const CBld *b, const Face *f, float n, Unit *u) {
   }
   return k;
 }
-/* rodzaj wystawy wg szyldu: 0 konfekcja, 1 spożywczy, 2 butelki (apteka, bar), 3 dom towarowy */
+/* rodzaj wystawy wg szyldu (16 wystaw w warstwach L_SHOPWIN..L_SHOPWIN4): każda branża ma swoją witrynę */
+enum { WIN_KONFEKCJA, WIN_DELIKATESY, WIN_BUTELKI, WIN_LOMBARD, WIN_KWIATY, WIN_KSIAZKI, WIN_JUBILER, WIN_NARZEDZIA,
+       WIN_PIEKARNIA, WIN_SZEWC, WIN_MUZYKA, WIN_FRYZJER, WIN_PRALNIA, WIN_TRAFIKA, WIN_HERBATA, WIN_JADALNIA };
 static int win_kind(int sign, int seed) {
-  static const signed char K[32] = {1, 1, 0, 3, 3, 0, 2, 2, 1, 2, 3, 0, 1, 1, 2, 3, 3, 3, 3, 3, 1, 1, 3, 3, 0, 3, 3, 3, 3, 3, 3, 2};
-  return sign >= 0 && sign < 32 ? K[sign] : seed & 3;
+  static const signed char K[32] = {WIN_PIEKARNIA, WIN_DELIKATESY, WIN_FRYZJER, WIN_LOMBARD, WIN_NARZEDZIA, WIN_PRALNIA, WIN_TRAFIKA, WIN_BUTELKI,
+    WIN_JADALNIA, WIN_BUTELKI, WIN_JADALNIA, WIN_KONFEKCJA, WIN_DELIKATESY, WIN_HERBATA, WIN_HERBATA, WIN_NARZEDZIA,
+    WIN_LOMBARD, WIN_LOMBARD, WIN_NARZEDZIA, WIN_JADALNIA, WIN_JADALNIA, WIN_KWIATY, WIN_KSIAZKI, WIN_JUBILER,
+    WIN_SZEWC, WIN_MUZYKA, WIN_KSIAZKI, WIN_LOMBARD, WIN_BUTELKI, WIN_LOMBARD, WIN_NARZEDZIA, WIN_BUTELKI};
+  return sign >= 0 && sign < 32 ? K[sign] : seed & 15;
 }
 static void shopwin(const Face *f, float s0, float s1, float y0, float y1, float d, int kind) {
   int n = (int)((s1 - s0) / (y1 - y0) + 0.5f);
   if (n < 1) n = 1;
-  float w = (s1 - s0) / n, u = (kind & 1) * 0.5f, v = (kind >> 1) * 0.5f;
-  mb_paint(0xFFFFEAC4, L_SHOPWIN); P_.emis = 0.34f; P_.flags = VF_NIGHT;
+  float w = (s1 - s0) / n, u = (kind & 1) * 0.5f, v = (kind >> 1 & 1) * 0.5f;
+  mb_paint(0xFFFFEAC4, kind < 4 ? L_SHOPWIN : L_SHOPWIN2 + kind / 4 - 1); P_.emis = 0.34f; P_.flags = VF_NIGHT;
   for (int i = 0; i < n; i++) fquv(f, s0 + w * i, s0 + w * (i + 1), y0, y1, d, i & 1 ? u + 0.497f : u + 0.003f, v + 0.003f, i & 1 ? u + 0.003f : u + 0.497f, v + 0.497f);
 }
 static void storefront(const Face *f, const Look *l, const Unit *u, float H, int seed) {
@@ -281,11 +288,13 @@ static void storefront(const Face *f, const Look *l, const Unit *u, float H, int
   mb_quad_world(O, fp(f, d0, tr, 0), fp(f, d0, tr, -rec), fp(f, d1, tr, -rec), fp(f, d1, tr, 0));
   mb_paint(0xFFFFFFFF, L_CHECKER); P_.uvs = 1.6f;
   mb_quad_world(O, fp(f, d0, 0.065f, 0.02f), fp(f, d1, 0.065f, 0.02f), fp(f, d1, 0.065f, -rec), fp(f, d0, 0.065f, -rec));
+  mb_paint(0xFF2A2018, L_WOOD); fq(f, d0 + 0.02f, d1 - 0.02f, 0, tr + 0.01f, -rec); /* futryna */
   mb_paint(0xFFE8E0D0, L_DOOR); fquv(f, d0 + 0.05f, d1 - 0.05f, 0.065f, 1.06f, -rec + 0.004f, 0, 0, 1, 1);
   mb_paint(0xFFFFE0A8, L_WINDOW); P_.emis = 0.25f; P_.flags = VF_NIGHT; fquv(f, d0 + 0.05f, d1 - 0.05f, 1.07f, tr, -rec + 0.004f, 0, 0, 2, 0.5f);
   mb_paint(0xFFC8A040, L_BRASS); fb(f, d1 - 0.13f, d1 - 0.1f, 0.48f, 0.6f, -rec, -rec + 0.04f);
   /* szyld na całą szerokość lokalu */
   float sy0 = tr + 0.05f, sy1 = fminf(H - 0.02f, sy0 + 0.3f), w = u->b - u->a;
+  mb_paint(l->tc, l->trim); P_.uvs = 0.7f; fq(f, u->a, u->b, tr, sy1 + 0.045f, 0); /* mur za szyldem */
   mb_paint(fr, L_PAINT);
   fb(f, u->a + 0.03f, u->b - 0.03f, sy0 - 0.03f, sy1, 0, 0.07f);
   fb(f, u->a, u->b, sy1, sy1 + 0.045f, 0, 0.13f);
@@ -599,7 +608,7 @@ static void style_deco(const CBld *b, const Look *l, float H, int far) {
       float dt = door_tile(&f, n), c = dt >= 0 ? dt : n * 0.5f;
       mb_paint(0xFF5A5450, L_MARBLE); P_.uvs = 0.5f; fq(&f, 0, n, 0, g, 0);
       int nb = (int)(n / 2);
-      for (int q = 0; q < nb; q++) { float s = (q + 0.5f) * n / nb; if (k == b->front && fabsf(s - c) < 1.1f) continue; shopwin(&f, s - 0.72f, s + 0.72f, 0.25f, 1.35f, 0.01f, (int)(H32(b->seed, q, k) & 1) * 3); mb_paint(0xFFC8A860, L_BRASS); fb(&f, s - 0.76f, s + 0.76f, 1.35f, 1.42f, 0, 0.04f); }
+      for (int q = 0; q < nb; q++) { float s = (q + 0.5f) * n / nb; if (k == b->front && fabsf(s - c) < 1.1f) continue; { static const signed char DT[8] = {WIN_KONFEKCJA, WIN_JUBILER, WIN_LOMBARD, WIN_SZEWC, WIN_KSIAZKI, WIN_KONFEKCJA, WIN_MUZYKA, WIN_KWIATY}; shopwin(&f, s - 0.72f, s + 0.72f, 0.25f, 1.35f, 0.01f, DT[(q * 3 + k * 5 + (b->seed & 7)) & 7]); } mb_paint(0xFFC8A860, L_BRASS); fb(&f, s - 0.76f, s + 0.76f, 1.35f, 1.42f, 0, 0.04f); }
       if (k == b->front) {
         mb_paint(0xFFE8E0D0, L_TERRACOTTA); fb(&f, c - 0.95f, c - 0.6f, 0, g + 0.5f, 0, 0.18f); fb(&f, c + 0.6f, c + 0.95f, 0, g + 0.5f, 0, 0.18f); fb(&f, c - 0.6f, c + 0.6f, 1.6f, g + 0.7f, 0, 0.12f);
         mb_paint(0xFFC8A860, L_BRASS); for (int q = 0; q < 5; q++) mb_quad_world(O, fp(&f, c + (q - 2) * 0.05f, 1.65f, 0.125f), fp(&f, c + (q - 2) * 0.05f + 0.03f, 1.65f, 0.125f), fp(&f, c + (q - 2) * 0.22f + 0.05f, g + 0.6f, 0.125f), fp(&f, c + (q - 2) * 0.22f - 0.02f, g + 0.6f, 0.125f));
