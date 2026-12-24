@@ -2,6 +2,7 @@
  * walczy, otwiera sejfy i rozmawia. Wypisuje czas każdego celu, obrażenia w walkach i miejsca, w których utknął,
  * więc jeden przebieg bez okna sprawdza, czy cała fabuła jest do przejścia i jak długo trwa. `debug bot 1`. */
 #include "engine.h"
+#include "kx_prof.h"
 #include <string.h>
 #include "kx_coll.h"
 #include "kx_phys.h"
@@ -62,7 +63,7 @@ static int walk(float gx, float gz, float r) {
   }
   if (idleT == 0) { sx = W.px; sz = W.pz; }
   if (++idleT % 90 == 0) {
-    if ((W.px - sx) * (W.px - sx) + (W.pz - sz) * (W.pz - sz) < 0.6f) { stuckN++; jit = 25 + rand() % 25 + (stuckN > 1 ? 45 : 0); if (getenv("KX_BOTDBG")) printf("[bot] stoi %.2f,%.2f yaw %.2f v %.2f,%.2f goal %.1f,%.1f d=%d vis=%d seated=%d gy=%.2f kafel=%d kolizja=%d auto=%d tyl=%d\n", W.px, W.pz, W.yaw, W.vx, W.vz, gx, gz, b, W.trans, W.seated, W.gy, cell_solid((int)W.px, (int)W.pz), kxc_overlap(city_coll(), W.px, W.pz, 0.22f, KXC_SOLID), cars_block(W.px, W.pz, 0.22f), cars_block(W.px, W.pz - 0.1f, 0.22f)); } else stuckN = 0;
+    if ((W.px - sx) * (W.px - sx) + (W.pz - sz) * (W.pz - sz) < 0.6f) { stuckN++; jit = 25 + rand() % 25 + (stuckN > 1 ? 45 : 0); if (KX_ENV("KX_BOTDBG")) printf("[bot] stoi %.2f,%.2f yaw %.2f v %.2f,%.2f goal %.1f,%.1f d=%d vis=%d seated=%d gy=%.2f kafel=%d kolizja=%d auto=%d tyl=%d\n", W.px, W.pz, W.yaw, W.vx, W.vz, gx, gz, b, W.trans, W.seated, W.gy, cell_solid((int)W.px, (int)W.pz), kxc_overlap(city_coll(), W.px, W.pz, 0.22f, KXC_SOLID), cars_block(W.px, W.pz, 0.22f), cars_block(W.px, W.pz - 0.1f, 0.22f)); } else stuckN = 0;
     sx = W.px; sz = W.pz;
   }
   if (b < 0 || stuckN > 8) {
@@ -118,8 +119,8 @@ static void drive_direct(const CarInfo *c, float x, float z) {
   while (a < -PI_F) a += 2 * PI_F;
   static int back;
   cars_pilot(0, 0, 0);
-  if (getenv("KX_BOTDBG") && g_frame % 60 == 0) printf("[bot] wprost %.1f,%.1f kat %.2f v %.2f cel %.1f,%.1f odchyl %.2f back %d\n", c->x, c->z, c->ang, c->speed, x, z, a, back);
-  if (getenv("KX_BOTDBG") && g_frame % 60 == 0) for (int b = 0; b < 400; b++) { KxBody *o = kxp_body(b); if (o && fabsf(o->p.x - c->x) < 4 && fabsf(o->p.z - c->z) < 4) printf("      bryla %d m%.0f %.2f,%.2f,%.2f he %.2f %.2f %.2f\n", b, o->mass, o->p.x, o->p.y, o->p.z, o->he.x, o->he.y, o->he.z); }
+  if (KX_ENV("KX_BOTDBG") && g_frame % 60 == 0) printf("[bot] wprost %.1f,%.1f kat %.2f v %.2f cel %.1f,%.1f odchyl %.2f back %d\n", c->x, c->z, c->ang, c->speed, x, z, a, back);
+  if (KX_ENV("KX_BOTDBG") && g_frame % 60 == 0) for (int b = 0; b < 400; b++) { KxBody *o = kxp_body(b); if (o && fabsf(o->p.x - c->x) < 4 && fabsf(o->p.z - c->z) < 4) printf("      bryla %d m%.0f %.2f,%.2f,%.2f he %.2f %.2f %.2f\n", b, o->mass, o->p.x, o->p.y, o->p.z, o->he.x, o->he.y, o->he.z); }
   if (fabsf(a) > 2.0f && d < 12) back = 40;
   if (back > 0) back--;
   float want = back ? -2.0f : d > 8 ? 4.0f : 2.0f;
@@ -157,7 +158,7 @@ static void sneak(float gx, float gz, float r) {
   float susp = 0;
   for (int i = 0; i < W.n; i++) if (W.ents[i].vis && W.ents[i].hostile && !W.ents[i].dead && W.ents[i].state == 0) susp = fmaxf(susp, W.ents[i].stateT);
   if (x < 0 || z < 0 || x >= N || z >= N) return;
-  if (getenv("KX_BOTDBG") && g_frame % 20 == 0) {
+  if (KX_ENV("KX_BOTDBG") && g_frame % 20 == 0) {
     printf("[bot] skrada %.1f,%.1f podejrzenie %.0f koszt %.0f:", W.px, W.pz, susp, cost[z][x]);
     for (int i = 0; i < W.n; i++) { Ent *e = &W.ents[i]; if (e->vis && e->hostile && !e->dead) printf(" (%.1f,%.1f a%.1f st%d/%d hp%d/%d%s)", e->x, e->z, e->ang, e->state, e->stateT, e->hp, e->maxhp, e->d->wander ? " chodzi" : ""); }
     printf("\n");
@@ -239,7 +240,7 @@ void bot_frame(void) {
       if (me >= 0 && me != q.car) { leave_car(); return; }
       if (q.car >= 0 && cars_info(q.car, &c)) {
         if ((c.x - W.px) * (c.x - W.px) + (c.z - W.pz) * (c.z - W.pz) > 1.7f * 1.7f) { if (walk(c.x, c.z, 1.7f)) { W.yaw = atan2f(c.x - W.px, c.z - W.pz); in.held[BTN_UP] = 1; } }
-        else { W.yaw = atan2f(c.x - W.px, c.z - W.pz); if (g_frame % 20 == 0) press(BTN_A); if (getenv("KX_BOTDBG") && g_frame % 120 == 0) printf("[bot] wsiada: ja %.2f,%.2f y%.2f auto %d %.2f,%.2f najblizsze %d siedzi %d\n", W.px, W.pz, W.gy, q.car, c.x, c.z, cars_near(), W.seated); }
+        else { W.yaw = atan2f(c.x - W.px, c.z - W.pz); if (g_frame % 20 == 0) press(BTN_A); if (KX_ENV("KX_BOTDBG") && g_frame % 120 == 0) printf("[bot] wsiada: ja %.2f,%.2f y%.2f auto %d %.2f,%.2f najblizsze %d siedzi %d\n", W.px, W.pz, W.gy, q.car, c.x, c.z, cars_near(), W.seated); }
       }
       return;
     case MI_TAIL: case MI_WRECK:

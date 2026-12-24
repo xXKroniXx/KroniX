@@ -22,4 +22,9 @@ const char *kx_prof_label(int id);
 float kx_prof_fps(void);
 extern int g_prof_show;                   /* nakładka F3 */
 
+/* Zmienna środowiskowa do diagnostyki, czytana raz na miejsce wywołania. getenv() w pętli po autach czy
+ * postaciach (zwłaszcza na Windows, z blokadą) kosztuje co klatkę — używać tego. */
+#include <stdlib.h>
+#define KX_ENV(name) (__extension__({ static const char *kxe_; static int kxe_i_; if (!kxe_i_) { kxe_ = getenv(name); kxe_i_ = 1; } kxe_; }))
+
 #endif

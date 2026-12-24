@@ -107,7 +107,7 @@ void autosave_request(void) { asPending = 1; }
 int autosave_indicator(void) { return asShowT; }
 static void autosave_tick(void) {
   if (asShowT > 0) asShowT--;
-  if (((g_testdrv || g_autoplay) && !getenv("KX_AUTOSAVE_TEST")) || g_mode != MODE_WORLD) return;
+  if (((g_testdrv || g_autoplay) && !KX_ENV("KX_AUTOSAVE_TEST")) || g_mode != MODE_WORLD) return;
   if (H.playFrames - asLastFrame > 60L * 60 * 4) asPending = 1;
   if (!asPending) return;
   if (script_active() || W.trans || g_fade > 0 || world_enemies_alive() > 0 || law_stars() > 0 || H.hp <= 0) return;

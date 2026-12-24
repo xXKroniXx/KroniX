@@ -270,6 +270,96 @@ void mb_rbox(MB *b, V3 mn, V3 mx, float e) {
       }
 }
 
+/* ---------------------------------------------------------------- gładkie powierzchnie */
+void mb_surf(MB *b, int nu, int nv, SurfFn f, const void *ctx, float u0, float v0, float u1, float v1, int mode) {
+  int W = nu + 1, H = nv + 1;
+  if (nu < 1 || nv < 1) return;
+  V3 *p = (V3 *)malloc(sizeof(V3) * W * H * 2), *n = p + W * H;
+  float *uv = (float *)malloc(sizeof(float) * 2 * W * H);
+  for (int j = 0; j < H; j++)
+    for (int i = 0; i < W; i++) {
+      float u = (float)i / nu, v = (float)j / nv, *t = uv + 2 * (j * W + i);
+      t[0] = u0 + (u1 - u0) * u; t[1] = v0 + (v1 - v0) * v;
+      p[j * W + i] = f(u, v, ctx, t);
+    }
+  for (int j = 0; j < H; j++)
+    for (int i = 0; i < W; i++) {
+      int a = i - 1, c = i + 1, d = j > 0 ? j - 1 : 0, e = j < nv ? j + 1 : nv;
+      if (mode & SURF_CLOSED) { if (a < 0) a = nu - 1; if (c > nu) c = 1; }
+      else { if (a < 0) a = 0; if (c > nu) c = nu; }
+      V3 du = v3sub(p[j * W + c], p[j * W + a]);
+      if (v3dot(du, du) < 1e-12f) { int k = j == 0 ? 1 : j - 1; du = v3sub(p[k * W + c], p[k * W + a]); } /* biegun */
+      V3 dv = v3sub(p[e * W + i], p[d * W + i]), nn = v3norm(v3cross(du, dv));
+      n[j * W + i] = mode & SURF_FLIP ? v3mul(nn, -1) : nn;
+    }
+  int flip = (mode & SURF_FLIP) != 0;
+  for (int side = 0; side < (mode & SURF_TWOSIDED ? 2 : 1); side++, flip = !flip)
+    for (int j = 0; j < nv; j++)
+      for (int i = 0; i < nu; i++) {
+        int q[4] = {j * W + i, j * W + i + 1, (j + 1) * W + i + 1, (j + 1) * W + i};
+        static const int A[6] = {0, 1, 2, 0, 2, 3}, B[6] = {0, 2, 1, 0, 3, 2};
+        const int *T = flip ? B : A;
+        for (int t = 0; t < 2; t++) {
+          int k0 = q[T[t * 3]], k1 = q[T[t * 3 + 1]], k2 = q[T[t * 3 + 2]];
+          V3 cr = v3cross(v3sub(p[k1], p[k0]), v3sub(p[k2], p[k0]));
+          if (v3dot(cr, cr) < 1e-16f) continue; /* trójkąt zwinięty w biegunie */
+          Vert *v = mb_push(b, 3);
+          int kk[3] = {k0, k1, k2};
+          for (int m = 0; m < 3; m++) setv(v + m, p[kk[m]], side ? v3mul(n[kk[m]], -1) : n[kk[m]], uv[2 * kk[m]], uv[2 * kk[m] + 1]);
+        }
+      }
+  free(p);
+  free(uv);
+}
+
+V3 mb_ring_pt(MbRing r, float sq, float ang) {
+  float s = sinf(ang), c = cosf(ang), e = 2.0f / sq;
+  float x = powf(fabsf(s), e), z = powf(fabsf(c), e);
+  return v3(r.cx + (s < 0 ? -x : x) * r.rx, r.y, r.cz + (c < 0 ? -z : z) * r.rz);
+}
+MbRing mb_ring_at(const MbRing *r, int n, float y) {
+  if (y <= r[0].y) return r[0];
+  for (int i = 0; i + 1 < n; i++)
+    if (y <= r[i + 1].y) {
+      float h = r[i + 1].y - r[i].y, t = h > 1e-7f ? (y - r[i].y) / h : 1;
+      MbRing o = {y, r[i].cx + (r[i + 1].cx - r[i].cx) * t, r[i].cz + (r[i + 1].cz - r[i].cz) * t,
+                  r[i].rx + (r[i + 1].rx - r[i].rx) * t, r[i].rz + (r[i + 1].rz - r[i].rz) * t};
+      return o;
+    }
+  return r[n - 1];
+}
+float mb_loft_z(const MbRing *r, int n, float sq, float x, float y, int back) {
+  MbRing g = mb_ring_at(r, n, y);
+  float k = g.rx > 1e-6f ? fabsf(x - g.cx) / g.rx : 1;
+  if (k > 0.985f) k = 0.985f;
+  float z = g.rz * powf(1 - powf(k, sq), 1.0f / sq);
+  return g.cz + (back ? -z : z);
+}
+typedef struct { const MbRing *r; int n; float sq, uk; } LoftCtx;
+static V3 loft_f(float u, float v, const void *c, float *uv) {
+  const LoftCtx *L = (const LoftCtx *)c;
+  int j = (int)(v * (L->n - 1) + 0.5f);
+  uv[0] = u * L->uk; uv[1] = -L->r[j].y * P_.uvs;
+  return mb_ring_pt(L->r[j], L->sq, u * 2 * 3.14159265f);
+}
+void mb_loft(MB *b, const MbRing *r, int n, int seg, float sq, int caps) {
+  float m = 0;
+  for (int i = 0; i < n; i++) { float k = r[i].rx + r[i].rz; if (k > m) m = k; }
+  LoftCtx L = {r, n, sq, m * 3.14159265f * P_.uvs};
+  mb_surf(b, seg, n - 1, loft_f, &L, 0, 0, 1, 1, SURF_CLOSED);
+  for (int k = 0; k < 2; k++) {
+    if (!(caps & (1 << k))) continue;
+    MbRing g = r[k ? n - 1 : 0];
+    V3 c = v3(g.cx, g.y, g.cz), nn = v3(0, k ? 1.0f : -1.0f, 0);
+    for (int i = 0; i < seg; i++) {
+      V3 a = mb_ring_pt(g, sq, 2 * 3.14159265f * i / seg), d = mb_ring_pt(g, sq, 2 * 3.14159265f * (i + 1) / seg);
+      if (!k) { V3 t = a; a = d; d = t; }
+      Vert *v = mb_push(b, 3);
+      setv(v, c, nn, c.x * P_.uvs, c.z * P_.uvs); setv(v + 1, a, nn, a.x * P_.uvs, a.z * P_.uvs); setv(v + 2, d, nn, d.x * P_.uvs, d.z * P_.uvs);
+    }
+  }
+}
+
 void mb_append_tf(MB *dst, const MB *src, M4 tf) {
   Vert *v = mb_push(dst, src->n);
   for (int i = 0; i < src->n; i++) {
@@ -307,21 +397,50 @@ static void bounds(GMesh *g, const MB *b) {
     }
 }
 
-GMesh gm_upload(const MB *b) {
+static GMesh upload(const MB *b, int weld) {
   GMesh g;
   memset(&g, 0, sizeof g);
   glGenVertexArrays(1, &g.vao);
   glGenBuffers(1, &g.vbo);
   glBindVertexArray(g.vao);
   glBindBuffer(GL_ARRAY_BUFFER, g.vbo);
-  glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)sizeof(Vert) * (b->n ? b->n : 1), b->n ? b->v : NULL, GL_STATIC_DRAW);
-  setup_attribs();
+  /* identyczne wierzchołki sklejone tablicą mieszającą */
+  uint32_t cap = 64, nu = 0;
+  while (weld && cap < (uint32_t)b->n * 2) cap *= 2;
+  uint32_t *slot = (uint32_t *)calloc(cap, 4), *ix = (uint32_t *)malloc(4 * (size_t)(weld ? b->n + 1 : 1));
+  Vert *uq = (Vert *)malloc(sizeof(Vert) * (size_t)(weld ? b->n + 1 : 1));
+  if (slot && ix && uq && b->n && weld) {
+    for (int i = 0; i < b->n; i++) {
+      uint32_t w[sizeof(Vert) / 4], h = 2166136261u;
+      memcpy(w, &b->v[i], sizeof w);
+      for (unsigned k = 0; k < sizeof w / 4; k++) { h = (h ^ w[k]) * 16777619u; h ^= h >> 15; }
+      uint32_t s = h & (cap - 1);
+      while (slot[s] && memcmp(&uq[slot[s] - 1], &b->v[i], sizeof(Vert))) s = (s + 1) & (cap - 1);
+      if (!slot[s]) { uq[nu] = b->v[i]; slot[s] = ++nu; }
+      ix[i] = slot[s] - 1;
+    }
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)sizeof(Vert) * nu, uq, GL_STATIC_DRAW);
+    setup_attribs();
+    glGenBuffers(1, &g.ebo);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g.ebo); /* wiązanie zapamiętuje VAO */
+    g.wide = nu > 65535;
+    uint16_t *s16 = g.wide ? NULL : (uint16_t *)malloc(2 * (size_t)b->n);
+    if (s16) for (int i = 0; i < b->n; i++) s16[i] = (uint16_t)ix[i]; else g.wide = 1;
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)b->n * (s16 ? 2 : 4), s16 ? (void *)s16 : (void *)ix, GL_STATIC_DRAW);
+    free(s16);
+    g.ni = b->n;
+  } else {
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)sizeof(Vert) * (b->n ? b->n : 1), b->n ? b->v : NULL, GL_STATIC_DRAW);
+    setup_attribs();
+  }
+  free(slot); free(ix); free(uq);
   glBindVertexArray(0);
-  g.n = b->n; g.cap = b->n;
+  g.n = b->n; g.cap = g.ni ? 0 : b->n;
   bounds(&g, b);
   return g;
 }
-
+GMesh gm_upload(const MB *b) { return upload(b, 1); }
+GMesh gm_upload_raw(const MB *b) { return upload(b, 0); }
 void gm_update(GMesh *g, const MB *b) {
   if (!g->vao) {
     glGenVertexArrays(1, &g->vao);
@@ -338,10 +457,12 @@ void gm_update(GMesh *g, const MB *b) {
   }
   if (b->n) glBufferSubData(GL_ARRAY_BUFFER, 0, (GLsizeiptr)sizeof(Vert) * b->n, b->v);
   g->n = b->n;
+  g->ni = 0;
 }
 
 void gm_free(GMesh *g) {
   if (g->vbo) glDeleteBuffers(1, &g->vbo);
+  if (g->ebo) glDeleteBuffers(1, &g->ebo);
   if (g->vao) glDeleteVertexArrays(1, &g->vao);
   memset(g, 0, sizeof *g);
 }

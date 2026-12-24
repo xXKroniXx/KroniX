@@ -21,6 +21,53 @@ static void t_cloth(void) {
     }
   grain(0.1f, 6, 4);
 }
+/* włosy: pasma wzdłuż v */
+static void t_hair(void) {
+  fill(rgb(0xD8D4D0), 0.3f);
+  for (int x = 0; x < N; x++) {
+    float c = 0.86f + 0.09f * rnd01(x / 5, 1, 61) + 0.09f * rnd01(x / 2, 2, 62);
+    for (int y = 0; y < N; y++) {
+      float w = c * (0.97f + 0.05f * sinf((y + rnd01(x / 5, 3, 63) * N) * 6.2832f / N * 2));
+      PX(x, y).r *= w; PX(x, y).g *= w; PX(x, y).b *= w;
+    }
+  }
+}
+/* prążki (32 na powtórzenie), jodełka */
+static void t_pinstripe(void) {
+  t_cloth();
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) { float k = x % 16 == 8 ? 1.12f : x % 16 == 7 || x % 16 == 9 ? 0.72f : 0.6f; float g = PX(x, y).a; PX(x, y) = mulc(PX(x, y), k); PX(x, y).a = g; }
+}
+static void t_herringbone(void) {
+  t_cloth();
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) {
+      int col = x / 16, d = (col & 1) ? (x + y) % 8 : (y - x + N) % 8;
+      float k = d < 4 ? 1.06f : 0.72f, g = PX(x, y).a;
+      PX(x, y) = mulc(PX(x, y), k * (0.94f + 0.1f * rnd01(x / 2, y / 2, 64))); PX(x, y).a = g;
+    }
+}
+/* gałki oczne: 4 kolory tęczówek obok siebie (kafelek 128x128 = szpara powiek 2.56:1) */
+static void t_eyes(void) {
+  static const uint32_t IR[4] = {0x5A3A22, 0x4A6A8A, 0x4E6A48, 0x2A1A12};
+  fill(rgb(0xF4F0EA), 0.75f);
+  for (int q = 0; q < 4; q++)
+    for (int y = 0; y < 128; y++)
+      for (int x = 0; x < 128; x++) {
+        float dx = (x - 64) / 25.0f, dy = (y - 62) / 64.0f, d = sqrtf(dx * dx + dy * dy);
+        C4 c = mixc(rgb(0xF4F0EA), rgb(0xD8A8A0), fminf(1, fabsf(x - 64) / 64.0f) * 0.4f);
+        if (d < 1) {
+          c = mulc(rgb(IR[q]), 0.75f + 0.75f * d + 0.25f * (rnd01((int)(atan2f(dy, dx) * 14 + 50), q, 65) - 0.5f));
+          if (d > 0.86f) c = mulc(c, 0.5f);
+          if (d < 0.42f) c = rgb(0x070606);
+        }
+        float hx = (x - 55) / 7.0f, hy = (y - 40) / 13.0f;
+        if (hx * hx + hy * hy < 1) c = rgb(0xFFFFFF);
+        c = mulc(c, y < 34 ? 0.6f + 0.4f * y / 34.0f : 1); /* cień górnej powieki */
+        c.a = 0.55f;
+        PX(q * 128 + x, y) = c;
+      }
+}
 static void t_skin(void) { fill(rgb(0xF2F0EE), 0.3f); grain(0.05f, 12, 5); }
 
 static void t_asphalt(void) {
@@ -814,55 +861,111 @@ static void t_stained(void) {
 }
 
 /* twarze: 4x4 kafelki po 128 px; tło białe (kolor skóry z wierzchołków) */
+/* Twarz 128x128: bryłę (nos, oczodoły, policzki) robi siatka w human.c, tu tylko kolor.
+ * Piksel (px,py) = położenie na twarzy: x = (px-64)*0.00104, y od czubka czoła w dół. */
+static void face_dot(int ox, int oy, float x, float y, float r, C4 c, float a) {
+  for (int j = (int)floorf(y - r - 1); j <= (int)(y + r + 1); j++)
+    for (int i = (int)floorf(x - r - 1); i <= (int)(x + r + 1); i++) {
+      if (i < 2 || j < 2 || i > 125 || j > 125) continue;
+      float d = sqrtf((i - x) * (i - x) + (j - y) * (j - y)), k = r + 0.5f - d;
+      if (k <= 0) continue;
+      if (k > 1) k = 1;
+      C4 *p = &PX(ox + i, oy + j);
+      float g = p->a;
+      *p = mixc(*p, c, k * a); p->a = g;
+    }
+}
+static void face_line(int ox, int oy, float x0, float y0, float x1, float y1, float bend, float w0, float w1, C4 c, float a) {
+  for (int k = 0; k <= 40; k++) {
+    float t = k / 40.0f;
+    face_dot(ox, oy, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + bend * 4 * t * (1 - t), w0 + (w1 - w0) * t, c, a);
+  }
+}
+static void face_soft(int ox, int oy, float cx, float cy, float sx, float sy, C4 c, float a) {
+  for (int j = 2; j < 126; j++)
+    for (int i = 2; i < 126; i++) {
+      float k = a * expf(-((i - cx) * (i - cx) / (sx * sx) + (j - cy) * (j - cy) / (sy * sy)));
+      if (k < 0.01f) continue;
+      C4 *p = &PX(ox + i, oy + j);
+      float g = p->a;
+      *p = mixc(*p, c, k); p->a = g;
+    }
+}
 static void face(int idx) {
   int ox = (idx % 4) * 128, oy = (idx / 4) * 128;
-  int female = idx == 4 || idx == 5 || idx == 11;
-  int old = idx == 3 || idx == 5;
-  int asian = idx == 7;
+  int female = idx == 4 || idx == 5 || idx == 11, old = idx == 3 || idx == 5, asian = idx == 7, thug = idx == 9, kid = idx == 14;
+  C4 skin = mulc(rgb(0xF4F0EC), 0.93f), brow = old ? rgb(0xA8A29C) : idx == 5 ? rgb(0x8A7050) : rgb(0x2C2018), dark = rgb(0x2A1A14);
   for (int y = 0; y < 128; y++)
     for (int x = 0; x < 128; x++) {
-      float u = x / 128.0f, v = y / 128.0f;
-      C4 c = rgb(0xF4F0EC);
-      /* lekkie cieniowanie policzków i nosa */
-      float cheek = expf(-((u - 0.5f) * (u - 0.5f) * 18 + (v - 0.62f) * (v - 0.62f) * 30));
-      c = mulc(c, 0.93f + 0.05f * cheek);
-      if (fabsf(u - 0.5f) < 0.06f && v > 0.42f && v < 0.68f) c = mulc(c, 0.93f);
-      if (v > 0.66f && v < 0.7f && fabsf(u - 0.5f) < 0.07f) c = mulc(c, 0.8f);
+      float e = fminf(fminf(x, 127 - x), fminf(y, 127 - y)) / 14.0f;
+      C4 c = mulc(skin, 1 + (rnd01(x, y, 280 + idx) - 0.5f) * 0.035f * (e < 1 ? e : 1));
       c.a = 0.3f;
       PX(ox + x, oy + y) = c;
     }
-  float ey = 0.43f, ex = 0.2f, er = asian ? 5.5f : 7.5f;
+  /* rumieniec, cień oczodołów i pod żuchwą */
   for (int s = -1; s <= 1; s += 2) {
-    float cx = ox + 64 + s * ex * 128, cy = oy + ey * 128;
-    disc(cx, cy, er + 2, rgb(0xFFFFFF), 1);
-    disc(cx + s * 0.5f, cy + 0.5f, er * 0.65f, idx == 9 ? rgb(0x2A1A10) : rgb(0x3A2A1E), 1);
-    disc(cx, cy, er * 0.35f, rgb(0x0A0808), 1);
-    disc(cx - 1.5f, cy - 1.5f, 1.4f, rgb(0xFFFFFF), 0.9f);
-    if (female) { for (int k = 0; k < 4; k++) disc(cx + s * (er - k * 2.5f), cy - er - 1, 1.6f, rgb(0x1A1210), 1); }
-    /* brwi */
-    float by = cy - er - (female ? 8 : 6);
-    float tilt = idx == 9 ? 0.35f : idx == 15 ? -0.1f : 0.08f;
-    for (int k = -10; k <= 10; k++) {
-      float bx = cx + k * 1.0f;
-      float yy = by + (k * s) * tilt * -1;
-      disc(bx, yy, female ? 1.4f : (old ? 2.6f : 2.3f), old ? rgb(0xB0ACA8) : rgb(0x2A1E16), 0.95f);
+    face_soft(ox, oy, 64 + s * 27, 79, 13, 9, rgb(0xE89A86), female ? 0.30f : 0.10f);
+    face_soft(ox, oy, 64 + s * 21, 57, 15, 9, female ? rgb(0x8A6A6A) : rgb(0xA08070), female ? 0.42f : 0.36f);
+    face_soft(ox, oy, 64 + s * 20, 65, 9, 4, rgb(0x9A7468), old || thug ? 0.4f : 0.18f); /* worki pod oczami */
+  }
+  face_soft(ox, oy, 64, 88, 7, 4, rgb(0xA0705E), 0.34f);   /* cień pod nosem */
+  face_soft(ox, oy, 64, 86, 12, 5, rgb(0xD08A78), 0.16f);
+  face_soft(ox, oy, 64, 107, 12, 3.5f, rgb(0x9A6E5C), 0.3f); /* pod dolną wargą */
+  if (!female && !kid) { /* świeżo ogolony zarost */
+    float k = idx == 2 ? 0.62f : thug || idx == 10 ? 0.4f : idx == 6 || idx == 12 ? 0.16f : 0.26f;
+    for (int y = 84; y < 126; y++)
+      for (int x = 4; x < 124; x++) {
+        float dx = (x - 64) / 58.0f, m = 1 - 0.75f * expf(-(dx * dx * 9 + (y - 99) * (y - 99) / 40.0f)); /* słabszy przy ustach */
+        float e = fmaxf(0, fminf(1, fminf((y - 84 + 14 * (fabsf(dx) - 0.5f)) / 14.0f, fminf(fminf((x - 14) / 12.0f, (114 - x) / 12.0f), (125 - y) / 6.0f))));
+        C4 *p = &PX(ox + x, oy + y); float g = p->a;
+        *p = mixc(*p, old ? rgb(0xB0ACA8) : rgb(0x5C4C48), k * m * e * (0.55f + 0.45f * rnd01(x, y, 281))); p->a = g;
+      }
+  }
+  for (int s = -1; s <= 1; s += 2) {
+    float cx = 64 + s * 21.1f, cy = 55, w = 10.6f, hU = asian ? 3.4f : 4.6f, hL = asian ? 2.4f : 3.2f;
+    for (int j = -7; j <= 6; j++)
+      for (int i = -12; i <= 12; i++) { /* oko (widoczne z daleka; z bliska przykrywa je gałka z L_EYES) */
+        float u = i / w, k = 1 - u * u;
+        if (k <= 0 || j < -hU * k || j > hL * k) continue;
+        float d = sqrtf((float)(i * i + j * j));
+        C4 c = d < 1.9f ? rgb(0x0A0808) : d < 4.1f ? rgb(0x3A281C) : rgb(0xFFFFFF);
+        PX(ox + (int)cx + i, oy + (int)cy + j) = c; PX(ox + (int)cx + i, oy + (int)cy + j).a = 0.6f;
+      }
+    for (int k = -11; k <= 11; k++) { /* powieki: ciemna linia rzęs, załamanie powieki */
+      float u = k / 11.0f, q = 1 - u * u;
+      face_dot(ox, oy, cx + k, cy - hU * q - 0.8f, female ? 1.6f : 1.1f, dark, 0.95f);
+      face_dot(ox, oy, cx + k, cy + hL * q + 0.9f, 0.7f, rgb(0x7A5248), 0.55f);
+      if (!asian) face_dot(ox, oy, cx + k, cy - hU * q - (female ? 5.0f : 4.2f), 0.8f, rgb(0x8A6456), 0.6f);
     }
-    if (old) for (int k = 0; k < 3; k++) for (int t = 0; t < 8; t++) disc(cx + s * (er + 4 + t), cy + k * 3 - 2 + t * 0.3f, 0.6f, rgb(0xC8B8A8), 0.6f);
+    if (female) for (int k = 0; k < 4; k++) face_line(ox, oy, cx + s * (6 + k * 2), cy - 4 + k * 0.7f, cx + s * (9 + k * 2.4f), cy - 8 + k * 1.1f, 0, 0.8f, 0.4f, dark, 0.9f);
+    /* brew: łuk zwężający się ku skroni */
+    float by = cy - (female ? 13.5f : 11.5f), tilt = thug ? 5.0f : idx == 8 || idx == 10 ? 3.0f : idx == 15 ? -2.0f : idx == 12 ? -2.5f : 0.5f;
+    face_line(ox, oy, 64 + s * 10.5f, by + 2 + tilt * 0.6f, 64 + s * 34.0f, by + 1 - tilt * 0.4f, female ? -4.5f : -3.0f, female ? 1.1f : old ? 2.5f : 2.2f, female ? 0.5f : 1.0f, brow, 0.95f);
+    if (thug) face_line(ox, oy, 64 + s * 4, 38, 64 + s * 5.5f, 50, 0, 0.8f, 0.5f, rgb(0x8A5C4C), 0.7f); /* marsowa zmarszczka */
+    if (old) { /* kurze łapki, bruzdy */
+      for (int k = 0; k < 3; k++) face_line(ox, oy, cx + s * 13, cy - 1 + k * 3, cx + s * 21, cy - 5 + k * 6, 0, 0.8f, 0.4f, rgb(0xB89484), 0.5f);
+      face_line(ox, oy, 64 + s * 12, 78, 64 + s * 20, 97, 1, 1.2f, 0.8f, rgb(0xA88474), 0.5f);
+    } else if (!female && !kid) face_line(ox, oy, 64 + s * 11, 80, 64 + s * 18, 95, 1, 1.2f, 0.7f, rgb(0xC8A090), 0.3f);
+    face_dot(ox, oy, 64 + s * 5.0f, 84.5f, 1.6f, rgb(0x6A4234), 0.65f); /* nozdrza */
   }
-  /* usta */
-  float my = oy + 0.77f * 128;
-  for (int k = -12; k <= 12; k++) {
-    float curve = idx == 15 ? -fabsf((float)k) * 0.25f + 3 : idx == 9 ? fabsf((float)k) * 0.15f : 0;
-    float mx = ox + 64 + k;
-    if (female) disc(mx, my - curve * 0.5f, 3.2f - fabsf((float)k) * 0.12f, rgb(0xB0283A), 1);
-    else disc(mx, my - curve * 0.5f, 1.5f, rgb(0x8A4A40), 0.9f);
+  if (old) for (int k = 0; k < 3; k++) face_line(ox, oy, 36, 14 + k * 8, 92, 14 + k * 8, -2, 0.9f, 0.9f, rgb(0xC0A090), 0.45f);
+  /* usta: górna i dolna warga + linia */
+  float my = 98, mw = female ? 13.0f : thug ? 15.0f : 14.0f, curve = thug ? 2.5f : idx == 15 || kid ? -2.5f : idx == 8 ? -1.0f : 0.3f;
+  C4 lip = female ? (idx == 5 ? rgb(0xC0707A) : rgb(0xB81E34)) : rgb(0xC07C6C);
+  for (int k = -15; k <= 15; k++) {
+    float u = k / 15.0f, x = 64 + u * mw, q = 1 - u * u, yy = my + curve * u * u;
+    float bow = female ? 2.6f * q * (1 - 0.35f * expf(-u * u * 40)) : 1.4f * q;
+    face_dot(ox, oy, x, yy - bow * 0.55f, 0.7f + bow * 0.6f, lip, female ? 1 : 0.55f);
+    face_dot(ox, oy, x, yy + (female ? 2.2f : 1.7f) * q, 0.7f + (female ? 2.2f : 1.6f) * q, female ? mulc(lip, 1.12f) : lip, female ? 1 : 0.5f);
   }
-  if (idx == 1 || idx == 3) for (int k = -16; k <= 16; k++) disc(ox + 64 + k, my - 8 + fabsf((float)k) * 0.15f, 3.6f - fabsf((float)k) * 0.1f, old ? rgb(0xC8C4C0) : rgb(0x2A1C12), 1);
-  if (idx == 8) for (int k = -13; k <= 13; k++) if (abs(k) > 2) disc(ox + 64 + k, my - 7, 1.3f, rgb(0x1A1210), 1);
-  if (idx == 2) for (int y = 84; y < 128; y++) for (int x = 20; x < 108; x++) if (rnd01(x, y, 281) > 0.55f) blendrect(ox + x, oy + y, 1, 1, rgb(0x5A4A40), 0.35f);
-  if (idx == 10) for (int k = 0; k < 26; k++) disc(ox + 84 + k * 0.3f, oy + 40 + k, 1.2f, rgb(0xB06A6A), 0.8f);
-  if (idx == 11) disc(ox + 82, oy + 92, 2.2f, rgb(0x2A1A10), 1);
-  if (idx == 14) { /* dziecko: piegi */ for (int k = 0; k < 18; k++) disc(ox + 34 + rnd01(k, 1, 282) * 60, oy + 66 + rnd01(k, 2, 283) * 14, 1.2f, rgb(0xC08A60), 0.7f); }
+  face_line(ox, oy, 64 - mw - 0.5f, my + curve, 64 + mw + 0.5f, my + curve, -curve * 0.75f, 0.9f, 0.9f, female ? rgb(0x4A0E18) : rgb(0x6A3830), 0.9f);
+  if (idx == 1 || idx == 3)
+    for (int k = -18; k <= 18; k++) { float u = k / 18.0f; face_dot(ox, oy, 64 + k, 91.5f + u * u * 5, 3.6f * (1 - u * u * 0.75f), old ? rgb(0xBEB8B2) : rgb(0x2A1C12), 0.96f); }
+  if (idx == 8) for (int k = -15; k <= 15; k++) if (abs(k) > 1) face_dot(ox, oy, 64 + k, 92 + k * k * 0.012f, 1.5f - abs(k) * 0.05f, rgb(0x1A1210), 0.96f); /* cienki wąsik */
+  if (idx == 7) for (int k = -15; k <= 15; k++) if (abs(k) > 3) face_dot(ox, oy, 64 + k, 92 + k * k * 0.03f, 1.2f, rgb(0x1A1210), 0.9f);
+  if (idx == 10) { face_line(ox, oy, 84, 40, 92, 82, 1, 1.4f, 0.9f, rgb(0xC87E78), 0.9f); face_line(ox, oy, 86, 40, 94, 82, 1, 0.6f, 0.4f, rgb(0x7A3A38), 0.7f); } /* blizna */
+  if (idx == 11) face_dot(ox, oy, 82, 92, 1.6f, rgb(0x2A1A10), 1); /* pieprzyk */
+  if (kid) for (int k = 0; k < 26; k++) face_dot(ox, oy, 34 + rnd01(k, 1, 282) * 60, 68 + rnd01(k, 2, 283) * 14, 1.0f, rgb(0xC08A60), 0.6f);
 }
 static void t_faces(void) {
   fill(rgb(0xF4F0EC), 0.3f);
@@ -1276,6 +1379,10 @@ void tex_generate(void) {
       case L_WHITE: t_white(); break;
       case L_CLOTH: t_cloth(); break;
       case L_SKIN: t_skin(); break;
+      case L_HAIR: t_hair(); break;
+      case L_PINSTRIPE: t_pinstripe(); break;
+      case L_HERRINGBONE: t_herringbone(); break;
+      case L_EYES: t_eyes(); break;
       case L_ASPHALT: t_asphalt(); break;
       case L_SIDEWALK: t_sidewalk(); break;
       case L_COBBLE: t_cobble(); break;

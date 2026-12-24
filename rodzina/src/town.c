@@ -2,6 +2,7 @@
  * i strumieniowanie kwartałów (silnik: kx_stream). Budynki: town_bld.c, obiekty i tory: town_deco.c.
  * Dane: CityDef z tools/miasto.py. Współrzędne: x na wschód, z na południe, 1 kafel = ok. 1,9 m. */
 #include "town_int.h"
+#include "kx_prof.h"
 
 #define CHS 16.0f
 MB *O;
@@ -776,7 +777,7 @@ void town_build(MapDef *m, KxColl *coll) {
   kxs_free(&Ts);
   kxs_init(&Ts, (m->w + 15) / 16, (m->h + 15) / 16, CHS, town_chunk, town_event, NULL, g_render);
   if (g_render) outskirts();
-  if (getenv("KX_STAT")) {
+  if (KX_ENV("KX_STAT")) {
     int lo = 0, mx = 0;
     for (int i = 0; i < Ts.cols * Ts.rows; i++) { lo += Ts.ch[i].lo.n; if (Ts.ch[i].lo.n > mx) mx = Ts.ch[i].lo.n; }
     fprintf(stderr, "miasto: %d budynków, %d obiektów, %d węzłów, %d odcinków, LOD: %d wierzchołków (max %d), %d kolizji\n", G->nb, G->ndeco, G->nnode, G->nedge, lo, mx, kxc_count(coll));
@@ -785,7 +786,7 @@ void town_build(MapDef *m, KxColl *coll) {
 void town_stream(float x, float z, int sync) {
   float R = 46;
   int n = kxs_update(&Ts, x, z, R, sync ? 999 : 1);
-  if (sync && getenv("KX_STAT")) {
+  if (sync && KX_ENV("KX_STAT")) {
     int hi = 0;
     for (int i = 0; i < Ts.cols * Ts.rows; i++) if (Ts.ch[i].loaded) hi += Ts.ch[i].hi.n;
     fprintf(stderr, "miasto: wczytano %d kwartałów, %d wierzchołków szczegółowych, najgorszy kwartał: budowa %.2f ms, wysłanie %.2f ms\n", n, hi, Ts.msBuild, Ts.msUpload);

@@ -4,6 +4,7 @@
  * Jednostki: 1 kafel ≈ 1,9 m, prędkość w kaflach/s, masa w kg. Model auta ma przód w +x. */
 #include "kx_nav.h"
 #include "engine.h"
+#include "kx_prof.h"
 #include "kx_coll.h"
 #include "kx_phys.h"
 #include <math.h>
@@ -1038,13 +1039,13 @@ static void ai_drive(int i) {
     } }
     else c->stallT = 0;
   }
-  if (getenv("KX_CAR") && atoi(getenv("KX_CAR")) == i && W.time % 12 == 0) fprintf(stderr, "SLAD %d %.2f,%.2f a%.2f v%.2f tgt%.2f e%d d%d s%.2f/%.2f turn%d q%.2f prawo%d cel %.2f,%.2f st%.2f thr%.2f lane%d->%d ne%d p0 %.1f,%.1f p1 %.1f,%.1f p2 %.1f,%.1f y%.2f av%.1f\n", W.time, c->x, c->z, c->ang, c->speed, target, c->e, c->dir, c->s, T.sT, c->turn, c->q, T.right, ax, az, steer, thr, c->lane, c->nlane, c->ne, T.p0[0], T.p0[1], T.p1[0], T.p1[1], T.p2[0], T.p2[1], c->yield, c->avoidT);
-  if (getenv("KX_COPDBG") && c->stallT > 1.0f && W.time % 40 == 0) {
+  if (KX_ENV("KX_CAR") && atoi(KX_ENV("KX_CAR")) == i && W.time % 12 == 0) fprintf(stderr, "SLAD %d %.2f,%.2f a%.2f v%.2f tgt%.2f e%d d%d s%.2f/%.2f turn%d q%.2f prawo%d cel %.2f,%.2f st%.2f thr%.2f lane%d->%d ne%d p0 %.1f,%.1f p1 %.1f,%.1f p2 %.1f,%.1f y%.2f av%.1f\n", W.time, c->x, c->z, c->ang, c->speed, target, c->e, c->dir, c->s, T.sT, c->turn, c->q, T.right, ax, az, steer, thr, c->lane, c->nlane, c->ne, T.p0[0], T.p0[1], T.p1[0], T.p1[1], T.p2[0], T.p2[1], c->yield, c->avoidT);
+  if (KX_ENV("KX_COPDBG") && c->stallT > 1.0f && W.time % 40 == 0) {
     fprintf(stderr, "ZATOR %d typ%d %.2f,%.2f y%.2f a%.2f thr%.2f br%.2f st%.2f:", i, c->type, c->x, c->z, c->y, c->ang, thr, v->brakeIn, v->steerIn);
     for (int b = 0; b < 400; b++) { KxBody *o = kxp_body(b); if (o && b != v->body && fabsf(o->p.x - c->x) < 2.6f && fabsf(o->p.z - c->z) < 2.6f) fprintf(stderr, " [%d m%.0f %.2f,%.2f y%.2f he%.2f/%.2f]", b, o->mass, o->p.x, o->p.z, o->p.y, o->he.x, o->he.z); }
     fprintf(stderr, " kol:%d\n", kxc_overlap(city_coll(), c->x + fwdx(c->ang) * 1.05f, c->z + fwdz(c->ang) * 1.05f, 0.45f, KXC_SOLID));
   }
-  if (getenv("KX_COPDBG") && ((c->cop && sp < 0.8f) || i == drive || (drive >= 0 && sp < 0.5f && fabsf(c->x - cars[drive].x) + fabsf(c->z - cars[drive].z) < 14)) && W.time % 120 == 0) fprintf(stderr, "COP %.1f,%.1f a%.2f %d e%d s%.1f/%.1f turn%d q%.2f blk%d tgt%.1f yield%.2f avoid%.2f stuck%d stall%.1f Ld%.1f da%.2f thr%.2f hold%d v%.2f misE%d/%.1f wezel%d swiatlo%d zajety%d od%d blokada%d czas%d zakret%d->%d r%d\n", c->x, c->z, c->ang, i, c->e, c->s, edge_len(c->e), c->turn, c->q, block, target, c->yield, c->avoidT, c->stuckT, c->stallT, Ld, da, thr, hold, c->speed, misE, misS_[ms], n, Gr->node[n].light, nodeLock[n].car, nodeLock[n].t, nodeLock[n].ban, W.time, c->ne, c->nd, rush);
+  if (KX_ENV("KX_COPDBG") && ((c->cop && sp < 0.8f) || i == drive || (drive >= 0 && sp < 0.5f && fabsf(c->x - cars[drive].x) + fabsf(c->z - cars[drive].z) < 14)) && W.time % 120 == 0) fprintf(stderr, "COP %.1f,%.1f a%.2f %d e%d s%.1f/%.1f turn%d q%.2f blk%d tgt%.1f yield%.2f avoid%.2f stuck%d stall%.1f Ld%.1f da%.2f thr%.2f hold%d v%.2f misE%d/%.1f wezel%d swiatlo%d zajety%d od%d blokada%d czas%d zakret%d->%d r%d\n", c->x, c->z, c->ang, i, c->e, c->s, edge_len(c->e), c->turn, c->q, block, target, c->yield, c->avoidT, c->stuckT, c->stallT, Ld, da, thr, hold, c->speed, misE, misS_[ms], n, Gr->node[n].light, nodeLock[n].car, nodeLock[n].t, nodeLock[n].ban, W.time, c->ne, c->nd, rush);
   if (target < 0.15f && sp < 0.6f) block = 1;
   v->throttle = block && sp < 0.2f ? 0 : thr; v->brakeIn = block ? 1.0f : 0.0f; v->steerIn = steer; v->handbrake = 0;
 }
@@ -1269,7 +1270,7 @@ void cars_update(void) {
     }
   }
   kxp_step(dt);
-  if (getenv("KX_PHYSDBG") && drive >= 0) {
+  if (KX_ENV("KX_PHYSDBG") && drive >= 0) {
     KxVehicle *v = kxv(cars[drive].veh); KxBody *b = kxp_body(v->body);
     fprintf(stderr, "fiz z=%.2f y=%.3f v=%.2f thr=%.1f imp=%.0f stat=%d g=%d%d%d%d comp=%.3f %.3f slip=%.2f ground=%.2f\n", b->p.z, b->p.y, v->speed, v->throttle, b->impact, b->hitStatic, v->ground[0], v->ground[1], v->ground[2], v->ground[3], v->compress[0], v->compress[2], v->slip[2], world_ground(b->p.x, b->p.z));
   }
@@ -1327,7 +1328,7 @@ int cars_camera(RCam *cam, float alpha) {
   float hd = sqrtf((tx - px) * (tx - px) + (tz - pz) * (tz - pz));
   cam->pitch = atan2f(ty - py, hd);
   cam->fov = (float)g_cfg.fov + fminf(10, fabsf(c->speed) * 0.7f);
-  if (getenv("KX_CAR")) fprintf(stderr, "auto %.2f %.2f ang %.2f v %.2f | kam %.2f %.2f yaw %.2f\n", c->x, c->z, c->ang, c->speed, px, pz, cam->yaw);
+  if (KX_ENV("KX_CAR")) fprintf(stderr, "auto %.2f %.2f ang %.2f v %.2f | kam %.2f %.2f yaw %.2f\n", c->x, c->z, c->ang, c->speed, px, pz, cam->yaw);
   return 1;
 }
 
@@ -1422,7 +1423,7 @@ void cars_debug(void) {
     V3 up = kxp_dir(v->body, v3(0, 1, 0));
     printf("[auto %d%s thr=%.1f br=%.1f st=%.1f hb=%.0f sl=%d odc=%d s=%.1f] %.2f,%.2f,%.2f ang=%.2f v=%.2f bieg=%d obr=%.2f przechył=%.1f° ugięcie=%.3f/%.3f/%.3f/%.3f poślizg=%.2f hp=%.0f\n", i, i == drive ? " GRACZ" : "", v->throttle, v->brakeIn, v->steerIn, v->handbrake, kxp_body(v->body)->sleeping, c->e, c->s,
            b->p.x, b->p.y, b->p.z, c->ang, c->speed, v->gear, v->rpm, acosf(fminf(1, up.y)) * 57.3f, v->compress[0], v->compress[1], v->compress[2], v->compress[3], v->slip[2], c->hp);
-    if (i != drive && !getenv("KX_ALLCARS")) break;
+    if (i != drive && !KX_ENV("KX_ALLCARS")) break;
   }
 }
 void cars_hud(void) {

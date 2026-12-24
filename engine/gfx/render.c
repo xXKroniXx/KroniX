@@ -1009,21 +1009,23 @@ static void set_tint(uint32_t tint) {
   glUniform4f(R.wTint, ((tint >> 16) & 255) / 255.0f, ((tint >> 8) & 255) / 255.0f, (tint & 255) / 255.0f, a);
 }
 
+static void draw_mesh(const GMesh *m) {
+  glBindVertexArray(m->vao);
+  if (m->ni) glDrawElements(GL_TRIANGLES, m->ni, m->wide ? GL_UNSIGNED_INT : GL_UNSIGNED_SHORT, NULL);
+  else glDrawArrays(GL_TRIANGLES, 0, m->n);
+  stDraws++; stTris += m->n / 3;
+}
 void r_draw(const GMesh *m, const M4 *model, uint32_t tint) {
   if (!m || !m->n) return;
   M4 id = m4_identity();
   if (R.smCasc) {
     glUniformMatrix4fv(R.smModel, 1, GL_FALSE, model ? model->m : id.m);
-    glBindVertexArray(m->vao);
-    glDrawArrays(GL_TRIANGLES, 0, m->n);
-    stDraws++; stTris += m->n / 3;
+    draw_mesh(m);
     return;
   }
   glUniformMatrix4fv(R.wModel, 1, GL_FALSE, model ? model->m : id.m);
   set_tint(tint);
-  glBindVertexArray(m->vao);
-  glDrawArrays(GL_TRIANGLES, 0, m->n);
-  stDraws++; stTris += m->n / 3;
+  draw_mesh(m);
 }
 
 void r_draw_bones(const GMesh *m, const M4 *model, const M4 *bones, int nb, uint32_t tint) {

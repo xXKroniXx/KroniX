@@ -40,7 +40,7 @@ typedef struct {
 } Vert;
 
 typedef struct { Vert *v; int n, cap; } MB; /* budowniczy siatki */
-typedef struct { unsigned vao, vbo; int n, cap; float bmin[3], bmax[3]; } GMesh;
+typedef struct { unsigned vao, vbo, ebo; int n, cap; int ni, wide; float bmin[3], bmax[3]; } GMesh; /* ni > 0: siatka indeksowana (wide: 32 bity) */
 
 void mb_init(MB *b);
 void mb_free(MB *b);
@@ -62,10 +62,23 @@ void mb_sphere(MB *b, V3 c, float rx, float ry, float rz, int seg);
 void mb_rbox(MB *b, V3 mn, V3 mx, float bevel); /* fazowany prostopadłościan (miękki wygląd) */
 void mb_arch_z(MB *b, V3 c, float r, float thick, float hw, float a0, float a1, int seg); /* łuk (błotnik, sklepienie) wokół osi z, kąty od +x do +y */
 void mb_beam(MB *b, V3 a, V3 c, float hw); /* belka o przekroju kwadratowym 2*hw między punktami a i c (zastrzały, kratownice) */
+/* Gładka powierzchnia parametryczna: f(u,v) dla u,v w 0..1, normalne liczone z siatki (wygładzone).
+ * Strona zewnętrzna = dP/du x dP/dv. uv ma na wejściu wartości liniowe z prostokąta (u0,v0)-(u1,v1); funkcja może je nadpisać. */
+enum { SURF_CLOSED = 1 /* u zawija się bez szwu */, SURF_TWOSIDED = 2, SURF_FLIP = 4 };
+typedef V3 (*SurfFn)(float u, float v, const void *ctx, float *uv);
+void mb_surf(MB *b, int nu, int nv, SurfFn f, const void *ctx, float u0, float v0, float u1, float v1, int mode);
+/* Bryła z pierścieni (od dołu do góry): przekrój superelipsa |x/rx|^sq + |z/rz|^sq = 1 (2 = elipsa, 4 = prawie prostokąt).
+ * Ręce, nogi, tułowia, wazony, dzioby łodzi... caps: 1 = dno, 2 = góra. */
+typedef struct { float y, cx, cz, rx, rz; } MbRing;
+void mb_loft(MB *b, const MbRing *r, int n, int seg, float sq, int caps);
+MbRing mb_ring_at(const MbRing *r, int n, float y);             /* pierścień na wysokości y (interpolacja) */
+V3 mb_ring_pt(MbRing r, float sq, float ang);                   /* punkt obwodu; ang od +z w stronę +x */
+float mb_loft_z(const MbRing *r, int n, float sq, float x, float y, int back); /* z powierzchni nad punktem (x,y): przyklejanie detali */
 void mb_append_tf(MB *dst, const MB *src, M4 tf);
 void mb_colorize_ao(MB *b, float (*ao)(float x, float y, float z));
 
-GMesh gm_upload(const MB *b);
+GMesh gm_upload(const MB *b);              /* statyczna: łączy powtórzone wierzchołki i dodaje indeksy (gładkie siatki: ~5x mniej pracy i pamięci GPU) */
+GMesh gm_upload_raw(const MB *b);          /* bez sklejania: do siatek wysyłanych w trakcie gry (strumieniowanie), gdy liczy się czas klatki */
 void gm_update(GMesh *g, const MB *b); /* dynamiczne */
 void gm_free(GMesh *g);
 

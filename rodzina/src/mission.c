@@ -2,6 +2,7 @@
  * podczas jazdy, punkty kontrolne, karty tytułowe, kamera scen oraz zamki szyfrowe i zegary (rzemiosło bohatera).
  * Polecenia skryptów opisuje MI_NAMES; skrypt czeka, a gracz normalnie chodzi, jeździ i wchodzi do lokali. */
 #include "engine.h"
+#include "kx_prof.h"
 #include <string.h>
 
 const char *MI_NAMES[MI_COUNT] = {"reach", "park", "board", "mcar", "npccar", "tail", "wreck", "losecops", "wanted", "timer", "guard", "stealth", "sub", "waitsub",
@@ -174,7 +175,7 @@ int mission_exec(Cmd *k) {
       return 0;
     case MI_WAITSUB: if (in_auto() || !nsub) return 0; Q.goal = MI_WAITSUB; Q.label = -1; Q.t = 0; return 1;
     case MI_CHECKPOINT:
-      if (!g_autoplay && (!g_testdrv || getenv("KX_AUTOSAVE_TEST"))) { save_game(); ui_toast("Punkt kontrolny"); }
+      if (!g_autoplay && (!g_testdrv || KX_ENV("KX_AUTOSAVE_TEST"))) { save_game(); ui_toast("Punkt kontrolny"); }
       return 0;
     case MI_FAILED:
       script_abort(); /* czyści stan misji, więc powód wpisujemy dopiero potem */

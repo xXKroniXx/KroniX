@@ -23,7 +23,7 @@ typedef struct {
   float kvx, kvz, knockT, knockMax, panicT; /* potrącenie: lot, leżenie, wstawanie, ucieczka */
 } Ped;
 static Ped peds[MAXPED];
-static int pedTypes[8], npedTypes, active, nped;
+static int pedTypes[16], npedTypes, active, nped;
 static unsigned rs = 12345;
 static int rnd(int n) { rs = rs * 1103515245u + 12345u; return (int)((rs >> 16) % (unsigned)n); }
 
@@ -71,9 +71,9 @@ void streetlife_init(void) {
   active = !m->interior && m->w * m->h > 4000 && S.nregions > 0;
   memset(peds, 0, sizeof peds);
   if (!active) return;
-  static const char *names[] = {"pan", "pani", "robotnik", "helena", "flapper", "janek", "marynarz", "agent"};
+  static const char *names[] = {"pan", "pani", "robotnik", "helena", "flapper", "janek", "marynarz", "agent", "pan2", "pan3", "elegant", "pani2", "pani3", "robotnik2"};
   npedTypes = 0;
-  for (int i = 0; i < 8; i++) { int t = human_find(names[i]); if (t >= 0) pedTypes[npedTypes++] = t; }
+  for (int i = 0; i < (int)(sizeof names / sizeof names[0]); i++) { int t = human_find(names[i]); if (t >= 0) pedTypes[npedTypes++] = t; }
   if (!npedTypes) { active = 0; return; }
   rs = (unsigned)(W.map * 977 + 31);
   int n = m->rain ? MAXPED * 2 / 3 : MAXPED;

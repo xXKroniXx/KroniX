@@ -1,6 +1,7 @@
 /* Świat 3D: logika mapy (kolizje, encje, ruch gracza FPP, interakcja, drzwi, zdarzenia)
  * oraz rysowanie sceny przez renderer GPU (geometria z city.c, postacie z human.c). */
 #include "engine.h"
+#include "kx_prof.h"
 #include "kx_coll.h"
 #include "kx_phys.h"
 
@@ -802,7 +803,7 @@ static void draw_lineup(void) {
   float fx = sinf(W.yaw), fz = cosf(W.yaw), rx = cosf(W.yaw), rz = -sinf(W.yaw);
   for (int i = 0; i < nlineup; i++) {
     float o = (i - (nlineup - 1) * 0.5f) * 0.42f;
-    float dd = nlineup == 1 ? 0.55f : 1.5f;
+    float dd = nlineup == 1 ? 0.55f : nlineup <= 3 ? 0.85f : 1.5f;
     float x = W.px + fx * dd + rx * o, z = W.pz + fz * dd + rz * o;
     HumanPose hp; memset(&hp, 0, sizeof hp);
     hp.anim = lineupAnim; hp.t = g_time + i * 0.37f;
@@ -910,7 +911,7 @@ void world_draw(void) {
   RCam cam = {v3(cx, camY + cb + jump, cz), W.yaw, W.pitch, (float)g_cfg.fov};
   int driving = mission_cam(&cam) || garage_cam(&cam) || cars_camera(&cam, a) || streetlife_ride_cam(&cam, a);
   if (dbgCamOn) { cam.pos = v3(dbgCam[0], dbgCam[1], dbgCam[2]); cam.yaw = dbgCam[3]; cam.pitch = dbgCam[4]; driving = 1; }
-  if (getenv("KX_CAM")) fprintf(stderr, "cam %.4f %.4f %.4f fov %.1f dt %.4f\n", cam.pos.x, cam.pos.y, cam.pos.z, cam.fov, dt);
+  if (KX_ENV("KX_CAM")) fprintf(stderr, "cam %.4f %.4f %.4f fov %.1f dt %.4f\n", cam.pos.x, cam.pos.y, cam.pos.z, cam.fov, dt);
   for (int k = 0; k < 2; k++) if (r_shadow_begin(&cam, &env, k)) { draw_scene(k == 0); r_shadow_end(); }
   r_frame_begin(&cam, &env);
   city_lights(g_time);

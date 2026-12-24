@@ -88,7 +88,7 @@ int kxs_update(KxStream *s, float x, float z, float r, int maxNew) {
       if (maxNew < 8) return changes; /* tryb płynny: wysłanie do GPU dopiero w następnej klatce */
     }
     double t0 = kx_time_now();
-    if (s->gpu && s->tmp.n) { bounds_of(&s->tmp, c->b0, c->b1); c->hi = gm_upload(&s->tmp); }
+    if (s->gpu && s->tmp.n) { bounds_of(&s->tmp, c->b0, c->b1); c->hi = gm_upload_raw(&s->tmp); }
     s->msUpload = fmaxf(s->msUpload, (float)((kx_time_now() - t0) * 1000));
     s->pend = -1;
     c->loaded = 1;
