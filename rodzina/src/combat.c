@@ -282,6 +282,13 @@ static void move_towards(Ent *e, float tx, float tz, float speed) {
 }
 
 void combat_move(Ent *e, float tx, float tz, float speed) { move_towards(e, tx, tz, speed); }
+/* jak szybko strażnik nabiera podejrzeń: z daleka kilka sekund, z bliska ułamek; bieg rzuca się w oczy */
+int combat_sight(float dist, int run) {
+  if (dist < 2.2f) return 5;
+  if (dist < 4.5f) return run ? 3 : 2;
+  if (dist < 7.0f) return run ? 2 : 1;
+  return run || W.time % 3 == 0;
+}
 void combat_ent_update(Ent *e) {
   if (e->dead) { if (e->deadT > 0) e->deadT--; return; }
   if (e->spawnT > 0) { /* za drzwiami: za chwilę wejdzie (trzask drzwi) */
@@ -334,9 +341,25 @@ void combat_ent_update(Ent *e) {
       float fx = sinf(e->ang), fz = cosf(e->ang);
       float dot = dist > 0.01f ? ((tx - e->x) * fx + (tz - e->z) * fz) / dist : 1;
       int loud = dist < 4.5f && in.held[BTN_RUN] && (in.held[BTN_UP] || in.held[BTN_SL] || in.held[BTN_SR]);
-      if (los && ((dist < 11 && dot > 0.45f) || dist < 1.1f || loud)) e->stateT += dist < 3 ? 5 : dist < 6 ? 3 : 1; /* oko na HUD misji: 60 = zauważył */
+      int low = W.crouch > 0.6f;
+      int sees = low ? dist < 7.5f && dot > 0.45f && world_los_low(e->x, e->z, tx, tz) : (dist < 11 && dot > 0.45f) || dist < 1.1f || loud;
+      int gain = los && (sees || dist < 0.6f) ? combat_sight(dist, in.held[BTN_RUN] && !low) : 0;
+      if (low && dist > 2.2f && (W.time & 1)) gain = 0;
+      if (gain) e->stateT += gain; /* oko na HUD misji: 60 = zauważył */
       else if (e->stateT > 0) e->stateT--;
       if (e->stateT >= 60 || e->hp < e->maxhp) { e->state = 1; e->stateT = 14 + rand() % 14; }
+      else if (e->stateT > 30) { /* coś mignęło: staje i powoli odwraca się w tę stronę */
+        float want = atan2f(tx - e->x, tz - e->z), da = want - e->ang;
+        while (da > PI_F) da -= 2 * PI_F;
+        while (da < -PI_F) da += 2 * PI_F;
+        e->ang += CLAMP(da, -0.018f, 0.018f); e->moving = 0;
+      }
+      else if (e->patrol) { /* trasa: dojdź, postój, rozejrzyj się, wróć */
+        float gx = e->patrol == 1 ? e->patX : e->homeX, gz = e->patrol == 1 ? e->patZ : e->homeZ;
+        if (e->patT > 0) { e->moving = 0; e->ang += sinf(e->patT * 0.05f) * 0.012f; if (--e->patT == 0) e->patrol = 3 - e->patrol; }
+        else if ((gx - e->x) * (gx - e->x) + (gz - e->z) * (gz - e->z) < 0.1f) e->patT = 130;
+        else move_towards(e, gx, gz, 0.013f);
+      }
       else if (e->d->wander) move_towards(e, e->homeX + sinf(W.time * 0.01f + e->d->x) * 1.5f, e->homeZ + cosf(W.time * 0.013f + e->d->y) * 1.5f, speed * 0.4f);
     } else e->state = 2;
     return;

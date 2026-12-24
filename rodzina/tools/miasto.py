@@ -588,7 +588,7 @@ def build(parts_rows):
     c.rails.append([(201.5, 26), (201.5, 190)])
     c.rails.append([(88, 98.5), (262, 98.5)])
     c.rails.append([(251.5, 98.5), (251.5, 146.5), (201.5, 146.5)])
-    c.stations += [(201.5, 36, 0, 'Grand'), (201.5, 121, 0, 'Quincy'), (201.5, 184, 0, 'Chinatown'), (96.5, 98.5, 1, 'Ashland'),
+    c.stations += [(201.5, 36, 0, 'Grand'), (201.5, 121, 0, 'Quincy'), (201.5, 181, 0, 'Chinatown'), (94, 98.5, 1, 'Ashland'),
                    (156, 98.5, 1, 'Halsted'), (237, 98.5, 1, 'State/Lake'), (228, 146.5, 2, 'Roosevelt')]
     # ================================================================ wejścia, posiadłości
     c.doors = {}

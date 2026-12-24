@@ -25,6 +25,16 @@ int world_los(float x0, float z0, float x1, float z1) {
   }
   return 1;
 }
+int world_los_low(float x0, float z0, float x1, float z1) {
+  float dx = x1 - x0, dz = z1 - z0;
+  float d = sqrtf(dx * dx + dz * dz);
+  int steps = (int)(d * 6) + 1;
+  for (int i = 1; i < steps; i++) {
+    float t = (float)i / steps;
+    if (tile_solid(tile_at((int)floorf(x0 + dx * t), (int)floorf(z0 + dz * t)))) return 0;
+  }
+  return 1;
+}
 
 /* ---------------------------------------------------------------- encje */
 static int ent_cond(EntDef *d) {
@@ -168,7 +178,7 @@ void world_load_map(int map, int tx, int ty, int dir) {
     e->animT = (rand() % 1000) / 100.0f;
   }
   W.seated = 0;
-  W.vx = W.vz = W.vy = W.jumpY = 0;
+  W.vx = W.vz = W.vy = W.jumpY = W.crouch = 0;
   W.px = tx + 0.5f; W.pz = ty + 0.5f;
   W.ppx = W.px; W.ppz = W.pz; W.pbob = W.bob = 0;
   W.ride = 0;
@@ -469,7 +479,8 @@ static void update_player(void) {
     if (in.pressed[BTN_B]) ui_open_pause();
     return;
   }
-  float spd = (in.held[BTN_RUN] ? 2.9f : 1.7f) / 60.0f;
+  W.crouch += ((in.held[BTN_CROUCH] ? 1.0f : 0.0f) - W.crouch) * 0.22f;
+  float spd = (in.held[BTN_CROUCH] ? 1.05f : in.held[BTN_RUN] ? 2.9f : 1.7f) / 60.0f;
   float fx = sinf(W.yaw), fz = cosf(W.yaw);
   float rx = -cosf(W.yaw), rz = sinf(W.yaw);
   float mx = 0, mz = 0;
@@ -496,12 +507,16 @@ static void update_player(void) {
     if (!air && ml > 0.01f) {
       float step = sqrtf(sp2) / 60.0f * 7.6f;
       W.bobT += step;
-      if ((int)(W.bobT / PI_F) != (int)((W.bobT - step) / PI_F)) sfx_play(SFX_STEP);
+      if ((int)(W.bobT / PI_F) != (int)((W.bobT - step) / PI_F) && W.crouch < 0.5f) sfx_play(SFX_STEP);
     }
+  }
+  if (car_player() < 0 && W.jumpY < 0.3f) { /* auto podjechało pod nogi: nie zostajemy w jego obrysie */
+    float cx = W.px, cz = W.pz;
+    if (cars_push_out(&cx, &cz, W.gy, PR) && !tile_blocked(cx, cz, PR)) { W.px = cx; W.pz = cz; }
   }
   W.gy = world_ground_at(W.px, W.gy, W.pz);
   /* skok (Spacja): wysokość ok. 45 cm, lądowanie z lekkim ugięciem kamery */
-  if (in.pressed[BTN_JUMP] && !air && !W.seated) { W.vy = 1.55f; W.jumpY = 0.001f; }
+  if (in.pressed[BTN_JUMP] && !air && !W.seated && W.crouch < 0.3f) { W.vy = 1.55f; W.jumpY = 0.001f; }
   if (W.jumpY > 0) {
     W.jumpY += W.vy / 60.0f;
     W.vy -= 5.16f / 60.0f;
@@ -833,7 +848,7 @@ void world_draw(void) {
   float gy = world_ground_at(cx, W.gy, cz);
   static float camY;
   static double lastT;
-  float target = W.seated ? gy + W.seatEye : gy + 0.78f;
+  float target = W.seated ? gy + W.seatEye : gy + 0.78f - 0.33f * W.crouch;
   if (fabsf(camY - target) > 0.5f) camY = target;
   float dt = (float)(g_time - lastT);
   lastT = g_time;

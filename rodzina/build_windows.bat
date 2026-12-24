@@ -30,7 +30,7 @@ windres --include-dir=res res\kronix.rc -O coff -o build\kronix_res.o
 if errorlevel 1 goto blad
 echo [4/4] Kompilacja (to potrwa chwile)...
 set "E=..\engine"
-set "SRC=%E%\core\kx_core.c %E%\core\kx_prof.c %E%\core\kx_coll.c %E%\core\kx_nav.c %E%\phys\kx_phys.c %E%\gfx\glapi.c %E%\gfx\mesh.c %E%\gfx\render.c %E%\gfx\ui2d.c %E%\gfx\font_data.c %E%\gfx\kx_proc.c %E%\gfx\kx_stream.c %E%\audio\kx_audio.c src\sounds.c src\tex.c src\models.c src\human.c src\weapons.c src\city.c src\town.c src\town_bld.c src\town_deco.c src\vehicle.c src\streetlife.c src\clock.c src\law.c src\mission.c src\events.c src\garage.c src\story.c src\script.c src\world3d.c src\combat.c src\tycoon.c src\ui.c src\plan.c src\game.c build\story_data.c %E%\platform\win32.c"
+set "SRC=%E%\core\kx_core.c %E%\core\kx_prof.c %E%\core\kx_coll.c %E%\core\kx_nav.c %E%\phys\kx_phys.c %E%\gfx\glapi.c %E%\gfx\mesh.c %E%\gfx\render.c %E%\gfx\ui2d.c %E%\gfx\font_data.c %E%\gfx\kx_proc.c %E%\gfx\kx_stream.c %E%\audio\kx_audio.c src\sounds.c src\tex.c src\models.c src\human.c src\weapons.c src\city.c src\town.c src\town_bld.c src\town_deco.c src\vehicle.c src\streetlife.c src\clock.c src\law.c src\mission.c src\events.c src\bot.c src\garage.c src\story.c src\script.c src\world3d.c src\combat.c src\tycoon.c src\ui.c src\plan.c src\game.c build\story_data.c %E%\platform\win32.c"
 set "CFLAGS=-O2 -std=c99 -Wall -Wno-format-truncation -Wno-parentheses -Wno-misleading-indentation -Isrc -I%E% -I%E%\core -I%E%\phys -I%E%\gfx -I%E%\audio"
 gcc %CFLAGS% -mwindows -static %SRC% build\kronix_res.o -lopengl32 -lgdi32 -lwinmm -luser32 -o KroniX_Rodzina.exe
 if errorlevel 1 goto blad

@@ -53,9 +53,13 @@ typedef struct {
   V3 mount[4];     /* mocowania kół w układzie bryły: 0 lewy przód, 1 prawy przód, 2 lewy tył, 3 prawy tył */
   float wheelR, rest, k, c;      /* promień koła, długość zawieszenia, sztywność, tłumienie (na koło) */
   float engine, brake, mu, drag, maxSteer, rollRes;
+  float steerFade;                /* o ile skręt maleje z prędkością: maxSteer / (1 + v * steerFade); 0 = 0.09 */
   float gearTop[4]; int ngears;  /* prędkości maksymalne biegów (przyspieszenie dzieli się na biegi) */
   /* sterowanie ustawiane przez grę: gaz -1..1 (ujemny = wsteczny), hamulec 0..1, skręt -1..1 (+ = w lewo) */
   float throttle, brakeIn, steerIn, handbrake;
+  /* pomoc kierowcy 0..1: opony nie gubią trakcji bocznej od samego gazu, a nadmiar obrotu jest tłumiony.
+   * 0 = surowy model (łatwo o bączka na mokrym), 1 = auto wybacza błędy; ręczny zawsze pozwala zarzucić tyłem */
+  float assist;
   /* stan — do rysowania, dźwięku i AI */
   float compress[4], spin[4], slip[4], prevComp[4];
   int ground[4], gear;
@@ -100,6 +104,7 @@ int kxp_query_sphere(V3 c, float r, int skip);
 
 int kxv_create(V3 pos, float yaw, V3 he, float mass, const KxVehicle *tmpl);
 KxVehicle *kxv(int id);
+float kxv_steer_limit(const KxVehicle *v, float speed); /* największy skręt kół przy tej prędkości (dla AI) */
 void kxv_remove(int id);
 
 #endif

@@ -262,11 +262,13 @@ static int parse_mission(const char *c) {
     case MI_WRECK: k->s[0] = sval(1); need_label(sval(2), &k->i[9]); break;
     case MI_WANTED: k->i[0] = ival(1, 1); break;
     case MI_TIMER: k->i[0] = ival(1, 0); if (k->i[0] > 0) need_label(sval(2), &k->i[9]); break;
-    case MI_GUARD: { /* guard WRÓG [@miejsce] X Y KIERUNEK [wander] */
+    case MI_GUARD: { /* guard WRÓG [@miejsce] X Y KIERUNEK [wander | patrol X2 Y2] */
       int at = sval(2) && sval(2)[0] == '@';
       k->s[0] = sval(1) ? sval(1) : ""; if (at) k->s[1] = sval(2) + 1;
       if (enemy_find(k->s[0]) < 0) err("nieznany wróg '%s'", k->s[0]);
-      k->i[0] = ival(2 + at, 0); k->i[1] = ival(3 + at, 0); k->i[2] = dir_parse(sval(4 + at)); k->i[3] = sval(5 + at) && !strcmp(sval(5 + at), "wander"); break;
+      k->i[0] = ival(2 + at, 0); k->i[1] = ival(3 + at, 0); k->i[2] = dir_parse(sval(4 + at)); k->i[3] = sval(5 + at) && !strcmp(sval(5 + at), "wander");
+      if (sval(5 + at) && !strcmp(sval(5 + at), "patrol")) { k->i[4] = ival(6 + at, 0); k->i[5] = ival(7 + at, 0); k->i[6] = 1; } /* patrol X2 Y2 */
+      break;
     }
     case MI_STEALTH: k->i[0] = strcmp(sval(1) ? sval(1) : "off", "off") != 0; if (k->i[0]) need_label(sval(1), &k->i[9]); break;
     case MI_SUB:

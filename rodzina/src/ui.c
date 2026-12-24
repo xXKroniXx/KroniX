@@ -372,7 +372,7 @@ void ui_pause_draw(void) {
       d2_text(FONT_SANS, 20, 1128, ry + 12, "\xe2\x86\x92", UI_DIM);
     }
     d2_text_sh(FONT_SERIF, 20, x, 486, "Sterowanie", UI_GOLD);
-    d2_text_sh(FONT_SANS, 16, x, 514, "WASD — ruch   Mysz — rozglądanie   Shift — bieg   E — rozmowa / drzwi", UI_GREY);
+    d2_text_sh(FONT_SANS, 16, x, 514, "WASD — ruch   Mysz — rozglądanie   Shift — bieg   Ctrl — kucanie   E — rozmowa / drzwi", UI_GREY);
     d2_text_sh(FONT_SANS, 16, x, 536, "LPM — strzał   R — przeładowanie   1-4 / kółko — broń   Esc — menu", UI_GREY);
     d2_text_sh(FONT_SANS, 16, x, 558, "Tab — Księga Rodziny   M — plan miasta   N — koniec dnia   F11 / Alt+Enter — pełny ekran", UI_GREY);
   } else if (view == 4) {

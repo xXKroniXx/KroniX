@@ -60,7 +60,7 @@ board "Wsiądź do auta z Walshem"
 sub walsh "Jedź normalnie. Jakbyś wiózł teściową."
 sub walsh "Wiesz, co jest najgorsze? Paddy, ten Irlandczyk, opisał mi wszystko. Laska, gałka, godzina. A ja mu poradziłem okulary."
 sub walsh "...O nie. Radiowozy. To nie moi. To znaczy moi, ale jego."
-wanted 3
+wanted 2
 losecops "Zgub ludzi Kane'a w mundurach"
 timer 0
 park "Dowieź Walsha na Dworzec Dearborn" @miasto 215 147 5
@@ -128,7 +128,7 @@ next k_wyscig_jazda
 @script k_wyscig_jazda
 mcar roadster 3 @miasto 268 172
 board "Wsiądź do roadstera"
-timer 85 przegrana
+timer 105 przegrana
 sfx horn
 reach "Wyścig: Michigan Avenue na północ" @miasto 269 134 8
 sub vincenzo "Drugi bieg. Trzeci. Nie śpiesz się w głowie."
@@ -262,9 +262,9 @@ set M_RATUSZ_WEJ 1
 reach "Wejdź do ratusza" @gabinet 3 8 2.5
 clear M_RATUSZ_WEJ
 checkpoint
-guard straznik_n 6 5 right wander
-guard straznik_n 12 7 left wander
-guard kan_zbir 15 5 down
+guard straznik_n 8 2 down patrol 7 9
+guard straznik_n 12 5 right patrol 17 5
+guard kan_zbir 14 2 up
 stealth wykryty
 as vincenzo
 "{s}Dywan z Persji, fortepian z Wiednia, sumienie na wynos. Sejf stoi w rogu, za biurkiem.{-}"

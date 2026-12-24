@@ -259,6 +259,8 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "deck")) { W.gy = world_ground_at(W.px, 50, W.pz); } /* na wiadukt nad graczem */
   else if (!strcmp(t[0], "save")) printf("save: %d\n", save_game());
   else if (!strcmp(t[0], "load")) printf("load: %d\n", load_game());
+  else if (!strcmp(t[0], "botgo") && n >= 3) bot_go((float)atof(t[1]), (float)atof(t[2]));
+  else if (!strcmp(t[0], "bot") && n >= 2) bot_set(atoi(t[1]));
   else if (!strcmp(t[0], "dump")) {
     printf("[dump] mapa=%s pos=%.1f,%.1f tryb=%d hp=%d $=%d skrypt=%d wrogowie=%d\n", S.maps[W.map].id, W.px, W.pz, g_mode, H.hp, H.gold, script_running(), world_enemies_alive());
     for (int i = 0; i < S.nvars; i++) if (H.vars[i] && S.varnames[i][0] != '_') printf("  %s=%d\n", S.varnames[i], H.vars[i]);
@@ -274,7 +276,7 @@ static int tdN, tdI, tdWait, tdHold[BTN_COUNT];
 static float tdMouseX, tdMouseY;
 static int btn_parse(const char *s) {
   static const char *names[BTN_COUNT] = {"up", "down", "left", "right", "a", "b", "run", "fire", "reload",
-                                         "sl", "sr", "tl", "tr", "tab", "w1", "w2", "w3", "w4", "wnext", "n", "quick", "jump", "map"};
+                                         "sl", "sr", "tl", "tr", "tab", "w1", "w2", "w3", "w4", "wnext", "n", "quick", "jump", "map", "crouch"};
   for (int i = 0; i < BTN_COUNT; i++) if (!strcmp(s, names[i])) return i;
   return -1;
 }
@@ -340,6 +342,14 @@ void testdrv_frame(void) {
     }
     if (!strcmp(cmd, "untilidle")) {
       if ((script_running() && g_mode != MODE_TYCOON) || W.trans) { tdI--; tdWait = 1; return; }
+      continue;
+    }
+    if (!strcmp(cmd, "untilbot")) { /* czekaj, aż bot skończy; limit w klatkach gry */
+      static int left;
+      if (!left) left = atoi(arg) > 0 ? atoi(arg) : 1000000;
+      if (g_bot && --left > 0) { tdI--; tdWait = 1; return; }
+      if (g_bot) printf("[bot] LIMIT: %s\n", H.objective);
+      bot_set(0); left = 0;
       continue;
     }
     if (!strcmp(cmd, "quit")) { g_quit = 1; return; }
@@ -444,6 +454,7 @@ int art_exists(const char *name) { return human_find(name) >= 0 || objmodel_find
 void kx_game_frame(void) {
   if (g_testdrv) testdrv_frame();
   input_update();
+  if (g_bot) bot_frame();
   switch (g_mode) {
     case MODE_TITLE: ui_title_update(); break;
     case MODE_WORLD: H.playFrames++; clock_tick(); world_update(); autosave_tick(); break;

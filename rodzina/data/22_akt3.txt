@@ -255,7 +255,7 @@ fade in
 checkpoint
 as vincenzo
 "{s}Stara hala wielkiego pieca. Wygaszona od roku, ale ciągle ciepła, jak zwierzę, które udaje, że śpi.{-}"
-say - "{y}Wskazówka:{-} idź powoli (bez Shiftu) i trzymaj się za plecami strażników. Cios pięścią z zaskoczenia ogłusza po cichu. Jeśli cię zobaczą — strzelaj."
+say - "{y}Wskazówka:{-} kucaj (Ctrl albo C) i trzymaj się za plecami strażników. Cios pięścią z zaskoczenia ogłusza po cichu. Jeśli cię zobaczą — strzelaj."
 guard obcy 10 13 right wander
 guard hutnik 20 14 left wander
 guard obcy 24 9 down
@@ -333,11 +333,11 @@ warp archiwum 12 13 up
 music kosciol
 fade in
 checkpoint
-say - "{y}Skradanie:{-} poruszaj się bez Shiftu, wykorzystuj regały. Oko u dołu ekranu pokazuje, czy ktoś cię dostrzega. Cios pięścią (1) z tyłu ogłusza strażnika."
-guard straznik_n 4 8 right wander
-guard straznik_n 15 9 left wander
-guard straznik_n 12 4 down wander
-guard straznik_n 22 6 up
+say - "{y}Skradanie:{-} trzymaj Ctrl albo C, żeby kucać — kroki cichną, a biurka i skrzynie cię zasłaniają. Strażnicy chodzą stałą trasą i stają na jej końcach. Oko u dołu ekranu pokazuje, czy ktoś cię dostrzega. Cios pięścią (1) z tyłu ogłusza."
+guard straznik_n 3 8 right patrol 19 9
+guard straznik_n 21 4 left patrol 11 4
+guard straznik_n 22 1 left patrol 16 2
+guard straznik_n 4 3 up
 stealth wykryty
 reach "Przejdź niezauważony do sejfu w archiwum" @archiwum 23 2 1.6
 stealth off

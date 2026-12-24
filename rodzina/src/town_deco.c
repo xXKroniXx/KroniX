@@ -174,7 +174,7 @@ void rail_scan(void) {
   for (int i = 0; i < G->nnode; i++) {
     const CNode *n = &G->node[i];
     for (int k = 0; k < 4; k++) {
-      float px = n->x + (k & 1 ? 1 : -1) * (n->hx + 0.45f), pz = n->z + (k & 2 ? 1 : -1) * (n->hz + 0.45f);
+      float px = n->x + (k & 1 ? 1 : -1) * (n->hx + CORNER_POLE), pz = n->z + (k & 2 ? 1 : -1) * (n->hz + CORNER_POLE);
       if ((n->light || k == 3) && is_walk(TT((int)floorf(px), (int)floorf(pz)))) kxc_circle(Tcoll, px, pz, 0.07f, KXC_SOLID | KXC_CAR);
     }
   }
@@ -294,7 +294,7 @@ void rail_chunk(float x0, float z0, float x1, float z1, int lod) {
     if (!IN(n->x, n->z)) continue;
     const char *ns = town_street_name(n->x, n->z, 1), *ew = town_street_name(n->x, n->z, 0);
     for (int k = 0; k < 4; k++) {
-      float sx = k & 1 ? 1 : -1, sz = k & 2 ? 1 : -1, px = n->x + sx * (n->hx + 0.45f), pz = n->z + sz * (n->hz + 0.45f);
+      float sx = k & 1 ? 1 : -1, sz = k & 2 ? 1 : -1, px = n->x + sx * (n->hx + CORNER_POLE), pz = n->z + sz * (n->hz + CORNER_POLE);
       if (!(n->light || k == 3) || !is_walk(TT((int)floorf(px), (int)floorf(pz)))) continue;
       mb_paint(0xFF2E4438, L_PAINT);
       mb_cyl(O, v3(px, 0.06f, pz), 0.075f, 0.05f, 0.14f, 8, 0); mb_cyl(O, v3(px, 0.2f, pz), 0.03f, 0.026f, 1.3f, 7, 0);

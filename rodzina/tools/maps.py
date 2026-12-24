@@ -82,7 +82,7 @@ add('polonia', ['name "Polonia — Back of the Yards"', 'music polonia', 'night 
     'npc bronek 26 3 bronek down s_bronek',
     'npc menel 4 7 menel up s_menel wander',
     'npc robotnik 18 7 robotnik up s_robotnik wander',
-    'npc zoska 9 8 zoska up s_zoska',
+    'npc zoska 7 8 zoska up s_zoska',
     'npc nico_p 16 3 nico down s_nico_polonia if PIEKARNIA_OK ifnot NICO_POZNANY',
 ])
 
@@ -628,18 +628,18 @@ g = [list(r) for r in [
     'jjjjjjjjjjjjjjjjjjjj',
     'jSSSuurrrrrfrrrSSSuj',
     'jrrrrrrrrrrrrrrrrrrj',
-    'jrrrrrrrrrrrrdddrrrj',
-    'jrhhhrrrrrrrrrrrrrrj',
+    'jrrrrrrrrrSrrdddrrrj',
+    'jrhhhrrrrrSrrrrrrrrj',
     'jrrtrrrrrrrrrrrrrrpj',
     'jrhhhrrrrrrrrrrrrrrj',
-    'jrrrrrrrrrrrrrrrrrrj',
-    'jprrrrrrrrhhrrhhrrmj',
+    'jrrrrrSSrrrrrSrrrrrj',
+    'jprrrrrrrrhhrSrhhrmj',
     'jrrrrrrrrrrrrrrrrrrj',
     'jjDjjjjjjjjjjjjjjjjj']]
 add('gabinet', ['ambient office', 'name "Ratusz — gabinet Victora Kane\'a"', 'music biuro', 'night 120', 'interior 2.2'], g, [
     'warp 2 10 @ratusz',
     'npc kane_g 14 2 kane down - if _SC_KANE_GAB',
-    'npc kane_go 10 3 ochroniarz down - if _SC_KANE_GAB',
+    'npc kane_go 11 4 ochroniarz down - if _SC_KANE_GAB',
 ])
 
 # ====================================================================== MIASTO: jedna duża mapa
@@ -925,10 +925,10 @@ PROPERTY_ENTS = [
     'npc kane_l 340 91 kane left - if _SC_LATARNIA',
     'npc lucia_l 338 93 lucia right - if _SC_LAT_LUCIA',
     'npc kessler_l 330 92 kessler right - if _SC_LAT_KESSLER',
-    'npc wyscig 266 176 lucky down s_wyscig_start if WYSCIG_OTWARTY',
-    'npc percy 266 176 lucky down - if _S_K_WYSCIG ifnot WYSCIG_OTWARTY',
-    'npc lucia_w 266 178 lucia down - if _S_K_WYSCIG',
-    'npc walsh_b 170 119 walsh down - if _S_K_WALSH ifnot _WALSH_JEDZIE',
+    'npc wyscig 264 172 lucky up s_wyscig_start if WYSCIG_OTWARTY',
+    'npc percy 264 172 lucky up - if _S_K_WYSCIG ifnot WYSCIG_OTWARTY',
+    'npc lucia_w 266 172 lucia up - if _S_K_WYSCIG',
+    'npc walsh_b 166 120 walsh up - if _S_K_WALSH ifnot _WALSH_JEDZIE',
     'npc lucia_r2 213 131 lucia left - if _S_K_RATUSZ',
     'npc rosa_n 143 118 pani left - if _S_K_PAOLO',
     'warp %d %d salon_aut 9 11 up' % DR['salon'],

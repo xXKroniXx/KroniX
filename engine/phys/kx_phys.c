@@ -309,6 +309,8 @@ int kxv_create(V3 pos, float yaw, V3 he, float mass, const KxVehicle *t) {
 KxVehicle *kxv(int id) { return id >= 0 && id < KXP_MAXVEH && VH[id].used ? &VH[id] : NULL; }
 void kxv_remove(int id) { KxVehicle *v = kxv(id); if (v) { kxp_remove(v->body); v->used = 0; } }
 
+float kxv_steer_limit(const KxVehicle *v, float speed) { return v->maxSteer / (1.0f + fabsf(speed) * (v->steerFade > 0 ? v->steerFade : 0.09f)); }
+
 /* siły zawieszenia i opon (wywoływane w każdym podkroku przed całkowaniem) */
 static void vehicle_forces(KxVehicle *v, float dt) {
   KxBody *b = &B[v->body];
@@ -317,7 +319,7 @@ static void vehicle_forces(KxVehicle *v, float dt) {
   v->speed = vlong;
   v->lateral = v3dot(b->v, q_rot(b->q, v3(0, 0, 1)));
   /* kierownica: mniejszy skręt przy prędkości, ograniczona szybkość obracania */
-  float want = v->steerIn * v->maxSteer / (1.0f + fabsf(vlong) * 0.09f);
+  float want = v->steerIn * kxv_steer_limit(v, vlong);
   float ds = want - v->steer, rate = 2.6f * dt;
   v->steer += ds > rate ? rate : ds < -rate ? -rate : ds;
   /* skrzynia automatyczna (bieg z prędkości) i obroty silnika */
@@ -382,10 +384,11 @@ static void vehicle_forces(KxVehicle *v, float dt) {
     V3 wr = v3(-wf.z, 0, wf.x); /* prawo */
     V3 vc = kxp_point_vel(v->body, cp);
     float vl = v3dot(vc, wf), vs = v3dot(vc, wr);
-    float mu = v->mu * v->gripScale * (i >= 2 && v->handbrake > 0.5f ? 0.38f : 1.0f);
+    float hb = v->handbrake > 0.5f, as = hb ? 0 : v->assist;
+    float mu = v->mu * v->gripScale * (i >= 2 ? (hb ? 0.38f : 1.0f + 0.12f * as) : 1.0f);
     float Fz = Fs;
     /* poślizg boczny: krzywa nasycenia (Pacejka „lite”) */
-    float alpha = atan2f(vs, fabsf(vl) + 1.2f);
+    float alpha = atan2f(vs, fabsf(vl) + 0.5f);
     float Fy = -mu * Fz * sinf(1.4f * atanf(7.0f * alpha));
     float maxY = fabsf(vs) * wheelMass / dt; /* nie przestrzeliwać zera */
     if (fabsf(Fy) > maxY) Fy = Fy > 0 ? maxY : -maxY;
@@ -398,12 +401,24 @@ static void vehicle_forces(KxVehicle *v, float dt) {
     }
     /* elipsa przyczepności */
     float tot = sqrtf(Fx * Fx + Fy * Fy), cap = mu * Fz * 1.05f;
+    if (tot > cap && as > 0 && fabsf(Fx) > 1e-5f) { /* najpierw oddaj gaz i hamulec, dopiero potem boczne trzymanie */
+      float room = sqrtf(fmaxf(0, cap * cap - Fy * Fy)), keep = fmaxf(room, fabsf(Fx) * (1 - as));
+      if (fabsf(Fx) > keep) Fx = Fx > 0 ? keep : -keep;
+      tot = sqrtf(Fx * Fx + Fy * Fy);
+    }
     if (tot > cap && tot > 1e-5f) { float s = cap / tot; Fx *= s; Fy *= s; v->slip[i] = 1.0f - s; }
     if (fabsf(alpha) > 0.25f && sp > 2.5f) v->slip[i] = fmaxf(v->slip[i], fabsf(alpha) - 0.2f);
     /* siła na wysokości lekko nad stykiem: realny przechył bez „łatwego dachowania” */
     V3 ap = v3add(cp, v3mul(v3sub(b->p, cp), 0.35f));
     kxp_force(v->body, ap, v3add(v3mul(wf, Fx), v3mul(wr, Fy)));
     v->spin[i] += vl / v->wheelR * dt;
+  }
+  /* stabilizacja toru: moment przeciw obrotowi większemu, niż wynika ze skrętu kół i przyczepności */
+  if (v->assist > 0 && v->handbrake < 0.5f && sp > 1.5f && (v->ground[2] || v->ground[3])) {
+    float wb = fmaxf(0.3f, v->mount[0].x - v->mount[2].x), lim = v->mu * v->gripScale * fabsf(PW.gravity.y) / sp;
+    float want = vlong * tanf(v->steer) / wb, w = b->w.y;
+    want = want > lim ? lim : want < -lim ? -lim : want;
+    if (fabsf(w) > fabsf(want) || w * want < 0) b->T.y -= (w - want) / fmaxf(1e-6f, b->iI.y) * 5.0f * v->assist;
   }
   /* opór powietrza */
   float vv = v3len(b->v);

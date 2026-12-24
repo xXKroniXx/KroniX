@@ -692,8 +692,8 @@ pt 251.5 146.5 0
 pt 201.5 146.5 0
 station 201.5 36 0 "Grand"
 station 201.5 121 0 "Quincy"
-station 201.5 184 0 "Chinatown"
-station 96.5 98.5 1 "Ashland"
+station 201.5 181 0 "Chinatown"
+station 94 98.5 1 "Ashland"
 station 156 98.5 1 "Halsted"
 station 237 98.5 1 "State/Lake"
 station 228 146.5 2 "Roosevelt"
@@ -1237,7 +1237,7 @@ warp 110 111 piekarnia 5 5 up
 npc bronek 121 113 bronek down s_bronek
 npc menel 99 117 menel up s_menel wander
 npc robotnik 113 117 robotnik up s_robotnik wander
-npc zoska 104 118 zoska up s_zoska
+npc zoska 102 118 zoska up s_zoska
 npc nico_p 111 113 nico down s_nico_polonia if PIEKARNIA_OK ifnot NICO_POZNANY
 warp 137 111 trattoria 6 8 up
 warp 151 111 kosciol 7 11 up
@@ -1288,10 +1288,10 @@ npc bronek_c 78 164 bronek down - if _SC_BRONEK_ZEW
 npc kane_l 340 91 kane left - if _SC_LATARNIA
 npc lucia_l 338 93 lucia right - if _SC_LAT_LUCIA
 npc kessler_l 330 92 kessler right - if _SC_LAT_KESSLER
-npc wyscig 266 176 lucky down s_wyscig_start if WYSCIG_OTWARTY
-npc percy 266 176 lucky down - if _S_K_WYSCIG ifnot WYSCIG_OTWARTY
-npc lucia_w 266 178 lucia down - if _S_K_WYSCIG
-npc walsh_b 170 119 walsh down - if _S_K_WALSH ifnot _WALSH_JEDZIE
+npc wyscig 264 172 lucky up s_wyscig_start if WYSCIG_OTWARTY
+npc percy 264 172 lucky up - if _S_K_WYSCIG ifnot WYSCIG_OTWARTY
+npc lucia_w 266 172 lucia up - if _S_K_WYSCIG
+npc walsh_b 166 120 walsh up - if _S_K_WALSH ifnot _WALSH_JEDZIE
 npc lucia_r2 213 131 lucia left - if _S_K_RATUSZ
 npc rosa_n 143 118 pani left - if _S_K_PAOLO
 warp 263 159 salon_aut 9 11 up
@@ -1901,18 +1901,18 @@ tiles
 jjjjjjjjjjjjjjjjjjjj
 jSSSuurrrrrfrrrSSSuj
 jrrrrrrrrrrrrrrrrrrj
-jrrrrrrrrrrrrdddrrrj
-jrhhhrrrrrrrrrrrrrrj
+jrrrrrrrrrSrrdddrrrj
+jrhhhrrrrrSrrrrrrrrj
 jrrtrrrrrrrrrrrrrrpj
 jrhhhrrrrrrrrrrrrrrj
-jrrrrrrrrrrrrrrrrrrj
-jprrrrrrrrhhrrhhrrmj
+jrrrrrSSrrrrrSrrrrrj
+jprrrrrrrrhhrSrhhrmj
 jrrrrrrrrrrrrrrrrrrj
 jjDjjjjjjjjjjjjjjjjj
 endtiles
 warp 2 10 miasto 212 130 down
 npc kane_g 14 2 kane down - if _SC_KANE_GAB
-npc kane_go 10 3 ochroniarz down - if _SC_KANE_GAB
+npc kane_go 11 4 ochroniarz down - if _SC_KANE_GAB
 
 @map mieszkanie
 ambient room

@@ -130,6 +130,7 @@ static void pad_poll(void) {
   padBtn[BTN_TAB] = (b & 0x0020) != 0;                 /* Back */
   padBtn[BTN_N] = (b & 0x0200) != 0;                   /* RB */
   padBtn[BTN_QUICK] = (b & 0x0100) != 0;               /* LB */
+  padBtn[BTN_CROUCH] = st.Gamepad.bLeftTrigger > 60;
   padBtn[BTN_JUMP] = (b & 0x0080) != 0;                /* prawa gałka */
   int rx = st.Gamepad.sThumbRX, ry = st.Gamepad.sThumbRY;
   padLookX = (rx > 8000 || rx < -8000) ? rx / 32768.0f * 9.0f : 0;
@@ -290,7 +291,8 @@ static void map_input(void) {
   g_btn_raw[BTN_JUMP] = keys[VK_SPACE] || padBtn[BTN_JUMP];
   g_btn_raw[BTN_B] = keys[VK_ESCAPE] || keys[VK_BACK] || padBtn[BTN_B] || mouseBtn[1];
   g_btn_raw[BTN_RUN] = keys[VK_SHIFT] || padBtn[BTN_RUN];
-  g_btn_raw[BTN_FIRE] = mouseBtn[0] || keys[VK_CONTROL] || padBtn[BTN_FIRE];
+  g_btn_raw[BTN_FIRE] = mouseBtn[0] || padBtn[BTN_FIRE];
+  g_btn_raw[BTN_CROUCH] = keys[VK_CONTROL] || keys['C'] || padBtn[BTN_CROUCH];
   g_btn_raw[BTN_RELOAD] = keys['R'] || padBtn[BTN_RELOAD];
   g_btn_raw[BTN_TAB] = keys[VK_TAB] || padBtn[BTN_TAB];
   g_btn_raw[BTN_W1] = keys['1'];

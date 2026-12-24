@@ -51,7 +51,7 @@ sub vincenzo "Kolejka na Ashland. Ojciec mówił, że to jedyny zegar w mieście
 ride "State/Lake" "Ashland"
 sub vincenzo "Matka mieszka teraz na zachodzie, za wiaduktem. Na Taylor Street nikt nie wynająłby nam nawet schodów."
 checkpoint
-say - "{y}Sterowanie:{-} WASD — ruch, mysz — rozglądanie się, Shift — bieg, Spacja — skok, E — rozmowa, drzwi i auta, M — mapa, Esc — menu. Złoty znacznik i linia na minimapie prowadzą do celu."
+say - "{y}Sterowanie:{-} WASD — ruch, mysz — rozglądanie się, Shift — bieg, Spacja — skok, Ctrl — kucanie, E — rozmowa, drzwi i auta, M — mapa, Esc — menu. Złoty znacznik i linia na minimapie prowadzą do celu."
 reach "Idź do mieszkania matki" @miasto 100 112 2
 next m_dom
 
@@ -255,7 +255,17 @@ clear M_HARACZ_TRWA
 set M_KOPERTA 1
 objective "Zanieś pieniądze Donowi (trattoria)" @don
 quest glowne "Wszystkie trzy koperty zebrane. Wróć do Dona Salvatore."
+end
 :nie
+ifnot HARACZ_LUIGI luigi
+ifnot HARACZ_ROSA rosa
+objective "Zbierz koperty: został Paddy O'Hara (pub)" @paddy
+end
+:rosa
+objective "Zbierz koperty: Signora Rosa (kwiaciarnia)" @rosa
+end
+:luigi
+objective "Zbierz koperty: Luigi (delikatesy)" @luigi
 
 @script m_koperta
 clear M_KOPERTA
@@ -501,7 +511,13 @@ clear MISJA_SZCZUR
 set M_OGON 1
 objective "Santo co czwartek o zmroku znika na dwie godziny. Obserwuj go z auta Nico (przed trattorią)" @santo
 quest glowne "Santo, kierowca Dona, spotyka się z kimś w płaszczu. Porozmawiaj z nim przy aucie, a potem jedź za nim."
+end
 :nie
+if TROP_KELNER lucia
+objective "Popytaj w trattorii: Beppe za barem" @kelner
+end
+:lucia
+objective "Popytaj w trattorii: Lucia" @lucia
 
 @script s_santo
 as santo

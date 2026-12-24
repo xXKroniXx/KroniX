@@ -790,7 +790,7 @@ void town_dynamic_draw(void) {
     static const float C3[3][3] = {{1.4f, 0.12f, 0.06f}, {1.3f, 0.8f, 0.1f}, {0.15f, 1.2f, 0.45f}};
     for (int k = 0; k < 4; k++) {
       float sx = k & 1 ? 1 : -1, sz = k & 2 ? 1 : -1;
-      float px = n->x + sx * (n->hx + 0.45f), pz = n->z + sz * (n->hz + 0.45f);
+      float px = n->x + sx * (n->hx + CORNER_POLE), pz = n->z + sz * (n->hz + CORNER_POLE);
       int ns = town_light_state(i, 1), ew = town_light_state(i, 0);
       /* czoła: ku osi N–S i ku osi W–E */
       r_glow(px, 1.62f - (2 - ns) * 0.0f + (ns == 0 ? 0.13f : ns == 2 ? -0.13f : 0), pz + sz * 0.1f, 0.14f, C3[ns][0], C3[ns][1], C3[ns][2]);

@@ -36,6 +36,14 @@ static int hasBg;
 #define DLG_FS 23.0f
 
 int script_running(void) { return V.state != VS_IDLE && V.state != VS_GOAL; }
+float script_reading(void) { /* ~14 znaków na sekundę i chwila na decyzję */
+  static int last = -1;
+  if (V.state != VS_SAY && V.state != VS_MENU) return 0;
+  if (V.pc * 8 + V.page == last) return 0;
+  last = V.pc * 8 + V.page;
+  return V.state == VS_MENU ? 4.0f : 0.7f + V.pageChars / 14.0f;
+}
+int script_has_bg(void) { return hasBg; }
 int script_active(void) { return V.state != VS_IDLE || hasBg; }
 Ent *script_self(void) { return V.state != VS_IDLE ? V.self : NULL; }
 int script_blocking(void) {

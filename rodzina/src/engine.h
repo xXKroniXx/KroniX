@@ -279,6 +279,7 @@ typedef struct {
   int cop;          /* policjant z pościgu (law.c): nie liczy się jako wróg misji */
   int spawnT;       /* >0: jeszcze za drzwiami (pojawi się za tyle klatek) */
   float hairAx, hairVx, hairAz, hairVz, prevAng; /* bezwładność włosów */
+  int patrol, patT; float patX, patZ; /* patrol między homeX/Z a patX/Z: 1 tam, 2 z powrotem; patT = postój z rozglądaniem */
   float goalX, goalZ; /* wbieganie z drzwi na pozycję (state 3) */
 } Ent;
 
@@ -296,6 +297,7 @@ typedef struct {
   int time, trans, tMap, tX, tY, tDir, grace;
   int tExact; float tPx, tPz, tYaw;      /* przejście w dokładne miejsce (wyjście ze sklepu) */
   int retMap; float retX, retZ, retYaw;  /* skąd weszliśmy do lokalu (warp @powrot) */
+  float crouch; /* 0 stoi .. 1 kuca */
   int seated; float seatEye, standX, standZ; /* siedzenie na krześle/ławce */
   int bannerT;
   int hurtT, flashT;
@@ -328,9 +330,13 @@ void cars_remove(int i);
 void cars_damage(int i, float d);
 void cars_cop_set(int i, int st);
 void cars_chase(int want, float x, float y, float z);   /* pościg: ile radiowozów i dokąd */
+#define CORNER_POLE 0.72f /* słup sygnalizacji i tablic: odsunięty od krawężnika, żeby skręcające auta o niego nie zahaczały */
 int cars_curb_spot(float x, float z, float *ox, float *oz, float *oang);
+void cars_curb_facing(float x, float z); /* następne miejsce przy krawężniku: przodem ku trasie do (x,z); 0,0 wyłącza */
 int cars_mission(int type, int col, float x, float z, float tx, float tz, int flee, float speed); /* auto fabularne jadące do celu */
 int cars_mission_done(int i);
+void cars_mission_hold(int i, int on);
+int cars_push_out(float *x, float *z, float gy, float r);
 int cars_route(float x, float y, float z, float tx, float tz, float (*pt)[2], int max); /* trasa po ulicach */
 void cars_autopilot(int on);                              /* test: ucieczka po ulicach bez gracza */
 void cars_force_out(void);                               /* wysadź gracza z auta (aresztowanie) */
@@ -440,6 +446,8 @@ void combat_init(void);
 void combat_update(void);
 void combat_draw_view(void);
 void combat_ent_update(Ent *e);
+int combat_sight(float dist, int run);
+int world_los_low(float x0, float z0, float x1, float z1); /* jak world_los, ale zasłaniają też niskie meble (gracz kuca) */
 void combat_draw_hud(void);
 void combat_lights(void);
 void combat_draw_world(void);
@@ -449,6 +457,19 @@ extern const char *WPN_NAMES[WPN_COUNT];
 /* ------------------------------------------------------------------ skrypty */
 void script_start(int idx, Ent *self);
 int script_running(void);
+/* bot testowy (bot.c) i podgląd misji */
+typedef struct { int goal, map, car, npc, stealth; float r, timer, dial, want; } MisInfo;
+void mission_info(MisInfo *o);
+void mission_skip(void);
+void mission_fail(const char *why);
+int script_has_bg(void); /* misja w tle pod bieżącym skryptem */
+extern int g_bot;
+void bot_set(int on);
+void bot_go(float x, float z);
+void bot_frame(void);
+float script_reading(void); /* szacowany czas czytania bieżącej kwestii [s], liczony raz na kwestię */
+void cars_pilot(float x, float z, float v); /* prowadzi auto gracza do celu; v = 0 wyłącza */
+int cars_pilot_there(void);
 int script_active(void);   /* trwa skrypt albo misja w tle (cel w świecie) */
 int script_resume(const char *name, int off); /* wznowienie od punktu kontrolnego */
 int script_pos(char *name, int n, int *off);

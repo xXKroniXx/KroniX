@@ -34,6 +34,7 @@ enum {
   BTN_QUICK,                              /* szybki przedmiot (H / pad: LB) */
   BTN_JUMP,                               /* skok / hamulec ręczny (Spacja / pad: prawa gałka) */
   BTN_MAP,                                /* plan / mapa (M) */
+  BTN_CROUCH,                             /* kucanie (Ctrl, C / pad: lewy spust) */
   BTN_COUNT
 };
 

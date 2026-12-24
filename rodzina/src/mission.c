@@ -9,7 +9,7 @@ const char *MI_NAMES[MI_COUNT] = {"reach", "park", "board", "mcar", "npccar", "t
 
 #define NSUB 24
 static struct {
-  int goal;                            /* MI_* albo -1 */
+  int goal, skip;                      /* MI_* albo -1; skip: test pomija cel */
   int label, jump;                     /* etykieta porażki celu; etykieta, do której skaczemy */
   int map, npcGoal; float gx, gz, gr;
   const char *text;
@@ -37,6 +37,14 @@ void mission_reset(void) { memset(&Q, 0, sizeof Q); Q.goal = -1; Q.car = Q.npc =
 const char *mission_fail_text(void) { return failText[0] ? failText : NULL; }
 void mission_fail_clear(void) { failText[0] = 0; }
 int mission_jump(void) { return Q.jump; }
+
+/* porażka spoza skryptu: areszt, szpital, rozbite auto */
+void mission_fail(const char *why) {
+  script_abort();
+  snprintf(failText, sizeof failText, "%s", why);
+  if (g_testdrv) printf("misja nieudana: %s\n", failText);
+  game_set_mode(MODE_GAMEOVER);
+}
 
 /* ---------------------------------------------------------------- pomocnicze */
 static float d2p(float x, float z) { return sqrtf((x - W.px) * (x - W.px) + (z - W.pz) * (z - W.pz)); }
@@ -76,7 +84,7 @@ static Ent *guard_ent(const char *type, int x, int y, int dir, int wander) {
   Ent *e = world_spawn(type, x, y, 0);
   if (!e) return NULL;
   static const float A[4] = {0, -PI_F / 2, PI_F / 2, PI_F};
-  e->x = e->homeX = x + 0.5f; e->z = e->homeZ = y + 0.5f; e->ang = A[dir & 3]; e->state = 0; e->stateT = 0; e->spawnT = 0;
+  e->x = e->homeX = x + 0.5f; e->z = e->homeZ = y + 0.5f; e->ang = A[dir & 3]; e->state = 0; e->stateT = 0; e->spawnT = 0; e->patrol = 0;
   e->d->wander = wander;
   return e;
 }
@@ -109,7 +117,23 @@ int mission_exec(Cmd *k) {
       x = k->i[2]; y = k->i[3]; m = map_resolve(k->s[1], &x, &y);
       Q.cUsed = 1; Q.cType = k->i[0]; Q.cCol = k->i[1]; Q.chp = 100; Q.car = -1;
       Q.cx = x + 0.5f; Q.cz = y + 0.5f; Q.cang = 0;
-      if (W.map == m) { cars_curb_spot(Q.cx, Q.cz, &Q.cx, &Q.cz, &Q.cang); car_put(); }
+      if (W.map == m) {
+        /* auto stoi przodem w stronę, w którą zaraz pojedzie: najbliższy cel w skrypcie albo kierunek ucieczki */
+        float tx = 0, tz = 0;
+        for (Cmd *n = k + 1; n < S.cmds + S.ncmds && n < k + 14; n++) {
+          if (n->op != OP_MISSION) { if (n->op == OP_END) break; continue; }
+          int gx, gz;
+          if (n->n == MI_NPCCAR) { gx = n->i[4]; gz = n->i[5]; if (map_resolve(n->s[2], &gx, &gz) != m) break; }
+          else if ((n->n == MI_REACH || n->n == MI_PARK) && !n->i[3]) { gx = n->i[0]; gz = n->i[1]; if (map_resolve(n->s[1], &gx, &gz) != m) break; }
+          else continue;
+          tx = gx + 0.5f; tz = gz + 0.5f;
+          break;
+        }
+        cars_curb_facing(tx, tz);
+        cars_curb_spot(Q.cx, Q.cz, &Q.cx, &Q.cz, &Q.cang);
+        cars_curb_facing(0, 0);
+        car_put();
+      }
       return 0;
     case MI_NPCCAR: {
       int x2 = k->i[4], y2 = k->i[5];
@@ -117,10 +141,12 @@ int mission_exec(Cmd *k) {
       npc_drop();
       if (W.map != m || in_auto()) return 0;
       Q.npc = cars_mission(k->i[0], k->i[1], x + 0.5f, y + 0.5f, x2 + 0.5f, y2 + 0.5f, k->i[7], k->i[6] / 100.0f);
+      if (Q.cUsed && (Q.car < 0 || car_player() != Q.car)) cars_mission_hold(Q.npc, 1); /* ruszy, gdy zacznie się pogoń */
       return 0;
     }
     case MI_TAIL: case MI_WRECK:
       if (in_auto()) return 0;
+      cars_mission_hold(Q.npc, 0);
       Q.goal = k->n; Q.label = k->i[9]; Q.t = 0; Q.farT = Q.nearT = 0; Q.shotT = 1; Q.maxD = (float)k->i[0]; objective(k->s[0]);
       { CarInfo c; Q.hp0 = npc_info(&c) ? c.hp : 0; Q.px = c.x; Q.pz = c.z; }
       return 1;
@@ -136,7 +162,8 @@ int mission_exec(Cmd *k) {
       x = k->i[0]; y = k->i[1];
       if (k->s[1]) map_resolve(k->s[1], &x, &y);
       else if (W.region >= 0) { x += S.regions[W.region].x; y += S.regions[W.region].y; }
-      guard_ent(k->s[0], x, y, k->i[2], k->i[3]);
+      Ent *e = guard_ent(k->s[0], x, y, k->i[2], k->i[3]);
+      if (e && k->i[6]) { e->patrol = 1; e->patX = x + k->i[4] - k->i[0] + 0.5f; e->patZ = y + k->i[5] - k->i[1] + 0.5f; e->patT = 40; }
       return 0;
     }
     case MI_STEALTH: Q.stealth = k->i[0] && !in_auto(); Q.stealthLabel = k->i[9]; return 0;
@@ -149,9 +176,9 @@ int mission_exec(Cmd *k) {
       if (!g_autoplay && (!g_testdrv || getenv("KX_AUTOSAVE_TEST"))) { save_game(); ui_toast("Punkt kontrolny"); }
       return 0;
     case MI_FAILED:
+      script_abort(); /* czyści stan misji, więc powód wpisujemy dopiero potem */
       snprintf(failText, sizeof failText, "%s", k->s[0]);
-      printf("misja nieudana: %s\n", failText);
-      script_abort();
+      if (g_testdrv) printf("misja nieudana: %s\n", failText);
       if (!in_auto()) game_set_mode(MODE_GAMEOVER);
       return 0;
     case MI_TITLE: if (in_auto()) return 0; Q.goal = MI_TITLE; Q.label = -1; Q.t = 0; Q.t1 = k->s[0]; Q.t2 = k->s[1]; sfx_play(SFX_BELL); return 2;
@@ -242,6 +269,11 @@ static int poll_clock(void) {
 int mission_poll(void) {
   CarInfo c;
   Q.t++;
+  if (Q.cUsed && Q.car >= 0 && cars_info(Q.car, &c) && c.hp <= 0) { /* auto z misji rozbite: dokończ dowolnym innym */
+    if (car_player() == Q.car) ui_toast("Auto rozbite. Znajdź inne i jedź dalej");
+    Q.cUsed = 0; Q.car = -1;
+  }
+  if (Q.skip) { Q.skip = 0; world_marker_set(-1, 0, 0, NULL); return done(); }
   if (Q.goal != MI_TITLE && Q.goal != MI_SAFE && Q.goal != MI_SETCLOCK) {
     if (Q.timerOn) {
       float t0 = Q.timer;
@@ -270,7 +302,7 @@ int mission_poll(void) {
       world_marker_set(-1, 0, 0, NULL);
       return done();
     }
-    case MI_BOARD: if (Q.car < 0 && in_city()) car_put(); return Q.car >= 0 && car_player() == Q.car ? done() : 0;
+    case MI_BOARD: if (Q.car < 0 && in_city()) car_put(); return (Q.car >= 0 ? car_player() == Q.car : !Q.cUsed && car_player() >= 0) ? done() : 0;
     case MI_TAIL: {
       if (!npc_info(&c)) return fail_to(Q.label);
       float d = d2p(c.x, c.z);
@@ -284,11 +316,13 @@ int mission_poll(void) {
     case MI_WRECK: {
       if (!npc_info(&c)) return fail_to(Q.label);
       float d = d2p(c.x, c.z);
-      Q.farT = d > 70 ? Q.farT + 1.0f / 60 : fmaxf(0, Q.farT - 1.0f / 30);
-      if (cars_mission_done(Q.npc) || Q.farT > 7) return fail_to(Q.label);
+      Q.farT = d > 85 ? Q.farT + 1.0f / 60 : fmaxf(0, Q.farT - 1.0f / 30);
+      if (cars_mission_done(Q.npc) || Q.farT > 9) return fail_to(Q.label);
+      Q.nearT = fabsf(c.speed) < 0.7f && Q.t > 240 ? Q.nearT + 1.0f / 60 : fmaxf(0, Q.nearT - 1.0f / 60);
+      if (Q.nearT > 4 && d < 26) { cars_damage(Q.npc, 100); return done(); } /* wbił się w coś i nie ruszy */
       /* człowiek na siedzeniu pasażera strzela w opony i silnik */
       Q.shotT -= 1.0f / 60;
-      if (Q.shotT <= 0 && car_player() >= 0 && d < 9 && world_los(W.px, W.pz, c.x, c.z)) { Q.shotT = 0.45f + (rand() % 40) / 100.0f; sfx_play(SFX_PISTOL); if (rand() % 3) cars_damage(Q.npc, 3.2f); }
+      if (Q.shotT <= 0 && car_player() >= 0 && d < 12 && world_los(W.px, W.pz, c.x, c.z)) { Q.shotT = 0.45f + (rand() % 40) / 100.0f; sfx_play(SFX_PISTOL); if (rand() % 3) cars_damage(Q.npc, 4.8f); }
       if (c.hp <= 22) { cars_damage(Q.npc, 100); return done(); }
       return 0;
     }
@@ -302,6 +336,14 @@ int mission_poll(void) {
   }
   return done();
 }
+
+void mission_info(MisInfo *o) { /* podgląd stanu dla bota testowego */
+  o->goal = Q.goal; o->map = Q.map; o->car = Q.car; o->npc = Q.npc; o->stealth = Q.stealth; o->r = Q.gr; o->timer = Q.timerOn ? Q.timer : 0;
+  o->dial = Q.goal == MI_SETCLOCK ? Q.mins : Q.dial;
+  o->want = Q.goal == MI_SETCLOCK ? Q.hh % 12 * 60 + Q.mm : Q.code[Q.step & 3];
+}
+
+void mission_skip(void) { if (Q.goal == MI_WRECK && Q.npc >= 0) cars_damage(Q.npc, 100); if (Q.goal == MI_LOSECOPS) law_clear(); Q.skip = 1; }
 
 /* co klatkę świata, także gdy cel nie jest aktywny */
 void mission_tick(void) {

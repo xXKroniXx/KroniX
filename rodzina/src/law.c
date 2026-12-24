@@ -201,6 +201,7 @@ void law_script(const char *what) {
   char b[128];
   if (!strcmp(what, "free")) { law_clear(); W.grace = 120; return; }
   if (!strcmp(what, "jail")) {
+    if (script_has_bg() || script_active()) { law_clear(); if (script_has_bg()) { L.held = 0; mission_fail("Policja zgarnęła cię w trakcie roboty."); return; } }
     int fine = 20 * st + H.gold / 12;
     if (fine > H.gold) fine = H.gold;
     H.gold -= fine;
@@ -228,7 +229,7 @@ void law_script(const char *what) {
   }
 }
 int law_player_down(void) {
-  if (!L.stars || world_enemies_alive() > 0 || S.maps[W.map].interior) return 0;
+  if (!L.stars || script_active() || world_enemies_alive() > 0 || S.maps[W.map].interior) return 0;
   H.hp = 1;
   cars_force_out();
   law_script("hospital");
