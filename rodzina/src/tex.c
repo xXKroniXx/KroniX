@@ -24,12 +24,12 @@ static void t_cloth(void) {
 static void t_skin(void) { fill(rgb(0xF2F0EE), 0.3f); grain(0.05f, 12, 5); }
 
 static void t_asphalt(void) {
-  fill(rgb(0x2E2F33), 0.32f);
+  fill(rgb(0x3C3C3E), 0.2f);
   for (int y = 0; y < N; y++)
     for (int x = 0; x < N; x++) {
       float u = (float)x / N, v = (float)y / N;
       float n = fbm(u, v, 6, 5, 11);
-      C4 c = mixc(rgb(0x26272B), rgb(0x3E3F44), n);
+      C4 c = mixc(rgb(0x47474A), rgb(0x636160), n);
       float sp = rnd01(x, y, 12);
       if (sp > 0.93f) c = mulc(c, 1.25f);
       if (sp < 0.05f) c = mulc(c, 0.75f);
@@ -38,31 +38,36 @@ static void t_asphalt(void) {
       float crack = f2 - w;
       if (crack < 0.035f && fbm(u, v, 9, 3, 14) > 0.55f) c = mulc(c, 0.55f);
       float pud = fbm(u + 0.3f, v, 3, 4, 15);
-      float gloss = 0.3f + n * 0.1f;
-      if (pud > 0.6f) { float k = (pud - 0.6f) / 0.06f; if (k > 1) k = 1; c = mixc(c, mulc(c, 0.55f), k); gloss = gloss + (1.0f - gloss) * k; }
+      float gloss = 0.2f + n * 0.1f;
+      if (pud > 0.6f) { float k = (pud - 0.6f) / 0.06f; if (k > 1) k = 1; c = mixc(c, mulc(c, 0.8f), k); gloss += 0.12f * k; } /* łaty i plamy oleju */
       c.a = gloss;
       PX(x, y) = c;
     }
 }
+/* płyty chodnikowe ok. 1,2 m: delikatne fugi, przebarwienia, drobne pęknięcia */
 static void t_sidewalk(void) {
-  fill(rgb(0x8A8780), 0.22f);
   for (int y = 0; y < N; y++)
     for (int x = 0; x < N; x++) {
-      float u = (float)x / N, v = (float)y / N;
-      int slab = (x / 256) + (y / 256) * 2;
-      float n = fbm(u, v, 8, 4, 21 + slab);
-      C4 c = mixc(rgb(0x7A776F), rgb(0x9D9990), n);
-      c = mulc(c, 0.94f + 0.12f * rnd01(slab, 0, 22));
+      float u = (float)x / N, v = (float)y / N, f2;
+      int sx = x / 128, sy = y / 128, ex = x % 128, ey = y % 128;
+      int slab = sx + sy * 4;
+      C4 c = mixc(rgb(0x85817A), rgb(0x9C978E), fbm(u, v, 10, 4, 21));
+      c = mulc(c, 0.95f + 0.1f * rnd01(slab, 0, 22));
       float st = fbm(u, v, 3, 3, 23);
-      if (st > 0.62f) c = mulc(c, 0.88f);
-      int ex = x % 256, ey = y % 256;
+      if (st > 0.6f) c = mulc(c, 1 - fminf(0.13f, (st - 0.6f) * 1.6f));
+      float cr = worley(u, v, 3, 24, &f2, NULL);
+      if (f2 - cr < 0.012f && rnd01(slab, 1, 25) > 0.55f) c = mulc(c, 0.78f);
       float h = 1;
-      if (ex < 3 || ex > 252 || ey < 3 || ey > 252) { c = mulc(c, 0.55f); h = 0.3f; }
-      c.a = 0.22f + (st > 0.66f ? 0.5f : 0);
+      int e = ex < ey ? ex : ey, e2 = 127 - (ex > ey ? ex : ey);
+      if (e2 < e) e = e2;
+      if (e < 1) { c = mulc(c, 0.74f); h = 0.6f; }
+      else if (e < 3) c = mulc(c, 0.93f);
+      c.a = 0.2f + (st > 0.66f ? 0.45f : 0);
       PX(x, y) = c;
       HX(x, y) = h;
     }
-  relief(1.5f, 0.0f);
+  speckle(0.04f, 26);
+  relief(0.5f, 0.0f);
 }
 static void t_cobble(void) {
   for (int y = 0; y < N; y++)
@@ -344,43 +349,99 @@ static void t_window(void) {
   rectc(0, N / 4 - 4, N, 8, m, 0, 0);
   rectc(0, 3 * N / 4 - 4, N, 8, m, 0, 0);
 }
-static void t_shopwin(void) {
-  fill(rgb(0x2A2620), 0.9f);
-  for (int y = 0; y < N; y++)
-    for (int x = 0; x < N; x++) {
-      float v = (float)y / N;
-      C4 c = mixc(rgb(0x6A5A44), rgb(0x2A2218), v);
-      c.a = 0.9f;
-      PX(x, y) = c;
+/* witryny: atlas 2x2 — [0,0] konfekcja, [1,0] spożywczy, [0,1] apteka i alkohole, [1,1] dom towarowy */
+static int swx, swy;
+static void sw_ell(float cx, float cy, float rx, float ry, uint32_t col) { /* bryłka z cieniowaniem */
+  C4 c = rgb(col);
+  for (int y = (int)(cy - ry); y <= (int)(cy + ry); y++)
+    for (int x = (int)(cx - rx); x <= (int)(cx + rx); x++) {
+      float dx = (x - cx) / rx, dy = (y - cy) / ry, d = dx * dx + dy * dy;
+      if (d > 1 || x < 0 || y < 0 || x > 255 || y > 255) continue;
+      C4 q = mulc(c, 0.55f + 0.6f * fmaxf(0, 1 - (dx + 0.35f) * (dx + 0.35f) - (dy + 0.4f) * (dy + 0.4f)));
+      q.a = 0.85f; PX(swx + x, swy + y) = q;
     }
-  /* półki z towarem */
-  for (int s = 0; s < 3; s++) {
-    int sy = 150 + s * 120;
-    rectc(20, sy, N - 40, 10, rgb(0x5A3A22), 0, 0);
-    for (int k = 0; k < 9; k++) {
-      int gx = 40 + k * 50 + (int)(rnd01(k, s, 131) * 10);
-      int gh = 30 + (int)(rnd01(k, s, 132) * 50);
-      uint32_t cols[6] = {0xC8A050, 0x8A3A2A, 0x3A6A8A, 0xD8D0B0, 0x6A8A3A, 0xA05A8A};
-      C4 g = rgb(cols[hsh(k, s, 133) % 6]);
-      if (rnd01(k, s, 134) > 0.5f) disc((float)gx + 15, (float)sy - gh / 2, gh / 2.2f, g, 1);
-      else rectc(gx, sy - gh, 30, gh, g, 0, 0);
+}
+static void sw_box(int x0, int y0, int w, int h, uint32_t col, int round) { /* pudełko; round: cieniowane jak walec */
+  C4 c = rgb(col);
+  for (int y = y0; y < y0 + h; y++)
+    for (int x = x0; x < x0 + w; x++) {
+      if (x < 0 || y < 0 || x > 255 || y > 255) continue;
+      float u = (x - x0 + 0.5f) / w, k = round ? 0.45f + 0.75f * (1 - (u - 0.38f) * (u - 0.38f) * 3.4f) : (u > 0.86f ? 0.7f : 1) * (y == y0 ? 1.25f : 1);
+      C4 q = mulc(c, fmaxf(0.3f, k)); q.a = 0.85f; PX(swx + x, swy + y) = q;
     }
+}
+static void sw_bottle(int x, int y, int w, int h, uint32_t col) {
+  sw_box(x, y - h * 3 / 5, w, h * 3 / 5, col, 1);
+  sw_ell(x + w * 0.5f, y - h * 0.6f, w * 0.5f, h * 0.1f, col);
+  sw_box(x + w / 3, y - h, w - w / 3 * 2, h * 2 / 5, col, 1);
+  sw_box(x + w / 3 - 1, y - h - 2, w - w / 3 * 2 + 2, 5, 0xB08A50, 1);
+  sw_box(x + 1, y - h * 2 / 5, w - 2, h / 4, 0xE8DCC0, 1);
+}
+static void sw_shelf(int y) { sw_box(0, y, 256, 6, 0x5A3A22, 0); for (int x = 0; x < 256; x++) for (int e = 0; e < 7; e++) PX(swx + x, swy + y + 6 + e) = mulc(PX(swx + x, swy + y + 6 + e), 0.45f + e * 0.07f); }
+static void sw_hat(float x, float y, uint32_t c) { sw_ell(x, y, 19, 5, c); sw_ell(x, y - 7, 12, 9, c); sw_box((int)x - 12, (int)y - 6, 24, 4, 0x1A1614, 1); }
+static void sw_dummy(int x, uint32_t coat, uint32_t shirt, int dress) {
+  sw_box(x - 2, 200, 4, 40, 0x3A2A1C, 1); sw_ell(x, 240, 15, 4, 0x3A2A1C);
+  if (dress) { for (int y = 118; y < 214; y++) { int w = (int)(y < 140 ? 17 - (y - 118) * 0.22f : 12 + (y - 140) * 0.24f); sw_box(x - w, y, w * 2, 1, coat, 1); } sw_ell(x, 118, 17, 9, coat); sw_box(x - 12, 140, 24, 5, shirt, 1); }
+  else {
+    for (int y = 108; y < 200; y++) { int w = (int)(y < 122 ? 22 : 21 - (y < 150 ? (y - 122) * 0.18f : 5 - (y - 150) * 0.09f)); sw_box(x - w, y, w * 2, 1, coat, 1); }
+    sw_ell(x, 108, 22, 9, coat);
+    for (int y = 102; y < 142; y++) { int w = (142 - y) / 5; sw_box(x - w, y, w * 2, 1, shirt, 0); }
+    sw_box(x - 2, 106, 5, 34, 0x8A2A24, 1);
+    for (int k = 0; k < 3; k++) sw_ell(x + 1, 150 + k * 13, 2, 2, 0xD8C890);
   }
-  /* odblask szyby */
-  for (int y = 0; y < N; y++)
-    for (int x = 0; x < N; x++) {
-      float u = (float)x / N, v = (float)y / N;
-      float r = fmaxf(0, sinf((u * 1.5f + v) * 5.0f));
-      C4 *p = &PX(x, y);
-      p->r += r * 0.08f; p->g += r * 0.09f; p->b += r * 0.1f;
+  sw_box(x - 5, 88, 10, 14, 0xD8B898, 1); sw_ell(x, 78, 11, 14, 0xE0C0A0);
+}
+static void t_shopwin(void) {
+  for (int q = 0; q < 4; q++) {
+    swx = (q & 1) * 256; swy = (q >> 1) * 256;
+    static const uint32_t B0[4] = {0x8A6A58, 0xA89468, 0x5A6A60, 0x7A6A7A}, B1[4] = {0x3A2420, 0x4A3A22, 0x20302C, 0x302834};
+    for (int y = 0; y < 256; y++)
+      for (int x = 0; x < 256; x++) { /* tło: zasłona w fałdach, u dołu blat */
+        C4 c = mixc(rgb(B0[q]), rgb(B1[q]), y / 256.0f);
+        c = mulc(c, 0.86f + 0.14f * sinf(x * 0.21f + sinf(y * 0.02f) * 0.7f));
+        if (y > 236) c = mulc(rgb(0x6A4A2C), 1.1f - (y - 236) * 0.02f);
+        c.a = 0.85f; PX(swx + x, swy + y) = c;
+      }
+    if (q == 0) {
+      sw_dummy(66, 0x3A4456, 0xE8E4DA, 0); sw_dummy(190, 0x9A3444, 0xE8D8A0, 1);
+      sw_hat(66, 62, 0x3A3430); sw_ell(190, 64, 14, 11, 0x8A2C3A);
+      sw_shelf(48); sw_hat(26, 46, 0x6A5A48); sw_hat(128, 46, 0x2A2A30); sw_hat(232, 46, 0x8A7A60);
+      sw_box(108, 212, 40, 22, 0xC8B890, 0); sw_box(114, 196, 30, 16, 0x7A8A9A, 0); /* pudła na koszule */
+      for (int k = 0; k < 2; k++) { sw_ell(24 + k * 14, 234, 12, 5, 0x5A2E1A); sw_ell(222 + k * 14, 234, 11, 5, 0x1C1818); }
+    } else if (q == 1) {
+      sw_box(0, 18, 256, 4, 0x9A9A98, 1);
+      for (int k = 0; k < 9; k++) { int x = 16 + k * 28; if (k % 3 == 1) { sw_box(x - 1, 20, 2, 12, 0xC8B890, 0); sw_ell(x, 52, 13, 24, 0x9A4A34); sw_ell(x, 34, 6, 8, 0xE0C8A8); } else for (int e = 0; e < 4; e++) sw_ell(x + (e & 1 ? 2 : -2), 32 + e * 13, 5, 8, 0xA04030); }
+      sw_shelf(146); sw_shelf(236);
+      for (int k = 0; k < 6; k++) sw_ell(22 + k * 21, 138, 13, 9, k % 2 ? 0xB87838 : 0xC88A48);
+      for (int r = 0; r < 4; r++) for (int k = 0; k < 4 - r; k++) sw_box(152 + k * 24 + r * 12, 126 - r * 20, 20, 19, (k + r) & 1 ? 0xB03428 : 0x3A6A4A, 1);
+      for (int r = 0; r < 4; r++) for (int k = 0; k < 6 - r; k++) sw_ell(20 + k * 17 + r * 8, 226 - r * 14, 9, 9, r % 2 ? 0xC03A28 : 0xD8A030);
+      sw_ell(170, 214, 32, 19, 0xE8C860); sw_box(170, 196, 30, 36, 0xF0DC90, 0); /* ser */
+      for (int k = 0; k < 3; k++) sw_bottle(212 + k * 14, 235, 12, 56, 0xE8E8DC);
+    } else if (q == 2) {
+      for (int r = 0; r < 3; r++) {
+        int y = 84 + r * 76;
+        sw_shelf(y);
+        for (int x = 8, k = 0; x < 240; k++) { int w = 13 + (int)(rnd01(k, r, 131) * 9), h = 34 + (int)(rnd01(k, r, 132) * 28); static const uint32_t C[7] = {0x3A6A3A, 0x7A4A1C, 0x2A4A7A, 0xA8B8A8, 0x8A2A24, 0xC8A040, 0x4A7A7A}; sw_bottle(x, y, w, h, C[hsh(k, r, 133) % 7]); x += w + 4; }
+      }
+    } else {
+      sw_shelf(110); sw_shelf(236);
+      sw_box(18, 52, 58, 58, 0x6A3C1E, 1); sw_ell(47, 52, 29, 26, 0x7A4826); sw_ell(47, 58, 18, 16, 0xC8A870); sw_box(30, 84, 34, 10, 0x2A1C10, 0); for (int k = 0; k < 3; k++) sw_ell(35 + k * 12, 101, 4, 4, 0xD8C090); /* radio */
+      sw_ell(118, 74, 24, 24, 0x5A3A20); sw_ell(118, 74, 19, 19, 0xF0E8D4); sw_box(117, 58, 2, 17, 0x181818, 0); sw_box(118, 73, 13, 2, 0x181818, 0); /* zegar */
+      sw_box(176, 72, 5, 38, 0xB89448, 1); sw_ell(178, 108, 17, 4, 0xB89448); for (int y = 40; y < 74; y++) { int w = 12 + (y - 40) / 2; sw_box(178 - w, y, w * 2, 1, 0xE8D090, 1); } /* lampa */
+      for (int k = 0; k < 6; k++) sw_box(212 + k * 7, 78 - (k % 3) * 5, 6, 32 + (k % 3) * 5, (uint32_t[]){0x7A2A24, 0x2A4A3A, 0x3A3A6A, 0x8A6A2A, 0x5A2A4A, 0x3A5A6A}[k], 1);
+      sw_box(14, 176, 74, 60, 0x7A5030, 0); sw_box(20, 182, 62, 6, 0x4A2C18, 0); sw_ell(51, 160, 30, 26, 0xC8A050); sw_ell(51, 160, 21, 18, 0x4A3A20); /* gramofon */
+      sw_ell(130, 210, 24, 25, 0xD8D8D0); sw_ell(130, 184, 9, 6, 0x303030); sw_box(152, 198, 22, 5, 0xD8D8D0, 1); /* czajnik */
+      for (int k = 0; k < 4; k++) sw_box(186 + (k % 2) * 6, 214 - k * 20, 54 - k * 8, 20, (uint32_t[]){0xB8A070, 0x8A3430, 0x4A6A7A, 0xC8B890}[k], 0);
     }
-  C4 m = rgb(0x18120C);
-  m.a = 0.3f;
-  rectc(0, 0, N, 12, m, 0, 0);
-  rectc(0, N - 12, N, 12, m, 0, 0);
-  rectc(0, 0, 12, N, m, 0, 0);
-  rectc(N - 12, 0, 12, N, m, 0, 0);
-  rectc(N / 2 - 5, 0, 10, N, m, 0, 0);
+    /* odblask szyby i rama */
+    for (int y = 0; y < 256; y++)
+      for (int x = 0; x < 256; x++) {
+        float r = fmaxf(0, sinf((x * 1.5f + y) / 256.0f * 4.6f + q));
+        C4 *p = &PX(swx + x, swy + y);
+        p->r += r * r * 0.07f; p->g += r * r * 0.08f; p->b += r * r * 0.09f;
+        if (x < 4 || x > 251 || y < 4 || y > 251) *p = rgb(0x1C140E);
+      }
+  }
 }
 static void t_door(void) {
   planks(0x4A2E1A, 0x5A3A22, 1, 0.4f, 141, 0);
@@ -547,7 +608,7 @@ static void t_grass(void) {
   for (int y = 0; y < N; y++)
     for (int x = 0; x < N; x++) {
       float u = (float)x / N, v = (float)y / N;
-      C4 c = mixc(rgb(0x2E4422), rgb(0x52703A), fbm(u, v, 12, 5, 221));
+      C4 c = mixc(rgb(0x48562F), rgb(0x7A8652), fbm(u, v, 12, 5, 221));
       c = mulc(c, 0.85f + 0.3f * rnd01(x, y, 222));
       c.a = 0.2f;
       PX(x, y) = c;
@@ -722,19 +783,47 @@ static void t_faces(void) {
   fill(rgb(0xF4F0EC), 0.3f);
   for (int i = 0; i < 16; i++) face(i);
 }
+/* cztery ćwiartki: [0,0] kępa liści, [1,0] kępa trawy, [0,1] gałąź świerku, [1,1] krzew */
+static void leaf(float cx, float cy, float r, float sq, C4 c, int x0, int y0, int x1, int y1) {
+  for (int y = (int)(cy - r); y <= (int)(cy + r); y++)
+    for (int x = (int)(cx - r); x <= (int)(cx + r); x++) {
+      if (x < x0 || y < y0 || x >= x1 || y >= y1) continue;
+      float dx = (x - cx) / r, dy = (y - cy) / (r * sq);
+      if (dx * dx + dy * dy > 1) continue;
+      C4 cc = mulc(c, 0.86f + 0.22f * (1 - dy));
+      cc.a = 1;
+      PX(x, y) = cc;
+    }
+}
 static void t_foliage(void) {
-  for (int i = 0; i < N * N; i++) { I[i].r = 0.2f; I[i].g = 0.3f; I[i].b = 0.15f; I[i].a = 0; }
-  for (int k = 0; k < 900; k++) {
-    float cx = rnd01(k, 0, 291) * N, cy = rnd01(k, 1, 291) * N, r = 10 + rnd01(k, 2, 291) * 18;
-    C4 c = mixc(rgb(0x24401E), rgb(0x5A7A30), rnd01(k, 3, 291));
-    for (int y = (int)(cy - r); y <= (int)(cy + r); y++)
-      for (int x = (int)(cx - r); x <= (int)(cx + r); x++) {
-        float dx = (x - cx) / r, dy = (y - cy) / (r * 0.6f);
-        if (dx * dx + dy * dy > 1) continue;
-        C4 cc = mulc(c, 0.8f + 0.3f * (1 - dy));
-        cc.a = 1;
-        PX(x, y) = cc;
-      }
+  const int H = N / 2;
+  for (int i = 0; i < N * N; i++) { I[i].r = 0.2f; I[i].g = 0.28f; I[i].b = 0.14f; I[i].a = 0; }
+  for (int q = 0; q < 2; q++) { /* liście: od ciemnych w głębi do jasnych z wierzchu */
+    int ox = q ? H : 0, oy = q ? H : 0;
+    for (int k = 0; k < 760; k++) {
+      float t = k / 760.0f, a = rnd01(k, q, 291) * 6.2832f, rr = sqrtf(rnd01(k, q + 2, 292)) * (1 - 0.12f * t);
+      float lump = 0.82f + 0.18f * sinf(a * 5 + q * 2);
+      float cx = ox + H * 0.5f + cosf(a) * rr * H * 0.44f * lump, cy = oy + H * (q ? 0.62f : 0.5f) + sinf(a) * rr * H * (q ? 0.34f : 0.44f) * lump;
+      C4 c = mixc(rgb(0x2A3E1C), rgb(0x86A048), t * 0.75f + 0.25f * rnd01(k, q + 4, 293));
+      leaf(cx, cy, 5 + rnd01(k, q + 6, 294) * 6, 0.62f, c, ox, oy, ox + H, oy + H);
+    }
+  }
+  for (int k = 0; k < 90; k++) { /* źdźbła trawy */
+    float b = H + H * 0.5f + (rnd01(k, 0, 295) - 0.5f) * H * 0.5f, lean = (rnd01(k, 1, 295) - 0.5f) * H * 0.62f, h = H * (0.45f + 0.5f * rnd01(k, 2, 295));
+    C4 c0 = mixc(rgb(0x3A4A20), rgb(0x9AA858), rnd01(k, 3, 295));
+    for (int s = 0; s < (int)h; s++) {
+      float t = s / h, x = b + lean * t * t, w = 3.4f * (1 - t) + 0.7f;
+      for (int e = (int)(x - w); e <= (int)(x + w); e++) if (e >= H && e < N && H - 1 - s >= 0) { C4 c = mulc(c0, 0.6f + 0.55f * t); c.a = 1; PX(e, H - 1 - s) = c; }
+    }
+  }
+  for (int r = 0; r < 26; r++) { /* gałąź świerku: igły opadające od środka */
+    float y = H + 6 + r * (H - 12) / 26.0f, w = H * 0.5f * (0.25f + 0.72f * r / 26.0f);
+    for (int k = 0; k < 90; k++) {
+      float u = rnd01(k, r, 296) * 2 - 1, x0 = H * 0.5f + u * w, y0 = y + fabsf(u) * 9 + rnd01(k, r, 297) * 8;
+      C4 c = mixc(rgb(0x1E3420), rgb(0x5A7C48), rnd01(k, r, 298) * (0.5f + 0.5f * r / 26.0f));
+      int L = 9 + (int)(rnd01(k, r, 299) * 10);
+      for (int s = 0; s < L; s++) for (int e = 0; e < 3; e++) { int px = (int)(x0 + u * s * 0.55f) + e, py = (int)(y0 + s); if (px >= 0 && px < H && py >= H && py < N) { c.a = 1; PX(px, py) = c; } }
+    }
   }
 }
 static void t_fence(void) {
@@ -864,14 +953,16 @@ static void poster(const char *top, const char *mid, const char *bot, uint32_t b
   text_center(FONT_BOLD, 40, N / 2, 420, bot, F, 3, 0.03f);
 }
 
-const char *SIGN_TEXT[16] = {
+const char *SIGN_TEXT[NSIGNS] = {
   "BAKERY", "DELICATESSEN", "BARBER SHOP", "PAWN SHOP", "HARDWARE", "LAUNDRY", "TOBACCO", "PHARMACY",
-  "TRATTORIA BELLA NAPOLI", "O'HARA'S PUB", "HOTEL LEXINGTON", "TAILOR", "GROCERY", "CHOP SUEY", "TEA HOUSE", "GINO'S TOOLS"};
-static void t_signs(void) {
+  "TRATTORIA BELLA NAPOLI", "O'HARA'S PUB", "HOTEL LEXINGTON", "TAILOR", "GROCERY", "CHOP SUEY", "TEA HOUSE", "GINO'S TOOLS",
+  "LAKE STATE BANK", "MAJESTIC THEATRE", "CITY GARAGE", "GRAND HOTEL", "DINER", "FLOWERS", "BOOKS", "JEWELER",
+  "SHOE REPAIR", "MUSIC STORE", "DAILY HERALD", "POLICE", "HOSPITAL", "MOTOR CARS", "GASOLINE", "BILLIARDS"};
+static void t_signs(int base) {
   for (int r = 0; r < 8; r++)
     for (int c = 0; c < 2; c++) {
       int x0 = c * 256, y0 = r * 64;
-      int idx = r * 2 + c;
+      int idx = base + r * 2 + c;
       uint32_t bgs[4] = {0x1E2A22, 0x2A1A1E, 0x1A1E2A, 0x2A2418};
       for (int y = y0; y < y0 + 64; y++)
         for (int x = x0; x < x0 + 256; x++) {
@@ -900,6 +991,197 @@ static void t_neon(void) {
   }
 }
 
+/* ---------------------------------------------------------------- duże miasto */
+static void two_tone(uint32_t a, uint32_t b, int per, int oct, float gloss, int seed) {
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) {
+      C4 c = mixc(rgb(a), rgb(b), fbm((float)x / N, (float)y / N, per, oct, seed));
+      c.a = gloss;
+      PX(x, y) = c;
+    }
+}
+static void t_granite(void) { two_tone(0x8E8C88, 0xB4B1AA, 24, 4, 0.3f, 501); speckle(0.16f, 502); for (int y = 0; y < N; y++) for (int x = 0; x < 3; x++) PX(x, y) = mulc(PX(x, y), 0.6f); }
+static void t_sand(void) {
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) {
+      float u = (float)x / N, v = (float)y / N;
+      float w = 0.5f + 0.5f * sinf((v * 14 + fbm(u, v, 4, 3, 511) * 2.4f) * 6.2831853f);
+      C4 c = mixc(rgb(0xB39A6E), rgb(0xD6C094), fbm(u, v, 6, 4, 512) * 0.7f + w * 0.3f);
+      c.a = 0.08f;
+      PX(x, y) = c;
+    }
+  speckle(0.07f, 513);
+}
+static void t_dirt(void) {
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) {
+      float u = (float)x / N, v = (float)y / N, f2;
+      C4 c = mixc(rgb(0x4E4030), rgb(0x7C6A50), fbm(u, v, 5, 5, 521));
+      if (worley(u, v, 26, 522, &f2, NULL) < 0.2f) c = mulc(c, 1.2f);
+      float mud = fbm(u, v, 3, 3, 523);
+      c.a = 0.08f;
+      if (mud > 0.63f) { c = mulc(c, 0.72f); c.a = 0.5f; }
+      PX(x, y) = c;
+    }
+  speckle(0.08f, 524);
+}
+static void t_rock(void) {
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) {
+      float u = (float)x / N, v = (float)y / N, f2;
+      float n = fbm(u, v, 5, 6, 531), d = worley(u, v, 7, 532, &f2, NULL), e = f2 - d;
+      C4 c = mixc(rgb(0x55524C), rgb(0x8C877C), n);
+      if (e < 0.06f) c = mulc(c, 0.55f + e * 7);
+      if (fbm(u, v, 4, 4, 533) > 0.6f) c = mixc(c, rgb(0x5A6A3A), 0.45f);
+      c.a = 0.12f;
+      PX(x, y) = c;
+      HX(x, y) = n + fminf(e * 2, 0.5f);
+    }
+  relief(2.2f, 0.2f);
+}
+static void t_wildgrass(void) {
+  two_tone(0x4A5C2A, 0x7E8C46, 7, 5, 0.05f, 541);
+  for (int k = 0; k < 9000; k++) {
+    int x = (int)(rnd01(k, 0, 542) * N), y = (int)(rnd01(k, 1, 542) * N), l = 5 + (int)(rnd01(k, 2, 542) * 10);
+    C4 c = mixc(rgb(0x4A5A28), rgb(0x9A9450), rnd01(k, 3, 542));
+    int sl = (int)(rnd01(k, 4, 542) * 5) - 2;
+    for (int q = 0; q < l; q++) { C4 *p = &PX(x + q * sl / 6, y - q); C4 m = mixc(*p, c, 0.65f); m.a = 0.05f; *p = m; }
+  }
+}
+static void t_siding(void) { /* szalówka: poziome deski z cieniem pod zakładem */
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) {
+      int row = y / 32, e = y % 32;
+      C4 c = mulc(rgb(0xD8D4CA), 0.92f + 0.1f * fbm((float)x / N, (float)y / N, 10, 4, 551) + 0.04f * rnd01(row, 0, 552));
+      if (e > 28) c = mulc(c, 0.55f);
+      else c = mulc(c, 1.0f - (28 - e) * 0.004f);
+      c.a = 0.2f;
+      PX(x, y) = c;
+    }
+}
+static void t_shingle(void) {
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) {
+      int row = y / 32, off = (row & 1) * 24, col = ((x + off) & (N - 1)) / 48;
+      C4 c = mixc(rgb(0x4A3C34), rgb(0x7A5E4C), rnd01(col, row, 561));
+      c = mulc(c, 0.85f + 0.25f * fbm((float)x / N, (float)y / N, 20, 3, 562));
+      if (y % 32 > 27) c = mulc(c, 0.5f);
+      if (((x + off) & (N - 1)) % 48 < 2) c = mulc(c, 0.6f);
+      c.a = 0.1f;
+      PX(x, y) = c;
+    }
+}
+static void t_terracotta(void) { /* glazurowane płyty elewacyjne */
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) {
+      int row = y / 64, off = (row & 1) * 64, ex = (x + off) % 128, ey = y % 64;
+      C4 c = mulc(rgb(0xDCD4C0), 0.93f + 0.08f * rnd01((x + off) / 128, row, 571));
+      c = mulc(c, 0.94f + 0.1f * fbm((float)x / N, (float)y / N, 8, 4, 572));
+      if (ex < 2 || ey < 2) c = mulc(c, 0.72f);
+      c.a = 0.45f;
+      PX(x, y) = c;
+    }
+}
+static void t_rivet(void) {
+  two_tone(0xB8BCB8, 0xD0D2CC, 8, 4, 0.35f, 581);
+  for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) if (fbm((float)x / N, (float)y / N, 5, 4, 582) > 0.62f) PX(x, y) = mixc(PX(x, y), rgb(0x8A5A3A), 0.4f);
+  for (int k = 0; k < 16; k++)
+    for (int l = 0; l < 4; l++) {
+      float cx = k * 32 + 16, cy = l * 128 + (l & 1 ? 110 : 18);
+      disc(cx + 1.5f, cy + 1.5f, 5, rgb(0x6A6C6A), 0.7f);
+      disc(cx, cy, 4, rgb(0xD8DAD6), 0.9f);
+    }
+}
+static void t_mullion(void) { /* stalowe okno fabryczne: małe szybki, część zabielona i wybita */
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) {
+      int px = x / 64, py = y / 64, ex = x % 64, ey = y % 64;
+      float r = rnd01(px, py, 591);
+      C4 c = r > 0.86f ? rgb(0x2A2E30) : r > 0.6f ? rgb(0xB8C0B8) : mixc(rgb(0x7A8E94), rgb(0xA8B8BC), rnd01(px, py, 592));
+      c = mulc(c, 0.9f + 0.15f * fbm((float)x / N, (float)y / N, 8, 3, 593));
+      c.a = 0.85f;
+      if (ex < 5 || ey < 5) { c = rgb(0x24282A); c.a = 0.2f; }
+      PX(x, y) = c;
+    }
+}
+static void t_garage(void) {
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) {
+      int ex = x % 128, ey = y % 128;
+      C4 c = mulc(rgb(0xC8C0B0), 0.9f + 0.12f * fbm((float)x / N, (float)y / N, 10, 4, 601));
+      if (ex < 6 || ey < 6) c = mulc(c, 0.5f);
+      else if (ex < 14 || ey < 14 || ex > 120 || ey > 120) c = mulc(c, 0.82f);
+      if (y < 128 && ex > 16 && ex < 118 && ey > 16 && ey < 118) { c = rgb(0x5A6A74); c.a = 0.9f; } else c.a = 0.2f;
+      PX(x, y) = c;
+    }
+}
+/* stare reklamy malowane na ścianach: 2 kolumny x 4 rzędy (256x128); a = krycie farby */
+static void t_ghost(void) {
+  static const char *A[8] = {"KRAKUS FLOUR", "SMOKE TIP TOP", "DR. HALE'S TONIC", "LAKESIDE LARD", "WAREHOUSE", "ROYAL CROWN SOAP", "COAL & ICE", "FURNITURE"};
+  static const char *Bt[8] = {"BEST FOR BREAD", "5 CENTS", "GOOD FOR NERVES", "PURE & WHITE", "SPACE FOR RENT", "WASHES CLEAN", "DELIVERED DAILY", "EASY CREDIT"};
+  static const uint32_t bg[8] = {0x2E4A5E, 0x6A2A22, 0x3A4A32, 0x8A7A4A, 0x3A3632, 0x7A5A2A, 0x2A2E3A, 0x5A3A4A};
+  for (int k = 0; k < 8; k++) {
+    int x0 = (k & 1) * 256, y0 = (k >> 1) * 128;
+    for (int y = y0; y < y0 + 128; y++) for (int x = x0; x < x0 + 256; x++) PX(x, y) = rgb(bg[k]);
+    for (int e = 0; e < 3; e++) { rectc(x0 + 6, y0 + 6 + e, 244, 1, rgb(0xD8CCAA), 0, 0); rectc(x0 + 6, y0 + 119 + e, 244, 1, rgb(0xD8CCAA), 0, 0); }
+    float sz = 46;
+    while (text_w(FONT_SERIF, sz, A[k], 1) > 232) sz -= 1;
+    text_center(FONT_SERIF, sz, x0 + 128, y0 + 66, A[k], rgb(0xE8DCBC), 1, 0.05f);
+    sz = 26;
+    while (text_w(FONT_BOLD, sz, Bt[k], 1) > 220) sz -= 1;
+    text_center(FONT_BOLD, sz, x0 + 128, y0 + 102, Bt[k], rgb(0xE8C878), 1, 0.02f);
+  }
+  for (int y = 0; y < N; y++) /* spłowiałe i odpadające */
+    for (int x = 0; x < N; x++) {
+      float w = fbm((float)x / N, (float)y / N, 9, 5, 611);
+      C4 *p = &PX(x, y);
+      *p = mixc(*p, rgb(0x7A5648), 0.25f + 0.35f * w);
+      p->a = w > 0.62f || (y % 32 < 2 && w > 0.4f) ? 0.0f : 0.9f;
+    }
+}
+static const char *STREETS[] = {"Grand Avenue", "Chicago Avenue", "Kinzie Street", "Fulton Street", "Wacker Drive", "Lake Street", "Taylor Street",
+  "Jackson Boulevard", "Roosevelt Road", "Cermak Road", "35th Street", "Ashland Avenue", "Halsted Street", "Wells Street", "State Street", "Wabash Avenue",
+  "Michigan Avenue", "Packers Avenue", "Western Avenue", "Paulina Street", "Racine Avenue",
+  "Grand", "Quincy", "Chinatown", "Ashland", "Halsted", "State/Lake", "Roosevelt"}; /* stacje kolejki */
+int street_sign_row(const char *name) {
+  for (int i = 0; i < (int)(sizeof STREETS / sizeof STREETS[0]); i++) if (!strcmp(STREETS[i], name)) return i;
+  return -1;
+}
+static void t_streets(void) { /* 32 wiersze po 16 px, tekst na połowie szerokości rozciągnięty w UV */
+  C4 bg = rgb(0x16261E);
+  bg.a = 0.5f;
+  fill(bg, 0.5f);
+  for (int i = 0; i < (int)(sizeof STREETS / sizeof STREETS[0]); i++) {
+    char b[32];
+    int n = 0;
+    for (const char *p = STREETS[i]; *p && n < 31; p++) b[n++] = (char)(*p >= 'a' && *p <= 'z' ? *p - 32 : *p);
+    b[n] = 0;
+    float sz = 15;
+    while (text_w(FONT_BOLD, sz, b, 1) > 248) sz -= 0.5f;
+    text_center(FONT_BOLD, sz, 128, i * 16 + 13, b, rgb(0xF4F0E4), 1, 0.05f);
+  }
+}
+/* elewacje z daleka (LOD): 1 kratka = 1 przęsło x 1 piętro; 8 x 8 przęseł w warstwie */
+static void t_far(int kind) {
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) {
+      int bx = x / 64, by = y / 64, ex = x % 64, ey = y % 64;
+      float n = fbm((float)x / N, (float)y / N, 12, 4, 621 + kind);
+      C4 c = kind == 0 ? mixc(rgb(0x74402F), rgb(0x92563F), n) : kind == 1 ? mixc(rgb(0x96907F), rgb(0xB4AC98), n) : mixc(rgb(0xA8A08E), rgb(0xC6BEA8), n);
+      if (kind == 0 && (y % 8) == 0) c = mulc(c, 0.86f);
+      int win = kind == 0 ? (ex > 18 && ex < 46 && ey > 14 && ey < 49) : kind == 1 ? (ex > 8 && ex < 56 && ey > 12 && ey < 48) : (ex > 16 && ex < 48 && ey > 6 && ey < 46);
+      c.a = 0.15f;
+      if (kind == 2 && ex > 16 && ex < 48 && ey >= 46) c = mulc(c, 0.55f); /* ciemne pasy podokienne */
+      if (win) {
+        float r = rnd01(bx, by, 631 + kind);
+        c = r > 0.64f ? mixc(rgb(0xE0A858), rgb(0xFFE0A0), rnd01(bx, by, 634)) : mixc(rgb(0x2A323A), rgb(0x46525E), rnd01(bx, by, 635));
+        if (ey == 31 || ey == 30) c = mulc(c, 0.6f);
+        c.a = 0.8f;
+      } else if (kind == 0 && ex > 15 && ex < 49 && ey >= 49 && ey < 53) c = rgb(0xB4AA98);
+      PX(x, y) = c;
+    }
+}
+
 /* ---------------------------------------------------------------- generacja */
 void tex_generate(void) {
   kxp_begin();
@@ -912,8 +1194,8 @@ void tex_generate(void) {
       case L_ASPHALT: t_asphalt(); break;
       case L_SIDEWALK: t_sidewalk(); break;
       case L_COBBLE: t_cobble(); break;
-      case L_BRICK: bricks(0x8A3A28, 0xA8503A, 0xB0A898, 16, 6, 401); break;
-      case L_BRICK_DARK: bricks(0x4A2E22, 0x6A4230, 0x8A8478, 16, 6, 411); break;
+      case L_BRICK: bricks(0x84493A, 0xA2654F, 0xAAA294, 16, 6, 401); break;
+      case L_BRICK_DARK: bricks(0x54392E, 0x74503F, 0x8A8478, 16, 6, 411); break;
       case L_STONE: t_stone(); break;
       case L_PLASTER: t_plaster(); break;
       case L_WALLPAPER_RED: damask(rgb(0x5A1218), rgb(0x7A2A26), 421); break;
@@ -939,7 +1221,8 @@ void tex_generate(void) {
       case L_POSTER1: poster("THE BLUE MOON", "JAZZ", "NIGHTLY \xe2\x80\xa2 DANCING", 0x1A2A4A, 0xE8DCC0, 0xE8B84A, 461); break;
       case L_POSTER2: poster("VOTE FOR", "KANE", "ALDERMAN \xe2\x80\xa2 1933", 0x5A1A1A, 0xF0E6D0, 0xF0E6D0, 471); break;
       case L_POSTER3: poster("A CENTURY OF", "1933", "PROGRESS \xe2\x80\xa2 CHICAGO", 0x1A3A3A, 0xF0E6D0, 0xF0B850, 481); break;
-      case L_SIGNS: t_signs(); break;
+      case L_SIGNS: t_signs(0); break;
+      case L_SIGNS2: t_signs(16); break;
       case L_NEON: t_neon(); break;
       case L_TABLECLOTH: t_tablecloth(); break;
       case L_LEATHER: t_leather(); break;
@@ -965,6 +1248,22 @@ void tex_generate(void) {
       case L_PAINT: t_paint(); break;
       case L_CHROME: t_chrome(); break;
       case L_TIRE: t_tire(); break;
+      case L_GRANITE: t_granite(); break;
+      case L_SAND: t_sand(); break;
+      case L_DIRT: t_dirt(); break;
+      case L_ROCK: t_rock(); break;
+      case L_WILDGRASS: t_wildgrass(); break;
+      case L_SIDING: t_siding(); break;
+      case L_SHINGLE: t_shingle(); break;
+      case L_TERRACOTTA: t_terracotta(); break;
+      case L_RIVET: t_rivet(); break;
+      case L_MULLION: t_mullion(); break;
+      case L_GARAGE: t_garage(); break;
+      case L_GHOST: t_ghost(); break;
+      case L_STREETS: t_streets(); break;
+      case L_FAR_BRICK: t_far(0); break;
+      case L_FAR_STONE: t_far(1); break;
+      case L_FAR_DECO: t_far(2); break;
     }
     kxp_layer_store(L);
   }

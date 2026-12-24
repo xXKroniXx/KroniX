@@ -11,7 +11,8 @@ Gry na silniku: **KroniX: Rodzina** (`../rodzina`) — FPP + tycoon mafii, Chica
 | Katalog | Co zawiera | Nagłówek |
 |---|---|---|
 | `kx.h`, `core/` | kontrakt platforma ↔ gra, akcje wejścia, stan myszy, `Input`, UTF-8 | `kx.h` |
-| `gfx/` | renderer (HDR, bloom, MSAA, światła, mgła, deszcz, poświaty, szkielety), matematyka, siatki | `render.h` |
+| `gfx/` | renderer (HDR, bloom, MSAA, światła, cienie słońca, niebo z chmurami, mgła, deszcz, poświaty, szkielety), matematyka, siatki | `render.h` |
+| `gfx/kx_stream.*` | strumieniowanie dużych map: kwartały szczegółowe przy graczu, LOD w oddali | `kx_stream.h` |
 | `gfx/kx_proc.*` | proceduralne tekstury: szum, relief, napisy, tablica warstw | `kx_proc.h` |
 | `gfx/ui2d.c`, `font_data.*` | UI 2D, czcionki SDF z polskimi znakami | `render.h` (`d2_*`) |
 | `audio/` | syntezator muzyki (MML), efekty, tło dźwiękowe, pogłos, silnik auta | `kx_audio.h` |

@@ -4,7 +4,7 @@
 #include <math.h>
 #include <string.h>
 
-static KxPhysWorld PW = {{0, -9.81f, 0}, 0, 0, 0, 0, 0.6f, 1, 4, 6};
+static KxPhysWorld PW = {.gravity = {0, -9.81f, 0}, .collH = 0.6f, .collMask = 1, .substeps = 4, .iters = 6};
 static KxBody B[KXP_MAXBODY];
 static KxVehicle VH[KXP_MAXVEH];
 
@@ -104,7 +104,19 @@ void kxp_force(int id, V3 point, V3 F) {
 void kxp_clear_impacts(void) { for (int i = 0; i < KXP_MAXBODY; i++) { B[i].impact = 0; B[i].hitStatic = 0; } }
 
 /* ---------------------------------------------------------------- świat statyczny */
-static float ground_at(float x, float z) { return PW.ground ? PW.ground(PW.ctx, x, z) : 0.0f; }
+static float ground_at(float x, float y, float z) { return PW.ground ? PW.ground(PW.ctx, x, y, z) : 0.0f; }
+/* normalna pochyłego terenu; uskoki (krawężniki) traktujemy jak płaskie */
+static V3 ground_normal(float x, float y, float z, float g) {
+  const float e = 0.25f;
+  float gx = (ground_at(x + e, y, z) - ground_at(x - e, y, z)) / (2 * e), gz = (ground_at(x, y, z + e) - ground_at(x, y, z - e)) / (2 * e);
+  float s2 = gx * gx + gz * gz;
+  (void)g;
+  if (s2 < 1e-6f || s2 > 0.8f) return v3(0, 1, 0);
+  /* uskok: różnica tylko po jednej stronie */
+  float mx = ground_at(x + e, y, z) + ground_at(x - e, y, z) - 2 * g, mz = ground_at(x, y, z + e) + ground_at(x, y, z - e) - 2 * g;
+  if (fabsf(mx) > 0.05f || fabsf(mz) > 0.05f) return v3(0, 1, 0);
+  return v3norm(v3(-gx, 1, -gz));
+}
 static int solid_at(int ix, int iz) { return PW.solid ? PW.solid(PW.ctx, ix, iz) : 0; }
 /* wypchnięcie koła (x,z,r) z kafli-ścian: suma wektorów; 1 = kolizja */
 static int wall_push(float x, float z, float r, float *ox, float *oz) {
@@ -150,14 +162,20 @@ static void add_contact(int a, int b, V3 p, V3 n, float depth) {
 }
 /* punkt bryły vs świat statyczny */
 static void point_static(int id, V3 P, float r) {
-  float g = ground_at(P.x, P.z);
-  if (P.y - r < g) add_contact(id, -1, v3(P.x, P.y - r, P.z), v3(0, 1, 0), g - (P.y - r));
+  float g = ground_at(P.x, P.y, P.z);
+  if (P.y - r < g) add_contact(id, -1, v3(P.x, P.y - r, P.z), ground_normal(P.x, P.y, P.z, g), g - (P.y - r));
+  if (PW.barrier) {
+    V3 bn;
+    float bd;
+    if (PW.barrier(PW.ctx, P, &bn, &bd)) add_contact(id, -1, P, bn, bd);
+  }
+  if (PW.level && PW.level(PW.ctx, P.x, P.y - r, P.z)) return;
   float ox, oz;
   if (wall_push(P.x, P.z, r, &ox, &oz)) {
     float d = sqrtf(ox * ox + oz * oz);
     if (d > 1e-5f) add_contact(id, -1, P, v3(ox / d, 0, oz / d), d);
   }
-  if (PW.coll && P.y - r < PW.collH) {
+  if (PW.coll && P.y - r < g + PW.collH) {
     float px = P.x, pz = P.z;
     if (kxc_resolve(PW.coll, &px, &pz, r + 0.01f, PW.collMask)) {
       float dx = px - P.x, dz = pz - P.z, d = sqrtf(dx * dx + dz * dz);
@@ -329,14 +347,14 @@ static void vehicle_forces(KxVehicle *v, float dt) {
     if (down.y > -0.3f) { v->compress[i] = 0; continue; } /* auto na boku/dachu */
     /* podłoże pod kołem: koło jest okręgiem, więc stopień (krawężnik) „wtacza się” łagodnie —
      * próbki przed i za punktem styku obniżone o strzałkę łuku koła */
-    float g0 = ground_at(mp.x, mp.z);
+    float g0 = ground_at(mp.x, mp.y, mp.z);
     {
       V3 f0 = q_rot(b->q, v3(1, 0, 0));
       float R = v->wheelR;
       for (int k = -2; k <= 2; k++) {
         if (!k) continue;
         float d = R * 0.42f * k, sag = R - sqrtf(fmaxf(0, R * R - d * d));
-        float gk = ground_at(mp.x + f0.x * d, mp.z + f0.z * d) - sag;
+        float gk = ground_at(mp.x + f0.x * d, mp.y, mp.z + f0.z * d) - sag;
         if (gk > g0) g0 = gk;
       }
     }
@@ -447,7 +465,7 @@ void kxp_step(float dt) {
         else b->sleepT = 0;
       }
       /* bezpiecznik: bryła pod ziemią (np. teleport) wraca na powierzchnię */
-      float g = ground_at(b->p.x, b->p.z);
+      float g = ground_at(b->p.x, b->p.y, b->p.z);
       if (b->p.y < g - 2.0f) { b->p.y = g + b->he.y + 0.05f; b->v = v3(0, 0, 0); }
     }
   }

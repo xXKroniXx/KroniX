@@ -31,7 +31,8 @@ V3 m4_dir(M4 m, V3 d);
 
 /* ------------------------------------------------------------------ siatki */
 enum { VF_ALPHATEST = 1, VF_UNLIT = 2, VF_NOFOG = 4, VF_WATER = 8, VF_FOLIAGE = 16, VF_FIRE = 32,
-       VF_NIGHT = 64 /* emisja skalowana porą dnia (r_set_night): okna, neony, szyldy */ };
+       VF_NIGHT = 64, /* emisja skalowana porą dnia (r_set_night): okna, neony, szyldy */
+       VF_WINDOWS = 128 /* tekstura z oknami (alfa > 0.7 = szyba): w dzień szyby gasną do ciemnego szkła */ };
 typedef struct {
   float p[3], n[3], uv[3]; /* uv[2] = warstwa tablicy tekstur */
   uint8_t c[4];            /* kolor (sRGB) + a = emisja */
@@ -80,6 +81,7 @@ typedef struct {
   int ssao;        /* cienie kontaktowe (ambient occlusion) 0/1 */
   int dynres;      /* dynamiczna rozdzielczość: obniża skalę, gdy GPU nie wyrabia 60 FPS */
   int fxaa;        /* tanie wygładzanie krawędzi w przebiegu końcowym (gdy MSAA wyłączone) */
+  int shadows;     /* cienie słońca: 0 brak, 1 = mapa 1024, 2 = 2048, 3 = 2048 z miększą krawędzią */
 } RCfg;
 extern RCfg g_cfg;
 
@@ -99,9 +101,11 @@ typedef struct {
   int interior;     /* bez nieba */
   float moon;       /* 0..1 widoczność księżyca */
   float stars;
+  float clouds;     /* 0..1 zachmurzenie (niebo proceduralne) */
 } REnv;
 
 extern int g_winW, g_winH;
+extern float g_viewFar;   /* zasięg widzenia kamery (domyślnie 450) */
 extern float g_time;      /* sekundy (animacje shaderów) */
 extern M4 g_view, g_proj, g_vp;
 extern V3 g_camPos;
@@ -110,6 +114,13 @@ int r_init(void);               /* 0 = ok */
 extern char g_glError[1024];    /* pierwszy błąd kompilacji shaderów (pusty = brak) */
 void r_resize(int w, int h);
 void r_frame_begin(const RCam *cam, const REnv *env);
+/* cienie słońca (dwie kaskady). Przed r_frame_begin, dla k = 0 (blisko: wszystko) i 1 (daleko: tylko świat statyczny):
+ *   if (r_shadow_begin(&cam, &env, k)) { ...te same funkcje rysujące co w kadrze...; r_shadow_end(); }
+ * W tym przebiegu r_visible_* odrzuca względem światła, a r_light/r_glow/r_cone/r_puff nic nie robią.
+ * Zwraca 0, gdy cienie są wyłączone, słońce za słabe albo mapa kaskady jest jeszcze aktualna. */
+int r_shadow_begin(const RCam *cam, const REnv *env, int cascade);
+void r_shadow_end(void);
+int r_shadow_active(void); /* 1 = trwa przebieg cieni (gra może pominąć animacje zależne od czasu) */
 void r_light(float x, float y, float z, float r, float g, float b, float radius);
 void r_spot(float x, float y, float z, float dx, float dy, float dz, float cosOuter, float r, float g, float b, float radius); /* światło stożkowe (reflektory, latarki) */
 void r_lights_commit(void);

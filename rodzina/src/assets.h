@@ -11,11 +11,16 @@ enum {
   L_VELVET, L_BOOKS, L_STAINED, L_GRASS, L_TIN_CEILING, L_WAINSCOT, L_TILE_WHITE, L_FACES, L_FOLIAGE,
   L_FENCE, L_GRATE, L_SKYLINE, L_NEWSPAPER, L_MAPWALL, L_MARBLE, L_BOTTLES, L_PAINTING, L_FIRE, L_GRAVEL,
   L_PAINT, L_CHROME, L_TIRE,
+  /* duże miasto */
+  L_GRANITE, L_SAND, L_DIRT, L_ROCK, L_WILDGRASS, L_SIDING, L_SHINGLE, L_TERRACOTTA, L_RIVET, L_MULLION, L_GARAGE,
+  L_SIGNS2, L_GHOST, L_STREETS, L_FAR_BRICK, L_FAR_STONE, L_FAR_DECO,
   L_COUNT
 };
 
 void tex_generate(void);          /* tworzy tablicę tekstur i ustawia ją w rendererze */
-extern const char *SIGN_TEXT[16]; /* szyldy (8 rzędów po 2 w warstwie L_SIGNS) */
+#define NSIGNS 32
+extern const char *SIGN_TEXT[NSIGNS]; /* szyldy (po 8 rzędów x 2 w warstwach L_SIGNS i L_SIGNS2) */
+int street_sign_row(const char *name); /* wiersz tabliczki z nazwą ulicy w L_STREETS (32 wiersze) albo -1 */
 
 /* modele rekwizytów */
 enum {

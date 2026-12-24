@@ -417,6 +417,73 @@ static void parse_script_line(char *line) {
   }
 }
 
+/* opis dużego miasta (generator tools/miasto.py) */
+static float fval(int i) { return sval(i) ? (float)atof(sval(i)) : 0.0f; }
+static const char *DECO_NAMES[DK_COUNT] = {"chimney", "gasholder", "watertower", "stockgate", "cattle", "boxcar", "tankcar", "locomotive", "silo", "crane",
+  "fountain", "statue", "bandstand", "gazebo", "lighthouse", "boat", "freighter", "cabin", "woodpile", "lookout", "radiomast", "lumber", "coal", "stall"};
+static int parse_city_line(MapDef *m, const char *c) {
+  static const char *KW[] = {"street", "path", "pt", "node", "edge", "b", "rail", "station", "deco", "fence", "area", "hmap", "h"};
+  int k = -1;
+  for (int i = 0; i < 13; i++) if (!strcmp(c, KW[i])) k = i;
+  if (k < 0) return 0;
+  if (!m->city) m->city = (CityDef *)calloc(1, sizeof(CityDef));
+  CityDef *g = m->city;
+#define ROOM(n, cap) if (g->n >= (cap)) { err("za dużo wpisów '%s'", c); return 1; }
+  switch (k) {
+    case 0: {
+      ROOM(nst, CM_STREET)
+      CStreet *s = &g->st[g->nst++];
+      s->ns = sval(1) && !strcmp(sval(1), "NS");
+      s->typ = (u8)(sval(2) ? sval(2)[0] : 'S');
+      s->sw = s->typ == 'N' ? 1 : s->typ == 'B' ? 3 : 2;
+      s->rw = s->typ == 'M' ? 5 : s->typ == 'B' ? 7 : 3;
+      s->pos = (short)ival(3, 0); s->a = (short)ival(4, 0); s->b = (short)ival(5, 0);
+      snprintf(s->name, sizeof s->name, "%s", sval(6) ? sval(6) : "");
+      break;
+    }
+    case 1: { ROOM(npath, CM_PATH) CPath *p = &g->path[g->npath++]; p->typ = sval(1) ? sval(1)[0] : 'R'; p->p0 = (short)g->npt; p->n = (short)ival(2, 0); break; }
+    case 2: { ROOM(npt, CM_PT) CPt *p = &g->pt[g->npt++]; p->x = fval(1); p->z = fval(2); p->h = fval(3); break; }
+    case 3: { ROOM(nnode, CM_NODE) CNode *n = &g->node[g->nnode++]; n->x = fval(1); n->z = fval(2); n->hx = fval(3); n->hz = fval(4); n->light = (u8)ival(5, 0); break; }
+    case 4: { ROOM(nedge, CM_EDGE) CEdge *e = &g->edge[g->nedge++]; e->a = (short)ival(1, 0); e->b = (short)ival(2, 0); e->typ = sval(3) ? sval(3)[0] : 'S'; e->path = (short)ival(4, -1); break; }
+    case 5: {
+      ROOM(nb, CM_BLD)
+      CBld *b = &g->b[g->nb++];
+      b->x = (short)ival(1, 0); b->z = (short)ival(2, 0); b->w = (short)ival(3, 1); b->d = (short)ival(4, 1);
+      b->floors = (u8)ival(5, 1); b->style = (u8)ival(6, 0); b->front = (u8)ival(7, 0); b->sign = (signed char)ival(8, -1); b->seed = (short)ival(9, 0);
+      break;
+    }
+    case 6: { ROOM(nrail, CM_RAIL) CRail *r = &g->rail[g->nrail++]; r->p0 = (short)g->npt; r->n = (short)ival(1, 0); break; }
+    case 7: { ROOM(nsta, CM_STATION) CStation *t = &g->sta[g->nsta++]; t->x = fval(1); t->z = fval(2); t->rail = (u8)ival(3, 0); snprintf(t->name, sizeof t->name, "%s", sval(4) ? sval(4) : ""); break; }
+    case 8: {
+      ROOM(ndeco, CM_DECO)
+      CDeco *d = &g->deco[g->ndeco++];
+      int kd = -1;
+      for (int i = 0; i < DK_COUNT; i++) if (sval(1) && !strcmp(sval(1), DECO_NAMES[i])) kd = i;
+      if (kd < 0) { err("nieznany obiekt miasta '%s'", sval(1)); kd = 0; }
+      d->kind = (u8)kd; d->x = fval(2); d->z = fval(3); d->yaw = fval(4); d->s = fval(5) > 0 ? fval(5) : 1;
+      break;
+    }
+    case 9: { ROOM(nfence, CM_FENCE) CFence *f = &g->fence[g->nfence++]; f->x0 = (short)ival(1, 0); f->z0 = (short)ival(2, 0); f->x1 = (short)ival(3, 0); f->z1 = (short)ival(4, 0); f->kind = (u8)ival(5, 0); break; }
+    case 10: break; /* area: opisowo */
+    case 11:
+      g->hx = ival(1, 0); g->hz = ival(2, 0); g->hw = ival(3, 0); g->hh = ival(4, 0); g->hn = 0;
+      g->hm = (unsigned short *)calloc((size_t)(g->hw * g->hh + 1), sizeof(unsigned short));
+      break;
+    case 12: {
+      static const char A[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz()";
+      const char *s = sval(1);
+      while (s && s[0] && s[1] && g->hn < g->hw * g->hh) {
+        const char *p = strchr(A, s[0]), *q = strchr(A, s[1]);
+        g->hm[g->hn++] = (unsigned short)(((p ? p - A : 0) << 6) | (q ? q - A : 0));
+        s += 2;
+      }
+      break;
+    }
+  }
+#undef ROOM
+  return 1;
+}
+
 static void parse_map_line(char *line) {
   tokenize(line);
   if (!ntok) return;
@@ -455,6 +522,7 @@ static void parse_map_line(char *line) {
     for (int k = 0; k < 8; k++) if (sval(9) && !strcmp(sval(9), AN[k])) g->ambient = k;
     g->ex = ival(10, g->x); g->ey = ival(11, g->y); g->edir = dir_parse(sval(12));
   }
+  else if (parse_city_line(m, c)) {}
   else if (!strcmp(c, "entry")) { m->ex = ival(1, 0); m->ey = ival(2, 0); m->edir = dir_parse(sval(3)); }
   else if (!strcmp(c, "tiles")) { sec = SEC_TILES; curMapRows = 0; }
   else if (!strcmp(c, "npc") || !strcmp(c, "obj") || !strcmp(c, "warp") || !strcmp(c, "event") || !strcmp(c, "mob")) {

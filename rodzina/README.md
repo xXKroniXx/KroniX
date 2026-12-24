@@ -35,7 +35,8 @@ https://github.com/xXKroniXx/KroniX/archive/refs/heads/claude/procedural-game-le
 | sklepy, sprzedawcy, ich asortyment | `rodzina/data/46_lokale.txt` |
 | domy na sprzedaż, sen | `rodzina/data/45_domy.txt` |
 | przedmioty (ceny, leczenie), postacie mówiące | `rodzina/data/00_gra.txt` |
-| mapy: miasto, wnętrza, rozstawienie NPC | `rodzina/tools/maps.py` (generuje `data/10_mapy.txt`) |
+| mapa miasta: ulice, budynki, parki, tory | `rodzina/tools/miasto.py` |
+| wnętrza, rozstawienie NPC | `rodzina/tools/maps.py` (generuje `data/10_mapy.txt`) |
 | kod gry (C) | `rodzina/src/*.c` |
 | silnik (grafika, dźwięk, kolizje) | `engine/` |
 
@@ -50,13 +51,23 @@ https://github.com/xXKroniXx/KroniX/archive/refs/heads/claude/procedural-game-le
 
 ## Otwarte miasto i samochody
 
-Całe Chicago to **jedna duża mapa**: Polonia, Mała Italia, Chinatown, doki, Levee, North Side, wieżowce
-Loopu i Michigan Avenue nad jeziorem Michigan połączone alejami (Ashland, Halsted, Grand, Cermak).
-Do budynków wchodzisz drzwiami (krótkie przyciemnienie ekranu), ulice przechodzą płynnie jedna w drugą.
+Całe Chicago to **jedna duża mapa** (ok. 670 × 425 m, prawie pięć razy większa niż wcześniej), bez ekranów
+ładowania między dzielnicami:
 
+* **Śródmieście (Loop)** z wieżowcami art déco, Michigan Avenue, ratusz, bank, teatr, dworzec;
+* **Polonia, Mała Italia, Chinatown, Levee, North Side, Cicero, dzielnica bungalowów** — każda z inną zabudową;
+* **strefa przemysłowa**: huta i gazownia South Works, rzeźnie Union Stock Yards, magazyny, bocznice kolejowe;
+* **parki**: Grant Park z fontanną, Lincoln Park ze stawem, plaża i molo nad jeziorem Michigan;
+* **Wzgórza Palos**: las, skały, polne drogi, leśna chata i maszt radiowy;
+* **autostrada Outer Drive** — wiadukt nad rzeką i brzegiem jeziora, zjazdy do miasta;
+* **kolejka „L”** na estakadzie: trzy linie, stacje, na które można wejść i pojechać (bilet 1 $, przejazd
+  oglądasz z wagonu, **E** przewija).
+
+* **Plan miasta (M)** — mapa z nazwami ulic, stacjami i celem; kliknięcie stawia własny znacznik.
+* **Ruch uliczny** — auta jeżdżą po ulicach zgodnie z sygnalizacją, piesi czekają na światło przy pasach.
 * **Znacznik celu** — złoty słup światła, punkt na minimapie i odległość w metrach.
 * **Samochody** — podejdź do auta i naciśnij **E**. W/S — gaz/hamulec/wsteczny, A/D — skręt,
-  LPM — klakson, mysz — rozglądanie, E (po zatrzymaniu) — wysiądź. Na Racine Street przy trattorii
+  Spacja — hamulec ręczny, LPM — klakson, mysz — rozglądanie, E (po zatrzymaniu) — wysiądź. Na Racine Street przy trattorii
   stoi Packard Rodziny. Po arteriach jeździ ruch uliczny; auto z ulicy też można „pożyczyć”.
 
 ## Fabuła (prolog w 3D)

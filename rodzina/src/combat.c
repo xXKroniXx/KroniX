@@ -405,7 +405,7 @@ void combat_lights(void) {
     Ent *e = &W.ents[i];
     if (!e->vis || e->dead || e->shootT < 4) continue;
     if (e->enemyDef >= 0 && S.enemies[e->enemyDef].weapon == WPN_FISTS) continue;
-    r_light(e->x + sinf(e->ang) * 0.4f, 0.6f, e->z + cosf(e->ang) * 0.4f, 4.0f, 2.8f, 1.4f, 4.0f);
+    r_light(e->x + sinf(e->ang) * 0.4f, world_ground(e->x, e->z) + 0.6f, e->z + cosf(e->ang) * 0.4f, 4.0f, 2.8f, 1.4f, 4.0f);
   }
 }
 
@@ -415,10 +415,10 @@ void combat_draw_world(void) {
     Spark *p = &sparks[i];
     if (p->t <= 0) continue;
     float k = (float)p->t / p->life;
-    if (p->kind == 1) { r_glow(p->x, p->y, p->z, 0.05f, 2.0f * k, 1.4f * k, 0.5f * k); continue; }
+    if (p->kind == 1) { r_glow(p->x, p->y + W.gy, p->z, 0.05f, 2.0f * k, 1.4f * k, 0.5f * k); continue; }
     float sz = p->kind == 0 ? 0.012f + (1 - k) * 0.01f : 0.03f + (1 - k) * 0.1f;
     if (p->kind == 2 && k < 0.05f) continue;
-    M4 m = m4_mul(m4_translate(p->x, p->y, p->z), m4_scale(sz, p->kind == 0 && p->y < 0.02f ? sz * 0.15f : sz, sz));
+    M4 m = m4_mul(m4_translate(p->x, p->y + W.gy, p->z), m4_scale(sz, p->kind == 0 && p->y < 0.02f ? sz * 0.15f : sz, sz));
     r_draw(&blob, &m, p->c);
   }
   /* błysk lufy wrogów */
@@ -428,7 +428,7 @@ void combat_draw_world(void) {
     if (e->enemyDef >= 0 && S.enemies[e->enemyDef].weapon == WPN_FISTS) continue;
     float fx = sinf(e->ang), fz = cosf(e->ang);
     float rx = -cosf(e->ang), rz = sinf(e->ang);
-    r_glow(e->x + fx * 0.42f + rx * 0.12f, 0.62f, e->z + fz * 0.42f + rz * 0.12f, 0.18f, 3.0f, 2.0f, 0.8f);
+    r_glow(e->x + fx * 0.42f + rx * 0.12f, world_ground(e->x, e->z) + 0.62f, e->z + fz * 0.42f + rz * 0.12f, 0.18f, 3.0f, 2.0f, 0.8f);
   }
 }
 
@@ -444,6 +444,24 @@ void combat_draw_view(void) {
 }
 
 /* ---------------------------------------------------------------- HUD */
+/* kolory kafli miasta na minimapie i na planie miasta */
+u32 minimap_city_col(int c, int x, int z) {
+  float h, lat;
+  (void)h; (void)lat;
+  if (town_road_over(x + 0.5f, z + 0.5f)) return 0xFF8A7446; /* autostrada, droga górska */
+  switch (c) {
+    case '~': return 0xFF1E3A50;
+    case '.': case '+': case 'c': case 'C': case '-': case '|': return 0xFF44444E;
+    case ',': case '*': case 'L': case 'T': case 'J': return 0xFF6A6870;
+    case ';': case '"': case 'l': case 'v': return 0xFF35482E;
+    case '/': return 0xFF7A6A4C;
+    case 'U': case 'E': case '#': return 0xFF29272D;
+    case 'D': return 0xFFB8903A;
+    case '^': return 0xFF565048;
+    case ':': case '_': return 0xFF4C453C;
+    default: return tile_solid(c) ? (tile_prop_height(c) > 2 ? 0xFF29272D : 0xFF4A4650) : 0xFF565048;
+  }
+}
 static void minimap(float x0, float y0, float sz) {
   MapDef *m = &S.maps[W.map];
   d2_shadow(x0, y0, sz, sz, 14, 12, 0x90000000);
@@ -458,7 +476,8 @@ static void minimap(float x0, float y0, float sz) {
       if (tx < 0 || tz < 0 || tx >= m->w || tz >= m->h) continue;
       int c = m->tiles[tz][tx];
       u32 col;
-      if (c == '~') col = 0xFF1E3A50;
+      if (m->city) col = minimap_city_col(c, tx, tz);
+      else if (c == '~') col = 0xFF1E3A50;
       else if (tile_solid(c) && tile_prop_height(c) > 2) col = (c == 'D') ? 0xFFB8903A : 0xFF2C2A30;
       else if (tile_solid(c)) col = 0xFF4A4650;
       else if (c == ',') col = 0xFF6A6870;
@@ -480,6 +499,15 @@ static void minimap(float x0, float y0, float sz) {
     u32 col = e->hostile ? UI_RED : e->ally ? UI_GREEN : e->d->type == ENT_WARP ? 0 : e->d->type == ENT_OBJ ? UI_GOLD : 0xFFE8E8E8;
     if (!col) continue;
     d2_circle(cx + sx * ts, cy + sy * ts, e->hostile ? 4.5f : 3.5f, col);
+  }
+  /* własny znacznik z planu miasta */
+  if (W.way && m->city) {
+    float wx = W.wayX - W.px, wz = W.wayZ - W.pz;
+    float sx = -(wx * ca - wz * sa) * ts, sy = -(wx * sa + wz * ca) * ts, lim = sz / 2 - 12, l = fmaxf(fabsf(sx), fabsf(sy));
+    if (wx * wx + wz * wz < 9) W.way = 0;
+    if (l > lim) { sx *= lim / l; sy *= lim / l; }
+    d2_circle(cx + sx, cy + sy, 7, WITH_A(0x000000, 160));
+    d2_circle(cx + sx, cy + sy, 5, 0xFF5AA0E0);
   }
   /* cel misji: na krawędzi minimapy, jeśli daleko */
   float gx, gz;

@@ -24,7 +24,7 @@
 
 struct KxColl;
 
-#define KXP_MAXBODY 320
+#define KXP_MAXBODY 480
 #define KXP_MAXVEH 64
 
 enum { KXP_BOX, KXP_SPHERE };
@@ -66,7 +66,9 @@ typedef struct {
 typedef struct {
   V3 gravity;
   void *ctx;
-  float (*ground)(void *ctx, float x, float z); /* wysokość podłoża w punkcie */
+  float (*ground)(void *ctx, float x, float y, float z); /* wysokość podłoża pod punktem (y rozstrzyga: na wiadukcie czy pod nim) */
+  int (*level)(void *ctx, float x, float y, float z);    /* opcjonalnie: 1 = punkt jest na wyższym poziomie (wiadukt) i nie zderza się z kaflami ani z siatką kolizji pod nim */
+  int (*barrier)(void *ctx, V3 p, V3 *n, float *depth);  /* opcjonalnie: bariery na wysokości (balustrady wiaduktów) */
   int (*solid)(void *ctx, int ix, int iz);      /* 1 = kafel jest ścianą (dowolnie wysoką) */
   struct KxColl *coll;                          /* rekwizyty statyczne (kx_coll), wysokość collH */
   float collH;

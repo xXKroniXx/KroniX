@@ -101,6 +101,10 @@ typedef void GLvoid;
 #define GL_SRGB8_ALPHA8 0x8C43
 #define GL_MULTISAMPLE 0x809D
 #define GL_POLYGON_OFFSET_FILL 0x8037
+#define GL_TEXTURE_COMPARE_MODE 0x884C
+#define GL_TEXTURE_COMPARE_FUNC 0x884D
+#define GL_COMPARE_REF_TO_TEXTURE 0x884E
+#define GL_NONE 0
 #define GL_TIME_ELAPSED 0x88BF
 #define GL_QUERY_RESULT 0x8866
 #define GL_QUERY_RESULT_AVAILABLE 0x8867
@@ -119,6 +123,8 @@ typedef void GLvoid;
   X(void, glColorMask, (GLboolean, GLboolean, GLboolean, GLboolean)) \
   X(void, glCullFace, (GLenum)) \
   X(void, glPolygonOffset, (GLfloat, GLfloat)) \
+  X(void, glDrawBuffer, (GLenum)) \
+  X(void, glReadBuffer, (GLenum)) \
   X(void, glGenTextures, (GLsizei, GLuint *)) \
   X(void, glDeleteTextures, (GLsizei, const GLuint *)) \
   X(void, glBindTexture, (GLenum, GLuint)) \

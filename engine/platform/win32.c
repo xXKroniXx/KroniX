@@ -301,6 +301,7 @@ static void map_input(void) {
   if (wheelPulse > 0) wheelPulse--;
   g_btn_raw[BTN_N] = keys['N'] || padBtn[BTN_N];
   g_btn_raw[BTN_QUICK] = keys['H'] || padBtn[BTN_QUICK];
+  g_btn_raw[BTN_MAP] = keys['M'];
   if (padLookX != 0 || padLookY != 0) { g_mouse_dx += padLookX; g_mouse_dy += padLookY; }
 }
 

@@ -110,6 +110,8 @@ void quality_apply(int q) {
   static const int MS[4] = {0, 0, 0, 4}, BL[4] = {0, 1, 1, 1}, SC[4] = {70, 85, 100, 100}, LI[4] = {6, 10, 12, 16};
   static const int FX[4] = {0, 1, 1, 0}; /* FXAA zamiast drogiego MSAA (Ultra: MSAA 4x) */
   g_cfg.fxaa = FX[q < 0 ? 0 : q > 3 ? 3 : q];
+  static const int SH[4] = {0, 1, 2, 3}; /* cienie słońca */
+  g_cfg.shadows = SH[g_quality];
   static const int SR[4] = {0, 0, 1, 1}, AO[4] = {0, 1, 1, 1};
   g_cfg.msaa = MS[g_quality]; g_cfg.bloom = BL[g_quality]; g_cfg.scale = SC[g_quality]; g_cfg.maxLights = LI[g_quality];
   g_cfg.ssr = SR[g_quality]; g_cfg.ssao = AO[g_quality];
@@ -372,7 +374,7 @@ void ui_pause_draw(void) {
     d2_text_sh(FONT_SERIF, 20, x, 486, "Sterowanie", UI_GOLD);
     d2_text_sh(FONT_SANS, 16, x, 514, "WASD — ruch   Mysz — rozglądanie   Shift — bieg   E — rozmowa / drzwi", UI_GREY);
     d2_text_sh(FONT_SANS, 16, x, 536, "LPM — strzał   R — przeładowanie   1-4 / kółko — broń   Esc — menu", UI_GREY);
-    d2_text_sh(FONT_SANS, 16, x, 558, "Tab — Księga Rodziny   N — koniec dnia   F11 / Alt+Enter — pełny ekran", UI_GREY);
+    d2_text_sh(FONT_SANS, 16, x, 558, "Tab — Księga Rodziny   M — plan miasta   N — koniec dnia   F11 / Alt+Enter — pełny ekran", UI_GREY);
   } else if (view == 4) {
     d2_text_sh(FONT_SERIF, 32, x, y + 40, "Wrócić do menu głównego?", UI_GOLD);
     d2_text_sh(FONT_SANS, 20, x, y + 100, "Niezapisany postęp przepadnie.", UI_CREAM);

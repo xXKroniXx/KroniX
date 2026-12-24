@@ -42,10 +42,10 @@ void world_look(float dx, float dy);
 
 /* ------------------------------------------------------------------ dane fabuły */
 #define MAX_MAPS 48
-#define MAX_MAP_W 160
-#define MAX_MAP_H 120
+#define MAX_MAP_W 360
+#define MAX_MAP_H 232
 #define MAX_ENTS 192
-#define MAX_REGIONS 24
+#define MAX_REGIONS 32
 #define MAX_ITEMS 64
 #define MAX_ENEMIES 32
 #define MAX_SPEAKERS 96
@@ -76,6 +76,45 @@ typedef struct {
 /* region dużej mapy (dawne osobne mapy ulic) */
 typedef struct { char id[24], name[64], music[24]; int map, x, y, w, h, district, ambient, rain, ex, ey, edir; } Region;
 
+/* opis dużego miasta (tools/miasto.py): z niego town.c buduje ulice, budynki, teren i graf ruchu */
+typedef struct { u8 ns, typ, sw, rw; short pos, a, b; char name[28]; } CStreet; /* ns: 1 = wzdłuż osi z; pos = lewy/górny kafel */
+typedef struct { float x, z, h; } CPt;
+typedef struct { char typ; short p0, n; } CPath;           /* H autostrada, R droga górska */
+typedef struct { float x, z, hx, hz; u8 light; } CNode;    /* skrzyżowanie: środek, połowy jezdni, sygnalizacja */
+typedef struct { short a, b, path; char typ; } CEdge;      /* odcinek między skrzyżowaniami */
+typedef struct { short x, z, w, d, seed; u8 floors, style, front; signed char sign; } CBld;
+typedef struct { short p0, n; } CRail;
+typedef struct { float x, z; u8 rail; char name[24]; } CStation;
+typedef struct { u8 kind; float x, z, yaw, s; } CDeco;
+typedef struct { short x0, z0, x1, z1; u8 kind; } CFence;
+#define CM_STREET 40
+#define CM_PT 160
+#define CM_PATH 12
+#define CM_NODE 160
+#define CM_EDGE 320
+#define CM_BLD 700
+#define CM_RAIL 8
+#define CM_STATION 16
+#define CM_DECO 200
+#define CM_FENCE 80
+typedef struct CityDef {
+  CStreet st[CM_STREET]; int nst;
+  CPt pt[CM_PT]; int npt;
+  CPath path[CM_PATH]; int npath;
+  CNode node[CM_NODE]; int nnode;
+  CEdge edge[CM_EDGE]; int nedge;
+  CBld b[CM_BLD]; int nb;
+  CRail rail[CM_RAIL]; int nrail;
+  CStation sta[CM_STATION]; int nsta;
+  CDeco deco[CM_DECO]; int ndeco;
+  CFence fence[CM_FENCE]; int nfence;
+  int hx, hz, hw, hh, hn;  /* mapa wysokości: początek, rozmiar w wierzchołkach, wczytane wartości */
+  unsigned short *hm;      /* wysokość * 200 */
+} CityDef;
+enum { DK_CHIMNEY, DK_GASHOLDER, DK_WATERTOWER, DK_STOCKGATE, DK_CATTLE, DK_BOXCAR, DK_TANKCAR, DK_LOCO, DK_SILO, DK_CRANE,
+       DK_FOUNTAIN, DK_STATUE, DK_BANDSTAND, DK_GAZEBO, DK_LIGHTHOUSE, DK_BOAT, DK_FREIGHTER, DK_CABIN, DK_WOODPILE,
+       DK_LOOKOUT, DK_RADIOMAST, DK_LUMBER, DK_COAL, DK_STALL, DK_COUNT };
+
 typedef struct {
   char id[24], name[48], music[24], bg[24];
   int w, h, night, rain, interior, floors, district, ambient; /* ambient: AMB_* (0 = automatycznie) */
@@ -86,6 +125,7 @@ typedef struct {
   u8 tiles[MAX_MAP_H][MAX_MAP_W];
   EntDef ents[MAX_ENTS];
   int nents;
+  CityDef *city;             /* duże miasto (NULL = zwykła mapa) */
 } MapDef;
 
 enum { IT_HEAL, IT_MANA, IT_ELIXIR, IT_WEAPON, IT_ARMOR, IT_CHARM, IT_KEY, IT_AMMO };
@@ -152,6 +192,28 @@ void city_glows(void);
 void city_steam(float time);
 void city_draw(void);
 float world_ground(float x, float z);
+float world_ground_at(float x, float y, float z); /* y rozstrzyga: na wiadukcie czy pod nim */
+/* town.c: duże miasto */
+void city_stream(float x, float z, int sync);     /* wczytaj kwartały wokół punktu (sync: od razu wszystkie) */
+int town_active(void);
+int town_level(float x, float y, float z);        /* 1 = na wiadukcie (nie dotyczą kafle pod spodem) */
+int town_barrier(float x, float y, float z, float r, float *nx, float *nz, float *depth);
+int town_light_state(int node, int ns);           /* sygnalizacja: 0 czerwone, 1 żółte, 2 zielone dla kierunku ns */
+int town_path_pt(int path, float s, float *x, float *y, float *z, float *dx, float *dz); /* punkt drogi krzywoliniowej */
+float town_path_len(int path);
+u32 minimap_city_col(int c, int x, int z);         /* kolor kafla na mapach (combat.c) */
+int town_road_over(float x, float z);              /* droga krzywoliniowa (wiadukt, droga górska) w tym punkcie */
+void ui_open_stations(int from);                   /* wybór stacji docelowej (plan.c) */
+void ui_open_plan(void);                           /* plan miasta: klawisz M */
+void plan_update(void);
+void plan_draw(void);
+int town_crossing(float x, float z, int ns, int *state); /* skrzyżowanie w pobliżu: 1 = ze światłami, 0 = bez, -1 = brak */
+int town_station_count(void);                      /* stacje kolejki „L” */
+const char *town_station_name(int i);
+int town_station_spot(int i, int side, float *x, float *z, float *yaw); /* dół schodów na peron */
+float town_station_s(int i, int *rail);            /* położenie stacji na trasie */
+const char *town_street_name(float x, float z, int ns);
+void town_dynamic_draw(void);                     /* sygnalizacja, fontanna, drobne animacje */
 
 /* ------------------------------------------------------------------ bohater */
 typedef struct { char id[24]; char text[120]; int done; } Quest;
@@ -189,7 +251,7 @@ int autosave_indicator(void); /* >0: pokaż ikonę zapisu */
 int load_game(void);
 void hero_new(void);
 
-enum { MODE_TITLE, MODE_WORLD, MODE_BATTLE, MODE_MENU, MODE_SHOP, MODE_GAMEOVER, MODE_ENDING, MODE_TYCOON, MODE_TRAVEL };
+enum { MODE_TITLE, MODE_WORLD, MODE_BATTLE, MODE_MENU, MODE_SHOP, MODE_GAMEOVER, MODE_ENDING, MODE_TYCOON, MODE_TRAVEL, MODE_PLAN };
 extern int g_mode;
 extern long g_frame;
 void game_set_mode(int m);
@@ -218,6 +280,9 @@ typedef struct {
   int map;
   Ent ents[MAX_ENTS]; int n;
   float px, pz, yaw, pitch, bob, bobT;
+  float gy;             /* wysokość podłoża pod stopami (wzgórza, wiadukt) */
+  int way; float wayX, wayZ; /* własny znacznik z planu miasta */
+  int ride;             /* jazda kolejką „L”: indeks pociągu + 1 (streetlife.c) */
   float ppx, ppz, pbob; /* poprzedni krok logiki (interpolacja rysowania) */
   float vx, vz, vy, jumpY, landT; /* ruch gracza z bezwładnością, skok */
   int region;          /* region dużej mapy, w którym jest gracz (-1 brak) */
@@ -243,13 +308,17 @@ void cars_hud(void);
 int cars_camera(RCam *cam, float alpha);
 int cars_near(void);
 int cars_enter(void);
+int cars_place(int type, int col, float x, float z, float ang, int keep); /* postaw auto; keep = nie znika z daleka */
+int cars_coming(float x, float z, float t); /* czy jadące auto dojedzie tu w ciągu t sekund */
+int streetlife_ped_near(float x, float z, float r); /* przechodzień w promieniu r (dla kierowców) */
 void cars_debug(void);
 int cars_block(float x, float z, float r);
 int car_player(void);
 void cars_showcase(void);
 /* streetlife.c: przechodnie i kolejka nadziemna */
 int tile_move_solid(int c);
-void city_phys_props(void);   /* bryły fizyczne ruchomych rekwizytów (po wczytaniu mapy) */
+void city_phys_begin(void);   /* po kxp_reset: bryły wszystkich ruchomych rekwizytów od nowa */
+void city_phys_props(void);   /* bryły rekwizytów z nowo wczytanych kwartałów */
 void city_draw_props(void);
 void city_props_sounds(void);
 void streetlife_car_hit(float x, float z, float ang, float hl, float hw, float speed); /* auto potrąca przechodniów */  /* kafel blokuje ruch postaci (rekwizyty mają osobne kształty) */
@@ -258,7 +327,12 @@ void streetlife_build(void);
 void streetlife_map(void);
 void streetlife_update(void);
 void streetlife_lights(int night);
+int streetlife_station(void);              /* stacja, przy której wejściu stoi gracz (-1 brak) */
+int streetlife_board(int from, int to);    /* przejazd: wsiada do pociągu tej samej linii; 0 = brak bezpośredniego */
+void streetlife_ride_skip(void);           /* przewiń przejazd do stacji docelowej */
+int streetlife_ride_cam(RCam *cam, float alpha); /* kamera pasażera; 1 = w pociągu */
 void streetlife_draw(void);
+void world_debug_cam(const float *c); /* x y z yaw pitch; NULL = wyłącz */
 float world_draw_dt(void); /* czas od poprzedniej klatki rysowania [s] */
 void world_debug_lineup(const int *types, int n, int anim, float yaw);
 void combat_damage_ent(Ent *e, int dmg);

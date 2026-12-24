@@ -193,7 +193,7 @@ void game_debug(const char *cmdline) {
     game_set_mode(MODE_WORLD);
     g_fade = 0;
   } else if (!strcmp(t[0], "look") && n >= 3) { W.yaw = (float)atof(t[1]); W.pitch = (float)atof(t[2]); }
-  else if (!strcmp(t[0], "pos") && n >= 3) { W.px = (float)atof(t[1]); W.pz = (float)atof(t[2]); }
+  else if (!strcmp(t[0], "pos") && n >= 3) { W.px = W.ppx = (float)atof(t[1]); W.pz = W.ppz = (float)atof(t[2]); W.gy = world_ground(W.px, W.pz); city_stream(W.px, W.pz, 1); }
   else if (!strcmp(t[0], "set") && n >= 3) H.vars[var_find(t[1], 1)] = atoi(t[2]);
   else if (!strcmp(t[0], "give") && n >= 2) { int it = item_find(t[1]); if (it >= 0) H.inv[it] += n > 2 ? atoi(t[2]) : 1; }
   else if (!strcmp(t[0], "weapon") && n >= 2) { int w = atoi(t[1]); if (w >= 0 && w < WPN_COUNT) { H.hasWpn[w] = 1; H.ammo[w] += 100; H.weapon = w; } }
@@ -221,7 +221,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "toshop") && n >= 2) { float x, z, y; if (city_shop_find(atoi(t[1]), &x, &z, &y)) { W.px = x; W.pz = z; W.yaw = y; W.pitch = 0; } else printf("brak sklepu %s\n", t[1]); }
   else if (!strcmp(t[0], "cfg") && n >= 3) {
     int v = atoi(t[2]);
-    if (!strcmp(t[1], "ssr")) g_cfg.ssr = v; else if (!strcmp(t[1], "ssao")) g_cfg.ssao = v;
+    if (!strcmp(t[1], "ssr")) g_cfg.ssr = v; else if (!strcmp(t[1], "ssao")) g_cfg.ssao = v; else if (!strcmp(t[1], "shadows")) g_cfg.shadows = v;
     else if (!strcmp(t[1], "lights")) g_cfg.maxLights = v; else if (!strcmp(t[1], "msaa")) { g_cfg.msaa = v; r_resize(g_winW, g_winH); }
     else if (!strcmp(t[1], "scale")) r_set_quality_scale(v);
   }
@@ -233,6 +233,16 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "endday")) { int k = n > 1 ? atoi(t[1]) : 1; for (int i = 0; i < k; i++) tycoon_end_day(); }
   else if (!strcmp(t[0], "mode") && n >= 2) game_set_mode(!strcmp(t[1], "world") ? MODE_WORLD : !strcmp(t[1], "menu") ? MODE_MENU : MODE_TITLE);
   else if (!strcmp(t[0], "pause")) ui_open_pause();
+  else if (!strcmp(t[0], "plan")) ui_open_plan();
+  else if (!strcmp(t[0], "cam")) { /* cam X Y Z YAW PITCH (kwartały wokół kamery) albo samo cam = wyłącz */
+    float c[5];
+    for (int i = 0; i < 5; i++) c[i] = i + 1 < n ? (float)atof(t[i + 1]) : 0;
+    world_debug_cam(n > 1 ? c : NULL);
+    if (n > 1) { W.px = W.ppx = c[0]; W.pz = W.ppz = c[2]; W.gy = world_ground(c[0], c[2]); city_stream(c[0], c[2], 1); }
+  }
+  else if (!strcmp(t[0], "ride") && n >= 3) printf("przejazd: %d\n", streetlife_board(atoi(t[1]), atoi(t[2])));
+  else if (!strcmp(t[0], "station") && n >= 2) { float x, z, y; if (town_station_spot(atoi(t[1]), 0, &x, &z, &y)) { W.px = W.ppx = x; W.pz = W.ppz = z; W.yaw = y; W.gy = world_ground(x, z); city_stream(x, z, 1); } }
+  else if (!strcmp(t[0], "deck")) { W.gy = world_ground_at(W.px, 50, W.pz); } /* na wiadukt nad graczem */
   else if (!strcmp(t[0], "save")) printf("save: %d\n", save_game());
   else if (!strcmp(t[0], "load")) printf("load: %d\n", load_game());
   else if (!strcmp(t[0], "dump")) {
@@ -250,7 +260,7 @@ static int tdN, tdI, tdWait, tdHold[BTN_COUNT];
 static float tdMouseX, tdMouseY;
 static int btn_parse(const char *s) {
   static const char *names[BTN_COUNT] = {"up", "down", "left", "right", "a", "b", "run", "fire", "reload",
-                                         "sl", "sr", "tl", "tr", "tab", "w1", "w2", "w3", "w4", "wnext", "n", "quick", "jump"};
+                                         "sl", "sr", "tl", "tr", "tab", "w1", "w2", "w3", "w4", "wnext", "n", "quick", "jump", "map"};
   for (int i = 0; i < BTN_COUNT; i++) if (!strcmp(s, names[i])) return i;
   return -1;
 }
@@ -337,7 +347,7 @@ int story_fuzz(int rounds) {
       int f;
       for (f = 0; f < 20000; f++) {
         kx_game_frame();
-        if (g_mode == MODE_TYCOON || g_mode == MODE_TRAVEL || g_mode == MODE_SHOP || g_mode == MODE_ENDING) game_set_mode(MODE_WORLD);
+        if (g_mode == MODE_TYCOON || g_mode == MODE_TRAVEL || g_mode == MODE_PLAN || g_mode == MODE_SHOP || g_mode == MODE_ENDING) game_set_mode(MODE_WORLD);
         if (!script_running()) break;
       }
       if (f >= 20000) { fprintf(stderr, "fuzz: skrypt '%s' się nie kończy\n", S.scripts[i].name); stuck++; script_stop(); }
@@ -427,6 +437,7 @@ void kx_game_frame(void) {
     case MODE_ENDING: ui_ending_update(); break;
     case MODE_TYCOON: tycoon_update(); break;
     case MODE_TRAVEL: tycoon_travel_update(); break;
+    case MODE_PLAN: plan_update(); break;
   }
   g_want_mouse_capture = g_mode == MODE_WORLD && !script_blocking();
   if (g_autofade && g_mode == MODE_WORLD) {
@@ -467,6 +478,7 @@ void kx_game_draw(void) {
     case MODE_ENDING: ui_ending_draw(); break;
     case MODE_TYCOON: tycoon_draw(); break;
     case MODE_TRAVEL: tycoon_travel_draw(); break;
+    case MODE_PLAN: plan_draw(); break;
   }
   if (g_fade > 0) d2_rect(-400, -400, UI_W + 800, UI_H + 800, WITH_A(0x000000, g_fade));
   ui_toast_draw();

@@ -1,0 +1,43 @@
+/* KroniX Engine — strumieniowanie dużych światów.
+ *
+ * Świat podzielony na kwadratowe kwartały. Dla każdego kwartału gra buduje dwie siatki:
+ *   lod 1 — uproszczoną (bryły z teksturą, płaski grunt), budowaną raz i trzymaną zawsze,
+ *   lod 0 — szczegółową, budowaną dopiero w pobliżu gracza i zwalnianą, gdy się oddali.
+ * Pamięć GPU i czas wczytywania zależą więc od promienia widzenia, a nie od rozmiaru mapy.
+ *
+ *   static void build(void *ctx, int cx, int cz, int lod, MB *out);  // dopisz geometrię kwartału
+ *   static void event(void *ctx, int cx, int cz, int loaded);        // opcjonalnie: światła, bryły...
+ *   KxStream s; kxs_init(&s, 22, 14, 16.0f, build, event, NULL, 1);
+ *   kxs_update(&s, px, pz, 48, 99);   // po teleportacji: od razu wszystko w promieniu 48
+ *   kxs_update(&s, px, pz, 60, 1);    // co klatkę: najwyżej jeden nowy kwartał (bez przycięć)
+ *   kxs_draw(&s, 200);                // bliskie szczegółowo, dalekie z LOD, poza kadrem wcale
+ */
+#ifndef KX_STREAM_H
+#define KX_STREAM_H
+#include "render.h"
+
+typedef void (*KxsBuild)(void *ctx, int cx, int cz, int lod, MB *out);
+typedef void (*KxsEvent)(void *ctx, int cx, int cz, int loaded);
+typedef struct { GMesh hi, lo; float b0[3], b1[3], l0[3], l1[3]; unsigned char loaded, hasLo; } KxsChunk;
+typedef struct {
+  int cols, rows, gpu, nloaded;
+  int pend;          /* kwartał zbudowany, czekający na wysłanie do GPU (-1 brak) */
+  float msBuild, msUpload; /* najgorsze czasy od kxs_init: do wykrywania przycięć */
+  float size;
+  KxsBuild build;
+  KxsEvent event;
+  void *ctx;
+  KxsChunk *ch;
+  MB tmp;
+} KxStream;
+
+void kxs_init(KxStream *s, int cols, int rows, float size, KxsBuild build, KxsEvent event, void *ctx, int gpu);
+void kxs_free(KxStream *s);
+/* wczytuje brakujące kwartały w promieniu r (od najbliższych, najwyżej maxNew), zwalnia dalekie; zwraca liczbę zmian */
+int kxs_update(KxStream *s, float x, float z, float r, int maxNew);
+int kxs_loaded(const KxStream *s, float x, float z); /* czy kwartał z tym punktem jest szczegółowy */
+void kxs_draw(KxStream *s, float maxDist);
+/* odległość punktu od kwadratu kwartału w poziomie */
+float kxs_dist(const KxStream *s, int cx, int cz, float x, float z);
+
+#endif

@@ -2,7 +2,7 @@
 import sys
 import os
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', '10_mapy.txt')
-SOLID = set('RWwGaD#gijMQxzn' + 'XkthbSPVdeBufAYFIm' + '~Tp' + 'L' + 'cC')
+SOLID = set('RWwGaD#gijMQxzn' + 'XkthbSPVdeBufAYFIm' + '~Tp' + 'L' + 'cC' + 'OUN^')
 maps = []
 
 def grid(w, h, fill):
@@ -545,7 +545,7 @@ put(g, 1, 4, '______f')
 put(g, 0, 6, 'iiiiDiiii')
 add('mieszkanie', ['ambient room', 'name "Mieszkanie przy Halsted"', 'music noc', 'night 120', 'interior 1.5', 'bg wood'], g, [
     'obj radio_m 2 1 radio down s_dom_sen',
-    'warp 4 6 miasto 88 70 left',
+    'warp 4 6 @halsted',
 ])
 g = grid(13, 9, '=')
 border(g, 'j')
@@ -559,7 +559,7 @@ put(g, 0, 8, 'jjjjjjDjjjjjj')
 add('apartament', ['ambient room', 'name "Apartament w Loopie"', 'music noc', 'night 120', 'interior 1.6', 'bg wood'], g, [
     'obj radio_a 2 1 radio down s_dom_sen',
     'obj gramofon_a 10 7 gramophone left s_dom_gramofon',
-    'warp 6 8 miasto 110 48 down',
+    'warp 6 8 @loop',
 ])
 g = grid(15, 10, '=')
 border(g, 'i')
@@ -582,7 +582,7 @@ add('willa', ['ambient room', 'name "Dom nad jeziorem"', 'music noc', 'night 120
     'obj radio_w 2 1 radio down s_dom_sen',
     'obj gramofon_w 12 7 gramophone left s_dom_gramofon',
     'obj sejf_w 13 1 safe down s_dom_sejf',
-    'warp 7 9 miasto 135 72 left',
+    'warp 7 9 @willa',
 ])
 
 
@@ -718,178 +718,21 @@ shop('s_trafika', 'Trafika', 'noc', [
     'warp 4 6 @powrot 0 0',
 ], look=('ceiling tin', 'lamps globe', 'tint 1.15 0.95 0.75'))
 
-MW, MH = 150, 110
-city = grid(MW, MH, '#')
-PARTS = {}   # nazwa -> (ox, oy)
-
-def hstreet(y, x0, x1, dash=True):
-    """ulica wschód-zachód: wiersze y..y+6 (chodnik, chodnik, jezdnia x3, chodnik, chodnik)"""
-    for x in range(x0, x1 + 1):
-        for k in range(7):
-            ch = ',' if k in (0, 1, 5, 6) else '.'
-            if k == 3 and dash and x % 3 != 0: ch = '-'
-            cur = city[y + k][x]
-            if cur in '.-|' and ch == ',':
-                continue  # skrzyżowanie: jezdnia wygrywa
-            city[y + k][x] = ch
-
-def vstreet(x, y0, y1, dash=True, width=7):
-    for y in range(y0, y1 + 1):
-        for k in range(width):
-            side = (0, 1, 5, 6) if width == 7 else (0, 4)
-            ch = ',' if k in side else '.'
-            if width == 7 and k == 3 and dash and y % 3 != 0: ch = '|'
-            if width == 5 and k == 2 and dash and y % 3 != 0: ch = '|'
-            cur = city[y][x + k]
-            if cur in '.-|' and ch == ',':
-                continue
-            if cur in '-' and ch in '.|':
-                ch = '.'
-            city[y][x + k] = ch
-
-def paste(name, ox, oy):
-    m = [mm for mm in maps if mm[0] == name][0]
-    rows = m[2]
-    for y, r in enumerate(rows):
-        for x, ch in enumerate(r):
-            city[oy + y][ox + x] = ch
-    PARTS[name] = (ox, oy, len(rows[0]), len(rows))
-
-# --- siatka ulic
-hstreet(12, 3, 139)            # Grand Avenue (North Side, dojazd do doków)
-hstreet(86, 3, 88)             # Cermak Road (Levee); dalej Chinatown
-vstreet(3, 12, 92)             # Ashland Avenue (zachód)
-vstreet(82, 12, 92)            # Halsted Street (wschód)
-# --- dzielnice
-paste('polonia', 12, 46)
-paste('italia', 46, 46)
-paste('chinatown', 89, 84)
-paste('doki', 110, 8)
-for (name, (ox, oy, w, h)) in PARTS.items():
-    if name == 'doki': continue
-    for y in range(oy + 4, oy + 7):
-        for x in range(ox, ox + w):
-            if city[y][x] in 'cC': city[y][x] = '.' if y != oy + 5 else '-'
-# Polonia: otwarcie zachodniego końca ulicy na Ashland
-for y in range(46 + 2, 46 + 9):
-    for x in range(10, 13):
-        city[y][x] = ',' if y in (48, 49, 54, 55) else ('.' if y != 51 else '-')
-# Mała Italia: otwarcie wschodniego końca na Halsted
-for y in range(46 + 2, 46 + 9):
-    city[y][81] = ',' if y in (48, 49, 54, 55) else ('.' if y != 51 else '-')
-# przecznice przez kwartały (ulice boczne 5 kafli)
-vstreet(19, 19, 47, width=5)   # Polonia -> Grand
-vstreet(19, 55, 86, width=5)   # Polonia -> Cermak
-vstreet(60, 19, 47, width=5)   # Mała Italia (Racine) -> Grand
-vstreet(60, 55, 86, width=5)
-# Śródmieście (Loop): przedłużenie ulicy głównej na wschód od Halsted, aż do Michigan Avenue
-for x in range(89, 129):
-    for y in range(40, 61):
-        city[y][x] = 'H'
-    for k in range(7):
-        y = 48 + k
-        ch = ',' if k in (0, 1, 5, 6) else '.'
-        if k == 3 and x % 3 != 0: ch = '-'
-        city[y][x] = ch
-# przecznice Loopu: State Street (na północ, do Grand) i Dearborn (na południe, do Chinatown)
-vstreet(99, 19, 47, width=5)
-vstreet(114, 55, 85, width=5)
-for x in range(100, 103):          # wjazdy przez chodniki (State)
-    for y in (17, 18, 48, 49): city[y][x] = '.'
-for x in range(115, 118):          # wjazdy przez chodniki (Dearborn)
-    for y in (53, 54, 86, 87): city[y][x] = '.'
-# kolejka nadziemna (the "L") nad ulicą główną Loopu: filary na wewnętrznych chodnikach
-L_PILLARS = []
-for x in range(91, 128, 4):
-    if 99 <= x <= 103 or 114 <= x <= 118: continue
-    for y in (49, 53):
-        city[y][x] = 'J'
-        L_PILLARS.append((x, y))
-# Michigan Avenue (pionowa, nad jeziorem) i Grant Park
-vstreet(129, 24, 92)
-for y in range(8, 102):
-    for x in range(136, 141):
-        if city[y][x] == '#': city[y][x] = '"'
-    for x in range(141, MW):
-        city[y][x] = '~'
-for y in range(8, 102, 5):
-    city[y][138] = 'T'
-# Grand Avenue -> doki: jezdnia doków na wierszach 14-15
-for x in range(103, 110):
-    for y in range(12, 19):
-        if city[y][x] == '#': city[y][x] = ','
-# Cermak -> Chinatown łączy się przez Halsted (wiersze 88-90)
-for x in range(82, 89):
-    for y in range(86, 93):
-        if city[y][x] == '#': city[y][x] = '.'
-# zabudowa: urozmaicone kwartały
-mats = 'RRRWWwn#g'
-for by in range(0, MH, 6):
-    for bx in range(0, MW, 5):
-        m_ = random.choice(mats)
-        for y in range(by, min(by + 6, MH)):
-            for x in range(bx, min(bx + 5, MW)):
-                if city[y][x] == '#': city[y][x] = m_
-# granice mapy
-for x in range(MW):
-    city[0][x] = 'R'; city[MH - 1][x] = 'R'
-for y in range(MH):
-    city[y][0] = 'R'
-# latarnie, drzewa, zaparkowane auta na nowych ulicach
-def is_street(x, y): return city[y][x] in ',.-|'
-def SIDE(x, y): return (19 <= x <= 23 or 60 <= x <= 64) and not (46 <= y <= 56)
-for y in range(1, MH - 1):
-    for x in range(1, MW - 1):
-        inside = any(ox <= x < ox + w and oy <= y < oy + h for (ox, oy, w, h) in PARTS.values())
-        if inside: continue
-        c = city[y][x]
-        if c == ',' and (x * 7 + y * 3) % 23 == 0 and not any(city[y + dy][x + dx] in 'LTJ' for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
-            # latarnia tylko na zewnętrznym chodniku (sąsiaduje z budynkiem)
-            if any(city[y + dy][x + dx] not in ',.-|LTJ"~' for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-                city[y][x] = 'L'
-        elif c == '.' and (x * 13 + y * 5) % 17 == 0 and SIDE(x, y):
-            # zaparkowane auto — tylko w bocznych uliczkach (główne arterie należą do ruchu)
-            if any(city[y + dy][x + dx] == ',' for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-                city[y][x] = 'c'
-
-REG = []   # (id, x, y, w, h, nazwa, muzyka, dzielnica, ambient, deszcz)
-def region(rid, x, y, w, h, name, music, district, ambient='street', rain=0, entry=None):
-    REG.append((rid, x, y, w, h, name, music, district, ambient, rain, entry))
-# kolejność: najpierw dokładne
-region('polonia', 12, 46, 34, 11, 'Polonia — Back of the Yards', 'polonia', 2, rain=1, entry=(31, 5, 'left'))
-region('italia', 46, 46, 36, 11, 'Mała Italia', 'italia', 1, entry=(26, 6, 'left'))
-region('doki', 110, 8, 30, 14, 'Doki nad rzeką', 'doki', 3, 'harbor', rain=1, entry=(1, 6, 'right'))
-region('chinatown', 89, 84, 30, 11, 'Chinatown', 'chiny', 5, entry=(2, 5, 'right'))
-region('loop', 89, 40, 40, 21, 'Śródmieście — Loop', 'noc', 4, entry=(4, 10, 'right'))
-region('northside', 3, 8, 107, 12, 'North Side — Grand Avenue', 'noc', 6, entry=(10, 6, 'right'))
-region('levee', 3, 84, 86, 10, 'Levee — Cermak Road', 'akcja', 8, entry=(50, 5, 'right'))
-region('cicero', 0, 12, 12, 82, 'Ashland Avenue (do Cicero)', 'noc', 7, entry=(6, 40, 'down'))
-region('halsted', 82, 12, 7, 82, 'Halsted Street', 'noc', 0, entry=(3, 40, 'down'))
-region('michigan', 129, 22, 21, 80, 'Michigan Avenue nad jeziorem', 'noc', 0, entry=(3, 40, 'down'))
-
-# Chinatown -> Michigan Avenue
-for y in range(86, 93):
-    city[y][118] = ',' if y in (86, 87, 91, 92) else ('.' if y != 89 else '-')
-hstreet(86, 119, 131)
-# auta Rodziny na Racine Street, tuż przy trattorii
-city[58][61] = 'c'; city[61][63] = 'c'
-# browar Russo: drzwi od Cermak Road (Levee)
-city[85][60] = 'D'
-BROWAR_DOOR = (60, 85)
-# nieruchomości: drzwi (aktywne po kupnie) + pośrednik przed wejściem
-city[70][89] = 'D'                      # mieszkanie przy Halsted
-city[47][110] = 'D'                     # apartament w Loopie
-for y in range(70, 74):                 # dom nad jeziorem (Michigan Avenue)
-    for x in range(136, 140):
-        city[y][x] = 'R'
-city[72][136] = 'D'
+# ------------------------------------------------------------------ miasto (tools/miasto.py)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import miasto as M
+CITY = M.build({mm[0]: mm[2] for mm in maps if mm[0] in ('polonia', 'italia', 'chinatown', 'doki')})
+city = CITY.g
+PARTS = CITY.parts
+DR = CITY.doors
+BROWAR_DOOR = DR['browar']
 PROPERTY_ENTS = [
-    'warp 89 70 mieszkanie 4 5 up if DOM_HALSTED',
-    'npc posrednik_h 88 71 agent left s_dom_halsted ifnot DOM_HALSTED',
-    'warp 110 47 apartament 6 7 up if DOM_LOOP',
-    'npc posrednik_l 111 48 agent up s_dom_loop ifnot DOM_LOOP',
-    'warp 136 72 willa 7 8 up if DOM_WILLA',
-    'npc posrednik_w 135 73 agent left s_dom_willa ifnot DOM_WILLA',
+    'warp %d %d mieszkanie 4 5 up if DOM_HALSTED' % DR['halsted'],
+    'npc posrednik_h %d %d agent left s_dom_halsted ifnot DOM_HALSTED' % (DR['halsted'][0] + 1, DR['halsted'][1] + 1),
+    'warp %d %d apartament 6 7 up if DOM_LOOP' % DR['loop'],
+    'npc posrednik_l %d %d agent up s_dom_loop ifnot DOM_LOOP' % (DR['loop'][0] + 1, DR['loop'][1] + 1),
+    'warp %d %d willa 7 8 up if DOM_WILLA' % DR['willa'],
+    'npc posrednik_w %d %d agent left s_dom_willa ifnot DOM_WILLA' % (DR['willa'][0] - 1, DR['willa'][1] - 1),
 ]
 
 # --- przeniesienie encji wklejonych dzielnic
@@ -928,6 +771,11 @@ for (mid, props, rows, ents) in maps:
     ne = []
     for e in ents:
         t = e.split()
+        if t[0] == 'warp' and t[3][0] == '@' and t[3][1:] in DR: # kupiony dom: wyjście na wolny kafel przed drzwiami
+            dx, dy = DR[t[3][1:]]
+            ox, oy, face = [q for q in ((0, 1, 'down'), (-1, 0, 'left'), (1, 0, 'right'), (0, -1, 'up')) if city[dy + q[1]][dx + q[0]] not in SOLID][0]
+            ne.append('%s %s %s miasto %d %d %s' % (t[0], t[1], t[2], dx + ox, dy + oy, face))
+            continue
         if t[0] == 'warp' and t[3] in PARTS:
             nm, nx, ny = tr(t[3], int(t[4]), int(t[5]))
             t[3] = nm; t[4] = str(nx); t[5] = str(ny)
@@ -937,9 +785,10 @@ for (mid, props, rows, ents) in maps:
     newmaps.append((mid, props, rows, ne))
 maps[:] = newmaps
 props = ['name "Chicago"', 'music italia', 'night 120', 'rain 1', 'floors 3', 'ambient street']
-for (rid, x, y, w, h, name, music, district, amb, rain, entry) in REG:
+for (rid, x, y, w, h, name, music, district, amb, rain, entry) in CITY.regions:
     ex, ey, ed = entry if entry else (w // 2, h // 2, 'down')
     props.append('region %s %d %d %d %d "%s" %s %d %s %d %d %s' % (rid, x, y, w, h, name, music, district, amb, x + ex, y + ey, ed))
+props += M.emit(CITY)
 maps.insert(1, ('miasto', props, [''.join(r) for r in city], city_ents))
 
 # ------------------------------------------------------------------ zapis

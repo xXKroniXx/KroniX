@@ -2,6 +2,21 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## 1.5.0 — duże światy i światło dnia
+* **gfx/kx_stream** — nowy moduł: strumieniowanie dużych map kwartałami. Gra podaje funkcję budującą
+  siatkę kwartału (szczegółową albo uproszczoną); silnik trzyma szczegóły tylko wokół gracza, resztę
+  rysuje jako LOD. Budowa i wysłanie do GPU idą w osobnych klatkach, `msBuild`/`msUpload` pokazują
+  najgorszy czas (wykrywanie przycięć).
+* **Cienie słońca**: dwie kaskady 2048 px z miękkim filtrem (`r_shadow_begin/end`), daleka kaskada
+  jest buforowana i rysuje LOD. `RCfg.shadows` 0–3.
+* **Niebo**: proceduralne chmury i tarcza słońca (`REnv.clouds`), mgła podbarwiona słońcem, odbicia
+  nieba w wodzie, szybach i lakierze, falowanie wody, liście prześwitujące pod światło.
+* **Kolor**: krzywa tonalna zachowuje odcień (koniec z przesyconą czerwienią i żółcią w cieniach).
+* Deszcz mieszany półkryjąco — widoczny także na jasnym niebie.
+* `VF_WINDOWS` — tekstury dalekich fasad: w dzień szyby ciemne, po zmroku zapalone.
+* Fizyka: wysokość podłoża zależna od poziomu (wiadukt nad ulicą), bariery, 480 brył.
+* Nowe wejście `BTN_MAP` (klawisz M).
+
 ## 1.4.0 — fizyka
 * **phys/kx_phys** — nowy moduł: bryły sztywne (prostopadłościany, kule) z kwaternionami,
   tensorem bezwładności, tarciem i sprężystością; zderzenia impulsowe (podkroki + iteracje),

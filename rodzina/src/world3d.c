@@ -168,6 +168,9 @@ void world_load_map(int map, int tx, int ty, int dir) {
   W.vx = W.vz = W.vy = W.jumpY = 0;
   W.px = tx + 0.5f; W.pz = ty + 0.5f;
   W.ppx = W.px; W.ppz = W.pz; W.pbob = W.bob = 0;
+  W.ride = 0;
+  W.gy = world_ground(W.px, W.pz);
+  city_stream(W.px, W.pz, 1); /* kwartały wokół gracza od razu */
   W.region = region_at(W.map, W.px, W.pz);
   snprintf(W.banner, sizeof W.banner, "%s", W.region >= 0 ? S.regions[W.region].name : m->name);
   W.yaw = dir_angle(dir); W.pitch = 0;
@@ -291,8 +294,14 @@ static int tile_blocked(float x, float z, float r) {
 static int blocked_circle(float x, float z, float r) { return tile_blocked(x, z, r) || kxc_overlap(city_coll(), x, z, r, KXC_SOLID); }
 
 void move_circle(float *x, float *z, float dx, float dz, float r, Ent *self) {
-  (void)0;
   float ox = *x, oz = *z;
+  if (x == &W.px && town_level(W.px, W.gy, W.pz)) { /* na wiadukcie: tylko balustrady i auta */
+    float nx, nz, dep;
+    if (!cars_block(*x + dx, *z, r)) *x += dx;
+    if (!cars_block(*x, *z + dz, r)) *z += dz;
+    if (town_barrier(*x, W.gy, *z, r, &nx, &nz, &dep)) { *x += nx * dep; *z += nz * dep; }
+    return;
+  }
   float nx = *x + dx;
   if (!tile_blocked(nx, *z, r) && !(self == NULL && cars_block(nx, *z, r))) *x = nx;
   float nz = *z + dz;
@@ -424,6 +433,15 @@ static void update_player(void) {
     if (W.trans || script_running()) return;
     if (in.pressed[BTN_B]) { ui_open_pause(); return; }
     if (in.pressed[BTN_TAB] && tycoon_active() && !tycoon_mission_active()) { tycoon_open(); return; }
+    if (in.pressed[BTN_MAP]) ui_open_plan();
+    return;
+  }
+  if (W.ride) { /* pasażer kolejki: rozgląda się; E = przewiń do stacji */
+    world_look(in.mdx, in.mdy);
+    W.bob = 0; W.vx = W.vz = 0;
+    if (W.trans || script_running()) return;
+    if (in.pressed[BTN_A]) streetlife_ride_skip();
+    if (in.pressed[BTN_B]) ui_open_pause();
     return;
   }
   if (W.seated) {
@@ -459,6 +477,8 @@ static void update_player(void) {
   if (sp2 > 1e-6f) {
     float ox = W.px, oz = W.pz;
     move_circle(&W.px, &W.pz, W.vx / 60.0f, W.vz / 60.0f, PR, NULL);
+    /* zbyt stromo (skała, wysoki stopień): nie wejdzie */
+    { float g1 = world_ground_at(W.px, W.gy, W.pz); if (g1 > W.gy + 0.32f + W.jumpY) { W.px = ox; W.pz = oz; } else if (g1 > W.gy + 0.02f) { W.px -= (W.px - ox) * fminf(0.6f, (g1 - W.gy) * 6); W.pz -= (W.pz - oz) * fminf(0.6f, (g1 - W.gy) * 6); } }
     /* zderzenie ze ścianą wytraca prędkość w tym kierunku */
     W.vx = (W.px - ox) * 60; W.vz = (W.pz - oz) * 60;
     if (!air && ml > 0.01f) {
@@ -467,6 +487,7 @@ static void update_player(void) {
       if ((int)(W.bobT / PI_F) != (int)((W.bobT - step) / PI_F)) sfx_play(SFX_STEP);
     }
   }
+  W.gy = world_ground_at(W.px, W.gy, W.pz);
   /* skok (Spacja): wysokość ok. 45 cm, lądowanie z lekkim ugięciem kamery */
   if (in.pressed[BTN_JUMP] && !air && !W.seated) { W.vy = 1.55f; W.jumpY = 0.001f; }
   if (W.jumpY > 0) {
@@ -477,9 +498,9 @@ static void update_player(void) {
   if (W.landT > 0) W.landT -= 1.0f / 12;
   /* przepychanie przedmiotów (kosze, skrzynie) i blokowanie na ciężkich (auta) */
   {
-    V3 push = kxp_push_sphere(v3(W.px, 0.45f + W.jumpY, W.pz), PR + 0.05f, v3(W.vx, 0, W.vz), 75);
+    V3 push = kxp_push_sphere(v3(W.px, W.gy + 0.45f + W.jumpY, W.pz), PR + 0.05f, v3(W.vx, 0, W.vz), 75);
     float nx = W.px + push.x, nz = W.pz + push.z;
-    if (!blocked_circle(nx, nz, PR)) { W.px = nx; W.pz = nz; }
+    if (town_level(W.px, W.gy, W.pz) || !blocked_circle(nx, nz, PR)) { W.px = nx; W.pz = nz; }
   }
   static const float BOB[3] = {0, 0.005f, 0.012f};
   W.bob = ml > 0.01f ? sinf(W.bobT * 2) * BOB[CLAMP(g_headbob, 0, 2)] : W.bob * 0.8f;
@@ -509,6 +530,7 @@ static void update_player(void) {
       city_shop_spot(si, &sx, &sz, &nx, &nz);
       if (shop_enter(sg, sx, sz, atan2f(nx, nz))) return;
     }
+    if (world_enemies_alive() == 0 && streetlife_station() >= 0) { ui_open_stations(streetlife_station()); return; }
     if (world_enemies_alive() == 0 && cars_enter()) return;
     int seat = world_enemies_alive() == 0 ? city_seat_at(W.px, W.pz, fx, fz) : -1;
     if (seat >= 0) {
@@ -522,6 +544,7 @@ static void update_player(void) {
     }
   }
   if (in.pressed[BTN_QUICK]) ui_quick_heal();
+  if (in.pressed[BTN_MAP]) { ui_open_plan(); return; }
   /* poza walką rany powoli się zasklepiają (do 35% zdrowia) */
   {
     static int calmT;
@@ -599,9 +622,10 @@ void world_update(void) {
   if (!script_blocking()) {
     update_player();
     if (g_mode != MODE_WORLD) return;
-    if (!W.seated) combat_update();
+    if (!W.seated && !W.ride) combat_update();
   }
   cars_update();
+  if (!M()->interior) { city_stream(W.px, W.pz, 0); }
   city_props_sounds();
   streetlife_update();
   /* pogoda się zmienia: odśwież szum deszczu, gdy zmiana jest wyraźna */
@@ -618,7 +642,7 @@ void world_update(void) {
 static REnv env_for_map(const MapDef *m) {
   REnv e;
   memset(&e, 0, sizeof e);
-  e.exposure = 1.0f;
+  e.exposure = 1.14f;
   if (m->interior) {
     e.interior = 1;
     float f[3] = {0.035f, 0.026f, 0.022f};
@@ -640,7 +664,7 @@ static REnv env_for_map(const MapDef *m) {
     float top[3] = {0.012f, 0.016f, 0.035f}, hor[3] = {0.11f, 0.08f, 0.12f}, glow[3] = {0.22f, 0.11f, 0.05f};
     memcpy(n.skyTop, top, 12); memcpy(n.skyHorizon, hor, 12); memcpy(n.skyGlow, glow, 12);
     n.fogCol[0] = 0.075f; n.fogCol[1] = 0.062f; n.fogCol[2] = 0.085f;
-    n.fogDensity = 0.038f + 0.012f * rain;
+    n.fogDensity = 0.0125f + 0.012f * rain;
     n.ambSky[0] = 0.12f; n.ambSky[1] = 0.125f; n.ambSky[2] = 0.17f;
     n.ambGround[0] = 0.06f; n.ambGround[1] = 0.05f; n.ambGround[2] = 0.045f;
     n.sunDir[0] = -0.4f; n.sunDir[1] = 0.55f; n.sunDir[2] = 0.6f;
@@ -650,31 +674,36 @@ static REnv env_for_map(const MapDef *m) {
     n.exposure = 1.0f;
   }
   {
-    float top[3] = {0.25f, 0.38f, 0.62f}, hor[3] = {0.75f, 0.7f, 0.62f}, glow[3] = {0.3f, 0.2f, 0.1f};
+    float top[3] = {0.10f, 0.25f, 0.58f}, hor[3] = {0.55f, 0.68f, 0.82f}, glow[3] = {0.10f, 0.07f, 0.03f};
     memcpy(d.skyTop, top, 12); memcpy(d.skyHorizon, hor, 12); memcpy(d.skyGlow, glow, 12);
-    d.fogCol[0] = 0.62f; d.fogCol[1] = 0.6f; d.fogCol[2] = 0.56f;
-    d.fogDensity = 0.022f + 0.014f * rain;
-    d.ambSky[0] = 0.55f; d.ambSky[1] = 0.58f; d.ambSky[2] = 0.65f;
-    d.ambGround[0] = 0.25f; d.ambGround[1] = 0.22f; d.ambGround[2] = 0.2f;
-    d.sunDir[0] = -0.5f; d.sunDir[1] = 0.6f; d.sunDir[2] = 0.4f;
-    d.sunCol[0] = 1.6f; d.sunCol[1] = 1.35f; d.sunCol[2] = 1.0f;
-    d.exposure = 0.9f;
-    /* pochmurno w deszczu: szarzej, słabsze słońce */
+    d.fogCol[0] = 0.50f; d.fogCol[1] = 0.62f; d.fogCol[2] = 0.75f;
+    d.fogDensity = 0.0052f + 0.011f * rain;
+    d.ambSky[0] = 0.66f; d.ambSky[1] = 0.74f; d.ambSky[2] = 0.88f;
+    d.ambGround[0] = 0.40f; d.ambGround[1] = 0.36f; d.ambGround[2] = 0.31f;
+    /* słońce wędruje ze wschodu na zachód (po południowej stronie nieba) */
+    float hr = H.clock / 60.0f, sa = CLAMP((hr - 5.5f) / 14.5f, 0.04f, 0.96f) * PI_F, up = sinf(sa);
+    d.sunDir[0] = cosf(sa); d.sunDir[1] = 0.16f + 0.92f * up; d.sunDir[2] = 0.52f;
+    d.sunCol[0] = 3.7f; d.sunCol[1] = 3.05f + 0.3f * up; d.sunCol[2] = 2.0f + 0.85f * up;
+    d.exposure = 1.12f;
+    d.clouds = 0.42f + 0.58f * rain;
+    n.clouds = 0.30f + 0.55f * rain;
+    /* pochmurno w deszczu: szarzej, słońce za chmurami */
     for (int k = 0; k < 3; k++) {
-      d.sunCol[k] *= 1.0f - 0.65f * rain;
-      d.skyTop[k] = d.skyTop[k] + (0.42f - d.skyTop[k]) * rain * 0.7f;
-      d.skyHorizon[k] = d.skyHorizon[k] + (0.55f - d.skyHorizon[k]) * rain * 0.6f;
-      d.fogCol[k] = d.fogCol[k] + (0.5f - d.fogCol[k]) * rain * 0.5f;
+      d.sunCol[k] *= 1.0f - 0.92f * rain;
+      d.skyTop[k] = d.skyTop[k] + (0.36f - d.skyTop[k]) * rain * 0.8f;
+      d.skyHorizon[k] = d.skyHorizon[k] + (0.50f - d.skyHorizon[k]) * rain * 0.8f;
+      d.fogCol[k] = d.fogCol[k] + (0.48f - d.fogCol[k]) * rain * 0.8f;
+      d.ambSky[k] = d.ambSky[k] + (0.62f - d.ambSky[k]) * rain * 0.7f;
     }
   }
   r_env_lerp(&d, &n, g_nightK, &e);
   /* złota godzina: ciepły horyzont i niskie, pomarańczowe słońce */
   float dk = g_duskK * (1.0f - 0.6f * rain);
-  e.skyGlow[0] += 0.9f * dk; e.skyGlow[1] += 0.35f * dk; e.skyGlow[2] += 0.05f * dk;
-  e.skyHorizon[0] += 0.25f * dk; e.skyHorizon[1] += 0.08f * dk;
-  e.sunCol[0] += 0.6f * dk; e.sunCol[1] += 0.15f * dk; e.sunCol[2] -= 0.3f * dk * (1 - g_nightK);
-  e.sunDir[1] = e.sunDir[1] * (1.0f - 0.6f * dk);
-  e.fogCol[0] += 0.08f * dk; e.fogCol[1] += 0.03f * dk;
+  e.skyGlow[0] += 0.85f * dk; e.skyGlow[1] += 0.32f * dk; e.skyGlow[2] += 0.04f * dk;
+  e.skyHorizon[0] += 0.22f * dk; e.skyHorizon[1] -= 0.04f * dk; e.skyHorizon[2] -= 0.18f * dk * (1 - g_nightK);
+  e.sunCol[0] += 0.5f * dk; e.sunCol[1] -= 0.25f * dk * (1 - g_nightK); e.sunCol[2] -= 0.75f * dk * (1 - g_nightK);
+  if (e.sunCol[2] < 0.05f) e.sunCol[2] = 0.05f;
+  e.fogCol[0] += 0.14f * dk; e.fogCol[1] -= 0.02f * dk; e.fogCol[2] -= 0.14f * dk * (1 - g_nightK);
   e.rain = rain;
   e.wet = fmaxf(rain, 0.35f * g_nightK); /* nocą rosa, po deszczu mokro */
   return e;
@@ -696,20 +725,26 @@ static void draw_lineup(void) {
     float x = W.px + fx * dd + rx * o, z = W.pz + fz * dd + rz * o;
     HumanPose hp; memset(&hp, 0, sizeof hp);
     hp.anim = lineupAnim; hp.t = g_time + i * 0.37f;
-    human_draw(lineup[i], x, world_ground(x, z), z, W.yaw + PI_F + lineupYaw, &hp, 0);
+    human_draw(lineup[i], x, world_ground_at(x, W.gy, z), z, W.yaw + PI_F + lineupYaw, &hp, 0);
   }
 }
 float world_draw_dt(void) { return drawDt; }
+/* debug: swobodna kamera (zrzuty z lotu ptaka) */
+static float dbgCam[5];
+static int dbgCamOn;
+void world_debug_cam(const float *c) { dbgCamOn = c != NULL; if (c) memcpy(dbgCam, c, sizeof dbgCam); }
 static void draw_ent(Ent *e) {
   if (e->spawnT > 0) return;
   float dx = e->x - W.px, dz = e->z - W.pz;
   if (dx * dx + dz * dz > 40 * 40) return;
-  if (!r_visible_sphere(e->x, 0.9f, e->z, 1.2f)) return;
+  float eg = world_ground(e->x, e->z);
+  if (!r_visible_sphere(e->x, eg + 0.9f, e->z, 1.2f)) return;
   if (e->htype < 0) {
     int md = objmodel_find(e->d->sprite);
     if (md < 0) return;
     float y = tile_prop_height(tile_at((int)floorf(e->x), (int)floorf(e->z)));
     if (y > 2) y = 0;
+    y += eg;
     M4 mm = m4_mul(m4_translate(e->x, y, e->z), m4_roty(e->ang));
     r_draw(&MODELS[md], &mm, 0);
     if (e->d->script >= 0) {
@@ -733,12 +768,13 @@ static void draw_ent(Ent *e) {
     float d = sqrtf(dx * dx + dz * dz);
     p.aimPitch = atan2f(0.0f, d > 0.1f ? d : 0.1f);
   }
-  float gy = world_ground(e->x, e->z);
+  float gy = eg;
   if (e->d->pose == AN_SIT && !e->dead && p.anim == AN_SIT) {
     M4 cm = m4_mul(m4_translate(e->x, gy, e->z), m4_roty(e->ang + PI_F));
     r_draw(&MODELS[MD_CHAIR], &cm, 0);
   }
-  {
+  if (r_shadow_active()) { p.hairX = e->hairAx; p.hairZ = e->hairAz; }
+  else {
     /* bezwładność włosów: prędkość z animacji, obrót z różnicy kąta */
     HairState hs = {e->hairAx, e->hairVx, e->hairAz, e->hairVz};
     float da = e->ang - e->prevAng;
@@ -753,37 +789,10 @@ static void draw_ent(Ent *e) {
   human_draw(e->htype, e->x, gy, e->z, e->ang, &p, 0);
 }
 
-void world_draw(void) {
-  MapDef *m = M();
-  clock_update_env();
-  REnv env = env_for_map(m);
-  r_set_night(m->interior ? 1.0f : g_nightK);
-  /* interpolacja między krokami logiki (płynność przy monitorach > 60 Hz) */
-  float a = g_alpha < 0 ? 0 : g_alpha > 1 ? 1 : g_alpha;
-  if (fabsf(W.px - W.ppx) + fabsf(W.pz - W.ppz) > 1.0f) a = 1;
-  float cx = W.ppx + (W.px - W.ppx) * a, cz = W.ppz + (W.pz - W.ppz) * a, cb = W.pbob + (W.bob - W.pbob) * a;
-  float gy = world_ground(cx, cz);
-  static float camY;
-  static double lastT;
-  float target = W.seated ? W.seatEye : gy + 0.78f;
-  if (fabsf(camY - target) > 0.5f) camY = target;
-  float dt = (float)(g_time - lastT);
-  lastT = g_time;
-  if (dt < 0 || dt > 0.1f) dt = 1.0f / 60;
-  drawDt = dt;
-  camY += (target - camY) * (1 - powf(0.75f, dt * 60)); /* wygładzanie krawężników niezależne od FPS */
-  float jump = W.jumpY - (W.landT > 0 ? sinf(W.landT * PI_F) * 0.035f : 0); /* skok bez wygładzania (krawężniki wygładzamy) */
-  RCam cam = {v3(cx, camY + cb + jump, cz), W.yaw, W.pitch, (float)g_cfg.fov};
-  int driving = cars_camera(&cam, a);
-  if (getenv("KX_CAM")) fprintf(stderr, "cam %.4f %.4f %.4f fov %.1f dt %.4f\n", cam.pos.x, cam.pos.y, cam.pos.z, cam.fov, dt);
-  r_frame_begin(&cam, &env);
-  city_lights(g_time);
-  combat_lights();
-  if (!driving) r_light(cx, camY + 0.3f, cz, 0.22f, 0.2f, 0.18f, 4.0f); /* delikatne doświetlenie wokół gracza */
-  cars_lights(m->interior ? m->night : g_nightK > 0.45f);
-  streetlife_lights(m->interior ? m->night : g_nightK > 0.45f);
-  r_lights_commit();
+/* świat i postacie: ten sam zestaw w kadrze i w przebiegu cieni; dyn = 0: tylko świat statyczny */
+static void draw_scene(int dyn) {
   city_draw();
+  if (!dyn) return;
   city_draw_props();
   cars_draw();
   streetlife_draw();
@@ -794,25 +803,62 @@ void world_draw(void) {
     if (e->d->type == ENT_WARP || e->d->type == ENT_EVENT) continue;
     draw_ent(e);
   }
+}
+
+void world_draw(void) {
+  MapDef *m = M();
+  clock_update_env();
+  REnv env = env_for_map(m);
+  r_set_night(m->interior ? 1.0f : g_nightK);
+  /* interpolacja między krokami logiki (płynność przy monitorach > 60 Hz) */
+  float a = g_alpha < 0 ? 0 : g_alpha > 1 ? 1 : g_alpha;
+  if (fabsf(W.px - W.ppx) + fabsf(W.pz - W.ppz) > 1.0f) a = 1;
+  float cx = W.ppx + (W.px - W.ppx) * a, cz = W.ppz + (W.pz - W.ppz) * a, cb = W.pbob + (W.bob - W.pbob) * a;
+  float gy = world_ground_at(cx, W.gy, cz);
+  static float camY;
+  static double lastT;
+  float target = W.seated ? gy + W.seatEye : gy + 0.78f;
+  if (fabsf(camY - target) > 0.5f) camY = target;
+  float dt = (float)(g_time - lastT);
+  lastT = g_time;
+  if (dt < 0 || dt > 0.1f) dt = 1.0f / 60;
+  drawDt = dt;
+  camY += (target - camY) * (1 - powf(0.75f, dt * 60)); /* wygładzanie krawężników niezależne od FPS */
+  float jump = W.jumpY - (W.landT > 0 ? sinf(W.landT * PI_F) * 0.035f : 0); /* skok bez wygładzania (krawężniki wygładzamy) */
+  RCam cam = {v3(cx, camY + cb + jump, cz), W.yaw, W.pitch, (float)g_cfg.fov};
+  int driving = cars_camera(&cam, a) || streetlife_ride_cam(&cam, a);
+  if (dbgCamOn) { cam.pos = v3(dbgCam[0], dbgCam[1], dbgCam[2]); cam.yaw = dbgCam[3]; cam.pitch = dbgCam[4]; driving = 1; }
+  if (getenv("KX_CAM")) fprintf(stderr, "cam %.4f %.4f %.4f fov %.1f dt %.4f\n", cam.pos.x, cam.pos.y, cam.pos.z, cam.fov, dt);
+  for (int k = 0; k < 2; k++) if (r_shadow_begin(&cam, &env, k)) { draw_scene(k == 0); r_shadow_end(); }
+  r_frame_begin(&cam, &env);
+  city_lights(g_time);
+  combat_lights();
+  if (!driving) r_light(cx, camY + 0.3f, cz, 0.22f, 0.2f, 0.18f, 4.0f); /* delikatne doświetlenie wokół gracza */
+  cars_lights(m->interior ? m->night : g_nightK > 0.45f);
+  streetlife_lights(m->interior ? m->night : g_nightK > 0.45f);
+  r_lights_commit();
+  draw_scene(1);
   /* słup światła nad celem misji */
   {
     float mx, mz;
     if (world_marker_pos(&mx, &mz) && !M()->interior) {
       float p = 0.75f + 0.25f * sinf(g_time * 3.0f);
       /* miękki słup światła (od ziemi w górę, wygasa z wysokością) + poświata u podstawy */
-      r_cone(mx, 0.05f, mz, 0.34f, 0.22f, -10.0f, 2.6f * p, 1.8f * p, 0.55f * p);
-      r_cone(mx, 0.05f, mz, 0.12f, 0.08f, -10.0f, 2.0f * p, 1.6f * p, 0.7f * p);
-      r_glow(mx, 0.15f, mz, 0.9f, 0.5f * p, 0.34f * p, 0.1f * p);
+      float mg = world_ground(mx, mz) + 0.05f;
+      r_cone(mx, mg, mz, 0.34f, 0.22f, -10.0f, 2.6f * p, 1.8f * p, 0.55f * p);
+      r_cone(mx, mg, mz, 0.12f, 0.08f, -10.0f, 2.0f * p, 1.6f * p, 0.7f * p);
+      r_glow(mx, mg + 0.1f, mz, 0.9f, 0.5f * p, 0.34f * p, 0.1f * p);
     }
   }
   combat_draw_world();
   city_glows();
   city_steam(g_time);
+  if (!m->interior) town_dynamic_draw(); /* światła sygnalizacji, dym, fontanna, latarnia morska */
   r_glow_flush();
-  if (env.rain > 0) r_rain(env.rain * 0.55f);
-  if (!script_blocking() && g_mode == MODE_WORLD && !driving && !W.seated) combat_draw_view();
+  if (env.rain > 0 && !W.ride) r_rain(env.rain * 0.55f);
+  if (!script_blocking() && g_mode == MODE_WORLD && !driving && !W.seated && !W.ride) combat_draw_view();
   float hurt = W.hurtT / 18.0f;
-  r_grade(0.9f, 1.0f, 1.0f + hurt * 0.8f, 0);
+  { float dn = env.interior ? 0 : 1 - g_nightK; r_grade(0.92f - 0.06f * dn, 1.0f - 0.55f * dn, 1.0f - 0.35f * dn + hurt * 0.8f, 0); }
   r_frame_end();
 }
 
@@ -843,11 +889,13 @@ void world_draw_ui(void) {
           if (shop_is_open(sg)) snprintf(b, sizeof b, "Wejdź  \xe2\x80\x94  %s  (do %d:00)", shop_name(sg), c % 24);
           else snprintf(b, sizeof b, "%s  \xe2\x80\x94  zamknięte (%d:00–%d:00)", shop_name(sg), o, c % 24);
         }
+        else if (car_player() < 0 && world_enemies_alive() == 0 && streetlife_station() >= 0) snprintf(b, sizeof b, "Kolejka „L”  \xe2\x80\x94  stacja %s", town_station_name(streetlife_station()));
         else if (car_player() < 0 && cars_near() >= 0 && world_enemies_alive() == 0) snprintf(b, sizeof b, "Wsiądź do auta");
         else if (!W.seated && world_enemies_alive() == 0 && city_seat_at(W.px, W.pz, sinf(W.yaw), cosf(W.yaw)) >= 0) snprintf(b, sizeof b, "Usiądź");
       }
     }
     if (car_player() >= 0) b[0] = 0;
+    if (W.ride) snprintf(b, sizeof b, "Przewiń przejazd");
     if (b[0]) {
       float w = d2_text_w(FONT_BOLD, 20, b) + 70;
       float x = (UI_W - w) / 2, y = UI_H / 2 + 60;
