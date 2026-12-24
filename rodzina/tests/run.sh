@@ -10,6 +10,10 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 cp build/kronix_test "$TMP/"
 "$TMP/kronix_test" --validate || exit 1
+# build_windows.bat ma własną listę plików: musi obejmować wszystko, co buduje build.sh
+for f in $(grep '^SRC=' build.sh | tr ' "' '\n\n' | grep '^src/'); do
+  grep -qF "src\\$(basename "$f")" build_windows.bat || { echo "BRAK w build_windows.bat: $f"; exit 1; }
+done
 J=$(nproc 2>/dev/null || echo 2)
 
 one() { # scenariusz ziarno — każdy przebieg ma własny katalog (własny zapis gry)

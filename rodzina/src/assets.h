@@ -29,13 +29,23 @@ enum {
   MD_BED, MD_FENCE, MD_BARS, MD_MACHINE, MD_TREE, MD_PLANT, MD_CAR, MD_TRUCK, MD_CHANDELIER, MD_CANDLE,
   MD_MAILBOX, MD_PHONE, MD_RADIO, MD_GRAMOPHONE, MD_COUNTER, MD_SAFE, MD_RING, MD_TANK, MD_CEILLAMP,
   MD_SOFA, MD_BOAT, MD_LEDGER, MD_PHOTO, MD_MONEY, MD_BOTTLE, MD_BRIEFCASE, MD_SCONCE,
-  MD_UPBASS, MD_DRUMKIT, MD_MIC, MD_BOXRING, MD_ROULETTE, MD_CHALKBOARD, MD_SAX, MD_CLOCK, MD_LOCKERS, MD_COUNT
+  MD_UPBASS, MD_DRUMKIT, MD_MIC, MD_BOXRING, MD_ROULETTE, MD_CHALKBOARD, MD_SAX, MD_CLOCK, MD_LOCKERS,
+  MD_STOVE, MD_SINK, MD_WARDROBE, MD_COUCH, MD_ARMCHAIR, MD_DRESSER, MD_FLOORLAMP, MD_COATRACK, MD_CABINET, MD_COUNT
 };
 extern GMesh MODELS[MD_COUNT];
 void models_build(void);
 void model_add(MB *dst, int model, float x, float y, float z, float yaw, float scale, uint32_t tint);
 extern MB MODEL_MB[MD_COUNT]; /* geometria CPU (do wtapiania w statyczną siatkę mapy) */
 int objmodel_find(const char *name); /* model przedmiotu dla obiektu na mapie (np. "ledger") */
+
+void furniture_build(int md, MB *out); /* furniture.c: meble mieszkań (MD_STOVE..MD_COATRACK) */
+/* towar na regałach i ladach (goods.c) */
+enum { GD_SPOZYWCZE, GD_ALKOHOL, GD_AKTA, GD_APTEKA, GD_PIEKARNIA, GD_NARZEDZIA, GD_ZEGARY, GD_HERBATA, GD_LOMBARD, GD_TYTON, GD_KSIAZKI, GD_BAR };
+int goods_kind(const char *map);
+void goods_shelf(MB *dst, int kind, uint32_t seed, M4 tf);   /* regał MD_SHELF: front w stronę -z */
+void goods_bar(MB *dst, int kind, uint32_t seed, M4 tf);     /* na barze, y = 0 na blacie */
+int goods_bookcase(const char *map, int kind);               /* co stoi w biblioteczce */
+void goods_counter(MB *dst, int kind, uint32_t seed, M4 tf); /* pod szkłem lady, y = 0 na blacie */
 
 /* postacie */
 #define NBONES 16

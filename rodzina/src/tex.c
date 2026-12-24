@@ -765,7 +765,7 @@ static void t_tin(void) {
   relief(2.5f, 0.15f);
 }
 static void t_wainscot(void) {
-  t_wood(0x3A2414, 0x5A3820, 0.5f, 231);
+  t_wood(0x5E3C22, 0x84593A, 0.5f, 231);
   for (int y = 0; y < N; y++)
     for (int x = 0; x < N; x++) {
       int lx = x % 256;
@@ -773,7 +773,7 @@ static void t_wainscot(void) {
       if (lx > 30 && lx < 226 && y > 60 && y < 452) h = (lx < 44 || lx > 212 || y < 74 || y > 438) ? 0.6f : 0.5f;
       HX(x, y) = h;
     }
-  rectc(0, 0, N, 26, rgb(0x2A1A0E), 1, 1);
+  rectc(0, 0, N, 26, rgb(0x4A2E1A), 1, 1);
   relief(2.0f, 0.2f);
 }
 static void t_tile_white(void) {
@@ -1095,18 +1095,43 @@ static void t_bottles(void) {
     }
   }
 }
+/* cztery obrazy (2×2): jezioro o zachodzie, wzgórza, martwa natura, portret */
 static void t_painting(void) {
   for (int y = 0; y < N; y++)
     for (int x = 0; x < N; x++) {
-      float u = (float)x / N, v = (float)y / N;
+      int q = (x >= N / 2) + 2 * (y >= N / 2);
+      float u = (float)(x % (N / 2)) / (N / 2), v = (float)(y % (N / 2)) / (N / 2), n = fbm(u, v, 9, 4, 351 + q);
       C4 c;
-      float hz = 0.55f + 0.05f * sinf(u * 9) * fbm(u, 0, 4, 3, 351);
-      if (v < hz) c = mixc(rgb(0xE8B070), rgb(0x5A7AA0), v / hz * 1.2f > 1 ? 1 : v / hz * 1.2f);
-      else c = mixc(rgb(0x2A5A7A), rgb(0x1A3A4A), (v - hz) * 3);
-      if (v > hz - 0.12f && v < hz && u > 0.55f && u < 0.85f && fbm(u, v, 8, 3, 352) > 0.45f) c = rgb(0xC8A878);
-      c = mulc(c, 0.9f + 0.15f * fbm(u, v, 32, 3, 353));
-      if (x < 40 || y < 40 || x > N - 40 || y > N - 40) c = mixc(rgb(0x8A6A2A), rgb(0xD8B460), fbm(u, v, 16, 3, 354));
-      c.a = (x < 40 || y < 40 || x > N - 40 || y > N - 40) ? 0.8f : 0.2f;
+      if (q == 0) {
+        float hz = 0.55f;
+        if (v < hz) { c = mixc(rgb(0x4A6A98), rgb(0xF0B070), v / hz); float dx = u - 0.66f, dy = v - 0.44f; if (dx * dx + dy * dy < 0.004f) c = rgb(0xFFE8B0); if (n > 0.58f) c = mixc(c, rgb(0xE88A60), 0.5f); }
+        else { c = mixc(rgb(0x3A6A8A), rgb(0x16324A), (v - hz) * 2.2f); if (fabsf(u - 0.66f) < 0.05f + (v - hz) * 0.2f && n > 0.46f) c = mixc(c, rgb(0xFFC880), 0.7f); }
+        if (v > 0.40f && v < 0.60f && fabsf(u - 0.28f) < (v - 0.40f) * 0.55f && v < 0.57f) c = rgb(0xF0E8D8); /* żagiel */
+        if (v > 0.57f && v < 0.61f && fabsf(u - 0.28f) < 0.12f) c = rgb(0x3A2418);
+      } else if (q == 1) {
+        float h1 = 0.42f + 0.09f * sinf(u * 5.0f + 0.6f), h2 = 0.58f + 0.07f * sinf(u * 7.0f + 2.2f), h3 = 0.76f + 0.05f * sinf(u * 4.0f + 4.0f);
+        c = v < h1 ? mixc(rgb(0x7AA4C8), rgb(0xE8E0C8), v / h1) : v < h2 ? mixc(rgb(0x6A8A9A), rgb(0x7A9A7A), n) : v < h3 ? mixc(rgb(0x5A7A3A), rgb(0x8AA04A), n) : mixc(rgb(0xB89A3A), rgb(0x7A7A2A), n);
+        if (u > 0.60f && u < 0.76f && v > h2 - 0.08f && v < h2 + 0.02f) c = v < h2 - 0.03f ? rgb(0xA8442E) : rgb(0xEAE0CC); /* farma */
+      } else if (q == 2) {
+        c = v < 0.66f ? mixc(rgb(0x2A1E18), rgb(0x4A3426), n) : mixc(rgb(0x7A4A28), rgb(0x9A6A3A), n);
+        static const float F[5][4] = {{0.30f, 0.62f, 0.095f, 0}, {0.46f, 0.66f, 0.090f, 1}, {0.60f, 0.62f, 0.085f, 2}, {0.38f, 0.52f, 0.080f, 1}, {0.72f, 0.68f, 0.060f, 3}};
+        static const uint32_t K[4] = {0xC83A2A, 0xE8A030, 0x7A9A3A, 0x5A2A5A};
+        if (u > 0.74f && u < 0.86f && v > 0.24f && v < 0.68f && (v > 0.38f || fabsf(u - 0.80f) < 0.022f)) c = mixc(rgb(0x1E3A28), rgb(0x3A6A4A), fabsf(u - 0.775f) < 0.012f ? 1 : 0.1f); /* butelka */
+        for (int k = 0; k < 5; k++) { float dx = u - F[k][0], dy = v - F[k][1], d2 = (dx * dx + dy * dy) / (F[k][2] * F[k][2]); if (d2 < 1) { float l = 1.0f - 0.55f * d2 - 1.8f * (dx + dy); c = mulc(rgb(K[(int)F[k][3]]), l < 0.35f ? 0.35f : l > 1.3f ? 1.3f : l); } }
+      } else {
+        c = mixc(rgb(0x3A2A20), rgb(0x5A4430), n * (1.1f - v * 0.4f));
+        float dx = (u - 0.5f) / 0.40f, dy = (v - 1.04f) / 0.42f; if (dx * dx + dy * dy < 1) c = mixc(rgb(0x1E1C24), rgb(0x34323C), n);
+        if (v > 0.63f && v < 0.90f && fabsf(u - 0.5f) < (0.90f - v) * 0.36f) c = rgb(0xEAE2D0);
+        if (v > 0.68f && fabsf(u - 0.5f) < 0.018f + (v - 0.68f) * 0.05f && v < 0.92f) c = rgb(0x7A1E22);
+        dx = (u - 0.5f) / 0.145f; dy = (v - 0.42f) / 0.205f; float d2 = dx * dx + dy * dy;
+        if (d2 < 1) c = mulc(rgb(0xD8A67E), 1.08f - 0.30f * d2 - 0.28f * dx);
+        if (d2 < 1.16f && dy < -0.52f + 0.25f * dx * dx) c = rgb(0x2E221C);
+        if (fabsf(fabsf(dx) - 0.40f) < 0.13f && fabsf(dy + 0.06f) < 0.05f) c = rgb(0x2A1C16);
+        if (fabsf(dx) < 0.42f && fabsf(dy - 0.40f) < 0.07f) c = rgb(0x3A2A20); /* wąsy */
+        if (fabsf(dx) < 0.07f && dy > -0.02f && dy < 0.26f) c = mulc(c, 0.86f);
+      }
+      c = mulc(c, 0.86f + 0.24f * fbm(u, v, 40, 3, 353));
+      c.a = 0.25f;
       PX(x, y) = c;
     }
 }
@@ -1392,7 +1417,7 @@ void tex_generate(void) {
       case L_PLASTER: t_plaster(); break;
       case L_WALLPAPER_RED: damask(rgb(0x5A1218), rgb(0x7A2A26), 421); break;
       case L_WALLPAPER_GREEN: t_wall_green(); break;
-      case L_WOODFLOOR: planks(0x5A3A20, 0x7E5430, 6, 0.5f, 431, 1); break;
+      case L_WOODFLOOR: planks(0x745030, 0x9C6E44, 6, 0.5f, 431, 1); break;
       case L_PARQUET: t_parquet(); break;
       case L_CHECKER: t_checker(); break;
       case L_CARPET: t_carpet(); break;
@@ -1405,7 +1430,7 @@ void tex_generate(void) {
       case L_SHOPWIN4: t_shopwin(12); break;
       case L_DOOR: t_door(); break;
       case L_AWNING: t_awning(); break;
-      case L_WOOD: t_wood(0x3A2214, 0x5E3A22, 0.45f, 441); break;
+      case L_WOOD: t_wood(0x9A6A44, 0xCC9A6C, 0.45f, 441); break;
       case L_WOOD_LIGHT: t_wood(0x7A5634, 0xA47A4C, 0.4f, 451); break;
       case L_METAL: t_metal(); break;
       case L_BRASS: t_brass(); break;

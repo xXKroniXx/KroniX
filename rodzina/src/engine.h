@@ -193,6 +193,7 @@ int tile_at(int x, int y);
 int tile_blocks_sight(int c);
 float tile_prop_height(int c);
 void city_build(MapDef *m);
+void city_relight(void);
 void city_lights(float time);
 void city_glows(void);
 void city_steam(float time);
@@ -371,6 +372,7 @@ int mission_jump(void);                  /* etykieta porażki bieżącego celu *
 void mission_tick(void);
 void mission_hud(void);                  /* licznik, paski, napisy rozmów w tle */
 void mission_overlay(void);              /* karta tytułowa, sejf, zegar */
+int mission_title_draw(void);
 void mission_world_draw(void);
 int mission_marker(float *x, float *z);
 int mission_cam(RCam *cam);
@@ -441,7 +443,7 @@ int world_los(float x0, float z0, float x1, float z1);
 Ent *world_spawn(const char *enemyId, int tx, int ty, int ally); /* NULL = brak miejsca */
 int world_enemies_alive(void);
 void world_hurt_player(int dmg);
-void world_retry(void);
+void world_retry(int pct);
 void world_mercy_reset(void);
 void world_kill_all(void);
 void move_circle(float *x, float *z, float dx, float dz, float r, Ent *self);

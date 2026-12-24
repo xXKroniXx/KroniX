@@ -477,19 +477,22 @@ void mission_hud(void) {
   }
 }
 
+/* karta tytułowa aktu: rysowana NAD ściemnieniem, bo skrypt zwykle najpierw wygasza ekran (1 = widoczna) */
+int mission_title_draw(void) {
+  if (Q.goal != MI_TITLE || !script_active()) return 0;
+  int a = Q.t * 9 > 255 ? 255 : Q.t * 9;
+  d2_rect(-400, -400, UI_W + 800, UI_H + 800, WITH_A(0x060407, a));
+  float k = CLAMP((Q.t - 30) / 40.0f, 0, 1), o = CLAMP((270 - Q.t) / 30.0f, 0, 1);
+  int ia = (int)(255 * k * o);
+  float w = 420 * k;
+  d2_text_c(FONT_SANS, 24, UI_W / 2, 258, Q.t1, WITH_A(0xE8B84A, ia));
+  d2_rect(UI_W / 2 - w / 2, 300, w, 1.5f, WITH_A(0xE8B84A, ia));
+  d2_text_c(FONT_SERIF, 66, UI_W / 2, 312, Q.t2, WITH_A(0xF0E6D0, ia));
+  d2_rect(UI_W / 2 - w / 2, 408, w, 1.5f, WITH_A(0xE8B84A, ia));
+  return 1;
+}
 void mission_overlay(void) {
-  if (Q.goal == MI_TITLE) {
-    int a = Q.t * 9 > 255 ? 255 : Q.t * 9;
-    d2_rect(-200, -200, UI_W + 400, UI_H + 400, WITH_A(0x060407, a));
-    float k = CLAMP((Q.t - 30) / 40.0f, 0, 1), o = CLAMP((270 - Q.t) / 30.0f, 0, 1);
-    int ia = (int)(255 * k * o);
-    float w = 420 * k;
-    d2_text_c(FONT_SANS, 24, UI_W / 2, 258, Q.t1, WITH_A(0xE8B84A, ia));
-    d2_rect(UI_W / 2 - w / 2, 300, w, 1.5f, WITH_A(0xE8B84A, ia));
-    d2_text_c(FONT_SERIF, 66, UI_W / 2, 312, Q.t2, WITH_A(0xF0E6D0, ia));
-    d2_rect(UI_W / 2 - w / 2, 408, w, 1.5f, WITH_A(0xE8B84A, ia));
-    return;
-  }
+  if (Q.goal == MI_TITLE) return;
   float cx = UI_W / 2, cy = UI_H / 2 - 10;
   if (Q.goal == MI_SAFE) {
     d2_rect(-200, -200, UI_W + 400, UI_H + 400, 0xC8060407);
@@ -519,7 +522,7 @@ void mission_overlay(void) {
     d2_rect(-200, -200, UI_W + 400, UI_H + 400, 0xD0060407);
     d2_rrect(cx - 250, cy - 262, 500, 524, 40, 0xFF3A2416); d2_rrect(cx - 236, cy - 248, 472, 496, 32, 0xFF4E321E); d2_rrect_line(cx - 236, cy - 248, 472, 496, 32, 3, 0xFF8A6A2C);
     watch_face(cx, cy, 200, Q.mins, 0xFFF4ECD8, 1);
-    d2_text_c(FONT_SERIF, 20, cx, cy + 62, "E. VITALE  \xe2\x80\xa2  CHICAGO", 0xFF5A4A3A);
+    d2_text_c(FONT_SERIF, 19, cx, cy - 78, "E. VITALE", 0xFF5A4A3A); d2_text_c(FONT_SANS, 13, cx, cy + 62, "CHICAGO", 0xFF5A4A3A);
     d2_text_c(FONT_SANS, 22, cx, UI_H - 92, Q.uiFail ? "Cisza. To nie ta godzina." : Q.hint ? Q.hint : "", Q.uiFail ? UI_RED : UI_GOLD);
     d2_text_c(FONT_SANS, 19, cx, UI_H - 60, "A / D — przesuń wskazówki (Shift szybciej), E — zatwierdź", UI_CREAM);
   }

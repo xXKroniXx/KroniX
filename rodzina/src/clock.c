@@ -61,6 +61,7 @@ int clock_sleep_until(int h) {
   while (H.clock >= 1440) { H.clock -= 1440; H.day++; }
   sub = 0;
   clock_update_env();
+  city_relight();
   return d;
 }
 

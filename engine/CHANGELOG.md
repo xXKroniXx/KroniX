@@ -2,6 +2,18 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## 1.7.0 — gładkie bryły i indeksy
+* **gfx/mesh** — `mb_surf` (gładka powierzchnia z funkcji parametrycznej, normalne liczone z sąsiadów),
+  `mb_loft` / `mb_loft_z` (bryła rozpięta na przekrojach `MbRing` — postacie, wazony, płaszcze, poduszki)
+  i `mb_ring_pt` (punkt na takiej bryle — guziki, klapy, paski leżą dokładnie na powierzchni).
+* **Indeksowane siatki**: `gm_upload` skleja identyczne wierzchołki i rysuje przez `glDrawElements`
+  (mniej pracy karty przy tych samych modelach). `gm_upload_raw` pomija sklejanie — dla siatek budowanych
+  w trakcie gry, gdzie liczy się czas wysłania (kwartały z `kx_stream`).
+* **core/kx_prof** — `KX_ENV(nazwa)`: zmienna środowiskowa czytana raz na miejsce wywołania
+  (przełączniki diagnostyczne nie kosztują już nic w każdej klatce).
+* Pojazdy: wspomaganie kierownicy zależne od prędkości (`assist`, `steerFade`).
+* Nowe wejście `BTN_CROUCH` (Ctrl / C, lewy spust pada).
+
 ## 1.6.0 — szukanie drogi
 * **core/kx_nav** — nowy moduł: `kxn_grid_step` (najkrótsza droga po kaflach w stałym oknie wokół
   postaci, koszt niezależny od wielkości mapy) i `kxn_graph_dist` (odległości po sieci ulic od punktu

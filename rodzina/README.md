@@ -31,12 +31,14 @@ https://github.com/xXKroniXx/KroniX/archive/refs/heads/claude/procedural-game-le
 
 | Co | Gdzie |
 | --- | --- |
-| dialogi, misje, wybory, zmienne fabuły | `rodzina/data/*.txt` (np. `20_prolog.txt`, `40_kronika.txt`) |
+| dialogi, misje, wybory, zmienne fabuły | `rodzina/data/*.txt` (np. `20_akt1.txt`, `40_kronika.txt`) |
 | sklepy, sprzedawcy, ich asortyment | `rodzina/data/46_lokale.txt` |
 | domy na sprzedaż, sen | `rodzina/data/45_domy.txt` |
+| losowe zdarzenia na ulicy | `rodzina/data/48_zdarzenia.txt` |
 | przedmioty (ceny, leczenie), postacie mówiące | `rodzina/data/00_gra.txt` |
 | mapa miasta: ulice, budynki, parki, tory | `rodzina/tools/miasto.py` |
 | wnętrza, rozstawienie NPC | `rodzina/tools/maps.py` (generuje `data/10_mapy.txt`) |
+| towar na półkach, meble mieszkań | `rodzina/src/goods.c`, `rodzina/src/furniture.c` |
 | kod gry (C) | `rodzina/src/*.c` |
 | silnik (grafika, dźwięk, kolizje) | `engine/` |
 
@@ -70,20 +72,20 @@ Całe Chicago to **jedna duża mapa** (ok. 670 × 425 m, prawie pięć razy wię
   Spacja — hamulec ręczny, LPM — klakson, mysz — rozglądanie, E (po zatrzymaniu) — wysiądź. Na Racine Street przy trattorii
   stoi Packard Rodziny. Po arteriach jeździ ruch uliczny; auto z ulicy też można „pożyczyć”, ale to kradzież.
 
-## Fabuła (prolog w 3D)
+## Fabuła
 
-Jesteś Tomkiem Kowalskim, chłopakiem z Polonii. Stajesz w obronie piekarza nękanego przez ludzi Russo
-i zwracasz na siebie uwagę Dona Salvatore Marino. Wykonujesz dla niego misje:
+Październik 1932. **Vincenzo Vitale**, mechanik okrętowy i syn zegarmistrza, po trzech latach wraca do Chicago.
+Jego ojciec Ettore zniknął w marcu 1929 razem z osiemdziesięcioma tysiącami dolarów Dona Salvatore Marino, a po
+sześciu dniach wyłowiono go z rzeki. Całe miasto uznało go za złodzieja. Został po nim srebrny zegarek zatrzymany
+na 3:33 — i Vincenzo postanawia sprawdzić, dlaczego.
 
-* haracz w Małej Italii (każdy sklepikarz to inny wybór),
-* transport whisky w dokach i zasadzka Irlandczyków (oszczędzisz rannego chłopaka?),
-* szczur w rodzinie (zabić, puścić, czy zrobić z niego podwójnego agenta?),
-* negocjacje z Triadą w Chinatown,
-* nocny atak na browar Russo z Thompsonem w rękach,
-* urodziny Dona… i strzelanina, po której nic nie jest takie samo.
+Pięć aktów: **Syn zegarmistrza**, **Rodzina**, **Wojna**, **Miasto** i **Trzecia trzydzieści trzy**. Dwa ostatnie
+toczą się już w czasie, gdy prowadzisz Rodzinę (Księga). Po drodze śledzenie auta, skradanie się po archiwum
+komendy, otwieranie sejfu ze słuchu, pościgi, nocny transport w dokach, atak na browar i wybory, które
+zmieniają zaufanie Dona, stosunki z rodzinami i zakończenie.
 
-Twoje decyzje budują **zaufanie Dona** i stosunki z innymi rodzinami. Od nich zależy, czy Rada wybierze
-od razu ciebie, czy najpierw Vito — i z jakimi przyjaciółmi i wrogami zaczniesz rządzić.
+**Zdarzenia na ulicy** — między misjami miasto samo cię zaczepia: ktoś woła, dzwoni, ucieka albo prosi o pomoc.
+Możesz podejść albo iść dalej.
 
 ## Tycoon: Księga Rodziny (`Tab`)
 
@@ -117,7 +119,7 @@ Okres Księgi to nie tylko liczby. W wyznaczone dni ktoś puka do drzwi — i sc
 * lądowanie eskadry Balbo na jeziorze Michigan i festa na Taylor Street,
 * Victor Kane, wybory radnych i kontrakt na **Wystawie Światowej**,
 * herbata z Lee Wongiem i propozycja nie do odrzucenia (opium),
-* przeszukanie federalnych, Lucia w kościele św. Rocha, pijany Vito… i noc końca prohibicji.
+* przeszukanie federalnych, Lucia w kościele św. Rocha, pijany Nico… i noc końca prohibicji.
 
 Wybory zmieniają Księgę (szacunek, gorączka, śledztwo, sojusze, wojny) i **zakończenie** (m.in. KOMISJA,
 CAPO DI TUTTI CAPI, KALIFORNIA). Co tydzień przychodzi **Chicago Daily Herald** z prawdziwymi nagłówkami
@@ -152,11 +154,13 @@ a ty kontrolujesz co najmniej 5 dzielnic. Zakończenie zależy od tego, czy zdob
 |---|---|
 | W A S D | ruch (A/D — krok w bok) |
 | mysz / ← → | rozglądanie się / obrót |
-| LPM / Ctrl | strzał (Thompson — przytrzymaj) |
-| R | przeładowanie |
+| LPM | strzał (Thompson — przytrzymaj) |
+| Ctrl / C | kucanie (ciszej, chowasz się za biurkami) |
+| R | przeładowanie; w aucie: postaw auto z powrotem na jezdni |
 | 1–4, kółko myszy, Q | zmiana broni |
 | E / Enter | rozmowa, drzwi, wybór, wsiadanie do auta |
 | Spacja | skok; w aucie hamulec ręczny |
+| M | plan miasta |
 | H | szybkie leczenie |
 | Shift | bieg |
 | Tab | Księga Rodziny (po przejęciu rodziny) |
@@ -164,7 +168,7 @@ a ty kontrolujesz co najmniej 5 dzielnic. Zakończenie zależy od tego, czy zdob
 | Esc / PPM | menu / wstecz |
 | F11 / Alt+Enter | pełny ekran |
 
-Pad Xbox: lewa gałka — ruch, prawa — rozglądanie, RT — strzał, A — akcja, B — wstecz, X — przeładowanie.
+Pad Xbox: lewa gałka — ruch, prawa — rozglądanie, RT — strzał, LT — kucanie, A — akcja, B — wstecz, X — przeładowanie.
 
 ## Budowanie (Linux)
 

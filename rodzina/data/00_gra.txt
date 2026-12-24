@@ -3,7 +3,7 @@
 
 @game
 title "KroniX: Rodzina"
-start miasto 336 60 left s_intro
+start miasto 334 60 right s_intro
 hq trattoria 17 4 up
 stat ZAUFANIE "Zaufanie Dona"
 stat REL_IRL "Irlandczycy"

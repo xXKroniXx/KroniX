@@ -2,7 +2,7 @@
 import sys
 import os
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', '10_mapy.txt')
-SOLID = set('RWwGaD#gijMQxzn' + 'XkthbSPVdeBufAYFIm' + '~Tp' + 'L' + 'cC' + 'OUN^')
+SOLID = set('RWwGaD#gijMQxzn' + 'XkthbSPVdeBufAYFIm' + '12345678' + '~Tp' + 'L' + 'cC' + 'OUN^')
 maps = []
 
 def grid(w, h, fill):
@@ -42,9 +42,11 @@ def add(mid, props, g, ents):
 g = grid(10, 7, '_')
 border(g, 'i')
 put(g, 0, 0, 'iiiiiiiiii')
-put(g, 1, 1, 'Bd__i_f_')
-put(g, 1, 3, '__t_____')
-put(g, 1, 4, '___i__u_')
+put(g, 1, 1, 'Bd_3i5f7')
+put(g, 1, 2, '_____rr_')
+put(g, 1, 3, 'u_t__rr_')
+put(g, 1, 4, '6______2')
+put(g, 1, 5, '8______1')
 put(g, 0, 6, 'iiiiDiiiii')
 add('dom', ['ambient room', 'name "Mieszkanie Vitale"', 'music polonia', 'night 120', 'interior 1.5', 'bg wood'], g, [
     'npc mama 7 3 mama left s_mama',
@@ -651,9 +653,10 @@ random.seed(1933)
 # ------------------------------------------------------------------ nieruchomości na sprzedaż
 g = grid(9, 7, '_')
 border(g, 'i')
-put(g, 1, 1, 'Bd__p_u')
-put(g, 1, 3, '__t____')
-put(g, 1, 4, '______f')
+put(g, 1, 1, 'Bd_3_12')
+put(g, 1, 3, '6_t___5')
+put(g, 1, 4, 'u_____f')
+put(g, 1, 5, '8_____7')
 put(g, 0, 6, 'iiiiDiiii')
 add('mieszkanie', ['ambient room', 'name "Mieszkanie przy Halsted"', 'music noc', 'night 120', 'interior 1.5', 'bg wood'], g, [
     'obj radio_m 2 1 radio down s_dom_sen',
@@ -661,12 +664,12 @@ add('mieszkanie', ['ambient room', 'name "Mieszkanie przy Halsted"', 'music noc'
 ])
 g = grid(13, 9, '=')
 border(g, 'j')
-put(g, 1, 1, 'Bd___p_uuu_')
-put(g, 6, 3, 'rrrr')
-put(g, 1, 4, 'P____rttr__')
+put(g, 1, 1, 'Bd_36_7uuu_')
+put(g, 6, 3, 'rrrr_1')
+put(g, 1, 4, 'P____rttr_2')
 put(g, 6, 5, 'rrrr_b')
-put(g, 1, 6, 'f__________')
-put(g, 1, 7, '___p_______')
+put(g, 1, 6, 'f_rr_______')
+put(g, 1, 7, '7_45___p__8')
 put(g, 0, 8, 'jjjjjjDjjjjjj')
 add('apartament', ['ambient room', 'name "Apartament w Loopie"', 'music noc', 'night 120', 'interior 1.6', 'bg wood'], g, [
     'obj radio_a 2 1 radio down s_dom_sen',
@@ -680,15 +683,17 @@ put(g, 5, 2, 'i')
 put(g, 5, 3, 'i')
 put(g, 5, 4, 'i')
 put(g, 0, 5, 'iii_ii')
-put(g, 1, 1, 'Bd__')
-put(g, 1, 2, '____')
-put(g, 1, 3, 'u___')
-put(g, 6, 1, 'f____uuu')
+put(g, 1, 1, 'Bd_3')
+put(g, 1, 2, '__rr')
+put(g, 1, 3, 'u__6')
+put(g, 6, 1, 'f___7uuu')
+put(g, 6, 2, 'rr')
 put(g, 8, 3, 'rrrr')
 put(g, 8, 4, 'rttr_b')
 put(g, 8, 5, 'rrrr')
-put(g, 1, 6, 'P___________')
+put(g, 1, 6, 'P___________12')
 put(g, 2, 7, 'p_______p')
+put(g, 1, 8, '745__8______5')
 put(g, 0, 9, 'iiiiiiiDiiiiiii')
 add('willa', ['ambient room', 'name "Dom nad jeziorem"', 'music noc', 'night 120', 'interior 1.7', 'bg wood'], g, [
     'obj radio_w 2 1 radio down s_dom_sen',

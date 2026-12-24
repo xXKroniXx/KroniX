@@ -9,11 +9,11 @@ interior 1.5
 bg wood
 tiles
 iiiiiiiiii
-iBd__i_f_i
-i________i
-i__t_____i
-i___i__u_i
-i________i
+iBd_3i5f7i
+i_____rr_i
+iu_t__rr_i
+i6______2i
+i8______1i
 iiiiDiiiii
 endtiles
 npc mama 7 3 mama left s_mama
@@ -1925,11 +1925,11 @@ interior 1.5
 bg wood
 tiles
 iiiiiiiii
-iBd__p_ui
+iBd_3_12i
 i_______i
-i__t____i
-i______fi
-i_______i
+i6_t___5i
+iu_____fi
+i8_____7i
 iiiiDiiii
 endtiles
 obj radio_m 2 1 radio down s_dom_sen
@@ -1944,13 +1944,13 @@ interior 1.6
 bg wood
 tiles
 jjjjjjjjjjjjj
-jBd___p_uuu_j
+jBd_36_7uuu_j
 j===========j
-j=====rrrr==j
-jP____rttr__j
+j=====rrrr_1j
+jP____rttr_2j
 j=====rrrr_bj
-jf__________j
-j___p_______j
+jf_rr_______j
+j7_45___p__8j
 jjjjjjDjjjjjj
 endtiles
 obj radio_a 2 1 radio down s_dom_sen
@@ -1966,14 +1966,14 @@ interior 1.7
 bg wood
 tiles
 iiiiiiiiiiiiiii
-iBd__if____uuui
-i____i========i
-iu___i==rrrr==i
+iBd_3if___7uuui
+i__rrirr======i
+iu__6i==rrrr==i
 i====i==rttr_bi
 iii_ii==rrrr==i
-iP___________=i
+iP___________12
 i=p_______p===i
-i=============i
+i745__8______5i
 iiiiiiiDiiiiiii
 endtiles
 obj radio_w 2 1 radio down s_dom_sen

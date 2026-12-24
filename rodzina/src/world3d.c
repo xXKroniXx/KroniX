@@ -292,9 +292,8 @@ void world_kill_all(void) {
 /* łaska po porażce: każda kolejna śmierć w tym samym miejscu osłabia trafienia wrogów (do -45%), wygrana walka to kasuje */
 static int mercy;
 void world_mercy_reset(void) { mercy = 0; }
-void world_retry(void) { /* powrót do punktu kontrolnego: nie wstajemy z 5 punktami życia i pustym magazynkiem */
-  if (!mercy) return;
-  if (H.hp < H.mhp * 7 / 10) H.hp = H.mhp * 7 / 10;
+void world_retry(int pct) { /* powrót do zapisu: nie wstajemy z 3 punktami życia i pustym magazynkiem */
+  if (H.hp < H.mhp * pct / 100) H.hp = H.mhp * pct / 100;
   combat_min_ammo();
 }
 void world_hurt_player(int dmg) {

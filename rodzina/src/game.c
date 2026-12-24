@@ -517,7 +517,7 @@ void kx_game_draw(void) {
     case MODE_GARAGE: garage_draw(); break;
   }
   if (g_fade > 0) d2_rect(-400, -400, UI_W + 800, UI_H + 800, WITH_A(0x000000, g_fade));
-  ui_toast_draw();
+  if (g_mode != MODE_WORLD || !mission_title_draw()) ui_toast_draw();
   if (g_prof_show) d2_prof_overlay(14, UI_H - 200);
   if (g_mode != MODE_WORLD || script_blocking()) ui_cursor();
   d2_end();
