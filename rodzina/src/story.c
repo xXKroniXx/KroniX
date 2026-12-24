@@ -257,7 +257,7 @@ static int parse_mission(const char *c) {
       k->i[0] = veh_find(sval(1)); k->i[1] = ival(2, 0); k->s[1] = at_map(3); k->i[2] = ival(4, 0); k->i[3] = ival(5, 0); break;
     case MI_NPCCAR: /* npccar TYP KOLOR @skąd X Y @dokąd X Y [prędkość%] [flee] */
       k->i[0] = veh_find(sval(1)); k->i[1] = ival(2, 0); k->s[1] = at_map(3); k->i[2] = ival(4, 0); k->i[3] = ival(5, 0);
-      k->s[2] = at_map(6); k->i[4] = ival(7, 0); k->i[5] = ival(8, 0); k->i[6] = ival(9, 100); k->i[7] = sval(10) && !strcmp(sval(10), "flee"); break;
+      k->s[2] = at_map(6); k->i[4] = ival(7, 0); k->i[5] = ival(8, 0); k->i[6] = ival(9, 100); k->i[7] = sval(10) ? !strcmp(sval(10), "flee") ? 1 : !strcmp(sval(10), "roam") ? 2 : 0 : 0; break; /* roam: ucieka i kluczy po mieście, aż ktoś go zgubi */
     case MI_TAIL: k->s[0] = sval(1); k->i[0] = ival(2, 34); need_label(sval(3), &k->i[9]); break;
     case MI_WRECK: k->s[0] = sval(1); need_label(sval(2), &k->i[9]); break;
     case MI_WANTED: k->i[0] = ival(1, 1); break;

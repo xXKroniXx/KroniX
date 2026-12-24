@@ -161,7 +161,7 @@ sub nico "Je w „Lexington Grill” na Cermak. Bierzemy go, kiedy wychodzi. Ty 
 sub vincenzo "W opony. Potrzebuję go żywego."
 sub nico "Żywy to pojęcie szerokie."
 park "Jedź na Cermak Road" @miasto 180 174 6
-npccar limo 4 @miasto 192 174 @miasto 300 26 112 flee
+npccar limo 4 @miasto 192 174 @miasto 300 26 112 roam
 sub nico "Jest! Zobaczył nas! Gaz!"
 sub nico "Bliżej, podjedź bliżej! Z tej odległości trafię najwyżej w sumienie!"
 wreck "Zatrzymaj auto Silvio: taranuj i trzymaj się blisko, Nico strzela" uciekl

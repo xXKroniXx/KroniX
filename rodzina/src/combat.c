@@ -12,7 +12,7 @@ static const WpnDef WD[WPN_COUNT] = {
   {18, 6, 1, 50, 95, SFX_TOMMY, 1, 0.04f, 35.0f},
 };
 /* broń wroga: opóźnienie między strzałami i zasięg */
-static const int EN_DELAY[WPN_COUNT] = {40, 58, 85, 20};
+static const int EN_DELAY[WPN_COUNT] = {40, 58, 85, 34};
 static const float EN_RANGE[WPN_COUNT] = {1.0f, 14.0f, 9.0f, 15.0f};
 
 static struct { int cool, reloadT, kick, flashT, hitMark, swapT, punchT, aimEnemy; } C;
@@ -97,6 +97,9 @@ static void kill_ent(Ent *e, int byPlayer) {
 }
 
 static void damage_ent(Ent *e, int dmg, int byPlayer);
+void combat_min_ammo(void) {
+  for (int w = 1; w < WPN_COUNT; w++) if (H.hasWpn[w] && H.ammo[w] < WD[w].clip * 2) H.ammo[w] = WD[w].clip * 2;
+}
 void combat_damage_ent(Ent *e, int dmg) { damage_ent(e, dmg, 1); }
 static void damage_ent(Ent *e, int dmg, int byPlayer) {
   if (e->dead) return;

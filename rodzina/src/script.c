@@ -417,6 +417,7 @@ void script_update(void) {
         if (g_autoplay) world_kill_all();
         return;
       }
+      world_mercy_reset();
       V.state = VS_RUN;
       break;
   }

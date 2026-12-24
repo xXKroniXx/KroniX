@@ -568,7 +568,7 @@ void ui_title_update(void) {
     g_autofade = S.startScript[0] ? 0 : 1;
     if (S.startScript[0]) script_start(script_find(S.startScript), NULL);
   } else if (r == 1) {
-    if (load_game()) { if (g_mode != MODE_TYCOON) game_set_mode(MODE_WORLD); g_fade = 255; }
+    if (load_game()) { world_retry(); if (g_mode != MODE_TYCOON) game_set_mode(MODE_WORLD); g_fade = 255; }
     else ui_toast("Nie udało się wczytać zapisu.");
   } else if (r == 2) { quality_apply((g_quality + 1) % 4); settings_save(); }
   else if (r == 3) g_fullscreen_toggle = 1;

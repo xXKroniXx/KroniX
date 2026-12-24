@@ -135,7 +135,7 @@ next f_poscig
 music akcja
 checkpoint
 mcar roadster 3 @miasto 142 114
-npccar limo 0 @miasto 172 116 @miasto 304 30 112 flee
+npccar limo 0 @miasto 172 116 @miasto 304 30 112 roam
 board "Wsiądź do roadstera"
 sub vincenzo "Nico dał mi go na zawsze. Powiedział, że gaźnik i tak już tylko mnie słucha."
 sub vincenzo "Limuzyna, dwie tony, pancerne drzwi. Drzwi tak. Opony nie."
@@ -173,6 +173,9 @@ objective "Przebij się do latarni"
 music walka
 waitkill
 music noc
+say - "Pod ścianą latarni wisi skrzynka latarnika: bandaże, jodyna i butelka czegoś, czego Kongres zabronił. Pomaga wszystko naraz."
+heal
+checkpoint
 set _SC_LATARNIA 1
 reach "Podejdź do Kane'a" @miasto 339 92 2.5
 cam orbit 40 68 5 2.2 5 230

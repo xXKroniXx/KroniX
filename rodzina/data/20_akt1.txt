@@ -394,8 +394,9 @@ sub gino "Znałem twojego ojca. Naprawił mi kasę. I powiedział, że zaokrągl
 sub gino "Nikomu tego nie powiedział. Tylko mnie. Bałem się go trochę, wiesz? Człowieka, który widzi jedenaście centów."
 sub vincenzo "Kto wiedział o dzisiejszej łodzi?"
 sub gino "Pięć osób. Don, capo, Nico, ja i Santo, kierowca. Czemu pytasz?"
-park "Dojedź do doków" @doki 5 7 4
+park "Dojedź do doków" @doki 5 7 7
 waitsub
+checkpoint
 music doki
 set _SC_DOKI 1
 as gino
@@ -546,10 +547,10 @@ set SANTO_OUT 1
 music noc
 fade in
 checkpoint
-mcar sedan 5 @miasto 146 114
+mcar sedan 5 @miasto 146 117
 as nico
 "Bierz mojego drugiego. Szary, nudny, nikt go nie pamięta. Nie podjeżdżaj za blisko, bo cię pozna. I nie zgub go, bo ja będę musiał o tym opowiadać wujowi."
-npccar limo 0 @miasto 158 115 @miasto 292 24 62
+npccar limo 0 @miasto 158 116 @miasto 292 24 62
 board "Wsiądź do szarego sedana"
 sub vincenzo "Chora ciotka. W zeszłym tygodniu podobno też była chora. I dwa tygodnie temu."
 tail "Jedź za Santo — nie za blisko i nie za daleko" 42 zgubiony

@@ -250,7 +250,22 @@ static void interior_face(const Face *f, int c, int tx, int tz) {
   float ch = Mp->ceil;
   const TDef *t = td_c(c);
   int wl = t->wallL;
-  if (c == 'D') { door_unit(f, L_WALLPAPER_RED, 0xFFFFFFFF); return; }
+  if (c == 'D') { /* ściana z drzwiami: ten sam materiał i boazeria co ściany obok */
+    int wx = (int)f->ux, wz = (int)f->uz, n = 0;
+    for (int k = 1; k < 4 && (!n || n == 'D'); k++) { n = isblock(tx - wx * k, tz - wz * k) ? tile_at(tx - wx * k, tz - wz * k) : 0; if (!n || n == 'D') n = isblock(tx + wx * k, tz + wz * k) ? tile_at(tx + wx * k, tz + wz * k) : n; }
+    if (!n || n == 'D' || n == 'g' || n == 'z') n = 'Q';
+    int nl = td_c(n)->wallL, plain = n == 'M' || n == '#' || n == 'x' || n == 'R' || n == 'w' || n == 'W';
+    P_.uvs = 1;
+    door_unit(f, plain && nl == L_ROOF ? L_CONCRETE : nl, 0xFFFFFFFF);
+    if (plain) return;
+    for (int k = 0; k < 2; k++) {
+      float a = k ? 0.79f : 0, b = k ? 1 : 0.21f;
+      mb_paint(0xFFFFFFFF, L_WAINSCOT); fquad_uv(f, a, b, 0, 0.42f, 0.012f, a * 0.5f, 0.6f, b * 0.5f, 1.0f);
+      mb_paint(0xFF3A2414, L_WOOD); fbox(f, a, b, 0.42f, 0.46f, 0, 0.04f); fbox(f, a, b, 0, 0.06f, 0, 0.03f);
+    }
+    mb_paint(0xFFD8CCB0, L_PLASTER); fbox(f, 0, 1, ch - 0.06f, ch, 0, 0.06f);
+    return;
+  }
   if (c == 'g') { /* witraż */
     mb_paint(0xFFFFFFFF, L_STONE); fquad(f, 0, 1, 0, ch, 0);
     mb_paint(0xFFFFFFFF, L_STAINED); P_.emis = 0.45f;

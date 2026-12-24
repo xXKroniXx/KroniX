@@ -7,7 +7,7 @@
 World W;
 
 static MapDef *M(void) { return &S.maps[W.map]; }
-static int tile_at(int x, int z) {
+int tile_at(int x, int z) {
   MapDef *m = M();
   if (x < 0 || z < 0 || x >= m->w || z >= m->h) return 'x';
   return m->tiles[z][x];
@@ -288,8 +288,17 @@ void world_kill_all(void) {
     if (W.ents[i].hostile) { W.ents[i].dead = 1; W.ents[i].vis = 0; }
 }
 
+/* łaska po porażce: każda kolejna śmierć w tym samym miejscu osłabia trafienia wrogów (do -45%), wygrana walka to kasuje */
+static int mercy;
+void world_mercy_reset(void) { mercy = 0; }
+void world_retry(void) { /* powrót do punktu kontrolnego: nie wstajemy z 5 punktami życia i pustym magazynkiem */
+  if (!mercy) return;
+  if (H.hp < H.mhp * 7 / 10) H.hp = H.mhp * 7 / 10;
+  combat_min_ammo();
+}
 void world_hurt_player(int dmg) {
   if (W.grace > 0 || g_autoplay > 1) return;
+  dmg = (dmg * (100 - 15 * mercy) + 50) / 100;
   if (H.armor > 0) {
     int a = dmg / 2 < H.armor ? dmg / 2 : H.armor;
     H.armor -= a;
@@ -302,6 +311,7 @@ void world_hurt_player(int dmg) {
     H.hp = 0;
     if (tycoon_mission_active()) { tycoon_mission_fail(); return; }
     if (law_player_down()) return;
+    if (mercy < 3) mercy++;
     script_abort();
     game_set_mode(MODE_GAMEOVER);
   }
@@ -447,6 +457,32 @@ void world_look(float dx, float dy) {
   W.pitch = CLAMP(W.pitch, -0.9f, 0.9f);
 }
 
+/* najbliższe (x,z) miejsce, do którego gracz może dojść (wrogowie nie stają w ścianach); min = najmniejszy odstęp od gracza */
+int world_reachable_spot(float *x, float *z, float min) {
+  enum { R = 16, N = 2 * R + 1 };
+  static u8 seen[N][N];
+  static short q[N * N][2];
+  int px = (int)floorf(W.px), pz = (int)floorf(W.pz), h = 0, t = 0;
+  float best = 1e9f, bx = *x, bz = *z;
+  memset(seen, 0, sizeof seen);
+  seen[R][R] = 1; q[t][0] = R; q[t++][1] = R;
+  while (h < t) {
+    int cx = q[h][0], cz = q[h++][1];
+    float wx = px + cx - R + 0.5f, wz = pz + cz - R + 0.5f, d = (wx - *x) * (wx - *x) + (wz - *z) * (wz - *z);
+    int taken = 0;
+    for (int i = 0; i < W.n && !taken; i++) { Ent *e = &W.ents[i]; if (e->vis && !e->dead && (e->x - wx) * (e->x - wx) + (e->z - wz) * (e->z - wz) < 0.5f) taken = 1; }
+    if (d < best && !taken && !cars_block(wx, wz, 0.25f) && (wx - W.px) * (wx - W.px) + (wz - W.pz) * (wz - W.pz) >= min * min) { best = d; bx = wx; bz = wz; }
+    static const int D[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    for (int k = 0; k < 4; k++) {
+      int nx = cx + D[k][0], nz = cz + D[k][1];
+      if (nx < 0 || nz < 0 || nx >= N || nz >= N || seen[nz][nx] || blocked_circle(px + nx - R + 0.5f, pz + nz - R + 0.5f, 0.22f)) continue;
+      seen[nz][nx] = 1; q[t][0] = (short)nx; q[t++][1] = (short)nz;
+    }
+  }
+  if (best > 1e8f) return 0;
+  *x = bx; *z = bz;
+  return 1;
+}
 static void update_player(void) {
   if (car_player() >= 0) {
     /* za kierownicą: auto prowadzi vehicle.c, tu tylko zdarzenia i menu */
@@ -644,7 +680,14 @@ void world_update(void) {
     return;
   }
   if (W.trans == 2) { g_fade -= 24; if (g_fade <= 0) { g_fade = 0; W.trans = 0; } }
-  if (script_active()) script_update();
+  if (script_active()) {
+    int talk = script_blocking();
+    script_update();
+    if (talk) { /* klawisz zamykający rozmowę nie może od razu zagadać tej samej osoby ani oddać strzału */
+      in.pressed[BTN_A] = in.pressed[BTN_B] = in.pressed[BTN_JUMP] = in.pressed[BTN_FIRE] = 0;
+      in.click = 0;
+    }
+  }
   mission_tick();
   if (g_mode != MODE_WORLD) return;
   if (!script_blocking()) {

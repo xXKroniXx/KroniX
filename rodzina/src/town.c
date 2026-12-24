@@ -463,6 +463,23 @@ static void stand_tile(int x, int z) {
 }
 
 /* ---------------------------------------------------------------- wstęgi dróg krzywoliniowych */
+/* filar estakady przy próbce k: co 8 próbek, przesunięty do 4 dalej, żeby nie stanął na ulicy pod spodem */
+static int pier_clear(const PathRT *r, int k) {
+  if (k < 0 || k >= r->n) return 0;
+  const PSample *a = &r->p[k];
+  for (int s = -1; s <= 1; s += 2)
+    for (int q = 0; q < 4; q++) {
+      float x = a->x - a->dz * s * 2.3f + (q & 1 ? 0.5f : -0.5f), z = a->z + a->dx * s * 2.3f + (q & 2 ? 0.5f : -0.5f);
+      if (is_road(TT((int)floorf(x), (int)floorf(z)))) return 0;
+    }
+  return 1;
+}
+static int pier_here(const PathRT *r, int k) {
+  static const int O_[9] = {0, 1, -1, 2, -2, 3, -3, 4, -4};
+  int k0 = (k + 4) / 8 * 8; /* nominalne miejsce, do którego należy ta próbka */
+  for (int q = 0; q < 9; q++) if (pier_clear(r, k0 + O_[q])) return k0 + O_[q] == k;
+  return 0;
+}
 static void path_chunk(float x0, float z0, float x1, float z1, int lod) {
   for (int i = 0; i < G->npath; i++) {
     PathRT *r = &Tpath[i];
@@ -500,7 +517,7 @@ static void path_chunk(float x0, float z0, float x1, float z1, int lod) {
           if (ym > 1.7f) {
             mb_paint(0xFF9A968C, L_CONCRETE); P_.uvs = 0.5f;
             mb_quad_world(O, LP(a, hw + 0.16f, -0.42f), LP(a, -hw - 0.16f, -0.42f), LP(b, -hw - 0.16f, -0.42f), LP(b, hw + 0.16f, -0.42f));
-            if (k % 8 == 0) { /* filary z oczepem i łukowymi wspornikami */
+            if (pier_here(r, k)) { /* filary z oczepem i łukowymi wspornikami */
               float g = town_terrain(a->x, a->z) - (TT((int)a->x, (int)a->z) == '~' ? 0.9f : 0);
               mb_paint(0xFFC8C2B4, L_CONCRETE); P_.uvs = 0.5f;
               V3 c0 = v3(a->x - a->dx * 0.3f, a->y, a->z - a->dz * 0.3f), c1 = v3(a->x + a->dx * 0.3f, a->y, a->z + a->dz * 0.3f);
@@ -540,7 +557,7 @@ static void path_scan(void) {
       float yaw = atan2f(-a->dz, a->dx);
       if (a->y > 0.22f && a->y < 1.75f) /* mur oporowy najazdu */
         for (int s = -1; s <= 1; s += 2) kxc_box(Tcoll, a->x - a->dz * s * (r->hw + 0.05f), a->z + a->dx * s * (r->hw + 0.05f), 0.55f, 0.12f, yaw, KXC_SOLID | KXC_CAR | KXC_BULLET);
-      if (a->y > 1.7f && k % 8 == 0)
+      if (a->y > 1.7f && pier_here(r, k))
         for (int s = -1; s <= 1; s += 2) kxc_box(Tcoll, a->x - a->dz * s * 2.3f, a->z + a->dx * s * 2.3f, 0.32f, 0.34f, yaw, KXC_SOLID | KXC_CAR | KXC_BULLET);
     }
   }

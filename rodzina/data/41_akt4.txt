@@ -7,7 +7,7 @@ as mechanik
 "Szefie, zielony van, blachy z Michigan. Jedzie przez Cermak na zachód, do piwnic Russo. Bez eskorty, bo oszczędzają."
 "Sto dwadzieścia skrzyń. Ja nic nie mówiłem, ja tylko wymieniam olej."
 mcar coupe 2 @miasto 238 178
-npccar van 6 @miasto 262 174 @miasto 20 176 96 flee
+npccar van 6 @miasto 262 176 @miasto 20 176 80 roam
 board "Wsiądź do auta Otta"
 sub vincenzo "Vany zawsze mają słaby tylny most. Wystarczy trącić pod kątem."
 wreck "Zatrzymaj van Russo (taranuj bokiem)" uciekl
@@ -34,7 +34,7 @@ toast "Whisky w magazynie: +120 skrzyń, szacunek +5"
 tycoon open
 end
 :uciekl
-failed "Van dojechał do piwnic Russo."
+failed "Van zniknął w bocznych ulicach."
 
 # ---------------------------------------------------------------------- Walsh na liście zakupów
 @script k_walsh

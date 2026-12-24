@@ -395,7 +395,7 @@ static int graph_nearest(float x, float y, float z, int *E, float *S) {
     for (float s0 = 0; s0 < L; s0 += step) {
       edge_pt(e, 0, s0, &qx, &qy, &qz, &dx, &dz);
       float t = CLAMP((x - qx) * dx + (z - qz) * dz, 0, fminf(step, L - s0)), ex = qx + dx * t - x, ez = qz + dz * t - z;
-      float d = ex * ex + ez * ez + (fabsf(qy - y) > 1.5f ? 60 : 0);
+      float d = ex * ex + ez * ez + (fabsf(qy - y) > 1.5f ? 900 : 0); /* droga na innym poziomie (estakada) tylko w ostateczności */
       if (d < best) { best = d; *E = e; *S = s0 + t; }
     }
   }
@@ -450,6 +450,8 @@ static void route_next(Car *c) { /* wybór dalszej drogi na końcu odcinka */
   }
   if (c->cop) { int k = cop_route_next(c, n); if (k >= 0) best = k; }
   else if (c->mis || (pilotV > 0 && MSLOT(c))) { int k = mis_route_next(c, n); if (k >= 0) best = k; }
+  if (c == &cars[drive >= 0 ? drive : 0] && drive >= 0 && pilotV > 0) /* autopilot w pościgu: na tym samym odcinku skręca tam, gdzie ścigany */
+    for (int j = 0; j < ncars; j++) if (cars[j].alive && cars[j].mis && j != drive && cars[j].e == c->e && cars[j].dir == c->dir) for (int k = 0; k < nodeN[n]; k++) if (nodeE[n][k] == cars[j].ne && cars[j].ne != c->e) best = k;
   c->ne = best >= 0 ? nodeE[n][best] : c->e;
   c->nd = Gr->edge[c->ne].a == n ? 0 : 1;
   if (c->ne == c->e) c->nd = !c->dir;
@@ -884,12 +886,13 @@ static void ai_drive(int i) {
       turn_make(c, &T);
     }
   }
+  if (i == drive && pilotV > 0 && !c->turn && T.sT - c->s > 1.5f && W.time % 15 == 0) { route_next(c); turn_make(c, &T); } /* cel mógł w międzyczasie skręcić */
   char typ = Gr->edge[c->e].typ;
   float target = lane_speed(typ, c->lane) * (0.92f + (i % 5) * 0.04f), yieldTo = 0;
   int rush = c->cop || (i == drive && !(pilotV > 0 && pilotV <= 1)) || c->mis == 2; /* nie czeka na światłach, wyprzedza */
   if (c->mis == 2) { /* ucieczka: kluczy szybciej z graczem na ogonie, zwalnia, gdy go zgubił — pościg da się dogonić, ale trzeba jechać */
     float d = sqrtf((c->x - W.px) * (c->x - W.px) + (c->z - W.pz) * (c->z - W.pz));
-    target = fminf(VS[c->type].vmax * 0.74f, target * 1.75f + 1.2f) * c->misV * CLAMP(1.1f - (d - 11) * 0.021f, 0.3f, 1.0f);
+    target = fminf(VS[c->type].vmax * 0.74f, target * 1.75f + 1.2f) * c->misV * CLAMP(1.1f - (d - 9) * 0.034f, 0.3f, 1.0f);
   }
   else if (c->mis == 1) target *= c->misV;
   else if (i == drive && !rush) target = fminf(VS[c->type].vmax * 0.8f, target * 1.35f) * pilotV; /* spokojny kierowca */
@@ -1100,6 +1103,7 @@ int cars_mission(int type, int col, float x, float z, float tx, float tz, int fl
   if (!graph_nearest(x, y, z, &e, &s)) return -1;
   Car *c = car_new();
   if (!c) { for (int i = 0; i < ncars; i++) if (cars[i].alive && cars[i].ai && !cars[i].keep && i != drive) { car_drop(i); break; } c = car_new(); if (!c) return -1; }
+  c->alive = 1; /* zajmuje miejsce, zanim car_drop poniżej skróci tablicę */
   float L = edgeL[e], w0 = L - s + misDist[Gr->edge[e].b], w1 = s + misDist[Gr->edge[e].a];
   c->dir = e == misE ? misS < s : w1 < w0;
   c->e = e; c->s = c->dir ? L - s : s; c->ai = 1; c->keep = 1; c->mis = flee ? 2 : 1; c->misV = speed;
@@ -1110,7 +1114,28 @@ int cars_mission(int type, int col, float x, float z, float tx, float tz, int fl
   route_next(c);
   return car_start(c, 0) ? (int)(c - cars) : -1;
 }
+/* uciekające auto dojechało: nowy odległy cel, żeby pościg trwał */
+int cars_mission_roam(int i) {
+  if (i < 0 || i >= ncars || !cars[i].alive || !Gr) return 0;
+  Car *c = &cars[i];
+  int n = -1;
+  float bw = -1;
+  for (int k = 0; k < Gr->nnode; k++) {
+    float d = sqrtf((Gr->node[k].x - c->x) * (Gr->node[k].x - c->x) + (Gr->node[k].z - c->z) * (Gr->node[k].z - c->z));
+    if (nodeN[k] < 3 || d < 70 || d > 190) continue;
+    float w = (float)(rand() % 1000);
+    if (w > bw) { bw = w; n = k; }
+  }
+  if (n < 0) return 0;
+  int e = nodeE[n][0];
+  misE_[0] = e; misS_[0] = edgeL[e] * 0.5f;
+  kxn_graph_dist(Gr->nnode, Gr->nedge, &Gr->edge[0].a, &Gr->edge[0].b, (int)(sizeof(CEdge) / sizeof(short)), edgeL, e, misS_[0], misDist_[0]);
+  c->misDone = 0;
+  if (!c->turn) route_next(c);
+  return 1;
+}
 void cars_mission_hold(int i, int on) { if (i >= 0 && i < ncars) cars[i].misHold = on; }
+int cars_is_mission(int i) { return i >= 0 && i < ncars && cars[i].alive && cars[i].mis; }
 int cars_mission_done(int i) { return i >= 0 && i < ncars && cars[i].alive && cars[i].misDone; }
 /* trasa po ulicach od (x,z) do (tx,tz) jako łamana — nawigacja na minimapie i planie; zwraca liczbę punktów */
 int cars_route(float x, float y, float z, float tx, float tz, float (*pt)[2], int max) {

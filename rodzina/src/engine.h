@@ -189,6 +189,7 @@ int speaker_find(const char *id);
 int var_find(const char *name, int create);
 int tile_valid(int c);
 int tile_solid(int c);
+int tile_at(int x, int y);
 int tile_blocks_sight(int c);
 float tile_prop_height(int c);
 void city_build(MapDef *m);
@@ -334,8 +335,10 @@ void cars_chase(int want, float x, float y, float z);   /* pościg: ile radiowoz
 int cars_curb_spot(float x, float z, float *ox, float *oz, float *oang);
 void cars_curb_facing(float x, float z); /* następne miejsce przy krawężniku: przodem ku trasie do (x,z); 0,0 wyłącza */
 int cars_mission(int type, int col, float x, float z, float tx, float tz, int flee, float speed); /* auto fabularne jadące do celu */
+int cars_is_mission(int i);
 int cars_mission_done(int i);
 void cars_mission_hold(int i, int on);
+int cars_mission_roam(int i);
 int cars_push_out(float *x, float *z, float gy, float r);
 int cars_route(float x, float y, float z, float tx, float tz, float (*pt)[2], int max); /* trasa po ulicach */
 void cars_autopilot(int on);                              /* test: ucieczka po ulicach bez gracza */
@@ -424,6 +427,7 @@ void world_debug_cam(const float *c); /* x y z yaw pitch; NULL = wyłącz */
 float world_draw_dt(void); /* czas od poprzedniej klatki rysowania [s] */
 void world_debug_lineup(const int *types, int n, int anim, float yaw);
 void combat_damage_ent(Ent *e, int dmg);
+void combat_min_ammo(void); /* co najmniej dwa magazynki do posiadanej broni */
 /* znacznik celu misji: mapa+kafel albo NPC (id); map<0 i id NULL = brak */
 void world_marker_set(int map, int x, int y, const char *npcId);
 int world_marker_pos(float *x, float *z); /* pozycja na bieżącej mapie (albo drzwi prowadzące do celu) */
@@ -437,6 +441,8 @@ int world_los(float x0, float z0, float x1, float z1);
 Ent *world_spawn(const char *enemyId, int tx, int ty, int ally); /* NULL = brak miejsca */
 int world_enemies_alive(void);
 void world_hurt_player(int dmg);
+void world_retry(void);
+void world_mercy_reset(void);
 void world_kill_all(void);
 void move_circle(float *x, float *z, float dx, float dz, float r, Ent *self);
 void world_draw_ui(void);
@@ -447,6 +453,7 @@ void combat_update(void);
 void combat_draw_view(void);
 void combat_ent_update(Ent *e);
 int combat_sight(float dist, int run);
+int world_reachable_spot(float *x, float *z, float min);
 int world_los_low(float x0, float z0, float x1, float z1); /* jak world_los, ale zasłaniają też niskie meble (gracz kuca) */
 void combat_draw_hud(void);
 void combat_lights(void);

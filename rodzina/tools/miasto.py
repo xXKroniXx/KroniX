@@ -571,6 +571,8 @@ def build(parts_rows):
         c.nodes.append(dict(x=x, z=z, hx=2.0, hz=2.0, light=0))
     def link(a, b, typ, pi=None): c.edges.append(dict(a=c.node_at(*a), b=c.node_at(*b), typ=typ, pts=pi))
     link((270.5, 24.5), (300.5, 24.5), 'M'); link((270.5, 115.5), (302.5, 115.5), 'S'); link((270.5, 176.5), (300.5, 176.5), 'M')
+    # Kinzie do bramy doków: ślepy koniec ulicy (bez niego nawigacja prowadziła na estakadę nad dokami)
+    c.nodes.append(dict(x=316.0, z=61.5, hx=0.3, hz=0.3, light=0)); link((270.5, 61.5), (316.0, 61.5), 'S')
     link((90.5, 146.5), (13.2, 114), 'H', 0); link((90.5, 24.5), (13.2, 114), 'R', 1)
     link((300.5, 24.5), (302.5, 115.5), 'H', 2); link((302.5, 115.5), (300.5, 176.5), 'H', 3)
     # pas pod drogami krzywoliniowymi: usuń przeszkody

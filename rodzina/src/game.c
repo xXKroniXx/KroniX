@@ -1,5 +1,6 @@
 /* Rdzeń: stan bohatera, zapis/wczytanie, tryby gry, pętla klatki, sterownik testów. */
 #include "engine.h"
+#include "kx_coll.h"
 #include "kx_prof.h"
 #include <time.h>
 
@@ -259,6 +260,12 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "deck")) { W.gy = world_ground_at(W.px, 50, W.pz); } /* na wiadukt nad graczem */
   else if (!strcmp(t[0], "save")) printf("save: %d\n", save_game());
   else if (!strcmp(t[0], "load")) printf("load: %d\n", load_game());
+  else if (!strcmp(t[0], "kolizje") && n >= 5) /* kolizje X0 Y0 X1 Y1: mapa przeszkód co 0,25 kafla */
+    for (float z = (float)atof(t[2]); z <= atof(t[4]); z += 0.25f) {
+      printf("%6.2f ", z);
+      for (float x = (float)atof(t[1]); x <= atof(t[3]); x += 0.25f) { int c = tile_at((int)x, (int)z); putchar(tile_solid(c) ? '#' : kxc_overlap(city_coll(), x, z, 0.03f, KXC_SOLID) ? 'O' : cars_block(x, z, 0) ? 'a' : c == '.' ? '.' : ' '); }
+      printf("|\n");
+    }
   else if (!strcmp(t[0], "botgo") && n >= 3) bot_go((float)atof(t[1]), (float)atof(t[2]));
   else if (!strcmp(t[0], "bot") && n >= 2) bot_set(atoi(t[1]));
   else if (!strcmp(t[0], "dump")) {
