@@ -490,10 +490,14 @@ as triada
 @script s_lee
 as lee
 if SZEF szef
+if M_KLUCZ klucz
 "Herbata stygnie wolniej, niż się panu wydaje. Proszę usiąść."
 end
 :szef
 "Głowa rodziny Marino. Zegar mojego dziadka chodzi co do sekundy. Szacunek za szacunek, panie Vitale."
+end
+:klucz
+next m_klucz
 
 @script s_dokowiec
 as dokowiec

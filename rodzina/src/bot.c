@@ -175,18 +175,22 @@ static void sneak(float gx, float gz, float r) {
 static float goX, goZ;
 void bot_go(float x, float z) { goX = x; goZ = z; g_bot = 3; } /* tylko dojście do punktu, ze śladem */
 
+static int helpT;
 void bot_frame(void) {
   MisInfo q;
   memset(in.held, 0, sizeof in.held); memset(in.pressed, 0, sizeof in.pressed); memset(in.rep, 0, sizeof in.rep); in.click = 0;
   mission_info(&q);
   if (g_bot == 3) { if (g_frame % 20 == 0) printf("[bot] %.2f,%.2f yaw %.2f v %.2f,%.2f gy %.2f\n", W.px, W.pz, W.yaw, W.vx, W.vz, W.gy); if (walk(goX, goZ, 0.4f)) g_bot = 0; return; }
   if (g_mode == MODE_GAMEOVER) {
-    if (!overT++ && ++fails > 3) { printf("[bot] %6.0fs MISJA ZA TRUDNA (4 porażki): %s\n", sec(), H.objective); fails = 0; g_bot = 0; return; }
+    static char failObj[120];
+    if (!overT && strcmp(failObj, H.objective)) { snprintf(failObj, sizeof failObj, "%s", H.objective); fails = 0; }
+    if (!overT++ && ++fails > 3) { printf("[bot] %6.0fs MISJA ZA TRUDNA (4 porażki): %s\n", sec(), H.objective); fails = 0; if (g_bot == 2) { g_bot = 0; return; } helpT = 60 * 90; }
     if (overT == 1) printf("[bot] %6.0fs PORAŻKA: %s (cel: %s)\n", sec(), mission_fail_text() ? mission_fail_text() : "śmierć", H.objective);
     if (overT % 90 == 0) press(BTN_A);
     return;
   }
   overT = 0;
+  if (helpT > 0) { helpT--; W.grace = 30; } /* całe przejście: po czterech porażkach bot dostaje chwilę nietykalności i gra dalej */
   static int idle; /* tryb 2: jedna misja, koniec razem ze skryptem */
   idle = g_bot == 2 && g_mode == MODE_WORLD && !script_active() && !W.trans && !world_enemies_alive() ? idle + 1 : 0;
   if (g_mode == MODE_TYCOON || g_mode == MODE_ENDING || idle > 60) { printf("[bot] %6.0fs + rozmowy %.0fs: %s, teleporty %d\n", sec(), talk, idle > 60 ? "MISJA GOTOWA" : g_mode == MODE_TYCOON ? "KSIĘGA" : "ZAKOŃCZENIE", tele); g_bot = 0; cars_pilot(0, 0, 0); return; }
@@ -197,7 +201,10 @@ void bot_frame(void) {
   hpPrev = H.hp + H.armor;
   if (alive && !wasFight) { wasFight = 1; fightT = g_frame; fightDmg = 0; }
   if (!alive && wasFight) { wasFight = 0; printf("[bot] %6.0fs walka %.0fs, obrażenia %d, zdrowie %d+%d\n", sec(), (g_frame - fightT) / 60.0f, fightDmg, H.hp, H.armor); }
+  static int same;
+  if (++same > 60 * 420) { printf("[bot] UWAGA: brak postępu od 7 minut: %s %.1f,%.1f (%s)\n", S.maps[W.map].id, W.px, W.pz, H.objective); same = 0; g_bot = 0; return; }
   if (strcmp(lastObj, H.objective) || lastGoal != q.goal) {
+    same = 0;
     snprintf(lastObj, sizeof lastObj, "%s", H.objective); lastGoal = q.goal;
     printf("[bot] %6.0fs %s %.0f,%.0f gwiazdki=%d %s: %s\n", sec(), S.maps[W.map].id, W.px, W.pz, law_stars(), q.goal >= 0 ? MI_NAMES[q.goal] : "-", H.objective);
     fflush(stdout);

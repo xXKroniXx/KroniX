@@ -158,6 +158,7 @@ static int pillar_ok(int r, int k, int s, float *x, float *z) {
   PSample *p = &Rl[r].p[k];
   *x = p->x - p->dz * s * 1.9f; *z = p->z + p->dx * s * 1.9f;
   int c = TT((int)floorf(*x), (int)floorf(*z));
+  for (int q = -3; q <= 3; q++) if (q && is_road(TT((int)floorf(*x + p->dx * q * 0.55f), (int)floorf(*z + p->dz * q * 0.55f)))) return 0; /* róg skrzyżowania zostaje wolny dla skręcających */
   return !is_road(c) && tile_kind(c) != K_BLOCK && c != '~' && !other_rail(r, p->x, p->z, 2.6f);
 }
 void rail_scan(void) {

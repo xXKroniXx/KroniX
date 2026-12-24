@@ -35,7 +35,22 @@ as mama
 set MAMA_POGRZEB 1
 "Ten elegancki, w pierwszej ławce. Z laską. Był u mnie tydzień po pogrzebie Ettore. Pytał o zegarki. Bardzo grzecznie."
 "Powiedziałam, że sprzedałam wszystkie. Skłamałam w piątek, w Wielki Post. Z ręką na sercu."
+call s_pogrzeb_cel
 end
+
+# po każdej rozmowie znacznik prowadzi do następnej osoby
+@script s_pogrzeb_cel
+if POGRZEB_OK koniec
+ifnot MAMA_POGRZEB mama
+ifnot LUCIA_POGRZEB lucia
+objective "Pogrzeb Dona. Podejdź do Nico" @nico_k
+end
+:mama
+objective "Pogrzeb Dona. Porozmawiaj z matką" @mama_k
+end
+:lucia
+objective "Pogrzeb Dona. Porozmawiaj z Lucią" @lucia_k
+:koniec
 
 @script s_lucia_pogrzeb
 as lucia
@@ -54,6 +69,7 @@ goto koniec
 :koniec
 set LUCIA_POGRZEB 1
 "Ten przy drzwiach to Silvio Bracco. Prawa ręka Russo. Przyniósł wieniec. Wieniec, Vincenzo."
+call s_pogrzeb_cel
 
 @script s_fabrizio_pogrzeb
 as fabrizio

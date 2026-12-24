@@ -618,6 +618,11 @@ static void update_player(void) {
   if (in.pressed[BTN_TAB] && tycoon_active() && !tycoon_mission_active() && !script_active()) { tycoon_open(); return; }
 }
 
+/* jezdnia: przechodnie nie spacerują po niej, a zepchnięci na nią wracają na chodnik */
+static int on_road(float x, float z) {
+  int c = tile_at((int)floorf(x), (int)floorf(z));
+  return M()->city && (c == '.' || c == '+' || c == 'c' || c == 'C' || c == '-' || c == '|');
+}
 static void update_npcs(void) {
   for (int i = 0; i < W.n; i++) {
     Ent *e = &W.ents[i];
@@ -635,7 +640,9 @@ static void update_npcs(void) {
       e->moving = 0;
       continue;
     }
-    if (!e->d->wander) continue;
+    int stray = on_road(e->x, e->z) && !on_road(e->homeX, e->homeZ);
+    if (!e->d->wander && !stray) continue;
+    if (stray && !e->moving) { e->tx = e->homeX; e->tz = e->homeZ; e->moving = 1; e->walkT = 400; }
     if (e->moving) {
       float mx = e->tx - e->x, mz = e->tz - e->z;
       float ml = sqrtf(mx * mx + mz * mz);
@@ -647,6 +654,7 @@ static void update_npcs(void) {
     } else if (--e->walkT <= 0) {
       e->tx = e->homeX + (rand() % 400 - 200) / 100.0f;
       e->tz = e->homeZ + (rand() % 400 - 200) / 100.0f;
+      if (on_road(e->tx, e->tz) && !on_road(e->homeX, e->homeZ)) { e->walkT = 30; continue; }
       e->moving = 1;
       e->walkT = 200;
     }

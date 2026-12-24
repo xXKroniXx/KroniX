@@ -20,7 +20,7 @@ typedef struct {
   float s, q;
   int park, keep;     /* zaparkowane: indeks miejsca + 1; keep = nie usuwaj (auto gracza) */
   int stuckT, hornT;
-  float crashT, avoidT, stallT;
+  float crashT, avoidT, stallT; float creepT;
   int misHold;                   /* auto fabularne czeka, aż gracz ruszy */
   int wedgeT;                    /* klatki bez ruchu mimo gazu */
   int veh;            /* pojazd w fizyce (kx_phys) */
@@ -1013,6 +1013,8 @@ static void ai_drive(int i) {
       if (!block && c->y < 1 && streetlife_ped_near(x, z, 0.62f)) block = 2;
     }
   }
+  if (c->creepT > 0) { c->creepT -= 1.0f / 60; if (block == 2 && drive >= 0) { block = 0; target = fminf(target, 0.7f); } }
+  else if (block == 2 && c->stuckT > 240 && drive >= 0) { c->creepT = 2.5f; c->stuckT = 0; } /* ktoś stoi na pasie: trąbi, a potem powoli go omija */
   float thr;
   if (block) {
     thr = c->speed > 0.1f ? -1 : 0;

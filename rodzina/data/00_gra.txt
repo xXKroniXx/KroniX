@@ -337,7 +337,7 @@ boss 1
 @enemy irl_zbir
 name "Irlandczyk"
 sprite zbir2
-stats 40 9 45 11 15
+stats 36 7 36 11 15
 weapon pistol
 
 @enemy irl_shot

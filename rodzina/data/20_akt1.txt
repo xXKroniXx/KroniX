@@ -396,6 +396,7 @@ sub vincenzo "Kto wiedział o dzisiejszej łodzi?"
 sub gino "Pięć osób. Don, capo, Nico, ja i Santo, kierowca. Czemu pytasz?"
 park "Dojedź do doków" @doki 5 7 7
 waitsub
+heal
 checkpoint
 music doki
 set _SC_DOKI 1
@@ -412,11 +413,13 @@ clear _SC_DOKI
 music walka
 spawn irl_zbir @doki 17 4
 spawn irl_zbir @doki 20 9
-spawn irl_zbir @doki 19 11
-spawn irl_shot @doki 21 5
 spawn irl_zbir @doki 12 11
-spawn irl_zbir @doki 14 8
 objective "Odeprzyj atak Irlandczyków!"
+waitkill
+sfx shotgun
+say gino "Przeładuj, chłopcze! Zza magazynu idą następni. Jeden ma strzelbę — nie daj mu podejść."
+spawn irl_shot @doki 21 5
+spawn irl_zbir @doki 14 8
 waitkill
 music doki
 set DOKI_WALKA_OK 1
