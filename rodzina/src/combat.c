@@ -1,6 +1,7 @@
 /* Walka FPP: bronie gracza (hitscan), widok broni, HUD, sztuczna inteligencja
  * przeciwników i sojuszników (wykrywanie, pościg po siatce, strzelanie). */
 #include "engine.h"
+#include "kx_nav.h"
 
 const char *WPN_NAMES[WPN_COUNT] = {"Pięści", "Colt 1911", "Strzelba", "Thompson"};
 typedef struct { int dmg, delay, pellets, clip, reload, sfx, autof; float spread, range; } WpnDef;
@@ -50,9 +51,15 @@ static void alert_noise(float x, float z, float radius) {
 }
 
 static float bullet_block_t(float ox, float oy, float oz, float dx, float dy, float dz, float range) {
-  for (float t = 0.05f; t < range; t += 0.04f) {
-    float x = ox + dx * t, y = oy + dy * t, z = oz + dz * t;
+  /* wysokości bezwzględne: wzgórza, nasyp i estakada mają własny poziom gruntu */
+  float g = W.gy;
+  int k = 0;
+  for (float t = 0.05f; t < range; t += 0.04f, k++) {
+    float x = ox + dx * t, ya = oy + dy * t, z = oz + dz * t;
+    if (k % 6 == 0) g = world_ground_at(x, ya, z);
+    float y = ya - g;
     if (y < 0.0f) return t;
+    if (k % 3 == 0 && t > 0.4f && y < 0.72f && cars_block(x, z, -0.05f)) return t; /* karoseria osłania */
     int tx = (int)floorf(x), tz = (int)floorf(z);
     if (world_solid_at(x, z)) {
       MapDef *m = &S.maps[W.map];
@@ -73,6 +80,7 @@ static void kill_ent(Ent *e, int byPlayer) {
   e->deadT = 24;
   e->state = 0;
   sfx_play(SFX_DIE);
+  if (byPlayer && e->cop) law_crime(CR_COPKILL, e->x, e->z);
   if (byPlayer && e->enemyDef >= 0 && e->hostile) {
     int cash = S.enemies[e->enemyDef].cash;
     if (cash > 0) {
@@ -95,6 +103,7 @@ static void damage_ent(Ent *e, int dmg, int byPlayer) {
   e->hp -= dmg;
   e->hitT = 8;
   if (e->state < 2) e->state = 2;
+  if (byPlayer && e->cop && e->hp > 0) law_crime(CR_COPHIT, e->x, e->z);
   if (e->hp <= 0) kill_ent(e, byPlayer);
 }
 
@@ -111,7 +120,7 @@ static Ent *ray_ent(float ox, float oy, float oz, float dx, float dy, float dz, 
     if (disc < 0 || a < 1e-6f) continue;
     float t = (-b - sqrtf(disc)) / (2 * a);
     if (t < 0 || t > bt) continue;
-    float y = oy + dy * t;
+    float y = oy + dy * t - world_ground_at(e->x, oy, e->z);
     if (y < 0 || y > 0.93f) continue;
     bt = t; best = e;
     if (hitY) *hitY = y;
@@ -123,10 +132,16 @@ static Ent *ray_ent(float ox, float oy, float oz, float dx, float dy, float dz, 
 static void player_shot(float spreadYaw, float spreadPitch, int dmg, float range) {
   float yaw = W.yaw + spreadYaw, pitch = W.pitch + spreadPitch;
   float dx = sinf(yaw) * cosf(pitch), dy = sinf(pitch), dz = cosf(yaw) * cosf(pitch);
-  float oy = 0.78f;
+  float oy = W.gy + 0.78f;
   float wt = bullet_block_t(W.px, oy, W.pz, dx, dy, dz, range);
   float ht, hy;
   Ent *e = ray_ent(W.px, oy, W.pz, dx, dy, dz, wt, 1, &ht, &hy);
+  float pt, ch = cosf(pitch);
+  if (ch > 0.8f && streetlife_shot(W.px, W.pz, dx / ch, dz / ch, e ? ht * ch : wt * ch, &pt) && oy + dy * pt - W.gy > 0 && oy + dy * pt - W.gy < 0.95f) {
+    spark(W.px + dx / ch * pt, oy + dy * pt, W.pz + dz / ch * pt, 0xFFB13E53);
+    law_crime(CR_HIT, W.px, W.pz);
+    return;
+  }
   if (e) {
     int head = hy > 0.74f;
     damage_ent(e, head ? dmg * 2 : dmg, 1);
@@ -150,6 +165,7 @@ static void fire(void) {
     C.flashT = 4;
 
     alert_noise(W.px, W.pz, 16.0f);
+    if (!S.maps[W.map].interior) { streetlife_scare(W.px, W.pz, 15); law_crime(CR_SHOT, W.px, W.pz); }
   } else {
     C.punchT = 14;
   }
@@ -214,41 +230,15 @@ void combat_update(void) {
   if (trig && C.cool <= 0 && C.swapT <= 0) fire();
   /* celownik nad wrogiem */
   float dx = sinf(W.yaw) * cosf(W.pitch), dy = sinf(W.pitch), dz = cosf(W.yaw) * cosf(W.pitch);
-  C.aimEnemy = ray_ent(W.px, 0.78f, W.pz, dx, dy, dz, bullet_block_t(W.px, 0.78f, W.pz, dx, dy, dz, 30), 1, NULL, NULL) != NULL;
+  { float oy = W.gy + 0.78f; if (W.time % 3 == 0) C.aimEnemy = ray_ent(W.px, oy, W.pz, dx, dy, dz, bullet_block_t(W.px, oy, W.pz, dx, dy, dz, 30), 1, NULL, NULL) != NULL; }
 }
 
 /* ---------------------------------------------------------------- AI */
-static int bfs_next(int sx, int sz, int gx, int gz, int *nx, int *nz) {
-  MapDef *m = &S.maps[W.map];
-  static short prev[MAX_MAP_H * MAX_MAP_W];
-  static int queue[MAX_MAP_H * MAX_MAP_W];
-  if (sx == gx && sz == gz) return 0;
-  for (int i = 0; i < m->w * m->h; i++) prev[i] = -1;
-  int head = 0, tail = 0, start = sz * m->w + sx, goal = gz * m->w + gx;
-  if (gx < 0 || gz < 0 || gx >= m->w || gz >= m->h) return 0;
-  prev[start] = (short)start;
-  queue[tail++] = start;
-  int found = 0;
-  while (head < tail && tail < 1500) {
-    int cur = queue[head++];
-    if (cur == goal) { found = 1; break; }
-    int cx = cur % m->w, cz = cur / m->w;
-    static const int D[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-    for (int k = 0; k < 4; k++) {
-      int x = cx + D[k][0], z = cz + D[k][1];
-      if (x < 0 || z < 0 || x >= m->w || z >= m->h) continue;
-      int id = z * m->w + x;
-      if (prev[id] >= 0 || (tile_solid(m->tiles[z][x]) && id != goal)) continue;
-      prev[id] = (short)cur;
-      queue[tail++] = id;
-    }
-  }
-  if (!found) return 0;
-  int cur = goal;
-  while (prev[cur] != start) cur = prev[cur];
-  *nx = cur % m->w; *nz = cur / m->w;
-  return 1;
+static int nav_solid(void *ctx, int x, int z) {
+  const MapDef *m = (const MapDef *)ctx;
+  return x < 0 || z < 0 || x >= m->w || z >= m->h || tile_solid(m->tiles[z][x]);
 }
+static int bfs_next(int sx, int sz, int gx, int gz, int *nx, int *nz) { return kxn_grid_step(nav_solid, &S.maps[W.map], sx, sz, gx, gz, nx, nz); }
 
 static Ent *nearest_foe(Ent *self, int wantHostile, float *dist) {
   Ent *best = NULL;
@@ -267,6 +257,7 @@ static Ent *nearest_foe(Ent *self, int wantHostile, float *dist) {
 
 static void face(Ent *e, float tx, float tz) { e->ang = atan2f(tx - e->x, tz - e->z); }
 
+void combat_move(Ent *e, float tx, float tz, float speed);
 static void move_towards(Ent *e, float tx, float tz, float speed) {
   float dx = tx - e->x, dz = tz - e->z;
   float d = sqrtf(dx * dx + dz * dz);
@@ -289,6 +280,7 @@ static void move_towards(Ent *e, float tx, float tz, float speed) {
   if (!e->moving) e->walkT = 0;
 }
 
+void combat_move(Ent *e, float tx, float tz, float speed) { move_towards(e, tx, tz, speed); }
 void combat_ent_update(Ent *e) {
   if (e->dead) { if (e->deadT > 0) e->deadT--; return; }
   if (e->spawnT > 0) { /* za drzwiami: za chwilę wejdzie (trzask drzwi) */
@@ -307,6 +299,7 @@ void combat_ent_update(Ent *e) {
   if (e->hitT > 0) e->hitT--;
   if (e->shootT > 0) e->shootT--;
   if (e->cool > 0) e->cool--;
+  if (e->cop && law_ent_update(e)) return;
   if (e->enemyDef < 0) return;
   EnemyDef *d = &S.enemies[e->enemyDef];
   float speed = (d->speed > 0 ? d->speed : 10) / 600.0f;
@@ -500,6 +493,7 @@ static void minimap(float x0, float y0, float sz) {
     if (!col) continue;
     d2_circle(cx + sx * ts, cy + sy * ts, e->hostile ? 4.5f : 3.5f, col);
   }
+  if (m->city) law_blips(cx, cy, ts, ca, sa, sz / 2 - 10);
   /* własny znacznik z planu miasta */
   if (W.way && m->city) {
     float wx = W.wayX - W.px, wz = W.wayZ - W.pz;
@@ -611,6 +605,7 @@ void combat_draw_hud(void) {
       d2_text_r(FONT_BOLD, 16, UI_W - 30, 252, db, 0xFFFFC040);
     }
   }
+  law_draw_hud();
   int en = world_enemies_alive();
   if (en > 0) {
     snprintf(b, sizeof b, "Wrogowie: %d", en);

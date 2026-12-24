@@ -68,7 +68,7 @@ Całe Chicago to **jedna duża mapa** (ok. 670 × 425 m, prawie pięć razy wię
 * **Znacznik celu** — złoty słup światła, punkt na minimapie i odległość w metrach.
 * **Samochody** — podejdź do auta i naciśnij **E**. W/S — gaz/hamulec/wsteczny, A/D — skręt,
   Spacja — hamulec ręczny, LPM — klakson, mysz — rozglądanie, E (po zatrzymaniu) — wysiądź. Na Racine Street przy trattorii
-  stoi Packard Rodziny. Po arteriach jeździ ruch uliczny; auto z ulicy też można „pożyczyć”.
+  stoi Packard Rodziny. Po arteriach jeździ ruch uliczny; auto z ulicy też można „pożyczyć”, ale to kradzież.
 
 ## Fabuła (prolog w 3D)
 
@@ -130,6 +130,21 @@ walka, awanturnik z North Side…
 
 Wygrywasz, gdy każda rodzina jest rozbita, przyłączona, jest twoim lennikiem albo sojusznikiem,
 a ty kontrolujesz co najmniej 5 dzielnic. Zakończenie zależy od tego, czy zdobyłeś miasto siłą, czy słowem.
+
+## Policja, salon i warsztat
+
+* **Policja** — kradzież auta, napad na kierowcę, potrącenie czy strzelanina to przestępstwa. Gdy ktoś to widzi,
+  dzwoni na komendę i pod minimapą pojawiają się gwiazdki (1–5). Radiowozy na sygnale jadą po ulicach do miejsca,
+  gdzie cię ostatnio widziano, wyprzedzają i zajeżdżają drogę, a kierowcy zjeżdżają im z drogi. Policjanci
+  wysiadają i cię zatrzymują; od trzech gwiazdek strzelają.
+* **Ucieczka** — zniknij im z oczu (pasek pod gwiazdkami pokazuje, ile jeszcze będą szukać). W budynku i w kolejce
+  „L” szybciej dają spokój, a świeży lakier w warsztacie kończy pościg od razu.
+* **Zatrzymanie** — łapówka albo noc w celi: grzywna, połowa amunicji i utrata kradzionego auta. Ranny trafiasz do szpitala.
+* **Salon Harding Motors** (Michigan Avenue) — sześć modeli od $450 do $2600, osiem lakierów. Własne auto nie ściąga policji
+  i czeka tam, gdzie je zostawisz (zielony znacznik na minimapie i planie).
+* **Warsztat u Ottona** (Cermak Road) — naprawa, lakierowanie, laweta, sprzedaż oraz nowe papiery dla kradzionego auta,
+  które zostawisz pod bramą. Garaż mieści sześć aut.
+* **Szpital św. Łukasza** i **Komenda Policji** — też mają wnętrza; u sierżanta da się „załatwić” zmniejszenie Gorączki.
 
 ## Sterowanie
 

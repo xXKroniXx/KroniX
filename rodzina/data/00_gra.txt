@@ -40,6 +40,11 @@ speaker stefek "Stefek" stefek
 speaker gino "Gino" gino
 speaker tony "Kierowca Tony" mafioso
 speaker glina "Posterunkowy" gliniarz
+speaker posterunkowy "Posterunkowy" gliniarz
+speaker sierzant "Sierżant Murphy" doyle
+speaker lekarz "Doktor Weiss" feliks
+speaker sprzedawca_aut "Pan Harding" lucky
+speaker mechanik "Otto" robotnik
 speaker mickey "Mickey" mickey
 speaker dokowiec "Dokowiec" dokowiec
 speaker walsh "Detektyw Walsh" walsh
@@ -342,6 +347,12 @@ name "Policjant"
 sprite gliniarz
 stats 40 9 45 10 0
 weapon pistol
+
+@enemy glina_palka
+name "Policjant"
+sprite gliniarz
+stats 40 6 50 12 0
+weapon fists
 
 @enemy straznik
 name "Strażnik bankowy"

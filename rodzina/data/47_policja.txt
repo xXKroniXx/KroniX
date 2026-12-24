@@ -1,0 +1,161 @@
+# Policja, szpital, salon aut i warsztat.
+
+# ---------------------------------------------------------------- zatrzymanie
+@script s_areszt_1
+as posterunkowy
+"Stój! Ręce na maskę. Powoli."
+"No, no. Kto by pomyślał. Za taki numer nocuje się w celi przy State Street."
+"Chyba że... wiesz, mam trójkę dzieci i dziurawe buty. Zima idzie."
+:pyt
+menu
+ opt "Na buty dla dzieci. ($30)" lapowka ifgold 30
+ opt "Nic pan ode mnie nie dostanie." cela
+ opt "To pomyłka. Szwagier pożyczył mi auto." sciema
+endmenu
+:sciema
+as posterunkowy
+"Szwagier. Zawsze szwagier. W zeszłym tygodniu miałem czterech szwagrów i ani jednej siostry."
+goto pyt
+:lapowka
+cash -30
+as posterunkowy
+"Buty będą pierwsza klasa. Niczego nie widziałem. A auto zostaw tam, gdzie stoi."
+law free
+end
+:cela
+as posterunkowy
+"Szkoda. Buty dalej dziurawe, a ty jedziesz z nami."
+fade out
+law jail
+wait 30
+fade in
+end
+
+@script s_areszt_2
+as posterunkowy
+"Na ziemię! NA ZIEMIĘ! Ręce tak, żebym je widział!"
+"Pół dzielnicy dzwoniło na komendę. Kapitan Doyle obiecał butelkę temu, kto cię przywiezie."
+menu
+ opt "Kapitan Doyle lubi dobrą whisky. Ja też umiem obiecywać. ($120)" lapowka ifgold 120
+ opt "Jedźmy. Adwokat i tak mnie wyciągnie." cela
+endmenu
+:lapowka
+cash -120
+as posterunkowy
+"Sto dwadzieścia... Chłopaki, to nie ten. Ten był wyższy. I rudy."
+law free
+end
+:cela
+as posterunkowy
+"Adwokat! Słyszeliście? Pakuj się do budy, mecenasie."
+fade out
+law jail
+wait 30
+fade in
+end
+
+@script s_areszt_3
+as posterunkowy
+"Mamy go! Skujcie go, zanim znowu wyciągnie spluwę!"
+"Dziś nawet burmistrz by cię nie wykupił. Zapamiętaj ten wieczór, następny taki zobaczysz przez kraty."
+fade out
+law jail
+wait 30
+fade in
+end
+
+# ---------------------------------------------------------------- komenda
+@script s_komenda
+as sierzant
+"Komenda przy State Street, sierżant Murphy. Zgłoszenie, skarga czy przyznanie się do winy?"
+:m
+menu
+ opt "Chcę wpłacić na fundusz wdów i sierot. ($80)" fundusz ifgold 80
+ opt "Kogo dziś szukacie?" plotki
+ opt "Pomyliłem drzwi." koniec
+endmenu
+:fundusz
+cash -80
+law free
+tycoon heat -10
+as sierzant
+"Wdowy dziękują. Sieroty też. A pewna teczka właśnie wpadła za szafę i nieprędko ktoś ją znajdzie."
+end
+:plotki
+as sierzant
+"Same grube ryby. Kradzione auta, lewy gin, strzelaniny pod mostem. Radzę jeździć własnym wozem, wtedy patrol nawet nie zwolni."
+"Jak już ktoś musi uciekać, niech zjedzie nam z oczu i chwilę odczeka. Tego ci oczywiście nie mówiłem."
+goto m
+:koniec
+as sierzant
+"Zdarza się. Większość potem trafia tu tylnymi drzwiami."
+end
+
+# ---------------------------------------------------------------- szpital
+@script s_szpital
+as lekarz
+"Szpital Świętego Łukasza. Gdzie boli?"
+shop usl_lekarz bandaz apteczka
+as lekarz
+"Proszę oszczędzać tę rękę. I nie pytam, skąd ołów."
+end
+
+# ---------------------------------------------------------------- salon
+@script s_salon
+if SALON_BYL dalej
+set SALON_BYL 1
+as sprzedawca_aut
+"Harding Motors, dzień dobry! Harding to ja, a motors to wszystko dookoła."
+"Mamy kryzys, ale dobre auto to nie wydatek. To opinia ludzi o panu, tylko na czterech kołach."
+"Własny wóz ma jeszcze jedną zaletę: policja nie goni nikogo za jazdę własnym wozem."
+goto m
+:dalej
+as sprzedawca_aut
+"Pan znowu u nas! Świeża dostawa z Detroit, lakier jeszcze ciepły."
+:m
+menu
+ opt "Proszę pokazać auta." auta
+ opt "Tylko się rozglądam." koniec
+endmenu
+:auta
+law dealer
+as sprzedawca_aut
+"Drzwi zawsze otwarte. Bak zawsze pełny."
+end
+:koniec
+as sprzedawca_aut
+"Niech pan się rozgląda! Za oglądanie jeszcze podatku nie wymyślili."
+end
+
+# ---------------------------------------------------------------- warsztat
+@script s_warsztat
+if WARSZTAT_BYL dalej
+set WARSZTAT_BYL 1
+as mechanik
+"Otto. Naprawiam wszystko, co ma koła. O resztę nie pytam."
+"Własne auta trzymam na tyłach, za darmo, jak ktoś jest w porządku. Naprawię, przemaluję, odkupię."
+"A gdyby jakieś auto... znalazło się samo pod bramą, to znam człowieka od numerów. Nowe tablice, nowe papiery, nowe życie."
+goto m
+:dalej
+as mechanik
+"O, znajoma twarz. Co tym razem stuka?"
+:m
+menu
+ opt "Pokaż moje auta." auta
+ opt "Jak działa ten człowiek od numerów?" numery
+ opt "Tylko wpadłem." koniec
+endmenu
+:numery
+as mechanik
+"Zostawiasz znaleziony wóz blisko warsztatu i wchodzisz do mnie. Płacisz połowę jego wartości i jest twój, na papierze i bez papieru."
+"Jak cię gonią, to najpierw świeży lakier. Gliny szukają koloru, nie twarzy."
+goto m
+:auta
+law garage
+as mechanik
+"Jedź ostrożnie. Albo nie, wtedy znowu wpadniesz i zarobię."
+end
+:koniec
+as mechanik
+"Uważaj na smar."
+end

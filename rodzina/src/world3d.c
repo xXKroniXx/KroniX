@@ -147,6 +147,7 @@ void world_audio(void) {
 
 void world_load_map(int map, int tx, int ty, int dir) {
   if (map < 0 || map >= S.nmaps) return;
+  garage_map_leaving();
   W.map = map;
   W.n = 0;
   nspawn = 0;
@@ -180,6 +181,8 @@ void world_load_map(int map, int tx, int ty, int dir) {
   world_refresh_visibility();
   cars_init_map();
   streetlife_map();
+  law_map_changed();
+  garage_map_loaded();
   autosave_request();
 }
 
@@ -217,9 +220,12 @@ static int spawn_entry(int tx, int ty, float *ox, float *oz) {
 }
 
 void world_spawn(const char *enemyId, int tx, int ty, int ally) {
-  if (nspawn >= 32 || W.n >= MAX_ENTS) return;
-  int ed = enemy_find(enemyId);
-  EntDef *d = &spawnDefs[nspawn++];
+  int ed = enemy_find(enemyId), slot = -1;
+  if (nspawn >= 32 || W.n >= MAX_ENTS) { /* zajmij miejsce po dawno pokonanym (otwarte miasto działa godzinami) */
+    for (int i = 0; i < W.n && slot < 0; i++) { Ent *q = &W.ents[i]; if (q->d >= spawnDefs && q->d < spawnDefs + 32 && q->dead && (q->x - W.px) * (q->x - W.px) + (q->z - W.pz) * (q->z - W.pz) > 25 * 25) slot = i; }
+    if (slot < 0) return;
+  }
+  EntDef *d = slot >= 0 ? W.ents[slot].d : &spawnDefs[nspawn++];
   memset(d, 0, sizeof *d);
   d->type = ENT_MOB;
   snprintf(d->id, sizeof d->id, "spawn%d", nspawn);
@@ -229,7 +235,7 @@ void world_spawn(const char *enemyId, int tx, int ty, int ally) {
   d->condVar[0] = d->condVar[1] = d->condVar[2] = -1;
   d->script = -1;
   d->ally = ally;
-  Ent *e = &W.ents[W.n++];
+  Ent *e = &W.ents[slot >= 0 ? slot : W.n++];
   memset(e, 0, sizeof *e);
   e->d = d;
   e->x = e->homeX = tx + 0.5f;
@@ -258,7 +264,7 @@ void world_spawn(const char *enemyId, int tx, int ty, int ally) {
 
 int world_enemies_alive(void) {
   int n = 0;
-  for (int i = 0; i < W.n; i++) if (W.ents[i].vis && W.ents[i].hostile && !W.ents[i].dead) n++;
+  for (int i = 0; i < W.n; i++) if (W.ents[i].vis && W.ents[i].hostile && !W.ents[i].dead && !W.ents[i].cop) n++;
   return n;
 }
 
@@ -280,6 +286,7 @@ void world_hurt_player(int dmg) {
   if (H.hp <= 0) {
     H.hp = 0;
     if (tycoon_mission_active()) { tycoon_mission_fail(); return; }
+    if (law_player_down()) return;
     script_stop();
     game_set_mode(MODE_GAMEOVER);
   }
@@ -635,6 +642,7 @@ void world_update(void) {
     if (!M()->interior && fabsf(g_rainK - lastRain) > 0.15f) { lastRain = g_rainK; world_audio_ambience_only(); }
   }
   update_npcs();
+  law_update();
   tycoon_world_tick();
 }
 
@@ -826,7 +834,7 @@ void world_draw(void) {
   camY += (target - camY) * (1 - powf(0.75f, dt * 60)); /* wygładzanie krawężników niezależne od FPS */
   float jump = W.jumpY - (W.landT > 0 ? sinf(W.landT * PI_F) * 0.035f : 0); /* skok bez wygładzania (krawężniki wygładzamy) */
   RCam cam = {v3(cx, camY + cb + jump, cz), W.yaw, W.pitch, (float)g_cfg.fov};
-  int driving = cars_camera(&cam, a) || streetlife_ride_cam(&cam, a);
+  int driving = garage_cam(&cam) || cars_camera(&cam, a) || streetlife_ride_cam(&cam, a);
   if (dbgCamOn) { cam.pos = v3(dbgCam[0], dbgCam[1], dbgCam[2]); cam.yaw = dbgCam[3]; cam.pitch = dbgCam[4]; driving = 1; }
   if (getenv("KX_CAM")) fprintf(stderr, "cam %.4f %.4f %.4f fov %.1f dt %.4f\n", cam.pos.x, cam.pos.y, cam.pos.z, cam.fov, dt);
   for (int k = 0; k < 2; k++) if (r_shadow_begin(&cam, &env, k)) { draw_scene(k == 0); r_shadow_end(); }
@@ -880,7 +888,8 @@ void world_draw_ui(void) {
       else snprintf(b, sizeof b, "%s", nm);
     } else {
       Ent *door = look_door();
-      if (door && door->d->toMap >= 0) snprintf(b, sizeof b, "Wejdź  \xe2\x80\x94  %s", S.maps[door->d->toMap].name);
+      if (door && door->d->toMap >= 0 && S.maps[W.map].interior && S.maps[door->d->toMap].city) snprintf(b, sizeof b, "Wyjdź na ulicę");
+      else if (door && door->d->toMap >= 0) snprintf(b, sizeof b, "Wejdź  \xe2\x80\x94  %s", S.maps[door->d->toMap].name);
       else if (door && door->d->toMap == WARP_BACK) snprintf(b, sizeof b, "Wyjdź na ulicę");
       else {
         int sg;

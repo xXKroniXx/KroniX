@@ -1265,6 +1265,10 @@ npc gino_d 330 60 gino left s_gino_doki if MISJA_DOKI ifnot DOKI_OK
 npc dokowiec 338 61 dokowiec left s_dokowiec wander
 npc mickey 336 61 mickey left s_mickey if DOKI_WALKA_OK ifnot MICKEY_DONE
 warp 120 171 browar 13 14 up
+warp 263 159 salon_aut 9 11 up
+warp 241 181 warsztat 7 9 up
+warp 158 150 szpital 7 8 up
+warp 176 111 komenda 7 8 up
 warp 152 142 mieszkanie 4 5 up if DOM_HALSTED
 npc posrednik_h 153 143 agent left s_dom_halsted ifnot DOM_HALSTED
 warp 220 129 apartament 6 7 up if DOM_LOOP
@@ -2015,4 +2019,116 @@ endtiles
 npc trafikant_s 4 2 robotnik down s_sklep_trafika
 obj radio_traf 7 2 radio down -
 warp 4 6 @powrot 0 0
+
+@map salon_aut
+ambient room
+name "Salon Harding Motors"
+music bar
+night 120
+interior 2.3
+bg wood
+ceiling tin
+lamps chandelier
+tint 1.1 1.05 0.95
+tiles
+QQQQQQQQQQQQQQQQQQQ
+Qpqqqqqqqqqqqqqqqpq
+Qqqqqqqqqqqqqqqqqqq
+Qqqqqqqrrrrrqqqqqqq
+Qqqqqqrrrrrrrqqqqqq
+Qqqqqqrrrrrrrqqqqqq
+Qqqqqqrrrrrrrqqqqqq
+Qqqqqqqrrrrrqqqqqqq
+Qqqqqqqqqqqqqqqqqqq
+Qeqqqqqqqqqqqqqdqqq
+Qeqqqqqqqqqqqqqqquq
+Qpqqqqqqqqqqqqqqqpq
+QQQQQQQQQDQQQQQQQQQ
+endtiles
+npc sprzedawca_aut 14 10 lucky left s_salon
+obj tel_salon 3 10 phone down -
+warp 9 12 miasto 264 159 right
+
+@map warsztat
+ambient room
+name "Warsztat u Ottona"
+music doki
+night 120
+interior 2.1
+bg wood
+ceiling beams
+lamps ceillamp
+tint 1.05 0.95 0.8
+tiles
+RRRRRRRRRRRRRRR
+RSSSooooooXXXkR
+RooooooooooooXR
+RmooooooooooooR
+RooooooooooooSR
+RooooooooooooSR
+RooooooooooooSR
+RkoooooooooooSR
+RkkoooooooooooR
+RXooooooooooodR
+RRRRRRRDRRRRRRR
+endtiles
+npc mechanik 11 8 robotnik left s_warsztat
+obj radio_warsztat 13 2 radio down s_dom_gramofon
+warp 7 10 miasto 241 180 up
+
+@map szpital
+ambient room
+name "Szpital św. Łukasza"
+music noc
+night 120
+interior 1.5
+bg wood
+ceiling plaster
+lamps globe
+tint 0.9 1.0 1.1
+tiles
+QQQQQQQQQQQQQQQ
+QqBqqBqqBqqSSSQ
+QqqqqqqqqqqqqqQ
+QqqqqqqqqqqqqqQ
+QqqqqqqqqqKKKqQ
+QqBqqBqqqqqqqqQ
+QqqqqqqqqqqqqqQ
+QeqqeqqqqqqeqpQ
+QqqqqqqqqqqqqqQ
+QQQQQQQDQQQQQQQ
+endtiles
+npc lekarz 11 3 feliks down s_szpital
+npc pacjent_1 4 6 menel right -
+npc siostra_1 7 3 pani left -
+obj tel_szpital 13 5 phone down -
+warp 7 9 miasto 158 149 up
+
+@map komenda
+ambient room
+name "Komenda Policji"
+music noc
+night 120
+interior 1.5
+bg wood
+ceiling plaster
+lamps ceillamp
+tint 0.95 1.0 0.95
+tiles
+###############
+#IuuIooI#g#g#g#
+#ooooooo#BoBoB#
+#odoodoo#ooooo#
+#oooooooooooo##
+#oooooooooooo##
+#oKKKKKKooooeo#
+#ooooooooooooo#
+#eoeooooopooIo#
+#######D#######
+endtiles
+npc sierzant 5 5 doyle down s_komenda
+npc glina_k1 2 4 gliniarz right -
+npc zatrzymany_1 10 3 menel down -
+obj tel_komenda 8 7 phone down -
+warp 7 9 miasto 176 112 down
 

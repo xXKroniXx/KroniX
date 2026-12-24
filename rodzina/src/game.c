@@ -30,6 +30,7 @@ void hero_new(void) {
   H.clock = 17 * 60 + 40; /* początek gry: późne popołudnie, zaraz zmierzch */
   H.day = 1;
   W.retMap = -1;
+  law_clear(); garage_reset();
   H.hasWpn[WPN_FISTS] = 1;
   H.weapon = WPN_FISTS;
 }
@@ -89,6 +90,7 @@ int save_game(void) {
   for (int i = 0; i < S.nitems; i++) if (H.inv[i]) fprintf(f, "inv %s %d\n", S.items[i].id, H.inv[i]);
   for (int i = 0; i < S.nvars; i++) if (H.vars[i]) fprintf(f, "var %s %d\n", S.varnames[i], H.vars[i]);
   for (int i = 0; i < H.nq; i++) fprintf(f, "quest %s %d %s\n", H.q[i].id, H.q[i].done, H.q[i].text);
+  garage_save(f);
   tycoon_save(f);
   fclose(f);
   return 1;
@@ -106,7 +108,7 @@ static void autosave_tick(void) {
   if (((g_testdrv || g_autoplay) && !getenv("KX_AUTOSAVE_TEST")) || g_mode != MODE_WORLD) return;
   if (H.playFrames - asLastFrame > 60L * 60 * 4) asPending = 1;
   if (!asPending) return;
-  if (script_running() || W.trans || g_fade > 0 || world_enemies_alive() > 0 || H.hp <= 0) return;
+  if (script_running() || W.trans || g_fade > 0 || world_enemies_alive() > 0 || law_stars() > 0 || H.hp <= 0) return;
   if (!strncmp(S.maps[W.map].id, "op_", 3)) return;
   if (save_game()) asShowT = 150;
   asPending = 0;
@@ -149,7 +151,7 @@ int load_game(void) {
         q->done = done;
         snprintf(q->text, sizeof q->text, "%s", line + 6 + off);
       }
-    } else tycoon_load_line(line);
+    } else if (!garage_load_line(line)) tycoon_load_line(line);
   }
   fclose(f);
   int m = map_resolve(mapId, &mx, &my);
@@ -234,6 +236,12 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "mode") && n >= 2) game_set_mode(!strcmp(t[1], "world") ? MODE_WORLD : !strcmp(t[1], "menu") ? MODE_MENU : MODE_TITLE);
   else if (!strcmp(t[0], "pause")) ui_open_pause();
   else if (!strcmp(t[0], "plan")) ui_open_plan();
+  else if (!strcmp(t[0], "crime") && n >= 2) law_crime(atoi(t[1]), W.px, W.pz);
+  else if (!strcmp(t[0], "law")) law_debug();
+  else if (!strcmp(t[0], "facecop")) law_face();
+  else if (!strcmp(t[0], "pilot") && n >= 2) cars_autopilot(atoi(t[1]));
+  else if (!strcmp(t[0], "place") && n >= 2) { float x, z, a; if (cars_curb_spot(W.px, W.pz, &x, &z, &a)) { cars_place(atoi(t[1]), 1, x, z, a, 0); W.px = W.ppx = x + sinf(a) * -1.1f; W.pz = W.ppz = z - cosf(a) * 1.1f; } }
+  else if (!strcmp(t[0], "garage") && n >= 2) garage_open(atoi(t[1]));
   else if (!strcmp(t[0], "cam")) { /* cam X Y Z YAW PITCH (kwartały wokół kamery) albo samo cam = wyłącz */
     float c[5];
     for (int i = 0; i < 5; i++) c[i] = i + 1 < n ? (float)atof(t[i + 1]) : 0;
@@ -347,7 +355,7 @@ int story_fuzz(int rounds) {
       int f;
       for (f = 0; f < 20000; f++) {
         kx_game_frame();
-        if (g_mode == MODE_TYCOON || g_mode == MODE_TRAVEL || g_mode == MODE_PLAN || g_mode == MODE_SHOP || g_mode == MODE_ENDING) game_set_mode(MODE_WORLD);
+        if (g_mode == MODE_TYCOON || g_mode == MODE_TRAVEL || g_mode == MODE_PLAN || g_mode == MODE_GARAGE || g_mode == MODE_SHOP || g_mode == MODE_ENDING) game_set_mode(MODE_WORLD);
         if (!script_running()) break;
       }
       if (f >= 20000) { fprintf(stderr, "fuzz: skrypt '%s' się nie kończy\n", S.scripts[i].name); stuck++; script_stop(); }
@@ -438,6 +446,7 @@ void kx_game_frame(void) {
     case MODE_TYCOON: tycoon_update(); break;
     case MODE_TRAVEL: tycoon_travel_update(); break;
     case MODE_PLAN: plan_update(); break;
+    case MODE_GARAGE: garage_update(); break;
   }
   g_want_mouse_capture = g_mode == MODE_WORLD && !script_blocking();
   if (g_autofade && g_mode == MODE_WORLD) {
@@ -453,7 +462,7 @@ void kx_game_frame(void) {
 void kx_game_draw(void) {
   if (!g_render) return;
   g_time = (g_frame - 1 + (g_alpha < 0 ? 0 : g_alpha > 1 ? 1 : g_alpha)) / 60.0f;
-  int world = g_mode == MODE_WORLD || g_mode == MODE_MENU || g_mode == MODE_SHOP || g_mode == MODE_GAMEOVER || g_mode == MODE_TITLE;
+  int world = g_mode == MODE_WORLD || g_mode == MODE_MENU || g_mode == MODE_SHOP || g_mode == MODE_GAMEOVER || g_mode == MODE_TITLE || g_mode == MODE_GARAGE;
   float sy = 0, sp = 0;
   if (g_shake > 0) { sy = ((rand() % 200) - 100) / 100.0f * 0.004f * g_shake; sp = ((rand() % 200) - 100) / 100.0f * 0.003f * g_shake; W.yaw += sy; W.pitch += sp; }
   if (world) world_draw();
@@ -479,6 +488,7 @@ void kx_game_draw(void) {
     case MODE_TYCOON: tycoon_draw(); break;
     case MODE_TRAVEL: tycoon_travel_draw(); break;
     case MODE_PLAN: plan_draw(); break;
+    case MODE_GARAGE: garage_draw(); break;
   }
   if (g_fade > 0) d2_rect(-400, -400, UI_W + 800, UI_H + 800, WITH_A(0x000000, g_fade));
   ui_toast_draw();

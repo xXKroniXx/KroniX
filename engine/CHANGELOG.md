@@ -2,6 +2,11 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## 1.6.0 — szukanie drogi
+* **core/kx_nav** — nowy moduł: `kxn_grid_step` (najkrótsza droga po kaflach w stałym oknie wokół
+  postaci, koszt niezależny od wielkości mapy) i `kxn_graph_dist` (odległości po sieci ulic od punktu
+  na odcinku — pościgi, dostawy, nawigacja). Bez alokacji.
+
 ## 1.5.0 — duże światy i światło dnia
 * **gfx/kx_stream** — nowy moduł: strumieniowanie dużych map kwartałami. Gra podaje funkcję budującą
   siatkę kwartału (szczegółową albo uproszczoną); silnik trzyma szczegóły tylko wokół gracza, resztę

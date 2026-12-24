@@ -309,6 +309,12 @@ static void parse_script_line(char *line) {
     k->i[1] = ival(2, 1);
   } else if (!strcmp(c, "cash")) {
     emit(OP_CASH)->i[0] = ival(1, 0);
+  } else if (!strcmp(c, "law")) { /* policja: free (puszczają), jail (areszt), hospital (szpital), dealer (salon aut), garage (warsztat) */
+    static const char *LK[] = {"free", "jail", "hospital", "dealer", "garage"};
+    Cmd *k = emit(OP_LAW);
+    k->i[0] = -1;
+    for (int i = 0; i < 5; i++) if (sval(1) && !strcmp(sval(1), LK[i])) { k->i[0] = i; k->s[0] = LK[i]; }
+    if (k->i[0] < 0) err("nieznane polecenie law '%s'", sval(1) ? sval(1) : "");
   } else if (!strcmp(c, "sleep")) {
     emit(OP_SLEEP)->i[0] = ival(1, 7); /* śpij do godziny H:00 (pełne zdrowie, zapis) */
   } else if (!strcmp(c, "heal")) {

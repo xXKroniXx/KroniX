@@ -34,7 +34,7 @@ extern int g_shake;
 enum { SFX_BLIP, SFX_OK, SFX_CANCEL, SFX_HIT, SFX_CRIT, SFX_FIRE, SFX_HEAL, SFX_DOOR,
        SFX_CHEST, SFX_LEVEL, SFX_ENCOUNTER, SFX_FLEE, SFX_DIE, SFX_MAGIC, SFX_TEXT,
        SFX_PISTOL, SFX_TOMMY, SFX_SHOTGUN, SFX_PUNCH, SFX_RELOAD, SFX_EMPTY, SFX_STEP, SFX_HURT,
-       SFX_HORN, SFX_PHONE, SFX_GLASS, SFX_BELL, SFX_TYPE, SFX_PAPER, SFX_CAR, SFX_TRAIN, SFX_COUNT };
+       SFX_HORN, SFX_PHONE, SFX_GLASS, SFX_BELL, SFX_TYPE, SFX_PAPER, SFX_CAR, SFX_TRAIN, SFX_SIREN, SFX_COUNT };
 void game_audio_setup(void); /* sounds.c: rejestruje utwory i efekty w silniku */
 int art_exists(const char *name);
 extern int g_headbob;   /* kołysanie kamery przy chodzeniu: 0 wył., 1 słabe, 2 normalne */
@@ -83,6 +83,7 @@ typedef struct { char typ; short p0, n; } CPath;           /* H autostrada, R dr
 typedef struct { float x, z, hx, hz; u8 light; } CNode;    /* skrzyżowanie: środek, połowy jezdni, sygnalizacja */
 typedef struct { short a, b, path; char typ; } CEdge;      /* odcinek między skrzyżowaniami */
 typedef struct { short x, z, w, d, seed; u8 floors, style, front; signed char sign; } CBld;
+enum { BS_POLICE = 17, BS_HOSPITAL = 18 }; /* style budynków potrzebne poza rysowaniem (kolejność w town_bld.c) */
 typedef struct { short p0, n; } CRail;
 typedef struct { float x, z; u8 rail; char name[24]; } CStation;
 typedef struct { u8 kind; float x, z, yaw, s; } CDeco;
@@ -172,7 +173,7 @@ enum { CND_NONE, CND_IF, CND_IFNOT, CND_GE, CND_LT, CND_GOLD, CND_HAS };
 enum { OP_END, OP_SAY, OP_AS, OP_MENU, OP_GOTO, OP_IF, OP_SET, OP_ADD, OP_GIVE, OP_TAKE, OP_CASH, OP_HEAL,
        OP_BATTLE, OP_WARP, OP_FADE, OP_WAIT, OP_SFX, OP_MUSIC, OP_SHAKE, OP_QUEST, OP_DONE, OP_SHOP,
        OP_SAVE, OP_ENDING, OP_LEARN, OP_FACE, OP_WALK, OP_CALL, OP_TOAST, OP_CHANCE, OP_HURT, OP_EQUIP, OP_XP,
-       OP_SPAWN, OP_WAITKILL, OP_WEAPON, OP_TYCOON, OP_OBJECTIVE, OP_KILLALL, OP_TRUST, OP_SLEEP, OP_NOP };
+       OP_SPAWN, OP_WAITKILL, OP_WEAPON, OP_TYCOON, OP_OBJECTIVE, OP_KILLALL, OP_TRUST, OP_SLEEP, OP_LAW, OP_NOP };
 int map_find(const char *id);
 int map_resolve(const char *id, int *x, int *y); /* mapa albo region: dodaje przesunięcie regionu */
 int region_at(int map, float x, float z);          /* -1 = brak */
@@ -251,7 +252,7 @@ int autosave_indicator(void); /* >0: pokaż ikonę zapisu */
 int load_game(void);
 void hero_new(void);
 
-enum { MODE_TITLE, MODE_WORLD, MODE_BATTLE, MODE_MENU, MODE_SHOP, MODE_GAMEOVER, MODE_ENDING, MODE_TYCOON, MODE_TRAVEL, MODE_PLAN };
+enum { MODE_TITLE, MODE_WORLD, MODE_BATTLE, MODE_MENU, MODE_SHOP, MODE_GAMEOVER, MODE_ENDING, MODE_TYCOON, MODE_TRAVEL, MODE_PLAN, MODE_GARAGE };
 extern int g_mode;
 extern long g_frame;
 void game_set_mode(int m);
@@ -271,6 +272,7 @@ typedef struct {
   int talkT;
   int htype;        /* typ postaci 3D (-1 = przedmiot) */
   float animT;
+  int cop;          /* policjant z pościgu (law.c): nie liczy się jako wróg misji */
   int spawnT;       /* >0: jeszcze za drzwiami (pojawi się za tyle klatek) */
   float hairAx, hairVx, hairAz, hairVz, prevAng; /* bezwładność włosów */
   float goalX, goalZ; /* wbieganie z drzwi na pozycję (state 3) */
@@ -309,7 +311,55 @@ int cars_camera(RCam *cam, float alpha);
 int cars_near(void);
 int cars_enter(void);
 int cars_place(int type, int col, float x, float z, float ang, int keep); /* postaw auto; keep = nie znika z daleka */
+typedef struct { float x, y, z, ang, speed, hp; int type, col, own, cop, ai, police; } CarInfo; /* own: 1 własne, 2 kradzione */
+enum { VT_SEDAN, VT_COUPE, VT_ROADSTER, VT_LIMO, VT_TAXI, VT_POLICE, VT_VAN, VT_PICKUP, VT_N };
+typedef struct { const char *name; float vmax, accel, grip, mass; int price, fixed; float L; } VehInfo; /* fixed: stały lakier */
+int cars_count(void);
+int cars_info(int i, CarInfo *o);
+int cars_spec(int type, VehInfo *o);
+u32 cars_color(int k);
+void cars_set(int i, int own, float hp, int show);
+void cars_paint(int i, int col);
+void cars_remove(int i);
+void cars_damage(int i, float d);
+void cars_cop_set(int i, int st);
+void cars_chase(int want, float x, float y, float z);   /* pościg: ile radiowozów i dokąd */
+int cars_curb_spot(float x, float z, float *ox, float *oz, float *oang);
+void cars_autopilot(int on);                              /* test: ucieczka po ulicach bez gracza */
+void cars_force_out(void);                               /* wysadź gracza z auta (aresztowanie) */
+/* law.c: przestępstwa, poziom poszukiwania, policjanci, aresztowanie */
+enum { CR_THEFT, CR_CARJACK, CR_COPCAR, CR_HIT, CR_SHOT, CR_RAM, CR_COPHIT, CR_COPKILL, CR_COUNT };
+void law_crime(int kind, float x, float z);
+void law_update(void);
+void law_map_changed(void);
+int law_stars(void);
+int law_hidden(void);                                    /* policja straciła gracza z oczu */
+void law_clear(void);
+void law_debug(void);
+void law_face(void);
+void law_draw_hud(void);
+void law_blips(float cx, float cy, float ts, float ca, float sa, float lim);
+void combat_move(Ent *e, float tx, float tz, float speed);
+int law_ent_update(Ent *e);                              /* policjant: 1 = ruch obsłużony (aresztowanie), 0 = walczy */
+int law_player_down(void);                               /* gracz padł od kul policji: szpital zamiast końca gry */
+void law_script(const char *what);                       /* polecenie skryptu: law free|jail|hospital */
+/* garage.c: własne auta, salon i warsztat */
+void garage_reset(void);
+void garage_map_leaving(void);
+void garage_map_loaded(void);
+void garage_save(FILE *f);
+int garage_load_line(const char *line);
+void garage_open(int salon);
+void garage_update(void);
+void garage_draw(void);
+int garage_cam(RCam *cam);
+void garage_impound(void);
+int garage_marker(int k, float *x, float *z);          /* 1 auto w mieście, -1 pomiń, 0 koniec listy */
 int cars_coming(float x, float z, float t); /* czy jadące auto dojedzie tu w ciągu t sekund */
+void streetlife_flee(float x, float z, float ang);         /* ktoś wyskakuje z auta i ucieka */
+void streetlife_scare(float x, float z, float r);         /* strzały: przechodnie uciekają */
+int streetlife_witness(float x, float z, float r);
+int streetlife_shot(float ox, float oz, float dx, float dz, float maxT, float *hitT); /* kula trafia przechodnia */
 int streetlife_ped_near(float x, float z, float r); /* przechodzień w promieniu r (dla kierowców) */
 void cars_debug(void);
 int cars_block(float x, float z, float r);
@@ -321,7 +371,7 @@ void city_phys_begin(void);   /* po kxp_reset: bryły wszystkich ruchomych rekwi
 void city_phys_props(void);   /* bryły rekwizytów z nowo wczytanych kwartałów */
 void city_draw_props(void);
 void city_props_sounds(void);
-void streetlife_car_hit(float x, float z, float ang, float hl, float hw, float speed); /* auto potrąca przechodniów */  /* kafel blokuje ruch postaci (rekwizyty mają osobne kształty) */
+int streetlife_car_hit(float x, float z, float ang, float hl, float hw, float speed); /* auto potrąca przechodniów */  /* kafel blokuje ruch postaci (rekwizyty mają osobne kształty) */
 struct KxColl *city_coll(void); /* siatka kolizji rekwizytów bieżącej mapy (kx_coll.h) */
 void streetlife_build(void);
 void streetlife_map(void);

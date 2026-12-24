@@ -718,6 +718,75 @@ shop('s_trafika', 'Trafika', 'noc', [
     'warp 4 6 @powrot 0 0',
 ], look=('ceiling tin', 'lamps globe', 'tint 1.15 0.95 0.75'))
 
+shop('salon_aut', 'Salon Harding Motors', 'bar', [
+    'QQQQQQQQQQQQQQQQQQQ',
+    'Qpqqqqqqqqqqqqqqqpq',
+    'Qqqqqqqqqqqqqqqqqqq',
+    'Qqqqqqqrrrrrqqqqqqq',
+    'Qqqqqqrrrrrrrqqqqqq',
+    'Qqqqqqrrrrrrrqqqqqq',
+    'Qqqqqqrrrrrrrqqqqqq',
+    'Qqqqqqqrrrrrqqqqqqq',
+    'Qqqqqqqqqqqqqqqqqqq',
+    'Qeqqqqqqqqqqqqqdqqq',
+    'Qeqqqqqqqqqqqqqqquq',
+    'Qpqqqqqqqqqqqqqqqpq',
+    'QQQQQQQQQDQQQQQQQQQ'], [
+    'npc sprzedawca_aut 14 10 lucky left s_salon',
+    'obj tel_salon 3 10 phone down -',
+    'warp 9 12 @salon',
+], ceil='2.3', look=('ceiling tin', 'lamps chandelier', 'tint 1.1 1.05 0.95'))
+shop('warsztat', 'Warsztat u Ottona', 'doki', [
+    'RRRRRRRRRRRRRRR',
+    'RSSSooooooXXXkR',
+    'RooooooooooooXR',
+    'RmooooooooooooR',
+    'RooooooooooooSR',
+    'RooooooooooooSR',
+    'RooooooooooooSR',
+    'RkoooooooooooSR',
+    'RkkoooooooooooR',
+    'RXooooooooooodR',
+    'RRRRRRRDRRRRRRR'], [
+    'npc mechanik 11 8 robotnik left s_warsztat',
+    'obj radio_warsztat 13 2 radio down s_dom_gramofon',
+    'warp 7 10 @garaz',
+], ceil='2.1', look=('ceiling beams', 'lamps ceillamp', 'tint 1.05 0.95 0.8'))
+shop('szpital', 'Szpital św. Łukasza', 'noc', [
+    'QQQQQQQQQQQQQQQ',
+    'QqBqqBqqBqqSSSQ',
+    'QqqqqqqqqqqqqqQ',
+    'QqqqqqqqqqqqqqQ',
+    'QqqqqqqqqqKKKqQ',
+    'QqBqqBqqqqqqqqQ',
+    'QqqqqqqqqqqqqqQ',
+    'QeqqeqqqqqqeqpQ',
+    'QqqqqqqqqqqqqqQ',
+    'QQQQQQQDQQQQQQQ'], [
+    'npc lekarz 11 3 feliks down s_szpital',
+    'npc pacjent_1 4 6 menel right -',
+    'npc siostra_1 7 3 pani left -',
+    'obj tel_szpital 13 5 phone down -',
+    'warp 7 9 @szpital',
+], look=('ceiling plaster', 'lamps globe', 'tint 0.9 1.0 1.1'))
+shop('komenda', 'Komenda Policji', 'noc', [
+    '###############',
+    '#IuuIooI#g#g#g#',
+    '#ooooooo#BoBoB#',
+    '#odoodoo#ooooo#',
+    '#oooooooooooo##',
+    '#oooooooooooo##',
+    '#oKKKKKKooooeo#',
+    '#ooooooooooooo#',
+    '#eoeooooopooIo#',
+    '#######D#######'], [
+    'npc sierzant 5 5 doyle down s_komenda',
+    'npc glina_k1 2 4 gliniarz right -',
+    'npc zatrzymany_1 10 3 menel down -',
+    'obj tel_komenda 8 7 phone down -',
+    'warp 7 9 @policja',
+], look=('ceiling plaster', 'lamps ceillamp', 'tint 0.95 1.0 0.95'))
+
 # ------------------------------------------------------------------ miasto (tools/miasto.py)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import miasto as M
@@ -727,6 +796,10 @@ PARTS = CITY.parts
 DR = CITY.doors
 BROWAR_DOOR = DR['browar']
 PROPERTY_ENTS = [
+    'warp %d %d salon_aut 9 11 up' % DR['salon'],
+    'warp %d %d warsztat 7 9 up' % DR['garaz'],
+    'warp %d %d szpital 7 8 up' % DR['szpital'],
+    'warp %d %d komenda 7 8 up' % DR['policja'],
     'warp %d %d mieszkanie 4 5 up if DOM_HALSTED' % DR['halsted'],
     'npc posrednik_h %d %d agent left s_dom_halsted ifnot DOM_HALSTED' % (DR['halsted'][0] + 1, DR['halsted'][1] + 1),
     'warp %d %d apartament 6 7 up if DOM_LOOP' % DR['loop'],

@@ -68,6 +68,12 @@ M4 m = kxp_matrix(kxv(auto_)->body);    /* do rysowania nadwozia */
 Postać to kinematyczna kula: `kxp_push_sphere(środek, r, prędkość, masa)` przepycha lekkie
 bryły i zwraca wektor, o który trzeba cofnąć postać (np. gdy wpadła na auto).
 
+## Szukanie drogi (core/kx_nav.h)
+
+`kxn_grid_step(solid, ctx, sx, sz, gx, gz, &nx, &nz)` — następny kafel najkrótszej drogi (okno 49×49, bez alokacji);
+`kxn_graph_dist(...)` — odległości po sieci ulic od punktu na odcinku: auto na każdym skrzyżowaniu wybiera
+odcinek o najmniejszej sumie długości i odległości.
+
 ## Kolizje (core/kx_coll.h)
 
 ```c

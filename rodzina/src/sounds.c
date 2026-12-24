@@ -143,7 +143,7 @@ static const KxSfxDef SFX[SFX_COUNT] = {
   {"reload", 0.55f, 1, 0.02f, 0}, {"empty", 0.5f, 1, 0.02f, 0}, {"step", 0.3f, 3, 0.16f, 0}, {"hurt", 0.7f, 1, 0.02f, 0},
   {"horn", 0.6f, 1, 0.02f, 0}, {"phone", 0.5f, 1, 0.02f, 0}, {"glass", 0.5f, 1, 0.02f, 0}, {"bell", 0.6f, 1, 0.02f, 0},
   {"type", 0.4f, 1, 0.02f, 0}, {"paper", 0.4f, 1, 0.02f, 0}, {"car", 0.5f, 1, 0.02f, 0},
-  {"train", 0.7f, 2, 0.04f, 0},
+  {"train", 0.7f, 2, 0.04f, 0}, {"siren", 0.5f, 1, 0.01f, 0},
 };
 
 static void gen(int id, int v, KxBuf *b, unsigned *rp) {
@@ -349,6 +349,21 @@ static void gen(int id, int v, KxBuf *b, unsigned *rp) {
         kx_fx_thump(d, b->n, t0, 90, 50, 0.4f, 0.05f);
       }
       kx_fx_norm(b, 0.9f);
+      break;
+    }
+    case SFX_SIREN: { /* syrena mechaniczna na korbę: wirnik rozpędza się i zwalnia */
+      d = kx_fx_new(b, 2.4f);
+      float ph = 0, lp = 0, lp2 = 0;
+      for (int i = 0; i < b->n; i++) {
+        float t = i / (float)AUDIO_RATE, u = t / 2.4f;
+        float f = 420 + 430 * sinf(u * 3.14159f) * sinf(u * 3.14159f);
+        ph += f / AUDIO_RATE; if (ph > 1) ph -= 1;
+        float x = (ph < 0.5f ? 1.0f : -1.0f) * 0.7f + (2 * ph - 1) * 0.3f + kx_fx_rand(&r) * 0.08f;
+        lp += (x - lp) * kx_fx_lp(1900); lp2 += (lp - lp2) * kx_fx_lp(2600);
+        float e = fminf(1, t / 0.12f) * fminf(1, (2.4f - t) / 0.18f);
+        d[i] = lp2 * e;
+      }
+      kx_fx_norm(b, 0.8f);
       break;
     }
     case SFX_CAR: { /* silnik auta z lat 30. — odjazd */

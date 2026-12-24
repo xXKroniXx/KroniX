@@ -211,6 +211,25 @@ void plan_draw(void) {
     d2_circle(X, Y, hot ? 9 : 6.5f, 0xFF2A1C18); d2_circle(X, Y, hot ? 6.5f : 4.2f, i == station ? 0xFF3A8A4A : hot ? 0xFFE8B84A : 0xFFF4E8D0);
     if (station >= 0 || zoom > 1.5f) label_c(FONT_BOLD, 14, X, Y - 26, G->sta[i].name, 0xFF2A1C18);
   }
+  { /* ważne adresy i własne auta */
+    static const struct { const char *map, *txt; u32 c; } POI[] = {
+      {"komenda", "Policja", 0xFF2A4A8A}, {"szpital", "Szpital", 0xFFB02020}, {"salon_aut", "Salon aut", 0xFF2A7A4A}, {"warsztat", "Warsztat", 0xFF7A5A20}};
+    for (int i = 0; i < m->nents; i++) {
+      const EntDef *d = &m->ents[i];
+      if (d->type != ENT_WARP || d->toMap < 0) continue;
+      for (int k = 0; k < 4; k++) if (!strcmp(S.maps[d->toMap].id, POI[k].map)) {
+        float X = vx + (d->x + 0.5f) * vs, Y = vy + (d->y + 0.5f) * vs;
+        d2_rrect(X - 7, Y - 7, 14, 14, 3, 0xFF2A1C18); d2_rrect(X - 5, Y - 5, 10, 10, 2, POI[k].c);
+        if (zoom > 1.5f) label_c(FONT_BOLD, 14, X, Y + 8, POI[k].txt, POI[k].c);
+      }
+    }
+    float ox, oz;
+    for (int k = 0, r; (r = garage_marker(k, &ox, &oz)) != 0; k++) {
+      if (r < 0) continue;
+      float X = vx + ox * vs, Y = vy + oz * vs;
+      d2_rrect(X - 9, Y - 6, 18, 12, 4, 0xFF2A1C18); d2_rrect(X - 7, Y - 4, 14, 8, 3, 0xFF3AA060);
+    }
+  }
   float p = 0.7f + 0.3f * sinf(g_time * 5), gx, gz;
   if (world_marker_pos(&gx, &gz)) { float X = vx + gx * vs, Y = vy + gz * vs; d2_circle(X, Y, 11, 0xFF2A1C18); d2_circle(X, Y, 8.5f, WITH_A(0xE8A020, (int)(155 + 100 * p))); d2_text_c(FONT_BOLD, 15, X, Y - 9, "!", 0xFF2A1C18); }
   if (W.way) { float X = vx + W.wayX * vs, Y = vy + W.wayZ * vs; d2_circle(X, Y, 8, 0xFF2A1C18); d2_circle(X, Y, 5.5f, 0xFF3A78B8); }
