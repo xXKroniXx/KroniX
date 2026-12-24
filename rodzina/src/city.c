@@ -4,6 +4,7 @@
 #include "engine.h"
 #include "assets.h"
 #include "kx_coll.h"
+#include "kx_phys.h"
 
 /* ---------------------------------------------------------------- kafelki */
 enum { K_FLOOR, K_BLOCK, K_PROP, K_WATER, K_BB, K_CAR };
@@ -42,7 +43,7 @@ int tile_move_solid(int c) {
   tdef_init();
   if (c <= 0 || c >= 128 || !tdef[c]) return 1;
   int k = tdef[c]->kind;
-  return k != K_FLOOR && k != K_BB && c != 'e';
+  return k != K_FLOOR && k != K_BB && c != 'e' && c != 'X' && c != 'k'; /* skrzynie i beczki są ruchome (fizyka) */
 }
 static const TDef *td_c(int c) { tdef_init(); return (c > 0 && c < 128 && tdef[c]) ? tdef[c] : tdef['x']; }
 int tile_blocks_sight(int c) {
@@ -93,9 +94,14 @@ static float vents[MAXVENT][2];
 static int nvents;
 #define MAXSHOP 600
 typedef struct { float x, z, nx, nz; int sign; } ShopSpot;
+/* rekwizyty ruchome: nie trafiają do statycznej siatki, fizyka (kx_phys) przesuwa je i przewraca */
+#define MAXDYN 700
+typedef struct { int md; float x, y, z, yaw, scale, mass; V3 he; int body; } DynProp;
 #define MAXSEAT 900
 typedef struct { float x, z, yaw, h; } Seat;
-typedef struct { MapDef *m; GMesh far; Chunk ch[MAXCH]; int nch; CLight l[MAXCL]; int nl; float v[MAXVENT][2]; int nv; int rail; float rail3[3]; KxColl *coll; ShopSpot sh[MAXSHOP]; int nsh; Seat se[MAXSEAT]; int nse; } CitySlot;
+static DynProp dyn[MAXDYN];
+static int ndyn;
+typedef struct { MapDef *m; GMesh far; Chunk ch[MAXCH]; int nch; CLight l[MAXCL]; int nl; float v[MAXVENT][2]; int nv; int rail; float rail3[3]; KxColl *coll; ShopSpot sh[MAXSHOP]; int nsh; Seat se[MAXSEAT]; int nse; DynProp dy[MAXDYN]; int ndy; } CitySlot;
 static CitySlot bigSlot;
 static int curIsBig;
 static int interior;
@@ -221,6 +227,43 @@ static int neonIdx;
 /* miejsca do siedzenia: krzesła, stołki barowe, ławki, ławy kościelne */
 static Seat seats[MAXSEAT];
 static int nseats;
+static void add_dyn(int md, float x, float y, float z, float yaw, float scale, V3 he, float mass) {
+  if (ndyn >= MAXDYN) return;
+  dyn[ndyn++] = (DynProp){md, x, y, z, yaw, scale, mass, v3(he.x * scale, he.y * scale, he.z * scale), -1};
+}
+/* po wczytaniu mapy: bryły dla ruchomych rekwizytów (uśpione, budzą się przy uderzeniu) */
+void city_phys_props(void) {
+  for (int i = 0; i < ndyn; i++) {
+    DynProp *d = &dyn[i];
+    d->body = kxp_box(v3(d->x, d->y + d->he.y + 0.002f, d->z), d->he, d->mass, d->yaw);
+    KxBody *b = kxp_body(d->body);
+    if (!b) continue;
+    b->sleeping = 1;
+    b->fric = d->md == MD_BARREL ? 0.5f : 0.65f;
+    b->rest = d->md == MD_TRASH ? 0.25f : 0.12f;
+  }
+}
+/* rysowanie ruchomych rekwizytów i dźwięki ich zderzeń */
+void city_draw_props(void) {
+  V3 c = g_camPos;
+  for (int i = 0; i < ndyn; i++) {
+    DynProp *d = &dyn[i];
+    KxBody *b = kxp_body(d->body);
+    if (!b) continue;
+    float dx = b->p.x - c.x, dz = b->p.z - c.z;
+    if (dx * dx + dz * dz > 45 * 45 || !r_visible_sphere(b->p.x, b->p.y, b->p.z, 0.6f)) continue;
+    M4 m = m4_mul(kxp_matrix(d->body), m4_mul(m4_translate(0, -d->he.y, 0), m4_scale(d->scale, d->scale, d->scale)));
+    r_draw(&MODELS[d->md], &m, 0);
+  }
+}
+void city_props_sounds(void) {
+  for (int i = 0; i < ndyn; i++) {
+    KxBody *b = kxp_body(dyn[i].body);
+    if (!b || b->impact < dyn[i].mass * 1.2f) continue;
+    float dx = b->p.x - W.px, dz = b->p.z - W.pz;
+    sfx_play_at(dyn[i].md == MD_TRASH ? SFX_HIT : SFX_PUNCH, sqrtf(dx * dx + dz * dz) + 2);
+  }
+}
 static void add_seat(float x, float z, float yaw, float h) { if (nseats < MAXSEAT) seats[nseats++] = (Seat){x, z, yaw, h}; }
 int city_seat_at(float px, float pz, float fx, float fz) {
   int best = -1;
@@ -542,8 +585,20 @@ static void prop_tile(int x, int z, int c) {
   float yaw = 0;
   uint32_t h = H32(x, z, 41);
   switch (c) {
-    case 'X': model_add(&mb, h % 3 ? MD_CRATE : MD_CRATES, X, 0, Z, (h % 7) * 0.2f - 0.6f, 1.0f, 0); break;
-    case 'k': model_add(&mb, MD_BARREL, X, 0, Z, (h % 9) * 0.7f, 1.0f, 0); if (h % 2) model_add(&mb, MD_BARREL, X + 0.22f, 0, Z - 0.18f, 1.0f, 0.9f, 0); break;
+    case 'X': { /* skrzynie: pojedyncza albo stos trzech (każda osobną bryłą) */
+      float y0 = (h % 7) * 0.2f - 0.6f, cy = cosf(y0), sy = sinf(y0);
+      V3 he = v3(0.27f, 0.27f, 0.27f);
+      if (h % 3) add_dyn(MD_CRATE, X, 0, Z, y0, 1.0f, he, 30);
+      else {
+        float o[3][3] = {{-0.14f, 0, 0.02f}, {0.2f, 0, -0.05f}, {0, 0.54f, 0}};
+        for (int k = 0; k < 3; k++) {
+          float ox = o[k][0] * cy + o[k][2] * sy, oz = -o[k][0] * sy + o[k][2] * cy;
+          add_dyn(MD_CRATE, X + ox, o[k][1], Z + oz, y0 + (k == 1 ? 0.3f : k == 2 ? -0.2f : 0), k == 2 ? 0.85f : 1.0f, he, 30);
+        }
+      }
+      break;
+    }
+    case 'k': add_dyn(MD_BARREL, X, 0, Z, (h % 9) * 0.7f, 1.0f, v3(0.2f, 0.27f, 0.2f), 55); if (h % 2) add_dyn(MD_BARREL, X + 0.22f, 0, Z - 0.18f, 1.0f, 0.9f, v3(0.2f, 0.27f, 0.2f), 55); break;
     case 't': {
       model_add(&mb, MD_TABLE, X, 0, Z, 0, 1.0f, 0);
       static const int D[4][2] = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
@@ -679,16 +734,17 @@ static void street_furniture(void) {
         int pick = h % 4;
         int md = pick == 0 ? MD_HYDRANT : pick == 1 ? MD_TRASH : pick == 2 ? MD_MAILBOX : MD_HYDRANT;
         float fy = atan2f((float)D[roadDir][0], (float)D[roadDir][1]);
-        model_add(&mb, md, X + ox, 0.06f, Z + oz, fy, 1.0f, 0);
+        if (md == MD_TRASH) add_dyn(MD_TRASH, X + ox, 0.06f, Z + oz, fy, 1.0f, v3(0.14f, 0.18f, 0.14f), 12);
+        else model_add(&mb, md, X + ox, 0.06f, Z + oz, fy, 1.0f, 0);
         if (md == MD_MAILBOX) kxc_box(coll, X + ox, Z + oz, 0.15f, 0.14f, fy, KXC_SOLID | KXC_CAR);
-        else kxc_circle(coll, X + ox, Z + oz, md == MD_TRASH ? 0.15f : 0.1f, KXC_SOLID | KXC_CAR);
+        else if (md != MD_TRASH) kxc_circle(coll, X + ox, Z + oz, 0.1f, KXC_SOLID | KXC_CAR);
       } else if (!nearDoor) {
         int pick = h % 3;
         float yaw;
         face_dir_open(x, z, &yaw);
-        model_add(&mb, pick == 0 ? MD_NEWSSTAND : pick == 1 ? MD_TRASH : MD_BENCH, X, 0.06f, Z, yaw, 1.0f, 0);
+        if (pick == 1) add_dyn(MD_TRASH, X, 0.06f, Z, yaw, 1.0f, v3(0.14f, 0.18f, 0.14f), 12);
+        else model_add(&mb, pick == 0 ? MD_NEWSSTAND : MD_BENCH, X, 0.06f, Z, yaw, 1.0f, 0);
         if (pick == 0) kxc_box(coll, X, Z, 0.33f, 0.24f, yaw, KXC_SOLID | KXC_CAR);
-        else if (pick == 1) kxc_circle(coll, X, Z, 0.15f, KXC_SOLID | KXC_CAR);
         else { kxc_box(coll, X, Z, 0.5f, 0.14f, yaw, KXC_SOLID | KXC_CAR); add_seat(X, Z + 0.0f, yaw + 3.14159f, 0.31f); }
       }
     }
@@ -964,6 +1020,7 @@ void city_build(MapDef *m) {
     coll = bigSlot.coll;
     memcpy(shops, bigSlot.sh, sizeof(ShopSpot) * bigSlot.nsh); nshops = bigSlot.nsh;
     memcpy(seats, bigSlot.se, sizeof(Seat) * bigSlot.nse); nseats = bigSlot.nse;
+    memcpy(dyn, bigSlot.dy, sizeof(DynProp) * bigSlot.ndy); ndyn = bigSlot.ndy;
     curIsBig = 1;
     return;
   }
@@ -971,6 +1028,7 @@ void city_build(MapDef *m) {
   neonIdx = 0;
   nshops = 0;
   nseats = 0;
+  ndyn = 0;
   coll = kxc_create(Mw, Mh);
   if (!mb.v) mb_init(&mb);
   mb_reset(&mb);
@@ -1101,6 +1159,7 @@ void city_build(MapDef *m) {
       bigSlot.coll = coll;
       memcpy(bigSlot.sh, shops, sizeof(ShopSpot) * nshops); bigSlot.nsh = nshops;
       memcpy(bigSlot.se, seats, sizeof(Seat) * nseats); bigSlot.nse = nseats;
+      memcpy(bigSlot.dy, dyn, sizeof(DynProp) * ndyn); bigSlot.ndy = ndyn;
       curIsBig = 1;
     }
     if (getenv("KX_STAT")) fprintf(stderr, "miasto: %d wierzchołków, %d kwartałów, %d świateł, %d kolizji\n", mb.n, nchunks, nclights, kxc_count(coll));

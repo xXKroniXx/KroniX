@@ -219,6 +219,7 @@ typedef struct {
   Ent ents[MAX_ENTS]; int n;
   float px, pz, yaw, pitch, bob, bobT;
   float ppx, ppz, pbob; /* poprzedni krok logiki (interpolacja rysowania) */
+  float vx, vz, vy, jumpY, landT; /* ruch gracza z bezwładnością, skok */
   int region;          /* region dużej mapy, w którym jest gracz (-1 brak) */
   char banner[64];     /* nazwa miejsca na banerze */
   int time, trans, tMap, tX, tY, tDir, grace;
@@ -242,11 +243,16 @@ void cars_hud(void);
 int cars_camera(RCam *cam, float alpha);
 int cars_near(void);
 int cars_enter(void);
+void cars_debug(void);
 int cars_block(float x, float z, float r);
 int car_player(void);
 void cars_showcase(void);
 /* streetlife.c: przechodnie i kolejka nadziemna */
-int tile_move_solid(int c);  /* kafel blokuje ruch postaci (rekwizyty mają osobne kształty) */
+int tile_move_solid(int c);
+void city_phys_props(void);   /* bryły fizyczne ruchomych rekwizytów (po wczytaniu mapy) */
+void city_draw_props(void);
+void city_props_sounds(void);
+void streetlife_car_hit(float x, float z, float ang, float hl, float hw, float speed); /* auto potrąca przechodniów */  /* kafel blokuje ruch postaci (rekwizyty mają osobne kształty) */
 struct KxColl *city_coll(void); /* siatka kolizji rekwizytów bieżącej mapy (kx_coll.h) */
 void streetlife_build(void);
 void streetlife_map(void);

@@ -211,6 +211,8 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "beat") && n >= 2) { printf("beat %s (tryb %d)\n", t[1], g_mode); tycoon_debug_beat(atoi(t[1])); }
   else if (!strcmp(t[0], "ledger")) tycoon_open();
   else if (!strcmp(t[0], "carshow")) cars_showcase();
+  else if (!strcmp(t[0], "drive")) printf("drive: %d\n", cars_enter());
+  else if (!strcmp(t[0], "car")) cars_debug();
   else if (!strcmp(t[0], "lineup") && n >= 4) { /* lineup ANIM YAW typ1 typ2 ... */
     int ty[8], k = 0;
     for (int i = 3; i < n && k < 8; i++) { int h = human_find(t[i]); if (h >= 0) ty[k++] = h; }
@@ -248,7 +250,7 @@ static int tdN, tdI, tdWait, tdHold[BTN_COUNT];
 static float tdMouseX, tdMouseY;
 static int btn_parse(const char *s) {
   static const char *names[BTN_COUNT] = {"up", "down", "left", "right", "a", "b", "run", "fire", "reload",
-                                         "sl", "sr", "tl", "tr", "tab", "w1", "w2", "w3", "w4", "wnext", "n", "quick"};
+                                         "sl", "sr", "tl", "tr", "tab", "w1", "w2", "w3", "w4", "wnext", "n", "quick", "jump"};
   for (int i = 0; i < BTN_COUNT; i++) if (!strcmp(s, names[i])) return i;
   return -1;
 }

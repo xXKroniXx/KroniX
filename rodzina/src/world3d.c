@@ -2,6 +2,7 @@
  * oraz rysowanie sceny przez renderer GPU (geometria z city.c, postacie z human.c). */
 #include "engine.h"
 #include "kx_coll.h"
+#include "kx_phys.h"
 
 World W;
 
@@ -164,6 +165,7 @@ void world_load_map(int map, int tx, int ty, int dir) {
     e->animT = (rand() % 1000) / 100.0f;
   }
   W.seated = 0;
+  W.vx = W.vz = W.vy = W.jumpY = 0;
   W.px = tx + 0.5f; W.pz = ty + 0.5f;
   W.ppx = W.px; W.ppz = W.pz; W.pbob = W.bob = 0;
   W.region = region_at(W.map, W.px, W.pz);
@@ -447,10 +449,37 @@ static void update_player(void) {
   if (in.held[BTN_SL]) { mx -= rx; mz -= rz; }
   float ml = sqrtf(mx * mx + mz * mz);
   W.ppx = W.px; W.ppz = W.pz; W.pbob = W.bob;
-  if (ml > 0.01f) {
-    move_circle(&W.px, &W.pz, mx / ml * spd, mz / ml * spd, PR, NULL);
-    W.bobT += in.held[BTN_RUN] ? 0.2f : 0.13f;
-    if ((int)(W.bobT / PI_F) != (int)((W.bobT - 0.13f) / PI_F)) sfx_play(SFX_STEP);
+  /* bezwładność: prędkość dąży do zadanej (szybciej na ziemi, słabo w powietrzu) */
+  float air = W.jumpY > 0.001f;
+  float tvx = ml > 0.01f ? mx / ml * spd * 60 : 0, tvz = ml > 0.01f ? mz / ml * spd * 60 : 0;
+  float acc = air ? 1.6f : (ml > 0.01f ? 11.0f : 14.0f);
+  float k = fminf(1, acc / 60.0f);
+  W.vx += (tvx - W.vx) * k; W.vz += (tvz - W.vz) * k;
+  float sp2 = W.vx * W.vx + W.vz * W.vz;
+  if (sp2 > 1e-6f) {
+    float ox = W.px, oz = W.pz;
+    move_circle(&W.px, &W.pz, W.vx / 60.0f, W.vz / 60.0f, PR, NULL);
+    /* zderzenie ze ścianą wytraca prędkość w tym kierunku */
+    W.vx = (W.px - ox) * 60; W.vz = (W.pz - oz) * 60;
+    if (!air && ml > 0.01f) {
+      float step = sqrtf(sp2) / 60.0f * 7.6f;
+      W.bobT += step;
+      if ((int)(W.bobT / PI_F) != (int)((W.bobT - step) / PI_F)) sfx_play(SFX_STEP);
+    }
+  }
+  /* skok (Spacja): wysokość ok. 45 cm, lądowanie z lekkim ugięciem kamery */
+  if (in.pressed[BTN_JUMP] && !air && !W.seated) { W.vy = 1.55f; W.jumpY = 0.001f; }
+  if (W.jumpY > 0) {
+    W.jumpY += W.vy / 60.0f;
+    W.vy -= 5.16f / 60.0f;
+    if (W.jumpY <= 0) { W.jumpY = 0; W.vy = 0; W.landT = 1; sfx_play(SFX_STEP); }
+  }
+  if (W.landT > 0) W.landT -= 1.0f / 12;
+  /* przepychanie przedmiotów (kosze, skrzynie) i blokowanie na ciężkich (auta) */
+  {
+    V3 push = kxp_push_sphere(v3(W.px, 0.45f + W.jumpY, W.pz), PR + 0.05f, v3(W.vx, 0, W.vz), 75);
+    float nx = W.px + push.x, nz = W.pz + push.z;
+    if (!blocked_circle(nx, nz, PR)) { W.px = nx; W.pz = nz; }
   }
   static const float BOB[3] = {0, 0.005f, 0.012f};
   W.bob = ml > 0.01f ? sinf(W.bobT * 2) * BOB[CLAMP(g_headbob, 0, 2)] : W.bob * 0.8f;
@@ -573,6 +602,7 @@ void world_update(void) {
     if (!W.seated) combat_update();
   }
   cars_update();
+  city_props_sounds();
   streetlife_update();
   /* pogoda się zmienia: odśwież szum deszczu, gdy zmiana jest wyraźna */
   {
@@ -742,7 +772,8 @@ void world_draw(void) {
   if (dt < 0 || dt > 0.1f) dt = 1.0f / 60;
   drawDt = dt;
   camY += (target - camY) * (1 - powf(0.75f, dt * 60)); /* wygładzanie krawężników niezależne od FPS */
-  RCam cam = {v3(cx, camY + cb, cz), W.yaw, W.pitch, (float)g_cfg.fov};
+  float jump = W.jumpY - (W.landT > 0 ? sinf(W.landT * PI_F) * 0.035f : 0); /* skok bez wygładzania (krawężniki wygładzamy) */
+  RCam cam = {v3(cx, camY + cb + jump, cz), W.yaw, W.pitch, (float)g_cfg.fov};
   int driving = cars_camera(&cam, a);
   if (getenv("KX_CAM")) fprintf(stderr, "cam %.4f %.4f %.4f fov %.1f dt %.4f\n", cam.pos.x, cam.pos.y, cam.pos.z, cam.fov, dt);
   r_frame_begin(&cam, &env);
@@ -753,6 +784,7 @@ void world_draw(void) {
   streetlife_lights(m->interior ? m->night : g_nightK > 0.45f);
   r_lights_commit();
   city_draw();
+  city_draw_props();
   cars_draw();
   streetlife_draw();
   if (nlineup) draw_lineup();

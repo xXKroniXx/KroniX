@@ -129,7 +129,9 @@ a ty kontrolujesz co najmniej 5 dzielnic. Zakończenie zależy od tego, czy zdob
 | LPM / Ctrl | strzał (Thompson — przytrzymaj) |
 | R | przeładowanie |
 | 1–4, kółko myszy, Q | zmiana broni |
-| E / Enter / Spacja | rozmowa, drzwi, wybór |
+| E / Enter | rozmowa, drzwi, wybór, wsiadanie do auta |
+| Spacja | skok; w aucie hamulec ręczny |
+| H | szybkie leczenie |
 | Shift | bieg |
 | Tab | Księga Rodziny (po przejęciu rodziny) |
 | N | koniec dnia (w Księdze) |

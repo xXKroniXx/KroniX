@@ -3,6 +3,7 @@
 #include "engine.h"
 #include "assets.h"
 #include "kx_coll.h"
+#include "kx_phys.h"
 
 int city_tile(int x, int z);
 int city_rail(float *x0, float *x1, float *zc);
@@ -16,6 +17,7 @@ typedef struct {
   float lane;      /* przesunięcie w poprzek chodnika */
   float lastD; int stuck; /* wykrywanie zablokowania o przeszkodę */
   HairState hair; float prevAng;
+  float kvx, kvz, knockT, knockMax, panicT; /* potrącenie: lot, leżenie, wstawanie, ucieczka */
 } Ped;
 static Ped peds[MAXPED];
 static int pedTypes[8], npedTypes, active;
@@ -62,18 +64,49 @@ void streetlife_init(void) {
   for (int i = 0; i < n; i++) spawn_ped(&peds[i], W.px, W.pz, 3, 40);
 }
 
+/* auto potrąca przechodniów w swoim obrysie: lecą z pędem auta, przewracają się, potem wstają i uciekają */
+void streetlife_car_hit(float x, float z, float ang, float hl, float hw, float speed) {
+  if (!active) return;
+  float fx = cosf(ang), fz = -sinf(ang);
+  for (int i = 0; i < MAXPED; i++) {
+    Ped *p = &peds[i];
+    if (!p->alive || p->knockT > 0) continue;
+    float dx = p->x - x, dz = p->z - z;
+    float lx = dx * fx + dz * fz, lz = -dx * fz + dz * fx;
+    if (fabsf(lx) > hl + 0.22f || fabsf(lz) > hw + 0.22f) continue;
+    float side = lz >= 0 ? 1 : -1;
+    p->kvx = fx * speed * 0.75f + -fz * side * fabsf(speed) * 0.25f;
+    p->kvz = fz * speed * 0.75f + fx * side * fabsf(speed) * 0.25f;
+    p->knockMax = p->knockT = 2.6f + fabsf(speed) * 0.12f;
+    p->panicT = 7;
+    p->ang = atan2f(-p->kvx, -p->kvz); /* pada na plecy, twarzą do auta */
+    float pd = sqrtf((p->x - W.px) * (p->x - W.px) + (p->z - W.pz) * (p->z - W.pz));
+    sfx_play_at(SFX_HURT, pd);
+    sfx_play_at(SFX_PUNCH, pd + 1);
+  }
+}
+
 static void ped_update(Ped *p, float dt) {
   /* daleko od gracza: przenieś w nowe miejsce (poza zasięgiem wzroku) */
   float ddx = p->x - W.px, ddz = p->z - W.pz;
-  if (ddx * ddx + ddz * ddz > 46 * 46) { spawn_ped(p, W.px, W.pz, 28, 42); return; }
+  if (ddx * ddx + ddz * ddz > 46 * 46) { p->knockT = p->panicT = 0; spawn_ped(p, W.px, W.pz, 28, 42); return; }
   p->animT += dt;
+  if (p->knockT > 0) { /* lot i poślizg po potrąceniu (tarcie o bruk), potem leży i wstaje */
+    move_circle(&p->x, &p->z, p->kvx * dt, p->kvz * dt, 0.18f, NULL);
+    float f = fmaxf(0, 1 - 6.0f * dt);
+    p->kvx *= f; p->kvz *= f;
+    p->knockT -= dt;
+    if (p->knockT <= 0) { p->lastD = 1e9f; p->stuck = 0; }
+    return;
+  }
+  if (p->panicT > 0) p->panicT -= dt;
   if (p->pause > 0) { p->pause -= dt; return; }
   /* zatrzymanie przed graczem (uprzejmość) */
   float fx = sinf(p->ang), fz = cosf(p->ang);
   if (ddx * ddx + ddz * ddz < 1.1f && -(ddx * fx + ddz * fz) > 0) return;
   float tx = p->tx + 0.5f + (p->dz ? p->lane : 0), tz = p->tz + 0.5f + (p->dx ? p->lane : 0);
   float vx = tx - p->x, vz = tz - p->z, d = sqrtf(vx * vx + vz * vz);
-  float step = p->speed * dt;
+  float step = p->speed * (p->panicT > 0 ? 2.3f : 1.0f) * dt;
   /* nie zbliża się do celu (przeszkoda na torze) → po chwili przesuń tor marszu i ewentualnie zawróć */
   if (d > p->lastD - step * 0.3f) { if (++p->stuck > 45) { p->stuck = 0; p->lane = -p->lane + (p->lane >= 0 ? -0.25f : 0.25f); if (fabsf(p->lane) > 0.35f) { p->dx = -p->dx; p->dz = -p->dz; p->tx += p->dx * 2; p->tz += p->dz * 2; p->lane = 0; } } }
   else p->stuck = 0;
@@ -99,7 +132,8 @@ static void ped_update(Ped *p, float dt) {
     return;
   }
   p->x += vx / d * step; p->z += vz / d * step;
-  kxc_resolve(city_coll(), &p->x, &p->z, 0.17f, KXC_SOLID); /* omija ławki, kosze, kioski */
+  kxc_resolve(city_coll(), &p->x, &p->z, 0.17f, KXC_SOLID); /* omija ławki, kioski */
+  { V3 pu = kxp_push_sphere(v3(p->x, 0.45f, p->z), 0.17f, v3(vx / d * p->speed, 0, vz / d * p->speed), 70); p->x += pu.x; p->z += pu.z; }
   float want = atan2f(vx, vz), da = want - p->ang;
   while (da > PI_F) da -= 2 * PI_F;
   while (da < -PI_F) da += 2 * PI_F;
@@ -238,8 +272,13 @@ void streetlife_draw(void) {
     if (!r_visible_sphere(p->x, 0.9f, p->z, 1.0f)) continue;
     HumanPose hp;
     memset(&hp, 0, sizeof hp);
-    hp.anim = p->pause > 0 ? AN_IDLE : AN_WALK;
+    hp.anim = p->pause > 0 ? AN_IDLE : p->panicT > 0 ? AN_RUN : AN_WALK;
     hp.t = p->animT * p->speed * 1.1f;
+    if (p->knockT > 0) { /* przewraca się (0,5 s), leży, wstaje (ostatnie 0,8 s) */
+      float el = p->knockMax - p->knockT;
+      hp.anim = AN_DEAD;
+      hp.deadT = el < 0.5f ? el / 0.5f : p->knockT < 0.8f ? p->knockT / 0.8f : 1.0f;
+    }
     {
       float da = p->ang - p->prevAng, dt = world_draw_dt();
       while (da > PI_F) da -= 2 * PI_F;

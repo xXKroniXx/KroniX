@@ -46,6 +46,27 @@ Gry na silniku: **KroniX: Rodzina** (`../rodzina`) — FPP + tycoon mafii, Chica
   górną granicę ustawia `r_set_quality_scale()` z presetu jakości.
 * Kwartały/obiekty przed rysowaniem: `r_visible_box/r_visible_sphere`, `r_fog_far()`.
 
+## Fizyka (phys/kx_phys.h)
+
+Bryły sztywne i pojazdy. Gra podaje świat statyczny (funkcje wysokości podłoża i ścian
+z siatki oraz opcjonalnie `KxColl` z rekwizytami), potem tworzy bryły i woła `kxp_step(dt)`
+raz na krok logiki (podkroki są w środku).
+
+```c
+KxPhysWorld *w = kxp_world();
+w->gravity = v3(0, -5.16f, 0);          /* 9,81 m/s² w jednostkach gry */
+w->ground = moja_wysokosc; w->solid = moja_sciana; w->coll = kolizje; w->collMask = KXC_CAR;
+int skrzynia = kxp_box(v3(10, 0.3f, 4), v3(0.27f, 0.27f, 0.27f), 30, 0);  /* masa w kg */
+KxVehicle t = {0}; /* mocowania kół, promień, sprężyna k/c, silnik, hamulce, mu, biegi */
+int auto_ = kxv_create(v3(12, 0.4f, 8), 0, v3(1.05f, 0.25f, 0.42f), 1400, &t);
+kxv(auto_)->throttle = 1; kxv(auto_)->steerIn = 0.3f;
+kxp_step(1.0f / 60);
+M4 m = kxp_matrix(kxv(auto_)->body);    /* do rysowania nadwozia */
+```
+
+Postać to kinematyczna kula: `kxp_push_sphere(środek, r, prędkość, masa)` przepycha lekkie
+bryły i zwraca wektor, o który trzeba cofnąć postać (np. gdy wpadła na auto).
+
 ## Kolizje (core/kx_coll.h)
 
 ```c

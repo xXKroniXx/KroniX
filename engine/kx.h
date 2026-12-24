@@ -15,8 +15,8 @@
 #include <string.h>
 #include <math.h>
 
-#define KX_VERSION "1.3.0"
-#define KX_VERSION_NUM 10300 /* major*10000 + minor*100 + patch */
+#define KX_VERSION "1.4.0"
+#define KX_VERSION_NUM 10400 /* major*10000 + minor*100 + patch */
 
 typedef uint32_t u32;
 typedef uint8_t u8;
@@ -32,6 +32,7 @@ enum {
   BTN_SL, BTN_SR, BTN_TL, BTN_TR,       /* krok w bok (A/D), obrót (strzałki) */
   BTN_TAB, BTN_W1, BTN_W2, BTN_W3, BTN_W4, BTN_WNEXT, BTN_N,
   BTN_QUICK,                              /* szybki przedmiot (H / pad: LB) */
+  BTN_JUMP,                               /* skok / hamulec ręczny (Spacja / pad: prawa gałka) */
   BTN_COUNT
 };
 

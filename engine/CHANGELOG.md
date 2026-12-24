@@ -2,6 +2,21 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## 1.4.0 — fizyka
+* **phys/kx_phys** — nowy moduł: bryły sztywne (prostopadłościany, kule) z kwaternionami,
+  tensorem bezwładności, tarciem i sprężystością; zderzenia impulsowe (podkroki + iteracje),
+  korekcja zagłębień, usypianie i budzenie brył. Świat statyczny opisany funkcjami gry:
+  wysokość podłoża, siatka ścian, rekwizyty z `kx_coll`.
+* Pojazdy (`kxv_*`): 4 koła na zawieszeniu sprężyna + tłumik (z zaworem), koło „wtacza się”
+  na krawężnik, opony z krzywą poślizgu i elipsą przyczepności, napęd na tył, automatyczna
+  skrzynia 3-biegowa z obrotami (do dźwięku), hamulec ręczny, opór powietrza i toczenia,
+  mnożnik przyczepności (mokra jezdnia). Przechyły, nurkowanie, poślizgi i dachowanie
+  wynikają z symulacji. Siła uderzenia na bryłę (`impact`) — dźwięki i uszkodzenia.
+* Postacie jako kinematyczne kule (`kxp_push_sphere`): przepychają lekkie przedmioty,
+  ciężkie (auta) je zatrzymują. `kxp_query_sphere` — wyszukiwanie brył w pobliżu.
+* Przycisk `BTN_JUMP` (Spacja / prawa gałka pada): skok, hamulec ręczny. Spacja nie jest już
+  drugim klawiszem „akcji”.
+
 ## 1.3.0 — wydajność, kolizje, pora dnia
 * **core/kx_prof** — profiler klatki: czasy sekcji CPU, czas GPU (zapytania czasowe, opcjonalne),
   FPS i najgorsza klatka; nakładka F3 (`d2_prof_overlay`); headless: `KX_BENCH=1`.

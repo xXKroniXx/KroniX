@@ -274,10 +274,10 @@ void script_update(void) {
         int before = V.shown;
         V.shown += in.held[BTN_A] ? 3 : 1;
         if (V.shown / 3 != before / 3) sfx_play(SFX_TEXT);
-        if (in.pressed[BTN_A] || in.pressed[BTN_B] || in.click) V.shown = V.pageChars;
+        if (in.pressed[BTN_A] || in.pressed[BTN_JUMP] || in.pressed[BTN_B] || in.click) V.shown = V.pageChars;
         return;
       }
-      if (in.pressed[BTN_A] || in.pressed[BTN_B] || in.click) {
+      if (in.pressed[BTN_A] || in.pressed[BTN_JUMP] || in.pressed[BTN_B] || in.click) {
         if ((V.page + 1) * DLG_LINES < V.nlines) { V.page++; page_setup(); sfx_play(SFX_BLIP); return; }
         V.state = VS_RUN;
         if (!(V.pc < S.ncmds && S.cmds[V.pc].op == OP_MENU)) V.hasText = 0;
