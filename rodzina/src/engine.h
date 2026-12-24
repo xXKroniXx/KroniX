@@ -34,7 +34,7 @@ extern int g_shake;
 enum { SFX_BLIP, SFX_OK, SFX_CANCEL, SFX_HIT, SFX_CRIT, SFX_FIRE, SFX_HEAL, SFX_DOOR,
        SFX_CHEST, SFX_LEVEL, SFX_ENCOUNTER, SFX_FLEE, SFX_DIE, SFX_MAGIC, SFX_TEXT,
        SFX_PISTOL, SFX_TOMMY, SFX_SHOTGUN, SFX_PUNCH, SFX_RELOAD, SFX_EMPTY, SFX_STEP, SFX_HURT,
-       SFX_HORN, SFX_PHONE, SFX_GLASS, SFX_BELL, SFX_TYPE, SFX_PAPER, SFX_CAR, SFX_TRAIN, SFX_SIREN, SFX_COUNT };
+       SFX_HORN, SFX_PHONE, SFX_GLASS, SFX_BELL, SFX_TYPE, SFX_PAPER, SFX_CAR, SFX_TRAIN, SFX_SIREN, SFX_EXPLOSION, SFX_COUNT };
 void game_audio_setup(void); /* sounds.c: rejestruje utwory i efekty w silniku */
 int art_exists(const char *name);
 extern int g_headbob;   /* kołysanie kamery przy chodzeniu: 0 wył., 1 słabe, 2 normalne */
@@ -44,14 +44,14 @@ void world_look(float dx, float dy);
 #define MAX_MAPS 48
 #define MAX_MAP_W 360
 #define MAX_MAP_H 232
-#define MAX_ENTS 192
+#define MAX_ENTS 256
 #define MAX_REGIONS 32
 #define MAX_ITEMS 64
-#define MAX_ENEMIES 32
+#define MAX_ENEMIES 48
 #define MAX_SPEAKERS 96
-#define MAX_SCRIPTS 400
-#define MAX_CMDS 9000
-#define MAX_VARS 256
+#define MAX_SCRIPTS 600
+#define MAX_CMDS 16000
+#define MAX_VARS 512
 #define MAX_ARGS 10
 #define MAX_QUESTS 16
 
@@ -145,7 +145,10 @@ typedef struct { int op, n, line; int i[MAX_ARGS]; const char *s[MAX_ARGS]; } Cm
 typedef struct { char name[40]; int start, len; } Script;
 typedef struct { const char *text; int target; int condType, condA, condB; } MenuOpt;
 typedef struct { char var[32]; char label[40]; } StatDef;
-#define MAX_OPTS 2000
+/* wydarzenie miejskie (events.c) */
+#define MAX_EVENTS 48
+typedef struct { char id[24], sprite[3][24], call[96]; int script, h0, h1, region, weight, once, doneVar, condVar[3], condNeg[3]; char scriptName[40], regionName[24]; int line; } EventDef;
+#define MAX_OPTS 3000
 #define MAX_STATS 8
 
 typedef struct {
@@ -161,6 +164,7 @@ typedef struct {
   int varWrites[MAX_VARS], varReads[MAX_VARS];
   MenuOpt opts[MAX_OPTS]; int nopts;
   StatDef stats[MAX_STATS]; int nstats;
+  EventDef events[MAX_EVENTS]; int nevents;
   char startMap[24]; int startX, startY, startDir; char startScript[40];
   char hqMap[24]; int hqX, hqY, hqDir;
   int errors;
@@ -173,7 +177,7 @@ enum { CND_NONE, CND_IF, CND_IFNOT, CND_GE, CND_LT, CND_GOLD, CND_HAS };
 enum { OP_END, OP_SAY, OP_AS, OP_MENU, OP_GOTO, OP_IF, OP_SET, OP_ADD, OP_GIVE, OP_TAKE, OP_CASH, OP_HEAL,
        OP_BATTLE, OP_WARP, OP_FADE, OP_WAIT, OP_SFX, OP_MUSIC, OP_SHAKE, OP_QUEST, OP_DONE, OP_SHOP,
        OP_SAVE, OP_ENDING, OP_LEARN, OP_FACE, OP_WALK, OP_CALL, OP_TOAST, OP_CHANCE, OP_HURT, OP_EQUIP, OP_XP,
-       OP_SPAWN, OP_WAITKILL, OP_WEAPON, OP_TYCOON, OP_OBJECTIVE, OP_KILLALL, OP_TRUST, OP_SLEEP, OP_LAW, OP_NOP };
+       OP_SPAWN, OP_WAITKILL, OP_WEAPON, OP_TYCOON, OP_OBJECTIVE, OP_KILLALL, OP_TRUST, OP_SLEEP, OP_LAW, OP_MISSION, OP_NOP };
 int map_find(const char *id);
 int map_resolve(const char *id, int *x, int *y); /* mapa albo region: dodaje przesunięcie regionu */
 int region_at(int map, float x, float z);          /* -1 = brak */
@@ -325,6 +329,9 @@ void cars_damage(int i, float d);
 void cars_cop_set(int i, int st);
 void cars_chase(int want, float x, float y, float z);   /* pościg: ile radiowozów i dokąd */
 int cars_curb_spot(float x, float z, float *ox, float *oz, float *oang);
+int cars_mission(int type, int col, float x, float z, float tx, float tz, int flee, float speed); /* auto fabularne jadące do celu */
+int cars_mission_done(int i);
+int cars_route(float x, float y, float z, float tx, float tz, float (*pt)[2], int max); /* trasa po ulicach */
 void cars_autopilot(int on);                              /* test: ucieczka po ulicach bez gracza */
 void cars_force_out(void);                               /* wysadź gracza z auta (aresztowanie) */
 /* law.c: przestępstwa, poziom poszukiwania, policjanci, aresztowanie */
@@ -343,6 +350,31 @@ void combat_move(Ent *e, float tx, float tz, float speed);
 int law_ent_update(Ent *e);                              /* policjant: 1 = ruch obsłużony (aresztowanie), 0 = walczy */
 int law_player_down(void);                               /* gracz padł od kul policji: szpital zamiast końca gry */
 void law_script(const char *what);                       /* polecenie skryptu: law free|jail|hospital */
+void law_wanted(int stars);                              /* misja: od razu tyle odznak */
+/* mission.c: cele misji, liczniki, śledzenie i pościgi, sejf, punkty kontrolne, karty tytułowe, kamera scen */
+enum { MI_REACH, MI_PARK, MI_BOARD, MI_MCAR, MI_NPCCAR, MI_TAIL, MI_WRECK, MI_LOSECOPS, MI_WANTED, MI_TIMER, MI_GUARD, MI_STEALTH, MI_SUB, MI_WAITSUB,
+       MI_CHECKPOINT, MI_FAILED, MI_TITLE, MI_TIME, MI_WEATHER, MI_RIDE, MI_CAM, MI_SAFE, MI_SETCLOCK, MI_DISMISS, MI_SURVIVE, MI_CREW, MI_COUNT };
+extern const char *MI_NAMES[MI_COUNT];
+void mission_reset(void);
+int mission_exec(Cmd *c);                /* polecenie skryptu: 0 = dalej, 1 = skrypt czeka na cel, 2 = czeka i blokuje gracza */
+int mission_poll(void);                  /* cel: 0 trwa, 1 gotowe, 2 porażka (skok do etykiety) */
+int mission_jump(void);                  /* etykieta porażki bieżącego celu */
+void mission_tick(void);
+void mission_hud(void);                  /* licznik, paski, napisy rozmów w tle */
+void mission_overlay(void);              /* karta tytułowa, sejf, zegar */
+void mission_world_draw(void);
+int mission_marker(float *x, float *z);
+int mission_cam(RCam *cam);
+void mission_map_leaving(void);
+void mission_map_loaded(void);
+void mission_blips(float cx, float cy, float ts, float ca, float sa, float lim);
+const char *mission_fail_text(void);     /* powód porażki na ekranie końca albo NULL */
+void mission_fail_clear(void);
+/* wydarzenia miejskie (events w danych) */
+void events_reset(void);
+void events_update(void);
+int events_blip(float *x, float *z);
+int events_force(const char *id);
 /* garage.c: własne auta, salon i warsztat */
 void garage_reset(void);
 void garage_map_leaving(void);
@@ -396,7 +428,7 @@ void world_refresh_visibility(void);
 Ent *world_find_ent(const char *id);
 int world_solid_at(float x, float z);
 int world_los(float x0, float z0, float x1, float z1);
-void world_spawn(const char *enemyId, int tx, int ty, int ally);
+Ent *world_spawn(const char *enemyId, int tx, int ty, int ally); /* NULL = brak miejsca */
 int world_enemies_alive(void);
 void world_hurt_player(int dmg);
 void world_kill_all(void);
@@ -417,6 +449,10 @@ extern const char *WPN_NAMES[WPN_COUNT];
 /* ------------------------------------------------------------------ skrypty */
 void script_start(int idx, Ent *self);
 int script_running(void);
+int script_active(void);   /* trwa skrypt albo misja w tle (cel w świecie) */
+int script_resume(const char *name, int off); /* wznowienie od punktu kontrolnego */
+int script_pos(char *name, int n, int *off);
+void script_abort(void);   /* przerwij skrypt i misję */
 int script_blocking(void); /* czy skrypt zatrzymuje gracza (dialog) */
 Ent *script_self(void);
 void script_update(void);
@@ -494,6 +530,7 @@ void testdrv_load(const char *path);
 void testdrv_frame(void);
 extern int g_testdrv;
 extern int g_autoplay;
+extern int g_fuzz; /* walidacja: każdy skrypt osobno */
 void game_debug(const char *cmd);
 int story_fuzz(int rounds);
 

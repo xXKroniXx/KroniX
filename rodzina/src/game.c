@@ -30,7 +30,7 @@ void hero_new(void) {
   H.clock = 17 * 60 + 40; /* początek gry: późne popołudnie, zaraz zmierzch */
   H.day = 1;
   W.retMap = -1;
-  law_clear(); garage_reset();
+  law_clear(); garage_reset(); mission_reset(); events_reset();
   H.hasWpn[WPN_FISTS] = 1;
   H.weapon = WPN_FISTS;
 }
@@ -90,6 +90,7 @@ int save_game(void) {
   for (int i = 0; i < S.nitems; i++) if (H.inv[i]) fprintf(f, "inv %s %d\n", S.items[i].id, H.inv[i]);
   for (int i = 0; i < S.nvars; i++) if (H.vars[i]) fprintf(f, "var %s %d\n", S.varnames[i], H.vars[i]);
   for (int i = 0; i < H.nq; i++) fprintf(f, "quest %s %d %s\n", H.q[i].id, H.q[i].done, H.q[i].text);
+  { char nm[40]; int off; if (script_pos(nm, sizeof nm, &off)) fprintf(f, "resume %s %d\n", nm, off); }
   garage_save(f);
   tycoon_save(f);
   fclose(f);
@@ -108,7 +109,7 @@ static void autosave_tick(void) {
   if (((g_testdrv || g_autoplay) && !getenv("KX_AUTOSAVE_TEST")) || g_mode != MODE_WORLD) return;
   if (H.playFrames - asLastFrame > 60L * 60 * 4) asPending = 1;
   if (!asPending) return;
-  if (script_running() || W.trans || g_fade > 0 || world_enemies_alive() > 0 || law_stars() > 0 || H.hp <= 0) return;
+  if (script_active() || W.trans || g_fade > 0 || world_enemies_alive() > 0 || law_stars() > 0 || H.hp <= 0) return;
   if (!strncmp(S.maps[W.map].id, "op_", 3)) return;
   if (save_game()) asShowT = 150;
   asPending = 0;
@@ -125,7 +126,8 @@ int load_game(void) {
   hero_new();
   combat_init();
   tycoon_init();
-  char mapId[64] = "";
+  char mapId[64] = "", rsName[64] = "";
+  int rsOff = 0;
   int mx = 0, my = 0, md = 0;
   int retMapId = -1;
   float retXf = 0, retZf = 0, retYf = 0;
@@ -140,6 +142,7 @@ int load_game(void) {
     else if (!strncmp(line, "ret ", 4)) { char rm[64]; float a, b, c; if (sscanf(line + 4, "%63s %f %f %f", rm, &a, &b, &c) == 4) { retMapId = map_find(rm); retXf = a; retZf = b; retYf = c; } }
     else if (!strncmp(line, "hero ", 5)) sscanf(line + 5, "%d %d %d %d %ld %d", &H.hp, &H.mhp, &H.armor, &H.gold, &H.playFrames, &H.weapon);
     else if (!strncmp(line, "wpn ", 4) && sscanf(line + 4, "%d %d %d %d", &w, &v, &x1, &x2) == 4 && w >= 0 && w < WPN_COUNT) { H.hasWpn[w] = v; H.ammo[w] = x1; H.clip[w] = x2; }
+    else if (!strncmp(line, "resume ", 7)) sscanf(line + 7, "%63s %d", rsName, &rsOff);
     else if (!strncmp(line, "obj ", 4)) snprintf(H.objective, sizeof H.objective, "%s", line + 4);
     else if (!strncmp(line, "inv ", 4) && sscanf(line + 4, "%63s %d", a, &v) == 2) { int it = item_find(a); if (it >= 0) H.inv[it] = v; }
     else if (!strncmp(line, "var ", 4) && sscanf(line + 4, "%63s %d", a, &v) == 2) { int k = var_find(a, 1); if (k >= 0) H.vars[k] = v; }
@@ -158,12 +161,13 @@ int load_game(void) {
   if (!strncmp(mapId, "op_", 3) && S.hqMap[0]) { m = map_find(S.hqMap); mx = S.hqX; my = S.hqY; md = S.hqDir; } /* zapis z akcji: wracamy do kwatery */
   if (m < 0) return 0;
   if (H.hp <= 0) H.hp = H.mhp;
-  script_stop();
+  script_abort();
   world_load_map(m, mx, my, md);
   W.yaw = yaw;
   W.retMap = retMapId; W.retX = retXf; W.retZ = retZf; W.retYaw = retYf;
   game_set_mode(MODE_WORLD);
   g_autofade = 1;
+  if (rsName[0]) script_resume(rsName, rsOff); /* misja od punktu kontrolnego */
   return 1;
 }
 
@@ -182,6 +186,7 @@ void game_debug(const char *cmdline) {
   for (char *s = strtok(buf, " "); s && n < 8; s = strtok(NULL, " ")) t[n++] = s;
   if (!n) return;
   if (!strcmp(t[0], "newgame")) {
+    script_abort();
     hero_new();
     combat_init();
     tycoon_init();
@@ -190,7 +195,7 @@ void game_debug(const char *cmdline) {
     g_fade = 0;
     if (S.startScript[0]) script_start(script_find(S.startScript), NULL);
   } else if (!strcmp(t[0], "warp") && n >= 4) {
-    script_stop();
+    script_abort();
     { int wx = atoi(t[2]), wy = atoi(t[3]); int wm = map_resolve(t[1], &wx, &wy); world_load_map(wm, wx, wy, n > 4 ? atoi(t[4]) : DIR_DOWN); }
     game_set_mode(MODE_WORLD);
     g_fade = 0;
@@ -238,6 +243,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "plan")) ui_open_plan();
   else if (!strcmp(t[0], "crime") && n >= 2) law_crime(atoi(t[1]), W.px, W.pz);
   else if (!strcmp(t[0], "law")) law_debug();
+  else if (!strcmp(t[0], "event") && n >= 2) printf("event %s: %d\n", t[1], events_force(t[1]));
   else if (!strcmp(t[0], "facecop")) law_face();
   else if (!strcmp(t[0], "pilot") && n >= 2) cars_autopilot(atoi(t[1]));
   else if (!strcmp(t[0], "place") && n >= 2) { float x, z, a; if (cars_curb_spot(W.px, W.pz, &x, &z, &a)) { cars_place(atoi(t[1]), 1, x, z, a, 0); W.px = W.ppx = x + sinf(a) * -1.1f; W.pz = W.ppz = z - cosf(a) * 1.1f; } }
@@ -342,11 +348,13 @@ void testdrv_frame(void) {
 }
 
 /* Uruchamia każdy skrypt z losowymi wyborami, sprawdzając czy się kończy. */
-int story_fuzz(int rounds) {
+int g_fuzz;
+int story_fuzz(int rounds) { /* cele misji w trybie automatycznym spełniają się od razu */
   int stuck = 0;
-  g_autoplay = 2;
+  g_autoplay = 2; g_fuzz = 1;
   for (int r = 0; r < rounds; r++)
     for (int i = 0; i < S.nscripts; i++) {
+      script_abort();
       hero_new();
       H.gold = 5000;
       world_load_map(map_find(S.startMap), S.startX, S.startY, S.startDir);
@@ -360,7 +368,7 @@ int story_fuzz(int rounds) {
       }
       if (f >= 20000) { fprintf(stderr, "fuzz: skrypt '%s' się nie kończy\n", S.scripts[i].name); stuck++; script_stop(); }
     }
-  g_autoplay = 0;
+  g_autoplay = g_fuzz = 0;
   return stuck;
 }
 

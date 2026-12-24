@@ -1,0 +1,617 @@
+# ====================================================================== AKT III — WOJNA
+@script m_pogrzeb
+clear STRZELANINA
+title "AKT III" "Wojna"
+time 10 0
+weather rain
+set MISJA_POGRZEB 1
+warp kosciol 7 11 up
+music pogrzeb
+fade in
+checkpoint
+as vincenzo
+"{s}Kościół św. Rocha. Trzysta osób i ani jednego spojrzenia prosto w oczy. Fabrizio Conti siedział w pierwszej ławce i płakał. Naprawdę płakał. To było najgorsze.{-}"
+objective "Pogrzeb Dona. Porozmawiaj z matką, Lucią i Nico" @mama_k
+quest glowne "Pogrzeb Dona Salvatore. Fabrizio nie wie, ile wiesz. Niech tak zostanie."
+
+@script s_mama_pogrzeb
+as mama
+"Nie patrz tak. Przyszłam pożegnać człowieka, który przez trzy lata płacił czynsz za warsztat mojego męża."
+menu
+ opt "Wiedziałaś o tym?" wiedzialas
+ opt "Don powiedział przed śmiercią, że ojciec był czysty." czysty
+endmenu
+:wiedzialas
+"Synku. Jestem krawcową. Widzę każdą nitkę. Tylko nie za każdą ciągnę."
+goto dalej
+:czysty
+say - "Matka zamyka oczy. Kiedy je otwiera, ma na twarzy coś, czego nie widziałeś od trzech lat. Wyprostowała się."
+"Powiedział to na głos? Przy ludziach?"
+as vincenzo
+"Tylko mnie."
+as mama
+"To teraz ty musisz powiedzieć to przy ludziach."
+:dalej
+set MAMA_POGRZEB 1
+"Ten elegancki, w pierwszej ławce. Z laską. Był u mnie tydzień po pogrzebie Ettore. Pytał o zegarki. Bardzo grzecznie."
+"Powiedziałam, że sprzedałam wszystkie. Skłamałam w piątek, w Wielki Post. Z ręką na sercu."
+end
+
+@script s_lucia_pogrzeb
+as lucia
+"Zabili go przy torcie. Przy mnie. Świeczki się jeszcze paliły."
+"Beppe mówi, że Fabrizio wyszedł na papierosa trzy minuty przed strzałami. Fabrizio nie pali, Vincenzo."
+menu
+ opt "Wiem. Mam dowód. Potrzebuję czasu." wiem
+ opt "Ani słowa. Nikomu. Jeszcze nie." slowa
+endmenu
+:wiem
+add LUCIA_ZAUFANIE 1
+"Papà też potrzebował czasu. Zobacz, dokąd go to zaprowadziło."
+goto koniec
+:slowa
+"Umiem milczeć. Jestem z rodziny, w której dziewczyny uczy się tego przed pacierzem."
+:koniec
+set LUCIA_POGRZEB 1
+"Ten przy drzwiach to Silvio Bracco. Prawa ręka Russo. Przyniósł wieniec. Wieniec, Vincenzo."
+
+@script s_fabrizio_pogrzeb
+as fabrizio
+"Trzydzieści lat. Nosiłem za nim teczkę, potem parasol, a teraz trumnę."
+say - "Srebrna gałka laski jest wypolerowana do białości. Pod spodem, drobnymi literami: „Lojalnemu przyjacielowi — V.K.”"
+set WIDZIAL_GRAWER 1
+"Powiedział ci coś przed śmiercią, Vitale? Byłeś przy nim ostatni."
+menu
+ opt "Prosił, żebyśmy się nie pokłócili." klam
+ opt "Mówił o moim ojcu." ojciec
+endmenu
+:klam
+"Cały on. Do końca o rodzinie."
+end
+:ojciec
+"...Tak? Biedny człowiek. W ostatniej chwili widzi się różne duchy. Nie brałbym tego dosłownie."
+add FABRIZIO_CZUJNY 1
+
+@script s_silvio
+as silvio
+if SILVIO_DONE juz
+"Pan Russo przesyła najszczersze kondolencje. Wielka strata. Wielka."
+"I pyta, czy teraz, kiedy Don odszedł, rodzina Marino będzie wreszcie rozsądna."
+menu
+ opt "Powiedz Russo, że przyjdziemy po niego. Wszyscy." grozba
+ opt "Twoi ludzie strzelali obok ludzi w płaszczach. Kto ich opłacił, Silvio?" pytanie
+ opt "Wynoś się, zanim zapomnę, gdzie stoję." wynos
+endmenu
+:grozba
+"Przekażę. Pan Russo lubi... wyzwania."
+add ZAUFANIE 5
+goto koniec
+:pytanie
+say - "Uśmiech Silvio gaśnie na pół sekundy. Zegarmistrzowi pół sekundy wystarczy."
+"Nie wiem, o czym pan mówi. Dobrego dnia."
+set SILVIO_TROP 1
+add ZAUFANIE 5
+goto koniec
+:wynos
+"Już mnie nie ma, signore."
+:koniec
+set SILVIO_DONE 1
+end
+:juz
+"Pan Russo czeka na odpowiedź. Cierpliwie."
+
+@script s_nico_pogrzeb
+as nico
+"Wuj nie żyje, a Russo przysyła wieńce. Rozerwę go. Gołymi rękami, kawałek po kawałku."
+"Dziś wieczorem Rada. Fabrizio już rozstawia krzesła."
+menu
+ opt "Chodźmy." idz
+ opt "Jeszcze chwila." czekaj
+endmenu
+:czekaj
+"Nie spóźnij się. Dzisiaj nieobecni nie mają racji."
+end
+:idz
+next m_rada1
+
+@script m_rada1
+set POGRZEB_OK 1
+clear MISJA_POGRZEB
+fade out
+time 20 0
+set _SC_RADA 1
+warp trattoria 17 4 up
+music biuro
+fade in
+as fabrizio
+"Rodzina bez głowy to ciało, które jeszcze nie wie, że umarło. Póki nie wybierzemy, ja popilnuję krzesła Salvatore. Tylko popilnuję."
+as nico
+"To siadaj na nim ostrożnie. Jeszcze jest ciepłe."
+as fabrizio
+"Wybierzemy, kiedy Russo zapłaci. Ten, kto przyniesie nam człowieka, który zaplanował ten atak, będzie miał mój głos."
+as lucia
+"Twój głos, Fabrizio. Hojnie. Papà miałby łzy w oczach."
+as fabrizio
+"Silvio Bracco. To on ustawia Russo wszystkie roboty. Nico, Vitale — wasza sprawa. Żywy byłby lepszy. Ale nie będę wybrzydzał."
+say vincenzo "{s}Nie wybrzydzał. Martwy Silvio nie powie, kto dał mu plan sali.{-}"
+clear _SC_RADA
+set M_POSCIG 1
+objective "Porozmawiaj z Nico przed trattorią, kiedy będziesz gotowy" @nico_w
+quest glowne "Dopadnij Silvio Bracco, człowieka Russo. Żywego — on wie, kto wpuścił morderców na urodziny Dona."
+
+@script s_fabrizio_szef
+as fabrizio
+"Krzesło Salvatore jest niewygodne. Teraz rozumiem, dlaczego zawsze był zły."
+"Silvio Bracco, Vitale. Czekam."
+
+# ---------------------------------------------------------------------- pościg za Silvio
+@script m_poscig
+clear M_POSCIG
+fade out
+time 13 40
+weather 0
+warp miasto 139 113 down
+set _SC_NICO_AUTO 1
+music akcja
+fade in
+checkpoint
+mcar sedan 0 @miasto 137 114
+board "Wsiądź do auta z Nico"
+sub nico "Je w „Lexington Grill” na Cermak. Bierzemy go, kiedy wychodzi. Ty prowadzisz, ja strzelam w opony."
+sub vincenzo "W opony. Potrzebuję go żywego."
+sub nico "Żywy to pojęcie szerokie."
+park "Jedź na Cermak Road" @miasto 180 174 6
+npccar limo 4 @miasto 192 174 @miasto 300 26 112 flee
+sub nico "Jest! Zobaczył nas! Gaz!"
+sub nico "Bliżej, podjedź bliżej! Z tej odległości trafię najwyżej w sumienie!"
+wreck "Zatrzymaj auto Silvio: taranuj i trzymaj się blisko, Nico strzela" uciekl
+crew rus_ludzie 3
+objective "Zlikwiduj ludzi Silvio"
+waitkill
+music noc
+as silvio
+"Dosyć! Dosyć, na Boga! Noga... Złamałeś mi nogę, wariacie!"
+as nico
+"Druga jest jeszcze cała. Mów."
+as silvio
+"Russo dał ludzi. Tylko ludzi! Plan sali, godzinę, kto gdzie siedzi — to wszystko przyszło w kopercie! Od waszego!"
+as vincenzo
+"Od Fabrizia."
+as nico
+"...Co? Coś ty powiedział?"
+as silvio
+"On wie! On już wie! Conti! Conti dostał obietnicę, że będzie Donem! A płacił za wszystko ten z ratusza. Za wszystko! Za Thompsony, za płaszcze, za Irlandczyków w dokach!"
+"I za zegarmistrza też. Wtedy, w marcu. Conti go wyprowadził. Mówił, że jadą liczyć kasę. Ja tylko prowadziłem auto! Tylko prowadziłem!"
+say vincenzo "{s}Trzy lata szukałem tego zdania. Myślałem, że kiedy je usłyszę, coś we mnie krzyknie. A zrobiło się tylko cicho. Jak w pracowni.{-}"
+set WIE_PRAWDE 1
+menu
+ opt "Powtórzysz to przed Radą. Słowo w słowo." rada
+ opt "Prowadziłeś auto. (Zastrzel go)" zabij
+ opt "Idź. Utykaj całą drogę do St. Louis." pusc
+endmenu
+:rada
+"Oni mnie zabiją! ...Dobrze. Dobrze! Powiem wszystko!"
+set SILVIO_SWIADEK 1
+goto koniec
+:zabij
+sfx pistol
+shake 4
+say - "Nico zdejmuje kapelusz. Potem zakłada z powrotem. „Myślałem, że to ja jestem ten od gorącej głowy.”"
+set SILVIO_ZABITY 1
+add GORACZKA 5
+goto koniec
+:pusc
+"Pan... pan jest inny niż oni. Ettore też..."
+as vincenzo
+"Nie kończ tego zdania."
+set SILVIO_PUSZCZONY 1
+:koniec
+as nico
+"Fabrizio. Uczył mnie jeździć na rowerze, Vincenzo. Trzymał za siodełko."
+"Zabiję go."
+as vincenzo
+"Nie dzisiaj. Jego słowo przeciw naszemu, a capo jest trzydziestu. Najpierw dowód, którego nie da się zakrzyczeć."
+fade out
+time 18 0
+warp miasto 134 112 down
+fade in
+checkpoint
+sfx bell
+as gazeciarz
+"Pan Vitale? Jeden pan w płaszczu dał mi dolara, żebym panu to przyniósł. I kazał powiedzieć, że czas biegnie."
+say - "W kopercie jest kaszkiet. Znasz go — kowal Bronek Mazur nosi go od pierwszej komunii. I kartka: „South Works, stara hala. Kartka za kowala. Sam. Do siódmej”."
+if BRONEK znajomy
+as vincenzo
+"{s}Bronek Mazur. Sąsiad matki. Naprawiał jej piec i nigdy nie wziął grosza. Nie miał z tym nic wspólnego.{-}"
+goto huta
+:znajomy
+as vincenzo
+"{s}Bronek. Sam mu zaproponowałem, żeby poszedł ze mną. „Przyda mi się ktoś, komu ufam.”{-}"
+:huta
+next m_huta
+end
+:uciekl
+failed "Silvio Bracco uciekł. Drugi raz nie zje obiadu na mieście."
+
+# ---------------------------------------------------------------------- huta
+@script m_huta
+music boss
+checkpoint
+quest glowne "Ludzie Kane'a porwali Bronka. Hala South Works na zachodzie miasta, przed siódmą."
+mcar coupe 1 @miasto 131 114
+timer 200 zapozno
+board "Wsiądź do auta"
+sub vincenzo "Na zachód. Cermak, potem Western Avenue. Kominy widać z każdego miejsca."
+sub vincenzo "Chcą kartki. Nie wiedzą, że umiem ją napisać z pamięci."
+park "Jedź do huty South Works — zanim minie siódma" @miasto 76 165 6
+timer 0
+waitsub
+set M_HUTA_WEJ 1
+fade out
+warp huta 17 17 up
+set _SC_BRONEK 1
+music doki
+fade in
+checkpoint
+as vincenzo
+"{s}Stara hala wielkiego pieca. Wygaszona od roku, ale ciągle ciepła, jak zwierzę, które udaje, że śpi.{-}"
+say - "{y}Wskazówka:{-} idź powoli (bez Shiftu) i trzymaj się za plecami strażników. Cios pięścią z zaskoczenia ogłusza po cichu. Jeśli cię zobaczą — strzelaj."
+guard obcy 10 13 right wander
+guard hutnik 20 14 left wander
+guard obcy 24 9 down
+guard hutnik 14 6 up wander
+guard obcy_tommy 30 9 down
+guard obcy 32 13 left wander
+reach "Przejdź przez halę do kantoru, w którym trzymają Bronka" @huta 30 4 2.5
+as bronek
+"Vince?! Ty wariacie. Mówili, że przyjdziesz. Założyłem się o dolara, że nie."
+as vincenzo
+"Jesteś mi winien dolara."
+as bronek
+"Słuchaj, słuchaj — oni tu dzwonili! Do jakiegoś Kane'a! „Pan Kane czeka na telefon.” A ten z laską krzyczał, że od trzech lat szuka jakiejś drugiej księgi, i że jak jej nie znajdzie, to pan Kane znajdzie sobie innego Dona!"
+"I jeszcze: Palos. Domek w Palos. Tam się chowa, jak mu się pali pod nogami."
+sfx shotgun
+shake 6
+"Oho. Chyba zauważyli, że nie przyniosłeś kartki."
+music walka
+weapon tommy 50
+clear _SC_BRONEK
+spawn obcy 17 16
+spawn obcy_tommy 22 15
+spawn hutnik 26 10
+spawn obcy 12 14
+spawn obcy 28 16
+objective "Przebijcie się do wyjścia"
+waitkill
+checkpoint
+music noc
+clear M_HUTA_WEJ
+fade out
+warp miasto 76 163 down
+set _SC_BRONEK_ZEW 1
+fade in
+as bronek
+"Całe życie kułem podkowy trzysta metrów stąd. Nigdy mnie nikt nie porwał. Pracuję z tobą jeden dzień — i proszę."
+menu
+ opt "Chcesz pracować dalej? Potrzebuję ludzi, którym ufam." tak
+ opt "Idź do domu, Bronek. Zapomnij, że mnie znasz." nie
+endmenu
+:tak
+set BRONEK 1
+"A, do diabła. Matka i tak już zemdlała. Ale jak coś założysz na swoje — wołaj mnie pierwszego."
+toast "Bronek dołączy do ciebie, gdy przejmiesz Rodzinę"
+goto koniec
+:nie
+clear BRONEK
+"Zapomnieć? Byłem przywiązany do pieca, Vince. Tego się nie zapomina. ...Uważaj na siebie."
+:koniec
+clear _SC_BRONEK_ZEW
+as vincenzo
+"{s}Kane, Fabrizio i druga księga. Miałem kartkę, słowo złamanego kierowcy i kaszkiet kowala. Rada potrzebowała papieru z pieczątką.{-}"
+"{s}Walsh. Detektyw, który zawsze wiedział pierwszy. Człowiek o takiej pamięci prowadzi teczki.{-}"
+fade out
+time 1 30
+weather rain
+next m_akta
+end
+:zapozno
+failed "Siódma minęła. Ludzie Kane'a nie czekają ani minuty dłużej."
+
+# ---------------------------------------------------------------------- archiwum
+@script m_akta
+warp miasto 169 118 up
+music noc
+fade in
+checkpoint
+as nico
+"Boczne wejście, od Halsted. Mój kuzyn sprząta tu we wtorki, drzwi będą otwarte. W nocy jest czterech, a jeden śpi."
+"Nikogo nie zabijaj. Za martwego gliniarza spalą nam całą ulicę. Za ogłuszonego — tylko połowę."
+quest glowne "Zakradnij się do archiwum komendy i znajdź teczkę Walsha o twoim ojcu. Nikt nie może cię zobaczyć."
+reach "Znajdź boczne wejście do komendy" @miasto 172 106 2
+fade out
+warp archiwum 12 13 up
+music kosciol
+fade in
+checkpoint
+say - "{y}Skradanie:{-} poruszaj się bez Shiftu, wykorzystuj regały. Oko u dołu ekranu pokazuje, czy ktoś cię dostrzega. Cios pięścią (1) z tyłu ogłusza strażnika."
+guard straznik_n 4 8 right wander
+guard straznik_n 15 9 left wander
+guard straznik_n 12 4 down wander
+guard straznik_n 22 6 up
+stealth wykryty
+reach "Przejdź niezauważony do sejfu w archiwum" @archiwum 23 2 1.6
+stealth off
+as vincenzo
+"{s}Mosler, rocznik dwunasty. Trzy cyfry. Ojciec nazywał je „pudełkami na herbatniki”.{-}"
+say - "{y}Sejf:{-} obracaj tarczę (A/D, Shift — szybciej). Igła drga przy właściwej cyfrze. E — zatwierdź, Esc — zostaw."
+safe 3 alarm
+sfx door
+say - "Teczka „VITALE, E. — 1929”. Na wierzchu zdjęcie z rzeki. Odkładasz je twarzą do dołu."
+say - "Zeznanie świadka: „Widziałem Vitale przy moście z walizką. Był sam. Wyglądał na człowieka, który ucieka”. Podpisano: Fabrizio Conti. Data: 2 marca 1929."
+as vincenzo
+"Drugi marca. Ojciec zniknął trzeciego."
+"{s}Zeznał o ucieczce, której jeszcze nie było. Dzień wcześniej, niż go zabił. Nawet najlepszy kłamca pomyli się o jeden ząb na kółku.{-}"
+say - "Pod zeznaniem kwit: „Dla det. Walsha, za dyskrecję — 500. V.K.” Zabierasz całą teczkę."
+set MA_TECZKE 1
+add ZAUFANIE 10
+fade out
+time 8 0
+weather auto
+warp trattoria 14 5 right
+music biuro
+fade in
+checkpoint
+as lucia
+"Fabrizia nie ma. Nie przyszedł na noc. Beppe widział, jak pakował do auta strzelbę i trzy walizki."
+"I ktoś wybił okno w pracowni twojego ojca. Przerzucili wszystko. Nawet deski w podłodze."
+as vincenzo
+"Palos. Domek w Palos."
+as nico
+"Na co czekamy?"
+next m_palos
+end
+:wykryty
+failed "Zauważyli cię. Rano Walsh będzie wiedział, kto pytał o Ettore Vitale."
+:alarm
+failed "Sejf się zablokował, a zgrzyt postawił na nogi całą komendę."
+
+# ---------------------------------------------------------------------- domek w Palos
+@script m_palos
+fade out
+time 16 30
+warp miasto 139 113 down
+music akcja
+fade in
+checkpoint
+mcar sedan 0 @miasto 137 114
+weapon tommy 50
+quest glowne "Fabrizio ukrywa się w domku na wzgórzach Palos, na północnym zachodzie za miastem."
+board "Wsiądź do auta z Nico"
+sub nico "Trzymał mnie za siodełko. Wiesz? A potem puścił i nie powiedział, że puścił. Myślałem, że ciągle trzyma."
+sub vincenzo "I co?"
+sub nico "Przejechałem całą ulicę."
+sub vincenzo "Nico. Najpierw rozmowa."
+sub nico "Najpierw kule, potem rozmowa. Tak mówił wuj."
+sub vincenzo "I dlatego nigdy się niczego nie dowiedział."
+park "Jedź na wzgórza Palos" @miasto 60 35 7
+waitsub
+music noc
+as vincenzo
+"{s}Las, mgła, dym z komina. Mógłby to być ładny domek. Ojciec zawsze chciał mieć taki, z warsztatem w szopie.{-}"
+checkpoint
+music walka
+guard obcy @miasto 55 36 right wander
+guard obcy @miasto 50 38 right
+guard obcy_tommy @miasto 44 34 down
+guard obcy @miasto 52 27 down wander
+guard obcy @miasto 41 30 left
+spawn nico_ally @miasto 60 37 ally
+objective "Zlikwiduj ochronę domku"
+waitkill
+dismiss
+music pogrzeb
+set _SC_CHATA 1
+set _SC_CHATA_NICO 1
+reach "Podejdź do domku" @miasto 47 35 2.5
+cam orbit 47 33 6 2.4 4 120
+as fabrizio
+"Nie strzelajcie. Zimno mi. Śmieszne, prawda? Trzydzieści lat w tym fachu, a człowiekowi po prostu marzną ręce."
+"Teczka, tak? Widzę ją. Drugi marca. Zauważyłem to rok później. Nie spałem przez tydzień. A potem pomyślałem: kto w policji umie czytać?"
+as vincenzo
+"Dlaczego on?"
+as fabrizio
+"Bo policzył. Kane pożyczył mi pieniądze, w dwudziestym szóstym, na nogę, na lekarzy. Potem na dom. Potem już nie pożyczał, tylko prosił. Drobiazgi. Godzina, adres. Osiemdziesiąt tysięcy z kasy Salvatore, „na jeden miesiąc”."
+"Ettore przyszedł do mnie pierwszy. Nie do Dona — do mnie. Dał mi dzień, żebym sam się przyznał. Rozumiesz? Dał mi szansę. Kto w tym mieście daje szansę?"
+say - "Fabrizio patrzy na swoją laskę, jakby widział ją pierwszy raz."
+"Powiedziałem mu, że się przyznam, i żeby ze mną pojechał. Na moście wyjął zegarek, spojrzał i powiedział: „Trzecia trzydzieści trzy. Spóźniłeś się, Fabrizio”. I go zatrzymał. Sam. Kciukiem."
+"Tylko drugiej księgi nie znalazłem. Kane do dziś budzi się przez nią w nocy. Jest w niej całe miasto, Vitale. Każdy radny, każdy sędzia. Każdy cent, który komukolwiek dał."
+as nico
+"Trzymałeś mnie za siodełko..."
+as fabrizio
+"Wiem, chłopcze."
+menu
+ opt "Pojedziesz z nami. Powiesz to Radzie, a potem Rada zdecyduje." rada
+ opt "Rzuć laskę i weź broń. Dam ci szansę, jak on tobie." pojedynek
+ opt "Nico. On jest twój." nico
+endmenu
+:rada
+"Rada... Tak. Chyba tak byłoby porządnie. Ettore by tak zrobił."
+set FABRIZIO_RADA 1
+add ZAUFANIE 5
+goto koniec
+:pojedynek
+cam off
+"Honorowo. W dwudziestym ósmym byłbym szybszy."
+clear _SC_CHATA
+music boss
+spawn fabrizio_b @miasto 46 33
+objective "Pokonaj Fabrizia Contiego"
+waitkill
+music pogrzeb
+say - "Fabrizio Conti siada w mokrych liściach, oparty o drewno na opał. Laska toczy się po zboczu i zatrzymuje się na kamieniu."
+set FABRIZIO_ZABITY 1
+goto koniec
+:nico
+as nico
+"..."
+sfx pistol
+shake 4
+say - "Nico strzela raz. Potem siada na schodach domku i długo nie chce wstać."
+set FABRIZIO_ZABITY 1
+set NICO_STRZELIL 1
+:koniec
+cam off
+clear _SC_CHATA
+clear _SC_CHATA_NICO
+set FABRIZIO_OUT 1
+as vincenzo
+"{s}Myślałem, że to będzie koniec. Zamknę teczkę, nakręcę zegar i pójdę do matki na obiad.{-}"
+"{s}Ale na dole kartki ciągle były dwie litery. I obie miały się dobrze, w białym garniturze, w ratuszu.{-}"
+fade out
+next m_rada2
+
+# ---------------------------------------------------------------------- Rada wybiera
+@script m_rada2
+time 21 0
+weather 0
+warp trattoria 17 4 up
+set _SC_RADA 1
+music biuro
+fade in
+checkpoint
+say - "Wszyscy capo stoją pod ścianami gabinetu. Na biurku Dona leżą: teczka z komendy, kartka z zeszytu i laska ze srebrną gałką."
+if FABRIZIO_RADA zeznanie
+goto dalej
+:zeznanie
+as fabrizio
+"To prawda. Wszystko. Salvatore, Ettore, doki, urodziny. Podpisałem tylko raz, ale zapłaciłem codziennie."
+say - "Najstarszy capo wstaje, podchodzi i odwraca krzesło Fabrizia twarzą do ściany. Dwaj ludzie wyprowadzają go tylnymi drzwiami. Nie stawia oporu."
+set FABRIZIO_ZABITY 1
+:dalej
+as lucia
+"Ettore Vitale nie ukradł ani centa. Mówię to głośno. Przy świadkach. I chcę, żeby jutro powiedział to każdy na tej ulicy."
+as vincenzo
+"{s}Pomyślałem o matce. O Wielkim Poście i nitkach, za które się nie ciągnie.{-}"
+set VITALE_OCZYSZCZONY 1
+ifge ZAUFANIE 72 vitale
+# ------------- Rada wybiera Nico
+as nico
+"Rodzina potrzebuje głowy. Jestem krwią Salvatore. I idę po Russo. Dziś. Kto ze mną?"
+as lucia
+"Nico... Papà mówił, że masz gorącą głowę."
+as nico
+"Papà nie żyje, Lucia. A ja nie umiem czekać."
+fade out
+say vincenzo "{s}Nico prowadził Rodzinę trzy miesiące. Co tydzień był nowy pogrzeb. Prosiłem go, żeby policzył. Odpowiadał, że od liczenia ma mnie.{-}"
+say vincenzo "{s}W lutym 1933 jego auto wjechało w zasadzkę na moście przy Halsted. Płaszcze. Znowu płaszcze.{-}"
+set NICO_ZYJE 0
+fade in
+say - "Rada zbiera się drugi raz. Tym razem nikt nie stoi pod ścianą. Zostało was za mało."
+as lucia
+"Zegarmistrzu. Papà ci ufał na końcu. Nico też, tylko nie umiał tego powiedzieć. Weź to krzesło, zanim weźmie je Kane."
+goto przejecie
+:vitale
+as nico
+"Wuj przed śmiercią rozmawiał z nim. Nie ze mną. Z nim."
+if PIERSCIEN pierscien
+goto glos
+:pierscien
+say - "Kładziesz na biurku sygnet Dona. W gabinecie robi się tak cicho, że słychać zegarek w twojej kieszeni. Ten, który nie chodzi."
+as nico
+"Pierścień. ...Dał ci pierścień."
+:glos
+as lucia
+"Nico ma gorącą głowę. Vincenzo ma zimne ręce i cierpliwość. Wiecie, czego potrzebuje dziś ta Rodzina."
+as nico
+"Zegarmistrz na krześle mojego wuja. Mechanik. ...Do licha, może tego właśnie trzeba, jak coś jest zepsute."
+menu
+ opt "Nico, potrzebuję cię. Bądź moją prawą ręką." prawa
+ opt "Możesz odejść. Nikt nie będzie cię zatrzymywał." odejdz
+endmenu
+:prawa
+"Prawą ręką... Dobrze. Ale Russo jest mój."
+set NICO_ZYJE 1
+goto przejecie
+:odejdz
+"Odejść? To moja rodzina. Zostaję. Ale będę patrzył ci na te twoje zimne ręce."
+set NICO_ZYJE 1
+add NICO_UPARTY 1
+:przejecie
+clear _SC_RADA
+sfx phone
+say - "Dzwoni telefon na biurku Dona. Po raz pierwszy od pogrzebu."
+as telefon
+"Panie Vitale. Victor Kane. Dzwonię z gratulacjami. I z wyrazami podziwu — Fabrizio kosztował mnie sporo pieniędzy."
+"Proszę nie robić niczego pochopnego. Komendant policji je u mnie śniadania. Burmistrz — kolacje. Gdyby coś mi się stało, jutro o świcie na Taylor Street nie zostałby jeden cały zegar."
+"Szukam pewnego zeszytu. Pan szuka spokoju. Myślę, że kiedyś się dogadamy. Jestem bardzo cierpliwy."
+as vincenzo
+"Ja też, panie Kane. To dziedziczne."
+say - "Odkładasz słuchawkę."
+as lucia
+"Nie dosięgniesz go z tego krzesła. Nie teraz. On ma ratusz, policję i sędziów. A my mamy trzy lokale i ośmiu ludzi."
+as vincenzo
+"To znaczy, że potrzebuję więcej niż pistoletu. Potrzebuję miasta."
+fade out
+set SZEF 1
+set DON_NIE_ZYJE 1
+set HARACZ_OK 1
+title "AKT IV" "Miasto"
+say vincenzo "{s}Wiosna 1933. Rodzina Marino jest moja. Kilku żołnierzy, trzy lokale i wrogowie z każdej strony.{-}"
+say vincenzo "{s}Russo na Levee i w dokach. O'Donnell na North Side. Lee Wong w Chinatown. I on — Victor Kane, w Cicero i w ratuszu, za wszystkimi naraz.{-}"
+say vincenzo "{s}Każdy zegar da się rozebrać. Trzeba tylko zacząć od właściwej śrubki.{-}"
+music biuro
+time 10 0
+fade in
+as lucia
+"To Księga Papà. Wszystko, co mamy, i wszystko, co możemy mieć."
+"{y}Tab{-} albo Księga na biurku — zarządzanie Rodziną. Kupuj biznesy, werbuj ludzi, wysyłaj ich na akcje."
+"Z innymi rodzinami możesz walczyć albo się dogadać. Każda, którą odetniesz od Kane'a, to jedna śrubka mniej."
+"I uważaj na gorączkę. Gdy policja się zagrzeje, federalni zaczną liczyć twoje pieniądze."
+objective "Zarządzaj Rodziną (Tab). Przejmij miasto, zanim zrobi to Kane."
+quest glowne "Odetnij Victora Kane'a od miasta: pokonaj albo przyłącz pozostałe rodziny i kontroluj co najmniej 5 dzielnic."
+tycoon start
+
+# ====================================================================== rozdzielnia misji (też do testów)
+@script s_glowny
+if M_KOPERTA koperta
+if M_PRACOWNIA pracownia
+if M_DOKI doki
+if M_SZCZUR szczur
+if M_OGON ogon
+if M_PO_SZCZURZE po_szczurze
+if M_TRIADA triada
+if M_KANE kane
+if M_BROWAR browar
+if M_KLUCZ klucz
+if MISJA_URODZINY urodziny
+if MISJA_POGRZEB pogrzeb
+if M_POSCIG poscig
+say - "Brak czekającej misji."
+end
+:koperta
+next m_koperta
+:pracownia
+next m_pracownia
+:doki
+next m_doki
+:szczur
+next m_szczur
+:ogon
+next m_ogon
+:po_szczurze
+next m_po_szczurze
+:triada
+next m_triada
+:kane
+next m_kane
+:browar
+next m_browar
+:klucz
+next m_klucz
+:urodziny
+set URODZINY_N 1
+next m_don_smierc
+:pogrzeb
+next m_rada1
+:poscig
+next m_poscig

@@ -26,6 +26,8 @@ typedef struct {
   int own, show;      /* 0 cudze, 1 własne, 2 kradzione; show = eksponat w salonie (nie wsiadasz) */
   int cop, relocT, idleT, tryN; float tryT;    /* radiowóz: 1 pościg, 2 stoi (policjanci na zewnątrz); po zgubieniu trasy szuka ulicy */
   float yield;        /* zjazd na bok przed syreną / wyprzedzanie: przesunięcie toru w prawo */
+  int mis, misDone;   /* auto z misji: 1 jedzie spokojnie do celu, 2 ucieka; misDone = dojechało */
+  float misV;         /* mnożnik prędkości */
 } Car;
 
 static Car cars[MAXCARS];
@@ -385,6 +387,20 @@ static void chase_dist(void) {
   if (!graph_nearest(chX, chY, chZ, &chE, &chS)) return;
   kxn_graph_dist(Gr->nnode, Gr->nedge, &Gr->edge[0].a, &Gr->edge[0].b, (int)(sizeof(CEdge) / sizeof(short)), edgeL, chE, chS, nodeDist);
 }
+/* cel auta z misji (jedno naraz): osobne pole odległości po sieci ulic */
+static float misDist[CM_NODE], misS;
+static int misE = -1;
+static int mis_route_next(Car *c, int n) {
+  float bw = 1e9f;
+  int best = -1;
+  for (int k = 0; k < nodeN[n]; k++) {
+    int e = nodeE[n][k], d = Gr->edge[e].a == n ? 0 : 1;
+    float w = e == misE ? (d ? edgeL[e] - misS : misS) : edgeL[e] + misDist[edge_end(e, d)];
+    if (e == c->e) w += 200;
+    if (w < bw) { bw = w; best = k; }
+  }
+  return best;
+}
 static int cop_route_next(Car *c, int n) { /* najkrótsza droga do celu pościgu */
   float bw = 1e9f;
   int best = -1;
@@ -410,6 +426,7 @@ static void route_next(Car *c) { /* wybór dalszej drogi na końcu odcinka */
     if (w > bw) { bw = w; best = k; }
   }
   if (c->cop) { int k = cop_route_next(c, n); if (k >= 0) best = k; }
+  else if (c->mis) { int k = mis_route_next(c, n); if (k >= 0) best = k; }
   c->ne = best >= 0 ? nodeE[n][best] : c->e;
   c->nd = Gr->edge[c->ne].a == n ? 0 : 1;
   if (c->ne == c->e) c->nd = !c->dir;
@@ -831,7 +848,10 @@ static void ai_drive(int i) {
   }
   char typ = Gr->edge[c->e].typ;
   float target = lane_speed(typ, c->lane) * (0.92f + (i % 5) * 0.04f), yieldTo = 0;
-  if (c->cop || i == drive) target = fminf(VS[c->type].vmax * 0.82f, target * 1.9f + 1.5f);
+  int rush = c->cop || i == drive || c->mis == 2; /* nie czeka na światłach, wyprzedza */
+  if (c->mis == 2) target = fminf(VS[c->type].vmax * 0.74f, target * 1.75f + 1.2f) * c->misV;
+  else if (c->mis == 1) target *= c->misV;
+  else if (c->cop || i == drive) target = fminf(VS[c->type].vmax * 0.82f, target * 1.9f + 1.5f);
   else if (copWant) /* syrena w pobliżu: zjedź do krawężnika i zwolnij */
     for (int j = 0; j < ncars; j++) {
       Car *o = &cars[j];
@@ -846,9 +866,14 @@ static void ai_drive(int i) {
     float a1 = atan2f(z2 - z1, x2 - x1), a2 = atan2f(z3 - z2, x3 - x2), da = fabsf(wrap_pi(a2 - a1));
     if (da > 0.03f) target = fminf(target, fmaxf(2.7f, sqrtf(3.4f * 2.5f / da)));
   }
-  float vt = c->cop || i == drive ? 3.9f : 2.8f;
+  float vt = rush ? 3.9f : 2.8f;
   if (c->turn && !T.straight) target = fminf(target, vt);
-  else if (!c->turn && !T.straight) target = fminf(target, sqrtf(vt * vt + 2 * (c->cop ? 4.0f : 2.0f) * fmaxf(0, T.sT - c->s)));
+  else if (!c->turn && !T.straight) target = fminf(target, sqrtf(vt * vt + 2 * (c->cop || c->mis == 2 ? 4.0f : 2.0f) * fmaxf(0, T.sT - c->s)));
+  if (c->mis && c->e == misE && !c->turn) { /* dojeżdża do celu */
+    float left = (c->dir ? edge_len(misE) - misS : misS) - c->s;
+    if (left < 1.2f) c->misDone = 1; else target = fminf(target, sqrtf(2 * 3.0f * left) + 0.4f);
+  }
+  if (c->misDone) target = 0;
   if (c->cop && c->e == chE && !c->turn) { /* na miejscu: przeszukuje okolicę wolno */
     float ts = c->dir ? edge_len(chE) - chS : chS;
     if (fabsf(ts - c->s) < 7) target = fminf(target, 2.4f);
@@ -872,14 +897,14 @@ static void ai_drive(int i) {
         else go = 0;
         if (dist < 5) target = fminf(target, 3.6f);
       }
-      if (c->cop || i == drive) { go = 1; if (dist < 6) target = fminf(target, 7.5f); } /* na sygnale: przez skrzyżowanie bez czekania */
+      if (rush) { go = 1; if (dist < 6) target = fminf(target, 7.5f); } /* na sygnale: przez skrzyżowanie bez czekania */
       if (!go) { hold = 1; target = fminf(target, dist < 0.25f ? 0 : sqrtf(2 * 2.6f * (dist - 0.15f))); }
     }
   }
   float look = 1.3f + sp * 0.28f, ax, ay, az;
   route_pt(c, &T, look, &ax, &ay, &az);
   c->yield += (yieldTo - c->yield) * 0.03f;
-  if (c->cop || i == drive) { /* na sygnale: wyprzedza wolniejszych lewą stroną, chowa się przed nadjeżdżającymi */
+  if (rush) { /* na sygnale: wyprzedza wolniejszych lewą stroną, chowa się przed nadjeżdżającymi */
     int pass = c->avoidT > 0, onc = 0;
     if (!c->turn) for (int j = 0; j < ncars; j++) {
       Car *o = &cars[j];
@@ -1009,6 +1034,54 @@ static void cop_drive(int i) {
   v->throttle = e > 0 ? fminf(1, e * 0.8f + (target > 0.2f ? 0.25f : 0)) : (e < -0.4f ? fmaxf(-1, e * 0.8f) : 0);
   v->brakeIn = target < 0.1f && sp < 0.8f ? 1 : 0; v->steerIn = st; v->handbrake = 0;
   if (target > 1 && sp < 0.3f) { if ((c->stallT += 1.0f / 60) > 1.1f) { c->avoidT = -1.2f; c->stallT = 0; } } else c->stallT = 0;
+}
+
+/* auto z misji: rusza z ulicy najbliższej (x,z) i jedzie najkrótszą drogą do (tx,tz); flee = ucieka przed graczem */
+int cars_mission(int type, int col, float x, float z, float tx, float tz, int flee, float speed) {
+  float s, dx, dz, y = world_ground(x, z);
+  int e;
+  if (!Gr || !graph_nearest(tx, world_ground(tx, tz), tz, &misE, &misS)) return -1;
+  kxn_graph_dist(Gr->nnode, Gr->nedge, &Gr->edge[0].a, &Gr->edge[0].b, (int)(sizeof(CEdge) / sizeof(short)), edgeL, misE, misS, misDist);
+  if (!graph_nearest(x, y, z, &e, &s)) return -1;
+  Car *c = car_new();
+  if (!c) { for (int i = 0; i < ncars; i++) if (cars[i].alive && cars[i].ai && !cars[i].keep && i != drive) { car_drop(i); break; } c = car_new(); if (!c) return -1; }
+  float L = edgeL[e], w0 = L - s + misDist[Gr->edge[e].b], w1 = s + misDist[Gr->edge[e].a];
+  c->dir = e == misE ? misS < s : w1 < w0;
+  c->e = e; c->s = c->dir ? L - s : s; c->ai = 1; c->keep = 1; c->mis = flee ? 2 : 1; c->misV = speed;
+  for (int j = 0; j < ncars; j++) if (cars + j != c && cars[j].alive && j != drive && !cars[j].keep && (cars[j].x - x) * (cars[j].x - x) + (cars[j].z - z) * (cars[j].z - z) < 4.0f * 4.0f) car_drop(j);
+  edge_pt(c->e, c->dir, c->s, &c->x, &c->y, &c->z, &dx, &dz);
+  lane_pt(c->e, c->dir, 0, c->s, &c->x, &c->y, &c->z);
+  c->ang = atan2f(-dz, dx); c->type = CLAMP(type, 0, VT_N - 1); c->col = col % NCOL;
+  route_next(c);
+  return car_start(c, 0) ? (int)(c - cars) : -1;
+}
+int cars_mission_done(int i) { return i >= 0 && i < ncars && cars[i].alive && cars[i].misDone; }
+/* trasa po ulicach od (x,z) do (tx,tz) jako łamana — nawigacja na minimapie i planie; zwraca liczbę punktów */
+int cars_route(float x, float y, float z, float tx, float tz, float (*pt)[2], int max) {
+  static float dist[CM_NODE];
+  float s, gs;
+  int e, ge, n = 0;
+  if (!Gr || !graph_nearest(x, y, z, &e, &s) || !graph_nearest(tx, world_ground(tx, tz), tz, &ge, &gs)) return 0;
+  kxn_graph_dist(Gr->nnode, Gr->nedge, &Gr->edge[0].a, &Gr->edge[0].b, (int)(sizeof(CEdge) / sizeof(short)), edgeL, ge, gs, dist);
+  float qx, qy, qz, dx, dz;
+  int d = e == ge ? gs < s : s + dist[Gr->edge[e].a] < edgeL[e] - s + dist[Gr->edge[e].b];
+  float a = d ? edgeL[e] - s : s;
+  for (int guard = 0; guard < 80 && n < max; guard++) {
+    float end = e == ge ? (d ? edgeL[e] - gs : gs) : edgeL[e], st = Gr->edge[e].path >= 0 ? 3.0f : 1e9f;
+    for (; a < end && n < max - 1; a += st) { edge_pt(e, d, a, &qx, &qy, &qz, &dx, &dz); pt[n][0] = qx; pt[n++][1] = qz; }
+    edge_pt(e, d, end, &qx, &qy, &qz, &dx, &dz); pt[n][0] = qx; pt[n++][1] = qz;
+    if (e == ge) break;
+    int nd = edge_end(e, d), best = -1;
+    float bw = 1e8f;
+    for (int k = 0; k < nodeN[nd]; k++) {
+      int e2 = nodeE[nd][k], d2 = Gr->edge[e2].a == nd ? 0 : 1;
+      float w = e2 == ge ? (d2 ? edgeL[e2] - gs : gs) : edgeL[e2] + dist[edge_end(e2, d2)];
+      if (w < bw) { bw = w; best = k; }
+    }
+    if (best < 0) break;
+    e = nodeE[nd][best]; d = Gr->edge[e].a == nd ? 0 : 1; a = 0;
+  }
+  return n;
 }
 
 /* test: gracz jako uciekający kierowca (autopilot po ulicach) */

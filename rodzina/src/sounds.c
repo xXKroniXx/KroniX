@@ -143,7 +143,7 @@ static const KxSfxDef SFX[SFX_COUNT] = {
   {"reload", 0.55f, 1, 0.02f, 0}, {"empty", 0.5f, 1, 0.02f, 0}, {"step", 0.3f, 3, 0.16f, 0}, {"hurt", 0.7f, 1, 0.02f, 0},
   {"horn", 0.6f, 1, 0.02f, 0}, {"phone", 0.5f, 1, 0.02f, 0}, {"glass", 0.5f, 1, 0.02f, 0}, {"bell", 0.6f, 1, 0.02f, 0},
   {"type", 0.4f, 1, 0.02f, 0}, {"paper", 0.4f, 1, 0.02f, 0}, {"car", 0.5f, 1, 0.02f, 0},
-  {"train", 0.7f, 2, 0.04f, 0}, {"siren", 0.5f, 1, 0.01f, 0},
+  {"train", 0.7f, 2, 0.04f, 0}, {"siren", 0.5f, 1, 0.01f, 0}, {"explosion", 1.0f, 2, 0.05f, 0},
 };
 
 static void gen(int id, int v, KxBuf *b, unsigned *rp) {
@@ -190,6 +190,13 @@ static void gen(int id, int v, KxBuf *b, unsigned *rp) {
       kx_fx_thump(d, b->n, 0.62f, 300, 150, 0.08f, 60);
       kx_fx_click(d, b->n, 0.78f, 1900, 0.3f, 100, &r);
       kx_fx_thump(d, b->n, 0.78f, 280, 140, 0.08f, 60);
+      break;
+    case SFX_EXPLOSION: /* huk, tąpnięcie i długi pogłos szczątków */
+      kx_fx_gunshot(b, 2.4f, 9, 26, 2.2f, 1.8f, &r);
+      d = b->d;
+      kx_fx_thump(d, b->n, 0.0f, 70, 26, 0.9f, 7);
+      kx_fx_thump(d, b->n, 0.09f, 48, 22, 0.7f, 5);
+      for (int k = 0; k < 9; k++) kx_fx_click(d, b->n, 0.5f + k * 0.13f, 900.0f + (k * 577) % 1400, 0.16f - k * 0.012f, 90, &r);
       break;
     case SFX_HEAL:
       d = kx_fx_new(b, 1.0f);

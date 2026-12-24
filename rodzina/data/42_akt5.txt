@@ -1,0 +1,291 @@
+# ====================================================================== AKT V — TRZECIA TRZYDZIEŚCI TRZY
+# tyc_final uruchamia Księga, gdy miasto jest odcięte od Kane'a (win_state). _PODBOJ = ile rodzin rozbito siłą.
+@script tyc_final
+music noc
+time 23 0
+as lucia
+"Wszyscy przyszli, Vincenzo. Irlandczycy, ludzie z Chinatown, chłopcy z Cicero. Siedzą w jednej sali i nikt nikogo nie zabił. Papà pomyślałby, że umarł i poszedł do nieba."
+"Wszyscy oprócz niego. Kane zniknął z ratusza trzy dni temu. Policjanci nagle zapominają, na czyjej są liście płac."
+if BRONEK_ZABITY bz
+if BRONEK_ZOSTAL bw
+goto d1
+:bz
+say - "Przy drzwiach stoi puste krzesło. Nikt nie pyta, czyje. Matka Bronka co niedzielę pyta."
+goto d1
+:bw
+say - "Bronek Mazur stoi przy drzwiach jak cień. Czwarty raz sprawdza zamek."
+:d1
+if NICO_CONSIGLIERE nc
+goto d2
+:nc
+as nico
+"Szefie. Wszyscy na miejscach. Wuj by się popłakał. Ja prawie."
+:d2
+if OPIUM op
+goto d3
+:op
+say - "Pieniądze z Szanghaju liczą się same. Lucia od miesiąca nie patrzy ci w oczy, kiedy podpisuje rachunki."
+:d3
+title "AKT V" "Trzecia trzydzieści trzy"
+if KSIEGA_OJCA jest
+as lucia
+"Twoja matka czeka w pracowni. O tej porze. Mówi, że to nie może czekać do rana i że wiesz, który zegar."
+set _SC_FINAL 1
+fade out
+warp pracownia 5 6 up
+fade in
+next k_zegar
+:jest
+next f_telefon
+
+@script f_telefon
+clear _SC_FINAL
+fade out
+time 2 10
+weather rain
+warp trattoria 17 4 up
+set _SC_RADA_L 1
+music noc
+fade in
+checkpoint
+sfx phone
+say - "Dziesięć po drugiej w nocy. Telefon na biurku Dona."
+as telefon
+"Panie Vitale. Dziedziczna punktualność, odbiera pan po drugim dzwonku."
+"Zabrał mi pan Cicero. Zabrał mi pan ratusz. Szacunek. Naprawdę. Ale ten zeszyt jest mój. Każde nazwisko w nim kupiłem osobiście."
+"Latarnia morska na falochronie. Trzecia trzydzieści trzy — Fabrizio opowiadał mi o waszej rodzinnej godzinie. Uwielbiam symetrię. Pan, zeszyt, nikt więcej."
+as vincenzo
+"A jeśli nie?"
+as telefon
+"Niech pan wyjrzy przez okno."
+sfx tommy
+sfx glass
+shake 10
+as nico
+ifnot NICO_ZYJE beznico
+"PŁASZCZE! Cała ulica pełna płaszczy! Podpalają Rosę!"
+goto walka
+:beznico
+as lucia
+"Płaszcze, Vincenzo! Pełna ulica! Podpalają sklep Rosy!"
+:walka
+clear _SC_RADA_L
+next f_ulica
+
+# ---------------------------------------------------------------------- obrona Taylor Street
+@script f_ulica
+weapon tommy 150
+armor 50
+heal
+fade out
+warp miasto 138 113 down
+music boss
+fade in
+checkpoint
+spawn obcy @miasto 146 115
+spawn obcy_tommy @miasto 149 114
+spawn obcy @miasto 130 115
+spawn obcy @miasto 127 116
+spawn obcy @miasto 144 118
+spawn nasz @miasto 136 112 ally
+spawn nasz @miasto 139 112 ally
+objective "Obroń Taylor Street!"
+waitkill
+sub vincenzo "To była tylko pierwsza fala. Słyszę silniki. Trzy. Cztery."
+say - "I wtedy, pierwszy raz od czterech lat, na Taylor Street otwierają się okiennice. Najpierw jedne. Potem wszystkie."
+as luigi
+"VITALE! Schyl głowę! ...To za wagę, Ettore!"
+as paddy
+"Zmieniłem okulary, zegarmistrzu! Teraz widzę doskonale!"
+spawn ulica_paddy @miasto 156 117 ally
+spawn ulica_luigi @miasto 135 117 ally
+spawn ulica_luigi @miasto 133 112 ally
+spawn obcy @miasto 152 115
+spawn obcy_tommy @miasto 155 114
+spawn obcy @miasto 125 114
+spawn obcy_tommy @miasto 122 115
+spawn obcy @miasto 158 116
+spawn obcy @miasto 120 116
+objective "Razem z sąsiadami: odeprzyj drugą falę!"
+waitkill
+dismiss
+music kosciol
+as rosa
+"Paliły się tylko kwiaty. Kwiaty odrosną."
+if PAOLO_ZYJE paolo
+goto dalej
+:paolo
+as chlopiec
+"Proszę pana! Ja jestem Paolo! Ja rzuciłem doniczką! Trafiłem!"
+:dalej
+as luigi
+"Trzy lata, Vincenzo. Trzy lata chciałem ci to powiedzieć. Widziałem wtedy światło w pracowni i nic nie zrobiłem. Dzisiaj zrobiłem."
+as lucia
+"Limuzyna Kane'a stała na rogu Halsted. Patrzył. Właśnie odjeżdża. Vincenzo — on jedzie nad jezioro."
+as vincenzo
+"Która godzina?"
+as lucia
+"Druga pięćdziesiąt."
+as vincenzo
+"To mam jeszcze czterdzieści trzy minuty."
+next f_poscig
+
+# ---------------------------------------------------------------------- Outer Drive
+@script f_poscig
+music akcja
+checkpoint
+mcar roadster 3 @miasto 142 114
+npccar limo 0 @miasto 172 116 @miasto 304 30 112 flee
+board "Wsiądź do roadstera"
+sub vincenzo "Nico dał mi go na zawsze. Powiedział, że gaźnik i tak już tylko mnie słucha."
+sub vincenzo "Limuzyna, dwie tony, pancerne drzwi. Drzwi tak. Opony nie."
+wreck "Dogoń limuzynę Kane'a i zepchnij ją z drogi" uciekl
+sfx glass
+music noc
+as vincenzo
+"{s}Limuzyna stanęła przy krawężniku, z parą buchającą spod maski. W środku był szofer, biały kapelusz i jeszcze ciepłe cygaro. Kane był już na falochronie.{-}"
+crew obcy 3
+objective "Zlikwiduj eskortę Kane'a"
+waitkill
+fade out
+time 3 20
+next f_latarnia
+end
+:uciekl
+failed "Kane zniknął we mgle nad jeziorem."
+
+# ---------------------------------------------------------------------- latarnia
+@script f_latarnia
+weather rain
+warp miasto 320 92 right
+music pogrzeb
+fade in
+checkpoint
+cam shot 24 78 3 40 68 4 28 74 5
+say vincenzo "{s}Falochron. Dwadzieścia trzy deski, woda po obu stronach i światło, które co dziesięć sekund udaje, że jest dzień.{-}"
+cam off
+set _SC_LATARNIA 1
+clear _SC_LATARNIA
+spawn obcy @miasto 331 92
+spawn obcy_tommy @miasto 336 91
+spawn obcy @miasto 338 93
+objective "Przebij się do latarni"
+music walka
+waitkill
+music noc
+set _SC_LATARNIA 1
+reach "Podejdź do Kane'a" @miasto 339 92 2.5
+cam orbit 40 68 5 2.2 5 230
+as kane
+"Trzecia trzydzieści. Trzy minuty zapasu. Ettore byłby dumny."
+"Wie pan, że go lubiłem? Naprawdę. Był jedynym człowiekiem w Chicago, którego nie potrafiłem kupić. Ja takich ludzi... kolekcjonuję. To znaczy: ich wspomnienia."
+menu
+ opt "Kazałeś go utopić za osiemdziesiąt tysięcy." kasa
+ opt "Zostawił mi godzinę, puszkę po cukierkach i ciebie." godzina
+endmenu
+:kasa
+"Za osiemdziesiąt tysięcy? Mój drogi. Osiemdziesiąt tysięcy to był napiwek. Kazałem go utopić, bo umiał dodawać."
+goto dalej
+:godzina
+"Ha! Pięknie powiedziane. Niech pan to zapamięta na nagrobek. Czyjkolwiek."
+:dalej
+"Myśli pan, że jestem diabłem? Jestem smarem. Russo, O'Donnell, Salvatore, komendant, burmistrz — bez smaru wszystkie te kółka by się zatarły. Płaciłem wszystkim, żeby nikt nie wygrał. To się nazywa pokój."
+"Zeszyt, panie Vitale. I jutro pan będzie smarem. To dobra posada. Dożywotnia."
+if SEDZIA_ZYJE sedzia
+goto wybor
+:sedzia
+say - "Na falochronie zapala się latarka. Potem dziesięć. Szary płaszcz, szklanka wody w głosie."
+as kessler
+"Dobry wieczór, panie Kane. Mam nakaz podpisany przez sędziego Hale'a. Sędzia prosił, żeby przekazać panu, że zegar chodzi doskonale."
+as kane
+"Hale. ...Ten zegar. To byłeś TY."
+set _KESSLER_JEST 1
+:wybor
+cam off
+clear _SC_LATARNIA
+music boss
+sfx tommy
+shake 8
+say - "Kane upuszcza cylinder. Pod płaszczem ma Thompsona. Takiego samego, jakie kupował wszystkim innym."
+spawn kane_f @miasto 341 91
+spawn obcy @miasto 340 94
+objective "Pokonaj Victora Kane'a"
+waitkill
+music pogrzeb
+set KANE_KONIEC 1
+time 3 33
+cam orbit 40 68 4 1.8 4 200
+say - "Kane siedzi oparty o ścianę latarni. Biały garnitur, ciemne plamy. Światło przesuwa się po nim co dziesięć sekund, jakby sprawdzało, czy jeszcze jest."
+as kane
+"Która... godzina?"
+as vincenzo
+"Trzecia trzydzieści trzy."
+as kane
+"Punktualnie..."
+sfx bell
+as vincenzo
+"{s}Wyjąłem z kieszeni zegarek ojca i nakręciłem go. Ruszył od razu. Nigdy nie był zepsuty.{-}"
+cam off
+next f_wybor
+
+# ---------------------------------------------------------------------- co zrobić z księgą
+@script f_wybor
+music koniec
+as lucia
+"Vincenzo! ...Żyjesz. Dzięki Bogu. Przyszłam całym falochronem w obcasach. Nie waż się nikomu mówić."
+if _KESSLER_JEST kess
+goto ksiega
+:kess
+as kessler
+"Panie Vitale. Zapomnijmy na chwilę, kim pan jest. W tym zeszycie jest dwustu urzędników. Jeśli mi go pan da, jutro rano miasto obudzi się bez nich."
+"I bez pana też, jeśli o mnie chodzi. Nie szukam ludzi, których nie ma w księgach."
+:ksiega
+say - "Czarna cerata jest mokra od deszczu. Całe Chicago w jednej kolumnie długów. Trzymasz je w jednej ręce."
+if OBIETNICA_MAMA mama
+goto m
+:mama
+as vincenzo
+"{s}Pomyślałem o obietnicy, którą dałem matce. Madonna też słyszała.{-}"
+:m
+menu
+ opt "Oddaj księgę federalnym. Niech miasto naprawi ktoś inny." oddaj
+ opt "Schowaj ją do kieszeni. Od dziś to twoje miasto." rzadz
+ opt "Wrzuć ją do jeziora." jezioro
+endmenu
+:oddaj
+if _KESSLER_JEST oddajk
+say - "Rano paczka bez nadawcy ląduje na biurku w Departamencie Skarbu. Adres wypisano równym pismem zegarmistrza."
+goto oddaj2
+:oddajk
+as kessler
+"...Siedmiu ludzi próbowało mnie w tym mieście kupić. Pan jest pierwszym, który mi coś dał."
+:oddaj2
+fade out
+ending "SYN ZEGARMISTRZA" "W ciągu miesiąca podało się do dymisji czterdziestu jeden radnych, sędziów i komendantów. Gazety nazwały to „cudem księgowości”. Nikt nie dowiedział się, czyim.\n\nRodzina Marino oddała meliny, a zatrzymała trattorię. Lucia prowadzi rachunki. Wszystkie są prawdziwe i nikt nie może w to uwierzyć.\n\nNa Taylor Street znów pali się światło w zakładzie „E. Vitale i Syn”. Zegar na wieży świętego Rocha chodzi co do minuty. W niedziele Assunta Vitale siedzi w pierwszej ławce i wszyscy mówią jej dzień dobry.\n\nA kiedy ktoś pyta zegarmistrza, która godzina, ten najpierw słucha.\n\nKONIEC"
+end
+:rzadz
+as lucia
+"Papà też myślał, że będzie ją miał tylko po to, żeby nikt inny jej nie miał."
+fade out
+ifge _PODBOJ 3 krew
+ending "SMAR" "Zamiast wojny — stół. Szefowie wszystkich rodzin siadają do rozmów w trattorii Bella Napoli, a ty im przewodniczysz. W ratuszu nikt nie podpisze niczego, zanim nie zadzwoni na Taylor Street.\n\nMiasto zarabia, ulice są spokojniejsze niż od lat. Płacisz wszystkim, żeby nikt nie wygrał. To się nazywa pokój.\n\nCzasem w nocy schodzisz do pracowni i słuchasz zegarów. Wszystkie chodzą. Pod spodem coś stuka. Wiesz, co to jest, i nie sprawdzasz.\n\nKONIEC"
+end
+:krew
+ending "CAPO DI TUTTI CAPI" "Chicago należy do ciebie. Rodziny, które dzieliły miasto, są wspomnieniem, a drugą księgę trzymasz w sejfie, do którego nikt nie zna szyfru.\n\nLudzie boją się twojego nazwiska bardziej, niż kiedykolwiek bali się nazwiska Kane. Lucia mówi, że dobrze ci w bieli.\n\nMatka nie przychodzi już na Taylor Street. Zegarek ojca nosisz w kieszonce. Chodzi doskonale. Tylko że nie pamiętasz, kiedy ostatnio zapytałeś go o godzinę.\n\nKONIEC"
+end
+:jezioro
+say - "Zeszyt leci nad balustradą, otwiera się w powietrzu jak ptak i siada na wodzie. Przez chwilę widać jeszcze kolumny cyfr. Potem nie widać już nic."
+as lucia
+"Całe miasto. W jednej minucie."
+as vincenzo
+"Tato powiedział, że miasta nie da się tym naprawić. Sprawdzał."
+if LUCIA_KALIFORNIA kalifornia
+if LUCIA_RAZEM kalifornia
+fade out
+ending "FRACHTOWIEC" "O piątej czterdzieści rano na nabrzeżu pachnie deszczem i węglem. Bosman Lundqvist patrzy na ciebie, potem na twoją walizkę, a potem na ręce.\n\n„Silnik stuka od Milwaukee”, mówi. „Nikt nie wie co.”\n\nNa Taylor Street rządzą teraz inni, a ich nazwisk nie wymawia się szeptem. Assunta Vitale ma dom z ogrodem i jednym zegarem. Co miesiąc ktoś wsuwa jej pod drzwi kopertę. Tym razem podpisaną.\n\nPrzykładasz ucho do kadłuba i słuchasz, co jest pod spodem.\n\nKONIEC"
+end
+:kalifornia
+as lucia
+"Pociąg do Los Angeles odjeżdża o siódmej. Sprawdziłam. Sprawdzam codziennie od pół roku."
+fade out
+ending "KALIFORNIA" "Kładziesz sygnet Dona na stole w trattorii i zamykasz za sobą drzwi. Nikt was nie zatrzymuje.\n\nTrzy dni później Lucia śpi z głową na twoim ramieniu, a za oknem zaczynają się pomarańcze. W Riverside jest mały dom, a przed nim szyld: „Vitale & Marino. Zegary. Rachunkowość.”\n\nAssunta przyjechała na Wielkanoc i została. Narzeka, że tu wszystko kwitnie bez pozwolenia.\n\nW dużym pokoju stoi zegar szafkowy z Taylor Street. Raz w roku, o trzeciej trzydzieści trzy, zatrzymujesz go na chwilę. Niech czas poczeka. Macie gości.\n\nKONIEC"

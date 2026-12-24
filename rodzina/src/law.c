@@ -87,6 +87,8 @@ void law_crime(int kind, float x, float z) {
   }
 }
 
+void law_wanted(int stars) { if (stars > 0) { L.held = 0; add_pts(LIMIT[CLAMP(stars, 1, 5) - 1] + 1 - L.pts, CR_SHOT); } }
+
 /* ---------------------------------------------------------------- policjanci pieszo */
 static void officer_out(int slot, int car, float x, float z) {
   int ed = enemy_find(L.stars >= 3 ? "glina" : "glina_palka");

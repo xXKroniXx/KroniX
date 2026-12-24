@@ -144,6 +144,7 @@ static void player_shot(float spreadYaw, float spreadPitch, int dmg, float range
   }
   if (e) {
     int head = hy > 0.74f;
+    if (H.weapon == WPN_FISTS && e->state == 0 && !e->cop) { dmg = e->hp; ui_toast("Ogłuszony po cichu"); }
     damage_ent(e, head ? dmg * 2 : dmg, 1);
     C.hitMark = head ? 14 : 8;
     spark(W.px + dx * ht, oy + dy * ht, W.pz + dz * ht, 0xFFB13E53);
@@ -332,7 +333,10 @@ void combat_ent_update(Ent *e) {
     if (!e->ally) {
       float fx = sinf(e->ang), fz = cosf(e->ang);
       float dot = dist > 0.01f ? ((tx - e->x) * fx + (tz - e->z) * fz) / dist : 1;
-      if (los && dist < 11 && (dot > 0.3f || dist < 3.0f)) { e->state = 1; e->stateT = 18 + rand() % 22; }
+      int loud = dist < 4.5f && in.held[BTN_RUN] && (in.held[BTN_UP] || in.held[BTN_SL] || in.held[BTN_SR]);
+      if (los && ((dist < 11 && dot > 0.45f) || dist < 1.1f || loud)) e->stateT += dist < 3 ? 5 : dist < 6 ? 3 : 1; /* oko na HUD misji: 60 = zauważył */
+      else if (e->stateT > 0) e->stateT--;
+      if (e->stateT >= 60 || e->hp < e->maxhp) { e->state = 1; e->stateT = 14 + rand() % 14; }
       else if (e->d->wander) move_towards(e, e->homeX + sinf(W.time * 0.01f + e->d->x) * 1.5f, e->homeZ + cosf(W.time * 0.013f + e->d->y) * 1.5f, speed * 0.4f);
     } else e->state = 2;
     return;
@@ -493,7 +497,33 @@ static void minimap(float x0, float y0, float sz) {
     if (!col) continue;
     d2_circle(cx + sx * ts, cy + sy * ts, e->hostile ? 4.5f : 3.5f, col);
   }
-  if (m->city) law_blips(cx, cy, ts, ca, sa, sz / 2 - 10);
+  if (m->city) { /* trasa po ulicach do celu (albo do własnego znacznika) */
+    static float rt[64][2], lastX, lastZ;
+    static int nrt, rtT;
+    float tx, tz;
+    int has = world_marker_pos(&tx, &tz);
+    if (!has && W.way) { tx = W.wayX; tz = W.wayZ; has = 1; }
+    if (!has || (tx - W.px) * (tx - W.px) + (tz - W.pz) * (tz - W.pz) < 14 * 14) nrt = 0;
+    else if (W.time - rtT > 30 || W.time < rtT || fabsf(tx - lastX) + fabsf(tz - lastZ) > 3) { rtT = W.time; lastX = tx; lastZ = tz; nrt = cars_route(W.px, W.gy, W.pz, tx, tz, rt, 64); }
+    for (int i = 0; i + 1 < nrt; i++) {
+      float q[4];
+      for (int k = 0; k < 2; k++) { float wx = rt[i + k][0] - W.px, wz = rt[i + k][1] - W.pz; q[k * 2] = -(wx * ca - wz * sa) * ts; q[k * 2 + 1] = -(wx * sa + wz * ca) * ts; }
+      /* odcinek przycięty do okolicy kadru, żeby nie rysować kilometrów poza nim */
+      float dx = q[2] - q[0], dy = q[3] - q[1], len = sqrtf(dx * dx + dy * dy), a = 0, b = 1;
+      if (len < 0.5f) continue;
+      float m0 = -(q[0] * dx + q[1] * dy) / (len * len), hw = 140 / len;
+      a = fmaxf(a, m0 - hw); b = fminf(b, m0 + hw);
+      if (a < b) d2_line(cx + q[0] + dx * a, cy + q[1] + dy * a, cx + q[0] + dx * b, cy + q[1] + dy * b, 4, 0xD0E8A030);
+    }
+    law_blips(cx, cy, ts, ca, sa, sz / 2 - 10);
+    mission_blips(cx, cy, ts, ca, sa, sz / 2 - 10);
+    float ex, ez;
+    if (events_blip(&ex, &ez)) {
+      float wx = ex - W.px, wz = ez - W.pz, sx = -(wx * ca - wz * sa) * ts, sy = -(wx * sa + wz * ca) * ts, lim = sz / 2 - 12, l = fmaxf(fabsf(sx), fabsf(sy));
+      if (l > lim) { sx *= lim / l; sy *= lim / l; }
+      d2_circle(cx + sx, cy + sy, 8, 0xC0000000); d2_circle(cx + sx, cy + sy, 6.5f, 0xFF7FD0F0); d2_text_c(FONT_BOLD, 13, cx + sx, cy + sy - 8, "!", 0xFF141016);
+    }
+  }
   /* własny znacznik z planu miasta */
   if (W.way && m->city) {
     float wx = W.wayX - W.px, wz = W.wayZ - W.pz;

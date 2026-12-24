@@ -607,6 +607,7 @@ def build(parts_rows):
     c.rect(277, 188, 283, 188, '/', '"'); c.rect(277, 189, 283, 189, '/', '"T')
     door('policja', 176, 111); door('szpital', 158, 150); door('salon', 263, 159); door('garaz', 241, 181)
     door('ratusz', 212, 129)
+    door('pracownia', 131, 111); door('dworzec', 215, 150); door('huta', 75, 161)
     # ================================================================ latarnie, drzewa uliczne, zaparkowane auta
     def near(x, z, chars, r=1):
         return any(c.g[z + dz][x + dx] in chars for dz in range(-r, r + 1) for dx in range(-r, r + 1) if 0 <= z + dz < H and 0 <= x + dx < W)

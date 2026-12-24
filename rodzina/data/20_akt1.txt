@@ -1,0 +1,599 @@
+# ====================================================================== AKT I — SYN ZEGARMISTRZA
+# Misje główne to ciągi celów (reach, park, tail...). Między misjami gracz jest wolny: następną uruchamia rozmowa
+# z postacią, na którą wskazuje cel. Zmienna M_<NAZWA> oznacza misję czekającą na rozpoczęcie.
+
+@script s_intro
+set ZAUFANIE 10
+set REL_RUS -30
+set NICO_ZYJE 1
+set GORACZKA 10
+time 5 40
+weather rain
+music doki
+set _SC_BOSMAN 1
+cam shot 29 24 4 14 12 2 27 17 3
+wait 30
+fade in
+say vincenzo "{s}Październik 1932. Jezioro Michigan, za dwadzieścia szósta rano.{-}"
+say vincenzo "{s}Trzy lata na frachtowcach. Trzy lata smaru, węgla i cudzych portów. Umiem naprawić silnik, zegar i zamek. Ludzi nigdy się nie nauczyłem.{-}"
+cam shot 20 12 3 18 6 1 15 8 1.6
+as bosman
+"Vitale! Twoja wypłata. Sześćdziesiąt dwa dolary. Potrąciłem za śniadania."
+"Mógłbyś zostać. Dobry mechanik na jeziorach zawsze ma robotę. W tym mieście robotę mają teraz tylko grabarze."
+menu
+ opt "Matka czeka. Trzy lata to dość." matka
+ opt "Mam tu coś do naprawienia, Lundqvist." naprawic
+ opt "Widziałem gorsze miasta." gorsze
+endmenu
+:matka
+"Matka to dobry powód. Lepszy niż większość, jakie słyszałem na tym nabrzeżu."
+goto dalej
+:naprawic
+"Hm. Uważaj, chłopcze. Są rzeczy, które się psują, bo ktoś chciał, żeby się zepsuły."
+goto dalej
+:gorsze
+"Ja też. Ale tamte przynajmniej nie udawały, że są ładne."
+:dalej
+cash 62
+cam off
+as vincenzo
+"{s}3 marca 1929 roku mój ojciec, Ettore Vitale, zamknął zakład zegarmistrzowski na Taylor Street i nie wrócił do domu.{-}"
+"{s}Razem z nim zniknęło osiemdziesiąt tysięcy dolarów Dona Salvatore Marino. Po sześciu dniach wyłowili go z rzeki. Bez pieniędzy.{-}"
+"{s}Ulica wydała wyrok, zanim wyschła mu koszula. Złodziej. Wyjechałem, bo jeden Vitale w rzece wystarczył.{-}"
+fade out
+clear _SC_BOSMAN
+title "AKT I" "Syn zegarmistrza"
+time 7 10
+warp miasto 238 101 right
+fade in
+sub vincenzo "Chicago. Pachnie tak samo: węglem, deszczem i cudzymi pieniędzmi."
+sub vincenzo "Kolejka na Ashland. Ojciec mówił, że to jedyny zegar w mieście, który się spóźnia i nikt go nie naprawia."
+ride "State/Lake" "Ashland"
+sub vincenzo "Matka mieszka teraz na zachodzie, za wiaduktem. Na Taylor Street nikt nie wynająłby nam nawet schodów."
+checkpoint
+say - "{y}Sterowanie:{-} WASD — ruch, mysz — rozglądanie się, Shift — bieg, Spacja — skok, E — rozmowa, drzwi i auta, M — mapa, Esc — menu. Złoty znacznik i linia na minimapie prowadzą do celu."
+reach "Idź do mieszkania matki" @miasto 100 112 2
+next m_dom
+
+@script m_dom
+set M_START_OK 1
+fade out
+warp dom 4 5 up
+music polonia
+fade in
+as mama
+"..."
+"Vincenzo?"
+"Madonna santa. Stoisz w progu jak komornik. Wejdź, bo ciepło ucieka."
+menu
+ opt "Dobrze wyglądasz, mamma." dobrze
+ opt "Dlaczego nie pisałaś, że jest tak źle?" zle
+endmenu
+:dobrze
+"Wyglądam na trzy zimy bez węgla. A ty pachniesz jak maszynownia. Siadaj. Jesteś chudy."
+goto stol
+:zle
+"A co miałam napisać? Że praczka z dołu ma więcej niż my? Byłeś na jeziorze. Tam listy tylko mokną."
+:stol
+say vincenzo "{s}Dwie izby nad pralnią. W Małej Italii mieliśmy cztery pokoje, balkon i sąsiadów, którzy mówili nam dzień dobry.{-}"
+"Szyję. Czasem coś ceruję dla polskich pań. Dobrzy ludzie ci Polacy, nie pytają o nazwisko."
+"I co miesiąc ktoś wsuwa pod drzwi kopertę. Dwadzieścia dolarów. Bez podpisu. Myślałam, że to ty."
+menu
+ opt "To nie ja, mamo." nieja
+ opt "..." milcz
+endmenu
+:nieja
+set WIE_KOPERTY 1
+"Nie ty? To kto, w imię Boga? Kto w tym mieście ma jeszcze sumienie i dwadzieścia dolarów naraz?"
+goto zegarek
+:milcz
+"Aha. Czyli nie ty. Masz minę ojca, kiedy zgubił śrubkę."
+:zegarek
+say - "Matka otwiera szufladę i długo czegoś w niej nie szuka. Potem kładzie na stole srebrny zegarek."
+"Trzymałam go dla ciebie. Miał go w kieszonce, kiedy go znaleźli. Policja oddała mi go w kopercie, jakby to był guzik."
+give zegarek
+"Stoi na trzeciej trzydzieści trzy. Dziwne, prawda? Człowiek, który nigdy w życiu nie pozwolił stanąć zegarowi."
+menu
+ opt "Woda się dostała do mechanizmu." woda
+ opt "Albo sam go zatrzymał." sam
+endmenu
+:woda
+"Pewnie tak. Woda. ...Pewnie tak."
+goto prosba
+:sam
+set PODEJRZENIE 1
+"Ettore nie robił niczego bez powodu. Nawet jajka gotował z zegarkiem w ręku."
+"Ale ja jestem tylko krawcową, synku. Nie pytaj mnie o mechanizmy."
+:prosba
+say - "Mówi to za szybko. I nie patrzy ci w oczy."
+"Zrobisz coś dla mnie? Pan Wiśniewski, piekarz z naprzeciwka, dawał mi chleb na zeszyt całą zimę. Jestem mu winna cztery dolary."
+"Zanieś mu. My, Vitale, oddajemy długi. Niech chociaż jedna ulica w tym mieście o tym wie."
+cash -4
+set MISJA_PIEKARNIA 1
+quest glowne "Oddaj piekarzowi Wiśniewskiemu cztery dolary za chleb (drzwi z markizą po tej samej stronie ulicy)."
+reach "Idź do piekarni Wiśniewskiego" @piekarz 6
+next m_piekarnia
+
+@script m_piekarnia
+as piekarz
+"Zapłaciłem wam w poniedziałek. Więcej nie mam. Mąka podrożała, ludzie nie kupują..."
+as zbir
+"Mąka podrożała, ochrona też. Takie czasy, piekarzu. Pan Russo nie prowadzi sierocińca."
+as zbir2
+"Ty tam, w drzwiach. Zamknięte. Idź jeść gdzie indziej."
+menu
+ opt "Przyszedłem oddać dług. Wy też powinniście spróbować." walka
+ opt "Ile chcecie? Dwadzieścia dolarów i was nie ma." placi ifgold 20
+ opt "Zostawcie go. Mówię raz." walka
+endmenu
+:placi
+cash -20
+as zbir
+"Dwadzieścia. Patrz, Carlo, filantrop. Jak się nazywasz, filantropie?"
+as vincenzo
+"Vitale."
+as zbir
+"Vitale? Ten od zegarmistrza?! Ha! Syn złodzieja płaci cudze długi. No, dobrze. Za tydzień wrócimy."
+set PIEKARNIA_KUPIONA 1
+goto po
+:walka
+as zbir
+"Słyszysz, Carlo? Jak się nazywasz, bohaterze? Żebym wiedział, co wyryć na kamieniu."
+as vincenzo
+"Vitale."
+as zbir
+"Vitale... Ten od zegarmistrza! Syn złodzieja! No to będzie przyjemność."
+music walka
+set PIEKARNIA_OK 1
+spawn rus_bandzior 4 3
+spawn rus_bandzior 6 3
+objective "Pobij ludzi Russo (LPM — pięści)"
+waitkill
+music polonia
+add ZAUFANIE 10
+add POLONIA 1
+set BIJATYKA 1
+:po
+set PIEKARNIA_OK 1
+as piekarz
+"Panie Vitale... Pan nie wie, co pan zrobił. To ludzie Carmine'a Russo z Levee. Oni zapisują nazwiska."
+as vincenzo
+"Moje mają już zapisane. Cztery dolary od matki. I dziękuję za zimę."
+as piekarz
+"Niech pan weźmie chleb. Dla matki. I dla siebie, bo ma pan rozciętą wargę."
+give chleb 2
+set DOM_GOTOWY 1
+quest glowne "Na ulicy ktoś na ciebie czeka przy zielonym roadsterze."
+reach "Wyjdź na ulicę" @nico_p 3
+next m_nico
+
+@script m_nico
+as nico
+ifnot BIJATYKA zaplacil
+"Lewy czysty. Prawy za szeroko. Ale dwóch na jednego w piekarni... nieźle, mechaniku."
+goto dalej
+:zaplacil
+"Zapłacić zbirom Russo za obcego piekarza. Ciekawe. Głupie, ale ciekawe."
+:dalej
+"Nico Marino. Mój wuj to Don Salvatore."
+menu
+ opt "Wiem, kto to. Mój ojciec naprawiał mu zegarki." wiem
+ opt "Jeśli chodzi o osiemdziesiąt tysięcy — nie mam ich." kasa
+endmenu
+:wiem
+"Twój ojciec robił dla niego trochę więcej. I dlatego tu stoję."
+goto zaproszenie
+:kasa
+"Ha! Pierwszy Vitale, który mówi o tym wprost. Wujowi się to spodoba. Albo cię zastrzeli. Z nim nigdy nie wiadomo."
+:zaproszenie
+"Statek jeszcze nie zdążył zagwizdać, a wuj już wiedział, że wróciłeś. Chce z tobą rozmawiać. Dziś."
+"Ty prowadzisz. Mówią, że umiesz. A mnie boli głowa od wczoraj."
+set NICO_POZNANY 1
+mcar roadster 3 @miasto 114 114
+board "Wsiądź do roadstera Nico (E)"
+sub nico "Taylor Street, prosto na wschód. Trattoria Bella Napoli. Sprzęgło bierze wysoko."
+sub nico "Prawą stroną, dobrze? Policja w tym tygodniu nudzi się bardziej niż zwykle. Na czerwonym też stawaj."
+sub vincenzo "Gaźnik masz za bogaty. Czuć w kabinie."
+sub nico "Widzisz? A mechanik wuja mówił, że to damskie perfumy."
+sub nico "Twój ojciec był w porządku. Dawał mi miętówki. Mówię ci to teraz, bo tam, w środku, nikt tego nie powie."
+park "Zawieź Nico do trattorii Bella Napoli" @miasto 137 114 4
+waitsub
+as nico
+"Nieźle. Dojechaliśmy w jednym kawałku i nikogo nie okradłeś. Zawsze to jakiś początek."
+"Gabinet na końcu sali. Nie siadaj, dopóki nie powie. I nie kłam. On to słyszy."
+fade out
+warp trattoria 14 5 right
+fade in
+next m_don
+
+@script m_don
+music italia
+time 12 20
+set DON_POZNANY 1
+say - "Trattoria milknie, kiedy przechodzisz. Kelner upuszcza widelec. Ktoś szepcze: „Vitale”."
+as don
+"Podejdź. Do światła."
+"...Masz jego oczy. Ettore patrzył tak samo. Jakby każdy człowiek był mechanizmem, w którym coś stuka."
+"Twój ojciec prowadził moje rachunki jedenaście lat. Nie pomylił się ani o centa. A potem zniknął. Z nim osiemdziesiąt tysięcy i zeszyt, którego nikt nie miał prawa widzieć."
+menu
+ opt "Mój ojciec nie był złodziejem." niebyl
+ opt "Kto go zabił, Don Salvatore?" kto
+ opt "Czego pan ode mnie chce?" czego
+endmenu
+:niebyl
+add ZAUFANIE 5
+"Powiedziałeś to spokojnie. Dobrze. Krzyczą tylko ci, którzy nie są pewni."
+goto dalej
+:kto
+add ZAUFANIE 2
+"Gdybym mógł na to odpowiedzieć, chłopcze, spałbym lepiej."
+say - "Mówi to do okna, nie do ciebie. Dziewczyna przy barze odstawia kieliszek odrobinę za głośno."
+set PODEJRZENIE_DON 1
+goto dalej
+:czego
+"Ha. Praktyczny. To też po nim."
+:dalej
+"Syn nie odpowiada za ojca. Ale syn może wyjaśnić. Albo spłacić."
+"Przez trzy lata ta ulica nie powiedziała mi, co się stało tamtej nocy. Mnie ludzie mówią to, co chcę usłyszeć. Tobie może powiedzą prawdę."
+as fabrizio
+"Z całym szacunkiem, Don Salvatore. Wpuszczać Vitale do domu? Jeszcze nie doliczyliśmy się po poprzednim."
+as don
+"Capo Fabrizio Conti. Moja prawa ręka. Nie ufa nikomu, dlatego żyje."
+"Zaczniesz od ulicy. Co miesiąc trzy domy płacą mi za spokój: Luigi od oliwy, Signora Rosa od kwiatów i Paddy O'Hara z pubu. Zbierz koperty. Rozmawiaj. Słuchaj."
+"I weź to. Pięściami nie wygrywa się w Chicago dwa razy z rzędu."
+weapon pistol 21
+set MISJA_HARACZ 1
+set M_HARACZ_TRWA 1
+objective "Zbierz koperty: Luigi, Signora Rosa, Paddy O'Hara" @luigi
+quest glowne "Zbierz pieniądze od Luigiego, Signory Rosy i Paddy'ego O'Hary na Taylor Street. Pytaj o ojca — ktoś coś widział."
+say - "{y}Wskazówka:{-} 1–4 albo kółko myszy zmienia broń, PPM przybliża, R przeładowuje. Amunicję i apteczki kupisz u Gina, w sklepie z narzędziami po tej samej stronie ulicy."
+
+@script s_haracz_check
+iflt HARACZ_N 3 nie
+give koperta
+clear M_HARACZ_TRWA
+set M_KOPERTA 1
+objective "Zanieś pieniądze Donowi (trattoria)" @don
+quest glowne "Wszystkie trzy koperty zebrane. Wróć do Dona Salvatore."
+:nie
+
+@script m_koperta
+clear M_KOPERTA
+take koperta
+as don
+"Policzmy."
+if ROSA_POLOWA rosa
+goto paddy
+:rosa
+"Rosa dała połowę... Jej Paolo jest chory. Wiem. Dobrze zrobiłeś. Ludzie muszą wiedzieć, że Don ma serce. I że to serce umie liczyć."
+add ZAUFANIE 5
+:paddy
+if PADDY_ODMOWIL paddyodm
+if PADDY_ZASTRASZONY paddyzas
+"A Irlandczyk zapłacił bez gadania? Hm. Pierwszy raz od pięciu lat."
+goto pytanie
+:paddyodm
+"Paddy odmówił? I po prostu wyszedłeś?"
+"W tej rodzinie „nie” jest początkiem rozmowy, chłopcze. Nie końcem."
+add ZAUFANIE -5
+goto pytanie
+:paddyzas
+"Paddy zapłacił ze strachu. Strach to też szacunek. Tylko tańszy."
+:pytanie
+"A ojciec? Co mówi ulica o Ettore?"
+menu
+ opt "Że tamtej nocy ktoś z nim szedł. Człowiek z laską." laska
+ opt "Nic. Ludzie zamykają okiennice." nic
+endmenu
+:laska
+set POWIEDZIAL_LASKA 1
+say - "Don Salvatore nie odpowiada. Capo Fabrizio poprawia mankiet. Zegar na ścianie tyka cztery razy."
+"Pół Chicago chodzi z laską. Druga połowa — z powodu tej pierwszej. Nie mów o tym nikomu więcej. Nikomu."
+goto zaplata
+:nic
+"Okiennice. Tak. Ta ulica zawsze miała solidne okiennice."
+say vincenzo "{s}Nie wiem, czemu skłamałem. Może dlatego, że zapytał o jeden raz za dużo.{-}"
+set SKLAMAL_DONOWI 1
+:zaplata
+cash 150
+add ZAUFANIE 10
+"To twoja część. Zasłużyłeś. Odpocznij. Wieczorem Gino będzie miał dla ciebie robotę w dokach."
+set HARACZ_OK 1
+set M_PRACOWNIA 1
+objective "Wyjdź na ulicę — ktoś na ciebie czeka" @lucia_u
+quest glowne "Kelner szepnął ci, że przed trattorią ktoś chce z tobą rozmawiać. Bez świadków."
+
+@script s_lucia_klucz
+ifnot M_PRACOWNIA koniec
+next m_pracownia
+:koniec
+
+@script m_pracownia
+clear M_PRACOWNIA
+as lucia
+"Nie odwracaj się od razu. Udawaj, że pytasz o drogę."
+"Lucia Marino. Córka. Ta, która upuszcza kieliszki."
+menu
+ opt "Zrobiła to pani specjalnie." specjalnie
+ opt "Pytam o drogę. Dokąd idziemy?" droga
+endmenu
+:specjalnie
+add LUCIA_ZAUFANIE 1
+"Papà kłamie bardzo dobrze. Trzeba mu czasem przeszkodzić."
+goto klucz
+:droga
+"Ja nigdzie. Ty — dwadzieścia kroków na zachód. Drzwi z zakurzoną szybą."
+:klucz
+"To klucz do pracowni twojego ojca. Leżał w szufladzie Papà przez trzy lata."
+"I jeszcze coś. On co miesiąc płaci za nią czynsz. Za pusty lokal złodzieja, którego przeklął przy całej rodzinie."
+"Zapytaj sam siebie, dlaczego. Bo ja pytam od trzech lat."
+give klucz_p
+set KLUCZ_PRACOWNI 1
+quest glowne "Lucia dała ci klucz do pracowni ojca. Taylor Street, na zachód od trattorii."
+reach "Wejdź do pracowni ojca" @pracownia 5 5 3
+music noc
+say - "Kurz. Olej zegarmistrzowski. Kilkadziesiąt zegarów, a każdy pokazuje inną godzinę. Ani jeden nie tyka."
+as vincenzo
+"{s}Tu uczył mnie wszystkiego. „Nie patrz na wskazówki, Enzino. Wskazówki kłamią. Słuchaj, co jest pod spodem.”{-}"
+say - "Na stole warsztatowym leży lupa, dokładnie tam, gdzie ją odłożył. Łóżko na zapleczu — nakryte. Ktoś tu sprzątał. Może raz w roku, ale sprzątał."
+say - "Największy zegar, szafkowy, stoi przy ścianie. Zatrzymany. Trzecia trzydzieści trzy."
+as vincenzo
+"Zegarek w kieszeni. Zegar na ścianie. Ta sama minuta. To nie woda, tato."
+set PODEJRZENIE 1
+set PRACOWNIA_OK 1
+toast "Pracownia jest twoja: możesz tu spać (klepsydra na ladzie) i wracać, kiedy chcesz"
+as vincenzo
+"{s}Wziąłem klucz, zamknąłem drzwi i po raz pierwszy od trzech lat byłem w domu.{-}"
+set M_DOKI 1
+objective "Wieczorem spotkaj się z Ginem na Taylor Street" @gino_u
+quest glowne "Gino, człowiek Dona od „narzędzi”, czeka przy ciężarówce przed swoim sklepem. Nocny transport w dokach."
+
+# ---------------------------------------------------------------------- nocny transport
+@script s_gino_ulica
+as gino
+if M_DOKI pytaj
+end
+:pytaj
+"Vitale, tak? Gino. Sprzedaję gwoździe. I młotki, które robią bardzo duży hałas."
+"Łódź z Kanady przypływa o północy. Dwieście skrzyń. Jedziemy, ładujemy, wracamy. Będziesz w łóżku o drugiej."
+menu
+ opt "Jedźmy." jedz
+ opt "Daj mi jeszcze chwilę." nie
+endmenu
+:nie
+"Łódź nie poczeka, ale ja tak. Do północy."
+end
+:jedz
+next m_doki
+
+@script m_doki
+clear M_DOKI
+fade out
+time 23 20
+weather rain
+warp miasto 158 113 down
+music doki
+fade in
+checkpoint
+mcar pickup 1 @miasto 157 114
+set MISJA_DOKI 1
+quest glowne "Zawieź Gina do doków u ujścia rzeki i dopilnuj transportu whisky."
+board "Wsiądź do ciężarówki (E)"
+sub gino "Doki, za Outer Drive. Trzymaj się Taylor, potem na północ i nad rzekę. Linia na mapce cię poprowadzi."
+sub gino "Znałem twojego ojca. Naprawił mi kasę. I powiedział, że zaokrąglam na swoją korzyść o jedenaście centów dziennie."
+sub gino "Nikomu tego nie powiedział. Tylko mnie. Bałem się go trochę, wiesz? Człowieka, który widzi jedenaście centów."
+sub vincenzo "Kto wiedział o dzisiejszej łodzi?"
+sub gino "Pięć osób. Don, capo, Nico, ja i Santo, kierowca. Czemu pytasz?"
+park "Dojedź do doków" @doki 5 7 4
+waitsub
+music doki
+set _SC_DOKI 1
+as gino
+"Bierzemy skrzynie i... poczekaj. Słyszysz?"
+as vincenzo
+"Nic nie słyszę."
+as gino
+"No właśnie. W dokach zawsze coś słychać. Nawet szczury się pochowały."
+sfx shotgun
+shake 6
+"IRLANDCZYCY! Za skrzynie!"
+clear _SC_DOKI
+music walka
+spawn irl_zbir @doki 17 4
+spawn irl_zbir @doki 20 9
+spawn irl_zbir @doki 19 11
+spawn irl_shot @doki 21 5
+spawn irl_zbir @doki 12 11
+spawn irl_zbir @doki 14 8
+objective "Odeprzyj atak Irlandczyków!"
+waitkill
+music doki
+set DOKI_WALKA_OK 1
+set _SC_DOKI 1
+set _SC_MICKEY 1
+as gino
+"Madonna... Czekali na nas. Nie szukali, nie błądzili. Czekali!"
+"Jeden jeszcze dycha. Przy nabrzeżu. Pogadaj z nim, ja ładuję."
+reach "Porozmawiaj z rannym Irlandczykiem" @doki 17 7 2
+as mickey
+"Nie strzelaj... Proszę. To moja pierwsza robota. Przysięgam na świętego Patryka."
+:menu
+menu
+ opt "Kto wam powiedział o łodzi?" pytaj ifnot INFO_RUSSO
+ opt "Wracaj do O'Donnella. Powiedz mu, że ktoś go puścił. Wolno." pusc
+ opt "Zła noc na pierwszą robotę." zabij
+endmenu
+:pytaj
+"Liam mówił, że telefon był od Russo! Że Russo daje nam godzinę i miejsce, a my mu dajemy połowę!"
+"Ale... ale ten, co dzwonił, nie był od Russo. Liam się śmiał. Mówił: „Marino powinni lepiej karmić swoje psy”."
+set INFO_RUSSO 1
+goto menu
+:pusc
+"Mickey. Mickey Doolan. Zapamiętam pana. Naprawdę zapamiętam."
+add REL_IRL 25
+set MICKEY_ZYJE 1
+goto koniec
+:zabij
+sfx pistol
+say - "Chłopak nie zdążył się przeżegnać. Deszcz zmywa nabrzeże, jakby robił to co noc."
+add REL_IRL -30
+add ZAUFANIE 5
+:koniec
+clear _SC_MICKEY
+set MICKEY_DONE 1
+checkpoint
+mcar pickup 1 @doki 7 7
+as gino
+"Załadowane! Ale słyszysz? Syreny. Ktoś zadzwonił też po policję. Uprzejmy człowiek."
+"Zgub ich i jedziemy do Otta, do warsztatu na South Side. Do trattorii z tym towarem nie wrócimy."
+clear _SC_DOKI
+music akcja
+board "Wsiądź do ciężarówki"
+wanted 2
+sub gino "Nie zatrzymuj się! Dwieście skrzyń to dwadzieścia lat w Joliet!"
+sub gino "Skręcaj w boczne! Jak cię nie widzą, to po minucie odpuszczą!"
+losecops "Zgub policję"
+music noc
+sub gino "Uff. Mój spowiednik nigdy w to nie uwierzy. Do Otta, spokojnie. Bez kogutów na ogonie."
+park "Zawieź whisky do warsztatu Otta" @miasto 241 179 5
+waitsub
+as gino
+"Sto osiemdziesiąt trzy skrzynie. Siedemnaście stłukł ten Irlandczyk ze strzelbą. Mógłby chociaż celować."
+"Pięć osób, Vitale. Tylko pięć osób znało godzinę. Powiedz to jutro Donowi. Ja mam pięcioro dzieci, ja tylko sprzedaję gwoździe."
+cash 200
+set DOKI_OK 1
+clear MISJA_DOKI
+fade out
+time 9 30
+weather auto
+warp miasto 134 112 down
+music italia
+fade in
+set M_SZCZUR 1
+objective "Opowiedz Donowi o zasadzce" @don
+quest glowne "Irlandczycy znali godzinę i miejsce. Opowiedz o tym Donowi."
+
+@script m_szczur
+clear M_SZCZUR
+as don
+"Gino już był. Płakał. On zawsze płacze, kiedy musi powiedzieć coś mądrego."
+if INFO_RUSSO info
+goto szczur
+:info
+as vincenzo
+"Irlandczycy dostali telefon. Niby od Russo. Ale dzwonił ktoś od nas."
+as don
+"Od nas."
+:szczur
+"W moim domu jest szczur, Vincenzo. Pięć osób. Jedna z nich jest mną."
+as fabrizio
+"To ten chłopak od kierownicy. Santo. Od miesiąca płaci nowymi banknotami. Dajcie mi go na godzinę."
+as don
+"Nie. Vitale to zrobi. On nie jest winien nikomu w tym pokoju. Popytaj. Beppe przy barze słyszy wszystko. Moja córka widzi więcej, niż mówi."
+set MISJA_SZCZUR 1
+add ZAUFANIE 5
+objective "Popytaj w trattorii: Beppe (bar) i Lucia" @kelner
+quest glowne "Ktoś w Rodzinie sypie. Popytaj kelnera Beppe i Lucię."
+
+@script s_szczur_check
+iflt SZCZUR_TROP 2 nie
+clear MISJA_SZCZUR
+set M_OGON 1
+objective "Santo co czwartek o zmroku znika na dwie godziny. Obserwuj go z auta Nico (przed trattorią)" @santo
+quest glowne "Santo, kierowca Dona, spotyka się z kimś w płaszczu. Porozmawiaj z nim przy aucie, a potem jedź za nim."
+:nie
+
+@script s_santo
+as santo
+if M_OGON ogon
+"Vitale, co? Ja jestem Santo. Wożę Dona. Packard, sto dwadzieścia koni. Jak się ją pogłaszcze, mruczy."
+end
+:ogon
+"O. Vitale. Ja... właśnie jadę. Ciotka. Chora ciotka, na północy. Co czwartek."
+menu
+ opt "Pozdrów ciotkę. (Jedź za nim)" jedz
+ opt "Innym razem." nie
+endmenu
+:nie
+"Jasne. Innym... tak."
+end
+:jedz
+next m_ogon
+
+@script m_ogon
+clear M_OGON
+fade out
+time 18 40
+warp miasto 148 113 right
+set _SANTO_JEDZIE 1
+set SANTO_OUT 1
+music noc
+fade in
+checkpoint
+mcar sedan 5 @miasto 146 114
+as nico
+"Bierz mojego drugiego. Szary, nudny, nikt go nie pamięta. Nie podjeżdżaj za blisko, bo cię pozna. I nie zgub go, bo ja będę musiał o tym opowiadać wujowi."
+npccar limo 0 @miasto 158 115 @miasto 292 24 62
+board "Wsiądź do szarego sedana"
+sub vincenzo "Chora ciotka. W zeszłym tygodniu podobno też była chora. I dwa tygodnie temu."
+tail "Jedź za Santo — nie za blisko i nie za daleko" 42 zgubiony
+music kosciol
+sub vincenzo "Lincoln Park. O tej porze chodzą tu tylko zakochani i ludzie, którzy mają coś do sprzedania."
+set _SC_WALSH 1
+reach "Podejdź do altany" @miasto 295 33 3
+cam orbit 23 34 5 2.2 5 200
+as santo
+"...przecież mówiłem! Nic więcej nie wiem! Wożę go do kościoła, wożę go do dentysty!"
+as walsh
+"A do doków, synu? Woziłeś?"
+as santo
+"O dokach pan wiedział przede mną! To pan mi powiedział, że będzie łódź! Skąd pan to w ogóle..."
+as walsh
+"Od dżentelmena, który ma lepszą pamięć niż ty. Twój brat siedzi w Joliet, Santo. Zimno tam. W przyszły czwartek przynieś mi coś, czego nie wiem."
+clear _SC_WALSH
+set _SC_WALSH_SAM 1
+say - "Detektyw Walsh odchodzi alejką, pogwizdując. Santo zostaje sam, z czapką w rękach."
+cam off
+as santo
+"...Vitale. Słyszałeś."
+"Złapali mojego brata z bimbrem. Dziesięć lat. Walsh powiedział: mów, to będzie pięć. Ja mu dawałem śmieci! Godziny mszy! Co Don je na obiad!"
+"O łodzi nie powiedziałem ani słowa. Przysięgam. On wiedział o niej pierwszy."
+menu
+ opt "Wierzę ci. Od dziś będziesz mu mówił to, co my wymyślimy." podwojny
+ opt "Wierzę ci. Dlatego wsiądziesz dziś w pociąg i nigdy nie wrócisz." pusc
+ opt "Rodzina nie wybacza, Santo. Nawet śmieci." zabij
+endmenu
+:podwojny
+"Podwójnie? Ja... Dobrze. Dobrze! Zrobię to. Dziękuję."
+"Walsh myśli, że jestem jego. Niech myśli."
+set WALSH 1
+add GORACZKA -10
+goto koniec
+:pusc
+"Do St. Louis. Mam tam kuzyna. Dziękuję, Vitale. Dziękuję."
+add POLONIA 1
+set SANTO_PUSZCZONY 1
+goto koniec
+:zabij
+"Nie... Vitale, nie, przecież mówię ci, że to nie..."
+sfx pistol
+shake 4
+say - "Kaczki zrywają się ze stawu. Potem siadają z powrotem. Park jest duży i uprzejmie nic nie widział."
+set SANTO_ZABITY 1
+add ZAUFANIE 5
+add GORACZKA 10
+:koniec
+clear _SC_WALSH_SAM
+set SZCZUR_OK 1
+as vincenzo
+"{s}Santo był szczurem. Małym, szarym, przestraszonym. Ale ktoś inny zadzwonił w sprawie łodzi. Ktoś, kto siedzi bliżej Dona niż kierownica jego auta.{-}"
+fade out
+time 21 15
+warp miasto 134 112 down
+fade in
+set M_PO_SZCZURZE 1
+objective "Wróć do Dona" @don
+quest glowne "Santo sypał Walshowi, ale o łodzi powiedział policji ktoś inny. Wróć do Dona."
+end
+:zgubiony
+failed "Santo zorientował się albo zniknął w ruchu ulicznym."

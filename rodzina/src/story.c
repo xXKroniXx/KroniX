@@ -124,7 +124,7 @@ typedef struct { char name[40]; int *target; int line; } Fixup;
 static Label labels[256]; static int nlabels;
 static Fixup fixups[512]; static int nfixups;
 typedef struct { int cmd; char name[40]; int line; } CallFix;
-static CallFix callfix[256]; static int ncallfix;
+static CallFix callfix[512]; static int ncallfix;
 
 static void need_label(const char *name, int *target) {
   if (!name) { err("brak nazwy etykiety", NULL); return; }
@@ -146,7 +146,7 @@ static void resolve_labels(void) {
 }
 
 /* ---------------------------------------------------------------- sekcje */
-enum { SEC_NONE, SEC_GAME, SEC_ITEM, SEC_ENEMY, SEC_MAP, SEC_TILES, SEC_SCRIPT, SEC_MENU };
+enum { SEC_NONE, SEC_GAME, SEC_ITEM, SEC_ENEMY, SEC_MAP, SEC_TILES, SEC_SCRIPT, SEC_MENU, SEC_EVENT };
 static int sec;
 static int curScript = -1;
 static MapDef *curMap;
@@ -224,6 +224,73 @@ static int parse_cond(int i, int *type, int *a, int *b) {
     return 2;
   }
   return 0;
+}
+
+/* polecenia misji (mission.c) */
+static int veh_find(const char *s) {
+  static const char *VN[VT_N] = {"sedan", "coupe", "roadster", "limo", "taxi", "police", "van", "pickup"};
+  for (int i = 0; s && i < VT_N; i++) if (!strcmp(s, VN[i])) return i;
+  err("nieznane auto '%s'", s ? s : "");
+  return 0;
+}
+static const char *at_map(int i) { /* @mapa albo @dzielnica; bez niej współrzędne miasta */
+  if (sval(i) && sval(i)[0] == '@') return sval(i) + 1;
+  err("oczekiwano @miejsca, jest '%s'", sval(i) ? sval(i) : "");
+  return "miasto";
+}
+static int cval(int i) { return sval(i) ? (int)lround(atof(sval(i)) * 100) : 0; }
+static int parse_mission(const char *c) {
+  int t = 0;
+  while (t < MI_COUNT && strcmp(MI_NAMES[t], c)) t++;
+  if (t >= MI_COUNT) return 0;
+  Cmd *k = emit(OP_MISSION);
+  k->n = t;
+  k->i[9] = -1;
+  switch (t) {
+    case MI_REACH: case MI_PARK: /* reach "cel" @miejsce X Y [promień]  albo  reach "cel" @npc [promień] */
+      k->s[0] = sval(1); k->s[1] = at_map(2);
+      if (ntok >= 5) { k->i[0] = ival(3, 0); k->i[1] = ival(4, 0); k->i[2] = sval(5) ? cval(5) / 10 : t == MI_PARK ? 40 : 25; }
+      else { k->i[3] = 1; k->i[2] = sval(3) ? cval(3) / 10 : 25; }
+      break;
+    case MI_BOARD: case MI_LOSECOPS: case MI_FAILED: k->s[0] = sval(1); break;
+    case MI_MCAR: /* mcar TYP KOLOR @miejsce X Y */
+      k->i[0] = veh_find(sval(1)); k->i[1] = ival(2, 0); k->s[1] = at_map(3); k->i[2] = ival(4, 0); k->i[3] = ival(5, 0); break;
+    case MI_NPCCAR: /* npccar TYP KOLOR @skąd X Y @dokąd X Y [prędkość%] [flee] */
+      k->i[0] = veh_find(sval(1)); k->i[1] = ival(2, 0); k->s[1] = at_map(3); k->i[2] = ival(4, 0); k->i[3] = ival(5, 0);
+      k->s[2] = at_map(6); k->i[4] = ival(7, 0); k->i[5] = ival(8, 0); k->i[6] = ival(9, 100); k->i[7] = sval(10) && !strcmp(sval(10), "flee"); break;
+    case MI_TAIL: k->s[0] = sval(1); k->i[0] = ival(2, 34); need_label(sval(3), &k->i[9]); break;
+    case MI_WRECK: k->s[0] = sval(1); need_label(sval(2), &k->i[9]); break;
+    case MI_WANTED: k->i[0] = ival(1, 1); break;
+    case MI_TIMER: k->i[0] = ival(1, 0); if (k->i[0] > 0) need_label(sval(2), &k->i[9]); break;
+    case MI_GUARD: { /* guard WRÓG [@miejsce] X Y KIERUNEK [wander] */
+      int at = sval(2) && sval(2)[0] == '@';
+      k->s[0] = sval(1) ? sval(1) : ""; if (at) k->s[1] = sval(2) + 1;
+      if (enemy_find(k->s[0]) < 0) err("nieznany wróg '%s'", k->s[0]);
+      k->i[0] = ival(2 + at, 0); k->i[1] = ival(3 + at, 0); k->i[2] = dir_parse(sval(4 + at)); k->i[3] = sval(5 + at) && !strcmp(sval(5 + at), "wander"); break;
+    }
+    case MI_STEALTH: k->i[0] = strcmp(sval(1) ? sval(1) : "off", "off") != 0; if (k->i[0]) need_label(sval(1), &k->i[9]); break;
+    case MI_SUB:
+      k->s[0] = sval(2) ? sval(2) : ""; k->i[0] = speaker_find(sval(1) ? sval(1) : "");
+      if (k->i[0] < 0) err("nieznany mówca '%s'", sval(1));
+      break;
+    case MI_TITLE: k->s[0] = sval(1) ? sval(1) : ""; k->s[1] = sval(2) ? sval(2) : ""; break;
+    case MI_TIME: k->i[0] = ival(1, 12); k->i[1] = ival(2, 0); break;
+    case MI_WEATHER: k->i[0] = !sval(1) || !strcmp(sval(1), "auto") ? -1 : !strcmp(sval(1), "rain"); break;
+    case MI_RIDE: k->s[0] = sval(1) ? sval(1) : ""; k->s[1] = sval(2) ? sval(2) : ""; break;
+    case MI_CAM: { /* cam orbit X Y promień wysokość stopnie/s kąt | cam shot X Y H CX CY CH [X2 Y2 H2] | cam off */
+      const char *m = sval(1) ? sval(1) : "off";
+      k->i[9] = !strcmp(m, "orbit") ? 1 : !strcmp(m, "shot") ? 2 : 0;
+      if (!k->i[9] && strcmp(m, "off")) err("nieznana kamera '%s'", m);
+      for (int i = 0; i < 9; i++) k->i[i] = cval(2 + i);
+      break;
+    }
+    case MI_SAFE: k->i[0] = ival(1, 3); need_label(sval(2), &k->i[9]); break;
+    case MI_SETCLOCK: k->i[0] = ival(1, 12); k->i[1] = ival(2, 0); k->s[0] = sval(3); break;
+    case MI_SURVIVE: k->i[0] = ival(1, 30); k->s[0] = sval(2); break;
+    case MI_CREW: k->s[0] = sval(1) ? sval(1) : ""; if (enemy_find(k->s[0]) < 0) err("nieznany wróg '%s'", k->s[0]); k->i[0] = ival(2, 2); break;
+    default: break;
+  }
+  return 1;
 }
 
 static void parse_script_line(char *line) {
@@ -328,8 +395,10 @@ static void parse_script_line(char *line) {
     Cmd *k = emit(OP_SPAWN);
     k->s[0] = sval(1) ? sval(1) : "";
     if (enemy_find(k->s[0]) < 0) err("nieznany wróg '%s'", k->s[0]);
-    k->i[0] = ival(2, 0); k->i[1] = ival(3, 0);
-    k->i[2] = sval(4) && !strcmp(sval(4), "ally");
+    int at = sval(2) && sval(2)[0] == '@';
+    if (at) k->s[1] = sval(2) + 1;
+    k->i[0] = ival(2 + at, 0); k->i[1] = ival(3 + at, 0);
+    k->i[2] = sval(4 + at) && !strcmp(sval(4 + at), "ally");
   } else if (!strcmp(c, "waitkill")) {
     emit(OP_WAITKILL);
   } else if (!strcmp(c, "killall")) {
@@ -407,15 +476,17 @@ static void parse_script_line(char *line) {
     k->s[0] = sval(1) ? sval(1) : "hero";
     k->i[0] = dir_parse(sval(2));
     k->i[1] = ival(3, 1);
-  } else if (!strcmp(c, "call")) {
+  } else if (!strcmp(c, "call") || !strcmp(c, "next")) {
     Cmd *k = emit(OP_CALL);
-    if (ncallfix < 256) { callfix[ncallfix].cmd = (int)(k - S.cmds); snprintf(callfix[ncallfix].name, 40, "%s", sval(1) ? sval(1) : ""); callfix[ncallfix].line = curLine; ncallfix++; }
+    k->i[1] = !strcmp(c, "next");
+    if (ncallfix < 512) { callfix[ncallfix].cmd = (int)(k - S.cmds); snprintf(callfix[ncallfix].name, 40, "%s", sval(1) ? sval(1) : ""); callfix[ncallfix].line = curLine; ncallfix++; }
   } else if (!strcmp(c, "toast")) {
     emit(OP_TOAST)->s[0] = sval(1) ? sval(1) : "";
   } else if (!strcmp(c, "chance")) {
     Cmd *k = emit(OP_CHANCE);
     k->i[0] = ival(1, 50);
     need_label(sval(2), &k->i[1]);
+  } else if (parse_mission(c)) {
   } else if (!strcmp(c, "end")) {
     emit(OP_END);
   } else {
@@ -661,6 +732,25 @@ static void parse_kv(char *line) {
   }
 }
 
+/* wydarzenie miejskie: script, npc SPRITE [SPRITE2 SPRITE3], call "tekst", hours OD DO, weight N, region ID, once, if/ifnot ZMIENNA */
+static void parse_event_line(char *line) {
+  tokenize(line);
+  if (!ntok) return;
+  const char *k = tok[0];
+  EventDef *d = &S.events[S.nevents - 1];
+  if (!strcmp(k, "script")) snprintf(d->scriptName, sizeof d->scriptName, "%s", sval(1) ? sval(1) : "");
+  else if (!strcmp(k, "npc")) { for (int i = 0; i < 3 && sval(i + 1); i++) { snprintf(d->sprite[i], sizeof d->sprite[i], "%s", sval(i + 1)); if (!art_exists(d->sprite[i])) err("nieznany sprite '%s'", d->sprite[i]); } }
+  else if (!strcmp(k, "call")) snprintf(d->call, sizeof d->call, "%s", sval(1) ? sval(1) : "");
+  else if (!strcmp(k, "hours")) { d->h0 = ival(1, 0); d->h1 = ival(2, 24); }
+  else if (!strcmp(k, "weight")) d->weight = ival(1, 10);
+  else if (!strcmp(k, "region")) snprintf(d->regionName, sizeof d->regionName, "%s", sval(1) ? sval(1) : "");
+  else if (!strcmp(k, "once")) d->once = 1;
+  else if (!strcmp(k, "if") || !strcmp(k, "ifnot")) {
+    int q = 0; while (q < 2 && d->condVar[q] >= 0) q++;
+    d->condVar[q] = var_find(sval(1) ? sval(1) : "?", 1); d->condNeg[q] = !strcmp(k, "ifnot"); S.varReads[d->condVar[q]]++;
+  } else err("nieznany klucz wydarzenia '%s'", k);
+}
+
 static void begin_section(char *line) {
   close_section();
   tokenize(line + 1);
@@ -699,6 +789,15 @@ static void begin_section(char *line) {
     S.scripts[curScript].start = S.ncmds;
     nlabels = 0; nfixups = 0;
     sec = SEC_SCRIPT;
+  } else if (!strcmp(t, "event")) {
+    if (S.nevents >= MAX_EVENTS) { err("za dużo wydarzeń", NULL); return; }
+    EventDef *d = &S.events[S.nevents++];
+    memset(d, 0, sizeof *d);
+    snprintf(d->id, sizeof d->id, "%s", id);
+    d->h1 = 24; d->weight = 10; d->region = -1; d->line = curLine;
+    d->condVar[0] = d->condVar[1] = d->condVar[2] = -1;
+    char vn[40]; snprintf(vn, sizeof vn, "_zd_%s", id); d->doneVar = var_find(vn, 1);
+    sec = SEC_EVENT;
   } else if (!strcmp(t, "end")) {
     sec = SEC_NONE;
   } else err("nieznana sekcja '@%s'", t);
@@ -747,6 +846,7 @@ int story_load(const char *text) {
     switch (sec) {
       case SEC_SCRIPT: case SEC_MENU: parse_script_line(t); break;
       case SEC_MAP: parse_map_line(t); break;
+      case SEC_EVENT: parse_event_line(t); break;
       case SEC_GAME: case SEC_ITEM: case SEC_ENEMY: parse_kv(t); break;
       default: err("tekst poza sekcją", NULL);
     }
@@ -767,6 +867,26 @@ int story_load(const char *text) {
       c->i[0] = map_resolve(c->s[0], &c->i[1], &c->i[2]);
       if (c->i[0] < 0) err("nieznana mapa '%s'", c->s[0]);
     }
+    if (c->op == OP_MISSION && c->s[1] && c->n != MI_TITLE && c->n != MI_RIDE) { /* miejsca w poleceniach misji */
+      if ((c->n == MI_REACH || c->n == MI_PARK) && c->i[3]) {
+        int ok = 0;
+        for (int m = 0; m < S.nmaps && !ok; m++) for (int q = 0; q < S.maps[m].nents; q++) if (!strcmp(S.maps[m].ents[q].id, c->s[1])) { ok = 1; break; }
+        if (!ok) err("reach: brak postaci '%s'", c->s[1]);
+      } else {
+        int x = c->n == MI_MCAR || c->n == MI_NPCCAR ? c->i[2] : c->i[0], y = c->n == MI_MCAR || c->n == MI_NPCCAR ? c->i[3] : c->i[1], m = map_resolve(c->s[1], &x, &y);
+        if (m < 0) err("nieznane miejsce '%s'", c->s[1]);
+        else if (x < 0 || y < 0 || x >= S.maps[m].w || y >= S.maps[m].h) err("miejsce poza mapą '%s'", c->s[1]);
+        else if (c->n == MI_REACH && tile_solid(S.maps[m].tiles[y][x])) warn("cel misji na ścianie: %s", c->s[1]);
+        if (c->s[2] && c->n == MI_NPCCAR) { x = c->i[4]; y = c->i[5]; if (map_resolve(c->s[2], &x, &y) < 0) err("nieznane miejsce '%s'", c->s[2]); }
+      }
+    }
+  }
+  for (int i = 0; i < S.nevents; i++) {
+    EventDef *d = &S.events[i];
+    curLine = d->line;
+    d->script = script_find(d->scriptName);
+    if (d->script < 0) err("nieznany skrypt '%s'", d->scriptName);
+    if (d->regionName[0] && (d->region = region_find(d->regionName)) < 0) err("nieznana dzielnica '%s'", d->regionName);
   }
   for (int m = 0; m < S.nmaps; m++) {
     MapDef *md = &S.maps[m];

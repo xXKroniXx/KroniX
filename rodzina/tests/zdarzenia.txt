@@ -1,0 +1,89 @@
+# Każde wydarzenie miejskie musi dojść do końca przy dowolnych wyborach.
+wait 10
+debug newgame
+autoplay 2
+untilidle
+debug set SZEF 1
+debug warp miasto 137 114 down
+debug script e_zlodziej
+untilidle
+debug killall
+untilidle
+debug warp miasto 137 114 down
+debug script e_silnik
+untilidle
+debug killall
+untilidle
+debug warp miasto 137 114 down
+debug script e_karty
+untilidle
+debug killall
+untilidle
+debug warp miasto 137 114 down
+debug script e_grajek
+untilidle
+debug killall
+untilidle
+debug warp miasto 137 114 down
+debug script e_weteran
+untilidle
+debug killall
+untilidle
+debug warp miasto 137 114 down
+debug script e_zegarek
+untilidle
+debug killall
+untilidle
+debug warp miasto 137 114 down
+debug script e_stragan
+untilidle
+debug killall
+untilidle
+debug warp miasto 137 114 down
+debug script e_zasadzka
+untilidle
+debug killall
+untilidle
+debug warp miasto 137 114 down
+debug script e_chlopiec
+untilidle
+debug killall
+untilidle
+debug warp miasto 137 114 down
+debug script e_bokser
+untilidle
+debug killall
+untilidle
+debug warp miasto 137 114 down
+debug script e_podrozny
+untilidle
+debug killall
+untilidle
+debug warp miasto 137 114 down
+debug script e_podrozny2
+untilidle
+debug killall
+untilidle
+debug warp miasto 137 114 down
+debug script e_swat
+untilidle
+debug killall
+untilidle
+debug warp miasto 137 114 down
+debug script e_mandat
+untilidle
+debug killall
+untilidle
+debug warp miasto 137 114 down
+debug script e_ulotka
+untilidle
+debug killall
+untilidle
+debug warp miasto 137 114 down
+debug script e_wiersz
+untilidle
+debug killall
+untilidle
+expect mode 1
+expect script 0
+quit

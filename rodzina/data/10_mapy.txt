@@ -2,7 +2,7 @@
 
 @map dom
 ambient room
-name "Mieszkanie Kowalskich"
+name "Mieszkanie Vitale"
 music polonia
 night 120
 interior 1.5
@@ -18,6 +18,7 @@ iiiiDiiiii
 endtiles
 npc mama 7 3 mama left s_mama
 obj zdjecie 3 3 papers down s_zdjecie
+npc lucia_d 3 4 lucia up - if _SC_MAMA_LUCIA
 obj radio_dom 2 1 radio down s_dom_sen
 warp 4 6 miasto 100 112 down
 
@@ -1117,7 +1118,7 @@ x;;;;;T;;;;;;llll;;;;;;;;;;;;;;;;;;;;N;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;N;N;;;;;;
 x;;;;;;;;;;;lllll;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;N;;;;;;;;;;;;;;;;;;;;;;;;;;;;,,c....,,UUUUUUU,...,UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU,...,UUUUUUUUUUUUUUUUU,,c....,,UUUUUU~~~~~~~~~~UUUUUUUU,,...,,:UUUUUUUUUUUUUUUUUUUU,,.....,,:UUUUUUUUUUU:,,...,,UUUUUUUUU,,,.......,,,""""""//"T"""""""//"""""""""""""""""""~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 x;;;^;N;;;;;llll;;;;;;N;;;;;;;;;;;;N;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;N;;;;;;;;;^;;,,.....,,UUUUUUU,...,UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU,...,UUUUUUUUUUUUUUUUU,,.....,,UUUUUU~~~~~~~~~~UUUUUUUU,,...,,:UUUUUUUUUUUUUUUUUUUU,,.....,,:UUUUUUUUUUU:,,...,,UUUUUUUUU,,,.......,,,""T"""//"""""""""//"""""""""""""""""""~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 x;;;;;;;;;;;llll;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;N;;;;;;;;;;;;;;;;;;;;;;;,,.....L,UUUUUUU,...,UUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUU,...,UUUUUUUUUUUUUUUUU,,.....L,UUUUUU~~~~~~~~~~UUUUUUUU,,...,,:UUUUUUUUUUUUUUUUUUUU,,.....L,:UUUUUUUUUUU:,,...,,UUUUUUUUU,,,.......L,,""""""//"""""""""//""""""""""""""""""""~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-x;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;,,c....,,UUUUUDU,...,GGaDaGGUUUUUUUUUDUUUUUUUUUUUGaDaGUUU,...,UUUDUUUUUUUUGDGUU,,.....,,UUDUUU~~~~~~~~~~UUUUUUUU,,...,,:UUUUUUUUUUUUUUUUUUUU,,.....,,:UUUUUUUUUUU:,,...,,UUUUUUUUU,,T.......,,,""""""//"""""""""//""""""""""""""""""""~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+x;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;,,c....,,UUUUUDU,...,GGaDaGGUUUUUUUUUDUUUUUUUDUUUGaDaGUUU,...,UUUDUUUUUUUUGDGUU,,.....,,UUDUUU~~~~~~~~~~UUUUUUUU,,...,,:UUUUUUUUUUUUUUUUUUUU,,.....,,:UUUUUUUUUUU:,,...,,UUUUUUUUU,,T.......,,,""""""//"""""""""//""""""""""""""""""""~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 x;llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll,,.....,,,,,,,,,,...,L,,,,,,,,,,,,L,,,,,,,,,,,,,,,,,,,,tt,...,,,,,,,,,,,,,,,,,,,,.....,,,,,,,,**********,,,,,,,,,,...,,,,,,,,,,,,,,,,,,,,,,,,,.....,,,,,,,,,,,,,,,,,...L,,,,,,,,,,,,,.......,,,,,,,,,,,,,,,,,,,,,,,,,,,"""""""""""""""~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 x;llllllllllllllllllllllllllllllllllllllllllllllllUUUUUUUUUUllllllllllllllllllllllllll,,.....,,,,,,,,,,...,,,,,,,,,,,,,,,,,,,Xk,,,,,,L,,,,,,,,,,...,,,,,,,,,,,,L,,,,,L,.....,,,,L,,,**********,,,,,,,,L,...,,,,,,L,,,,,,,,,,L,,,,,,,.....,,,,,,,,,L,,,,,,,...,,,,,,,,,,,L,,.......,L,,,,,,,,,,L,,,,,,,,,,,,,,"""""""""""""""~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 x;llllllllllllllllllllllllllllUUUUUUUUUUUUUUUUllllUUUUUUUUUUllllllllllllllllllllllllll,Lc....,,.....................................................................................++++++++++..............................................................................................................."""""""""""""""~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1156,7 +1157,7 @@ x;llllllllllllllllllllUUUUUUUUUUUUUUUlllllllll,,.....,,lllllllllllllllllllllllll
 x;llllllllllllllllllllUUUUUUUUUUUUUUUlllllllll,,.....,,lllllllllllllllllllllllllllllll..............................................................................................++++++++++.......................................................................................""""""//"""""""""//"""""""""""""""""""""";~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 x;lllUUUUUUUUUUUUUllllUUUUUUUUUUUUUUUlllllllll,,.....,,lllllllllllllllllllllllllllllll,,.....,,,L,,,,,,...,L,,,,,,,,,,L,,,,,,,,,,L,,,,,,,,,,L,,,...,,,,L,,,,,,,,,,L,,,,.....,L,,,,,,**********,,,,,L,,,,...,,,L,,,,,,,,,,L,,,,,,,,,,.....,,,,,,L,,,,,,,,,,...,,,,,,,,L,,,,,.......,,,""""""//"""""""""//"""""""""""""""""""""";~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 x;lllUUUUUUUUUUUUUllllUUUUUUUUUUUUUUUlllllllll,,.....,,lllllllllllllllllllllllllllllll,,.....,,,,,,,,,L...,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,L...,,,,,,,,,,,,,,,,,,,,.....,,,,,,,,**********,,,,,,,,,,...,,,,,,,,,,,,,,,,,,,,,,,,,.....,,,,,,,,,,,,,,,,,...,,,,,,,,,,,,,,.......,,,""""""//"""""""""//"""""""""""""""""""""";~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-x;lllUUUUUUUUUUUUUllllUUUUUUUUUUUUUUUl::llllll,L.....,,lUUUUUUUUUUUUUUUUUUUUUUUUllllll,L.....,,UUUUUUU,...,""""""""""UUUUU""""""""""""""""""""",...,UUUUUUUUUUDUUUUUU,L.....,,UUUUUU~~~~~~~~~~UUUUUUUU,,...,,UUUUUUUUUUUUUUUUUUUU:,L.....,,UUUUUUUUUUUUU,L...,,:::::::::,,L.......,,,""""""//"""""""""//""T""""""""""""""""vvvvv~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+x;lllUUUUUUUUUUUUUllllUUUUUUUUUUUUUUUl::llllll,L.....,,lUUUUUUUUUUUUUUUUUUUUUUUUllllll,L.....,,UUUUUUU,...,""""""""""UUUUU""""""""""""""""""""",...,UUUUUUUUUUDUUUUUU,L.....,,UUUUUU~~~~~~~~~~UUUUUUUU,,...,,UUUUUUUUUUDUUUUUUUUU:,L.....,,UUUUUUUUUUUUU,L...,,:::::::::,,L.......,,,""""""//"""""""""//""T""""""""""""""""vvvvv~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 x;lllUUUUUUUUUUUUUllllUUUUUUUUUUUUUUUl::llllll,,.....,,lUUUUUUUUUUUUUUUUUUUUUUUUllllll,,.....,,UUUUUUU,...,"""""UUUU"UUUUUUUUUU""""""UUUUU""""",...,UUUUUUUUUUUUUUUUU,,.....,,UUUUUU~~~~~~~~~~UUUUUUUU,,...L,UUUUUUUUUUUUUUUUUUUU:,,.....,,UUUUUUUUUUUUU,,...,,:::::::::,,,.......,,,"""T""//"""""N"""//"""""""""""""""""""vvvvv~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 x;lllUUUUUUUUUUUUUllllUUUUUUUUUUUUUUUl::llllll,,.....,,lUUUUUUUUUUUUUUUUUUUUUUUUllllll,,c...c,,UUUUUUU,...,UUUU"UUUU"UUUUUUUUUU"UUUU"UUUUU"UUUU,...,UUUUUUUUUUUUUUUUU,,.....,,UUUUUU~~~~~~~~~~UUUUUUUU,,...,,UUUUUUUUUUUUUUUUUUUU:,,.....,,UUUUUUUUUUUUU,,...,,:::::::::,,,.......T,,""""""//"""""""""//"""""""""""""""""""vvvvv~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 x;lllUUUUUUUUUUUUUllllUUUUUUUUUUUUUUUl::llllll,,....c,,lUUUUUUUUUUUUUUUUUUUUUUUUllllll,,.....,,UUUUUUU,...,UUUU"UUUU"UUUUUUUUUU"UUUU"UUUUU"UUUU,...,UUUUUUUUUUUUUUUUU,,....c,,UUUUUU~~~~~~~~~~UUUUUUUU,,...,,UUUUUUUUUUUUUUUUUUUU:,,.....,,UUUUUUUUUUUUU,,...,,UUUUUUUUU,,,.......,,,""""""//"""""""""//"""""""""""""""""""vvvvv~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1167,7 +1168,7 @@ x;llllllllllllllllllllllllllllllllllll::llllll,,.....,,lUUUUUUUUUUUUUUUUUUUUUUUU
 x;llllllllllllllllllllllllllllllllllll::llllll,,.....,,lUUUUUUUUUUUUUUUUUUUUUUUUllllll,,.....,,T"""""",...,"""""""""""""""""""""""""""""""""""",...,""""UUUUUUUUUUUUU,,.....,,UUUUUU~~~~~~~~~~UUUUUUUU,,...,,UUUUUUUUUUUUUUUUUUUU:,,.....,,k::::::k:::::,,...,,UUUUUUUUU,,,.......,,,""""""//"""""""""//"""""""""""""""""""vvvvv~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 x;llllllllllllllllllllllllllllllllllll::llllll,L.....,,lUUUUUUUUUUUUUUUUUUUUUUUUllllll,L.....,,""""""",...,"""""""""""""""""""""""""""""""""""",...,""""UUUUUUUUUUUUU,Lc....,,UUUUUU~~~~~~~~~~UUUUUUUU,,...,,UUUUUUUUUUUUUUUUUUUU:,Lc....,,:::::::::::::,,...,,UUUUUUUUD,,L.......,,,""N"""//"T"""""""//"""""""""""""""""""vvvvv~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 x;llllllllllllllllllllllllllllllllllll::llllll,,.....,,lUUUUUUUUUUUUUUUUUUUUUUUUllllll,,.....,,:::::::L...,::::::::::::::::::::::::::::::::::::L...,::::::::k::::::::,,.....,,UUUUUU~~~~~~~~~~UUUUUUUU,,...,,UUUUUUUUUUUUUUUUUUUU:,,c....,,:::::::::::::,,...,,UUUUUUUUU,,,.......,,,""""""//"""""""""//"""""""""""""""""""vvvvv~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-x;llllllllllllllllllllllllllllllllllll::llllll,,.....,,lUUUUUUUUUUUUUUUUUUUUUUUUllllll,,.....,,:::::::,...,::::::::::::::::::::::::::::::::::::,...,:::::::::::::::::,,.....,,UUUUUU~~~~~~~~~~UUUUUUUU,,...,,UUUUUUUUUUUUUUUUUUUU:,,.....,,:::::::::::::,L...,,UUUUUUUUU,,T.......,,,""""""//"""""""""//"""""""""""""""""""vvvvv~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+x;llllllllllllllllllllllllllllllllllll::llllll,,.....,,lUUUUUUUUUUUUUUUUUUUDUUUUllllll,,.....,,:::::::,...,::::::::::::::::::::::::::::::::::::,...,:::::::::::::::::,,.....,,UUUUUU~~~~~~~~~~UUUUUUUU,,...,,UUUUUUUUUUUUUUUUUUUU:,,.....,,:::::::::::::,L...,,UUUUUUUUU,,T.......,,,""""""//"""""""""//"""""""""""""""""""vvvvv~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 x;llllllllllllllllllllllllllllllllllll::llllll,,.....,,lllllllllllllllllllllllllllllll,,.....,,""""""",...,"T"""T"""""""""""""""""""""""""""""",...,""""""""""""""""",,.....,,UUUUUU~~~~~~~~~~UUUUUUUU,,...L,:::::::::::::::::::::,,.....,,:::::::::::::,,...,,UUUUUUUUU,,,.......T,,""""""//"""""""T"//"""""""""""""""""""vvvvv~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 x;llllllllllllllllllllllllllllllllllll::llllll,,.....,,lUUUUUUUUUUUUUUllllllllllllllll,,.....,,""""""",...,""T""""""""""""""""""""""""""""""""",...,""""""""""""""""",,.....,,UUUUUU~~~~~~~~~~UUUUUUUU,,...,,:::::::::::XX::::::::,,.....,,:::::::::::::,,...,,UUUUUUUUU,,,.......,,,"N""""//"""""""T"//""""""""""""""""""vvvvv~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 x;llllllllllllllllllllllllllllllllllll::llllll,,....cL,lUUUUUUUUUUUUUUllllllllllllllll,,.....L,""""""",...,"""""""""""""""""T"""""""""""""""""",...,"""""T""""""""""T,,c....L,UUUUUU~~~~~~~~~~UUUUUUUU,,...,,UUUUUUUUUUUUUUUUUUUUU,,.....L,UUUUUUUUUUUUU,,...,,UUUUUUUUU,,,.......L,,""""""//"""""""""//"T""""""""""""""""vvvvv~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1237,16 +1238,20 @@ npc bronek 121 113 bronek down s_bronek
 npc menel 99 117 menel up s_menel wander
 npc robotnik 113 117 robotnik up s_robotnik wander
 npc zoska 104 118 zoska up s_zoska
-npc vito_p 111 113 vito down s_vito_polonia if PIEKARNIA_OK ifnot DON_POZNANY
+npc nico_p 111 113 nico down s_nico_polonia if PIEKARNIA_OK ifnot NICO_POZNANY
 warp 137 111 trattoria 6 8 up
 warp 151 111 kosciol 7 11 up
 warp 161 111 sklep 4 5 up
-npc vito 138 112 vito down s_vito if DON_POZNANY ifnot DON_NIE_ZYJE
+npc nico 138 112 nico down s_nico if DON_POZNANY ifnot DON_NIE_ZYJE
 npc luigi 137 118 pan up s_luigi
 npc rosa 141 117 pani up s_rosa
 npc paddy 156 118 paddy up s_paddy
-npc stefek 160 117 stefek up s_kierowca if DON_POZNANY ifnot STEFEK_OUT
-npc kierowca2 160 117 mafioso up s_kierowca if STEFEK_OUT
+npc santo 160 117 santo up s_santo if DON_POZNANY ifnot SANTO_OUT
+npc kierowca2 160 117 mafioso up s_tony if SANTO_OUT
+npc gino_u 160 113 gino down s_gino_ulica if M_DOKI
+npc lucia_u 132 112 lucia down s_lucia_klucz if M_PRACOWNIA
+npc nico_u 139 113 nico down s_nico_auto if M_BROWAR
+npc nico_w 139 113 nico down s_nico_auto if M_POSCIG
 npc gliniarz 149 112 gliniarz down s_gliniarz wander
 npc pani2 154 117 pani up s_przechodzien wander
 npc parada1 144 113 flapper down - dance if _S_K_BALBO
@@ -1261,10 +1266,34 @@ warp 216 191 herbaciarnia 6 7 up
 npc straz_t 217 192 triada down s_straz_triady
 npc chinka 224 197 pani up s_przechodzien wander
 npc sprzedawca 226 192 triada down s_sprzedawca
-npc gino_d 330 60 gino left s_gino_doki if MISJA_DOKI ifnot DOKI_OK
+npc gino_d 330 60 gino left - if _SC_DOKI
+npc bosman 336 60 bosman left - if _SC_BOSMAN
 npc dokowiec 338 61 dokowiec left s_dokowiec wander
-npc mickey 336 61 mickey left s_mickey if DOKI_WALKA_OK ifnot MICKEY_DONE
+npc mickey 336 61 mickey left - if _SC_MICKEY
 warp 120 171 browar 13 14 up
+warp 131 111 pracownia 5 7 up if KLUCZ_PRACOWNI
+obj drzwi_p 131 112 note down s_drzwi_pracowni ifnot KLUCZ_PRACOWNI
+warp 215 150 dworzec 13 13 up
+warp 75 161 huta 17 18 up if M_HUTA_WEJ
+warp 212 129 gabinet 2 9 up if M_RATUSZ_WEJ
+npc santo_p 299 34 santo right - if _SC_WALSH
+npc walsh_p 301 34 walsh left - if _SC_WALSH
+npc lucia_f 291 135 lucia up - if _SC_FONTANNA
+npc kane_r 214 131 kane down - if _SC_KANE_RATUSZ
+npc kane_o 215 131 ochroniarz down - if _SC_KANE_RATUSZ
+npc sedzia 282 206 sedzia right - if _SC_SEDZIA
+npc fabrizio_c 47 33 fabrizio down - if _SC_CHATA
+npc nico_c 52 35 nico left - if _SC_CHATA_NICO
+npc bronek_c 78 164 bronek down - if _SC_BRONEK_ZEW
+npc kane_l 340 91 kane left - if _SC_LATARNIA
+npc lucia_l 338 93 lucia right - if _SC_LAT_LUCIA
+npc kessler_l 330 92 kessler right - if _SC_LAT_KESSLER
+npc wyscig 266 176 lucky down s_wyscig_start if WYSCIG_OTWARTY
+npc percy 266 176 lucky down - if _S_K_WYSCIG ifnot WYSCIG_OTWARTY
+npc lucia_w 266 178 lucia down - if _S_K_WYSCIG
+npc walsh_b 170 119 walsh down - if _S_K_WALSH ifnot _WALSH_JEDZIE
+npc lucia_r2 213 131 lucia left - if _S_K_RATUSZ
+npc rosa_n 143 118 pani left - if _S_K_PAOLO
 warp 263 159 salon_aut 9 11 up
 warp 241 181 warsztat 7 9 up
 warp 158 150 szpital 7 8 up
@@ -1295,8 +1324,8 @@ QQQQQDQQQQQQ
 endtiles
 warp 5 7 miasto 110 112 down
 npc piekarz 3 2 piekarz down s_piekarz
-npc zb1 4 3 sal down s_zbiry_piek if MISJA_PIEKARNIA ifnot PIEKARNIA_OK
-npc zb2 6 3 enzo down s_zbiry_piek if MISJA_PIEKARNIA ifnot PIEKARNIA_OK
+npc zb1 4 3 sal down - if MISJA_PIEKARNIA ifnot PIEKARNIA_OK
+npc zb2 6 3 zbir2 down - if MISJA_PIEKARNIA ifnot PIEKARNIA_OK
 
 @map sklep
 name "Sklep z narzędziami Gina"
@@ -1336,21 +1365,29 @@ jjjjjjDjjjjjjjjjjjjjjj
 endtiles
 warp 6 9 miasto 137 112 down
 npc don 18 2 don down s_don ifnot DON_NIE_ZYJE
+npc fabrizio 16 5 fabrizio right s_fabrizio if DON_POZNANY ifnot FABRIZIO_OUT ifnot MISJA_URODZINY
+npc fabrizio_u 11 2 fabrizio down s_fabrizio if MISJA_URODZINY ifnot STRZELANINA
+npc fabrizio_r 18 2 fabrizio down - if _SC_RADA
+npc nico_r 16 5 nico right - if _SC_RADA
+npc lucia_r 19 5 lucia left - if _SC_RADA
+npc fabrizio_s 18 2 fabrizio down s_fabrizio_szef if DON_NIE_ZYJE ifnot FABRIZIO_OUT ifnot _SC_RADA
 npc kelner 2 2 kelner down s_kelner
 npc lucia 10 6 lucia left s_lucia ifnot _S_K_LUCIA_KSIEGI ifnot _S_K_ZAMACH
-npc vito_hq 8 4 vito down s_vito_hq if SZEF if VITO_ZYJE ifnot _S_K_VITO
+npc nico_hq 8 4 nico down s_nico_hq if SZEF if NICO_ZYJE ifnot _S_K_NICO
 npc bronek_hq 12 7 bronek up s_bronek_hq if SZEF if BRONEK ifnot _S_K_BRONEK
 npc kane 5 6 kane right s_kane if MISJA_URODZINY ifnot STRZELANINA
+npc nico_g 6 2 nico down s_nico_gosc if MISJA_URODZINY ifnot STRZELANINA
 npc gosc1 9 2 pan down s_gosc if MISJA_URODZINY ifnot STRZELANINA
 npc gosc2 12 4 pani left s_gosc if MISJA_URODZINY ifnot STRZELANINA
 obj ksiega 18 3 ledger up s_ksiega if SZEF
+npc lucia_f 16 3 lucia right - if _SC_RADA_L
 npc lucia_o 16 3 lucia right - if _S_K_LUCIA_KSIEGI
 npc bronek_o 16 3 bronek right - if _S_K_BRONEK
 npc gino_o 16 3 gino right - if _S_K_SZCZUR
 npc kessler_o 16 3 kessler right - if _S_K_KESSLER2
 npc agent_o1 15 2 agent down - if _S_K_KESSLER2
 npc agent_o2 19 5 agent left - if _S_K_KESSLER2
-npc vito_o 16 3 vito right - if _S_K_VITO
+npc nico_o 16 3 nico right - if _S_K_NICO
 npc kessler_t 8 5 kessler left - sit if _S_K_KESSLER
 npc lucia_z 11 4 lucia left - sit if _S_K_ZAMACH
 
@@ -1379,8 +1416,10 @@ endtiles
 warp 7 12 miasto 151 112 down
 npc ksiadz 7 2 ksiadz down s_ksiadz
 npc lucia_k 5 4 lucia down s_lucia_pogrzeb if MISJA_POGRZEB ifnot POGRZEB_OK
-npc vito_k 9 4 vito down s_vito_pogrzeb if MISJA_POGRZEB ifnot POGRZEB_OK
-npc enzo_k 11 8 enzo up s_enzo if MISJA_POGRZEB ifnot POGRZEB_OK
+npc nico_k 9 4 nico down s_nico_pogrzeb if MISJA_POGRZEB ifnot POGRZEB_OK
+npc silvio_k 11 8 silvio up s_silvio if MISJA_POGRZEB ifnot POGRZEB_OK
+npc mama_k 2 10 mama up s_mama_pogrzeb if MISJA_POGRZEB ifnot POGRZEB_OK
+npc fabrizio_k 7 5 fabrizio down s_fabrizio_pogrzeb if MISJA_POGRZEB ifnot POGRZEB_OK
 npc babcia 3 6 mama down s_babcia
 npc lucia_c 7 4 lucia down - if _S_K_LUCIA
 
@@ -1435,7 +1474,7 @@ MMMMMMMMMMMMMooMMMMMMMMMMMMM
 endtiles
 warp 13 15 miasto 120 173 left
 warp 14 15 miasto 120 173 left
-npc vito_b 12 13 vito up s_vito_browar if MISJA_BROWAR ifnot BROWAR_OK
+npc nico_b 12 13 nico up - if _SC_BROWAR
 npc robotnik_b 21 12 robotnik left s_robotnik_browar if BROWAR_OK
 
 @map klub
@@ -1490,7 +1529,7 @@ npc lucia_k 11 11 lucia up - if _S_K_KLUB
 npc lucia_k2 11 11 lucia up - if _S_K_REPEAL
 npc kane_k 12 8 kane right - sit if _S_K_KANE
 npc kane_ochr 14 9 ochroniarz left - if _S_K_KANE
-npc vito_k 4 5 vito right - sit if _S_K_REPEAL if _VITO_JEST
+npc nico_k 4 5 nico right - sit if _S_K_REPEAL if _NICO_JEST
 npc bronek_k 18 10 bronek left - if _S_K_REPEAL if BRONEK_ZOSTAL
 
 @map melina
@@ -1730,6 +1769,150 @@ jrrhhrrrrrrrrrrrrrrhhrrrrj
 jrrrrrrrrrrrrrrrrrrrrrrrrj
 jjjjjjjjjjjDjjjjjjjjjjjjjj
 endtiles
+
+@map pracownia
+ambient room
+name "Zakład zegarmistrzowski E. Vitale"
+music noc
+night 120
+interior 1.6
+bg wood
+tiles
+iiiiiiiiiiii
+iSSuu__uSSSi
+i__________i
+i_dd____t__i
+i__________i
+iKKKK_____mi
+i__________i
+iBp_______pi
+iiiiiDiiiiii
+endtiles
+warp 5 8 miasto 131 112 down
+obj zegar_sc 5 1 clock down s_zegar
+obj notatki 2 3 papers down s_notatki
+obj klepsydra 2 5 radio down s_dom_sen
+npc lucia_p 7 4 lucia left - if _SC_PRAC_LUCIA
+npc mama_p 7 5 mama left - if _SC_PRAC_MAMA
+
+@map dworzec
+ambient church
+name "Dworzec Dearborn"
+music noc
+night 120
+interior 3.0
+bg stone
+tiles
+QQQQQQQQQQQQQQQQQQQQQQQQQQQQ
+QqqqqqqqqqqqqqqqqqqKKKKKKKqQ
+QqqqqqqqqqqqqqqqqqqqqqqqqqqQ
+QqqqqqqqqqqIqqqqqIqqqqqqqqqQ
+QqqqqqqqqqqqqqqqqqqqqqqqqqqQ
+QqqeeqqeeqqqqqqqqqqeeqqeeqqQ
+QqqqqqqqqqqqqqqqqqqqqqqqqqqQ
+QqqeeqqeeqqIqqqqqIqeeqqeeqqQ
+QqqqqqqqqqqqqqqqqqqqqqqqqqqQ
+QqqeeqqeeqqqqqqqqqqeeqqeeqqQ
+QqqqqqqqqqqqqqqqqqqqqqqqqqqQ
+QqqqqqqqqqqIqqqqqIqqqqqqqqqQ
+QqXXqqqqqqqqqqqqqqqqqqqqXqqQ
+QpqqqqqqqqqqqqqqqqqqqqqqqqpQ
+QQQQQQQQQQQQQDDQQQQQQQQQQQQQ
+endtiles
+warp 13 14 miasto 215 149 up
+warp 14 14 miasto 215 149 up
+obj skrytki1 2 1 lockers down -
+obj skrytki2 3 1 lockers down -
+obj skrytki3 4 1 lockers down s_skrytka
+obj skrytki4 5 1 lockers down -
+obj skrytki5 6 1 lockers down -
+npc kasjer 22 2 kelner down s_kasjer
+npc podrozny1 4 6 pan down s_podrozny
+npc podrozny2 20 8 pani up s_podrozny
+npc podrozny3 15 4 robotnik left s_podrozny wander
+npc bagazowy 24 11 dokowiec left s_bagazowy
+npc gazeciarz 10 12 gazeciarz right s_gazeciarz
+
+@map huta
+ambient warehouse
+name "South Works — hala wielkiego pieca"
+music akcja
+night 120
+interior 3.0
+tiles
+MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM
+MooooooooooooooooooooooooooooooooooM
+MoXXoooookooookooooooooooooommooomoM
+MoXooooooooooooooooooooooooooooooooM
+MoooooVoooooVoooooVoooooVooooooooooM
+MooooooooooooooooooooooooooooooooooM
+MooooooooIoooooIoooooIoooooooooooooM
+MooooooooooooooooooooooooooMMMoMMMMM
+MoooooVoooooVoooooVoooooVooooooooooM
+MooooooooooooooooooooooooooooooooooM
+MooooooooooooooooooooooooooooooooooM
+MoooXXooooooooooXXookoooooooXXoooooM
+MoooooooooXooooooooooooXoooooXoooooM
+MooooooooooooooooooooooooooooooooooM
+MoooooooooooooooooooooooookooooooooM
+MookooooooookoooooooooooooooooooXXoM
+MooooooXXooooooooooooooooooooooooooM
+MoooooooooooooooooooooooXoooookooooM
+MooooooooooooooooooooooooooooooooooM
+MMMMMMMMMMMMMMMMMDDMMMMMMMMMMMMMMMMM
+endtiles
+warp 17 19 miasto 75 162 down
+warp 18 19 miasto 75 162 down
+npc bronek_z 31 3 bronek left - sit if _SC_BRONEK
+
+@map archiwum
+ambient office
+name "Komenda — archiwum"
+music noc
+night 140
+interior 1.7
+tiles
+QQQQQQQQQQQQQQQQQQQQQQQQQQ
+QooooooooQoSSSSoSSSSoooooQ
+QoddooddoQoooooooooooooomQ
+QooooooooQoSSSSoSSSSoooooQ
+QooooooooooooooooooooooomQ
+QoddooddoQoSSSSoSSSSoooooQ
+QooooooooQooooooooooooXXoQ
+QQQQoQQQQQoSSSSoSSSSoXXXoQ
+QoooooooooooooooooooooooQQ
+QoXooooooooooooooooooooooQ
+QQQQQQoQQQQQQQQoQQQQQQQoQQ
+QmmmoooQeoooooooooQooooooQ
+QoooooooooooooooooooooddoQ
+QoddoooQeooooooKKoQoooooeQ
+QQQQQQQQQQQQDQQQQQQQQQQQQQ
+endtiles
+warp 12 14 miasto 172 105 left
+obj sejf_a 24 1 safe left -
+
+@map gabinet
+ambient office
+name "Ratusz — gabinet Victora Kane'a"
+music biuro
+night 120
+interior 2.2
+tiles
+jjjjjjjjjjjjjjjjjjjj
+jSSSuurrrrrfrrrSSSuj
+jrrrrrrrrrrrrrrrrrrj
+jrrrrrrrrrrrrdddrrrj
+jrhhhrrrrrrrrrrrrrrj
+jrrtrrrrrrrrrrrrrrpj
+jrhhhrrrrrrrrrrrrrrj
+jrrrrrrrrrrrrrrrrrrj
+jprrrrrrrrhhrrhhrrmj
+jrrrrrrrrrrrrrrrrrrj
+jjDjjjjjjjjjjjjjjjjj
+endtiles
+warp 2 10 miasto 212 130 down
+npc kane_g 14 2 kane down - if _SC_KANE_GAB
+npc kane_go 10 3 ochroniarz down - if _SC_KANE_GAB
 
 @map mieszkanie
 ambient room

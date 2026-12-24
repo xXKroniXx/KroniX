@@ -1,0 +1,680 @@
+# ====================================================================== AKT II — RODZINA
+@script m_po_szczurze
+clear M_PO_SZCZURZE
+as don
+if SANTO_ZABITY zabity
+if WALSH podwojny
+"Puściłeś go. Hm. Miłosierdzie to luksus, Vincenzo. Zobaczymy, czy nas na niego stać."
+goto dalej
+:zabity
+"Santo miał dwadzieścia dwa lata. Trzymałem go do chrztu. ...Zrobiłeś to, co trzeba. Dlatego robią to młodzi."
+add ZAUFANIE 5
+goto dalej
+:podwojny
+"Santo będzie karmił Walsha naszymi bajkami? Ha! Ettore by się uśmiechnął. On też nigdy nie wyrzucał zepsutych części."
+add ZAUFANIE 10
+:dalej
+as vincenzo
+"Santo nie powiedział policji o łodzi. Walsh wiedział wcześniej. „Od dżentelmena z dobrą pamięcią.”"
+say - "Capo Fabrizio przestaje mieszać kawę."
+as fabrizio
+"Kapuś przed śmiercią powie wszystko. Zwłaszcza coś takiego."
+as don
+"Być może. Zostawcie nas, Fabrizio."
+say - "Kiedy drzwi się zamykają, Don Salvatore wygląda nagle na bardzo starego człowieka."
+as don
+"Od dziś jesz przy moim stole. Kto je przy moim stole, tego nazwiska nikt na tej ulicy nie wymawia szeptem."
+cash 250
+fade out
+title "AKT II" "Rodzina"
+time 19 30
+weather 0
+music italia
+fade in
+say - "Tydzień później. Taylor Street mówi ci dzień dobry. Luigi przysyła oliwę. Paddy przysyła „herbatę”."
+as lucia
+"Vincenzo. Umiesz prowadzić coś, co nie jest ciężarówką?"
+"Papà pozwolił mi pojechać na jazz. Pod warunkiem, że pojedzie ze mną ktoś „poważny”. Powiedziałam, że jesteś najnudniejszym człowiekiem, jakiego znam."
+menu
+ opt "Najnudniejszy człowiek w Chicago, do usług." uslugi
+ opt "To rozkaz Dona czy pani zaproszenie?" zaproszenie
+endmenu
+:uslugi
+"Widzisz? Nawet żarty masz na serio."
+goto auto
+:zaproszenie
+add LUCIA_ZAUFANIE 1
+"Rozkaz. ...Zaproszenie. Czy to ważne, skoro i tak prowadzisz?"
+:auto
+next m_blue_moon
+
+# ---------------------------------------------------------------------- Blue Moon
+@script m_blue_moon
+fade out
+time 20 30
+warp miasto 139 113 left
+fade in
+checkpoint
+mcar limo 0 @miasto 137 114
+quest glowne "Zabierz Lucię do klubu Blue Moon na North Side."
+board "Wsiądź do limuzyny Dona"
+sub lucia "Grand Avenue, przy State. Neon widać z trzech przecznic."
+sub lucia "Wiesz, że mam dyplom z rachunkowości? U sióstr. Z wyróżnieniem. Papà oprawił go w ramkę i powiesił w spiżarni."
+sub vincenzo "Dlaczego w spiżarni?"
+sub lucia "Bo tam wchodzi tylko Beppe, a on nie umie czytać."
+sub lucia "Twój ojciec dawał mi stare rachunki do ćwiczeń. Ukrywał w nich błędy. Jak znalazłam wszystkie, dostawałam zegar bez wskazówek do rozebrania."
+sub vincenzo "Mnie dawał zegary z jednym zębem za dużo."
+park "Jedź do klubu Blue Moon (Grand i State)" @miasto 230 23 5
+waitsub
+fade out
+warp klub 10 12 up
+music bar
+set _SC_BM 1
+fade in
+as kierownik
+"Panna Marino! Stolik pod sceną. Szampan z prawdziwej Francji, etykieta z prawdziwej drukarni."
+as lucia
+"Tylko nie zerkaj na drzwi co pięć sekund. Wyglądasz jak kasa pancerna."
+menu
+ opt "Zatańczymy?" taniec
+ opt "Patrzę na drzwi, bo tamci trzej na nas patrzą." tamci
+endmenu
+:taniec
+add LUCIA_ZAUFANIE 1
+set LUCIA_TANIEC 1
+say - "Trąbka zaczyna wolny numer. Lucia tańczy lepiej, niż powinna umieć dziewczyna, której dyplom wisi w spiżarni."
+as lucia
+"Nie depczesz po palcach. Ojciec cię nauczył?"
+as vincenzo
+"Metronom."
+goto kane
+:tamci
+"Wiem. Ludzie Russo. Siedzieli tu, zanim weszliśmy. Dlatego wybrałam stolik pod sceną, a nie przy oknie."
+:kane
+say - "Do stolika podchodzi mężczyzna w cylindrze i białym garniturze. W dłoni ma laskę ze srebrną gałką. Kłania się tak, jakby kłanianie się było jego wynalazkiem."
+as kane
+"Panna Marino. Zachwycająca, jak zawsze. A to musi być młody Vitale."
+"Victor Kane. Nieruchomości, polityka, dobre uczynki. Pański ojciec naprawiał mi repetier. Genialny człowiek. Wielka szkoda. Naprawdę — wielka szkoda."
+say vincenzo "{s}Człowiek z laską. Srebrna gałka. Paddy mówił: stukał o bruk co drugi krok. Ale ten nie stukał. Nosił ją jak kwiat.{-}"
+menu
+ opt "Znał pan mojego ojca? Kiedy widział go pan ostatni raz?" kiedy
+ opt "Piękna laska, panie Kane." laska
+ opt "Panna Marino i ja właśnie wychodziliśmy." wych
+endmenu
+:kiedy
+"Na początku marca, tamtego roku. Przyniósł mi zegarek. Był... roztargniony. Zapomniał nawet o rachunku. Do dziś jestem mu winien cztery dolary."
+set KANE_TROP 1
+goto dalej
+:laska
+"Prawda? Sprowadzam je z Londynu. Mam zwyczaj obdarowywać nimi przyjaciół. Lojalność trzeba mieć na czym oprzeć."
+set KANE_TROP 1
+set WIE_LASKI 1
+goto dalej
+:wych
+"Oczywiście. Młodość. Proszę mnie kiedyś odwiedzić w ratuszu, panie Vitale. Lubię ludzi, którzy znają się na mechanizmach."
+:dalej
+say - "Kane odchodzi. Trzej mężczyźni przy barze wstają, jakby ktoś zgasił im światło."
+as zbir
+"Panienko Marino. Pan Russo pyta, czy już się pani znudziły zegarki. Syn pana Russo wciąż jest kawalerem."
+as lucia
+"Proszę powiedzieć panu Russo, że wolę zakon."
+music walka
+spawn rus_bandzior 13 10
+spawn rus_bandzior 16 9
+spawn rus_bandzior 12 9
+objective "Wyprowadź ludzi Russo z klubu (pięściami — to porządny lokal)"
+waitkill
+music bar
+as kierownik
+"Proszę się nie martwić o stolik, panie Vitale. Ani o lustro. Ani o kontrabas."
+as lucia
+"Najnudniejszy człowiek w Chicago..."
+"Nie chcę jeszcze wracać. Jedź nad jezioro. Do fontanny."
+clear _SC_BM
+fade out
+time 23 10
+warp miasto 232 26 left
+music noc
+fade in
+checkpoint
+mcar limo 0 @miasto 230 24
+board "Wsiądź do limuzyny"
+sub lucia "Russo chce mnie za synową od dwóch lat. Dla pokoju. Papà powiedział „zobaczymy”. Wiesz, co znaczy „zobaczymy” na Sycylii?"
+sub vincenzo "Że nie."
+sub lucia "Że jeszcze nie."
+park "Jedź do fontanny w Grant Parku" @miasto 284 124 6
+waitsub
+set _SC_FONTANNA 1
+fade out
+warp miasto 290 136 up
+fade in
+cam orbit 13 47.5 9 3 4 150
+as lucia
+"Latem puszczają tu kolorowe światła. Teraz jest tylko woda. Wolę samą wodę."
+"To ja przynosiłam koperty twojej matce."
+menu
+ opt "Dlaczego?" czemu
+ opt "Domyśliłem się. Pachniały perfumami i wstydem." domysl
+ opt "Skąd miałaś pieniądze?" skad
+endmenu
+:czemu
+"Bo Papà nie spał przez rok po śmierci twojego ojca. A człowiek, którego okradziono, śpi. Nie śpi ten, który coś wie."
+goto dalej2
+:domysl
+"Wstydem? ...Tak. Pewnie tak."
+"Papà nie spał rok po śmierci twojego ojca. Okradziony człowiek śpi. Nie śpi ten, który coś wie."
+add LUCIA_ZAUFANIE 1
+goto dalej2
+:skad
+"Z rachunków. Znalazłam w nich dwadzieścia dolarów miesięcznie, których nikt nie umiał policzyć. Twój ojciec dobrze mnie wyszkolił."
+"Papà nie spał rok po jego śmierci. Okradziony człowiek śpi. Nie śpi ten, który coś wie."
+add LUCIA_ZAUFANIE 1
+:dalej2
+"Ettore przyszedł do nas dzień przed zniknięciem. Zamknęli się w gabinecie. Słyszałam tylko jedno zdanie. Mówił: „Złodziej siada z nami do stołu, Salvatore.”"
+as vincenzo
+"I Don nic nie zrobił."
+as lucia
+"Powiedział: „zobaczymy”."
+clear _SC_FONTANNA
+set WIE_KOPERTY 1
+set LUCIA_PRAWDA 1
+add LUCIA_ZAUFANIE 1
+cam off
+fade out
+time 10 0
+warp miasto 134 112 down
+music italia
+fade in
+set M_TRIADA 1
+objective "Don Salvatore cię wzywa" @don
+quest glowne "Ojciec powiedział Donowi, że złodziej siedzi z nimi przy stole. Na razie zachowaj to dla siebie. Don ma dla ciebie nowe zadanie."
+
+# ---------------------------------------------------------------------- Chinatown
+@script m_triada
+clear M_TRIADA
+as don
+"Lucia mówi, że lustro w Blue Moon było stare. Gratuluję. Powiedz mi teraz o Russo."
+"On się zbroi. Kupuje Thompsony i ludzi z pustym żołądkiem. Potrzebuję przyjaciela po drugiej stronie miasta."
+"Lee Wong. Herbaciarnia Złoty Smok w Chinatown. Dwa razy odmówił Fabriziowi. Z tobą może porozmawia. Bądź uprzejmy — on ceni maniery wyżej niż pieniądze."
+set MISJA_TRIADA 1
+quest glowne "Zdobądź poparcie Lee Wonga. Herbaciarnia Złoty Smok w Chinatown (auto, kolejka „L” albo taksówka)."
+reach "Jedź do Chinatown i wejdź do herbaciarni Złoty Smok" @lee 4
+music chiny
+as lee
+"Proszę usiąść, panie Vitale. Herbata jaśminowa. Uspokaja przed trudnymi rozmowami."
+"Capo Conti przyszedł do mnie w kapeluszu i nie dopił filiżanki. Pan zdjął czapkę już na progu."
+say - "W kącie stoi wielki stary zegar. Idzie co do sekundy. Rozpoznajesz lakier na zawiasie. Rozpoznajesz rękę."
+menu
+ opt "Ten zegar... Naprawiał go mój ojciec." zegar
+ opt "Russo zagraża nam obu, panie Wong." wrog
+ opt "Pomóżcie nam, albo będziecie następni." grozba
+endmenu
+:grozba
+"..."
+"Groźba. W moim domu. Przy zegarze, który naprawił pański ojciec."
+"Ettore Vitale siedział przy nim trzy noce i nie wziął pieniędzy, tylko herbatę. Myślałem, że syn przyjdzie do mnie z jego oczami. Przyszedł z cudzym językiem."
+add REL_TRI -30
+set TRIADA_WROG 1
+goto cena
+:wrog
+add REL_TRI 10
+"Wspólny wróg to dobry początek przyjaźni. Ale pański ojciec zaczynał od pytania, co stuka."
+goto zegar2
+:zegar
+add REL_TRI 20
+"Zegar mojego dziadka. Cztery lata milczał. Ettore Vitale siedział przy nim trzy noce i nie wziął pieniędzy. Tylko herbatę."
+:zegar2
+"Mam coś, co do pana należy. Zostawił to u mnie w ostatni piątek swojego życia. Powiedział: „Oddaj mojemu synowi. Jeśli przyjdzie sam i jeśli najpierw spojrzy na zegar”."
+:cena
+"Ale ja jestem kupcem, panie Vitale. Ludzie Russo spalili moją pralnię na Wentworth. Zginęło dwóch moich kuzynów i kobieta, która przyszła po obrus."
+"Kiedy browar Russo przestanie dymić — oddam panu to, co pańskie. I będę przyjacielem Dona."
+menu
+ opt "Daję słowo. Browar stanie." slowo
+ opt "Nie obiecuję tego, czego nie jestem pewien. Ale spróbuję." szczerze
+endmenu
+:slowo
+set OBIETNICA_TRI 1
+add REL_TRI 10
+"Słowo młodego człowieka. To zawsze ciekawa inwestycja."
+goto koniec
+:szczerze
+add REL_TRI 15
+set OBIETNICA_TRI 1
+"Szczerość. Pański ojciec też nigdy nie obiecywał, że zegar będzie chodził. Mówił: „zobaczę, co stuka”."
+:koniec
+set TRIADA_OK 1
+clear MISJA_TRIADA
+set M_KANE 1
+objective "Wróć do Dona" @don
+quest glowne "Lee Wong ma coś, co zostawił u niego twój ojciec. Odda to, kiedy browar Russo przestanie działać. Wróć do Dona."
+
+# ---------------------------------------------------------------------- przesyłka dla pana Kane'a
+@script m_kane
+clear M_KANE
+as don
+if TRIADA_WROG zle
+"Lee Wong chce browaru. Dobrze. Ja też. Ale na browar potrzebuję, żeby policja z Levee patrzyła tej nocy w inną stronę."
+goto dalej
+:zle
+"Groziłeś Lee Wongowi przy jego własnej herbacie?! Matko Boska. Masz ręce Ettore, ale język masz po kimś innym."
+add ZAUFANIE -5
+"Lee i tak chce browaru. Ja też. Ale na browar potrzebuję, żeby policja patrzyła tej nocy w inną stronę."
+:dalej
+"To potrafi jeden człowiek. Victor Kane. Za przysługę chce przysługi: kierowcy, który zna się na zegarach. Zapytał o ciebie po nazwisku."
+as fabrizio
+"Mały wydatek. Jedna przesyłka. Nie każ panu Kane'owi czekać, Vitale. On nie lubi spóźnialskich."
+quest glowne "Zgłoś się do Victora Kane'a przed ratuszem (Loop, Jackson Boulevard)."
+set _SC_KANE_RATUSZ 1
+reach "Jedź przed ratusz i porozmawiaj z Kane'em" @miasto 213 131 3
+as kane
+"Punktualnie. To dziedziczne, prawda?"
+"Drobiazg. Zegar kominkowy, prezent dla sędziego Hale'a w Kenwood. Sędzia obchodzi dziś imieniny i musi dostać go przed kolacją. Przed kolacją, panie Vitale. Potem prezent traci sens."
+"Proszę nim nie potrząsać. Jest nakręcony."
+set MISJA_KANE 1
+clear _SC_KANE_RATUSZ
+checkpoint
+mcar coupe 2 @miasto 215 132
+board "Wsiądź do auta z przesyłką"
+timer 210 spoznienie
+sub vincenzo "Zegar kominkowy. Ładny orzech. Angielski werk..."
+sub vincenzo "...Nie. Nie angielski. To w ogóle nie jest werk zegara."
+sub vincenzo "Za szybko tyka. Dwa balansy. Po co zegarowi dwa balansy?"
+sub vincenzo "Jeden odmierza czas. Drugi czeka."
+sub vincenzo "Madonna. To nie prezent."
+reach "Dowieź zegar do Kenwood (South Side, nad jeziorem)" @miasto 272 198 6
+timer 0
+waitsub
+as vincenzo
+"{s}Zatrzymałem się przecznicę wcześniej. W paczce było z osiem lasek dynamitu, owiniętych w imieninowy papier. A w oknie sędziego paliło się światło i ktoś grał gamę na pianinie. Dziecko.{-}"
+menu
+ opt "Rozbroić mechanizm i dostarczyć... sam zegar." rozbroj
+ opt "Wrzucić to do jeziora." jezioro
+ opt "Dostarczyć. Kane i browar są ważniejsze." dostarcz
+endmenu
+:rozbroj
+say - "Drugi mechanizm staje tylko wtedy, gdy obie wskazówki spotkają się na dwunastej. Ojciec nazywał takie zegary „uparciuchami”."
+setclock 12 0 "Ustaw obie wskazówki na dwunastą"
+say - "Klik. Jedno serce przestaje bić. Drugie tyka dalej, spokojnie, jak na porządny zegar przystało."
+set SEDZIA_ZYJE 1
+set SEDZIA_WIE 1
+set _SC_SEDZIA 1
+reach "Zanieś sędziemu zegar" @miasto 281 206 2
+as sedzia
+"Od pana Kane'a? Ciekawe. Wczoraj odmówiłem mu przysługi. Trzeciej w tym roku."
+"Jest pan bardzo blady, młody człowieku."
+as vincenzo
+"Proszę nie otwierać prezentów od pana Kane'a, panie sędzio. Żadnych. Nigdy."
+as sedzia
+"...Rozumiem. Chyba rozumiem. Jak się pan nazywa?"
+as vincenzo
+"Nie nazywam się. Dobranoc."
+clear _SC_SEDZIA
+goto powrot
+:jezioro
+say - "Pudło znika w czarnej wodzie. Dziesięć sekund później jezioro kaszle, a w całym Kenwood zapalają się okna."
+sfx explosion
+shake 14
+set SEDZIA_ZYJE 1
+add GORACZKA 5
+add REL_KAN -5
+goto powrot
+:dostarcz
+say - "Kładziesz paczkę na wycieraczce. Dzwonisz. Odchodzisz równym krokiem. Pianino gra jeszcze przez półtorej minuty."
+sfx explosion
+shake 18
+say - "Gama urywa się na szóstym dźwięku."
+as vincenzo
+"{s}Są rzeczy, których nie da się naprawić. Ojciec mówił o tym często. Nigdy nie zapytałem, skąd wie.{-}"
+set SEDZIA_ZGINAL 1
+add REL_KAN 20
+add GORACZKA 12
+:powrot
+checkpoint
+clear MISJA_KANE
+as kane
+if SEDZIA_ZGINAL zadowolony
+"Słyszałem, że sędzia Hale dożył deseru. Mechanizm zawiódł? Cóż. Nawet najlepsze zegary się psują. Ludzie również."
+"Dotrzymam słowa. Policja z Levee będzie miała w piątek bardzo ważne ćwiczenia. Na drugim końcu miasta."
+add REL_KAN -5
+goto browar
+:zadowolony
+"Punktualnie co do minuty. Pański ojciec miał w sobie za dużo pytań. Pan ma w sam raz."
+"W piątek policja z Levee będzie miała bardzo ważne ćwiczenia. Na drugim końcu miasta."
+:browar
+say vincenzo "{s}To był telefon. Kane nigdy nie mówił takich rzeczy twarzą w twarz. Odłożyłem słuchawkę i umyłem ręce. Dwa razy.{-}"
+fade out
+time 21 30
+warp miasto 137 113 up
+fade in
+set M_BROWAR 1
+objective "Nico czeka przed trattorią. Dziś w nocy browar Russo" @nico_u
+quest glowne "Kane odciągnął policję z Levee. Nico czeka z ciężarówką i ludźmi. Uderzcie w browar Russo."
+end
+:spoznienie
+timer 0
+sfx explosion
+shake 20
+failed "Zegar nie był prezentem. I nie lubił spóźnialskich."
+
+# ---------------------------------------------------------------------- browar Russo
+@script s_nico_auto
+as nico
+if M_POSCIG poscig
+"Thompsony w bagażniku, chłopcy z tyłu. Jak byłem mały, myślałem, że tak wygląda Boże Narodzenie."
+menu
+ opt "Jedziemy do Levee." jedz
+ opt "Jeszcze coś załatwię." nie
+endmenu
+:nie
+"Byle szybko. Kane kupił nam jedną noc, nie tydzień."
+end
+:jedz
+next m_browar
+:poscig
+"Silvio Bracco jada obiad na Cermak. Sam, z szoferem. Punktualny jak msza. Jedziemy?"
+menu
+ opt "Jedziemy." jedzp
+ opt "Za chwilę." niep
+endmenu
+:niep
+"Obiad trwa godzinę. Potem znowu tydzień czekania."
+end
+:jedzp
+next m_poscig
+
+@script m_browar
+clear M_BROWAR
+fade out
+time 23 40
+warp miasto 139 113 down
+fade in
+checkpoint
+weapon tommy 100
+armor 50
+mcar sedan 0 @miasto 137 114
+set MISJA_BROWAR 1
+say - "{y}Dostajesz Thompsona i kamizelkę.{-} Tommy strzela seriami — przytrzymaj LPM."
+board "Wsiądź do auta z Nico"
+sub nico "Cermak Road, na południe. Stary browar przy torach. Komin widać z daleka."
+sub nico "Pamiętasz, jak mówiłem, że twój ojciec dawał mi miętówki? Capo zabronił o tym gadać. Nazwiska Vitale nie wolno było wymawiać przy stole."
+sub vincenzo "Capo zabronił? Nie Don?"
+sub nico "Capo. Don tylko wychodził z pokoju."
+sub nico "Nie rób takiej miny. Najpierw browar, potem myślenie."
+park "Jedź do browaru Russo w Levee" @miasto 120 174 5
+waitsub
+fade out
+warp browar 13 14 up
+set _SC_BROWAR 1
+music doki
+fade in
+as nico
+"Za kadziami jest ich z tuzin. Ja pilnuję bramy. Chłopcy idą z tobą. Jak mówi wuj: najpierw kule, potem rozmowa."
+clear _SC_BROWAR
+checkpoint
+music akcja
+spawn rus_zbir 5 5
+spawn rus_zbir 9 5
+spawn rus_tommy 12 4
+spawn rus_zbir 18 3
+spawn rus_tommy 21 6
+spawn rus_zbir 24 4
+spawn rus_zbir 20 10
+spawn rus_zbir 6 9
+spawn rus_tommy 11 9
+spawn nasz 13 12 ally
+spawn nasz 14 13 ally
+objective "Oczyść browar z ludzi Russo"
+waitkill
+music doki
+set _SC_BROWAR 1
+as nico
+"Czysto. Madonna, ile tu kadzi... Russo warzy połowę piwa w Chicago. I całe złe."
+say - "Na biurku brygadzisty leży księga dostaw. Między beczkami — wpłaty. Co miesiąc, tysiąc dolarów, z dopiskiem „V.K. — na broń”."
+as vincenzo
+"Kto to jest V.K.?"
+as nico
+"Nie wiem. Ktoś, kto lubi Russo za tysiąc miesięcznie. Pal to czy bierzemy ciężarówkę? Pełna beczek, warta fortunę."
+menu
+ opt "Pal wszystko. Dałem słowo Lee Wongowi." pal
+ opt "Bierzemy ciężarówkę. Kadzie rozbić, budynek niech stoi." bierz
+endmenu
+:pal
+say - "Benzyna i jedna zapałka. Stary browar płonie jak pochodnia."
+sfx explosion
+shake 10
+set BROWAR_SPALONY 1
+add GORACZKA 8
+add ZAUFANIE 5
+add REL_TRI 20
+goto ucieczka
+:bierz
+cash 600
+add REL_TRI 5
+say - "Beczki dudnią na pace. W kadziach zostają dziury wielkości pięści."
+:ucieczka
+clear _SC_BROWAR
+set BROWAR_OK 1
+set REL_RUS -80
+clear MISJA_BROWAR
+fade out
+dismiss
+warp miasto 121 173 down
+music akcja
+fade in
+checkpoint
+mcar pickup 6 @miasto 124 174
+sub nico "Syreny?! Przecież mieli być na drugim końcu miasta!"
+wanted 3
+board "Wsiądź do ciężarówki — szybko!"
+sub nico "Kane nas sprzedał! Albo spóźnił się ze swoim telefonem! Jedź, jedź, jedź!"
+sub vincenzo "On się nie spóźnia."
+losecops "Zgub policję"
+music noc
+sub nico "Trzy radiowozy. Trzy! Czekali za rogiem. Ktoś im powiedział co do minuty."
+sub vincenzo "Tak samo jak w dokach."
+sub nico "...Tak samo jak w dokach."
+park "Odwieź Nico na Taylor Street" @miasto 137 114 5
+waitsub
+as nico
+"Nie mówmy tego wujowi. Jeszcze nie. Najpierw znajdźmy tego, kto ma tak dobrą pamięć do godzin."
+add ZAUFANIE 10
+cash 200
+fade out
+time 11 0
+warp miasto 134 112 down
+music italia
+fade in
+set M_KLUCZ 1
+objective "Browar nie dymi. Odbierz u Lee Wonga to, co zostawił ojciec" @lee
+quest glowne "Lee Wong obiecał oddać ci rzecz, którą zostawił u niego twój ojciec. Herbaciarnia Złoty Smok w Chinatown."
+
+# ---------------------------------------------------------------------- skrytka 114
+@script m_klucz
+clear M_KLUCZ
+music chiny
+as lee
+if BROWAR_SPALONY spalony
+"Komin nie dymi. Beczki zniknęły. Nie jest to pożar, o którym marzyli moi kuzyni. Ale słowo dotrzymane."
+goto klucz
+:spalony
+"Widziałem łunę z dachu. Zawołałem wdowy po moich kuzynach. Patrzyliśmy razem, bez słowa, do rana."
+add REL_TRI 5
+:klucz
+say - "Lee Wong otwiera drzwiczki starego zegara. Za wahadłem, na haczyku, wisi mały płaski klucz."
+"Trzy lata patrzyłem na niego co wieczór, nakręcając zegar. Nie zapytałem, co otwiera. W moim zawodzie to jest najwyższa uprzejmość."
+give klucz114
+"Numer sto czternaście. Pański ojciec pił wtedy herbatę bardzo powoli. Jak ktoś, kto wie, że następnej nie będzie."
+"I jeszcze jedno. Nie jest pan pierwszy, który o niego pyta. Miesiąc po pogrzebie był tu mężczyzna. Utykał. Powiedziałem, że zegar stoi."
+set WIE_UTYKA 1
+as vincenzo
+"{s}Rosa mówiła o białych goździkach i dworcu. Skrytki bagażowe. Dearborn, przy Roosevelt Road.{-}"
+quest glowne "Kluczyk nr 114 pasuje do skrytki bagażowej na Dworcu Dearborn (Roosevelt Road, Loop)."
+reach "Jedź na Dworzec Dearborn i znajdź skrytkę 114" @dworzec 4 2 1.5
+next m_skrytka
+
+@script m_skrytka
+music noc
+take klucz114
+say - "Skrytka 114. Zamek chodzi lekko, jakby ktoś go naoliwił na zapas."
+say - "W środku: zeschnięty bukiet białych goździków. Pod nim koperta zaadresowana znajomym, równym pismem: „Enzino”."
+as vincenzo
+"{s}„Synu. Jeśli to czytasz, to znaczy, że spóźniłem się pierwszy raz w życiu.”{-}"
+"{s}„Znalazłem w rachunkach Salvatore dziurę. Nie jedenaście centów. Osiemdziesiąt tysięcy. Wyjmował je człowiek, który siada z nami do stołu, a oddawał komuś, kto nigdy do stołu nie siada.”{-}"
+"{s}„Wyrywam jedną kartkę. Resztę schowałem tam, gdzie zawsze chowałem przed tobą cukierki. Pamiętaj: wskazówki kłamią, dopóki nie wiesz, którą godzinę mają pokazać.”{-}"
+give kartka
+say - "Kartka z zeszytu. Daty, kwoty. Przy każdej wypłacie — „F.” Przy każdej wpłacie — „V.K.” Ostatni wiersz: 80 000."
+as vincenzo
+"V.K. Ten sam, który płaci Russo za broń. Victor Kane. A F..."
+sfx bell
+as bagazowy
+"Proszę pana? Dworzec zamknięty. Właśnie... właśnie teraz go zamykają."
+say - "Odwracasz się. Podróżnych nie ma. Jest pięciu mężczyzn w jednakowych płaszczach i cisza jak przed gongiem."
+as obcy
+"Dziękujemy, panie Vitale. Trzy lata szukaliśmy tej skrytki. Proszę położyć kopertę na podłodze."
+menu
+ opt "Dla kogo pracujecie?" dla
+ opt "(Sięgnij po broń)" strzal
+endmenu
+:dla
+"Dla kogoś, kto ceni punktualność. Czas minął."
+:strzal
+music boss
+set _DWORZEC_PUSTY 1
+sfx tommy
+shake 6
+spawn obcy 9 6
+spawn obcy 20 6
+spawn obcy_tommy 14 11
+spawn obcy 22 12
+spawn obcy 7 11
+objective "Przeżyj zasadzkę na dworcu"
+waitkill
+spawn obcy_tommy 13 12
+spawn obcy 14 12
+spawn obcy 5 9
+objective "Jest ich więcej! Pilnuj wejścia"
+waitkill
+music noc
+as obcy
+"...Laska... pan z laską mówił... że będziesz sam... i że nie umiesz..."
+as vincenzo
+"Który pan z laską? Kane?"
+as obcy
+"...Kane... on tylko... je rozdaje..."
+say - "Koniec. W jego portfelu — dziesięć nowych studolarówek, numer po numerze. Takich samych, jakimi płacił Santo. Takich samych, jakie widziałeś w dłoni capo Fabrizia."
+set WIE_LASKI 1
+set SKRYTKA_OK 1
+clear _DWORZEC_PUSTY
+checkpoint
+as vincenzo
+"{s}F. Fabrizio Conti. Prawa ręka Dona. Człowiek, który utyka od dwudziestego szóstego i nosi prezent od Victora Kane'a.{-}"
+"{s}Musiałem powiedzieć Donowi. Sam na sam. A dziś wieczorem Don kończył sześćdziesiąt lat i ani przez chwilę nie miał być sam.{-}"
+reach "Wyjdź z dworca" @miasto 215 147 5
+sub vincenzo "Taylor Street. Zanim zaczną wznosić toasty."
+mcar coupe 4 @miasto 218 147
+reach "Wracaj do trattorii" @miasto 137 113 5
+next m_urodziny
+
+# ---------------------------------------------------------------------- urodziny Dona
+@script m_urodziny
+fade out
+time 19 45
+set MISJA_URODZINY 1
+warp trattoria 6 8 up
+music italia
+fade in
+checkpoint
+say - "14 listopada 1932. Trattoria pęka w szwach. Girlandy, akordeon, tort na trzy piętra. Don Salvatore stoi w gabinecie i ściska dłonie jak prezydent."
+as nico
+"Spóźniłeś się na antipasto. Co ci się stało w rękaw? ...Nieważne. Pogadaj z ludźmi, uśmiechaj się. Wuj zawoła cię, kiedy skończą się wujkowie."
+clear URODZINY_N
+objective "Porozmawiaj z gośćmi (Kane, Fabrizio, Lucia), potem z Donem" @kane
+quest glowne "Urodziny Dona. Musisz powiedzieć mu o Fabriziu — sam na sam. Najpierw rozejrzyj się wśród gości."
+
+@script m_don_smierc
+as don
+ifge URODZINY_N 1 gotowy
+"Vincenzo! Dziesięć minut. Senator, biskup i mój dentysta czekają w kolejce. Porozmawiaj z ludźmi, potem przyjdź."
+end
+:gotowy
+"Zamknij drzwi. Masz minę Ettore. Tę samą, z którą przyszedł do mnie tamtego dnia."
+take kartka
+say - "Kładziesz przed nim kartkę. Don zakłada okulary. Czyta. Zdejmuje okulary. Zakłada jeszcze raz."
+"F."
+as vincenzo
+"Złodziej siada z panem do stołu, Don Salvatore. Ojciec powiedział to panu trzy lata temu."
+as don
+"...Tak. Powiedział."
+"Czekałem na dowód. Bałem się, że jak powiem to głośno, rodzina pęknie na pół. Poprosiłem go o tydzień. A ty..."
+"Vincenzo. Gdzie jest teraz Fabrizio?"
+say - "Patrzysz na salę. Kieliszek capo stoi na barze. Pełny. Miejsca przy oknie są puste. Wszystkie."
+set STRZELANINA 1
+sfx horn
+wait 20
+sfx tommy
+shake 12
+say - "{r}Szyby wpadają do środka razem z seriami z Thompsonów.{-}"
+music boss
+as nico
+"NA ZIEMIĘ! BRONIĆ DONA!"
+spawn rus_tommy 4 7
+spawn rus_zbir 2 6
+spawn rus_zbir 12 8
+spawn rus_zbir 7 8
+spawn nico_ally 8 4 ally
+objective "Odeprzyj atak!"
+waitkill
+spawn rus_tommy 6 8
+spawn rus_tommy 9 8
+spawn obcy 11 8
+objective "Druga fala! Nie wpuść ich do gabinetu"
+waitkill
+music pogrzeb
+dismiss
+set DON_NIE_ZYJE 1
+clear MISJA_URODZINY
+say - "Cisza. Dym. Akordeon leży na podłodze i sam wypuszcza powietrze, długo, jednym dźwiękiem."
+say - "Don Salvatore siedzi oparty o biurko. Biała koszula robi się czerwona."
+as don
+"Vincenzo... bliżej. Nie... lekarza. Księdza też nie. Ciebie."
+"Ettore był czysty. Wiedziałem. Trzy lata... wiedziałem. I pozwoliłem, żeby twoja matka... pod cudzym dachem..."
+menu
+ opt "Dlaczego pan milczał?" dlaczego
+ opt "Niech pan oszczędza siły." sily
+ opt "Mój ojciec panu ufał." ufal
+endmenu
+:dlaczego
+"Bo Don... nie może się bać. A ja się bałem."
+goto dalej
+:sily
+"Siły... na co mi teraz siły..."
+add ZAUFANIE 5
+goto dalej
+:ufal
+"Tak. To... boli bardziej niż to tutaj."
+:dalej
+"Ten drugi. V.K. On daje wszystkim... Russo, Irlandczykom, mnie też dawał. Kto płaci za obie strony... ten nigdy nie przegrywa."
+ifge ZAUFANIE 68 ufa
+"Nico... pilnuj Nico. Ma gorącą głowę. I Lucii. Obiecaj..."
+menu
+ opt "Obiecuję." obiecuje
+ opt "Zapłacą za to. Obaj." zaplaca
+endmenu
+:obiecuje
+add ZAUFANIE 5
+"Dobry... zegarmistrz..."
+goto smierc
+:zaplaca
+"Nie... licz... Najpierw policz..."
+goto smierc
+:ufa
+"Weź... pierścień. Nie Nico. On by go sprzedał za jedną noc zemsty. Ty... najpierw patrzysz, co stuka."
+give pierscien
+set PIERSCIEN 1
+"Napraw... to..."
+:smierc
+say - "Don Salvatore Marino umiera o dziewiątej jedenaście wieczorem, w swoje sześćdziesiąte urodziny. Tort jest nietknięty."
+as lucia
+"Papà... PAPÀ!"
+fade out
+next m_pogrzeb

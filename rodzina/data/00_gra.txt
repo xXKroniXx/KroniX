@@ -3,7 +3,7 @@
 
 @game
 title "KroniX: Rodzina"
-start dom 2 2 right s_intro
+start miasto 336 60 left s_intro
 hq trattoria 17 4 up
 stat ZAUFANIE "Zaufanie Dona"
 stat REL_IRL "Irlandczycy"
@@ -11,7 +11,7 @@ stat REL_TRI "Triada"
 stat REL_KAN "Victor Kane"
 
 speaker nar "" -
-speaker tomek "Tomek" tomek
+speaker vincenzo "Vincenzo" vincenzo
 speaker mama "Mama" mama
 speaker posrednik "Pośrednik" agent
 speaker aptekarz "Aptekarz" feliks
@@ -28,15 +28,15 @@ speaker menel "Kulawy Józek" menel
 speaker robotnik "Robotnik" robotnik
 speaker piekarz "Pan Wiśniewski" piekarz
 speaker zbir "Zbir Russo" sal
-speaker zbir2 "Drugi zbir" enzo
-speaker vito "Vito Marino" vito
+speaker zbir2 "Drugi zbir" silvio
+speaker nico "Nico Marino" nico
 speaker don "Don Salvatore" don
 speaker lucia "Lucia" lucia
 speaker kelner "Kelner Beppe" kelner
 speaker luigi "Luigi" pan
 speaker rosa "Signora Rosa" pani
 speaker paddy "Paddy O'Hara" paddy
-speaker stefek "Stefek" stefek
+speaker santo "Santo" santo
 speaker gino "Gino" gino
 speaker tony "Kierowca Tony" mafioso
 speaker glina "Posterunkowy" gliniarz
@@ -52,11 +52,23 @@ speaker lee "Lee Wong" lee
 speaker triada "Strażnik Triady" triada
 speaker kane "Victor Kane" kane
 speaker ksiadz "Ojciec Bernardo" ksiadz
-speaker enzo "Enzo" enzo
+speaker silvio "Silvio Bracco" silvio
+speaker fabrizio "Capo Fabrizio" fabrizio
+speaker bosman "Bosman Lundqvist" bosman
+speaker sedzia "Sędzia Hale" sedzia
+speaker kasjer "Kasjer" kelner
+speaker gazeciarz "Gazeciarz" gazeciarz
+speaker obcy "Człowiek w płaszczu" ochroniarz
+speaker radio "Radio" -
+speaker telefon "Głos w słuchawce" -
+speaker bagazowy "Bagażowy" dokowiec
+speaker podrozny "Podróżny" pan
+speaker kobieta "Kobieta" pani
+speaker staruszka "Staruszka" helena
+speaker chlopiec "Chłopiec" gazeciarz
 speaker russo "Carmine Russo" russo
 speaker gosc "Gość" pan
 speaker babcia "Nonna Carla" mama
-speaker capo "Capo Fabrizio" lucky
 speaker kessler "Agent Kessler" kessler
 speaker dolores "Dolores Vane" dolores
 speaker kierownik "Kierownik lokalu" lucky
@@ -254,6 +266,31 @@ name "Koperta z haraczem"
 desc "Pieniądze z Małej Italii dla Dona."
 type key
 
+@item zegarek
+name "Zegarek ojca"
+desc "Srebrna cebula Ettore Vitale. Stoi na trzeciej trzydzieści trzy."
+type key
+
+@item klucz_p
+name "Klucz do pracowni"
+desc "Mosiężny, wytarty. Taylor Street, zakład zegarmistrzowski."
+type key
+
+@item klucz114
+name "Kluczyk nr 114"
+desc "Płaski kluczyk z wybitym numerem. Od Lee Wonga."
+type key
+
+@item kartka
+name "Kartka z drugiej księgi"
+desc "Pismo ojca. Kwoty, daty i dwa skróty: „F.” i „V.K.”"
+type key
+
+@item ksiega2
+name "Druga księga"
+desc "Zeszyt Ettore Vitale. Całe Chicago w jednej kolumnie długów."
+type key
+
 @item pierscien
 name "Pierścień Dona"
 desc "Sygnet z herbem rodziny Marino."
@@ -286,7 +323,7 @@ weapon pistol
 
 @enemy rus_tommy
 name "Cyngiel Russo"
-sprite enzo
+sprite silvio
 stats 50 7 35 9 25
 weapon tommy
 
@@ -366,8 +403,70 @@ sprite mafioso
 stats 70 10 50 11 0
 weapon tommy
 
-@enemy vito_ally
-name "Vito"
-sprite vito
+@enemy nico_ally
+name "Nico"
+sprite nico
 stats 120 12 55 11 0
 weapon tommy
+
+@enemy obcy
+name "Człowiek w płaszczu"
+sprite ochroniarz
+stats 42 9 48 11 25
+weapon pistol
+
+@enemy obcy_tommy
+name "Człowiek w płaszczu"
+sprite ochroniarz
+stats 50 7 36 10 30
+weapon tommy
+
+@enemy straznik_n
+name "Nocny strażnik"
+sprite gliniarz
+stats 40 8 45 10 0
+weapon pistol
+
+@enemy hutnik
+name "Człowiek z huty"
+sprite robotnik
+stats 45 7 50 11 10
+weapon fists
+
+@enemy rus_ludzie
+name "Człowiek Silvio"
+sprite sal
+stats 42 9 45 11 20
+weapon pistol
+
+@enemy fabrizio_b
+name "Fabrizio Conti"
+sprite fabrizio
+stats 150 13 58 9 0
+weapon pistol
+boss 1
+
+@enemy kane_f
+name "Victor Kane"
+sprite kane
+stats 170 11 52 9 0
+weapon tommy
+boss 1
+
+@enemy ulica_paddy
+name "Paddy O'Hara"
+sprite paddy
+stats 130 14 55 10 0
+weapon shotgun
+
+@enemy ulica_luigi
+name "Sąsiad z Taylor Street"
+sprite pan
+stats 90 8 50 10 0
+weapon pistol
+
+@enemy byk
+name "Byk Hannigan"
+sprite bokser
+stats 70 9 60 12 0
+weapon fists

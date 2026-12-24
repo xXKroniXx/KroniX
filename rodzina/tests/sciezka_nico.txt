@@ -1,0 +1,115 @@
+# Niskie zaufanie: Rada wybiera Nico, który ginie; rodzina i tak trafia do Vincenzo.
+debug newgame
+autoplay 2
+untilidle
+expect MISJA_HARACZ 1
+debug script s_luigi
+untilidle
+debug killall
+untilidle
+debug script s_rosa
+untilidle
+debug killall
+untilidle
+debug script s_paddy
+untilidle
+debug killall
+untilidle
+expect M_KOPERTA 1
+debug script s_glowny
+untilidle
+debug killall
+untilidle
+expect M_PRACOWNIA 1
+debug script s_glowny
+untilidle
+debug killall
+untilidle
+expect M_DOKI 1
+debug script s_glowny
+untilidle
+debug killall
+untilidle
+expect M_SZCZUR 1
+debug script s_glowny
+untilidle
+debug killall
+untilidle
+debug script s_kelner
+untilidle
+debug killall
+untilidle
+debug script s_lucia
+untilidle
+debug killall
+untilidle
+expect M_OGON 1
+debug script s_glowny
+untilidle
+debug killall
+untilidle
+expect M_PO_SZCZURZE 1
+debug script s_glowny
+untilidle
+debug killall
+untilidle
+expect M_TRIADA 1
+debug script s_glowny
+untilidle
+debug killall
+untilidle
+expect M_KANE 1
+debug script s_glowny
+untilidle
+debug killall
+untilidle
+expect M_BROWAR 1
+debug script s_glowny
+untilidle
+debug killall
+untilidle
+expect M_KLUCZ 1
+debug script s_glowny
+untilidle
+debug killall
+untilidle
+expect MISJA_URODZINY 1
+debug script s_kane
+untilidle
+debug killall
+untilidle
+debug script s_fabrizio
+untilidle
+debug killall
+untilidle
+debug script s_nico_gosc
+untilidle
+debug killall
+untilidle
+debug script s_don
+untilidle
+debug killall
+untilidle
+expect MISJA_POGRZEB 1
+debug script s_mama_pogrzeb
+untilidle
+debug killall
+untilidle
+debug script s_silvio
+untilidle
+debug killall
+untilidle
+debug script s_glowny
+untilidle
+debug killall
+untilidle
+expect M_POSCIG 1
+debug set ZAUFANIE 40
+debug script s_glowny
+untilidle
+debug killall
+untilidle
+expect NICO_ZYJE 0
+expect SZEF 1
+expect mode 7
+quit

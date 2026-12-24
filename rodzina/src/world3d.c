@@ -93,6 +93,7 @@ void world_marker_set(int map, int x, int y, const char *npcId) {
 }
 
 int world_marker_pos(float *x, float *z) {
+  if (mission_marker(x, z)) return 1;
   int t = H.vars[var_find("_CEL_T", 1)];
   if (!t) return 0;
   int mm = H.vars[var_find("_CEL_M", 1)];
@@ -148,6 +149,7 @@ void world_audio(void) {
 void world_load_map(int map, int tx, int ty, int dir) {
   if (map < 0 || map >= S.nmaps) return;
   garage_map_leaving();
+  mission_map_leaving();
   W.map = map;
   W.n = 0;
   nspawn = 0;
@@ -183,6 +185,8 @@ void world_load_map(int map, int tx, int ty, int dir) {
   streetlife_map();
   law_map_changed();
   garage_map_loaded();
+  mission_map_loaded();
+  events_reset();
   autosave_request();
 }
 
@@ -219,11 +223,11 @@ static int spawn_entry(int tx, int ty, float *ox, float *oz) {
   return found;
 }
 
-void world_spawn(const char *enemyId, int tx, int ty, int ally) {
+Ent *world_spawn(const char *enemyId, int tx, int ty, int ally) {
   int ed = enemy_find(enemyId), slot = -1;
   if (nspawn >= 32 || W.n >= MAX_ENTS) { /* zajmij miejsce po dawno pokonanym (otwarte miasto działa godzinami) */
     for (int i = 0; i < W.n && slot < 0; i++) { Ent *q = &W.ents[i]; if (q->d >= spawnDefs && q->d < spawnDefs + 32 && q->dead && (q->x - W.px) * (q->x - W.px) + (q->z - W.pz) * (q->z - W.pz) > 25 * 25) slot = i; }
-    if (slot < 0) return;
+    if (slot < 0) return NULL;
   }
   EntDef *d = slot >= 0 ? W.ents[slot].d : &spawnDefs[nspawn++];
   memset(d, 0, sizeof *d);
@@ -260,6 +264,7 @@ void world_spawn(const char *enemyId, int tx, int ty, int ally) {
     burst++;
     e->state = 3;
   }
+  return e;
 }
 
 int world_enemies_alive(void) {
@@ -287,7 +292,7 @@ void world_hurt_player(int dmg) {
     H.hp = 0;
     if (tycoon_mission_active()) { tycoon_mission_fail(); return; }
     if (law_player_down()) return;
-    script_stop();
+    script_abort();
     game_set_mode(MODE_GAMEOVER);
   }
 }
@@ -439,7 +444,7 @@ static void update_player(void) {
     check_tile_events();
     if (W.trans || script_running()) return;
     if (in.pressed[BTN_B]) { ui_open_pause(); return; }
-    if (in.pressed[BTN_TAB] && tycoon_active() && !tycoon_mission_active()) { tycoon_open(); return; }
+    if (in.pressed[BTN_TAB] && tycoon_active() && !tycoon_mission_active() && !script_active()) { tycoon_open(); return; }
     if (in.pressed[BTN_MAP]) ui_open_plan();
     return;
   }
@@ -559,7 +564,7 @@ static void update_player(void) {
     if (calmT > 600 && H.hp < H.mhp * 35 / 100 && calmT % 90 == 0) H.hp++;
   }
   if (in.pressed[BTN_B]) { ui_open_pause(); return; }
-  if (in.pressed[BTN_TAB] && tycoon_active() && !tycoon_mission_active()) { tycoon_open(); return; }
+  if (in.pressed[BTN_TAB] && tycoon_active() && !tycoon_mission_active() && !script_active()) { tycoon_open(); return; }
 }
 
 static void update_npcs(void) {
@@ -624,7 +629,8 @@ void world_update(void) {
     return;
   }
   if (W.trans == 2) { g_fade -= 24; if (g_fade <= 0) { g_fade = 0; W.trans = 0; } }
-  if (script_running()) script_update();
+  if (script_active()) script_update();
+  mission_tick();
   if (g_mode != MODE_WORLD) return;
   if (!script_blocking()) {
     update_player();
@@ -643,6 +649,7 @@ void world_update(void) {
   }
   update_npcs();
   law_update();
+  events_update();
   tycoon_world_tick();
 }
 
@@ -804,6 +811,7 @@ static void draw_scene(int dyn) {
   city_draw_props();
   cars_draw();
   streetlife_draw();
+  mission_world_draw();
   if (nlineup) draw_lineup();
   for (int i = 0; i < W.n; i++) {
     Ent *e = &W.ents[i];
@@ -834,7 +842,7 @@ void world_draw(void) {
   camY += (target - camY) * (1 - powf(0.75f, dt * 60)); /* wygładzanie krawężników niezależne od FPS */
   float jump = W.jumpY - (W.landT > 0 ? sinf(W.landT * PI_F) * 0.035f : 0); /* skok bez wygładzania (krawężniki wygładzamy) */
   RCam cam = {v3(cx, camY + cb + jump, cz), W.yaw, W.pitch, (float)g_cfg.fov};
-  int driving = garage_cam(&cam) || cars_camera(&cam, a) || streetlife_ride_cam(&cam, a);
+  int driving = mission_cam(&cam) || garage_cam(&cam) || cars_camera(&cam, a) || streetlife_ride_cam(&cam, a);
   if (dbgCamOn) { cam.pos = v3(dbgCam[0], dbgCam[1], dbgCam[2]); cam.yaw = dbgCam[3]; cam.pitch = dbgCam[4]; driving = 1; }
   if (getenv("KX_CAM")) fprintf(stderr, "cam %.4f %.4f %.4f fov %.1f dt %.4f\n", cam.pos.x, cam.pos.y, cam.pos.z, cam.fov, dt);
   for (int k = 0; k < 2; k++) if (r_shadow_begin(&cam, &env, k)) { draw_scene(k == 0); r_shadow_end(); }
@@ -872,7 +880,7 @@ void world_draw(void) {
 
 /* nakładki UI świata: podpowiedź interakcji, nazwa lokacji, HUD */
 void world_draw_ui(void) {
-  if (!script_blocking()) combat_draw_hud();
+  if (!script_blocking()) { combat_draw_hud(); if (g_mode == MODE_WORLD) mission_hud(); }
   if (!script_blocking() && !W.trans && g_mode == MODE_WORLD) {
     Ent *t = look_target(NULL);
     char b[128] = "";

@@ -155,7 +155,7 @@ void ui_open_pause(void) {
   menu_add(&pm, "Status", 1);
   menu_add(&pm, "Ekwipunek", 1);
   menu_add(&pm, "Dziennik", 1);
-  menu_add(&pm, "Zapisz grę", !tycoon_mission_active() && !script_running());
+  menu_add(&pm, "Zapisz grę", !tycoon_mission_active() && !script_active()); /* w misji zapisują punkty kontrolne */
   menu_add(&pm, "Opcje", 1);
   menu_add(&pm, "Menu główne", 1);
   menu_add(&pm, "Wróć do gry", 1);
@@ -271,13 +271,13 @@ void ui_pause_draw(void) {
   if (pSub == 0) view = pm.cur == 1 ? 1 : pm.cur == 2 ? 2 : pm.cur == 4 ? 3 : 0;
   if (pSub == 4) view = 4;
   if (view == 0) {
-    unsigned por = human_portrait(human_find("tomek"));
+    unsigned por = human_portrait(human_find("vincenzo"));
     d2_rrect(x, y, 200, 200, 12, 0xFF2A2430);
     if (por) d2_image(por, x + 4, y + 4, 192, 192, 0, 1, 1, 0, 0xFFFFFFFF);
     d2_rrect_line(x, y, 200, 200, 12, 2, UI_GOLD);
     float sx = x + 236;
-    d2_text_sh(FONT_SERIF, 34, sx, y, "Tomasz Kowalski", UI_GOLD);
-    d2_text_sh(FONT_SANS, 18, sx, y + 44, var_find("SZEF", 0) >= 0 && H.vars[var_find("SZEF", 0)] ? "Głowa rodziny Marino" : "Chłopak z Back of the Yards", UI_GREY);
+    d2_text_sh(FONT_SERIF, 34, sx, y, "Vincenzo Vitale", UI_GOLD);
+    d2_text_sh(FONT_SANS, 18, sx, y + 44, var_find("SZEF", 0) >= 0 && H.vars[var_find("SZEF", 0)] ? "Głowa rodziny Marino" : "Syn zegarmistrza z Taylor Street", UI_GREY);
     snprintf(b, sizeof b, "Zdrowie  %d / %d", H.hp, H.mhp);
     d2_text_sh(FONT_SANS, 18, sx, y + 84, b, UI_CREAM);
     bar_h(sx + 180, y + 89, 260, (float)H.hp, (float)H.mhp, 0xFF8AD07A, 0xFF3A8A4A);
@@ -600,7 +600,7 @@ static int goT;
 void ui_gameover_update(void) {
   if (goT == 0) {
     menu_init(&gm);
-    menu_add(&gm, "Wczytaj zapis", save_exists());
+    menu_add(&gm, mission_fail_text() ? "Spróbuj jeszcze raz" : "Wróć do ostatniego zapisu", save_exists());
     menu_add(&gm, "Menu główne", 1);
     if (!save_exists()) gm.cur = 1;
     music_play("-");
@@ -608,6 +608,7 @@ void ui_gameover_update(void) {
   goT++;
   if (goT < 60) return;
   int r = menu_input(&gm);
+  if (r >= 0) mission_fail_clear();
   if (r == 0) { goT = 0; if (load_game()) { if (g_mode != MODE_TYCOON) game_set_mode(MODE_WORLD); g_fade = 255; } }
   else if (r == 1) { goT = 0; ui_title_enter(); }
 }
@@ -616,8 +617,8 @@ void ui_gameover_draw(void) {
   d2_rect(0, 0, UI_W, UI_H, WITH_A(0x2A0408, a));
   if (goT > 20) {
     int ta = (goT - 20) * 8 > 255 ? 255 : (goT - 20) * 8;
-    d2_text_c(FONT_SERIF, 96, UI_W / 2, 170, "Nie żyjesz", WITH_A(0xE0605A, ta));
-    d2_text_c(FONT_SANS, 22, UI_W / 2, 300, "W tym mieście drugiej szansy nie ma. Prawie.", WITH_A(0xF0E6D0, ta));
+    d2_text_c(FONT_SERIF, 96, UI_W / 2, 170, mission_fail_text() ? "Misja nieudana" : "Nie żyjesz", WITH_A(0xE0605A, ta));
+    d2_text_c(FONT_SANS, 22, UI_W / 2, 300, mission_fail_text() ? mission_fail_text() : "W tym mieście drugiej szansy nie ma. Prawie.", WITH_A(0xF0E6D0, ta));
   }
   if (goT >= 60) menu_draw(&gm, UI_W / 2 - 170, 390, 340);
 }
@@ -636,6 +637,7 @@ void ui_ending_start(const char *title, const char *text) {
   music_play("koniec");
   audio_ambience(AMB_NONE, 0.4f, 1);
   H.vars[var_find("_UKONCZONO", 1)] = 1;
+  if (g_autoplay) printf("[test] zakończenie: %s\n", title);
 }
 void ui_ending_update(void) {
   endT++;

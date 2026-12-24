@@ -1,0 +1,136 @@
+# Kronika: każda scena okresu Księgi i wizyty w lokalach muszą dojść do końca.
+wait 10
+debug newgame
+wait 10
+autoplay 2
+untilidle
+debug beat 0
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat 1
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat 2
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat 3
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat 4
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat 5
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat 6
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat 7
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat 8
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat 9
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat 10
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat 11
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat 12
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat 13
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat 14
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat 15
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat 16
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat 17
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat 18
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat 19
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat -1
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat -2
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat -3
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat -4
+wait 5
+untilidle
+debug killall
+untilidle
+debug beat -11
+wait 5
+untilidle
+debug killall
+untilidle
+expect KSIEGA_OJCA 1
+expect WYSCIG_OTWARTY 1
+expect PAOLO_ZYJE 1
+expect mode 1
+quit

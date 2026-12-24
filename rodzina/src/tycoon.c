@@ -48,7 +48,7 @@ static const DistTpl DT[ND] = {
 
 typedef struct { const char *name, *boss, *sprite, *id, *adj; int soldiers, cash, aggr, hq; char col; } FamTpl;
 static const FamTpl FT[NF] = {
-  {"Rodzina", "Ty", "tomek", "ty", "Twoja", 0, 0, 0, 0, 'z'},
+  {"Rodzina", "Ty", "vincenzo", "ty", "Twoja", 0, 0, 0, 0, 'z'},
   {"Irlandczycy", "Liam O'Donnell", "sean", "irl", "irlandzka", 30, 3000, 50, 5, 'g'},
   {"Rodzina Russo", "Carmine Russo", "russo", "rus", "Russo", 40, 4000, 65, 7, 'r'},
   {"Triada", "Lee Wong", "lee", "tri", "chińska", 25, 2500, 30, 4, 'o'},
@@ -79,7 +79,7 @@ static const char *LAST[] = {"Esposito", "Romano", "Bianchi", "Greco", "Moretti"
                              "Mazur", "O'Brien", "Murphy", "Kelly", "Ricci", "Marino", "Costa", "Zieliński", "Dudek", "Barzini", "Lucca", "Fontana"};
 static const char *NICK[] = {"Młot", "Cichy", "Książę", "Brzytwa", "Profesor", "Szczęściarz", "Byk", "Kulawy", "Lis", "Pięść", "Okularnik",
                              "Rzeźnik", "Śliski", "Kaznodzieja", "Dzieciak", "Grabarz", "Wilk", "Lalka", "Sęp", "Iskra"};
-static const char *MSPR[] = {"mafioso", "zbir", "zbir2", "dokowiec", "bokser", "gino", "enzo", "sal", "mickey", "stefek", "robotnik", "lucky"};
+static const char *MSPR[] = {"mafioso", "zbir", "zbir2", "dokowiec", "bokser", "gino", "silvio", "sal", "mickey", "santo", "robotnik", "lucky"};
 #define NELEM(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
 static const char *MONTHS[12] = {"stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"};
@@ -1142,12 +1142,12 @@ void tycoon_start(int trust) {
   int nmen = 3 + trust / 35;
   for (int i = 0; i < nmen; i++) { make_man(&T.men[T.nmen], 2); T.men[T.nmen].loyal = 50 + trust / 3; T.nmen++; }
   /* znani z prologu */
-  if (var_or("VITO_ZYJE", 1) && T.nmen < MAXMEN) {
+  if (var_or("NICO_ZYJE", 1) && T.nmen < MAXMEN) {
     Man *m = &T.men[T.nmen++];
     make_man(m, 4);
-    snprintf(m->name, sizeof m->name, "Vito Marino");
+    snprintf(m->name, sizeof m->name, "Nico Marino");
     snprintf(m->nick, sizeof m->nick, "Kuzyn");
-    snprintf(m->sprite, sizeof m->sprite, "vito");
+    snprintf(m->sprite, sizeof m->sprite, "nico");
     m->fight = 6; m->brains = 3; m->loyal = 80; m->lvl = 2;
   }
   if (var_or("BRONEK", 0) && T.nmen < MAXMEN) {
@@ -1434,12 +1434,12 @@ static u32 fcol(int f) { return f < 0 ? pal('d') : pal(FT[f].col); }
 static int md; /* liczba otwartych okien (definicja niżej) */
 /* ================================================================ kronika: sceny fabularne, gazeta, wizyty */
 typedef struct { int day; const char *script, *map; int x, y, dir; const char *title, *l1, *l2, *need; } Beat;
-static const Beat BEATS[] = {
+static const Beat BEATS[] = { /* nowe sceny dopisuj na końcu: indeks jest zapisany w stanie gry */
   {1, "k_lucia_ksiegi", NULL, 0, 0, 0, "Lucia czeka w gabinecie", "Mówi, że chodzi o księgi ojca.", "I że to nie może czekać.", NULL},
   {5, "k_kessler", "trattoria", 6, 7, DIR_UP, "Gość z Waszyngtonu", "W trattorii siedzi człowiek w szarym płaszczu.", "Pije tylko wodę. Pyta o ciebie po nazwisku.", NULL},
-  {10, "k_klub", "klub", 10, 12, DIR_UP, "Wieczór w Blue Moon", "Lucia pyta, czy zabierzesz ją dziś na jazz.", "„Ojciec nigdy mnie nie zabierał. Mówił, że to nie miejsce dla córki.”", NULL},
-  {15, "k_mama", "dom", 2, 2, DIR_RIGHT, "List z Polonii", "„Tomuś, przyjdź w niedzielę na obiad. Zrobię gołąbki.", "Dawno cię nie widziałam. Mama.”", NULL},
-  {21, "k_bronek", NULL, 0, 0, 0, "Bronek prosi o rozmowę", "Mówi, że to sprawa „między nami, z Polonii”.", NULL, "_BRONEK_JEST"},
+  {10, "k_klub", "klub", 10, 12, DIR_UP, "Wieczór w Blue Moon", "Lucia pyta, czy pamiętasz jeszcze drogę do Blue Moon.", "„Tym razem bez bijatyki. Chyba że muzyka będzie słaba.”", NULL},
+  {15, "k_mama", "dom", 2, 2, DIR_RIGHT, "List od matki", "„Enzino, przyjdź w niedzielę na obiad. Zrobię lasagne.", "Dawno cię nie widziałam. Mama.”", NULL},
+  {21, "k_bronek", NULL, 0, 0, 0, "Bronek prosi o rozmowę", "Mówi, że to sprawa „między nami, w cztery oczy”.", NULL, "_BRONEK_JEST"},
   {27, "k_zamach", "trattoria", 12, 4, DIR_LEFT, "Spokojny wieczór", "Kolacja w trattorii. Beppe poleca dziś osso buco.", "Nic nie zapowiada kłopotów.", NULL},
   {36, "k_szczur", NULL, 0, 0, 0, "Gino jest zdyszany", "Gino z warsztatu przybiegł bez czapki.", "Mówi, że widział coś, czego nie powinien był widzieć.", "_BRONEK_JEST"},
   {44, "k_balbo", "italia", 13, 5, DIR_RIGHT, "Balbo nad Chicago!", "Hydroplany generała Balbo wylądowały na jeziorze Michigan.", "Mała Italia świętuje na ulicach. Ludzie chcą zobaczyć ciebie.", NULL},
@@ -1447,8 +1447,14 @@ static const Beat BEATS[] = {
   {57, "k_lee", "herbaciarnia", 6, 7, DIR_UP, "Herbata z Lee Wongiem", "Do trattorii przyszła paczka jaśminowej herbaty.", "I zaproszenie wypisane kaligraficznym pismem.", "_TRI_ZYJE"},
   {64, "k_kessler2", NULL, 0, 0, 0, "Kessler wraca", "Agent Kessler stoi w drzwiach trattorii.", "Tym razem nie jest sam.", NULL},
   {72, "k_lucia", "kosciol", 7, 11, DIR_UP, "Lucia u św. Rocha", "Ojciec Bernardo mówi, że Lucia siedzi w kościele od rana.", "Prosiła, żebyś przyszedł. Sam.", NULL},
-  {78, "k_vito", NULL, 0, 0, 0, "Rodzinna sprawa", "Vito pił od południa.", "Chce mówić z tobą. Teraz.", "_VITO_JEST"},
+  {78, "k_nico", NULL, 0, 0, 0, "Rodzinna sprawa", "Nico pił od południa.", "Chce mówić z tobą. Teraz.", "_NICO_JEST"},
   {188, "k_repeal", "klub", 10, 12, DIR_UP, "Koniec prohibicji!", "Ameryka znów może legalnie pić.", "W Blue Moon trwa największa impreza w historii Chicago.", NULL},
+  {8, "k_konwoj", "miasto", 238, 179, DIR_DOWN, "Konwój z Detroit", "Ciężarówka Russo jedzie dziś przez miasto bez eskorty.", "Otto mówi: „Takie rzeczy trafiają się raz na kwartał”.", "_RUS_ZYJE"},
+  {31, "k_walsh", "miasto", 171, 118, DIR_UP, "Telefon z budki", "Detektyw Walsh prosi o spotkanie. Prosi. Pierwszy raz.", "„Kane sprząta, Vitale. A ja jestem na liście zakupów.”", NULL},
+  {40, "k_wyscig", "miasto", 268, 176, DIR_DOWN, "Wyzwanie na Michigan Avenue", "Percy Kane, bratanek, rozpowiada, że nikt w mieście", "nie objedzie Loopu szybciej od niego. Lucia przyjęła zakład.", NULL},
+  {68, "k_paolo", "miasto", 142, 118, DIR_UP, "Rosa puka w środku nocy", "Jej Paolo ma czterdzieści jeden stopni gorączki.", "Lekarz mówi, że surowica jest tylko w szpitalu na Halsted.", NULL},
+  {54, "k_ratusz", "miasto", 212, 131, DIR_UP, "Pusty ratusz o pierwszej w nocy", "Lucia ma plan, klucz i termos z kawą.", "„Każdy złodziej prowadzi rachunki. Chcę zobaczyć jego.”", NULL},
+  {84, "k_zegar", "pracownia", 5, 6, DIR_UP, "Kartka wsunięta pod drzwi", "„Przyjdź do pracowni ojca. O trzeciej w nocy.", "Pora, żebyś nakręcił ten zegar. Mama.”", NULL},
 };
 #define NBEATS ((int)(sizeof(BEATS) / sizeof(BEATS[0])))
 
@@ -1477,7 +1483,7 @@ static void export_vars(void) {
   var_set("_SLEDZTWO", T.invest);
   var_set("_ZOLNIERZE", T.soldiers);
   var_set("_BRONEK_JEST", man_by_sprite("bronek") >= 0);
-  var_set("_VITO_JEST", man_by_sprite("vito") >= 0);
+  var_set("_NICO_JEST", man_by_sprite("nico") >= 0);
   int wars = 0;
   for (int f = 1; f < NF; f++) {
     char b[24];
@@ -1595,7 +1601,7 @@ static void news_view(const Ev *e, EvView *v) {
     lh = "KOMISARZ ZAPOWIADA CZYSTKĘ NA ULICACH";
     ls = "Nocne naloty na meliny w kilku dzielnicach. Właściciele milczą.";
   } else if (dist_count(0) >= 4) {
-    snprintf(b1, sizeof b1, "KIM JEST „POLAK” Z TAYLOR STREET?");
+    snprintf(b1, sizeof b1, "KIM JEST ZEGARMISTRZ Z TAYLOR STREET?");
     snprintf(b2, sizeof b2, "Rodzina Marino kontroluje już %d dzielnic, szepczą na posterunkach.", dist_count(0));
     lh = b1; ls = b2;
   } else if (T.respect >= 50) {

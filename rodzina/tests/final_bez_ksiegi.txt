@@ -1,0 +1,14 @@
+# Finał: bez sceny z zegarem, sędzia nie żyje, Nico nie żyje
+wait 10
+debug newgame
+wait 10
+autoplay 2
+untilidle
+debug set SZEF 1
+debug set NICO_ZYJE 0
+debug set _PODBOJ 4
+debug script tyc_final
+untilidle
+expect KANE_KONIEC 1
+expect _UKONCZONO 1
+quit

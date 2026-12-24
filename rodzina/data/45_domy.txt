@@ -17,7 +17,7 @@ cash -300
 set DOM_HALSTED 1
 set DOM 1
 as posrednik
-"Klucze. Witamy na swoim, panie Kowalski."
+"Klucze. Witamy na swoim, panie Vitale."
 toast "Kupiłeś mieszkanie przy Halsted — możesz tam spać"
 quest dom "Masz własne mieszkanie przy Halsted Street. Łóżko: sen do wybranej godziny."
 save

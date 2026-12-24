@@ -1,30 +1,43 @@
 #!/bin/sh
-# Testy: walidacja fabuły, obie ścieżki prologu (N losowań) i symulacja tycoona.
-cd "$(dirname "$0")/.."
+# Testy: walidacja danych, losowe przejścia całej fabuły (N ziaren na scenariusz) i symulacja Księgi.
+# Scenariusze są niezależne, więc idą równolegle — po jednym procesie na rdzeń.
+# Użycie: tests/run.sh [N=5]
+cd "$(dirname "$0")/.." || exit 1
 N=${1:-5}
 ./build.sh linux >/dev/null || exit 1
+ROOT=$PWD
 TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
 cp build/kronix_test "$TMP/"
-cd "$TMP" || exit 1
-./kronix_test --validate || exit 1
-for t in "$OLDPWD"/tests/sciezka_*.txt; do
-  ok=0
-  for i in $(seq 1 $N); do
-    rm -f kronix_rodzina_zapis.txt
-    out=$(./kronix_test --seed $i --script "$t" 2>&1)
-    if echo "$out" | grep -q "OK   _UKONCZONO" && ! echo "$out" | grep -q "BŁĄD"; then ok=$((ok + 1)); else echo "$out" | grep -E "BŁĄD|UWAGA" | head -5; fi
+"$TMP/kronix_test" --validate || exit 1
+J=$(nproc 2>/dev/null || echo 2)
+
+one() { # scenariusz ziarno — każdy przebieg ma własny katalog (własny zapis gry)
+  d="$TMP/$1.$2"; mkdir -p "$d"; cd "$d" || exit 1
+  if [ "$1" = ksiega ]; then ../kronix_test --seed "$2" --simtycoon 300 >out 2>&1
+  else timeout 120 ../kronix_test --seed "$2" --script "$ROOT/tests/$1.txt" --frames 400000 >out 2>&1; fi
+  echo "$?" >rc
+}
+k=0
+for t in tests/*.txt; do
+  for i in $(seq 1 "$N"); do
+    one "$(basename "$t" .txt)" "$i" &
+    k=$((k + 1)); [ $((k % J)) -eq 0 ] && wait
   done
-  echo "$(basename "$t" .txt): ukończono $ok/$N"
 done
-# kronika: wszystkie sceny okresu Księgi i wizyty w lokalach muszą dojść do końca
-{ echo "wait 10"; echo "debug newgame"; echo "wait 10"; echo "autoplay 2"; echo "untilidle"
-  for b in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 -1 -2 -3 -4 -11; do echo "debug beat $b"; echo "wait 5"; echo "untilidle"; echo "debug killall"; echo "untilidle"; done
-  echo "quit"; } > kronika.txt
-ok=0
-for i in $(seq 1 $N); do
-  out=$(./kronix_test --seed $i --script kronika.txt --frames 100000 2>&1)
-  if echo "$out" | grep -q "beat -11" && ! echo "$out" | grep -q "BŁĄD"; then ok=$((ok + 1)); fi
+for i in 1 2 3; do one ksiega "$i" & done
+wait
+
+bad=0
+for t in tests/*.txt; do
+  n=$(basename "$t" .txt); ok=0
+  for i in $(seq 1 "$N"); do
+    d="$TMP/$n.$i"
+    if [ "$(cat "$d/rc")" = 0 ] && grep -q "OK  " "$d/out" && ! grep -qE "BŁĄD|UWAGA" "$d/out"; then ok=$((ok + 1))
+    else echo "  $n, ziarno $i: rc=$(cat "$d/rc")"; grep -E "BŁĄD|UWAGA" "$d/out" | head -5; fi
+  done
+  echo "$n: ukończono $ok/$N"; [ "$ok" = "$N" ] || bad=1
 done
-echo "kronika: ukończono $ok/$N"
-for s in 1 2 3; do ./kronix_test --seed $s --simtycoon 300 2>/dev/null | grep "^koniec"; done
-rm -rf "$TMP"
+echo "zakończenia: $(cat "$TMP"/final_*/out | sed -n 's/.*zakończenie: //p' | sort | uniq -c | tr -s ' \n' ' ')"
+for i in 1 2 3; do grep "^koniec" "$TMP/ksiega.$i/out"; done
+exit $bad

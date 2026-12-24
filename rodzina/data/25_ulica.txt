@@ -1,0 +1,576 @@
+# ====================================================================== LUDZIE: rozmowy poza misjami
+@script s_mama
+as mama
+if SZEF szef
+if DON_NIE_ZYJE pogrzeb
+if PRACOWNIA_OK pracownia
+if DON_POZNANY wlosi
+"Zjedz coś. Potem naprawiaj świat."
+end
+:wlosi
+"Byłeś u Salvatore. Widzę po butach. U niego zawsze jest czysto."
+menu
+ opt "Chcę wiedzieć, co się stało z ojcem." wiedziec
+ opt "Potrzebujemy pieniędzy, mamo." kasa
+endmenu
+:wiedziec
+"Wiedzieć. Twój ojciec też chciał tylko wiedzieć."
+end
+:kasa
+"Pieniędzy zawsze trochę brakuje. Synów mam jednego."
+end
+:pracownia
+"Byłeś tam. Pachniesz olejkiem do zegarów."
+"Wielki zegar stoi jeszcze pod ścianą? ...Tylko pytam."
+end
+:pogrzeb
+"Salvatore miał ciężki grób, bo miał ciężkie sumienie. Ty jesteś cały? To najważniejsze."
+end
+:szef
+"Dona mam w domu. Zjesz, Don, czy masz ważniejsze sprawy?"
+
+@script s_zdjecie
+say - "Fotografia ojca przed pracownią, rok 1919. Fartuch, lupa na czole, uśmiech człowieka, który właśnie coś naprawił."
+say - "Na odwrocie, jego ręką: {y}„Czas zawsze mówi prawdę. Trzeba tylko wiedzieć, kiedy go zapytać.”{-}"
+
+@script s_zegar
+if ZEGAR_OTWARTY pusty
+say - "Szafkowy zegar, robota ojca. Zatrzymany na trzeciej trzydzieści trzy. Drzwiczki nie mają dziurki od klucza."
+if SZEF czeka
+as vincenzo
+"{s}Próbowałem go nakręcić. Sprężyna jest napięta. On nie jest zepsuty. On czeka.{-}"
+end
+:czeka
+as vincenzo
+"{s}„Wskazówki kłamią, dopóki nie wiesz, którą godzinę mają pokazać.” Może matka wie, o co mu chodziło.{-}"
+end
+:pusty
+say - "Zegar chodzi. Po raz pierwszy od czterech lat."
+
+@script s_notatki
+say - "Notatki ojca: „Poniedziałek — kasa Gina (11 centów!). Wtorek — repetier V.K. Środa — kupić Enzino nowe śrubokręty, stare zjadła rdza.”"
+as vincenzo
+"{s}Śrubokręty dostałem w środę. Nigdy nie zapytałem, od czego był ten zaczęty zegarek na blacie.{-}"
+
+@script s_drzwi_pracowni
+say - "„E. Vitale — Zegary i zegarki”. Farba się łuszczy. Drzwi są zamknięte na klucz, a szyba zakurzona od środka."
+
+@script s_piekarz
+as piekarz
+if SZEF szef
+if PIEKARNIA_OK dzieki
+"Dzień dobry. Dzisiaj tylko razowy."
+end
+:dzieki
+"Pan Vitale! Niech pan bierze, co chce. Pączki jeszcze ciepłe."
+end
+:szef
+"Ludzie Russo już nie przychodzą. Pańscy przychodzą i płacą. To jest... bardzo dziwne uczucie, panie Vitale."
+
+@script s_nico_polonia
+as nico
+"Wsiadaj, mechaniku. Wuj nie lubi czekać."
+
+@script s_bronek
+as bronek
+if SZEF szef
+if BRONEK juz
+if BRONEK_ZNAM znam
+set BRONEK_ZNAM 1
+"Ty jesteś syn pani Assunty! Bronek Mazur, kowal. Naprawiałem jej piec. No, próbowałem."
+"Kuźnia stoi, rzeźnia stoi, huta stoi. Tylko ja jeszcze chodzę."
+:znam
+ifnot DON_POZNANY nowy
+"Mówią, że chodzisz do Dona Marino."
+menu
+ opt "Przyda mi się ktoś, komu ufam. Chodź ze mną, Bronek." zabierz
+ opt "Lepiej trzymaj się z daleka." zostaw
+endmenu
+:zabierz
+"Ja? Kowal z Polonii u Włochów?"
+"...A, do diabła. Lepsze to niż kucie podków dla rzeźni, której już nie ma. Jak coś założysz na swoje — wołaj mnie pierwszego."
+set BRONEK 1
+toast "Bronek dołączy do ciebie, gdy przejmiesz Rodzinę"
+end
+:zostaw
+"Może i racja. Uważaj na siebie, Vince."
+end
+:nowy
+"Jakby co, wołaj. Mam młotek i dużo wolnego czasu."
+end
+:juz
+"Pamiętaj, Vince — jak zaczniesz swoje, wołaj mnie pierwszego."
+end
+:szef
+"Szefie. Brzmi dziwnie, co? Ale pasuje do ciebie."
+
+@script s_menel
+as menel
+if JOZEK_DOSTAL dzieki
+"Panie... Na kawałek chleba. Od tygodnia nic nie jadłem."
+menu
+ opt "Masz, Józek. Dwa dolary." daj ifgold 2
+ opt "Weź chleb." chleb ifhas chleb
+ opt "Nie mam." nie
+endmenu
+:daj
+cash -2
+goto ok
+:chleb
+take chleb
+:ok
+set JOZEK_DOSTAL 1
+add POLONIA 1
+"Bóg zapłać. Pan jest od zegarmistrza, tak? Ja go widziałem. Tamtej zimy. Kupił mi zupę i powiedział, że zupa ma temperaturę, a czas nie ma."
+"Mądry był. Nic z tego nie zrozumiałem."
+end
+:nie
+"Rozumiem. Teraz nikt nie ma."
+end
+:dzieki
+"Kulawy Józek pamięta, kto mu pomagał."
+
+@script s_robotnik
+as robotnik
+if SZEF szef
+"Rzeźnia zamknięta, fabryka zamknięta. Został tylko bimber i modlitwa. W tej kolejności."
+end
+:szef
+"Słyszałem, że pańscy ludzie płacą za robotę w browarze. Znajdzie się miejsce dla jeszcze jednego?"
+
+@script s_zoska
+as zoska
+if SZEF szef
+"Do baru nie wejdziesz, zamknęli nas za sprzedawanie piwa. Ale jakbyś miał skąd brać whisky... ja mam klientów."
+ifnot ZOSKA_ZNAM nowa
+end
+:nowa
+set ZOSKA_ZNAM 1
+add POLONIA 1
+end
+:szef
+"Don Vincenzo! Mam mówić „Don”? Głupio mi, widziałam, jak niesiesz matce węgiel."
+
+# ====================================================================== TAYLOR STREET
+@script s_nico
+as nico
+if MISJA_URODZINY urodziny
+if M_OGON ogon
+"Wuj jest w środku. Zachowuj się. I nie mów mu, że gaźnik miałem za bogaty."
+end
+:urodziny
+"Idź do środka. Kończy się wino."
+end
+:ogon
+"Szary sedan stoi za rogiem. Porozmawiaj z Santo i jedź za nim."
+
+@script s_nico_gosc
+as nico
+"Ciotka z Palermo pyta, czy jesteś żonaty. Powiedziałem, że z zegarami."
+
+@script s_luigi
+as luigi
+if HARACZ_LUIGI juz
+if MISJA_HARACZ placi
+"Oliwa, sery, salami. Czym mogę... ach. Vitale."
+end
+:placi
+"Vitale... Syn Ettore."
+say - "Luigi długo wyciera ręce w fartuch. Są czyste."
+"Twój ojciec naprawił mi wagę. Nie wziął ani centa. A ja, kiedy go wyłowili, zamknąłem okiennice."
+menu
+ opt "Co pan widział tamtej nocy, Luigi?" pytaj
+ opt "Przyszedłem po kopertę Dona." koperta
+endmenu
+:pytaj
+"Nic! ...Światło. W pracowni paliło się światło do trzeciej. Potem zgasło. On zawsze gasił o dziewiątej, żeby nie palić prądu. Tyle wiem."
+set TROP_LUIGI 1
+:koperta
+"Sto dolarów, jak co miesiąc. I... weź oliwę. Dla matki. Powiedz, że od Luigiego. Albo nie mów, od kogo."
+set HARACZ_LUIGI 1
+add HARACZ_N 1
+call s_haracz_check
+end
+:juz
+"Pozdrów matkę, Vincenzo. Jeśli pozwoli się pozdrowić."
+
+@script s_rosa
+as rosa
+if HARACZ_ROSA juz
+if MISJA_HARACZ placi
+"Kwiaty dla dziewczyny, młody człowieku?"
+end
+:placi
+"Pieniądze dla Dona... Mam tylko połowę. Mój Paolo jest chory, a lekarz liczy od schodka."
+menu
+ opt "Wezmę połowę. Resztę oddasz, jak Paolo wyzdrowieje." polowa
+ opt "Don mówił: całość. Przykro mi." calosc
+ opt "Dołożę z własnej kieszeni ($50)." doloz ifgold 50
+endmenu
+:polowa
+"Grazie... Nie zapomnę ci tego."
+set ROSA_POLOWA 1
+goto ok
+:calosc
+"Dobrze... Masz. Niech ci Bóg wybaczy."
+add ZAUFANIE 3
+goto ok
+:doloz
+cash -50
+"Ty... dlaczego? Nikt nigdy... Jesteś jak on."
+set ROSA_POMOC 1
+:ok
+"Ettore co piątek kupował białe goździki dla Assunty. Jeden bukiet. Zawsze jeden."
+"W ten ostatni piątek kupił dwa. Zapytałam, dla kogo ten drugi. Powiedział: „Na dworzec, signora. Dla kogoś, kto przyjedzie, kiedy mnie już nie będzie”."
+set TROP_ROSA 1
+set HARACZ_ROSA 1
+add HARACZ_N 1
+call s_haracz_check
+end
+:juz
+"Niech Madonna cię strzeże, chłopcze."
+
+@script s_paddy
+as paddy
+if HARACZ_PADDY juz
+if MISJA_HARACZ placi
+"Pub zamknięty, chłopcze. Prohibicja. Pijemy herbatę. Bardzo mocną herbatę."
+end
+:placi
+"Koperta dla Marino? Ha! Płacę O'Donnellowi z North Side, nie wam."
+"Czekaj. Vitale? Od zegarmistrza?"
+menu
+ opt "Albo płacisz, albo jutro ten pub będzie sprzedawał popiół." grozba
+ opt "Zapłacę za ciebie ($50). A ty mi powiesz, co widziałeś w marcu dwudziestego dziewiątego." doloz ifgold 50
+ opt "Powiem Donowi, że odmówiłeś." odpusc
+endmenu
+:grozba
+"Szlag. Masz. Ale O'Donnell się o tym dowie."
+"I powiem ci coś za darmo, żebyś źle spał. Widziałem twojego starego tamtej nocy. Nie szedł sam. Szedł z nim ktoś z laską."
+add REL_IRL -10
+add ZAUFANIE 5
+set PADDY_ZASTRASZONY 1
+goto ok
+:doloz
+cash -50
+"Płacisz za mnie? Albo jesteś głupi, albo sprytniejszy, niż wyglądasz."
+"Dobra. Widziałem go. Trzecia w nocy, zamykałem lokal. Szedł do auta, a obok niego ktoś z laską. Srebrna gałka. Stukał nią o bruk co drugi krok. Stuk... stuk..."
+"Powiedziałem o tym policji. Jakiś Walsh zapisał i poradził mi, żebym zmienił okulary."
+add REL_IRL 10
+goto ok
+:odpusc
+"Powiedz. Niech Don sam przyjdzie, naleję mu herbaty."
+"Ale ty, młody... pilnuj się ludzi z laskami. Twój stary nie upilnował."
+set PADDY_ODMOWIL 1
+:ok
+set TROP_PADDY 1
+set HARACZ_PADDY 1
+add HARACZ_N 1
+call s_haracz_check
+end
+:juz
+"Herbaty?"
+
+@script s_tony
+as tony
+if SZEF szef
+"Dokąd, panie Vitale? Benzyna na koszt Rodziny."
+goto m
+:szef
+"Dokąd, szefie?"
+:m
+menu
+ opt "Doki" doki
+ opt "Chinatown" chiny
+ opt "Levee" browar
+ opt "Do matki" polonia
+ opt "Zostaję tutaj" nic
+endmenu
+:nic
+end
+:doki
+fade out
+warp doki 1 6 right
+fade in
+end
+:chiny
+fade out
+warp chinatown 2 5 right
+fade in
+end
+:browar
+fade out
+warp miasto 120 173 up
+fade in
+end
+:polonia
+fade out
+warp polonia 6 3 left
+fade in
+
+@script s_gliniarz
+as glina
+if SZEF szef
+"Rozejść się, rozejść. Nie ma tu nic do oglądania."
+end
+:szef
+"Dzień dobry, panie Vitale. Wszystko spokojnie. Tak jak pan lubi."
+
+@script s_przechodzien
+chance 50 b
+say - "Przechodzień spieszy się i unika twojego wzroku."
+end
+:b
+say - "„Przepraszam, nie mam drobnych. Ani grubych.”"
+
+@script s_gino
+as gino
+ifnot DON_POZNANY nie
+"Narzędzia, gwoździe... i te drugie rzeczy. Dla ciebie rabat. Mały, bo mam pięcioro dzieci."
+shop apteczka whisky naboje_p naboje_s naboje_t kamizelka pistolet strzelba tommy
+end
+:nie
+"Ty jesteś nowy. Wróć, jak Don za ciebie poręczy."
+
+@script s_kelner
+as kelner
+if SZEF szef
+if MISJA_SZCZUR szczur
+"Espresso? Grappa? Dla przyjaciół Dona grappa jest herbatą, capisce?"
+end
+:szczur
+"Santo? Płaci nowymi banknotami, numer po numerze. Tylko że..."
+"Nie on jeden. Capo Conti w zeszłym tygodniu zapłacił mi za cygara taką samą. Ale capo ma swoje interesy, ja nic nie mówiłem."
+ifnot TROP_KELNER nowy
+end
+:nowy
+set TROP_KELNER 1
+add SZCZUR_TROP 1
+call s_szczur_check
+end
+:szef
+"Szefie. To co zwykle? Espresso, bez cukru, z odrobiną strachu dla konkurencji."
+
+@script s_don
+as don
+if M_KOPERTA koperta
+if M_SZCZUR szczur
+if M_PO_SZCZURZE poszczurze
+if M_TRIADA triada
+if M_KANE kane
+if MISJA_URODZINY urodziny
+if MISJA_SZCZUR szczur_trwa
+if M_HARACZ_TRWA haracz_trwa
+"Cierpliwości, Vincenzo. Zegarmistrz powinien ją mieć w genach."
+end
+:haracz_trwa
+"Luigi, Rosa i Paddy. Wszyscy troje. Wróć, kiedy skończysz."
+end
+:szczur_trwa
+"Beppe i moja córka. Pytaj cicho."
+end
+:koperta
+next m_koperta
+:szczur
+next m_szczur
+:poszczurze
+next m_po_szczurze
+:triada
+next m_triada
+:kane
+next m_kane
+:urodziny
+next m_don_smierc
+
+@script s_fabrizio
+as fabrizio
+if MISJA_URODZINY urodziny
+if SZCZUR_OK potem
+"Twój ojciec też zaczynał od drobnych zadań, Vitale."
+say - "Capo Fabrizio lekko utyka, kiedy przechodzi do okna. Mówią, że to pamiątka po dwudziestym szóstym."
+end
+:potem
+"Santo. Szkoda chłopaka. Dobrze polerował chrom."
+end
+:urodziny
+add URODZINY_N 1
+"Sześćdziesiąt lat. Nikt z nas nie sądził, że dożyje. Wypij coś, Vitale. Jesteś blady, jakbyś zobaczył ducha."
+say - "Opiera się na lasce. Srebrna gałka. Patrzy na twój rozdarty rękaw o sekundę za długo, a potem na zegarek."
+objective "Don Salvatore jest wolny. Porozmawiaj z nim" @don
+
+@script s_kane
+as kane
+if KANE_ROZMOWA juz
+add URODZINY_N 1
+set KANE_ROZMOWA 1
+"Panie Vitale! Jaka punktualność. Choć podobno miał pan dziś małe... opóźnienie na dworcu."
+menu
+ opt "Kolejka „L” się spóźniła." klam
+ opt "Skąd pan wie, gdzie byłem?" skad
+ opt "Pana prezenty mają dwa balansy, panie Kane." balans if SEDZIA_WIE
+endmenu
+:klam
+"Tak bywa. Najważniejsze, że wszyscy dotarli tam, gdzie mieli dotrzeć. Większość."
+add REL_KAN 5
+goto koniec
+:skad
+"Och, to małe miasto. Tylko udaje duże."
+goto koniec
+:balans
+say - "Kane przez chwilę nie mówi nic. Potem śmieje się szczerze, od serca."
+"Ettore Vitale zadał mi kiedyś dokładnie takie samo pytanie. Tym samym tonem. Niezwykłe."
+add REL_KAN -15
+:koniec
+"Proszę złożyć życzenia Donowi. Z życzeniami nigdy nie należy zwlekać."
+objective "Don Salvatore jest wolny. Porozmawiaj z nim" @don
+end
+:juz
+"Proszę się bawić, panie Vitale. Wieczór jest jeszcze młody."
+
+@script s_gosc
+as gosc
+"Sto lat dla Dona! Albo i dwieście!"
+
+@script s_lucia
+as lucia
+if SZEF szef
+if MISJA_URODZINY urodziny
+if MISJA_SZCZUR szczur
+if SZCZUR_OK potem
+"Nie patrz tak na mnie, bo Papà zobaczy. A potem zapyta. A ja źle kłamię, kiedy pytają mnie dwa razy."
+end
+:potem
+"Fabrizio liczył wczoraj kasę. Pomylił się trzy razy. On się nigdy nie myli, Vincenzo. Chyba że patrzy, czy ktoś patrzy."
+end
+:szczur
+ifnot TROP_LUCIA nowy
+"Santo. Co czwartek, o zmroku. Lincoln Park."
+end
+:nowy
+"Santo, prawda? Wszyscy myślą, że Santo."
+"Co czwartek o zmroku bierze auto i wraca z błotem z Lincoln Parku na oponach. Tyle wiem na pewno. Reszta to tylko to, co wszyscy chcą usłyszeć."
+set TROP_LUCIA 1
+add SZCZUR_TROP 1
+call s_szczur_check
+end
+:urodziny
+add URODZINY_N 1
+"Zamówiłam trzypiętrowy tort. Papà udaje, że go nie widział. Udawaj z nami."
+"Masz krew na mankiecie, zegarmistrzu. Stój spokojnie. ...Już. Teraz idź do niego. Cokolwiek masz mu powiedzieć — powiedz to dzisiaj."
+objective "Don Salvatore jest wolny. Porozmawiaj z nim" @don
+end
+:szef
+ifge SPOTKANIA_LUCII 1 rada
+"Papà patrzy na nas z góry. Albo z dołu. W każdym razie patrzy."
+add SPOTKANIA_LUCII 1
+end
+:rada
+"Księga leży na biurku. Pieniądze, ludzie, dzielnice. A między wierszami — Kane. Zawsze Kane."
+
+@script s_straz_triady
+as triada
+if SZEF szef
+ifnot TRIADA_OK nie
+"Pan Wong pozdrawia syna zegarmistrza."
+end
+:nie
+if MISJA_TRIADA czeka
+"Tu nie ma nic dla ciebie."
+end
+:czeka
+"Pan Wong oczekuje. Zdejmij kapelusz w środku."
+end
+:szef
+"Pan Wong pozdrawia głowę rodziny Marino."
+
+@script s_sprzedawca
+as triada
+"Herbata, jedwab, porcelana. Inne towary — na zapleczu, dla zaufanych."
+
+@script s_lee
+as lee
+if SZEF szef
+"Herbata stygnie wolniej, niż się panu wydaje. Proszę usiąść."
+end
+:szef
+"Głowa rodziny Marino. Zegar mojego dziadka chodzi co do sekundy. Szacunek za szacunek, panie Vitale."
+
+@script s_dokowiec
+as dokowiec
+"Nic nie widziałem. Nic nie słyszałem. Mam pięcioro dzieci, panie."
+
+@script s_robotnik_browar
+as robotnik
+"Pracowałem tu dla Russo. Teraz nie wiem, dla kogo pracuję. Może dla pana?"
+
+@script s_ksiadz
+as ksiadz
+if SZEF szef
+if MISJA_POGRZEB pogrzeb
+"Niech będzie pochwalony. Twój ojciec nakręcał zegar na wieży. Od marca dwudziestego dziewiątego spóźnia się o siedem minut i nikomu nie pozwalam go ruszać."
+end
+:pogrzeb
+"Salvatore wyspowiadał się w wilię urodzin. Długo. Nie mogę powiedzieć, z czego. Ale pomyślałem o tobie, synu."
+end
+:szef
+"Synu, ludzie w parafii mówią, że ulice są spokojniejsze. Oby to nie była cisza przed burzą."
+
+@script s_babcia
+as babcia
+"Znałam Salvatore, kiedy kradł pomarańcze z wozu. I Ettore, kiedy naprawiał wóz. Obu mi szkoda. Pomarańczy też."
+
+# ====================================================================== DWORZEC
+@script s_skrytka
+say - "Rząd stalowych skrytek. Numery od stu dwunastu do stu dwudziestu trzech."
+
+@script s_kasjer
+as kasjer
+"St. Louis, Detroit, Los Angeles. W jedną stronę taniej. W dwie strony drożej. Tak jest ze wszystkim, proszę pana."
+
+@script s_podrozny
+if _DWORZEC_PUSTY p
+chance 50 b
+as podrozny
+"Mój pociąg spóźnia się o cztery godziny. Moja żona jest w nim. Nie narzekam."
+end
+:b
+as podrozny
+"Do Kalifornii! Tam podobno pomarańcze rosną same."
+end
+:p
+
+@script s_bagazowy
+as dokowiec
+"Dwadzieścia lat noszę cudze walizki. Najcięższe mają ci, którzy mówią, że jadą na weekend."
+
+@script s_gazeciarz
+as gazeciarz
+"„Tribune”, „Tribune”! Roosevelt obiecuje robotę! Hoover obiecuje poprawę! Moja matka obiecuje lanie!"
+menu
+ opt "Daj jedną. (5 centów)" kup ifgold 1
+ opt "Innym razem." nie
+endmenu
+:kup
+cash -1
+"Reszty nie mam! Dziękuję panu!"
+toast "Na trzeciej stronie: „Ratusz: radny Kane otwiera nowy szpital”"
+:nie
+
+# ====================================================================== OKRES KSIĘGI
+@script s_ksiega
+say - "Księga Rodziny. Skórzana okładka, wytarta od palców Dona."
+tycoon open
+
+@script s_nico_hq
+as nico
+if NICO_UPARTY uparty
+"Russo. Kiedy idziemy po Russo? Daj mi tylko słowo — i ludzi."
+"Zamach na bossa to akcja z Księgi. Weź mnie ze sobą, kiedy pójdziesz osobiście."
+end
+:uparty
+"Szefie. Wciąż patrzę ci na ręce. Na razie są czyste. Na razie."
+
+@script s_bronek_hq
+as bronek
+"Kowal z Polonii w trattorii Marino. Matka by nie uwierzyła."
+"Moi chłopcy są gotowi. Wystarczy, że wpiszesz ich do Księgi."

@@ -1,0 +1,416 @@
+# ====================================================================== WYDARZENIA MIEJSKIE
+# Losowe spotkania na chodniku, kiedy nie trwa żadna misja. @event: script, npc SPRITE [2 3], call "tekst",
+# hours OD DO, weight N, region ID, once, if/ifnot ZMIENNA. "crew TYP N" wystawia przeciwników tuż obok.
+
+@event zlodziej
+script e_zlodziej
+npc pani
+call "„Złodziej! Łapcie go!”"
+weight 12
+
+@script e_zlodziej
+as kobieta
+"Moja torebka! Ten w kaszkiecie! Skręcił za róg i... O, wraca! Z kolegą!"
+music walka
+crew zbir2 2
+objective "Odbierz torebkę złodziejom"
+waitkill
+music noc
+as kobieta
+"Boże, dziękuję! Tam była wypłata męża. Cała. Proszę, niech pan weźmie chociaż to."
+cash 15
+add POLONIA 1
+
+@event silnik
+script e_silnik
+npc pan
+call "Ktoś klnie nad otwartą maską samochodu"
+hours 6 22
+
+@script e_silnik
+as gosc
+"Trzeci raz w tym tygodniu! Kręci, kręci i nic. Mechanik mówi: „Nowy silnik”. Za sto dolarów!"
+menu
+ opt "Proszę przekręcić. ...To przerywacz. Dwa centy i pilnik." napraw
+ opt "Współczuję." nie
+endmenu
+:napraw
+sfx car
+"Chodzi! Chodzi! Człowieku, pan jest cudotwórcą. Ile jestem winien?"
+menu
+ opt "Dwa centy." dwa
+ opt "Dziesięć dolarów. I tak zaoszczędził pan dziewięćdziesiąt." dycha
+endmenu
+:dwa
+add ZAUFANIE 1
+"Dwa... Jak się pan nazywa? Vitale? Zapamiętam to nazwisko."
+end
+:dycha
+cash 10
+"Uczciwie. Bandycko, ale uczciwie."
+end
+:nie
+
+@event karty
+script e_karty
+npc lucky menel
+call "„Trzy karty, jedna dama! Kto ma oko?”"
+hours 9 23
+weight 9
+
+@script e_karty
+as gracz
+"Trzy karty, jedna dama. Pan ma dobre oczy, ja to widzę. Dziesięć dolarów, dwadzieścia z powrotem."
+menu
+ opt "Lewa. ($10)" graj ifgold 10
+ opt "Środkowa. ($10)" graj ifgold 10
+ opt "Ta w pana rękawie." rekaw
+ opt "Nie gram." nie
+endmenu
+:graj
+cash -10
+chance 30 wygral
+"Uuu, blisko. Dama poszła na spacer. Jeszcze raz?"
+end
+:wygral
+cash 20
+"No proszę... Szczęście początkującego. Następnym razem ją przypilnuję."
+end
+:rekaw
+say - "Gracz blednie. Pijak za jego plecami przestaje być pijany."
+"Ciszej, człowieku. Masz tu dychę i idź na spacer. Długi."
+cash 10
+end
+:nie
+
+@event grajek
+script e_grajek
+npc muzyk
+call "Uliczny muzyk gra pod latarnią"
+hours 16 24
+
+@script e_grajek
+as muzyk
+"Grałem kiedyś w Blue Moon. Potem Kane kupił mój wieczór i dał go bratankowi. Bratanek gra na grzebieniu."
+menu
+ opt "Zagraj coś wesołego. ($1)" wes ifgold 1
+ opt "Zagraj coś, co znał mój ojciec. ($5)" ojc ifgold 5
+ opt "Powodzenia." nie
+endmenu
+:wes
+cash -1
+music bar
+"Dla pana — po całości!"
+heal
+toast "Od razu lżej na duszy (pełne zdrowie)"
+end
+:ojc
+cash -5
+music kosciol
+say - "Muzyk gra powoli „Torna a Surriento”. Dwie okiennice nad wami uchylają się i nikt nie krzyczy, żeby przestał."
+heal
+add POLONIA 1
+end
+:nie
+
+@event weteran
+script e_weteran
+npc menel
+call "Weteran siedzi pod ścianą z medalami na kartonie"
+weight 8
+
+@script e_weteran
+as menel
+"Argonne, osiemnasty rok. Ten jest za odwagę, a ten za to, że nie zdążyłem uciec. Trzy dolary za oba."
+menu
+ opt "Weź dziesięć. Medale zatrzymaj." daj ifgold 10
+ opt "Kupię. ($3)" kup ifgold 3
+ opt "Przykro mi." nie
+endmenu
+:daj
+cash -10
+"..."
+"Tak jest, panie poruczniku. Zaraz wydam wszystko na zupę. Rozkaz."
+add POLONIA 2
+if SZEF sz
+end
+:sz
+tycoon respect 1
+end
+:kup
+cash -3
+"Niech panu przyniosą więcej szczęścia. Mnie przyniosły karton."
+end
+:nie
+
+@event zegarek
+script e_zegarek
+npc helena
+call "Staruszka przytyka zegarek do ucha i kręci głową"
+hours 8 21
+if PRACOWNIA_OK
+once
+
+@script e_zegarek
+as staruszka
+"Pan młody, pan ma dobry słuch? Mąż mi go dał. Chodzi, ale kłamie. Bije południe o szóstej."
+as vincenzo
+"{s}Na kopercie maleńkie „E.V.”. Naprawiał go ojciec. Ktoś potem upuścił.{-}"
+say - "Wyjmujesz z kieszeni śrubokręt. Trzeba go tylko od nowa nauczyć południa."
+setclock 12 0 "Ustaw zegarek na dwunastą"
+as staruszka
+"Słyszy pan? Znowu mówi prawdę! Tamten zegarmistrz też nie chciał pieniędzy. Dał mi wtedy miętówkę."
+as vincenzo
+"{s}Dała mi garść miętówek. Zjadłem jedną. Resztę noszę do dziś.{-}"
+add ZAUFANIE 2
+add POLONIA 1
+
+@event stragan
+script e_stragan
+npc pan
+call "Dwóch zbirów wywraca stragan z owocami"
+hours 7 20
+
+@script e_stragan
+as gosc
+"To moje jabłka! Zapłaciłem już w poniedziałek!"
+as zbir
+"W poniedziałek płaciłeś Russo. Dzisiaj jest wtorek."
+menu
+ opt "Podnieście te jabłka. Wszystkie." walka
+ opt "(Idź dalej)" nie
+endmenu
+:walka
+music walka
+crew zbir2 3
+objective "Naucz zbirów zbierać owoce"
+waitkill
+music noc
+as gosc
+"Pozbierali. Nawet wytarli rękawem. Niech pan bierze, co pan chce!"
+give kanapka
+cash 10
+if SZEF sz
+end
+:sz
+tycoon respect 2
+end
+:nie
+say - "Jabłka toczą się za tobą przez pół przecznicy."
+
+@event zasadzka
+script e_zasadzka
+npc flapper
+call "Dziewczyna w kapelusiku macha do ciebie"
+hours 20 5
+weight 8
+
+@script e_zasadzka
+as tancerka
+"Och, dobrze, że pan jest! Moja siostra zemdlała, tu, zaraz w bramie. Pomoże pan?"
+menu
+ opt "Oczywiście. Gdzie?" ide
+ opt "W bramie stoi trzech mężczyzn. Który to siostra?" widzi
+endmenu
+:widzi
+as tancerka
+"Psiakrew. Spostrzegawczy. Chłopcy, ten widzi po ciemku!"
+say - "W bramie ktoś gasi papierosa. Potem słychać oddalające się kroki. Trzech par."
+end
+:ide
+as tancerka
+"Przepraszam. Naprawdę. Taka praca."
+music walka
+crew zbir2 2
+crew zbir 1
+objective "Wyjdź z zasadzki"
+waitkill
+music noc
+say - "Dziewczyny już nie ma. Na chodniku został jej kapelusik i twoje zaufanie do ludzi."
+cash 35
+
+@event chlopiec
+script e_chlopiec
+npc gazeciarz
+call "Chłopiec siedzi na krawężniku i nie płacze. Bardzo się stara"
+hours 7 21
+
+@script e_chlopiec
+as chlopiec
+"Wcale się nie zgubiłem. Tylko dom się gdzieś podział."
+menu
+ opt "Jak wygląda ten dom?" jak
+ opt "Policjant ci pomoże. Idź do tego na rogu." glina
+endmenu
+:jak
+"Ma czerwone schody i mamę."
+as vincenzo
+"{s}Czerwone schody. Dwie przecznice stąd, obok pralni.{-}"
+fade out
+wait 30
+fade in
+as kobieta
+"Franek! Matko jedyna, Franek! Dziękuję panu. Obiad jest, skromny, ale jest!"
+heal
+add POLONIA 1
+end
+:glina
+"Tata mówi, że policjantom się nie ufa. Ale pan też wygląda jak tata, jak kłamie."
+end
+
+@event bokser
+script e_bokser
+npc bokser feliks
+call "„Dolar za wejście, pięćdziesiąt za nokaut!”"
+hours 15 24
+weight 7
+
+@script e_bokser
+as bokser
+"Kto położy Byka Hannigana, bierze pięćdziesiątkę! Pan ma dobre barki. I głupią minę, bez obrazy."
+menu
+ opt "Kładę dychę, że wstaniesz dopiero jutro. ($10)" walka ifgold 10
+ opt "Innym razem, Byku." nie
+endmenu
+:walka
+cash -10
+weapon fists
+music walka
+crew byk 1
+objective "Znokautuj Byka Hannigana (gołymi pięściami)"
+waitkill
+music noc
+say - "Tłumek milczy, potem wybucha. Byk Hannigan podnosi kciuk, nie podnosząc reszty."
+cash 60
+end
+:nie
+
+@event podrozny
+script e_podrozny
+npc robotnik
+call "Mężczyzna z walizką liczy drobne po raz piąty"
+once
+
+@script e_podrozny
+as robotnik
+"Brakuje mi sześciu dolarów do Detroit. Podobno Ford przyjmuje. Oddam. Wiem, że każdy tak mówi."
+menu
+ opt "Masz dziesięć. Zjedz coś po drodze." daj ifgold 10
+ opt "Ja też tak mówiłem. Powodzenia." nie
+endmenu
+:daj
+cash -10
+set _DLUG_DETROIT 1
+set PODROZNY_POMOC 1
+"Nazywam się Eddie Novak. Niech pan zapamięta. Ja zapamiętam."
+end
+:nie
+
+@event podrozny2
+script e_podrozny2
+npc pan
+call "Elegancki mężczyzna woła cię po nazwisku"
+if PODROZNY_POMOC
+if SZEF
+once
+
+@script e_podrozny2
+as robotnik
+"Panie Vitale! Eddie Novak. Dziesięć dolarów, pamięta pan? Jestem brygadzistą. Mam dom. Mam trawnik!"
+"Proszę. Dziesięć dolarów. I sto procent odsetek, i jeszcze trochę, bo żona kazała."
+cash 200
+tycoon respect 2
+as vincenzo
+"{s}W Księdze nie było na to rubryki. Lucia dopisała: „Ludzie. Na plus”.{-}"
+
+@event swat
+script e_swat
+npc mama
+call "Nonna z koszykiem cannoli blokuje cały chodnik"
+region italia
+
+@script e_swat
+as babcia
+"Vincenzo Vitale! Dwadzieścia sześć lat i bez żony! Moja wnuczka Concetta gotuje, szyje i prawie nie krzyczy!"
+menu
+ opt "Wezmę cannoli, nonna. O Concetcie porozmawiamy w niedzielę." cannoli
+ opt "Moje serce jest zajęte, nonna." zajete
+endmenu
+:cannoli
+"W niedzielę! Słyszeliście? Cała ulica jest świadkiem!"
+give ciastka 2
+end
+:zajete
+"Zajęte! Przez kogo? Ha! Nie musisz mówić. Wszyscy wiedzą. Ona zawsze patrzy na zegar, kiedy wychodzisz."
+add LUCIA_ZAUFANIE 1
+
+@event mandat
+script e_mandat
+npc gliniarz
+call "Posterunkowy ogląda twoje buty z zainteresowaniem"
+hours 7 22
+weight 7
+
+@script e_mandat
+as glina
+"Dzień dobry. Zbiórka na fundusz wdów i sierot po policjantach. Pan wygląda na hojnego."
+menu
+ opt "Ile wdów jest w tym funduszu? ($10)" plac ifgold 10
+ opt "Pan też kiedyś zostawi wdowę, jeśli będzie pan tak zbierał." grozba
+ opt "Nie noszę gotówki." nie
+endmenu
+:plac
+cash -10
+"Dwie. I obie są w dobrym zdrowiu. Miłego dnia."
+if SZEF sz
+end
+:sz
+tycoon heat -3
+end
+:grozba
+"..."
+"Zapamiętam tę twarz."
+wanted 1
+end
+:nie
+"Nikt nie nosi. Dziwne czasy."
+
+@event ulotka
+script e_ulotka
+npc kelner
+call "Agitator rozdaje ulotki ze zdjęciem Kane'a"
+hours 8 20
+if WIE_LASKI
+weight 7
+
+@script e_ulotka
+as urzednik
+"Głosujcie na ludzi Victora Kane'a! Nowy szpital, nowe latarnie, nowy porządek!"
+menu
+ opt "Kto zapłacił za te ulotki?" kto
+ opt "Wezmę wszystkie. ($5)" wez ifgold 5
+ opt "Bez komentarza." nie
+endmenu
+:kto
+"Komitet Zadowolonych Obywateli. Jest nas czterech. Płacą po dolarze dziennie."
+end
+:wez
+cash -5
+say - "Ulotki bardzo dobrze nadają się na podpałkę. Matka będzie miała ciepło do piątku."
+add POLONIA 1
+end
+:nie
+
+@event wiersz
+script e_wiersz
+npc pani
+call "Ktoś zgubił rękawiczkę. Czerwoną"
+region northside
+once
+
+@script e_wiersz
+as kobieta
+"Moja rękawiczka! Szukam jej od rana. Była jedna z dwóch, a teraz znowu są dwie. Nie umiem panu wytłumaczyć, jakie to ważne."
+as vincenzo
+"{s}Umiałbym jej wytłumaczyć. Całe życie szukałem drugiego kółka do pary.{-}"
+cash 5

@@ -2,13 +2,15 @@
  * Dialogi i wybory zatrzymują gracza; "waitkill" pozwala walczyć, a skrypt czeka. */
 #include "engine.h"
 
-enum { VS_IDLE, VS_RUN, VS_SAY, VS_MENU, VS_FADE, VS_WAIT, VS_WALK, VS_SHOP, VS_KILL, VS_TYCOON };
+enum { VS_IDLE, VS_RUN, VS_SAY, VS_MENU, VS_FADE, VS_WAIT, VS_WALK, VS_SHOP, VS_KILL, VS_TYCOON, VS_GOAL, VS_UI };
+/* VS_GOAL: misja czeka na cel, a gracz działa swobodnie (rozmowa z kimś innym zawiesza misję na chwilę);
+ * VS_UI: karta tytułowa, sejf, zegar — ekran misji blokuje gracza */
 
 int g_forceChoice = -1;
 int g_forceQ[64], g_forceN, g_forceI;
 
-static struct {
-  int state, pc, sp, stack[8];
+typedef struct {
+  int state, pc, sp, stack[8], script;
   int speaker;
   Ent *self;
   int wait;
@@ -22,7 +24,9 @@ static struct {
   float walkX, walkZ;
   int fadeTarget;
   int steps;
-} V;
+} Vm;
+static Vm V, bg; /* bg: misja zawieszona na czas rozmowy pobocznej */
+static int hasBg;
 
 #define DLG_X 150.0f
 #define DLG_W 980.0f
@@ -31,10 +35,11 @@ static struct {
 #define DLG_LINES 3
 #define DLG_FS 23.0f
 
-int script_running(void) { return V.state != VS_IDLE; }
+int script_running(void) { return V.state != VS_IDLE && V.state != VS_GOAL; }
+int script_active(void) { return V.state != VS_IDLE || hasBg; }
 Ent *script_self(void) { return V.state != VS_IDLE ? V.self : NULL; }
 int script_blocking(void) {
-  return V.state == VS_SAY || V.state == VS_MENU || V.state == VS_FADE || V.state == VS_WALK || V.state == VS_WAIT || V.state == VS_RUN;
+  return V.state == VS_SAY || V.state == VS_MENU || V.state == VS_FADE || V.state == VS_WALK || V.state == VS_WAIT || V.state == VS_RUN || V.state == VS_UI;
 }
 
 void script_stop(void) {
@@ -42,10 +47,32 @@ void script_stop(void) {
   V.self = NULL;
   V.sp = 0;
   V.hasText = 0;
+  if (hasBg) { float b = V.barT; V = bg; V.barT = b; hasBg = 0; } /* wraca misja */
+}
+void script_abort(void) {
+  hasBg = 0;
+  script_stop();
+  mission_reset();
+}
+/* punkt kontrolny: nazwa skryptu i miejsce w nim (względem początku, więc przetrwa zmiany w innych skryptach) */
+int script_pos(char *name, int n, int *off) {
+  const Vm *v = hasBg ? &bg : &V;
+  if (v->state == VS_IDLE) return 0;
+  for (int i = 0; i < S.nscripts; i++)
+    if (v->pc >= S.scripts[i].start && v->pc < S.scripts[i].start + S.scripts[i].len) { snprintf(name, n, "%s", S.scripts[i].name); *off = v->pc - S.scripts[i].start; return 1; }
+  return 0;
+}
+int script_resume(const char *name, int off) {
+  int i = script_find(name);
+  if (i < 0 || off < 0 || off >= S.scripts[i].len) return 0;
+  script_start(i, NULL);
+  V.pc = S.scripts[i].start + off;
+  return 1;
 }
 
 void script_start(int idx, Ent *self) {
   if (idx < 0 || idx >= S.nscripts) return;
+  if (V.state == VS_GOAL) { bg = V; hasBg = 1; }
   memset(&V, 0, sizeof V);
   V.pc = S.scripts[idx].start;
   V.speaker = -1;
@@ -194,7 +221,7 @@ static void exec(void) {
         break;
       }
       case OP_SAVE: ui_toast(save_game() ? "Gra zapisana" : "Nie udało się zapisać!"); break;
-      case OP_ENDING: script_stop(); ui_ending_start(c->s[0], c->s[1]); return;
+      case OP_ENDING: script_abort(); ui_ending_start(c->s[0], c->s[1]); return;
       case OP_FACE: {
         if (!strcmp(c->s[0], "hero")) { W.yaw = c->i[0] == DIR_DOWN ? 0 : c->i[0] == DIR_UP ? PI_F : c->i[0] == DIR_RIGHT ? PI_F / 2 : -PI_F / 2; break; }
         Ent *e = world_find_ent(c->s[0]);
@@ -212,13 +239,21 @@ static void exec(void) {
         break;
       }
       case OP_CALL:
+        if (c->i[1]) { if (g_fuzz) { script_stop(); return; } V.sp = 0; V.pc = S.scripts[c->i[0]].start; break; } /* next: kolejny rozdział, bez powrotu */
         if (V.sp < 8) { V.stack[V.sp++] = V.pc; V.pc = S.scripts[c->i[0]].start; }
         break;
+      case OP_MISSION: {
+        int r = mission_exec(c);
+        if (V.state != VS_RUN) return; /* porażka: skrypt przerwany */
+        if (r) V.state = r == 2 ? VS_UI : VS_GOAL;
+        break;
+      }
       case OP_TOAST: ui_toast(c->s[0]); break;
       case OP_CHANCE: if (rand() % 100 < c->i[0]) V.pc = c->i[1]; break;
       case OP_SPAWN: {
         /* współrzędne względem dzielnicy (regionu), w której jest gracz */
         int ox = W.region >= 0 ? S.regions[W.region].x : 0, oy = W.region >= 0 ? S.regions[W.region].y : 0;
+        if (c->s[1]) { ox = oy = 0; map_resolve(c->s[1], &ox, &oy); } /* spawn WRÓG @dzielnica X Y */
         world_spawn(c->s[0], c->i[0] + ox, c->i[1] + oy, c->i[2]);
         break;
       }
@@ -243,6 +278,7 @@ static void exec(void) {
         break;
       case OP_TYCOON:
         if (!strcmp(c->s[0], "start")) {
+          hasBg = 0;
           tycoon_start(H.vars[var_find("ZAUFANIE", 1)]);
           script_stop();
           world_refresh_visibility();
@@ -272,6 +308,13 @@ void script_update(void) {
   switch (V.state) {
     case VS_IDLE: return;
     case VS_RUN: break;
+    case VS_GOAL: case VS_UI: {
+      int r = mission_poll();
+      if (!r) return;
+      if (r == 2) V.pc = mission_jump();
+      V.state = VS_RUN;
+      break;
+    }
     case VS_SAY:
       if (g_autoplay) { V.state = VS_RUN; break; }
       if (V.shown < V.pageChars) {
@@ -422,6 +465,7 @@ static void draw_dialog(int full) {
 }
 
 void script_draw(void) {
+  if (V.state == VS_UI) mission_overlay();
   int active = V.state == VS_SAY || V.state == VS_MENU;
   V.barT += active ? 0.08f : -0.08f;
   if (V.barT < 0) V.barT = 0;

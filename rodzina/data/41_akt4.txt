@@ -1,0 +1,356 @@
+# ====================================================================== AKT IV — MIASTO: misje w okresie Księgi
+# ---------------------------------------------------------------------- konwój z Detroit
+@script k_konwoj
+music akcja
+checkpoint
+as mechanik
+"Szefie, zielony van, blachy z Michigan. Jedzie przez Cermak na zachód, do piwnic Russo. Bez eskorty, bo oszczędzają."
+"Sto dwadzieścia skrzyń. Ja nic nie mówiłem, ja tylko wymieniam olej."
+mcar coupe 2 @miasto 238 178
+npccar van 6 @miasto 262 174 @miasto 20 176 96 flee
+board "Wsiądź do auta Otta"
+sub vincenzo "Vany zawsze mają słaby tylny most. Wystarczy trącić pod kątem."
+wreck "Zatrzymaj van Russo (taranuj bokiem)" uciekl
+crew rus_ludzie 3
+objective "Przekonaj załogę, żeby zostawiła van"
+waitkill
+music noc
+as vincenzo
+"{s}Kierowca zostawił kluczyki, kanapkę i list od żony. List odesłałem.{-}"
+checkpoint
+mcar van 6 @miasto 180 176
+board "Wsiądź do vana"
+wanted 2
+sub vincenzo "Policja. Oczywiście. Kane wie, kiedy kicham."
+losecops "Zgub policję"
+park "Dowieź van do Otta" @miasto 241 179 6
+as mechanik
+"Sto dziewiętnaście. Jedna się stłukła... prawie sama."
+tycoon booze 120
+tycoon respect 5
+tycoon rel rus -10
+cash 300
+toast "Whisky w magazynie: +120 skrzyń, szacunek +5"
+tycoon open
+end
+:uciekl
+failed "Van dojechał do piwnic Russo."
+
+# ---------------------------------------------------------------------- Walsh na liście zakupów
+@script k_walsh
+music noc
+checkpoint
+as walsh
+"Nie strzelaj. Ręce mam na widoku, godność w domu."
+"Kane sprząta. Koroner, który podpisał raport o twoim ojcu, utonął w wannie. Motorniczy, który widział auto, wypadł z tramwaju. Został jeszcze jeden, który wszystko zapisywał."
+"Ja."
+menu
+ opt "Pobrałeś pięćset dolarów za mojego ojca, Walsh." piecset
+ opt "Czego chcesz?" czego
+endmenu
+:piecset
+"Czterysta. Stówę oddałem sierżantowi. ...To nie pomaga, prawda?"
+:czego
+"Pociąg o północy, Dearborn. Dowieź mnie żywego, a dostaniesz mój notes. Prywatny. Osiem lat zapisków. Kto, komu, ile i przez którą kieszeń."
+clear _WALSH_OK
+set _WALSH_JEDZIE 1
+mcar sedan 1 @miasto 169 122
+timer 260 spozniony
+board "Wsiądź do auta z Walshem"
+sub walsh "Jedź normalnie. Jakbyś wiózł teściową."
+sub walsh "Wiesz, co jest najgorsze? Paddy, ten Irlandczyk, opisał mi wszystko. Laska, gałka, godzina. A ja mu poradziłem okulary."
+sub walsh "...O nie. Radiowozy. To nie moi. To znaczy moi, ale jego."
+wanted 3
+losecops "Zgub ludzi Kane'a w mundurach"
+timer 0
+park "Dowieź Walsha na Dworzec Dearborn" @miasto 215 147 5
+waitsub
+as walsh
+"Peron trzeci. Widzisz tych dwóch z gazetami? Trzymają je do góry nogami."
+music walka
+crew obcy 4
+objective "Ochroń Walsha"
+waitkill
+music noc
+as walsh
+"Masz. Notes. Pisałem ołówkiem, bo atrament zostawia ślady na palcach."
+menu
+ opt "Nie wsiadaj do pociągu. Powiedz to wszystko Kesslerowi." zeznaj
+ opt "Jedź. I nigdy nie wracaj." jedz
+ opt "Mój ojciec też czekał na pomoc. (Strzelaj)" zabij
+endmenu
+:zeznaj
+"Federalnym? Wsadzą mnie obok ludzi, których sam wsadziłem."
+"...Dobra. Córka uczy się w szkole. Niech raz przeczyta o mnie coś, czego nie będzie musiała tłumaczyć koleżankom."
+set WALSH_ZEZNAL 1
+tycoon invest -12
+tycoon rel kan -10
+toast "Walsh zezna przeciw Kane'owi: śledztwo w twojej sprawie -12"
+goto koniec
+:jedz
+"Montana. Mam tam szwagra. Nienawidzi mnie. Będzie mi dobrze."
+tycoon respect 3
+tycoon heat -8
+goto koniec
+:zabij
+sfx pistol
+shake 4
+say - "Gwizd lokomotywy zagłusza strzał. Konduktor patrzy w drugą stronę z wprawą człowieka, który robi to od lat."
+tycoon respect 6
+tycoon heat 8
+set WALSH_ZABITY 1
+:koniec
+clear _WALSH_JEDZIE
+set MA_NOTES 1
+tycoon open
+end
+:spozniony
+timer 0
+failed "Pociąg do Montany odjechał. Walsh nie."
+
+# ---------------------------------------------------------------------- wyścig wokół Loopu
+@script k_wyscig
+music akcja
+checkpoint
+as kierownik
+"Percy Kane, bratanek TEGO Kane'a. To jest ten zegarmistrz? Myślałem, że będzie wyższy."
+as lucia
+"Postawiłam na ciebie pięćset dolarów. Rozpoznaję błędy w rachunkach, Vincenzo. To nie jest błąd."
+menu
+ opt "Tysiąc. I przestaniesz mówić „ten zegarmistrz”." tysiac
+ opt "Jedźmy. Nie mam całego dnia." jedz
+endmenu
+:tysiac
+set _WYSCIG_WYZEJ 1
+:jedz
+next k_wyscig_jazda
+
+@script k_wyscig_jazda
+mcar roadster 3 @miasto 268 172
+board "Wsiądź do roadstera"
+timer 85 przegrana
+sfx horn
+reach "Wyścig: Michigan Avenue na północ" @miasto 269 134 8
+sub vincenzo "Drugi bieg. Trzeci. Nie śpiesz się w głowie."
+reach "Wyścig: Michigan i Wacker" @miasto 268 84 8
+reach "Wyścig: Wacker na zachód" @miasto 202 84 8
+sub vincenzo "Percy hamuje za wcześnie. Słychać to z drugiej strony ulicy."
+reach "Wyścig: Wells na południe" @miasto 200 132 8
+reach "Meta: Jackson i Michigan" @miasto 262 134 8
+timer 0
+waitsub
+sfx level
+as kierownik
+"To... to był falstart. Miałem słońce w oczach. Ktoś mi podpiłował... Ile?!"
+if WYSCIG_OTWARTY znowu
+set WYSCIG_OTWARTY 1
+cash 1000
+if _WYSCIG_WYZEJ wyzej
+goto dalej
+:wyzej
+cash 500
+:dalej
+tycoon respect 6
+as lucia
+"Przejedź się ze mną jeszcze raz. Wolniej. Chcę zobaczyć, jak ludzie na nas patrzą."
+add LUCIA_ZAUFANIE 1
+toast "Percy czeka na rewanż na Michigan Avenue, przy Cermak Road"
+tycoon open
+end
+:znowu
+cash 250
+toast "Wygrana: $250"
+end
+:przegrana
+timer 0
+if WYSCIG_OTWARTY slabo
+failed "Percy Kane objechał Loop pierwszy. Będzie o tym opowiadał do śmierci."
+:slabo
+toast "Przegrałeś. Percy jest nie do zniesienia"
+
+@script s_wyscig_start
+as kierownik
+"Rewanż, zegarmistrzu? Dwieście pięćdziesiąt. Tym razem bez słońca w oczach."
+menu
+ opt "Jedziemy. ($100 wpisowego)" jedz ifgold 100
+ opt "Nie dzisiaj." nie
+endmenu
+:jedz
+cash -100
+next k_wyscig_jazda
+:nie
+
+# ---------------------------------------------------------------------- surowica dla Paola
+@script k_paolo
+time 2 40
+weather rain
+music noc
+checkpoint
+as rosa
+"Vincenzo... Don... nie wiem, jak mam mówić. Paolo nie oddycha dobrze. Doktor mówi: błonica. Surowica jest tylko w szpitalu na Halsted."
+"Powiedzieli, że wydadzą rano. Rano, Vincenzo."
+if ROSA_POMOC pamieta
+goto jazda
+:pamieta
+"Raz mi już pomogłeś i nie chciałeś pieniędzy. Nie mam prawa prosić drugi raz. Proszę."
+:jazda
+mcar coupe 2 @miasto 146 114
+timer 240 zapozno
+reach "Zdobądź surowicę w szpitalu (Halsted, za Roosevelt Road)" @miasto 158 149 3
+as lekarz
+"Surowica jest przydzielona. Są procedury, panie... Vitale? Ten Vitale?"
+menu
+ opt "Ile kosztuje jedna procedura? ($300)" plac ifgold 300
+ opt "Moja matka szyła fartuchy dla tego szpitala. Proszę." pros
+ opt "(Weź ampułkę z tacy i biegnij)" bierz
+endmenu
+:plac
+cash -300
+"...Procedury są elastyczne. Niech pan biegnie."
+goto powrot
+:pros
+as lekarz
+"Assunta? Od równych szwów? Człowieku, trzeba było od tego zacząć. Biegnij!"
+tycoon respect 2
+goto powrot
+:bierz
+as lekarz
+"Stać! Ochrona! POLICJA!"
+wanted 2
+:powrot
+sub vincenzo "Nie stłuc. Tylko nie stłuc. Najdroższa śrubka, jaką kiedykolwiek wiozłem."
+reach "Zawieź surowicę Rosie na Taylor Street" @miasto 141 118 4
+timer 0
+waitsub
+as rosa
+"Dio mio. Dio mio, dziękuję..."
+fade out
+wait 40
+time 6 30
+weather auto
+fade in
+say - "O wpół do siódmej Paolo prosi o mleko. Rosa płacze. Doktor mówi, że gdyby kwadrans później... i nie kończy."
+as vincenzo
+"{s}Zabijałem w tym mieście ludzi i nikt mi nie podziękował. Za jedną ampułkę Taylor Street zdejmowała przede mną kapelusze przez rok.{-}"
+set PAOLO_ZYJE 1
+tycoon respect 8
+tycoon infl 0 10
+toast "Paolo wyzdrowieje. Szacunek +8, wpływy w Małej Italii +10"
+tycoon open
+end
+:zapozno
+timer 0
+failed "Kwadrans za późno."
+
+# ---------------------------------------------------------------------- włamanie do ratusza
+@script k_ratusz
+time 1 10
+weather rain
+music noc
+checkpoint
+as lucia
+"Druga księga to jedno. Ale Kane musi mieć własne rachunki. Każdy złodziej prowadzi rachunki, inaczej okradaliby go inni."
+"Strażnik ratusza jest zakochany w pannie z centrali. Od pierwszej do drugiej drzwi są otwarte, a on jest poetą."
+menu
+ opt "Skąd ty to wszystko wiesz?" skad
+ opt "Czekaj tu. Jak usłyszysz strzały — jedź." czekaj
+endmenu
+:skad
+"Bo nikt nie patrzy na dziewczynę z notesem. Powinniście zacząć."
+:czekaj
+set M_RATUSZ_WEJ 1
+reach "Wejdź do ratusza" @gabinet 3 8 2.5
+clear M_RATUSZ_WEJ
+checkpoint
+guard straznik_n 6 5 right wander
+guard straznik_n 12 7 left wander
+guard kan_zbir 15 5 down
+stealth wykryty
+as vincenzo
+"{s}Dywan z Persji, fortepian z Wiednia, sumienie na wynos. Sejf stoi w rogu, za biurkiem.{-}"
+reach "Podejdź po cichu do sejfu Kane'a" @gabinet 17 8 2
+stealth off
+safe 4 alarm
+sfx door
+say - "W środku: lista czterdziestu nazwisk z kwotami, trzy paszporty i sześć lasek ze srebrną gałką. Jeszcze niewygrawerowanych."
+as vincenzo
+"{s}Sześć następnych Fabriziów. Zabrałem listę. Laski połamałem. Wszystkie.{-}"
+set MA_LISTE 1
+dismiss
+fade out
+warp miasto 213 132 down
+fade in
+as lucia
+"Słyszałam trzask. Sześć razy. Mam nie pytać?"
+as vincenzo
+"Porządkowałem."
+add LUCIA_ZAUFANIE 1
+tycoon rel kan -15
+tycoon respect 6
+tycoon heat -10
+toast "Lista płac Kane'a: szacunek +6, gorączka -10 (sześciu policjantów poszło na emeryturę)"
+tycoon open
+end
+:wykryty
+failed "Strażnicy ratusza cię zauważyli."
+:alarm
+failed "Sejf się zablokował. W całym ratuszu dzwonią dzwonki."
+
+# ---------------------------------------------------------------------- godzina 3:33
+@script k_zegar
+set _SC_PRAC_MAMA 1
+time 3 5
+music kosciol
+as mama
+"Zamknij drzwi. Idzie chłód od rzeki."
+"Cztery lata, synku. Cztery lata wiedziałam."
+menu
+ opt "Co wiedziałaś?" co
+ opt "Widziałem, że kłamiesz. Od pierwszego dnia." klam
+endmenu
+:klam
+"Pewnie, że widziałeś. Jesteś jego synem. A ja mówiłam sobie: jeśli zapyta wprost, powiem. Nie zapytałeś."
+:co
+"Ettore powiedział mi ostatniego wieczoru: „Gdyby pytali o księgę — nic nie wiesz. A Vincenzo powiesz dopiero wtedy, kiedy przestanie pytać ze złości”."
+"Słyszałam, co zrobiłeś z miastem. Myślałam, że będziesz jak oni. A potem ludzie zaczęli mi opowiadać inne rzeczy. Też o tobie."
+"Która godzina jest na zegarku ojca?"
+as vincenzo
+"Trzecia trzydzieści trzy."
+as mama
+"A wiesz, co się stało o trzeciej trzydzieści trzy?"
+say - "Matka kładzie dłoń na łóżku na zapleczu. Tym nakrytym. Tym, które ktoś sprzątał."
+"Urodziłeś się. Tutaj. W śnieżycy, bo doktor nie dojechał. A twój ojciec obszedł cały warsztat i zatrzymał wszystkie zegary, jeden po drugim, żebyś miał ciszę."
+"Powiedział: „Niech czas poczeka. Mamy gościa”."
+as vincenzo
+"{s}Na moście, z Fabriziem za plecami, wyjął zegarek i zatrzymał go kciukiem. Nie wskazał, kiedy umiera. Wskazał, gdzie szukać. I kogo.{-}"
+as mama
+"Nakręć go. Zamek słucha tylko wskazówek, które idą."
+say - "Sprężyna napina się z westchnieniem. Wskazówki zrywają się z miejsca i uciekają. Trzeba je sprowadzić z powrotem."
+setclock 3 33 "Przyprowadź wskazówki na godzinę, o której się urodziłeś"
+sfx door
+clear _SC_PRAC_MAMA
+set ZEGAR_OTWARTY 1
+set _SC_PRAC_MAMA 1
+say - "Klik. Boczna ścianka zegara odchyla się o centymetr. W środku: puszka po cukierkach, zeszyt w czarnej ceracie i złożona kartka."
+say - "W puszce jest jeden cukierek. Miętowy. Skamieniały."
+as vincenzo
+"{s}„Enzino. W tym zeszycie jest całe miasto. Każdy sędzia, każdy radny, każdy cent, który V.K. komukolwiek dał. Można nim zabijać i można nim rządzić. Naprawić miasta nim się nie da. Sprawdzałem.”{-}"
+"{s}„Ale siebie zawsze można naprawić. Trzeba tylko przestać patrzeć na wskazówki i posłuchać, co jest pod spodem. Kocham cię. Nie garb się przy stole. — Tata.”{-}"
+as mama
+"Nie garb się przy stole..."
+say - "Matka śmieje się i płacze jednocześnie. Wszystkie zegary w pracowni zaczynają nagle bić. Każdy inną godzinę."
+sfx bell
+give ksiega2
+set KSIEGA_OJCA 1
+set WIE_333 1
+quest ksiega "Masz drugą księgę ojca: dowody na Victora Kane'a i pół ratusza. Kane zrobi wszystko, żeby ją odzyskać."
+tycoon rel kan -30
+tycoon respect 10
+tycoon invest -10
+toast "Druga księga: szacunek +10, śledztwo -10. Kane się dowie"
+if _SC_FINAL final
+tycoon open
+end
+:final
+clear _SC_PRAC_MAMA
+next f_telefon

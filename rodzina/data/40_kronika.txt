@@ -1,7 +1,7 @@
 # ====================================================================== KRONIKA: sceny w okresie Księgi (1933–1934)
 # Sceny uruchamia Księga w wyznaczone dni (src/tycoon.c, BEATS). Na czas sceny ustawiona jest zmienna _S_<SKRYPT>,
 # a stan Rodziny jest widoczny w zmiennych: _DZIEN, _SZACUNEK, _GORACZKA, _SLEDZTWO, _ZOLNIERZE, _WOJNA,
-# _BRONEK_JEST, _VITO_JEST, _<RODZINA>_ZYJE, _WROG_<RODZINA>, _PROHIBICJA.
+# _BRONEK_JEST, _NICO_JEST, _<RODZINA>_ZYJE, _WROG_<RODZINA>, _PROHIBICJA.
 # Polecenia "tycoon ..." zmieniają stan Księgi (respect, heat, invest, soldiers, booze, rel, war, truce, ally,
 # infl, loyal, remove, capo, hurt, spawn, log).
 
@@ -10,7 +10,7 @@
 music biuro
 say - "Gabinet Dona. Za oknem dzwoni tramwaj na Taylor Street. Na biurku leży Księga — i trzy zeszyty, których wcześniej nie widziałeś."
 as lucia
-"Znalazłam je w sejfie ojca. Prawdziwe księgi, Tomaszu. Te w Księdze są dla ludzi. Te tutaj — dla Boga i dla urzędu skarbowego."
+"Znalazłam je w sejfie ojca. Prawdziwe księgi, Vincenzo. Te w Księdze są dla ludzi. Te tutaj — dla Boga i dla urzędu skarbowego."
 "Ojciec trzymał rachunki sam. Nie ufał księgowym. Mówił, że księgowi zeznają szybciej niż żołnierze."
 "Capone nie poszedł siedzieć za morderstwa. Poszedł za podatki. Za zeszyt w kratkę."
 menu
@@ -51,9 +51,9 @@ music doki
 say - "W pustej trattorii, przy stoliku pod oknem, siedzi mężczyzna w szarym płaszczu. Przed nim stoi szklanka wody. Nietknięty chleb."
 say - "Beppe szepcze ci do ucha: „Siedzi tu od dwóch godzin, szefie. Nie zamówił nic. Ma odznakę federalną.”"
 as kessler
-"Pan Kowalski. Tomasz Kowalski, syn Jana Kowalskiego, kaprala 77. Dywizji. Poległ pod Argonne w osiemnastym."
+"Pan Vitale. Vincenzo Vitale, syn Ettore Vitale, zegarmistrza. Wyłowiony z rzeki dziewiątego marca dwudziestego dziewiątego. Śledztwo umorzono po dwóch dniach. Rekord miasta."
 "Proszę usiąść. Nie zajmę panu dużo czasu. Nazywam się Kessler. Departament Skarbu, wydział wywiadu podatkowego."
-"To my posadziliśmy Ala Capone. Nie strzelaniną na ulicy — rachunkami. Lubię rachunki, panie Kowalski. Są cierpliwe."
+"To my posadziliśmy Ala Capone. Nie strzelaniną na ulicy — rachunkami. Lubię rachunki, panie Vitale. Są cierpliwe."
 menu
  opt "Prowadzę restaurację. Polecam osso buco." grzecznie
  opt "Ile kosztuje cierpliwość pana Kesslera?" lapowka
@@ -67,12 +67,12 @@ goto koniec
 :lapowka
 "..."
 "Pan wie, ilu ludzi zadało mi to pytanie? Siedmiu. Sześciu siedzi w Leavenworth. Siódmy zmarł, zanim zdążyliśmy."
-"Zapiszę sobie tę rozmowę, panie Kowalski. Dziękuję. Bardzo mi pan pomógł."
+"Zapiszę sobie tę rozmowę, panie Vitale. Dziękuję. Bardzo mi pan pomógł."
 tycoon invest 12
 toast "Kessler zapisał próbę przekupstwa (śledztwo +12)"
 goto koniec
 :grozba
-"Proszę bardzo. Na moje miejsce przyjdzie dwóch następnych. A potem czterech. Rząd ma więcej ludzi niż pan, panie Kowalski."
+"Proszę bardzo. Na moje miejsce przyjdzie dwóch następnych. A potem czterech. Rząd ma więcej ludzi niż pan, panie Vitale."
 "Ale doceniam szczerość. Rzadko ją widuję w tej branży."
 tycoon heat 8
 tycoon respect 4
@@ -89,7 +89,7 @@ tycoon rel wrog -15
 toast "Śledztwo -15. Jeśli ktoś się dowie..."
 :koniec
 as kessler
-"Dobranoc, panie Kowalski. Jeszcze się spotkamy."
+"Dobranoc, panie Vitale. Jeszcze się spotkamy."
 say - "Kessler kładzie na stole dziesięć centów za wodę i wychodzi w deszcz."
 tycoon open
 
@@ -125,7 +125,7 @@ menu
 endmenu
 :kalifornia
 "Kalifornia..."
-"Wszyscy w tej branży mówią „kiedy to się skończy”. To się nigdy nie kończy, Tomaszu."
+"Wszyscy w tej branży mówią „kiedy to się skończy”. To się nigdy nie kończy, Vincenzo."
 "Ale miło, że to powiedziałeś."
 add LUCIA_ZAUFANIE 1
 set OBIETNICA_KALIFORNIA 1
@@ -148,45 +148,48 @@ objective "Rozejrzyj się po klubie. Wyjście — drzwi na dole."
 # ---------------------------------------------------------------------- 4. Obiad u matki
 @script k_mama
 music polonia
-say - "Niedziela w Polonii. Pachnie kapustą i węglem. Przez ścianę słychać, jak sąsiad słucha audycji z Warszawy na krótkich falach."
+say - "Niedziela. Pachnie sosem, który gotuje się od świtu, i węglem. Przez ścianę słychać, jak sąsiad z Polonii gra na harmonii coś bardzo smutnego i bardzo szybko."
 as mama
-"Tomuś! Chudy jesteś. Siadaj, siadaj. Gołąbki są jeszcze ciepłe."
-"Pani Nowakowa mówi, że jeździsz teraz czarnym packardem. I że ludzie ci się kłaniają na ulicy."
-"Ludzie kłaniali się też panu Capone. Do czasu."
+"Enzino! Schudłeś. Siadaj. Pani Mazurowa mówi, że jeździsz czarnym packardem i że ludzie ci się kłaniają na ulicy."
+"Kłaniali się też panu Capone. Do czasu."
 menu
  opt "Mamo, przyniosłem pieniądze. Na czynsz, na nowy piec." pieniadze
  opt "Obiecuję ci: kiedyś to rzucę." obietnica
- opt "Mamo, nie musisz się martwić. Wiem, co robię." pewny
+ opt "Mamo, wiem, co robię." pewny
 endmenu
 :pieniadze
 "Pieniądze..."
-"Weź je z powrotem. Nie. Daj je proboszczowi na sierociniec. Niech chociaż ktoś na tym skorzysta."
+"Weź je z powrotem. Nie. Daj je księdzu na sierociniec. Niech chociaż ktoś z nich wyrośnie."
 cash -300
 tycoon respect 5
 tycoon infl 1 8
-toast "Datek dla sierocińca w Polonii: szacunek +5, wpływy w Polonii +8"
+toast "Datek dla sierocińca: szacunek +5, wpływy w Polonii +8"
 goto koniec
 :obietnica
-"Kiedyś. Twój ojciec też mówił „kiedyś”. Kiedyś pojedziemy do Krakowa. Kiedyś kupimy dom z ogródkiem."
-"A potem przyszła wojna i nie było żadnego kiedyś."
-"Trzymam cię za słowo, synku. Matka Boska też słyszała."
+"Kiedyś. Twój ojciec też mówił „kiedyś”. Kiedyś pojedziemy do Neapolu. Kiedyś kupimy dom z ogrodem i jednym zegarem, żeby nie było się o co kłócić."
+"A potem był marzec i nie było żadnego kiedyś."
+"Trzymam cię za słowo, synku. Madonna też słyszała."
 set OBIETNICA_MAMA 1
 goto koniec
 :pewny
-"Wiesz, co robisz. Każdy mężczyzna w tej rodzinie wiedział, co robi."
-"Zjedz. Przynajmniej to wiem, że robisz dobrze."
+"Wiesz, co robisz. Ettore też zawsze wiedział, co robi. Tylko nikt inny nie wiedział."
+"Zjedz. Przynajmniej to robisz dobrze."
 :koniec
-say - "Zjadasz trzy gołąbki. Matka patrzy na ciebie tak, jak patrzyła, kiedy miałeś dziewięć lat i wróciłeś z rozbitym nosem."
+say - "Zjadasz trzy talerze lasagne. Matka patrzy na ciebie tak, jak patrzyła, kiedy miałeś dziewięć lat i wróciłeś z rozbitym nosem i cudzym budzikiem."
 as mama
-"Pamiętaj, skąd jesteś. I wracaj czasem w niedzielę."
+"Ten wielki zegar w pracowni. Stoi jeszcze?"
+as vincenzo
+"Stoi. Dlaczego pytasz?"
+as mama
+"A nic. Tak tylko. Wracaj czasem w niedzielę."
 tycoon open
 
 # ---------------------------------------------------------------------- 5. Bronek chce awansu
 @script k_bronek
 music biuro
 as bronek
-"Tomek. Szefie. Jak zwał, tak zwał."
-"Znamy się od pierwszej komunii. Razem kradliśmy węgiel z wagonów na Ashland Avenue."
+"Vince. Szefie. Jak zwał, tak zwał."
+"Trzymali mnie przywiązanego do pieca, a ty przyszedłeś. Sam. Tego się nie zapomina."
 "Moi chłopcy z Polonii robią dla Rodziny tyle, co Włosi. A Włosi patrzą na nas jak na kelnerów."
 "Daj mi Polonię. Pod moje słowo. Swoi ludzie, swoje sprawy. Będę capo — jak Fabrizio u Włochów."
 menu
@@ -195,7 +198,7 @@ menu
  opt "Polonia należy do Rodziny. Nie do ciebie." twardo
 endmenu
 :tak
-"...Dziękuję, Tomek. Nie pożałujesz."
+"...Dziękuję, Vince. Nie pożałujesz."
 "Kowal z Polonii. Capo. Matka zemdleje."
 set BRONEK_CAPO 1
 tycoon capo bronek
@@ -203,7 +206,7 @@ tycoon loyal bronek 25
 toast "Bronek capo Polonii: wpływy w Polonii rosną z każdym tygodniem"
 goto koniec
 :nie
-"Pokazać. Pokazuję od dziesięciu lat, Tomek."
+"Pokazać. Byłem przywiązany do pieca, Vince. Mało pokazałem?"
 "Dobra. Jak chcesz."
 tycoon loyal bronek -15
 set BRONEK_URAZONY 1
@@ -227,7 +230,7 @@ sfx horn
 wait 20
 say - "Za oknem pisk opon. Czarny sedan zwalnia przed wejściem. Szyby opuszczają się jednocześnie."
 as lucia
-"TOMASZ! NA ZIEMIĘ!"
+"VINCENZO! NA ZIEMIĘ!"
 sfx tommy
 shake 12
 music walka
@@ -242,7 +245,7 @@ music noc
 say - "Cisza. Dzwoni ci w uszach. Na podłodze — szkło, wino i trzech martwych ludzi w płaszczach."
 as lucia
 "Żyjesz... Żyjesz. Dzięki Bogu."
-"Beppe dostał w ramię. Wyliże się. Okno... całe okno, Tomaszu."
+"Beppe dostał w ramię. Wyliże się. Okno... całe okno, Vincenzo."
 if _WROG_RUS rus
 if _WROG_IRL irl
 if _WROG_TRI tri
@@ -266,7 +269,7 @@ menu
  opt "Lucia, wyjedź z miasta na kilka tygodni." lucia
 endmenu
 :wojna
-say - "Dzwonisz do chłopców. Przed północą pół miasta wie, że Polak z Taylor Street nie nadstawia drugiego policzka."
+say - "Dzwonisz do chłopców. Przed północą pół miasta wie, że syn zegarmistrza nie nadstawia drugiego policzka."
 tycoon war wrog
 tycoon respect 8
 tycoon heat 10
@@ -281,7 +284,7 @@ goto koniec
 :lucia
 as lucia
 "Wyjechać? Uciec? To moja restauracja. Restauracja mojego ojca."
-"Nie, Tomaszu. Zostaję. Ale dzięki, że się martwisz."
+"Nie, Vincenzo. Zostaję. Ale dzięki, że się martwisz."
 add LUCIA_ZAUFANIE 1
 :koniec
 set ZAMACH_PRZEZYTY 1
@@ -293,7 +296,7 @@ music italia
 say - "15 lipca 1933. Dwadzieścia cztery hydroplany generała Balbo wylądowały na jeziorze Michigan, prosto pod Wystawą Światową."
 say - "Taylor Street oszalała: flagi, akordeony, sycylijskie pączki, dzieci na ramionach ojców. Nawet gliniarze się uśmiechają."
 as babcia
-"Signor Tomasso! Widziałeś samoloty? Mój wnuk mówi, że lecieli przez ocean jak anioły!"
+"Signor Vincenzo! Widziałeś samoloty? Mój wnuk mówi, że lecieli przez ocean jak anioły!"
 "Ojciec Bernardo chce zrobić festę na całą ulicę, ale parafia nie ma pieniędzy na orkiestrę."
 as ksiadz
 "Synu... wiem, skąd biorą się twoje pieniądze. Ale dzisiaj ci ludzie zasłużyli na jeden dzień radości."
@@ -304,9 +307,9 @@ menu
 endmenu
 :festa
 cash -800
-say - "Do północy na Taylor Street gra orkiestra. Ludzie piją za zdrowie Balbo, za zdrowie Mussoliniego, za zdrowie Roosevelta — i za zdrowie Polaka z trattorii."
+say - "Do północy na Taylor Street gra orkiestra. Ludzie piją za zdrowie Balbo, za zdrowie Mussoliniego, za zdrowie Roosevelta — i za zdrowie zegarmistrza z trattorii."
 as babcia
-"Dio ti benedica, Tomasso. Salvatore by płakał."
+"Dio ti benedica, Vincenzo. Salvatore by płakał."
 tycoon respect 10
 tycoon infl 0 12
 toast "Festa na Taylor Street: szacunek +10, wpływy w Małej Italii +12"
@@ -342,7 +345,7 @@ say - "Wieczorem wzywasz Bronka do gabinetu. Przychodzi sam. Siada. Nie patrzy c
 as bronek
 "Gino ci powiedział. Wiedziałem, że ten szczur..."
 "Dobra. Kessler przyszedł do mnie miesiąc temu. Mają mojego brata, Staszka. Przemyt na granicy z Kanadą. Dwadzieścia lat."
-"Powiedział: albo Kowalski, albo Staszek. Nie dałem mu nic ważnego, Tomek. Przysięgam na matkę. Godziny dostaw. Bzdury."
+"Powiedział: albo Vitale, albo Staszek. Nie dałem mu nic ważnego, Vince. Przysięgam na matkę. Godziny dostaw. Bzdury."
 menu
  opt "Wybaczam ci. Załatwimy sprawę Staszka po naszemu." wybacz
  opt "Wynoś się z Chicago. Dziś. I nigdy nie wracaj." wygnaj
@@ -350,7 +353,7 @@ menu
 endmenu
 :wybacz
 as bronek
-"...Tomek. Ja..."
+"...Vince. Ja..."
 "Do końca życia. Słyszysz? Do końca życia jestem twój."
 say - "Twoi prawnicy i dwa tysiące dolarów dla sędziego w Detroit sprawiają, że Staszek wychodzi po trzech tygodniach."
 cash -1000
@@ -361,7 +364,7 @@ toast "Bronek ci wierny do śmierci. Śledztwo +8 (Kessler wie, że się dowiedz
 goto koniec
 :wygnaj
 as bronek
-"Dwadzieścia lat przyjaźni. I tak się kończy."
+"Przyszedłeś po mnie do huty. I teraz tak to się kończy."
 "Powodzenia, szefie. Będziesz go potrzebował."
 tycoon remove bronek
 clear BRONEK
@@ -370,7 +373,7 @@ toast "Bronek opuścił Chicago"
 goto koniec
 :zabij
 as bronek
-"Tomek... Tomek, nie. Pamiętasz Ashland Avenue? Węgiel? Twoją matkę?"
+"Vince... Vince, nie. Pamiętasz hutę? Dolara, którego przegrałem? Piec twojej matki?"
 say - "Twoi ludzie czekają na zapleczu. Mówisz tylko jedno słowo. Bronek wychodzi z nimi tylnymi drzwiami. Nie wraca."
 say - "Następnego dnia matka Bronka pyta w kościele, czy ktoś widział jej syna."
 tycoon remove bronek
@@ -387,7 +390,7 @@ tycoon open
 music bar
 say - "Blue Moon, stolik pod sceną. Victor Kane w białym fraku, z cygarem i dwoma ochroniarzami. Wygląda jak senator. Kiedyś pewnie nim będzie."
 as kane
-"Panie Kowalski! Proszę, proszę. Słyszałem o pańskich sukcesach. Całe miasto słyszało."
+"Panie Vitale! Proszę, proszę. Słyszałem o pańskich sukcesach. Całe miasto słyszało."
 "Przejdę do rzeczy, bo czas to pieniądze, a pieniądze to wybory."
 "W listopadzie wybieramy radnych. Mój człowiek w Pierwszym Okręgu potrzebuje... wsparcia. Pański człowiek w Polonii też by się przydał."
 "Jeśli wygramy, policja w tym mieście zapomni, jak się pisze pańskie nazwisko. A Wystawa Światowa potrzebuje dostawcy... napojów."
@@ -400,7 +403,7 @@ endmenu
 :wchodze
 cash -2000
 as kane
-"Wspaniale. Kocham demokrację, panie Kowalski. Jest taka... przewidywalna."
+"Wspaniale. Kocham demokrację, panie Vitale. Jest taka... przewidywalna."
 tycoon politician 1
 tycoon rel kan 25
 set KANE_RADNY 1
@@ -417,7 +420,7 @@ toast "Kontrakt na dostawy dla Wystawy: $150 dziennie przez 30 dni"
 goto koniec
 :nie
 as kane
-"Szkoda. Politycy i tak będą robić interesy z panem, panie Kowalski. Tylko nie będzie pan o tym wiedział."
+"Szkoda. Politycy i tak będą robić interesy z panem, panie Vitale. Tylko nie będzie pan o tym wiedział."
 tycoon rel kan -10
 goto koniec
 :przeciw
@@ -436,7 +439,7 @@ objective "Rozejrzyj się po klubie. Wyjście — drzwi na dole."
 music chiny
 say - "Herbaciarnia Złoty Smok. Pachnie jaśminem i kadzidłem. Lee Wong sam nalewa herbatę — rzadki zaszczyt."
 as lee
-"Panie Kowalski. W moim kraju mówi się: kiedy pijesz wodę, pamiętaj o tym, kto wykopał studnię."
+"Panie Vitale. W moim kraju mówi się: kiedy pijesz wodę, pamiętaj o tym, kto wykopał studnię."
 "Pański poprzednik, Don Salvatore, wykopał studnię między Chinatown a Małą Italią. Czterdzieści lat pokoju."
 "Ale czasy się zmieniają. Ludzie z Szanghaju przysyłają... nowy towar. Opium. Ładniejsze niż whisky, łatwiejsze do ukrycia."
 "Proponuję spółkę. Moi ludzie, pańskie lokale. Połowa zysków."
@@ -464,7 +467,7 @@ goto koniec
 as lee
 "Sojusz... bez opium. Hm."
 if _WOJNA wojna
-"Nie mamy wspólnych wrogów, panie Kowalski. Sojusz bez wroga jest jak herbata bez wody."
+"Nie mamy wspólnych wrogów, panie Vitale. Sojusz bez wroga jest jak herbata bez wody."
 tycoon rel tri 5
 goto koniec
 :wojna
@@ -479,7 +482,7 @@ objective "Tab — powrót do Księgi."
 @script k_kessler2
 music boss
 as kessler
-"Panie Kowalski. Mówiłem, że się spotkamy."
+"Panie Vitale. Mówiłem, że się spotkamy."
 "To agent Dunn i agent Murphy. Mają nakaz przeszukania lokalu. Proszę nie robić trudności."
 say - "Agenci przewracają gabinet do góry nogami: szuflady, obrazy, podwójne dno w biurku Dona."
 if KAPUS kapus
@@ -490,13 +493,13 @@ goto dobrze
 :lucia
 "Ktoś tu bardzo dobrze zna się na księgowości. Gratuluję. Ale czysta księgowość też jest podejrzana."
 :dobrze
-"To nie koniec, panie Kowalski. To przerwa."
+"To nie koniec, panie Vitale. To przerwa."
 tycoon invest -10
 toast "Przeszukanie nic nie dało (śledztwo -10)"
 goto koniec
 :zle
 "Tak... tak. Wpływy z „restauracji” w Małej Italii. Trzy razy wyższe niż Ritz-Carlton."
-"Prokurator Hogan bardzo się ucieszy, panie Kowalski."
+"Prokurator Hogan bardzo się ucieszy, panie Vitale."
 menu
  opt "Zadzwonię do mojego prawnika. Do widzenia." prawnik
  opt "Ile chce prokurator Hogan? ($2500)" hogan ifgold 2500
@@ -519,14 +522,14 @@ tycoon invest 15
 tycoon heat 10
 goto koniec
 :kapus
-"Nasz układ, panie Kowalski. Pamięta pan? Te nazwiska, które pan mi podał..."
+"Nasz układ, panie Vitale. Pamięta pan? Te nazwiska, które pan mi podał..."
 "Okazały się bardzo pomocne. Na tyle, że ktoś się zorientował, skąd pochodzą."
 "Ostrzegam pana z sympatii: jest pan teraz bardzo samotnym człowiekiem."
 tycoon rel wrog -25
 tycoon invest -5
 toast "Inne rodziny wiedzą, że rozmawiałeś z federalnymi"
 :koniec
-say - "Agenci wychodzą. Na podłodze zostają papiery, odłamki ramy i zdjęcie Dona w trumnie, wyjęte z szuflady."
+say - "Agenci wychodzą. Na podłodze zostają papiery, odłamki ramy i fotografia Ettore Vitale, wyjęta z szuflady."
 tycoon open
 
 # ---------------------------------------------------------------------- 12. Lucia w kościele
@@ -538,7 +541,7 @@ as lucia
 "Byłam dziś u spowiedzi. Pierwszy raz od pogrzebu ojca. Ojciec Bernardo zapytał, czy żałuję za grzechy."
 "Powiedziałam, że nie wiem, które z nich są moje, a które twoje."
 ifge LUCIA_ZAUFANIE 3 blisko
-"Nie jesteśmy... nie wiem, czym jesteśmy, Tomaszu. Wspólnikami? Rodziną?"
+"Nie jesteśmy... nie wiem, czym jesteśmy, Vincenzo. Wspólnikami? Rodziną?"
 goto pytanie
 :blisko
 "Wiesz, że ojciec chciał wydać mnie za syna Russo? Dla pokoju. Jak krowę na targu."
@@ -565,43 +568,43 @@ tycoon respect 4
 goto koniec
 :nic
 "Wiem. Chciałam tylko usłyszeć, czy też to wiesz."
-"Dobranoc, Tomaszu."
+"Dobranoc, Vincenzo."
 set LUCIA_ODESZLA 1
 :koniec
 say - "Wychodzicie razem w deszcz. Dzwon na wieży bije siódmą."
 sfx bell
 objective "Tab — powrót do Księgi."
 
-# ---------------------------------------------------------------------- 13. Vito
-@script k_vito
+# ---------------------------------------------------------------------- 13. Nico
+@script k_nico
 music noc
-as vito
+as nico
 "Szefie. Siadaj. Napij się. Grappa od cioci z Palermo."
 "Wiesz, ile razy myślałem, żeby cię zastrzelić? W pierwszym miesiącu? Codziennie."
-"Polak na krześle mojego wuja. Krew Marino podaje ci kawę."
+"Zegarmistrz na krześle mojego wuja. Krew Marino podaje ci kawę."
 "A potem patrzyłem. Jak prowadzisz. Jak liczysz. Jak nie strzelasz, kiedy ja bym strzelał. I wiesz co?"
 "Wuj miał rację. Ja bym ich wszystkich pozabijał i sam bym leżał w trumnie przed Bożym Narodzeniem."
 menu
- opt "Vito, chcę, żebyś był moim consigliere." consigliere
- opt "Idź spać, Vito. Jesteś pijany." spac
+ opt "Nico, chcę, żebyś był moim consigliere." consigliere
+ opt "Idź spać, Nico. Jesteś pijany." spac
  opt "Gdybyś spróbował, leżałbyś obok wuja." twardo
 endmenu
 :consigliere
 "Consigliere? Ja? Ja nie umiem doradzać. Ja umiem łamać nosy."
-"...Ale mogę się nauczyć. Dla wuja. I dla ciebie, Polaku."
-tycoon loyal vito 40
-tycoon capo vito
+"...Ale mogę się nauczyć. Dla wuja. I dla ciebie, mechaniku."
+tycoon loyal nico 40
+tycoon capo nico
 tycoon respect 4
-set VITO_CONSIGLIERE 1
-toast "Vito Marino twoim consigliere"
+set NICO_CONSIGLIERE 1
+toast "Nico Marino twoim consigliere"
 goto koniec
 :spac
 "Pijany. Tak. Pijany i szczery. Rzadkie połączenie w tej branży."
-tycoon loyal vito 10
+tycoon loyal nico 10
 goto koniec
 :twardo
 "Ha! Właśnie dlatego cię szanuję."
-tycoon loyal vito 20
+tycoon loyal nico 20
 tycoon respect 2
 :koniec
 tycoon open
@@ -613,7 +616,7 @@ say - "5 grudnia 1933. Utah ratyfikowało 21. poprawkę. Prohibicja nie żyje."
 say - "Blue Moon pęka w szwach. Ludzie piją legalnie pierwszy raz od czternastu lat i nikt nie wie, czy się śmiać, czy płakać."
 as lucia
 "Słyszysz? Grają „Happy Days Are Here Again”. Trzeci raz z rzędu."
-"Pół miasta właśnie straciło pracę. Bimbrownicy, przemytnicy, kierowcy ciężarówek. Nasi ludzie, Tomaszu."
+"Pół miasta właśnie straciło pracę. Bimbrownicy, przemytnicy, kierowcy ciężarówek. Nasi ludzie, Vincenzo."
 as kierownik
 "Szefie, browary z Milwaukee już dzwonią. Chcą legalnie sprzedawać przez nasze lokale. Na fakturę!"
 menu
@@ -864,7 +867,7 @@ goto wyjdz
 :buk_wygrana
 cash 1800
 tycoon heat 3
-say - "„Wolny Polak” przychodzi pierwszy, 12 do 1. Przypadek."
+say - "„Spóźniony Zegar” przychodzi pierwszy, 12 do 1. Przypadek."
 goto wyjdz
 :buk_uczciwie
 tycoon respect 2
@@ -922,7 +925,7 @@ chance 50 c
 "Szefie! Dziś gramy „St. Louis Blues”. Specjalnie dla pana."
 end
 :b
-"Mój stary grał w Nowym Orleanie z samym Kingiem Oliverem. Ja gram w Chicago dla Polaka. Świat się kręci."
+"Mój stary grał w Nowym Orleanie z samym Kingiem Oliverem. Ja gram w Chicago dla zegarmistrza. Świat się kręci."
 end
 :c
 "Jeszcze jeden kawałek i przerwa, szefie. Trąbka mi wysycha."
@@ -961,7 +964,7 @@ end
 "Pracowałem w Armour's dwanaście lat. Teraz pracuję tu. Przy kieliszku. Lepsze godziny."
 end
 :d
-"Pan Kowalski? Dziękuję za lampy na naszej ulicy. Wszyscy wiedzą, kto zapłacił."
+"Pan Vitale? Dziękuję za lampy na naszej ulicy. Wszyscy wiedzą, kto zapłacił."
 
 @script w_barman
 as barman
@@ -987,7 +990,7 @@ as kierownik
 @script w_pijak
 as pijak
 chance 50 b
-"Ty... ty jesteś ten Polak. Ten, co... hik... Dobry chłop. Postaw mi jednego."
+"Ty... ty jesteś ten od zegarów. Ten, co... hik... Dobry chłop. Postaw mi jednego."
 end
 :b
 "Prohibicja... Wiesz, co jest najlepsze w prohibicji? Hik. Że nikt jej nie przestrzega."

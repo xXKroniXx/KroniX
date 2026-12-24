@@ -621,6 +621,33 @@ static void m_chalkboard(void) {
   }
   box(-0.56f, 0.55f, 0.036f, 0.56f, 0.56f, 0.04f);
 }
+#ifndef PI_F
+#define PI_F 3.14159265f
+#endif
+static void m_clock(void) { /* stojący zegar z pracowni Vitale: wskazówki na 3:33 */
+  PNT(0xFF4A2A16, L_WOOD);
+  rbx(-0.2f, 0, -0.12f, 0.2f, 0.16f, 0.12f, 0.02f); rbx(-0.15f, 0.16f, -0.09f, 0.15f, 0.86f, 0.09f, 0.015f); rbx(-0.2f, 0.86f, -0.12f, 0.2f, 1.24f, 0.12f, 0.02f);
+  rbx(-0.23f, 1.24f, -0.14f, 0.23f, 1.28f, 0.14f, 0.01f); rbx(-0.1f, 1.28f, -0.1f, 0.1f, 1.36f, 0.1f, 0.03f);
+  PNT(0xFF161014, L_WOOD); box(-0.1f, 0.24f, 0.09f, 0.1f, 0.8f, 0.094f);
+  PNT(0xFFC8A040, L_BRASS);
+  box(-0.005f, 0.36f, 0.095f, 0.005f, 0.78f, 0.098f); mb_cyl_z(M_, v3(0, 0.36f, 0.095f), 0.05f, 0.012f, 16, 3);
+  mb_cyl_z(M_, v3(0, 1.05f, 0.12f), 0.155f, 0.014f, 24, 3);
+  PNT(0xFFF2E8D0, L_WHITE); P_.emis = 0.12f; mb_cyl_z(M_, v3(0, 1.05f, 0.13f), 0.135f, 0.01f, 24, 3);
+  PNT(0xFF1A1412, L_METAL);
+  for (int k = 0; k < 12; k++) { float a = k * PI_F / 6, x = sinf(a) * 0.115f, y = 1.05f + cosf(a) * 0.115f; box(x - 0.006f, y - 0.006f, 0.14f, x + 0.006f, y + 0.006f, 0.143f); }
+  for (int h = 0; h < 2; h++) { /* 3:33 */
+    float a = h ? 33 / 60.0f * 2 * PI_F : (3 + 33 / 60.0f) / 12 * 2 * PI_F, l = h ? 0.105f : 0.07f;
+    for (int k = 0; k < 8; k++) { float t = l * k / 7, x = sinf(a) * t, y = 1.05f + cosf(a) * t; box(x - 0.006f, y - 0.006f, 0.143f, x + 0.006f, y + 0.006f, 0.146f); }
+  }
+}
+static void m_lockers(void) { /* skrytki dworcowe z numerami */
+  PNT(0xFF3E4A44, L_METAL); rbx(-0.5f, 0, -0.2f, 0.5f, 1.15f, 0.2f, 0.01f);
+  for (int r = 0; r < 3; r++) for (int c = 0; c < 4; c++) {
+    float x = -0.48f + c * 0.242f, y = 0.06f + r * 0.36f;
+    PNT((r * 4 + c) % 5 == 2 ? 0xFF5A6A60 : 0xFF50605A, L_METAL); box(x, y, 0.2f, x + 0.23f, y + 0.34f, 0.212f);
+    PNT(0xFFC8A040, L_BRASS); box(x + 0.09f, y + 0.25f, 0.212f, x + 0.15f, y + 0.29f, 0.216f); mb_cyl_z(M_, v3(x + 0.19f, y + 0.15f, 0.214f), 0.014f, 0.012f, 8, 3);
+  }
+}
 static void m_sax(void) {
   /* saksofon na stojaku */
   PNT(0xFF22252A, L_METAL);
@@ -638,7 +665,7 @@ int objmodel_find(const char *n) {
     {"ledger", MD_LEDGER}, {"papers", MD_PHOTO}, {"photo", MD_PHOTO}, {"money", MD_MONEY}, {"bottle", MD_BOTTLE},
     {"briefcase", MD_BRIEFCASE}, {"safe", MD_SAFE}, {"radio", MD_RADIO}, {"phone", MD_PHONE}, {"crate", MD_CRATE},
     {"gramophone", MD_GRAMOPHONE}, {"note", MD_LEDGER}, {"upbass", MD_UPBASS}, {"drums", MD_DRUMKIT}, {"mic", MD_MIC},
-    {"boxring", MD_BOXRING}, {"roulette", MD_ROULETTE}, {"chalkboard", MD_CHALKBOARD}, {"sax", MD_SAX}, {"chair", MD_CHAIR}, {"table", MD_TABLE}};
+    {"boxring", MD_BOXRING}, {"roulette", MD_ROULETTE}, {"chalkboard", MD_CHALKBOARD}, {"sax", MD_SAX}, {"chair", MD_CHAIR}, {"table", MD_TABLE}, {"clock", MD_CLOCK}, {"lockers", MD_LOCKERS}};
   for (unsigned i = 0; i < sizeof T / sizeof T[0]; i++) if (!strcmp(T[i].name, n)) return T[i].md;
   return -1;
 }
@@ -650,7 +677,7 @@ void models_build(void) {
     m_bed, m_fence, m_bars, m_machine, m_tree, m_plant, m_car, m_truck, m_chandelier, m_candle,
     m_mailbox, m_phone, m_radio, m_gramophone, m_counter, m_safe, m_ring, m_tank, m_ceillamp,
     m_sofa, m_boat, m_ledger, m_photo, m_money, m_bottle, m_briefcase, m_sconce,
-    m_upbass, m_drumkit, m_mic, m_boxring, m_roulette, m_chalkboard, m_sax};
+    m_upbass, m_drumkit, m_mic, m_boxring, m_roulette, m_chalkboard, m_sax, m_clock, m_lockers};
   for (int i = 0; i < MD_COUNT; i++) {
     mb_init(&MODEL_MB[i]);
     M_ = &MODEL_MB[i];

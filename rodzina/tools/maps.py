@@ -38,7 +38,7 @@ def add(mid, props, g, ents):
                 print('UWAGA %s: %s stoi na "%s"' % (mid, e, rows[y][x]), file=sys.stderr)
     maps.append((mid, props, rows, ents))
 
-# ------------------------------------------------------------------ mieszkanie Tomka
+# ------------------------------------------------------------------ mieszkanie Vitale
 g = grid(10, 7, '_')
 border(g, 'i')
 put(g, 0, 0, 'iiiiiiiiii')
@@ -46,9 +46,10 @@ put(g, 1, 1, 'Bd__i_f_')
 put(g, 1, 3, '__t_____')
 put(g, 1, 4, '___i__u_')
 put(g, 0, 6, 'iiiiDiiiii')
-add('dom', ['ambient room', 'name "Mieszkanie Kowalskich"', 'music polonia', 'night 120', 'interior 1.5', 'bg wood'], g, [
+add('dom', ['ambient room', 'name "Mieszkanie Vitale"', 'music polonia', 'night 120', 'interior 1.5', 'bg wood'], g, [
     'npc mama 7 3 mama left s_mama',
     'obj zdjecie 3 3 papers down s_zdjecie',
+    'npc lucia_d 3 4 lucia up - if _SC_MAMA_LUCIA',
     'obj radio_dom 2 1 radio down s_dom_sen',
     'warp 4 6 polonia 5 2 down',
 ])
@@ -82,7 +83,7 @@ add('polonia', ['name "Polonia — Back of the Yards"', 'music polonia', 'night 
     'npc menel 4 7 menel up s_menel wander',
     'npc robotnik 18 7 robotnik up s_robotnik wander',
     'npc zoska 9 8 zoska up s_zoska',
-    'npc vito_p 16 3 vito down s_vito_polonia if PIEKARNIA_OK ifnot DON_POZNANY',
+    'npc nico_p 16 3 nico down s_nico_polonia if PIEKARNIA_OK ifnot NICO_POZNANY',
 ])
 
 # ------------------------------------------------------------------ piekarnia
@@ -96,8 +97,8 @@ put(g, 0, 7, 'QQQQQDQQQQQQ')
 add('piekarnia', ['ambient room', 'name "Piekarnia Wiśniewskiego"', 'music polonia', 'night 120', 'interior 1.6', 'bg wood'], g, [
     'warp 5 7 polonia 15 2 down',
     'npc piekarz 3 2 piekarz down s_piekarz',
-    'npc zb1 4 3 sal down s_zbiry_piek if MISJA_PIEKARNIA ifnot PIEKARNIA_OK',
-    'npc zb2 6 3 enzo down s_zbiry_piek if MISJA_PIEKARNIA ifnot PIEKARNIA_OK',
+    'npc zb1 4 3 sal down - if MISJA_PIEKARNIA ifnot PIEKARNIA_OK',
+    'npc zb2 6 3 zbir2 down - if MISJA_PIEKARNIA ifnot PIEKARNIA_OK',
 ])
 
 # ------------------------------------------------------------------ Mała Italia
@@ -126,12 +127,16 @@ add('italia', ['name "Mała Italia"', 'music italia', 'night 120', 'district 1',
     'warp 8 1 trattoria 6 8 up',
     'warp 22 1 kosciol 7 11 up',
     'warp 32 1 sklep 4 5 up',
-    'npc vito 9 2 vito down s_vito if DON_POZNANY ifnot DON_NIE_ZYJE',
+    'npc nico 9 2 nico down s_nico if DON_POZNANY ifnot DON_NIE_ZYJE',
     'npc luigi 8 8 pan up s_luigi',
     'npc rosa 12 7 pani up s_rosa',
     'npc paddy 27 8 paddy up s_paddy',
-    'npc stefek 31 7 stefek up s_kierowca if DON_POZNANY ifnot STEFEK_OUT',
-    'npc kierowca2 31 7 mafioso up s_kierowca if STEFEK_OUT',
+    'npc santo 31 7 santo up s_santo if DON_POZNANY ifnot SANTO_OUT',
+    'npc kierowca2 31 7 mafioso up s_tony if SANTO_OUT',
+    'npc gino_u 31 3 gino down s_gino_ulica if M_DOKI',
+    'npc lucia_u 3 2 lucia down s_lucia_klucz if M_PRACOWNIA',
+    'npc nico_u 10 3 nico down s_nico_auto if M_BROWAR',
+    'npc nico_w 10 3 nico down s_nico_auto if M_POSCIG',
     'npc gliniarz 20 2 gliniarz down s_gliniarz wander',
     'npc pani2 25 7 pani up s_przechodzien wander',
     'npc parada1 15 3 flapper down - dance if _S_K_BALBO',
@@ -170,21 +175,29 @@ g = [list(r) for r in [
 add('trattoria', ['ambient crowd', 'name "Trattoria Bella Napoli"', 'music italia', 'night 120', 'interior 1.8'], g, [
     'warp 6 9 italia 8 2 down',
     'npc don 18 2 don down s_don ifnot DON_NIE_ZYJE',
+    'npc fabrizio 16 5 fabrizio right s_fabrizio if DON_POZNANY ifnot FABRIZIO_OUT ifnot MISJA_URODZINY',
+    'npc fabrizio_u 11 2 fabrizio down s_fabrizio if MISJA_URODZINY ifnot STRZELANINA',
+    'npc fabrizio_r 18 2 fabrizio down - if _SC_RADA',
+    'npc nico_r 16 5 nico right - if _SC_RADA',
+    'npc lucia_r 19 5 lucia left - if _SC_RADA',
+    'npc fabrizio_s 18 2 fabrizio down s_fabrizio_szef if DON_NIE_ZYJE ifnot FABRIZIO_OUT ifnot _SC_RADA',
     'npc kelner 2 2 kelner down s_kelner',
     'npc lucia 10 6 lucia left s_lucia ifnot _S_K_LUCIA_KSIEGI ifnot _S_K_ZAMACH',
-    'npc vito_hq 8 4 vito down s_vito_hq if SZEF if VITO_ZYJE ifnot _S_K_VITO',
+    'npc nico_hq 8 4 nico down s_nico_hq if SZEF if NICO_ZYJE ifnot _S_K_NICO',
     'npc bronek_hq 12 7 bronek up s_bronek_hq if SZEF if BRONEK ifnot _S_K_BRONEK',
     'npc kane 5 6 kane right s_kane if MISJA_URODZINY ifnot STRZELANINA',
+    'npc nico_g 6 2 nico down s_nico_gosc if MISJA_URODZINY ifnot STRZELANINA',
     'npc gosc1 9 2 pan down s_gosc if MISJA_URODZINY ifnot STRZELANINA',
     'npc gosc2 12 4 pani left s_gosc if MISJA_URODZINY ifnot STRZELANINA',
     'obj ksiega 18 3 ledger up s_ksiega if SZEF',
+    'npc lucia_f 16 3 lucia right - if _SC_RADA_L',
     'npc lucia_o 16 3 lucia right - if _S_K_LUCIA_KSIEGI',
     'npc bronek_o 16 3 bronek right - if _S_K_BRONEK',
     'npc gino_o 16 3 gino right - if _S_K_SZCZUR',
     'npc kessler_o 16 3 kessler right - if _S_K_KESSLER2',
     'npc agent_o1 15 2 agent down - if _S_K_KESSLER2',
     'npc agent_o2 19 5 agent left - if _S_K_KESSLER2',
-    'npc vito_o 16 3 vito right - if _S_K_VITO',
+    'npc nico_o 16 3 nico right - if _S_K_NICO',
     'npc kessler_t 8 5 kessler left - sit if _S_K_KESSLER',
     'npc lucia_z 11 4 lucia left - sit if _S_K_ZAMACH',
 ])
@@ -208,8 +221,10 @@ add('kosciol', ['ambient church', 'name "Kościół św. Rocha"', 'music kosciol
     'warp 7 12 italia 22 2 down',
     'npc ksiadz 7 2 ksiadz down s_ksiadz',
     'npc lucia_k 5 4 lucia down s_lucia_pogrzeb if MISJA_POGRZEB ifnot POGRZEB_OK',
-    'npc vito_k 9 4 vito down s_vito_pogrzeb if MISJA_POGRZEB ifnot POGRZEB_OK',
-    'npc enzo_k 11 8 enzo up s_enzo if MISJA_POGRZEB ifnot POGRZEB_OK',
+    'npc nico_k 9 4 nico down s_nico_pogrzeb if MISJA_POGRZEB ifnot POGRZEB_OK',
+    'npc silvio_k 11 8 silvio up s_silvio if MISJA_POGRZEB ifnot POGRZEB_OK',
+    'npc mama_k 2 10 mama up s_mama_pogrzeb if MISJA_POGRZEB ifnot POGRZEB_OK',
+    'npc fabrizio_k 7 5 fabrizio down s_fabrizio_pogrzeb if MISJA_POGRZEB ifnot POGRZEB_OK',
     'npc babcia 3 6 mama down s_babcia',
     'npc lucia_c 7 4 lucia down - if _S_K_LUCIA',
 ])
@@ -236,9 +251,10 @@ for x, y in ((4, 5), (18, 5), (12, 12)):
 g[9][26] = 'm'; g[3][27] = 'm'
 add('doki', ['ambient harbor', 'name "Doki nad rzeką"', 'music doki', 'night 120', 'rain 1', 'district 3', 'floors 2', 'entry 1 6 right'], g, [
     'warp 0 6 italia 30 6 left', 'warp 0 7 italia 30 6 left',
-    'npc gino_d 12 6 gino left s_gino_doki if MISJA_DOKI ifnot DOKI_OK',
+    'npc gino_d 12 6 gino left - if _SC_DOKI',
+    'npc bosman 18 6 bosman left - if _SC_BOSMAN',
     'npc dokowiec 20 7 dokowiec left s_dokowiec wander',
-    'npc mickey 18 7 mickey left s_mickey if DOKI_WALKA_OK ifnot MICKEY_DONE',
+    'npc mickey 18 7 mickey left - if _SC_MICKEY',
 ])
 
 # ------------------------------------------------------------------ Chinatown
@@ -299,7 +315,7 @@ g[11][6] = 'C'; g[11][7] = 'C'
 g[15][13] = 'o'; g[15][14] = 'o'
 add('browar', ['ambient warehouse', 'name "Levee — browar Russo"', 'music akcja', 'night 120', 'interior 2.4', 'district 8', 'entry 13 14 up'], g, [
     'warp 13 15 italia 30 6 left', 'warp 14 15 italia 30 6 left',
-    'npc vito_b 12 13 vito up s_vito_browar if MISJA_BROWAR ifnot BROWAR_OK',
+    'npc nico_b 12 13 nico up - if _SC_BROWAR',
     'npc robotnik_b 21 12 robotnik left s_robotnik_browar if BROWAR_OK',
 ])
 
@@ -346,7 +362,7 @@ add('klub', ['ambient crowd', 'name "Blue Moon — klub jazzowy"', 'music bar', 
     'npc lucia_k2 11 11 lucia up - if _S_K_REPEAL',
     'npc kane_k 12 8 kane right - sit if _S_K_KANE',
     'npc kane_ochr 14 9 ochroniarz left - if _S_K_KANE',
-    'npc vito_k 4 5 vito right - sit if _S_K_REPEAL if _VITO_JEST',
+    'npc nico_k 4 5 nico right - sit if _S_K_REPEAL if _NICO_JEST',
     'npc bronek_k 18 10 bronek left - if _S_K_REPEAL if BRONEK_ZOSTAL',
 ])
 
@@ -529,6 +545,102 @@ add('op_hq', ['ambient office', 'name "Rezydencja"', 'music boss', 'night 120', 
 for m in maps:
     if m[0] == 'op_hq':
         m[1].append('entry 9 14 up')
+
+# ====================================================================== miejsca fabuły
+g = [list(r) for r in [
+    'iiiiiiiiiiii',
+    'iSSuu__uSSSi',
+    'i__________i',
+    'i_dd____t__i',
+    'i__________i',
+    'iKKKK_____mi',
+    'i__________i',
+    'iBp_______pi',
+    'iiiiiDiiiiii']]
+add('pracownia', ['ambient room', 'name "Zakład zegarmistrzowski E. Vitale"', 'music noc', 'night 120', 'interior 1.6', 'bg wood'], g, [
+    'warp 5 8 @pracownia',
+    'obj zegar_sc 5 1 clock down s_zegar',
+    'obj notatki 2 3 papers down s_notatki',
+    'obj klepsydra 2 5 radio down s_dom_sen',
+    'npc lucia_p 7 4 lucia left - if _SC_PRAC_LUCIA',
+    'npc mama_p 7 5 mama left - if _SC_PRAC_MAMA',
+])
+g = [list(r) for r in [
+    'QQQQQQQQQQQQQQQQQQQQQQQQQQQQ',
+    'QqqqqqqqqqqqqqqqqqqKKKKKKKqQ',
+    'QqqqqqqqqqqqqqqqqqqqqqqqqqqQ',
+    'QqqqqqqqqqqIqqqqqIqqqqqqqqqQ',
+    'QqqqqqqqqqqqqqqqqqqqqqqqqqqQ',
+    'QqqeeqqeeqqqqqqqqqqeeqqeeqqQ',
+    'QqqqqqqqqqqqqqqqqqqqqqqqqqqQ',
+    'QqqeeqqeeqqIqqqqqIqeeqqeeqqQ',
+    'QqqqqqqqqqqqqqqqqqqqqqqqqqqQ',
+    'QqqeeqqeeqqqqqqqqqqeeqqeeqqQ',
+    'QqqqqqqqqqqqqqqqqqqqqqqqqqqQ',
+    'QqqqqqqqqqqIqqqqqIqqqqqqqqqQ',
+    'QqXXqqqqqqqqqqqqqqqqqqqqXqqQ',
+    'QpqqqqqqqqqqqqqqqqqqqqqqqqpQ',
+    'QQQQQQQQQQQQQDDQQQQQQQQQQQQQ']]
+add('dworzec', ['ambient church', 'name "Dworzec Dearborn"', 'music noc', 'night 120', 'interior 3.0', 'bg stone'], g, [
+    'warp 13 14 @dworzec', 'warp 14 14 @dworzec',
+    'obj skrytki1 2 1 lockers down -', 'obj skrytki2 3 1 lockers down -', 'obj skrytki3 4 1 lockers down s_skrytka', 'obj skrytki4 5 1 lockers down -', 'obj skrytki5 6 1 lockers down -',
+    'npc kasjer 22 2 kelner down s_kasjer',
+    'npc podrozny1 4 6 pan down s_podrozny', 'npc podrozny2 20 8 pani up s_podrozny', 'npc podrozny3 15 4 robotnik left s_podrozny wander', 'npc bagazowy 24 11 dokowiec left s_bagazowy',
+    'npc gazeciarz 10 12 gazeciarz right s_gazeciarz',
+])
+W_, H_ = 36, 20
+g = grid(W_, H_, 'o')
+border(g, 'M')
+for x in (6, 12, 18, 24): g[4][x] = 'V'; g[8][x] = 'V'
+for x in (9, 15, 21): g[6][x] = 'I'
+for x in range(27, 35): g[7][x] = 'M'
+g[7][30] = 'o'
+for x, y in ((2, 2), (3, 2), (2, 3), (4, 11), (5, 11), (10, 12), (16, 11), (17, 11), (23, 12), (28, 11), (29, 11), (29, 12), (33, 15), (32, 15), (7, 16), (8, 16), (24, 17)):
+    g[y][x] = 'X'
+for x, y in ((9, 2), (14, 2), (20, 11), (12, 15), (26, 14), (3, 15), (30, 17)): g[y][x] = 'k'
+for x, y in ((28, 2), (29, 2), (33, 2)): g[y][x] = 'm'
+g[19][17] = 'D'; g[19][18] = 'D'
+add('huta', ['ambient warehouse', 'name "South Works — hala wielkiego pieca"', 'music akcja', 'night 120', 'interior 3.0'], g, [
+    'warp 17 19 @huta', 'warp 18 19 @huta',
+    'npc bronek_z 31 3 bronek left - sit if _SC_BRONEK',
+])
+g = [list(r) for r in [
+    'QQQQQQQQQQQQQQQQQQQQQQQQQQ',
+    'QooooooooQoSSSSoSSSSoooooQ',
+    'QoddooddoQoooooooooooooomQ',
+    'QooooooooQoSSSSoSSSSoooooQ',
+    'QooooooooooooooooooooooomQ',
+    'QoddooddoQoSSSSoSSSSoooooQ',
+    'QooooooooQooooooooooooXXoQ',
+    'QQQQoQQQQQoSSSSoSSSSoXXXoQ',
+    'QoooooooooooooooooooooooQQ',
+    'QoXooooooooooooooooooooooQ',
+    'QQQQQQoQQQQQQQQoQQQQQQQoQQ',
+    'QmmmoooQeoooooooooQooooooQ',
+    'QoooooooooooooooooooooddoQ',
+    'QoddoooQeooooooKKoQoooooeQ',
+    'QQQQQQQQQQQQDQQQQQQQQQQQQQ']]
+add('archiwum', ['ambient office', 'name "Komenda — archiwum"', 'music noc', 'night 140', 'interior 1.7'], g, [
+    'warp 12 14 miasto 172 105 left',
+    'obj sejf_a 24 1 safe left -',
+])
+g = [list(r) for r in [
+    'jjjjjjjjjjjjjjjjjjjj',
+    'jSSSuurrrrrfrrrSSSuj',
+    'jrrrrrrrrrrrrrrrrrrj',
+    'jrrrrrrrrrrrrdddrrrj',
+    'jrhhhrrrrrrrrrrrrrrj',
+    'jrrtrrrrrrrrrrrrrrpj',
+    'jrhhhrrrrrrrrrrrrrrj',
+    'jrrrrrrrrrrrrrrrrrrj',
+    'jprrrrrrrrhhrrhhrrmj',
+    'jrrrrrrrrrrrrrrrrrrj',
+    'jjDjjjjjjjjjjjjjjjjj']]
+add('gabinet', ['ambient office', 'name "Ratusz — gabinet Victora Kane\'a"', 'music biuro', 'night 120', 'interior 2.2'], g, [
+    'warp 2 10 @ratusz',
+    'npc kane_g 14 2 kane down - if _SC_KANE_GAB',
+    'npc kane_go 10 3 ochroniarz down - if _SC_KANE_GAB',
+])
 
 # ====================================================================== MIASTO: jedna duża mapa
 # Ulice dzielnic (polonia, italia, chinatown, doki) są wklejane w jedną siatkę Chicago i połączone
@@ -796,6 +908,29 @@ PARTS = CITY.parts
 DR = CITY.doors
 BROWAR_DOOR = DR['browar']
 PROPERTY_ENTS = [
+    'warp %d %d pracownia 5 7 up if KLUCZ_PRACOWNI' % DR['pracownia'],
+    'obj drzwi_p %d %d note down s_drzwi_pracowni ifnot KLUCZ_PRACOWNI' % (DR['pracownia'][0], DR['pracownia'][1] + 1),
+    'warp %d %d dworzec 13 13 up' % DR['dworzec'],
+    'warp %d %d huta 17 18 up if M_HUTA_WEJ' % DR['huta'],
+    'warp %d %d gabinet 2 9 up if M_RATUSZ_WEJ' % DR['ratusz'],
+    'npc santo_p 299 34 santo right - if _SC_WALSH',
+    'npc walsh_p 301 34 walsh left - if _SC_WALSH',
+    'npc lucia_f 291 135 lucia up - if _SC_FONTANNA',
+    'npc kane_r 214 131 kane down - if _SC_KANE_RATUSZ',
+    'npc kane_o 215 131 ochroniarz down - if _SC_KANE_RATUSZ',
+    'npc sedzia 282 206 sedzia right - if _SC_SEDZIA',
+    'npc fabrizio_c 47 33 fabrizio down - if _SC_CHATA',
+    'npc nico_c 52 35 nico left - if _SC_CHATA_NICO',
+    'npc bronek_c 78 164 bronek down - if _SC_BRONEK_ZEW',
+    'npc kane_l 340 91 kane left - if _SC_LATARNIA',
+    'npc lucia_l 338 93 lucia right - if _SC_LAT_LUCIA',
+    'npc kessler_l 330 92 kessler right - if _SC_LAT_KESSLER',
+    'npc wyscig 266 176 lucky down s_wyscig_start if WYSCIG_OTWARTY',
+    'npc percy 266 176 lucky down - if _S_K_WYSCIG ifnot WYSCIG_OTWARTY',
+    'npc lucia_w 266 178 lucia down - if _S_K_WYSCIG',
+    'npc walsh_b 170 119 walsh down - if _S_K_WALSH ifnot _WALSH_JEDZIE',
+    'npc lucia_r2 213 131 lucia left - if _S_K_RATUSZ',
+    'npc rosa_n 143 118 pani left - if _S_K_PAOLO',
     'warp %d %d salon_aut 9 11 up' % DR['salon'],
     'warp %d %d warsztat 7 9 up' % DR['garaz'],
     'warp %d %d szpital 7 8 up' % DR['szpital'],

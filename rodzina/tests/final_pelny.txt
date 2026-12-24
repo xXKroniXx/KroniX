@@ -1,0 +1,20 @@
+# Finał: z księgą ojca, sędzią, Lucią i przyjaciółmi
+wait 10
+debug newgame
+wait 10
+autoplay 2
+untilidle
+debug set SZEF 1
+debug set NICO_ZYJE 1
+debug set KSIEGA_OJCA 1
+debug set SEDZIA_ZYJE 1
+debug set PAOLO_ZYJE 1
+debug set LUCIA_RAZEM 1
+debug set OBIETNICA_MAMA 1
+debug set NICO_CONSIGLIERE 1
+debug set BRONEK_ZOSTAL 1
+debug script tyc_final
+untilidle
+expect KANE_KONIEC 1
+expect _UKONCZONO 1
+quit
