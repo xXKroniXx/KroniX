@@ -15,6 +15,13 @@ Gry na silniku: **KroniX: Rodzina** (`../rodzina`) — FPP + tycoon mafii, Chica
 | `gfx/kx_stream.*` | strumieniowanie dużych map: kwartały szczegółowe przy graczu, LOD w oddali | `kx_stream.h` |
 | `gfx/kx_proc.*` | proceduralne tekstury: szum, relief, napisy, tablica warstw | `kx_proc.h` |
 | `gfx/ui2d.c`, `font_data.*` | UI 2D, czcionki SDF z polskimi znakami | `render.h` (`d2_*`) |
+| `gfx/kx_ui.*` | animowany interfejs: panele, klawisze, mierniki, przejścia | `kx_ui.h` (`kxu_*`) |
+| `gfx/kx_weather.*` | pogoda i słońce z daty i godziny, wilgoć, kałuże, śnieg | `kx_weather.h` |
+| `anim/` | klipy animacji, mieszanie póz, stopy na ziemi, szmaciana lalka | `kx_anim.h`, `kx_ragdoll.h` |
+| `core/kx_pak.*`, `gfx/kx_img.*` | pliki wbudowane w `.exe`, zdjęcia JPG, zlib | `kx_pak.h`, `kx_img.h` |
+| `phys/` | bryły sztywne i pojazdy | `kx_phys.h` |
+| `core/kx_nav.*`, `core/kx_coll.*`, `core/kx_prof.*` | szukanie drogi, kolizje, profiler | — |
+| `third_party/` | stb_image (domena publiczna / MIT) | — |
 | `audio/` | syntezator muzyki (MML), efekty, tło dźwiękowe, pogłos, silnik auta | `kx_audio.h` |
 | `platform/` | `win32.c` (gra), `headless.c` (testy na Linuksie, OSMesa) | — |
 | `tools/` | `make_fonts.py` — generator atlasu czcionek SDF | — |
@@ -45,6 +52,11 @@ Gry na silniku: **KroniX: Rodzina** (`../rodzina`) — FPP + tycoon mafii, Chica
 * `KX_BENCH=1 ./gra --render --script test.txt` — pomiar czasów sekcji bez okna.
 * Dynamiczna rozdzielczość (`g_cfg.dynres`) obniża skalę renderu, gdy GPU nie wyrabia 60 FPS;
   górną granicę ustawia `r_set_quality_scale()` z presetu jakości.
+* Automatyczna jakość: co klatkę wołaj `r_auto_level(poziom, 0, 3)`; gdy zwróci inny poziom, przełącz preset
+  (`g_cfg.tier`, `texLow`, `shadows`, `detail`, skala renderu).
+* Duże siatki budowane w trakcie gry: `gm_stream_prepare(b, od, porcja)` aż wynik przekroczy liczbę wierzchołków, potem
+  `gm_stream_upload()` w następnej klatce i rysowanie przez `r_draw_cut`.
+* Cienie: rysuj świat w `RSH_STATIC` i `RSH_FAR`, ruchome rzeczy w `RSH_DYN`; po przebudowie świata `r_shadow_dirty()`.
 * Kwartały/obiekty przed rysowaniem: `r_visible_box/r_visible_sphere`, `r_fog_far()`.
 
 ## Fizyka (phys/kx_phys.h)

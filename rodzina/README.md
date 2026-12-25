@@ -4,9 +4,9 @@ Gra 3D z widokiem z pierwszej osoby (FPP) + **tycoon mafii**. Chicago, Illinois,
 Wielki Kryzys, Wystawa Światowa i koniec ery gangsterów.
 Własny silnik w czystym C na **OpenGL 3.3** (bez zewnętrznych bibliotek), jeden plik `.exe` na Windows.
 
-**Styl:** gładki low-poly 3D jak w niezależnych grach o budowaniu biznesu — noc, deszcz, mokry asfalt,
-neony, światło latarni, HDR z poświatą (bloom), wygładzanie krawędzi (MSAA), mgła i ziarno filmu.
-Wszystkie tekstury, modele, postacie i muzyka są generowane proceduralnie przy starcie.
+**Obraz:** skany prawdziwych cegieł, betonu, drewna i tkanin, ludzie na anatomicznych siatkach z nagranym ruchem,
+zmienna pogoda (słońce, mgła, ulewa, śnieg, kałuże, które schną), neony i latarnie, cienie i odbicia.
+Wszystko mieści się w jednym pliku `.exe`.
 
 **Dźwięk:** syntezator małego zespołu jazzowego (fortepian, kontrabas, trąbka z tłumikiem, saksofon,
 szczotki, wibrafon, akordeon, organy) w stereo z pogłosem; tło miasta — deszcz, kolejka „L”,
@@ -17,8 +17,9 @@ klaksony, gwar w lokalach, zegar w gabinecie, syrena mgłowa w dokach.
 1. Pobierz `KroniX_Rodzina.exe` (ten folder) na komputer z Windows.
 2. Kliknij dwa razy. Jeśli Windows SmartScreen zapyta — „Więcej informacji” → „Uruchom mimo to”.
 3. Zapis gry trafia do pliku `kronix_rodzina_zapis.txt` obok .exe, ustawienia do `kronix_rodzina_ustawienia.txt`.
-4. Wymagana karta graficzna z OpenGL 3.3 (praktycznie każda od 2010 r.). Jakość grafiki
-   (Niska / Średnia / Wysoka / Ultra), pole widzenia i czułość myszy zmienisz w Opcjach.
+4. Wymagana karta graficzna z OpenGL 3.3 (praktycznie każda od 2010 r.). **Jakość grafiki jest domyślnie automatyczna**:
+   gra mierzy, jak radzi sobie komputer, i sama dobiera poziom, żeby było płynnie. W Opcjach możesz ustawić ją na
+   stałe (Niska / Średnia / Wysoka / Ultra), zmienić pole widzenia i czułość myszy. F3 pokazuje FPS i czasy klatki.
 
 ## Edycja na własnym komputerze (Windows)
 
@@ -69,8 +70,22 @@ Całe Chicago to **jedna duża mapa** (ok. 670 × 425 m, prawie pięć razy wię
 * **Ruch uliczny** — auta jeżdżą po ulicach zgodnie z sygnalizacją, piesi czekają na światło przy pasach.
 * **Znacznik celu** — złoty słup światła, punkt na minimapie i odległość w metrach.
 * **Samochody** — podejdź do auta i naciśnij **E**. W/S — gaz/hamulec/wsteczny, A/D — skręt,
-  Spacja — hamulec ręczny, LPM — klakson, mysz — rozglądanie, E (po zatrzymaniu) — wysiądź. Na Racine Street przy trattorii
-  stoi Packard Rodziny. Po arteriach jeździ ruch uliczny; auto z ulicy też można „pożyczyć”, ale to kradzież.
+  Spacja — hamulec ręczny, LPM — klakson, C — widok z kabiny, mysz — rozglądanie, E (po zatrzymaniu) — wysiądź.
+* **Maska, bagażnik, drzwi** — podejdź do przodu, tyłu albo boku auta i naciśnij **E**. Pod maską jest silnik do naprawy
+  (minigra; ze skrzynką narzędziową naprawisz prawie wszystko), w bagażniku schowasz pieniądze, broń i towar.
+* **Zniszczenia** — karoseria się gnie, części odpadają, silnik dymi i słabnie, opony łapią gumę.
+* **Paliwo i stacje** — wskaźnik baku obok prędkościomierza; tankujesz na stacjach (**H** w aucie, **E** pieszo),
+  w trasie ratuje kanister.
+* **Kradzież** — zamek wytrychem (**E**), wybita szyba (**R**), odpalanie na kable; kierowcę możesz wziąć na muszkę
+  (**PPM**): wysiądzie z rękami w górze albo doda gazu.
+
+## Życie miasta
+
+* **1200 mieszkańców** ma dom, pracę i plan dnia. W nocy ulice pustoszeją, rano ludzie idą do pracy.
+* **Każdy budynek ma wnętrze**: klatki schodowe z mieszkaniami, biura, hale, hotel, kino, dwadzieścia sklepów i lokali.
+  **E** — pukanie albo wejście, **R** — wytrych. Mieszkania innych ludzi są zamknięte; możesz się włamać i je okraść,
+  ale sąsiedzi słyszą.
+* **Własne mieszkania** — kupno, wynajem, schowek, sen do wybranej godziny.
 
 ## Fabuła
 
@@ -135,13 +150,14 @@ a ty kontrolujesz co najmniej 5 dzielnic. Zakończenie zależy od tego, czy zdob
 
 ## Policja, salon i warsztat
 
-* **Policja** — kradzież auta, napad na kierowcę, potrącenie czy strzelanina to przestępstwa. Gdy ktoś to widzi,
-  dzwoni na komendę i pod minimapą pojawiają się gwiazdki (1–5). Radiowozy na sygnale jadą po ulicach do miejsca,
-  gdzie cię ostatnio widziano, wyprzedzają i zajeżdżają drogę, a kierowcy zjeżdżają im z drogi. Policjanci
-  wysiadają i cię zatrzymują; od trzech gwiazdek strzelają.
-* **Ucieczka** — zniknij im z oczu (pasek pod gwiazdkami pokazuje, ile jeszcze będą szukać). W budynku i w kolejce
-  „L” szybciej dają spokój, a świeży lakier w warsztacie kończy pościg od razu.
-* **Zatrzymanie** — łapówka albo noc w celi: grzywna, połowa amunicji i utrata kradzionego auta. Ranny trafiasz do szpitala.
+* **Drobne wykroczenia** — przekroczenie prędkości (znak limitu wisi przy prędkościomierzu), stłuczka: zjedź na bok
+  i zatrzymaj się, dostaniesz mandat. Odjazd zamienia mandat w pościg.
+* **Poważniejsze przestępstwa** — gdy ktoś widzi, dzwoni na komendę i pojawiają się gwiazdki (1–5). Radiowozy gonią
+  i zajeżdżają drogę, ale **policja nie strzela, dopóki ty nie strzelisz**.
+* **Ucieczka** — zniknij im z oczu (pasek pod gwiazdkami). W budynku i w kolejce „L” szybciej dają spokój, a świeży lakier
+  w warsztacie kończy pościg od razu.
+* **Zatrzymanie** — sąd skazuje za to, co da się udowodnić. W konwoju na komendę Rodzina może cię odbić: szansa rośnie
+  z szacunkiem, liczbą ludzi i rozwojem organizacji. Inaczej odsiadka (Spacja przewija resztę wyroku). Ranny trafiasz do szpitala.
 * **Salon Harding Motors** (Michigan Avenue) — sześć modeli od $450 do $2600, osiem lakierów. Własne auto nie ściąga policji
   i czeka tam, gdzie je zostawisz (zielony znacznik na minimapie i planie).
 * **Warsztat u Ottona** (Cermak Road) — naprawa, lakierowanie, laweta, sprzedaż oraz nowe papiery dla kradzionego auta,
@@ -154,19 +170,22 @@ a ty kontrolujesz co najmniej 5 dzielnic. Zakończenie zależy od tego, czy zdob
 |---|---|
 | W A S D | ruch (A/D — krok w bok) |
 | mysz / ← → | rozglądanie się / obrót |
-| LPM | strzał (Thompson — przytrzymaj) |
+| LPM | strzał (Thompson — przytrzymaj); bez broni cios |
+| PPM | celowanie; bez broni garda |
 | Ctrl / C | kucanie (ciszej, chowasz się za biurkami) |
 | R | przeładowanie; w aucie: postaw auto z powrotem na jezdni |
 | 1–4, kółko myszy, Q | zmiana broni |
+| C w aucie | widok z kabiny |
 | E / Enter | rozmowa, drzwi, wybór, wsiadanie do auta |
 | Spacja | skok; w aucie hamulec ręczny |
 | M | plan miasta |
-| H | szybkie leczenie |
+| H | szybkie leczenie; w aucie przy dystrybutorze tankowanie |
 | Shift | bieg |
 | Tab | Ekwipunek (walizka: broń i przedmioty) |
 | K | Księga Rodziny (po przejęciu rodziny) |
 | N | koniec dnia (w Księdze) |
-| Esc / PPM | menu / wstecz |
+| Esc | menu / wstecz |
+| F3 | FPS i czasy klatki |
 | F11 / Alt+Enter | pełny ekran |
 
 Pad Xbox: lewa gałka — ruch, prawa — rozglądanie, RT — strzał, LT — kucanie, A — akcja, B — wstecz, X — przeładowanie.
@@ -181,12 +200,19 @@ python3 tools/maps.py   # regeneracja data/10_mapy.txt
 ./build/kronix_test --simtycoon 200   # symulacja 200 dni imperium z prostą AI gracza
 ```
 
-Struktura: `src/render.c` (OpenGL: oświetlenie, HDR, bloom, deszcz), `src/glapi.*` (własny loader GL),
-`src/tex.c` (proceduralne tekstury), `src/models.c` (rekwizyty), `src/human.c` (postacie ze szkieletem),
-`src/city.c` (mapy → miasto 3D: fasady, witryny, neony, wnętrza), `src/ui2d.c` (UI z czcionkami SDF),
-`src/audio.c` (syntezator jazzowy, efekty, ambient), `src/world3d.c` (ruch, kolizje, NPC),
-`src/combat.c` (FPS, AI wrogów), `src/tycoon.c` (Księga Rodziny + kronika), `src/script.c` + `src/story.c`
-(język fabuły), `data/*.txt` (fabuła i mapy), `tools/` (generator map i czcionek).
+Struktura: `src/human.c`, `src/ruch.c` (postacie i animacje), `src/city.c`, `src/town_*.c` (miasto i wnętrza), `src/vehicle.c`,
+`src/auta_akcje.c` (auta, maska, bagażnik), `src/world3d.c` (ruch, kolizje, NPC), `src/combat.c` (walka), `src/law.c`
+(policja), `src/tycoon.c` (Księga), `src/script.c` (język fabuły), `src/ui.c` (menu i HUD), `data/*.txt` (fabuła i mapy),
+`assets/` (skany, siatki, ruch), `tools/` (generatory). Renderer, dźwięk, fizyka i animacja są w `../engine`.
 
 Testy z obrazem (Linux, OSMesa): `./build/kronix_test --render --script plik.txt` — polecenie `shot x.bmp`
 zapisuje zrzut ekranu; `--wav utwór 30 x.wav` renderuje muzykę do pliku.
+
+Pomiar wydajności: `KX_BENCH=1 ./build/kronix_test --render --script plik.txt` z poleceniem `bench NAZWA KLATKI`.
+
+## Źródła i licencje
+
+* Skany powierzchni: **Poly Haven** (polyhaven.com), CC0. Siatki i skóra postaci: zasoby **MakeHuman**, CC0.
+* Nagrania ruchu: *The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with
+  funding from NSF EIA-0196217.*
+* `engine/third_party`: stb_image (domena publiczna / MIT). Czcionki w `engine/tools/fonts`: SIL Open Font License.

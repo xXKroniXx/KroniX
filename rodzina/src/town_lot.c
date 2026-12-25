@@ -97,7 +97,7 @@ int town_pump_near(float x, float z, float r, float *px, float *pz) { /* najbli≈
   if (!G) return 0;
   for (int i = 0; i < G->ndeco; i++) {
     const CDeco *d = &G->deco[i];
-    if (d->kind != DK_GASSTATION || fabsf(d->x - x) > 12 || fabsf(d->z - z) > 12) continue;
+    if (d->kind != DK_GASSTATION || fabsf(d->x - x) > r + 12 || fabsf(d->z - z) > r + 12) continue;
     float c = cosf(d->yaw), s = sinf(d->yaw);
     for (int k = 0; k < 2; k++) { float wx = d->x + PUMP[k][0] * c + PUMP[k][1] * s, wz = d->z - PUMP[k][0] * s + PUMP[k][1] * c, q = (wx - x) * (wx - x) + (wz - z) * (wz - z); if (q < bd) { bd = q; *px = wx; *pz = wz; f = 1; } }
   }

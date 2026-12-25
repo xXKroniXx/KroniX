@@ -114,8 +114,8 @@ void ui_toast_draw(void) {
     int t = toast[i].t, life = 190 + (int)strlen(toast[i].s) * 2;
     if (t > life + 18) { memmove(toast + i, toast + i + 1, sizeof toast[0] * (toastN - i - 1)); toastN--; i--; continue; }
     float e = t < 18 ? kxu_out(t / 18.0f) : t > life ? 1 - kxu_out((t - life) / 18.0f) : 1;
-    char ln[2][256];
-    int n = d2_wrap(FONT_SANS, 19, toast[i].s, 330, ln, 2);
+    char ln[3][256];
+    int n = d2_wrap(FONT_SANS, 19, toast[i].s, 330, ln, 3);
     float tw = 0, h = 20 + n * 24;
     for (int k = 0; k < n; k++) tw = fmaxf(tw, d2_text_w(FONT_SANS, 19, ln[k]));
     if (toast[i].y < 0) toast[i].y = y;

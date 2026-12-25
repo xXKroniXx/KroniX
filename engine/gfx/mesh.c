@@ -71,6 +71,47 @@ Vert *mb_push(MB *b, int n) {
   b->n += n;
   return v;
 }
+/* ---- upraszczanie przez kratkowanie (kluczem jest kratka; uv, warstwa i normalna zostają z własnego wierzchołka) */
+typedef struct { int k[3]; float s[3]; int n; } ClCell;
+void mb_cluster(const MB *in, float cell, MB *out) {
+  int nt = in->n / 3, cap = 1024, nc = 0, ncap = 1024;
+  while (cap < in->n) cap *= 2; /* kratek nie więcej niż wierzchołków; pierwsza tablica: kratki, druga: trójkąty już dodane */
+  int *hash = (int *)calloc((size_t)cap * 2, sizeof(int)), *id = (int *)malloc(sizeof(int) * (size_t)(in->n + 1));
+  ClCell *c = (ClCell *)malloc(sizeof(ClCell) * (size_t)ncap);
+  int (*done)[3] = (int (*)[3])malloc(sizeof(int[3]) * (size_t)(nt + 1)), nd = 0;
+  if (hash && id && c && done)
+    for (int i = 0; i < nt * 3; i++) {
+      const float *p = in->v[i].p;
+      int k[3] = {(int)floorf(p[0] / cell + 0.5f), (int)floorf(p[1] / cell + 0.5f), (int)floorf(p[2] / cell + 0.5f)};
+      unsigned h = ((unsigned)k[0] * 73856093u ^ (unsigned)k[1] * 19349663u ^ (unsigned)k[2] * 83492791u) & (unsigned)(cap - 1);
+      while (hash[h] && memcmp(c[hash[h] - 1].k, k, sizeof k)) h = (h + 1) & (unsigned)(cap - 1);
+      if (!hash[h]) {
+        if (nc == ncap) { ncap *= 2; ClCell *q = (ClCell *)realloc(c, sizeof(ClCell) * (size_t)ncap); if (!q) { nt = i / 3; break; } c = q; }
+        memcpy(c[nc].k, k, sizeof k); c[nc].s[0] = c[nc].s[1] = c[nc].s[2] = 0; c[nc].n = 0; hash[h] = ++nc;
+      }
+      ClCell *q = &c[hash[h] - 1];
+      for (int a = 0; a < 3; a++) q->s[a] += p[a];
+      q->n++; id[i] = hash[h] - 1;
+    }
+  else nt = 0;
+  for (int t = 0; t < nt; t++) {
+    const int *a = &id[t * 3];
+    if (a[0] == a[1] || a[1] == a[2] || a[0] == a[2]) continue;
+    int m = a[0] < a[1] ? (a[0] < a[2] ? 0 : 2) : (a[1] < a[2] ? 1 : 2), key[3] = {a[m], a[(m + 1) % 3], a[(m + 2) % 3]}; /* obrót bez zmiany kierunku */
+    unsigned h = ((unsigned)key[0] * 73856093u ^ (unsigned)key[1] * 19349663u ^ (unsigned)key[2] * 83492791u) & (unsigned)(cap - 1);
+    int *H2 = hash + cap;
+    while (H2[h] && memcmp(done[H2[h] - 1], key, sizeof key)) h = (h + 1) & (unsigned)(cap - 1);
+    if (H2[h]) continue;
+    memcpy(done[nd], key, sizeof key); H2[h] = ++nd;
+    Vert *v = mb_push(out, 3);
+    if (!v) break;
+    for (int k = 0; k < 3; k++) {
+      v[k] = in->v[t * 3 + k];
+      for (int x = 0; x < 3; x++) v[k].p[x] = c[a[k]].s[x] / c[a[k]].n;
+    }
+  }
+  free(hash); free(id); free(c); free(done);
+}
 void mb_paint(uint32_t col, int layer) {
   P_.col = col; P_.layer = layer; P_.emis = 0; P_.flags = 0; P_.uvs = 1.0f;
 }
@@ -485,18 +526,25 @@ void gm_upload_lods(GMesh *out, int nlod, const Vert *v, int nv, const uint16_t 
 }
 GMesh gm_upload(const MB *b) { return upload(b, 1); }
 GMesh gm_upload_raw(const MB *b) { return upload(b, 0); }
-/* siatka strumieniowana: sklejanie przez małą pamięć podręczną (kilka ms na 100 tys. wierzchołków) i trójkąty ułożone
- * od największych, więc z daleka albo do mapy cieni rysuje się tylko początek bufora (nmid, nbig) */
-GMesh gm_upload_stream(const MB *b) {
+/* Siatka strumieniowana: sklejanie przez małą pamięć podręczną i trójkąty ułożone od największych, więc z daleka albo do mapy cieni
+ * rysuje się tylko początek bufora (nmid, nbig). Przygotowanie idzie porcjami, a wysłanie osobno, więc gra rozkłada je na kolejne klatki. */
+static struct { Vert *v; uint32_t *ix, *ox; uint8_t *cl; int cap, nt, cnt[3]; uint32_t nu; float b0[3], b1[3]; } SP;
+int gm_stream_prepare(const MB *b, int from, int budget) {
   enum { SLOTS = 1 << 14 };
   static uint32_t slot[SLOTS];
-  int nt = b->n / 3, cnt[3] = {0, 0, 0};
-  uint32_t nu = 0, *ix = (uint32_t *)malloc(4 * (size_t)(b->n + 1)), *ox = (uint32_t *)malloc(4 * (size_t)(b->n + 1));
-  Vert *uq = (Vert *)malloc(sizeof(Vert) * (size_t)(b->n + 1));
-  uint8_t *cl = (uint8_t *)malloc((size_t)nt + 1);
-  if (!ix || !ox || !uq || !cl || !nt) { free(ix); free(ox); free(uq); free(cl); return upload(b, 0); }
-  memset(slot, 0, sizeof slot);
-  for (int i = 0; i < nt * 3; i++) {
+  int nt = b->n / 3;
+  if (!from) { SP.nt = 0; SP.nu = 0; memset(slot, 0, sizeof slot); }
+  if (!nt) return b->n + 1;
+  if (b->n > SP.cap) { /* tylko na początku siatki: potem jej rozmiar się nie zmienia */
+    int c = b->n + b->n / 2;
+    free(SP.v); free(SP.ix); free(SP.ox); free(SP.cl);
+    SP.v = (Vert *)malloc(sizeof(Vert) * (size_t)c); SP.ix = (uint32_t *)malloc(4 * (size_t)c); SP.ox = (uint32_t *)malloc(4 * (size_t)c); SP.cl = (uint8_t *)malloc((size_t)c / 3 + 1);
+    SP.cap = SP.v && SP.ix && SP.ox && SP.cl ? c : 0;
+    if (!SP.cap) return b->n + 1;
+  }
+  uint32_t nu = SP.nu, *ix = SP.ix, *ox = SP.ox; Vert *uq = SP.v; uint8_t *cl = SP.cl;
+  int to = from + budget < nt * 3 ? from + budget : nt * 3;
+  for (int i = from; i < to; i++) {
     const Vert *v = &b->v[i];
     uint32_t w[6], h = 2166136261u;
     memcpy(w, v->p, 12); memcpy(w + 3, v->uv, 8); memcpy(w + 5, &v->n[1], 4);
@@ -505,6 +553,9 @@ GMesh gm_upload_stream(const MB *b) {
     if (*s && !memcmp(&uq[*s - 1], v, sizeof(Vert))) { ix[i] = *s - 1; continue; }
     uq[nu] = *v; ix[i] = nu++; *s = nu;
   }
+  SP.nu = nu;
+  if (to < nt * 3 || (budget < nt * 3 && from < nt * 3)) return to;
+  SP.cnt[0] = SP.cnt[1] = SP.cnt[2] = 0;
   for (int t = 0; t < nt; t++) { /* najdłuższa krawędź: < 5 cm znika już w średniej odległości, < 12 cm w dużej (jednostki świata) */
     float m = 0;
     for (int k = 0; k < 3; k++) {
@@ -512,24 +563,30 @@ GMesh gm_upload_stream(const MB *b) {
       float x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2], d = x * x + y * y + z * z;
       if (d > m) m = d;
     }
-    cl[t] = m >= 0.12f * 0.12f ? 0 : m >= 0.05f * 0.05f ? 1 : 2; cnt[cl[t]]++;
+    cl[t] = m >= 0.12f * 0.12f ? 0 : m >= 0.05f * 0.05f ? 1 : 2; SP.cnt[cl[t]]++;
   }
-  int at[3] = {0, cnt[0], cnt[0] + cnt[1]}; /* podział stabilny: naklejki zostają po swoim podłożu */
+  int at[3] = {0, SP.cnt[0], SP.cnt[0] + SP.cnt[1]}; /* podział stabilny: naklejki zostają po swoim podłożu */
   for (int t = 0; t < nt; t++) memcpy(&ox[(size_t)at[cl[t]]++ * 3], &ix[t * 3], 12);
+  if (nu <= 65535) { uint16_t *s16 = (uint16_t *)ix; for (int i = 0; i < nt * 3; i++) s16[i] = (uint16_t)ox[i]; } /* ix nie jest już potrzebny */
+  GMesh g; bounds(&g, b); memcpy(SP.b0, g.bmin, 12); memcpy(SP.b1, g.bmax, 12);
+  SP.nt = nt;
+  return b->n + 1;
+}
+GMesh gm_stream_upload(void) {
   GMesh g; memset(&g, 0, sizeof g);
+  if (!SP.nt) return g;
   glGenVertexArrays(1, &g.vao); glGenBuffers(1, &g.vbo); glGenBuffers(1, &g.ebo);
   glBindVertexArray(g.vao);
   glBindBuffer(GL_ARRAY_BUFFER, g.vbo);
-  glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)sizeof(Vert) * nu, uq, GL_STATIC_DRAW);
+  glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)sizeof(Vert) * SP.nu, SP.v, GL_STATIC_DRAW);
   setup_attribs();
   glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g.ebo);
-  g.wide = nu > 65535;
-  if (!g.wide) { uint16_t *s16 = (uint16_t *)ix; for (int i = 0; i < nt * 3; i++) s16[i] = (uint16_t)ox[i]; } /* bufor roboczy ix nie jest już potrzebny */
-  glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)nt * 3 * (g.wide ? 4 : 2), g.wide ? (void *)ox : (void *)ix, GL_STATIC_DRAW);
+  g.wide = SP.nu > 65535;
+  glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)SP.nt * 3 * (g.wide ? 4 : 2), g.wide ? SP.ox : SP.ix, GL_STATIC_DRAW);
   glBindVertexArray(0);
-  g.n = g.ni = nt * 3; g.nbig = cnt[0] * 3; g.nmid = (cnt[0] + cnt[1]) * 3;
-  bounds(&g, b);
-  free(ix); free(ox); free(uq); free(cl);
+  g.n = g.ni = SP.nt * 3; g.nbig = SP.cnt[0] * 3; g.nmid = (SP.cnt[0] + SP.cnt[1]) * 3;
+  memcpy(g.bmin, SP.b0, 12); memcpy(g.bmax, SP.b1, 12);
+  SP.nt = 0;
   return g;
 }
 void gm_update(GMesh *g, const MB *b) {

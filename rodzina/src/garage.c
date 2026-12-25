@@ -20,7 +20,9 @@ static const int OFFER[] = {VT_PICKUP, VT_SEDAN, VT_COUPE, VT_VAN, VT_ROADSTER, 
 #define NCOLR 8
 
 static int in_city(void) { return S.maps[W.map].city != NULL; }
+static int fresh; /* nowa gra albo wczytany zapis: auta stojące jeszcze w świecie są z poprzedniej rozgrywki */
 void garage_reset(void) {
+  fresh = 1;
   memset(own, 0, sizeof own); memset(&hot, 0, sizeof hot);
   for (int i = 0; i < MAXOWN; i++) own[i].idx = -1;
   hot.idx = -1; stage = -1;
@@ -49,7 +51,7 @@ static void hot_sync(void) {
 }
 void garage_map_leaving(void) {
   for (int i = 0; i < MAXOWN; i++) { own_sync(&own[i]); }
-  if (W.map >= 0 && W.map < S.nmaps && S.maps[W.map].city && cars_count() > 0) hot_sync();
+  if (!fresh && W.map >= 0 && W.map < S.nmaps && S.maps[W.map].city && cars_count() > 0) hot_sync();
   for (int i = 0; i < MAXOWN; i++) own[i].idx = -1;
   hot.idx = -1; stage = -1; stageKind = 0;
 }
@@ -66,7 +68,7 @@ static int place_show(int type, int col, float x, float z, float ang) {
 }
 void garage_map_loaded(void) {
   const char *id = S.maps[W.map].id;
-  stage = -1; stageKind = 0;
+  fresh = 0; stage = -1; stageKind = 0;
   if (in_city()) {
     for (int i = 0; i < MAXOWN; i++) if (own[i].used && own[i].out) put_out(&own[i], 1);
     if (hot.used) { put_out(&hot, 2); }

@@ -1,0 +1,26 @@
+wait 10
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+debug warp miasto 182 116 1
+wait 30
+log zakończenie: po ostatnim wyborze ekran jest odsłonięty
+debug save
+debug script f_wybor
+until mode 6 4000 a
+expect kurtyna 0
+until mode 0 3000 a
+expect kurtyna 0
+log śmierć: ekran porażki i powrót do zapisu
+debug load
+debug mode world
+wait 60
+debug hurt 9999
+until mode 5 60
+expect kurtyna 0
+wait 120
+until mode 1 600 a
+wait 60
+expect kurtyna 0
+quit

@@ -393,6 +393,7 @@ int akcja_cam(RCam *cam);
 void akcja_draw(void);
 void akcja_hud(void);
 void auta_debug(const char *what, float a);
+int auto_probe(const char *what); /* testy: paliwo, silnik (hp), klucz (1 = trafiony moment naprawy) auta gracza albo najbliższego */
 /* ludzie.c: kierowca wysiada z rękami w górze (type: typ postaci); wybuch przewraca ludzi */
 int streetlife_surrender(float x, float z, float ang, int type, int thrown);
 void cars_scare(float x, float z);

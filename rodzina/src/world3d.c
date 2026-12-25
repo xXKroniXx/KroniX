@@ -799,7 +799,7 @@ void world_update(void) {
   /* pogoda się zmienia: odśwież szum deszczu, gdy zmiana jest wyraźna */
   {
     static float lastRain = -1;
-    audio_wind(g_wx.now.wind); g_windK = g_wx.now.wind;
+    audio_wind(g_wx.now.wind); g_windK = M()->interior ? 0 : g_wx.now.wind;
     clock_update_env();
     if (fabsf(g_rainK - lastRain) > 0.08f) { lastRain = g_rainK; world_audio_ambience_only(); }
   }

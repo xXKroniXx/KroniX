@@ -84,11 +84,18 @@ int kxs_update(KxStream *s, float x, float z, float r, int maxNew) {
       mb_reset(&s->tmp);
       s->build(s->ctx, bx, bz, 0, &s->tmp);
       s->msBuild = fmaxf(s->msBuild, (float)((kx_time_now() - t0) * 1000));
-      s->pend = id;
-      if (maxNew < 8) return changes; /* tryb płynny: wysłanie do GPU dopiero w następnej klatce */
+      s->pend = id; s->ready = 0;
+      if (maxNew < 8) return changes; /* tryb płynny: sklejanie i wysłanie do GPU w następnych klatkach */
+    }
+    if (s->gpu && s->tmp.n && s->ready <= s->tmp.n) {
+      double t0 = kx_time_now();
+      if (!s->ready) bounds_of(&s->tmp, c->b0, c->b1);
+      s->ready = gm_stream_prepare(&s->tmp, s->ready, maxNew < 8 ? 30000 : 1 << 30);
+      s->msBuild = fmaxf(s->msBuild, (float)((kx_time_now() - t0) * 1000));
+      if (maxNew < 8) return changes;
     }
     double t0 = kx_time_now();
-    if (s->gpu && s->tmp.n) { bounds_of(&s->tmp, c->b0, c->b1); c->hi = gm_upload_stream(&s->tmp); if (kxs_dist(s, bx, bz, x, z) < 44) r_shadow_dirty(); }
+    if (s->gpu && s->tmp.n) { c->hi = gm_stream_upload(); if (kxs_dist(s, bx, bz, x, z) < 44) r_shadow_dirty(); }
     s->msUpload = fmaxf(s->msUpload, (float)((kx_time_now() - t0) * 1000));
     s->pend = -1;
     c->loaded = 1;

@@ -1,0 +1,60 @@
+wait 10
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+debug time 13
+debug warp miasto 182 116 1
+wait 30
+debug cash 100
+log silnik: bez narzędzi najwyżej 58, ze skrzynką 92
+debug auto put 0
+debug auto own 1
+debug auto hp 45
+debug auto near 1
+wait 20
+press a
+wait 30
+expect akcja 8
+until klucz 1 300
+press a
+wait 5
+until klucz 1 300
+press a
+wait 5
+expect silnik 58
+debug give narzedzia 1
+debug auto hp 76
+until klucz 1 300
+press a
+wait 5
+until klucz 1 300
+press a
+wait 5
+expect silnik 92
+press b
+wait 30
+expect akcja 0
+log zapis i wczytanie: paliwo i stan auta zostają
+debug auto own 2
+debug auto fuel 37
+debug save
+debug auto fuel 5
+debug load
+wait 60
+expect paliwo 37
+expect silnik 92
+log stacja: tankowanie pieszo i kanister
+debug tostation
+wait 40
+debug auto put 10
+debug auto own 1
+debug auto fuel 60
+wait 30
+press a
+until paliwo 100 600
+wait 10
+press a
+wait 10
+expect ma_kanister 1
+quit

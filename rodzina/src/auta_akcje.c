@@ -479,7 +479,7 @@ static void hood_hud(const Car *c) {
   kxu_rule(x + 24, y + 192, w - 48, e * 0.6f);
   snprintf(b, sizeof b, "Sprawność %d%%", (int)(c->hp + 0.5f)); d2_text(FONT_BOLD, 20, x + 24, y + 204, b, kxu_a(c->hp < 35 ? UI_RED : UI_CREAM, e));
   snprintf(b, sizeof b, "Paliwo %d%%", (int)(c->fuel + 0.5f)); d2_text_r(FONT_BOLD, 20, x + w - 24, y + 204, b, kxu_a(c->fuel < 12 ? UI_RED : UI_CREAM, e));
-  d2_text(FONT_SANS, 15, x + 24, y + 240, have(0) >= 0 ? "Masz skrzynkę narzędziową: naprawisz do 92%" : "Bez narzędzi naprawisz najwyżej do 58%", kxu_a(UI_GREY, e));
+  d2_text(FONT_SANS, 15, x + 24, y + 240, have(0) >= 0 ? "Ze skrzynką narzędziową: do 92%" : "Bez narzędzi: najwyżej do 58%", kxu_a(UI_GREY, e));
   int can = c->hp < fix_max() - 0.5f;
   if (can) { /* tarcza klucza */
     float cx = UI_W * 0.34f, cy = UI_H - 170, R = 74, z0 = (A.zone - A.zw / 2) * 6.2832f;
@@ -542,6 +542,14 @@ void akcja_trunk_draw(void) {
   if (c->tr.cash > 0) { M4 m = m4_mul(body, m4_mul(m4_translate(mx, fl, -hw * 0.6f), m4_roty(PI_F / 2 + 0.2f))); r_draw(&bag, &m, 0); }
   for (int w = 1, n = 0; w < WPN_COUNT; w++) if (c->tr.wpn[w]) { const GMesh *g = &wg[w]; float cz = (g->bmin[2] + g->bmax[2]) / 2; M4 m = m4_mul(body, m4_mul(m4_translate(mx + 0.045f - 0.05f * n, fl + 0.012f + 0.012f * n, 0.02f), m4_mul(m4_roty(0.08f * n), m4_mul(m4_rotz(PI_F / 2), m4_mul(m4_scale(0.95f, 0.95f, 0.95f), m4_translate(0, 0, -cz)))))); r_draw(g, &m, 0); n++; }
   for (int k = 0, n = 0; k < TRUNK_N; k++) if (c->tr.it[k].n > 0) { float r; const GMesh *g = item_gmesh(c->tr.it[k].id, &r); float s = 0.050f / r; M4 m = m4_mul(body, m4_mul(m4_translate(mx + (n & 1 ? 0.045f : -0.040f), fl, -hw * 0.15f + hw * 0.36f * (n / 2)), m4_mul(m4_roty(k * 1.3f), m4_mul(m4_scale(s, s, s), m4_translate(-(g->bmin[0] + g->bmax[0]) / 2, -g->bmin[1], -(g->bmin[2] + g->bmax[2]) / 2))))); r_draw(g, &m, 0); n++; }
+}
+int auto_probe(const char *w) {
+  if (!strcmp(w, "klucz")) return A.st == AK_HOOD && fabsf(A.ring - A.zone) < A.zw * 0.3f;
+  if (!strcmp(w, "akcja")) return A.st;
+  int i = drive; float bd = 1e9f;
+  if (i < 0) for (int k = 0; k < ncars; k++) { float d = (cars[k].x - W.px) * (cars[k].x - W.px) + (cars[k].z - W.pz) * (cars[k].z - W.pz); if (cars[k].alive && d < bd) { bd = d; i = k; } }
+  if (i < 0) return -1;
+  return (int)((!strcmp(w, "paliwo") ? cars[i].fuel : cars[i].hp) + 0.5f);
 }
 void auta_debug(const char *w, float a) {
   int i = -1; float bd = 1e9f;

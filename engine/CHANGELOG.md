@@ -2,6 +2,36 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## 2.0.0 — skany, prawdziwi ludzie, pogoda i lekkość
+**Obraz**
+* Materiały PBR ze skanów: tablice kolorów i normalnych, `r_set_material(warstwa, …)`, odbicia nieba i ulicy,
+  mokre nawierzchnie i kałuże (nisko odbijają zabudowę, nie samo niebo), krzywa barw AgX.
+* `core/kx_pak` + `gfx/kx_img` — pakiet zasobów wbudowany w `.exe` (JPG przez stb_image, zlib).
+* `gfx/kx_weather` — pogoda jako ciągły proces: słońce i temperatura z daty, front, deszcz, śnieg, wysychanie, `kxw_env` → `REnv`.
+* `r_draw_glass` (szyby), `r_deform` (wgniecenia bez przebudowy siatki), `r_portrait_*` (ikony i portrety 3D),
+  `r_backdrop` (rozmyty kadr pod menu), `g_spaceK` (skala wnętrz), `mb_uvXZ`.
+
+**Ruch**
+* `anim/kx_anim` — baza klipów, mieszanie póz, nakładki na część ciała, przestawianie stóp przy skręcie, poziom głowy.
+* `anim/kx_ragdoll` — szmaciana lalka i powrót do animacji; dwie kości na wierzchołek.
+* `kxn_grid_path` (cała droga z wagami), `kxc_steer` (omijanie przeszkód).
+
+**Interfejs**
+* `gfx/kx_ui` — animowane panele, klawisze, mierniki, promienie art déco; `d2_track`, `d2_arc`, `d2_clip_circle`, `d2_mask`.
+
+**Wydajność**
+* Cienie w trzech przebiegach (`RSH_STATIC` pamiętany między klatkami, `RSH_DYN` postacie i auta, `RSH_FAR`);
+  po zmianie nieruchomego świata wołaj `r_shadow_dirty()`.
+* Shader świata w trzech wersjach (`g_cfg.tier`), tekstury w połowie rozmiaru (`texLow`), gęstość szczegółów (`detail`),
+  wyostrzanie przy obniżonej skali.
+* **Automatyczna jakość**: `r_auto_level(poziom, min, max)` — gra dostaje decyzję „lżej / ładniej” po ustabilizowaniu pomiaru.
+* `gm_stream_prepare` / `gm_stream_upload` — siatka przygotowywana porcjami w kilku klatkach (koniec przycięć przy wczytywaniu kwartałów),
+  trójkąty ułożone od największych: `r_draw_cut` pomija drobiazgi w oddali. `mb_cluster` — uproszczona siatka na daleki plan.
+* Pomiar: `KX_BENCH`, `kx_prof_bench`, `r_tag` (trójkąty wg grup), klatki rozgrzewkowe.
+* `g_headless` — testy bez okna nie czytają ani nie zapisują ustawień gracza.
+
+**Zmiany łamiące zgodność**: `r_shadow_begin` przyjmuje rodzaj przebiegu, `gm_upload_stream` zastąpiły `gm_stream_*`.
+
 ## 1.7.0 — gładkie bryły i indeksy
 * **gfx/mesh** — `mb_surf` (gładka powierzchnia z funkcji parametrycznej, normalne liczone z sąsiadów),
   `mb_loft` / `mb_loft_z` (bryła rozpięta na przekrojach `MbRing` — postacie, wazony, płaszcze, poduszki)

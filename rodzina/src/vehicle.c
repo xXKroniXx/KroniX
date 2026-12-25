@@ -18,7 +18,7 @@ int city_tile(int x, int z);
 Car cars[MAXCARS];
 int ncars, drive = -1;
 static int enterT;
-static GMesh carPaint[8][2], carRest[8][2], carGlass[8][2], wheelMesh[2][2], steerMesh[2]; /* [..][1] = wersja uproszczona na dal i do cieni */
+static GMesh carPaint[8][3], carRest[8][3], carGlass[8][3], wheelMesh[2][3], steerMesh[2]; /* [..][1] = wersja uproszczona na średnią odległość, [2] = na dal i do cieni */
 static float camPit, camYaw, camOff, camDist = 3.6f, camT;
 static int camInit;
 
@@ -566,14 +566,16 @@ static void cars_spawn_all(void) {
 
 static void car_up(GMesh *g, const char *base, int lod, int part) {
   char nm[24]; snprintf(nm, sizeof nm, "%s%s", base, lod ? "_L" : "");
-  MB b; mb_init(&b); car_part(nm, part, 0xFFFFFFFF, CP_CLOSED, &b); *g = gm_upload(&b); mb_free(&b);
+  MB b; mb_init(&b); car_part(nm, part, 0xFFFFFFFF, CP_CLOSED, &b);
+  if (lod == 2) { MB q; mb_init(&q); mb_cluster(&b, part == 3 ? 0.045f : 0.075f, &q); mb_free(&b); b = q; }
+  *g = gm_upload(&b); if (KX_ENV("KX_STAT")) fprintf(stderr, "auto %s część %d: %d trójkątów, %d wierzchołków\n", nm, part, b.n / 3, g->n); mb_free(&b);
 }
 void cars_build(void) {
   auta_build();
   static const char *const N[VT_N] = {"SEDAN", "COUPE", "ROADSTER", "LIMO", "TAXI", "POLICE", "VAN", "PICKUP"};
-  for (int l = 0; l < 2; l++) {
+  for (int l = 0; l < 3; l++) {
     for (int t = 0; t < VT_N; t++) { car_up(&carPaint[t][l], N[t], l, 1); car_up(&carRest[t][l], N[t], l, 2); car_up(&carGlass[t][l], N[t], l, 4); }
-    car_up(&wheelMesh[0][l], "KOLO", l, 3); car_up(&wheelMesh[1][l], "KOLO2", l, 3); car_up(&steerMesh[l], "KIER", l, 3);
+    car_up(&wheelMesh[0][l], "KOLO", l, 3); car_up(&wheelMesh[1][l], "KOLO2", l, 3); if (l < 2) car_up(&steerMesh[l], "KIER", l, 3);
   }
 }
 
@@ -1345,7 +1347,7 @@ void cars_draw(void) {
     if (g_spaceK != 1) { V3 o = v3(c->x, c->y, c->z); bm = m4_mul(m4_translate(o.x, o.y, o.z), m4_mul(r_space(), m4_mul(m4_translate(-o.x, -o.y, -o.z), bm))); } /* auto w hali albo salonie */
     M4 body = m4_mul(bm, m4_translate(0, -rideH[c->type], 0));
     float ld = d2 / (g_cfg.detail * g_cfg.detail); /* jakość przesuwa progi szczegółu */
-    int lod = r_shadow_active() ? 1 : ld > 13 * 13; float ws = vs->wr / 0.17f;
+    int lod = r_shadow_active() ? (ld < 8 * 8 ? 1 : 2) : ld > 22 * 22 ? 2 : ld > 13 * 13; float ws = vs->wr / 0.17f;
     if (!lod && auto_split(c)) auto_draw(c, &body, car_tint(c));
     else {
       r_deform(c->dent, c->ndent);

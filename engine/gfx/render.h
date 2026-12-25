@@ -40,12 +40,15 @@ typedef struct {
 } Vert;
 
 typedef struct { Vert *v; int n, cap; } MB; /* budowniczy siatki */
-typedef struct { unsigned vao, vbo, ebo; int n, cap; int ni, wide; int nmid, nbig; /* gm_upload_stream: tyle pierwszych indeksów wystarcza z daleka */ float bmin[3], bmax[3]; } GMesh; /* ni > 0: siatka indeksowana (wide: 32 bity) */
+typedef struct { unsigned vao, vbo, ebo; int n, cap; int ni, wide; int nmid, nbig; /* gm_stream_*: tyle pierwszych indeksów wystarcza z daleka */ float bmin[3], bmax[3]; } GMesh; /* ni > 0: siatka indeksowana (wide: 32 bity) */
 
 void mb_init(MB *b);
 void mb_free(MB *b);
 void mb_reset(MB *b);
 Vert *mb_push(MB *b, int n);
+/* Uproszczona kopia siatki na dal: wierzchołki z jednej kratki (bok cell) schodzą do ich środka ciężkości, znikają trójkąty, które się przy tym zapadły
+ * albo powtórzyły. Bryła się nie dziurawi, więc nadaje się też do cieni. out musi być zainicjowane; dopisuje na końcu. */
+void mb_cluster(const MB *in, float cell, MB *out);
 /* wspólne parametry „malowania” kolejnych prymitywów */
 typedef struct { uint32_t col; int layer; float emis; int bone; int flags; float uvs; } Paint;
 extern Paint P_; /* bieżący pędzel */
@@ -84,7 +87,10 @@ GMesh gm_upload(const MB *b);              /* statyczna: łączy powtórzone wie
 GMesh gm_upload_raw(const MB *b);          /* bez sklejania: do siatek wysyłanych w trakcie gry (strumieniowanie), gdy liczy się czas klatki */
 /* gotowa siatka z indeksami w kilku poziomach szczegółu na wspólnym buforze wierzchołków (postacie, pojazdy z plików) */
 void gm_upload_lods(GMesh *out, int nlod, const Vert *v, int nv, const uint16_t *const *idx, const int *ni);
-GMesh gm_upload_stream(const MB *b);       /* szybkie sklejanie + trójkąty od największych: r_draw_cut pomija drobiazgi z daleka i w cieniach */
+/* strumieniowanie, krok 1 (sam procesor): szybkie sklejanie + trójkąty od największych. Porcjami po budget wierzchołków: from = 0 zaczyna,
+ * potem podawaj zwróconą wartość; gotowe, gdy wynik > b->n */
+int gm_stream_prepare(const MB *b, int from, int budget);
+GMesh gm_stream_upload(void);              /* krok 2 (karta), najlepiej w następnej klatce; r_draw_cut pomija potem drobiazgi z daleka i w cieniach */
 void gm_update(GMesh *g, const MB *b); /* dynamiczne */
 void gm_free(GMesh *g);
 
@@ -173,7 +179,7 @@ void r_tag(const char *name);         /* grupa kolejnych rysowań w licznikach p
 int r_auto_level(int level, int lo, int hi);
 void r_set_quality_scale(int scale); /* skala z ustawień jakości = górna granica dynamicznej rozdzielczości */
 void r_draw(const GMesh *m, const M4 *model, uint32_t tint);
-void r_draw_cut(const GMesh *m, int cut); /* siatka świata z gm_upload_stream: cut 0 = wszystko, 1 = bez drobiazgów < 5 cm, 2 = bez < 12 cm */
+void r_draw_cut(const GMesh *m, int cut); /* siatka świata z gm_stream_upload: cut 0 = wszystko, 1 = bez drobiazgów < 5 cm, 2 = bez < 12 cm */
 /* Przezroczyste szkło: rysowane po całej scenie (r_glow_flush), od najdalszego; tint = barwa, alfa = krycie samej szyby.
  * Odbicie ulicy i słońca jest osobno i nie słabnie z przezroczystością; w deszczu na szybie stoją krople. Nie rzuca cienia. */
 void r_draw_glass(const GMesh *m, const M4 *model, uint32_t tint);

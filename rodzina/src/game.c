@@ -181,6 +181,7 @@ int load_game(void) {
 /* ---------------------------------------------------------------- tryby */
 void game_set_mode(int m) {
   g_mode = m;
+  if (m == MODE_ENDING || m == MODE_TITLE || m == MODE_GAMEOVER) { g_fade = 0; g_autofade = 0; } /* te ekrany mają własne wejście: kurtyna po „fade out” ze skryptu zasłoniłaby je na zawsze */
   input_clear();
 }
 
@@ -212,12 +213,14 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "give") && n >= 2) { int it = item_find(t[1]); if (it >= 0) H.inv[it] += n > 2 ? atoi(t[2]) : 1; }
   else if (!strcmp(t[0], "weapon") && n >= 2) { int w = atoi(t[1]); if (w >= 0 && w < WPN_COUNT) { H.hasWpn[w] = 1; H.ammo[w] += 100; H.weapon = w; } }
   else if (!strcmp(t[0], "cash") && n >= 2) H.gold += atoi(t[1]);
+  else if (!strcmp(t[0], "tostation")) { float x, z; if (town_pump_near(W.px, W.pz, 1e4f, &x, &z)) { W.px = W.ppx = x + (n > 1 ? (float)atof(t[1]) : 0.8f); W.pz = W.ppz = z; W.yaw = -1.5707963f; W.pitch = 0; printf("dystrybutor %.1f %.1f\n", x, z); } } /* twarzą do najbliższego dystrybutora */
   else if (!strcmp(t[0], "script") && n >= 2) { int s = script_find(t[1]); if (s >= 0) script_start(s, NULL); else fprintf(stderr, "debug: brak skryptu %s\n", t[1]); }
   else if (!strcmp(t[0], "shop") && n >= 2) ui_open_shop((const char **)t + 1, n - 1);
   else if (!strcmp(t[0], "spawn") && n >= 4) world_spawn(t[1], atoi(t[2]), atoi(t[3]), n > 4);
   else if (!strcmp(t[0], "heal")) { H.hp = H.mhp; }
   else if (!strcmp(t[0], "quality") && n >= 2) quality_apply(atoi(t[1]));
   else if (!strcmp(t[0], "bloom") && n >= 2) g_cfg.bloom = atoi(t[1]);
+  else if (!strcmp(t[0], "hurt") && n >= 2) world_hurt_player(atoi(t[1]));
   else if (!strcmp(t[0], "killall")) { for (int i = 0; i < W.n; i++) if (W.ents[i].hostile && !W.ents[i].dead) { W.ents[i].dead = 1; W.ents[i].deadT = 24; } }
   else if (!strcmp(t[0], "god")) g_autoplay = 2;
   else if (!strcmp(t[0], "title")) ui_title_enter();
@@ -247,6 +250,7 @@ void game_debug(const char *cmdline) {
     if (!strcmp(t[1], "ssr")) g_cfg.ssr = v; else if (!strcmp(t[1], "fov")) g_cfg.fov = v; else if (!strcmp(t[1], "ssao")) g_cfg.ssao = v; else if (!strcmp(t[1], "shadows")) g_cfg.shadows = v;
     else if (!strcmp(t[1], "lights")) g_cfg.maxLights = v; else if (!strcmp(t[1], "msaa")) { g_cfg.msaa = v; r_resize(g_winW, g_winH); }
     else if (!strcmp(t[1], "scale")) r_set_quality_scale(v);
+    else if (!strcmp(t[1], "detail")) g_cfg.detail = v / 100.0f; /* w procentach */
     else if (!strcmp(t[1], "auto")) g_cfg.autoq = g_cfg.dynres = v;
   }
   else if (!strcmp(t[0], "mark") && n >= 3) world_marker_set(W.map, atoi(t[1]), atoi(t[2]), NULL);
@@ -329,6 +333,7 @@ void testdrv_load(const char *path) {
 
 static int td_probe(const char *n) { /* wartości dla expect i until: stan gry albo zmienna fabuły */
   if (!strcmp(n, "mode")) return g_mode;
+  if (!strcmp(n, "kurtyna")) return g_fade;
   if (!strcmp(n, "gold")) return H.gold;
   if (!strcmp(n, "script")) return script_running();
   if (!strcmp(n, "map")) return W.map;
@@ -338,6 +343,8 @@ static int td_probe(const char *n) { /* wartości dla expect i until: stan gry a
   if (!strcmp(n, "kontrola")) return law_stopping();
   if (!strcmp(n, "auto")) return car_player() >= 0;
   if (!strcmp(n, "wyrok")) return wyrok_state();
+  if (!strcmp(n, "paliwo") || !strcmp(n, "silnik") || !strcmp(n, "klucz") || !strcmp(n, "akcja")) return auto_probe(n);
+  if (!strncmp(n, "ma_", 3)) { int it = item_find(n + 3); return it >= 0 ? H.inv[it] : -1; } /* ile sztuk w ekwipunku */
   int v = var_find(n, 0); return v >= 0 ? H.vars[v] : 0;
 }
 void testdrv_frame(void) {

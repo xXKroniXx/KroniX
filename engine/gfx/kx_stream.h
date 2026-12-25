@@ -21,7 +21,7 @@ typedef void (*KxsEvent)(void *ctx, int cx, int cz, int loaded);
 typedef struct { GMesh hi, lo; float b0[3], b1[3], l0[3], l1[3]; unsigned char loaded, hasLo; } KxsChunk;
 typedef struct {
   int cols, rows, gpu, nloaded;
-  int pend;          /* kwartał zbudowany, czekający na wysłanie do GPU (-1 brak) */
+  int pend, ready;   /* kwartał zbudowany, czekający na wysłanie do GPU (-1 brak); ready: ile wierzchołków już przygotował gm_stream_prepare */
   float msBuild, msUpload; /* najgorsze czasy od kxs_init: do wykrywania przycięć */
   float size;
   KxsBuild build;
