@@ -2498,3 +2498,34 @@ npc zatrzymany_1 10 3 menel down -
 obj tel_komenda 8 7 phone down -
 warp 7 9 miasto 176 112 down
 
+@map cela
+ambient room
+name "Więzienie stanowe"
+music noc
+night 120
+interior 1.6
+bg wood
+ceiling plaster
+lamps ceillamp
+tint 0.9 0.95 1.0
+tiles
+QQgQQQgQQQgQQ
+QBt1QBt1QBt1Q
+QoooQoooQoooQ
+QoooQoooQoooQ
+QIFIQIFIQIFIQ
+QoooooooooooQ
+QoooooooooooD
+QIFIQIFIQIFIQ
+QoooQoooQoooQ
+QoooQoooQoooQ
+QBt1QBt1QBt1Q
+QQgQQQgQQQgQQ
+endtiles
+npc wiezien_a 2 2 menel down -
+npc wiezien_b 10 3 robotnik down -
+npc wiezien_c 2 8 zbir down -
+npc wiezien_d 6 8 robotnik2 up -
+npc wiezien_e 10 9 marynarz up -
+npc straznik_w 9 5 gliniarz left -
+

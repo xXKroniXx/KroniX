@@ -304,7 +304,7 @@ int autosave_indicator(void); /* >0: pokaż ikonę zapisu */
 int load_game(void);
 void hero_new(void);
 
-enum { MODE_TITLE, MODE_WORLD, MODE_BATTLE, MODE_MENU, MODE_SHOP, MODE_GAMEOVER, MODE_ENDING, MODE_TYCOON, MODE_TRAVEL, MODE_PLAN, MODE_GARAGE, MODE_INV };
+enum { MODE_TITLE, MODE_WORLD, MODE_BATTLE, MODE_MENU, MODE_SHOP, MODE_GAMEOVER, MODE_ENDING, MODE_TYCOON, MODE_TRAVEL, MODE_PLAN, MODE_GARAGE, MODE_INV, MODE_COURT };
 extern int g_mode;
 extern long g_frame;
 void game_set_mode(int m);
@@ -420,6 +420,17 @@ int cars_mission_roam(int i);
 int cars_push_out(float *x, float *z, float gy, float r);
 int cars_route(float x, float y, float z, float tx, float tz, float (*pt)[2], int max); /* trasa po ulicach */
 void cars_autopilot(int on);                              /* test: ucieczka po ulicach bez gracza */
+void cars_chase_soft(int on);                            /* kontrola drogowa zamiast pościgu */
+void cars_captive(int i);                                /* gracz wieziony autem i; -1 = na wolność */
+int cars_is_captive(void);
+void cars_convoy_hold(int on);
+void cars_convoy_empty(int on);                          /* konwojenci wysiedli */
+void cars_clear_road(float x, float z, float r);
+void cars_convoy_escort(int i);
+void cars_ready(int i);
+void cars_window_look(int on);
+int cars_limit(void);                                    /* ograniczenie prędkości na tej ulicy [mph], 0 = poza ulicą */
+int cars_far_spot(float x, float z, float dmin, float dmax, float *ox, float *oz);
 void cars_force_out(void);                               /* wysadź gracza z auta (aresztowanie) */
 /* domy.c: wnętrze każdego budynku, mieszkańcy, włamania, własne mieszkania */
 void domy_init(void);                                    /* po wczytaniu danych: dwie wolne mapy na wnętrza */
@@ -451,7 +462,9 @@ int lock_step(LockGame *g, float dt);                    /* co krok logiki: LOCK
 void lock_hud(const LockGame *g, const char *hints);
 void stash_open(CarTrunk *t, const char *title);         /* przekładanie rzeczy między bohaterem a schowkiem (auta_akcje.c) */
 /* law.c: przestępstwa, poziom poszukiwania, policjanci, aresztowanie */
-enum { CR_THEFT, CR_CARJACK, CR_COPCAR, CR_HIT, CR_SHOT, CR_RAM, CR_COPHIT, CR_COPKILL, CR_BURGLARY, CR_COUNT };
+enum { CR_THEFT, CR_CARJACK, CR_COPCAR, CR_HIT, CR_SHOT, CR_RAM, CR_COPHIT, CR_COPKILL, CR_BURGLARY,
+       CR_SPEED, CR_RED, CR_BUMP, CR_WALK, /* wykroczenia drogowe: jedna gwiazdka, patrol zatrzymuje i wypisuje mandat */
+       CR_FLEE, CR_TICKET, CR_BRIBE, CR_ESCAPE, CR_COUNT };
 void law_crime(int kind, float x, float z);
 void law_report(int kind, float delay);                   /* ktoś już zadzwonił: patrol za tyle sekund */
 void law_update(void);
@@ -464,10 +477,38 @@ void law_face(void);
 void law_draw_hud(float y);
 void law_blips(float cx, float cy, float ts, float ca, float sa, float lim);
 void combat_move(Ent *e, float tx, float tz, float speed);
+void combat_kill(Ent *e);
 int law_ent_update(Ent *e);                              /* policjant: 1 = ruch obsłużony (aresztowanie), 0 = walczy */
+const char *law_crime_name(int k);
+int law_minor(int kind);
+int law_stopping(void);
+void law_warp_police(void);
+void law_fire(void);                                     /* padły strzały: policja odpowiada ogniem */
+int law_flee(const char *msg);                           /* ucieczka przed kontrolą albo wykryte auto z listy */
+int law_guards_out(int car, int n);                      /* z radiowozu wysiadają uzbrojeni policjanci (konwój) */
 int law_player_down(void);                               /* gracz padł od kul policji: szpital zamiast końca gry */
 void law_script(const char *what);                       /* polecenie skryptu: law free|jail|hospital */
 void law_wanted(int stars);                              /* misja: od razu tyle odznak */
+/* wyrok.c: kartoteka i dowody, mandaty, akt oskarżenia, konwój, odbicie przez rodzinę, więzienie */
+enum { WYK_NIC, WYK_SWIADEK, WYK_POLICJA };              /* kto to widział */
+void wyrok_note(int kind, int proof);
+void wyrok_evaded(void);                                 /* policja zgubiła gracza: z dowodów robią się poszlaki */
+void wyrok_clear(void);                                  /* teczka wpadła za szafę */
+void wyrok_new(void);
+int wyrok_state(void);
+int wyrok_active(void);                                  /* gracz w rękach sądu: bez zapisu, menu i ekwipunku */
+void wyrok_start(int stars, int hurt);
+void wyrok_update(void);
+void wyrok_ui_update(void);
+void wyrok_ui_draw(void);
+void wyrok_hud(void);
+void wyrok_lights(void);
+int wyrok_hold_allies(void);                             /* ludzie rodziny czekają w zasadzce */
+int wyrok_dmg(const Ent *e, int dmg);
+void wyrok_save(FILE *f);
+int wyrok_load_line(const char *line);
+void wyrok_debug(const char *a, const char *b);
+void mandat_open(int kind, int mph, int lim, int stolen, void (*done)(int res)); /* res: 1 załatwione, 0 auto z listy skradzionych */
 /* mission.c: cele misji, liczniki, śledzenie i pościgi, sejf, punkty kontrolne, karty tytułowe, kamera scen */
 enum { MI_REACH, MI_PARK, MI_BOARD, MI_MCAR, MI_NPCCAR, MI_TAIL, MI_WRECK, MI_LOSECOPS, MI_WANTED, MI_TIMER, MI_GUARD, MI_STEALTH, MI_SUB, MI_WAITSUB,
        MI_CHECKPOINT, MI_FAILED, MI_TITLE, MI_TIME, MI_WEATHER, MI_RIDE, MI_CAM, MI_SAFE, MI_SETCLOCK, MI_DISMISS, MI_SURVIVE, MI_CREW, MI_COUNT };
@@ -685,6 +726,7 @@ void ui_ending_start(const char *title, const char *text);
 void ui_ending_update(void);
 void ui_ending_draw(void);
 void ui_toast(const char *msg);
+void ui_toast_clear(void);
 void ui_toast_draw(void);
 
 /* ------------------------------------------------------------------ tycoon */
@@ -699,7 +741,8 @@ void tycoon_save(FILE *f);
 int tycoon_load_line(const char *line);
 int tycoon_active(void);
 int tycoon_day(void);
-int tycoon_fame(void);         /* 0..~110: sława i siła rodziny (szacunek, ludzie, dzielnice) */
+int tycoon_fame(void);
+int tycoon_absence(int days);                            /* szef siedzi: rodzina radzi sobie sama; zwraca zysk albo stratę */         /* 0..~110: sława i siła rodziny (szacunek, ludzie, dzielnice) */
 int tycoon_strength(void);     /* siła zbrojna rodziny: żołnierze i zaufani ludzie na wolności */
 void tycoon_travel_open(void);
 void tycoon_travel_update(void);

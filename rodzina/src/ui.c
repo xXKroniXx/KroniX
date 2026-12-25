@@ -102,6 +102,7 @@ void ui_toast(const char *s) {
   toast[toastN].x = 0; toast[toastN].y = -1; toast[toastN].t = 0;
   toastN++;
 }
+void ui_toast_clear(void) { toastN = 0; }
 void ui_toast_draw(void) {
   static int lastF;
   int df = g_frame - lastF;

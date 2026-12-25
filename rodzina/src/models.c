@@ -68,6 +68,9 @@ static void m_newsstand(void) { /* kiosk z gazetami: lada, pochyły stojak z tyt
   for (int k = 0; k < 4; k++) { PNT(0xFFF4EEDC, L_NEWSPAPER); float x = -0.27f + k * 0.18f, h = 0.03f + 0.012f * ((k * 5) % 3); mb_box(M_, v3(x - 0.075f, 0.425f, -0.17f), v3(x + 0.075f, 0.425f + h, 0.02f)); }
   PNT(0xFF35604A, L_CARPAINT); for (int s = -1; s <= 1; s += 2) { box(s * 0.35f - 0.014f, 0.42f, 0.18f, s * 0.35f + 0.014f, 1.24f, 0.21f); mb_beam(M_, v3(s * 0.35f, 0.42f, -0.17f), v3(s * 0.35f, 1.10f, -0.20f), 0.020f); }
   box(-0.35f, 0.42f, 0.20f, 0.35f, 1.20f, 0.22f);
+  PNT(0xFF27463A, L_CARPAINT); for (int k = 0; k < 4; k++) box(-0.31f + k * 0.16f, 0.05f, 0.218f, -0.18f + k * 0.16f, 0.35f, 0.226f); /* tył: płyciny, plakaty i listwa */
+  PNT(0xFFC09A68, L_WOOD_LIGHT); box(-0.35f, 1.13f, 0.22f, 0.35f, 1.16f, 0.232f); box(-0.35f, 0.425f, 0.22f, 0.35f, 0.455f, 0.232f); for (int s = -1; s <= 1; s++) box(s * 0.335f - 0.012f, 0.455f, 0.22f, s * 0.335f + 0.012f, 1.13f, 0.232f);
+  for (int s = 0; s < 2; s++) { PNT(0xFFFFFFFF, s ? L_POSTER2 : L_POSTER1); float a = s ? 0.030f : -0.300f, b = a + 0.27f; mb_quad(M_, v3(a, 0.50f, 0.2235f), v3(b, 0.50f, 0.2235f), v3(b, 1.09f, 0.2235f), v3(a, 1.09f, 0.2235f), 0, 0, 1, 1); }
   static const uint32_t C[8] = {0xFFB83A2E, 0xFF2E5A8A, 0xFFD8A838, 0xFF3A7A4E, 0xFF8A3A6A, 0xFFE8E0CC, 0xFF4A6A9A, 0xFFC86A3A};
   for (int r = 0; r < 3; r++) for (int k = 0; k < 6; k++) { float x = -0.285f + k * 0.114f, y = 0.55f + r * 0.20f, z = 0.09f + r * 0.035f; /* okładki na trzech półkach */
     PNT(C[(r * 5 + k * 3) & 7], L_PAINT); mb_box(M_, v3(x - 0.048f, y, z), v3(x + 0.048f, y + 0.145f, z + 0.006f)); PNT(0xFFF8F2E4, L_PAINT); mb_box(M_, v3(x - 0.040f, y + 0.112f, z - 0.002f), v3(x + 0.040f, y + 0.135f, z)); PNT(C[(r + k * 5 + 3) & 7], L_PAINT); sph(x, y + 0.060f, z, 0.026f, 0.032f, 0.004f, 10); }

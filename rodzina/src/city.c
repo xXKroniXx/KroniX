@@ -363,7 +363,7 @@ static void interior_face(const Face *f, int c, int tx, int tz) {
   if (c == DR_LIFT) { lift_face(f, rs, ch); return; }
   if (c == 'g') { /* witraż */
     mb_paint(0xFFFFFFFF, L_STONE); fquad(f, 0, 1, 0, ch, 0);
-    if (goodsKind == GD_AKTA) { room_window(f, H32(tx, tz, 5), 1); return; } /* komenda: małe okno z kratą */
+    if (goodsKind == GD_AKTA || room_theme(Mp) == TH_JAIL) { room_window(f, H32(tx, tz, 5), 1); return; } /* komenda: małe okno z kratą */
     mb_paint(0xFFFFFFFF, L_STAINED); P_.emis = 0.45f;
     fquad_uv(f, 0.2f, 0.8f, 0.6f, ch - 0.3f, 0.01f, 0, 0, 1, 1);
     return;
@@ -387,6 +387,7 @@ static void interior_face(const Face *f, int c, int tx, int tz) {
   fbox(f, -0.06f * e0, 1 + 0.06f * e1, ch - 0.06f, ch, 0, 0.06f);
   uint32_t h = H32(tx, tz, (int)(f->nx * 3 + f->nz * 7));
   int ix = tx + (int)f->nx, iz = tz + (int)f->nz, tall = tile_prop_height(tile(ix, iz)) > 0.9f; /* przed ścianą stoi szafa albo regał */
+  if (room_theme(Mp) == TH_JAIL) return; /* gołe ściany; okna z kratą mają własny kafel */
   if (roomWindows && !tall && room_wall_window(Mp, tx, tz, (int)f->nx, (int)f->nz)) {
     room_window(f, h, 0);
     if (td(ix, iz)->kind == K_FLOOR) { V3 p = fp(f, 0.5f, 0, 0.075f); furn(MD_RADIATOR, p.x, 0, p.z, atan2f(-f->nx, -f->nz)); } /* kaloryfer pod oknem */
@@ -596,6 +597,10 @@ static void dress_tile(int x, int z, int c) {
   if (c == DR_FILL) return;
   if (c == DR_STUP || c == DR_STDN) { stairs_tile(x, z, c); return; }
   if (c == DR_POOL) { Put p = {X + 0.5f, Z, 0, fminf(K, 1.3f)}; put_model(MD_POOL, &p, 0); put_solid(MD_POOL, &p); addlight(X + 0.5f, 1.05f, Z, 1.5f, 1.35f, 0.9f, 2.6f, 0); return; }
+  if (c == DR_BARS || c == DR_GATE) { /* krata przez cały kafel, od podłogi do sufitu */
+    int ns = !isfloor(x - 1, z) || !isfloor(x + 1, z); Put p = {X, Z, ns ? 0 : 1.5708f, 1.0f / 0.79f}; put_model(d->md, &p, 0); kxc_box(coll, X, Z, 0.5f, 0.10f, p.yaw, KXC_SOLID); return;
+  }
+  if (c == DR_BUNK) { int up = isblock(x, z - 1); Put p = {X + 0.5f, Z + (up ? -0.22f : 0.22f), up ? 3.14159f : 0, K}; put_model(MD_BUNK, &p, 0); put_solid(MD_BUNK, &p); return; }
   int seats4 = c == DR_CARD || c == DR_KTABLE || c == DR_PUB || c == DR_TEA || c == DR_TABLE, atWall = 0;
   if (!seats4) for (int k = 0; k < 4; k++) atWall |= isblock(x + (k == 0) - (k == 1), z + (k == 2) - (k == 3));
   if (atWall) face_dir_open(x, z, &yaw);

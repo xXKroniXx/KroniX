@@ -230,7 +230,7 @@ static void act(int a) {
   } else if (a == A_PAINT && colr != o->col && !v.fixed) {
     if (!pay(30)) return;
     o->col = colr; refresh();
-    if (law_stars()) { law_clear(); ui_toast("Nowy lakier. Policja szuka auta w innym kolorze"); } else ui_toast("Świeży lakier jeszcze pachnie");
+    if (law_stars()) { law_clear(); wyrok_evaded(); ui_toast("Nowy lakier. Policja szuka auta w innym kolorze"); } else ui_toast("Świeży lakier jeszcze pachnie");
   } else if (a == A_SELL) {
     int d = o == &hot ? value_of(o) / 3 : value_of(o);
     H.gold += d; sfx_play(SFX_CHEST);

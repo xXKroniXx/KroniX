@@ -541,7 +541,7 @@ static void svc_cb(int k) {
   if (s->eff != EF_FENCE) H.gold -= s->price;
   int v;
   switch (s->eff) {
-    case EF_HIDE: if (law_stars() && law_stars() <= (s->price >= 25 ? 4 : 2)) { law_clear(); ui_toast("W lustrze stoi ktoś inny. Policja straciła trop"); } else ui_toast("Od razu lepiej. Prezencja to połowa sukcesu"); H.hp = MIN(H.mhp, H.hp + 6); clock_sleep_until(hour() + 1); break;
+    case EF_HIDE: if (law_stars() && law_stars() <= (s->price >= 25 ? 4 : 2)) { law_clear(); wyrok_evaded(); ui_toast("W lustrze stoi ktoś inny. Policja straciła trop"); } else ui_toast("Od razu lepiej. Prezencja to połowa sukcesu"); H.hp = MIN(H.mhp, H.hp + 6); clock_sleep_until(hour() + 1); break;
     case EF_LOCK: if ((v = var_find("ZAMKI_NAUKA", 1)) >= 0) H.vars[v] = 1; ui_toast("Rozdział czwarty: zapadki sprężynowe. Zamki będą łatwiejsze"); break;
     case EF_QUIET: if ((v = var_find("CICHE_BUTY", 1)) >= 0) H.vars[v] = 1; ui_toast("Miękka skóra. Twoje kroki słychać mniej"); break;
     case EF_POOL: if (rand() % 100 < 46) { H.gold += 20; ui_toast("Ósemka do łuzy! Wygrałeś $10"); sfx_play(SFX_LEVEL); } else { ui_toast("Bila zatańczyła na krawędzi. Przegrałeś $10"); sfx_play(SFX_CANCEL); } H.clock += 20; break;
@@ -774,7 +774,7 @@ static void new_day(void) { /* czynsze i dochody */
     snprintf(b, sizeof b, "Zaległy czynsz: %s. Dozorca wymienił zamki", own[i].adr); ui_toast(b); memmove(&own[i], &own[i + 1], sizeof *own * (size_t)(nown - i - 1)); nown--; i--;
   }
   H.gold += inc;
-  if (inc || pay) { if (inc && pay) snprintf(b, sizeof b, "Mieszkania: lokatorzy +$%d, czynsze -$%d", inc, pay); else snprintf(b, sizeof b, inc ? "Lokatorzy zapłacili czynsz: +$%d" : "Zapłacony czynsz za mieszkania: -$%d", inc ? inc : pay); ui_toast(b); }
+  if ((inc || pay) && !wyrok_active()) { if (inc && pay) snprintf(b, sizeof b, "Mieszkania: lokatorzy +$%d, czynsze -$%d", inc, pay); else snprintf(b, sizeof b, inc ? "Lokatorzy zapłacili czynsz: +$%d" : "Zapłacony czynsz za mieszkania: -$%d", inc ? inc : pay); ui_toast(b); }
 }
 void domy_update(void) {
   float dt = 1 / 60.0f;

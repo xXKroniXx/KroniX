@@ -221,7 +221,7 @@ static void exec(void) {
       case OP_DOM: domy_script(c->s[0]); break;
       case OP_LAW:
         if (c->i[0] >= 3) { garage_open(c->i[0] == 3); if (g_mode == MODE_GARAGE) V.state = VS_SHOP; }
-        else if (c->s[0]) law_script(c->s[0]);
+        else if (c->s[0]) { law_script(c->s[0]); if (g_mode == MODE_COURT) V.state = VS_SHOP; }
         break;
       case OP_SLEEP: {
         int mins = clock_sleep_until(c->i[0]);

@@ -116,9 +116,11 @@ static void damage_ent(Ent *e, int dmg, int byPlayer);
 void combat_min_ammo(void) {
   for (int w = 1; w < WPN_COUNT; w++) if (H.hasWpn[w] && H.ammo[w] < WD[w].clip * 2) H.ammo[w] = WD[w].clip * 2;
 }
+void combat_kill(Ent *e) { if (!e->dead) { e->hp = 0; kill_ent(e, 0); } }
 void combat_damage_ent(Ent *e, int dmg) { damage_ent(e, dmg, 1); }
 static void damage_ent(Ent *e, int dmg, int byPlayer) {
   if (e->dead) return;
+  if (!byPlayer) dmg = wyrok_dmg(e, dmg);
   e->hp -= dmg;
   e->hitT = 8;
   if (e->state < 2) e->state = 2;
@@ -379,6 +381,7 @@ void combat_ent_update(Ent *e) {
   float tx, tz, dist;
   Ent *target = NULL;
   if (e->ally) {
+    if (wyrok_hold_allies()) { e->moving = 0; return; } /* czekają w zasadzce */
     target = nearest_foe(e, 1, &dist);
     if (!target) { /* idź za graczem */
       float dx = W.px - e->x, dz = W.pz - e->z;
@@ -394,7 +397,8 @@ void combat_ent_update(Ent *e) {
     dist = sqrtf(dx * dx + dz * dz);
     float da;
     Ent *ally = nearest_foe(e, 0, &da);
-    if (ally && da < dist * 0.7f) { target = ally; tx = ally->x; tz = ally->z; dist = da; }
+    if (cars_is_captive() && !ally) { e->moving = 0; return; }
+    if (ally && (cars_is_captive() || da < dist * 0.7f)) { target = ally; tx = ally->x; tz = ally->z; dist = da; }
   }
   int los = world_los(e->x, e->z, tx, tz);
 

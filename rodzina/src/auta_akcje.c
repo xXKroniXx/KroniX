@@ -548,6 +548,11 @@ void auta_debug(const char *w, float a) {
   for (int k = 0; k < ncars; k++) if (cars[k].alive && k != drive) { float d = (cars[k].x - W.px) * (cars[k].x - W.px) + (cars[k].z - W.pz) * (cars[k].z - W.pz); if (d < bd) { bd = d; i = k; } }
   static int put = -1;
   if (!strcmp(w, "put")) { float x, z, an; if (a >= 10 || !cars_curb_spot(W.px, W.pz, &x, &z, &an)) { x = W.px + sinf(W.yaw) * 2.5f; z = W.pz + cosf(W.yaw) * 2.5f; an = W.yaw; } put = cars_place((int)a % 10, (int)a * 3 + 1, x, z, an, 1); if (put >= 0) { cars[put].keep = 1; } i = put; }
+  if (!strcmp(w, "patrol")) { /* patrol jadący za autem gracza */
+    if (drive < 0) return;
+    Car *m = &cars[drive]; int k = cars_mission(VT_POLICE, 0, m->x - fwdx(m->ang) * a, m->z - fwdz(m->ang) * a, m->x + fwdx(m->ang) * 60, m->z + fwdz(m->ang) * 60, 0, 1);
+    if (k >= 0) { cars[k].mis = 0; cars[k].keep = 0; } fprintf(stderr, "patrol %d\n", k); return;
+  }
   if (!strcmp(w, "stop")) { bd = 1e9f; put = -1; for (int k = 0; k < ncars; k++) if (cars[k].alive && cars[k].ai && !cars[k].cop) { float d = (cars[k].x - W.px) * (cars[k].x - W.px) + (cars[k].z - W.pz) * (cars[k].z - W.pz); if (d < bd) { bd = d; put = k; } } if (put >= 0) cars[put].aimT = 60; }
   if (put >= 0 && put < ncars && cars[put].alive) i = put;
   if (drive >= 0) i = drive;

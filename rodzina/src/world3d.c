@@ -530,7 +530,7 @@ int world_reachable_spot(float *x, float *z, float min) {
 int world_reach_test(void) {
   enum { Q = 8, NM = 64 * Q }; static u8 seen[NM][NM]; static int q[NM * NM]; int bad = 0;
   for (int mi = 0; mi < S.nmaps; mi++) {
-    MapDef *m = &S.maps[mi]; if (!m->interior || m->city || m->w > 64 || m->h > 64) continue;
+    MapDef *m = &S.maps[mi]; if (!m->interior || m->city || !strcmp(m->id, "cela") || m->w > 64 || m->h > 64) continue;
     int sx[64], sz[64], ns = 0;
     #define ADDS(a, b) do { int dup = 0; for (int k_ = 0; k_ < ns; k_++) dup |= sx[k_] == (a) && sz[k_] == (b); if (!dup && ns < 64) { sx[ns] = (a); sz[ns++] = (b); } } while (0)
     for (int k = 0; k < S.nmaps; k++) for (int i = 0; i < S.maps[k].nents; i++) if (S.maps[k].ents[i].type == ENT_WARP && S.maps[k].ents[i].toMap == mi) ADDS(S.maps[k].ents[i].toX, S.maps[k].ents[i].toY);
@@ -562,15 +562,15 @@ int world_reach_test(void) {
   return bad;
 }
 static void update_player(void) {
-  if (akcja_active() || domy_busy()) { W.bob = 0; W.ppx = W.px; W.ppz = W.pz; return; } /* scena przy aucie albo grzebanie w zamku */
+  if (akcja_active() || domy_busy() || cars_is_captive()) { W.bob = 0; if (!cars_is_captive()) { W.ppx = W.px; W.ppz = W.pz; } return; } /* scena przy aucie albo grzebanie w zamku */
   if (car_player() >= 0) {
     /* za kierownicą: auto prowadzi vehicle.c, tu tylko zdarzenia i menu */
     W.bob = 0;
     check_tile_events();
     if (W.trans || script_running()) return;
     if (in.pressed[BTN_B]) { ui_open_pause(); return; }
-    if (in.pressed[BTN_BOOK] && tycoon_active() && !tycoon_mission_active() && !script_active()) { tycoon_open(); return; }
-    if (in.pressed[BTN_MAP]) ui_open_plan();
+    if (in.pressed[BTN_BOOK] && !wyrok_active() && tycoon_active() && !tycoon_mission_active() && !script_active()) { tycoon_open(); return; }
+    if (in.pressed[BTN_MAP] && !wyrok_active()) ui_open_plan();
     return;
   }
   if (W.ride) { /* pasażer kolejki: rozgląda się; E = przewiń do stacji */
@@ -691,6 +691,8 @@ static void update_player(void) {
   }
   if (in.pressed[BTN_RELOAD] && domy_keys(look_door())) return;
   if (in.pressed[BTN_QUICK]) ui_quick_heal();
+  if (in.pressed[BTN_B]) { ui_open_pause(); return; }
+  if (wyrok_active()) return; /* w celi nie ma mapy, ekwipunku ani Księgi */
   if (in.pressed[BTN_MAP]) { ui_open_plan(); return; }
   /* poza walką rany powoli się zasklepiają (do 35% zdrowia) */
   {
@@ -698,7 +700,6 @@ static void update_player(void) {
     if (world_enemies_alive() > 0 || W.hurtT > 0) calmT = 0; else calmT++;
     if (calmT > 600 && H.hp < H.mhp * 35 / 100 && calmT % 90 == 0) H.hp++;
   }
-  if (in.pressed[BTN_B]) { ui_open_pause(); return; }
   if (in.pressed[BTN_TAB]) { inv_open(0); return; }
   if (in.pressed[BTN_BOOK]) { if (tycoon_active() && !tycoon_mission_active() && !script_active()) tycoon_open(); else ui_toast(tycoon_active() ? "Księga poczeka, najpierw robota" : "Księgę Rodziny dostaniesz, gdy staniesz na jej czele"); return; }
 }
@@ -805,6 +806,7 @@ void world_update(void) {
   update_npcs();
   domy_update();
   law_update();
+  wyrok_update();
   events_update();
   tycoon_world_tick();
 }
@@ -1004,6 +1006,7 @@ void world_draw(void) {
   cars_lights(m->interior ? m->night : g_nightK > 0.45f);
   streetlife_lights(m->interior ? m->night : g_nightK > 0.45f);
   domy_lights();
+  wyrok_lights();
   r_lights_commit();
   draw_scene(1);
   /* słup światła nad celem misji */
@@ -1034,7 +1037,7 @@ void world_draw(void) {
 int g_hudOff; /* debug: kadry bez HUD-u i broni */
 void world_draw_ui(void) {
   if (g_hudOff) return;
-  if (!script_blocking()) { if (!akcja_active()) hud_draw(); if (g_mode == MODE_WORLD) { mission_hud(); akcja_hud(); domy_hud(); if (S.maps[W.map].city) station_hud(); } } /* scena przy aucie ma własny interfejs */
+  if (!script_blocking()) { if (!akcja_active() && !wyrok_active()) hud_draw(); if (g_mode == MODE_WORLD) { wyrok_hud(); mission_hud(); akcja_hud(); domy_hud(); if (S.maps[W.map].city) station_hud(); } } /* scena przy aucie ma własny interfejs */
   if (!script_blocking() && !W.trans && g_mode == MODE_WORLD) {
     Ent *t = look_target(NULL);
     char b[128] = "";
@@ -1070,7 +1073,7 @@ void world_draw_ui(void) {
         else if (!W.seated && world_enemies_alive() == 0 && city_seat_at(W.px, W.pz, sinf(W.yaw), cosf(W.yaw)) >= 0) snprintf(b, sizeof b, "Usiądź");
       }
     }
-    if (car_player() >= 0 || akcja_active() || domy_busy()) b[0] = 0;
+    if (car_player() >= 0 || akcja_active() || domy_busy() || wyrok_active()) b[0] = 0;
     if (W.ride) snprintf(b, sizeof b, "Przewiń przejazd");
     hud_prompt(b);
   } else hud_prompt(NULL);

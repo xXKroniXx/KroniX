@@ -919,6 +919,28 @@ shop('komenda', 'Komenda Policji', 'noc', [
     'warp 7 9 @policja',
 ], look=('ceiling plaster', 'lamps ceillamp', 'tint 0.95 1.0 0.95'))
 
+# areszt: cela gracza w środku (kafle krat, pryczy i umywalek podmienia wyrok.c)
+shop('cela', 'Więzienie stanowe', 'noc', [
+    'QQgQQQgQQQgQQ',
+    'QBt1QBt1QBt1Q',
+    'QoooQoooQoooQ',
+    'QoooQoooQoooQ',
+    'QIFIQIFIQIFIQ',
+    'QoooooooooooQ',
+    'QoooooooooooD',
+    'QIFIQIFIQIFIQ',
+    'QoooQoooQoooQ',
+    'QoooQoooQoooQ',
+    'QBt1QBt1QBt1Q',
+    'QQgQQQgQQQgQQ'], [
+    'npc wiezien_a 2 2 menel down -',
+    'npc wiezien_b 10 3 robotnik down -',
+    'npc wiezien_c 2 8 zbir down -',
+    'npc wiezien_d 6 8 robotnik2 up -',
+    'npc wiezien_e 10 9 marynarz up -',
+    'npc straznik_w 9 5 gliniarz left -',
+], ceil='1.6', look=('ceiling plaster', 'lamps ceillamp', 'tint 0.9 0.95 1.0'))
+
 # ------------------------------------------------------------------ miasto (tools/miasto.py)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import miasto as M

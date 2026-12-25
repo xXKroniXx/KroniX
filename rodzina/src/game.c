@@ -33,7 +33,7 @@ void hero_new(void) {
   H.clock = 17 * 60 + 40; /* początek gry: późne popołudnie, zaraz zmierzch */
   H.day = 1;
   W.retMap = -1;
-  law_clear(); garage_reset(); mission_reset(); events_reset(); domy_new();
+  law_clear(); garage_reset(); mission_reset(); events_reset(); domy_new(); wyrok_new();
   H.hasWpn[WPN_FISTS] = 1;
   H.weapon = WPN_FISTS;
 }
@@ -78,6 +78,7 @@ int save_exists(void) {
 }
 
 int save_game(void) {
+  if (wyrok_active()) return 0; /* w celi i w konwoju nie ma zapisu */
   char p[600];
   save_path(p, sizeof p);
   FILE *f = fopen(p, "w");
@@ -96,7 +97,7 @@ int save_game(void) {
   for (int i = 0; i < H.nq; i++) fprintf(f, "quest %s %d %s\n", H.q[i].id, H.q[i].done, H.q[i].text);
   { char nm[40]; int off; if (script_pos(nm, sizeof nm, &off)) fprintf(f, "resume %s %d\n", nm, off); }
   garage_save(f);
-  domy_save(f);
+  domy_save(f); wyrok_save(f);
   tycoon_save(f);
   fclose(f);
   return 1;
@@ -114,7 +115,7 @@ static void autosave_tick(void) {
   if (((g_testdrv || g_autoplay) && !KX_ENV("KX_AUTOSAVE_TEST")) || g_mode != MODE_WORLD) return;
   if (H.playFrames - asLastFrame > 60L * 60 * 4) asPending = 1;
   if (!asPending) return;
-  if (script_active() || W.trans || g_fade > 0 || world_enemies_alive() > 0 || law_stars() > 0 || H.hp <= 0) return;
+  if (script_active() || wyrok_active() || W.trans || g_fade > 0 || world_enemies_alive() > 0 || law_stars() > 0 || H.hp <= 0) return;
   if (!strncmp(S.maps[W.map].id, "op_", 3)) return;
   if (save_game()) asShowT = 150;
   asPending = 0;
@@ -159,7 +160,7 @@ int load_game(void) {
         q->done = done;
         snprintf(q->text, sizeof q->text, "%s", line + 6 + off);
       }
-    } else if (!garage_load_line(line) && !domy_load_line(line)) tycoon_load_line(line);
+    } else if (!garage_load_line(line) && !(domy_load_line(line) || wyrok_load_line(line))) tycoon_load_line(line);
   }
   fclose(f);
   int m = map_resolve(mapId, &mx, &my);
@@ -260,6 +261,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "plan")) ui_open_plan();
   else if (!strcmp(t[0], "crime") && n >= 2) law_crime(atoi(t[1]), W.px, W.pz);
   else if (!strcmp(t[0], "law")) law_debug();
+  else if (!strcmp(t[0], "wyrok") && n >= 2) wyrok_debug(t[1], n > 2 ? t[2] : "0");
   else if (!strcmp(t[0], "dom")) domy_debug(n > 1 ? t[1] : "", n > 2 ? t[2] : "0", n > 3 ? t[3] : "0"); /* dom KTÓRE NUMER [piętro|mieszkanie], dom test */
   else if (!strcmp(t[0], "event") && n >= 2) printf("event %s: %d\n", t[1], events_force(t[1]));
   else if (!strcmp(t[0], "facecop")) law_face();
@@ -322,6 +324,19 @@ void testdrv_load(const char *path) {
   g_testdrv = 1;
 }
 
+static int td_probe(const char *n) { /* wartości dla expect i until: stan gry albo zmienna fabuły */
+  if (!strcmp(n, "mode")) return g_mode;
+  if (!strcmp(n, "gold")) return H.gold;
+  if (!strcmp(n, "script")) return script_running();
+  if (!strcmp(n, "map")) return W.map;
+  if (!strcmp(n, "enemies")) return world_enemies_alive();
+  if (!strcmp(n, "hp")) return H.hp;
+  if (!strcmp(n, "stars")) return law_stars();
+  if (!strcmp(n, "kontrola")) return law_stopping();
+  if (!strcmp(n, "auto")) return car_player() >= 0;
+  if (!strcmp(n, "wyrok")) return wyrok_state();
+  int v = var_find(n, 0); return v >= 0 ? H.vars[v] : 0;
+}
 void testdrv_frame(void) {
   for (int b = 0; b < BTN_COUNT; b++) {
     g_btn_raw[b] = tdHold[b] > 0;
@@ -357,18 +372,21 @@ void testdrv_frame(void) {
     if (!strcmp(cmd, "expect")) {
       char vn[64]; int want = 0;
       sscanf(arg, "%63s %d", vn, &want);
-      int got = 0;
-      if (!strcmp(vn, "mode")) got = g_mode;
-      else if (!strcmp(vn, "gold")) got = H.gold;
-      else if (!strcmp(vn, "script")) got = script_running();
-      else if (!strcmp(vn, "map")) got = W.map;
-      else if (!strcmp(vn, "enemies")) got = world_enemies_alive();
-      else { int v = var_find(vn, 0); got = v >= 0 ? H.vars[v] : 0; }
+      int got = td_probe(vn);
       printf("[test] %s %s: oczekiwano %d, jest %d\n", got == want ? "OK  " : "BŁĄD", vn, want, got);
       continue;
     }
     if (!strcmp(cmd, "untilidle")) {
       if ((script_running() && g_mode != MODE_TYCOON) || W.trans) { tdI--; tdWait = 1; return; }
+      continue;
+    }
+    if (!strcmp(cmd, "until")) { /* until ZMIENNA WARTOŚĆ KLATEK [PRZYCISK...]: czekaj, najwyżej tyle klatek; przyciski wciskane na zmianę co 20 klatek */
+      static int left; char vn[64], bt[2][16] = {"", ""}; int want = 0, lim = 1800, nb;
+      nb = sscanf(arg, "%63s %d %d %15s %15s", vn, &want, &lim, bt[0], bt[1]) - 3;
+      if (!left) left = lim;
+      if (td_probe(vn) != want && --left > 0) {
+        if (nb > 0 && left % 20 == 0) { int b = btn_parse(bt[left / 20 % nb]); if (b >= 0) { tdHold[b] = 1; g_btn_raw[b] = 1; } } tdI--; tdWait = 1; return; }
+      printf("[test] %s until %s = %d (jest %d, %d klatek)\n", td_probe(vn) == want ? "OK  " : "BŁĄD", vn, want, td_probe(vn), lim - left); left = 0;
       continue;
     }
     if (!strcmp(cmd, "untilbot")) { /* czekaj, aż bot skończy; limit w klatkach gry */
@@ -495,6 +513,7 @@ void kx_game_frame(void) {
     case MODE_PLAN: plan_update(); break;
     case MODE_GARAGE: garage_update(); break;
     case MODE_INV: inv_update(); break;
+    case MODE_COURT: wyrok_ui_update(); break;
   }
   g_want_mouse_capture = g_mode == MODE_WORLD && !script_blocking();
   if (g_autofade && g_mode == MODE_WORLD) {
@@ -515,7 +534,7 @@ void kx_game_draw(void) {
   if (g_shake > 0) { sy = ((rand() % 200) - 100) / 100.0f * 0.004f * g_shake; sp = ((rand() % 200) - 100) / 100.0f * 0.003f * g_shake; W.yaw += sy; W.pitch += sp; }
   /* menu nad światem: świat stoi, więc wystarcza jeden kadr i jego rozmyta kopia; potem rysujemy już tylko interfejs */
   static int backW, backH, backQ, backMode = -1;
-  int still = g_mode == MODE_MENU || g_mode == MODE_SHOP || g_mode == MODE_INV || g_mode == MODE_GAMEOVER || g_mode == MODE_TYCOON || g_mode == MODE_PLAN;
+  int still = g_mode == MODE_MENU || g_mode == MODE_SHOP || g_mode == MODE_INV || g_mode == MODE_GAMEOVER || g_mode == MODE_TYCOON || g_mode == MODE_PLAN || g_mode == MODE_COURT;
   if (!still) backMode = -1;
   if (still && backMode >= 0 && g_uiBackTex && backW == g_winW && backH == g_winH && backQ == g_quality) world = 2;
   if (world == 2) ;
@@ -549,6 +568,7 @@ void kx_game_draw(void) {
     case MODE_PLAN: plan_draw(); break;
     case MODE_GARAGE: garage_draw(); break;
     case MODE_INV: inv_draw(); break;
+    case MODE_COURT: wyrok_ui_draw(); break;
   }
   if (g_fade > 0) d2_rect(-400, -400, UI_W + 800, UI_H + 800, WITH_A(0x000000, g_fade));
   if (g_mode != MODE_WORLD || !mission_title_draw()) ui_toast_draw();

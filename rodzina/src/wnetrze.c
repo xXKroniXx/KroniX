@@ -26,6 +26,7 @@ static const DressDef DD[DR_COUNT - DR_FIRST] = {
   D_(DR_CANDLES, MD_CANDLESTAND, 0.55f, 0.36f, PW, 0), D_(DR_CONFESS, MD_CONFESSIONAL, 1.30f, 0.285f, PW | PT, 0), D_(DR_CABINET, MD_CABINET, 1.00f, 0.28f, PW | PT, 0),
   D_(DR_LOCKERS, MD_LOCKERS, 1.15f, 0.29f, PW | PT, 0), D_(DR_NEWSSTAND, MD_NEWSSTAND, 1.30f, 0.05f, PF | PT, 0), D_(DR_RADIO, MD_GRAMOPHONE, 0.90f, 0.20f, PW, 0),
   D_(DR_STUP, MD_CRATE, 1.45f, 0, 0, 0), D_(DR_STDN, MD_CRATE, 0.45f, 0, 0, 0), D_(DR_LIFT, MD_CRATE, 9, 0, 0, 0), D_(DR_BEDROLL, MD_BED, 0.30f, 0, 0, 0),
+  D_(DR_BARS, MD_CELLBARS, 0.10f, 0, 0, 0), D_(DR_GATE, MD_CELLGATE, 0.10f, 0, 0, 0), D_(DR_BUNK, MD_BUNK, 0.80f, 0, 0, 0),
 #undef D_
 };
 const DressDef *dress_def(int c) { return c >= DR_FIRST && c < DR_COUNT ? &DD[c - DR_FIRST] : NULL; }
@@ -38,7 +39,7 @@ int room_theme(const MapDef *m) {
     {"herbaciarnia", TH_TEA}, {"s_herbaciarnia", TH_TEA}, {"s_chopsuey", TH_TEA}, {"komenda", TH_POLICE}, {"archiwum", TH_ARCHIVE}, {"op_bank", TH_BANK},
     {"szpital", TH_HOSPITAL}, {"s_apteka", TH_PHARMACY}, {"s_delikatesy", TH_SHOP}, {"s_trafika", TH_TOBACCO}, {"sklep", TH_HARDWARE}, {"piekarnia", TH_BAKERY}, {"s_piekarnia", TH_BAKERY},
     {"s_lombard", TH_PAWN}, {"dworzec", TH_STATION}, {"s_stacja", TH_GASSHOP}, {"browar", TH_BREWERY}, {"op_magazyn", TH_WAREHOUSE}, {"huta", TH_FOUNDRY}, {"warsztat", TH_GARAGE},
-    {"salon_aut", TH_SALON}, {"hala", TH_GYM}, {"kosciol", TH_CHURCH}, {"pracownia", TH_ATELIER}};
+    {"salon_aut", TH_SALON}, {"hala", TH_GYM}, {"kosciol", TH_CHURCH}, {"pracownia", TH_ATELIER}, {"cela", TH_JAIL}};
   if (!m->interior || m->city) return TH_NONE;
   if (m->theme) return m->theme;
   for (unsigned i = 0; i < sizeof T / sizeof *T; i++) if (!strcmp(T[i].id, m->id)) return T[i].th;
@@ -75,6 +76,7 @@ const RoomStyle *room_style(const MapDef *m) {
     case TH_STATION: s.wall = L_PLASTER; s.wallC = 0xFFEADCC0; s.wain = 3; s.wainC = 0xFFD0B898; s.railC = 0xFF6A5438; break;
     case TH_SALON: s.wall = L_PLASTER; s.wallC = 0xFFE8DCC4; s.wain = 3; s.wainC = 0xFFC8C4B8; s.railC = 0xFFB08A3A; break;
     case TH_STAIRS: { static const uint32_t C[4] = {0xFFE4D8BC, 0xFFD0D8C8, 0xFFE0CCB0, 0xFFCCD2D8}, W[4] = {0xFF6E4A30, 0xFF4E6A58, 0xFF7A3E34, 0xFF4A5A70}; s.wall = L_PLASTER; s.wallC = C[k]; s.wain = 2; s.wainC = W[(k + q) & 3]; s.railC = 0xFF4A3020; s.tile = q & 1 ? L_HEXTILE : 0; break; }
+    case TH_JAIL: s.wall = L_PLASTER; s.wallC = 0xFFB0BCC0; s.wain = 2; s.wainC = 0xFF55686A; s.railC = 0xFF3A4440; s.cornC = 0xFFA8ACA2; break;
     case TH_CINEMA: s.wall = L_WP_DAMASK; s.wallC = 0xFF7A2428; s.railC = 0xFFB08A3A; break;
   }
   return &s;

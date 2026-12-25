@@ -1,0 +1,64 @@
+wait 10
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+debug time 13
+debug warp miasto 182 116 1
+wait 30
+log mandat: patrol każe zjechać, policjant podchodzi do okna, płacimy
+debug cash 500
+debug auto put 0
+debug auto own 1
+debug auto near 0
+wait 20
+debug drive
+until auto 1 200
+debug auto patrol 8
+hold up 60
+debug crime 9
+until kontrola 1 60
+expect stars 1
+wait 60
+hold down 60
+until kontrola 3 1800
+until kontrola 4 900 a
+expect stars 0
+until kontrola 0 2400
+expect wyrok 0
+log zatrzymanie: policja goni, ale nie strzela; potem akt oskarżenia, cela i wyjście
+debug crime 0
+debug crime 0
+until script 1 6000
+expect hp 100
+until wyrok 1 3000 down a
+until wyrok 7 4000 a
+expect stars 0
+until wyrok 0 6000 a jump
+expect mode 1
+expect stars 0
+log odbicie z konwoju: udane
+debug wyrok czyn 0
+debug wyrok czyn 6
+debug wyrok start 0
+wait 30
+press up
+wait 5
+press a
+debug wyrok win 1
+until wyrok 0 7000
+expect stars 3
+log odbicie z konwoju: nieudane
+debug crime 4
+debug wyrok czyn 6
+debug wyrok start 0
+wait 30
+press up
+wait 5
+press a
+debug wyrok win 0
+until wyrok 7 7000
+until wyrok 0 6000 a jump
+expect stars 0
+debug save
+quit

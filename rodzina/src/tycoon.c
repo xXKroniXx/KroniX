@@ -1112,6 +1112,21 @@ int tycoon_active(void) { return T.active; }
 int tycoon_strength(void) { if (!T.active) return 0; int p = T.soldiers * 2; for (int i = 0; i < T.nmen; i++) if (T.men[i].status == MS_OK) p += T.men[i].fight * 3 + T.men[i].lvl * 2 + (T.men[i].capo ? 5 : 0); return p; }
 int tycoon_fame(void) { if (!T.active) return 0; int p = T.respect / 3 + tycoon_strength() / 4 + dist_count(0) * 5; return CLAMP(p, 0, 110); }
 int tycoon_day(void) { return T.day; }
+static void export_vars(void);
+/* szef za kratami: interesy idą na pół gwizdka, gorączka opada, ludzie się niecierpliwią */
+int tycoon_absence(int days) {
+  if (!T.active || T.ended || days <= 0) return 0;
+  int inc = 0, wages = T.soldiers * 6;
+  for (int i = 0; i < T.nbiz; i++) inc += biz_income(i, 1);
+  for (int i = 0; i < T.nmen; i++) if (T.men[i].status != MS_JAIL) { wages += T.men[i].wage; T.men[i].loyal = CLAMP(T.men[i].loyal - days / 3, 5, 100); }
+  int net = (inc * 6 / 10 - wages) * days;
+  if (net < -H.gold / 3) net = -H.gold / 3;
+  H.gold += net;
+  T.heat = CLAMP(T.heat - 5 * days, 0, 100); T.invest = CLAMP(T.invest - days, 0, 100); T.respect = CLAMP(T.respect - days / 6, 0, 100);
+  tlog("Szef wrócił po %d dniach za kratami. Bilans: %+d $.", days, net);
+  export_vars();
+  return net;
+}
 
 static int var_or(const char *n, int def) { int v = var_find(n, 0); return v >= 0 ? H.vars[v] : def; }
 

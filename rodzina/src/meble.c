@@ -312,6 +312,22 @@ static void confessional(void) {
   pt(WOOD_D, L_WOOD); rb(-0.49f, 0, -0.10f, 0.49f, 0.05f, 0.20f, 0.006f); for (int k = 0; k < 4; k++) { float x = -0.47f + k * 0.313f; bx(x - 0.020f, 0.05f, -0.09f, x + 0.020f, 1.20f, 0.20f); } bx(-0.48f, 0.05f, 0.18f, 0.48f, 1.20f, 0.20f); rb(-0.51f, 1.20f, -0.12f, 0.51f, 1.27f, 0.20f, 0.010f); mb_arch_z(F_, v3(0, 1.27f, 0.02f), 0.16f, 0.03f, 0.10f, 0, 3.14159f, 16); bx(-0.15f, 0.05f, -0.075f, 0.15f, 0.55f, -0.055f); for (int k = 0; k < 5; k++) bx(-0.13f + k * 0.065f - 0.006f, 0.55f, -0.07f, -0.13f + k * 0.065f + 0.006f, 1.08f, -0.06f); pt(0xFF5A1A28, L_CLOTH); for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 9; k++) cy(s * 0.313f - 0.125f + k * 0.031f, 0.16f, -0.05f + 0.012f * (k & 1), 0.018f, 0.018f, 1.02f, 8, 0); pt(0xFFD8B050, L_BRASS); bx(-0.012f, 1.30f, -0.07f, 0.012f, 1.40f, -0.05f); bx(-0.035f, 1.355f, -0.07f, 0.035f, 1.375f, -0.05f);
 }
 
+/* cela: krata na szerokość kafla (z furtką albo bez) i piętrowa prycza */
+static void cellbars(int gate) {
+  const float H = 1.36f; pt(0xFF3A4044, L_METAL);
+  for (int k = 0; k < 7; k++) { float x = -0.33f + k * 0.11f; if (x < 0.36f) cy(x, 0, 0, 0.0105f, 0.0105f, H, 8, 0); }
+  static const float Y[4] = {0.03f, 0.46f, 0.90f, 1.30f}; for (int k = 0; k < 4; k++) bx(-0.395f, Y[k] - 0.016f, -0.010f, 0.395f, Y[k] + 0.016f, 0.010f);
+  bx(-0.395f, H, -0.03f, 0.395f, 1.60f, 0.03f);
+  if (gate) { pt(0xFF2C3236, L_METAL); for (int s = -1; s <= 1; s += 2) bx(s * 0.375f - 0.020f, 0, -0.022f, s * 0.375f + 0.020f, H, 0.022f); bx(-0.375f, 0.60f, -0.026f, 0.375f, 0.78f, 0.026f); pt(0xFFB08A3A, L_BRASS); rb(0.20f, 0.63f, -0.045f, 0.32f, 0.75f, 0.045f, 0.006f); pt(0xFF141414, L_METAL); bx(0.25f, 0.665f, -0.048f, 0.262f, 0.70f, 0.048f); }
+}
+static void bunk(void) { /* dwie prycze na łańcuchach przy ścianie: z ku pokojowi ujemne */
+  for (int q = 0; q < 2; q++) {
+    float y = 0.24f + q * 0.52f; pt(0xFF4A5054, L_METAL); bx(-0.62f, y - 0.025f, -0.17f, 0.62f, y, 0.17f);
+    pt(0xFFC8C0AA, L_CLOTH); rb(-0.60f, y, -0.155f, 0.60f, y + 0.055f, 0.155f, 0.018f); pt(0xFF6A7064, L_CLOTH); rb(-0.25f, y + 0.010f, -0.162f, 0.605f, y + 0.066f, 0.160f, 0.016f); pt(0xFFE4DECC, L_CLOTH); rb(-0.58f, y + 0.05f, -0.12f, -0.36f, y + 0.095f, 0.12f, 0.022f);
+    pt(0xFF8A8E92, L_CHROME); for (int s = -1; s <= 1; s += 2) bm(s * 0.60f, y, -0.165f, s * 0.60f, y + 0.36f, 0.165f, 0.006f);
+  }
+}
+
 void meble_build(int md, MB *out) {
   F_ = out;
   switch (md) {
@@ -327,6 +343,7 @@ void meble_build(int md, MB *out) {
     case MD_BARRELRACK: barrelrack(); break; case MD_TOOLCHEST: toolchest(); break; case MD_MAILBOXES: mailboxes(); break; case MD_PHONEBOOTH: phonebooth(); break;
     case MD_BIGSAFE: bigsafe(); break; case MD_VITRINE: vitrine(); break; case MD_RADIATOR: radiator(); break;
     case MD_SPITTOON: spittoon(); break; case MD_UMBRELLAS: umbrellas(); break; case MD_BUCKET: bucket(); break; case MD_BOXES: boxes(); break; case MD_NEWSBUNDLE: newsbundle(); break;
+    case MD_CELLBARS: cellbars(0); break; case MD_CELLGATE: cellbars(1); break; case MD_BUNK: bunk(); break;
     case MD_BOTTLECRATE: bottlecrate(); break; case MD_BOOKPILE: bookpile(); break; case MD_TOYS: toys(); break; case MD_PLANTSTAND: plantstand(); break; case MD_BICYCLE: bicycle(); break; case MD_PRAM: pram(); break; case MD_MILK: milk(); break;
     case MD_WPHOTOS: wphotos(); break; case MD_WCLOCK: wclock(); break; case MD_WMIRROR: wmirror(); break; case MD_WCALENDAR: wcalendar(); break; case MD_WSHELF: wshelf(); break;
     case MD_WHOOKS: whooks(); break; case MD_WPOSTER1: wposter(L_POSTER1); break; case MD_WPOSTER2: wposter(L_POSTER2); break; case MD_WPOSTER3: wposter(L_POSTER3); break;

@@ -359,7 +359,7 @@ void mission_tick(void) {
   } else if (nsub && script_blocking() && Q.goal != MI_RIDE) { nsub = 0; } /* zaczęła się właściwa rozmowa */
   /* sojusznicy wsiadają razem z graczem i wysiadają obok */
   static int wasCar;
-  int cp = car_player() >= 0;
+  int cp = car_player() >= 0 && !cars_is_captive(); /* do radiowozu nikt nie wsiada za szefem */
   for (int i = 0, k = 0; i < W.n; i++) {
     Ent *e = &W.ents[i];
     if (!e->ally || e->dead || e->d->type != ENT_MOB) continue;

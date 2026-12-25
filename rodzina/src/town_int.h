@@ -96,13 +96,13 @@ int path_query(float x, float z, int typ, float *h, float *lat, float *dx, float
 /* ---- wnetrze.c: styl i wyposażenie wnętrz */
 enum { TH_NONE, TH_HOME, TH_RICH, TH_BAR, TH_CLUB, TH_CASINO, TH_RESTAURANT, TH_TEA, TH_OFFICE, TH_POLICE, TH_ARCHIVE, TH_BANK, TH_HOSPITAL, TH_PHARMACY, TH_SHOP, TH_TOBACCO,
        TH_HARDWARE, TH_BAKERY, TH_PAWN, TH_STATION, TH_GASSHOP, TH_BREWERY, TH_WAREHOUSE, TH_FOUNDRY, TH_GARAGE, TH_SALON, TH_GYM, TH_CHURCH, TH_BOOKIE, TH_ATELIER,
-       TH_LOBBY, TH_HOTEL, TH_CINEMA, TH_STAIRS, TH_COUNT };
+       TH_LOBBY, TH_HOTEL, TH_CINEMA, TH_STAIRS, TH_JAIL, TH_COUNT };
 /* kafle mebli dostawianych przez dekoratora */
 enum { DR_FIRST = 128, DR_FILL = DR_FIRST, DR_POOL, DR_POOLV, DR_COFFEE, DR_CARD, DR_KTABLE, DR_PUB, DR_TEA, DR_TABLE, DR_PALLET, DR_SACKS, DR_HANDTRUCK, DR_TROLLEY, DR_SCREEN, DR_LUGGAGE,
        DR_FRUIT, DR_CANS, DR_SHOWCASE, DR_TYPEDESK, DR_ENGINE, DR_TIRES, DR_SEATS, DR_ROPE, DR_PUNCH, DR_SIDEBOARD, DR_CLOCK, DR_PHONO, DR_SLOT, DR_CIG, DR_WORKBENCH, DR_IRONSTOVE,
        DR_TUB, DR_WC, DR_BASIN, DR_ICEBOX, DR_SEWING, DR_NIGHT, DR_BARRELRACK, DR_TOOLCHEST, DR_MAILBOX, DR_BOOTH, DR_SAFE, DR_VITRINE, DR_SCALE, DR_BREAD, DR_CANDLES, DR_CONFESS,
        DR_CABINET, DR_LOCKERS, DR_NEWSSTAND, DR_RADIO,
-       DR_STUP, DR_STDN /* bieg schodów w górę i w dół: ciąg takich kafli */, DR_LIFT /* drzwi windy: kafel ściany */, DR_BEDROLL /* prycza */, DR_COUNT };
+       DR_STUP, DR_STDN /* bieg schodów w górę i w dół: ciąg takich kafli */, DR_LIFT /* drzwi windy: kafel ściany */, DR_BEDROLL /* prycza */, DR_BARS, DR_GATE /* krata celi i krata z zamkiem */, DR_BUNK /* piętrowa prycza: dwa kafle, znak na lewym */, DR_COUNT };
 typedef struct { short md; float h, back; u8 place, near_, rug; } DressDef; /* wysokość, odsunięcie ku ścianie */
 typedef struct { int wall; uint32_t wallC; int wain; /* 0 drewno, 1 kafelki, 2 malowana, 3 marmur */ uint32_t wainC, railC, cornC; int fl; uint32_t floorC; int tile, curtain; } RoomStyle;
 const DressDef *dress_def(int c);

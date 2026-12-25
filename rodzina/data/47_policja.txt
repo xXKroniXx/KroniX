@@ -25,10 +25,7 @@ end
 :cela
 as posterunkowy
 "Szkoda. Buty dalej dziurawe, a ty jedziesz z nami."
-fade out
 law jail
-wait 30
-fade in
 end
 
 @script s_areszt_2
@@ -48,20 +45,14 @@ end
 :cela
 as posterunkowy
 "Adwokat! Słyszeliście? Pakuj się do budy, mecenasie."
-fade out
 law jail
-wait 30
-fade in
 end
 
 @script s_areszt_3
 as posterunkowy
 "Mamy go! Skujcie go, zanim znowu wyciągnie spluwę!"
 "Dziś nawet burmistrz by cię nie wykupił. Zapamiętaj ten wieczór, następny taki zobaczysz przez kraty."
-fade out
 law jail
-wait 30
-fade in
 end
 
 # ---------------------------------------------------------------- komenda
