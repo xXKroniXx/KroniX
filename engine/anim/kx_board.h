@@ -41,6 +41,10 @@ void kxb_exit(const KxSeat *s, const KxFigure *f, float t, KxStance *o);
 void kxb_seated(const KxSeat *s, const KxFigure *f, float steer, KxStance *o);     /* siedzi i (przy kierownicy) prowadzi */
 void kxb_stand(const KxSeat *s, int out, float *x, float *z, float *yaw);        /* gdzie stanąć przed wsiadaniem albo gdzie kończy się wysiadanie */
 V3 kxb_door_point(const KxSeat *s, V3 p, float open);                             /* punkt drzwi (z = |z|) po wychyleniu, w układzie auta */
+/* Dłonie na kierownicy: jadą z wieńcem, a gdy zajdą za daleko, puszczają i chwytają dalej, raz jedna, raz druga (wieniec nie ślizga się w pięści).
+ * off = o ile dłoń stoi od spoczynku [rad, + w lewo], lift 0..1 = jak daleko od wieńca w trakcie przekładania */
+typedef struct { float off[2], lift[2], from[2], to[2], t[2]; int busy[2]; float angle; int on; } KxWheelHands;
+void kxb_wheel_hands(KxWheelHands *h, float angle, float dt); /* angle: obrót kierownicy [rad, + w lewo] */
 void kxb_wheel_grip(const KxSeat *s, int right, float steer, V3 *p, V3 *bar);
 /* czasy zdarzeń [s] do dźwięków: chwyt klamki / puszczenie zamka i trzaśnięcie drzwi */
 void kxb_events(const KxSeat *s, int exit, float *latch, float *shut);

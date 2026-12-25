@@ -169,6 +169,22 @@ void nozzle_draw(const M4 *pose, const M4 *cam, const M4 *hand, float grip, floa
   M4 cw = m4_mul(*cam, m4_scale(WS, WS, WS)); armPitch = pitch * 0.8f; arm(&cw, &b, h, 0, 0); armPitch = 0;
 }
 
+/* dłonie kierowcy z jego oczu: wheel = kierownica (oś +x ku desce, bez obrotu), promień wieńca r, hands = gdzie i czy trzymają; pitch = pochylenie głowy */
+void wheel_hands_draw(const M4 *wheel, float r, const KxWheelHands *hs, const M4 *cam, float pitch) {
+  const float WS = 0.57f; const float *C = cam->m; M4 cw = m4_mul(*cam, m4_scale(WS, WS, WS));
+  for (int k = 0; k < 2; k++) { /* 0 lewa, 1 prawa */
+    float a = (k ? 0.36f : PI_F - 0.36f) + hs->off[k], u = cosf(a), v = sinf(a), s = k ? 1.0f : -1.0f; /* kąt od prawej strony w górę, jak widzi kierowca */
+    /* układ chwytu: x od osi koła (lewa: odbity), y wzdłuż wieńca w górę, z ku kierowcy */
+    V3 X = v3(0, v * s, u * s), Y = v3(0, u * s, -v * s), Z = v3(-1, 0, 0), P = v3(0, v * r, u * r); M4 f = m4_identity();
+    const V3 *ax[3] = {&X, &Y, &Z}; for (int c = 0; c < 3; c++) { f.m[c * 4] = ax[c]->x; f.m[c * 4 + 1] = ax[c]->y; f.m[c * 4 + 2] = ax[c]->z; } f.m[12] = P.x; f.m[13] = P.y; f.m[14] = P.z;
+    M4 w = m4_mul(*wheel, f), b = m4_identity(); const float *H_ = w.m; V3 o = v3((H_[12] - C[12]) / WS, (H_[13] - C[13]) / WS, (H_[14] - C[14]) / WS); /* do układu kamery */
+    for (int c = 0; c < 3; c++) for (int q = 0; q < 3; q++) b.m[c * 4 + q] = C[q * 4] * H_[c * 4] + C[q * 4 + 1] * H_[c * 4 + 1] + C[q * 4 + 2] * H_[c * 4 + 2];
+    for (int q = 0; q < 3; q++) b.m[12 + q] = C[q * 4] * o.x + C[q * 4 + 1] * o.y + C[q * 4 + 2] * o.z;
+    KxHandPose h = HAND_POSE[HP_KOLO]; float l = hs->lift[k]; if (l > 0) { kxh_fingers(&h, &HAND_POSE[HP_LUZ], fminf(1, l * 1.6f)); kxh_shift(&h, v3(14 * MMU * l, 0, 30 * MMU * l), v3(0, 0, 0)); }
+    armPitch = pitch * 0.8f; arm(&cw, &b, h, !k, 0); armPitch = 0;
+  }
+}
+
 /* ---------------------------------------------------------------- przeładowanie: klucze lewej dłoni i ruch broni, czas w klatkach (60/s) */
 enum { SH0 = 20, SHT = 31, SH_IN = 19 }; /* strzelba: start pierwszego naboju, czas na nabój, chwila wsunięcia */
 int weapon_reload_frames(int w, int rounds, int empty) { return w == WPN_PISTOL ? (empty ? 104 : 98) : w == WPN_SHOTGUN ? SH0 + SHT * (rounds > 0 ? rounds : 1) + (empty ? 46 : 20) : empty ? 162 : 128; }

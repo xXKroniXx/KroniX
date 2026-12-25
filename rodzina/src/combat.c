@@ -559,23 +559,6 @@ void combat_draw_view(void) {
 
 /* ---------------------------------------------------------------- HUD */
 /* kolory kafli miasta na minimapie i na planie miasta */
-u32 minimap_city_col(int c, int x, int z) {
-  float h, lat;
-  (void)h; (void)lat;
-  if (town_road_over(x + 0.5f, z + 0.5f)) return 0xFF8A7446; /* autostrada, droga górska */
-  switch (c) {
-    case '~': return 0xFF23404E;
-    case '.': case '+': case 'c': case 'C': case '-': case '|': return 0xFF4A433B;
-    case ',': case '*': case 'L': case 'T': case 'J': return 0xFF776C5D;
-    case ';': case '"': case 'l': case 'v': return 0xFF3C4A30;
-    case '/': return 0xFF7A6A4C;
-    case 'U': case 'E': case '#': return 0xFF2A2420;
-    case 'D': return 0xFFB8903A;
-    case '^': return 0xFF5E5448;
-    case ':': case '_': return 0xFF4C453C;
-    default: return tile_solid(c) ? (tile_prop_height(c) > 2 ? 0xFF2A2420 : 0xFF53473C) : 0xFF5E5448;
-  }
-}
 void combat_hud_state(CombatHud *o) {
   o->aim = C.aim; o->kick = (float)(C.kick > 0 ? C.kick : 0); o->hitMark = C.hitMark; o->aimEnemy = C.aimEnemy;
   o->reload = C.reloadT > 0 ? 1 - (float)C.reloadT / C.reloadTot : 0;

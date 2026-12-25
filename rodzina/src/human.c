@@ -606,6 +606,7 @@ static void body_solve(int type, const KxStance *b, const M4 *car, HumanAnim *st
   }
 }
 /* rysuje postać w pozie policzonej przez silnik (kx_board); eye = własne ciało widziane z oczu: bez głowy i bez tego, co tuż przy kamerze */
+int g_body_noarms; /* 1 = następne ciało z oczu bez rąk (rysuje je kabina) */
 void human_body(int type, const KxStance *b, const M4 *car, const M4 *pre, HumanAnim *st, float talk, int lod, int eye, M4 *headM) {
   if (type < 0 || type >= NTYPES || !HT[type].lod[0].vao) return;
   HType *h = &HT[type]; const V3 *piv = h->piv; const Grip *gr = &GRIP[h->grip]; M4 bones[NBONES]; BodyOut o; body_solve(type, b, car, st, talk, bones, &o); M4 model = o.model;
@@ -616,8 +617,10 @@ void human_body(int type, const KxStance *b, const M4 *car, const M4 *pre, Human
     static const int HB[] = {B_NECK, B_HEAD, B_HAIR, B_JAW, B_LID};
     for (unsigned i = 0; i < sizeof HB / sizeof HB[0]; i++) bones[HB[i]] = m4_mul(bones[B_CHEST], z);
   }
+  int noarm = eye && g_body_noarms; g_body_noarms = 0;
+  if (noarm) { static const int AB[2][3] = {{B_ARM_L, B_FORE_L, B_HAND_L}, {B_ARM_R, B_FORE_R, B_HAND_R}}; for (int k = 0; k < 2; k++) { V3 q = piv[AB[k][0]]; M4 z = m4_mul(m4_translate(q.x * 0.8f, q.y - 0.05f, q.z - 0.03f), m4_mul(m4_scale(0.001f, 0.001f, 0.001f), m4_translate(-q.x, -q.y, -q.z))); for (int i = 0; i < 3; i++) bones[AB[k][i]] = m4_mul(bones[B_CHEST], z); } }
   if (pre) model = m4_mul(*pre, model);
-  for (int k = 0; k < 2; k++) if (o.grip[k] && lod < 2) { /* rozluźniona dłoń znika w mankiecie, drążek trzyma pięść */
+  for (int k = 0; k < 2; k++) if (o.grip[k] && lod < 2 && !noarm) { /* rozluźniona dłoń znika w mankiecie, drążek trzyma pięść */
     int lf = !k;
     if (!h->fist[lf].vao) {
       Pal pal; palette(cparam(type), &pal);

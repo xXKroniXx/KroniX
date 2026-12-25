@@ -8,6 +8,7 @@
 #include <time.h>
 
 int g_headbob = 0;
+int g_carview = 1;
 
 void kx_game_look(void) {
   if (g_mode != MODE_WORLD || !g_want_mouse_capture) return;

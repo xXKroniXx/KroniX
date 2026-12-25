@@ -2,49 +2,66 @@
  * Wszystko pojawia się wtedy, gdy jest potrzebne, i samo znika, żeby nie zasłaniać miasta. */
 #include "engine.h"
 #include "kx_ui.h"
+#include "kx_minimap.h"
 
 #define MX 116.0f
 #define MY (UI_H - 118.0f)
 #define MR 80.0f
-#define TS 8.6f
 
-static float ca, sa;
-static void blip_xy(float x, float z, float *sx, float *sy, int clampEdge) {
-  float wx = x - W.px, wz = z - W.pz;
-  *sx = -(wx * ca - wz * sa) * TS; *sy = -(wx * sa + wz * ca) * TS;
-  float l = sqrtf(*sx * *sx + *sy * *sy), lim = MR - 9;
-  if (clampEdge && l > lim) { *sx *= lim / l; *sy *= lim / l; }
-}
+static KxMinimap mini;
+static float ca, sa, TS = 6.4f, mapYaw; /* TS: piksele na kafel, w aucie mniej, żeby widzieć dalej */
+static void blip_xy(float x, float z, float *sx, float *sy, int clampEdge) { kxm_point(W.px, W.pz, mapYaw, TS, x, z, clampEdge ? MR - 9 : 0, sx, sy); }
 static void pin(float x, float z, float r, u32 col) {
   float sx, sy;
   blip_xy(x, z, &sx, &sy, 1);
   d2_circle(MX + sx, MY + sy, r + 2, 0xC0140D09); d2_circle(MX + sx, MY + sy, r, col);
 }
+/* kolory i rodzaje kafli: jezdnia jasna, zabudowa ciemna, woda i zieleń od razu do rozpoznania */
+enum { MN_WALK = 1, MN_ROAD, MN_BLD, MN_WATER, MN_GREEN, MN_LOT, MN_ROCK };
+static void mini_tile(void *ctx, int x, int z, KxmTile *t) {
+  const MapDef *m = (const MapDef *)ctx;
+  if (x < 0 || z < 0 || x >= m->w || z >= m->h) { t->col = m->city ? 0xFF1C1612 : 0xFF17110E; return; }
+  int c = m->tiles[z][x];
+  #define K(k, col_, r, e) do { t->kind = k; t->col = col_; t->round = r; t->edge = e; return; } while (0)
+  if (m->city) switch (c) {
+    case '~': K(MN_WATER, 0xFF24485A, 3, 70);
+    case '.': case '+': case 'c': case 'C': case '-': case '|': K(MN_ROAD, 0xFF85796A, 0, 0);
+    case ',': case '*': case 'L': case 'T': case 'J': K(MN_WALK, 0xFF5A5046, 6, 0);
+    case ';': case '"': case 'N': case 'l': case 'v': K(MN_GREEN, 0xFF465636, 4, 40);
+    case '/': K(MN_LOT, 0xFF6E604A, 2, 0);
+    case ':': case '_': case 'E': case '=': K(MN_LOT, 0xFF4E463C, 2, 30);
+    case '^': K(MN_ROCK, 0xFF54503F, 4, 40);
+    case 'D': K(MN_BLD, 0xFFD0A247, 0, 0);
+    default: if (tile_solid(c)) K(MN_BLD, 0xFF2D2621, 2, 90); K(MN_LOT, 0xFF574D41, 0, 0);
+  }
+  if (c == '~') K(MN_WATER, 0xFF24485A, 2, 60);
+  if (tile_solid(c) && tile_prop_height(c) > 2) { if (c == 'D') K(MN_BLD, 0xFFD0A247, 0, 0); K(MN_BLD, 0xFF231C18, 0, 110); }
+  if (tile_solid(c)) K(MN_LOT, 0xFF4A3F36, 3, 60);
+  K(MN_WALK, c == ',' ? 0xFF7D715F : c == '.' || c == '-' || c == '|' ? 0xFF6B6052 : 0xFF756856, 0, 0);
+  #undef K
+}
+static void mini_deco(void *ctx, KxMinimap *mm) {
+  const MapDef *m = (const MapDef *)ctx; const CityDef *G = m->city; if (!G) return;
+  for (int i = 0; i < G->nst; i++) { /* oś jezdni */
+    const CStreet *s = &G->st[i]; float c = s->pos + (s->sw * 2 + s->rw) * 0.5f;
+    if (s->rw < 3 || c < (s->ns ? mm->nx : mm->nz) || c > (s->ns ? mm->nx : mm->nz) + 80) continue;
+    for (float t = s->a + 0.5f; t < s->b; t += 3) { float o = t - (s->ns ? mm->nz : mm->nx); if (o < -2 || o > 81) continue; int tx = (int)(s->ns ? c : t + 0.7f), tz = (int)(s->ns ? t + 0.7f : c); if (tx < 0 || tz < 0 || tx >= m->w || tz >= m->h || m->tiles[tz][tx] == '+') continue;
+      if (s->ns) kxm_stroke(mm, c, t, c, t + 1.3f, 0.16f, 0xC0B9A989); else kxm_stroke(mm, t, c, t + 1.3f, c, 0.16f, 0xC0B9A989); }
+  }
+  for (int i = 0; i < G->npath; i++) { const CPath *c = &G->path[i]; float w = c->typ == 'H' ? 4.6f : 2.4f; /* autostrada i droga górska nad resztą */
+    for (int pass = 0; pass < 2; pass++) for (int k = 0; k + 1 < c->n; k++) { const CPt *a = &G->pt[c->p0 + k]; kxm_stroke(mm, a[0].x, a[0].z, a[1].x, a[1].z, w - pass * 0.6f, pass ? 0xFFA08A5C : 0xFF2A211B); } }
+  for (int i = 0; i < G->nrail; i++) for (int pass = 0; pass < 2; pass++) for (int k = 0; k + 1 < G->rail[i].n; k++) { const CPt *a = &G->pt[G->rail[i].p0 + k]; kxm_stroke(mm, a[0].x, a[0].z, a[1].x, a[1].z, pass ? 0.22f : 0.8f, pass ? 0xD0C9B48A : 0xB01E1814); } /* kolejka „L” */
+}
 static void minimap(float al) {
-  MapDef *m = &S.maps[W.map];
-  ca = cosf(W.yaw); sa = sinf(W.yaw);
+  MapDef *m = &S.maps[W.map]; CarInfo ci; int me = car_player(), car = me >= 0 && cars_info(me, &ci);
+  float sp = car ? fabsf(ci.speed) : 0, want = !m->city ? 8.6f : car ? 4.3f - 1.7f * CLAMP((sp - 2) / 12, 0, 1) : 6.2f;
+  static int lastMap = -1; if (lastMap != W.map) { lastMap = W.map; TS = want; }
+  TS += (want - TS) * 0.04f; mapYaw = W.yaw; ca = cosf(mapYaw); sa = sinf(mapYaw);
   d2_shadow(MX - MR, MY - MR, MR * 2, MR * 2, MR, 16, kxu_a(0xA0000000, al));
   d2_circle(MX, MY, MR, kxu_a(0xF01B1613, al));
+  kxm_update(&mini, m, W.px, W.pz, mini_tile, mini_deco, m);
+  kxm_draw(&mini, MX, MY, MR - 1, W.px, W.pz, mapYaw, TS, kxu_a(0xFFFFFFFF, al));
   d2_clip_circle(MX, MY, MR - 1);
-  int R = (int)(MR / TS) + 2;
-  float hx = -ca * TS * 0.5f, hy = -sa * TS * 0.5f, lim2 = (MR + TS) * (MR + TS);
-  for (int dz = -R; dz <= R; dz++)
-    for (int dx = -R; dx <= R; dx++) {
-      int tx = (int)floorf(W.px) + dx, tz = (int)floorf(W.pz) + dz;
-      if (tx < 0 || tz < 0 || tx >= m->w || tz >= m->h) continue;
-      int c = m->tiles[tz][tx];
-      u32 col;
-      if (m->city) col = minimap_city_col(c, tx, tz);
-      else if (c == '~') col = 0xFF23404E;
-      else if (tile_solid(c) && tile_prop_height(c) > 2) col = c == 'D' ? 0xFFB8903A : 0xFF2C2521;
-      else if (tile_solid(c)) col = 0xFF53473C;
-      else if (c == ',') col = 0xFF756A5B;
-      else if (c == '.' || c == '-' || c == '|') col = 0xFF48413A;
-      else col = 0xFF665746;
-      float wx = tx + 0.5f - W.px, wz = tz + 0.5f - W.pz, px = -(wx * ca - wz * sa) * TS, py = -(wx * sa + wz * ca) * TS; /* góra = kierunek patrzenia */
-      if (px * px + py * py > lim2) continue;
-      d2_line(MX + px - hx, MY + py - hy, MX + px + hx, MY + py + hy, TS + 1.2f, col);
-    }
   if (m->city) { /* trasa po ulicach do celu (albo do własnego znacznika) */
     static float rt[64][2], lastX, lastZ;
     static int nrt, rtT;
@@ -53,14 +70,16 @@ static void minimap(float al) {
     if (!has && W.way) { tx = W.wayX; tz = W.wayZ; has = 1; }
     if (!has || (tx - W.px) * (tx - W.px) + (tz - W.pz) * (tz - W.pz) < 14 * 14) nrt = 0;
     else if (W.time - rtT > 30 || W.time < rtT || fabsf(tx - lastX) + fabsf(tz - lastZ) > 3) { rtT = W.time; lastX = tx; lastZ = tz; nrt = cars_route(W.px, W.gy, W.pz, tx, tz, rt, 64); }
-    for (int i = 0; i + 1 < nrt; i++) {
+    for (int pass = 0; pass < 2; pass++) for (int i = 0; i + 1 < nrt; i++) {
       float q[4];
       for (int k = 0; k < 2; k++) blip_xy(rt[i + k][0], rt[i + k][1], &q[k * 2], &q[k * 2 + 1], 0);
       /* odcinek przycięty do okolicy kadru, żeby nie rysować kilometrów poza nim */
       float dx = q[2] - q[0], dy = q[3] - q[1], len = sqrtf(dx * dx + dy * dy);
       if (len < 0.5f) continue;
       float m0 = -(q[0] * dx + q[1] * dy) / (len * len), hw = 130 / len, a = fmaxf(0, m0 - hw), b = fminf(1, m0 + hw);
-      if (a < b) d2_line(MX + q[0] + dx * a, MY + q[1] + dy * a, MX + q[0] + dx * b, MY + q[1] + dy * b, 4, 0xE0E2A23C);
+      if (a >= b) continue;
+      float x0 = MX + q[0] + dx * a, y0 = MY + q[1] + dy * a, x1 = MX + q[0] + dx * b, y1 = MY + q[1] + dy * b, th = pass ? 4.2f : 7;
+      d2_line(x0, y0, x1, y1, th, pass ? 0xFFF0B040 : 0xB0201408); d2_circle(x0, y0, th / 2, pass ? 0xFFF0B040 : 0xB0201408); d2_circle(x1, y1, th / 2, pass ? 0xFFF0B040 : 0xB0201408);
     }
   }
   for (int i = 0; i < W.n; i++) {

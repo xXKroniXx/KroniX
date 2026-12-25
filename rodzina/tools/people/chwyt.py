@@ -271,7 +271,16 @@ def grips():
         dict(name='TOM_B', gun='tommy', left=1, p=(8, 30, -186), f=(0.78, 0.10, 0.60), n=(-0.35, -0.90, -0.25), q=[10, 10, 0, 15, 15] + [0, 50, 65, 35] * 4, touch={(2, 2): 0.6, (2, 3): 1, (1, 3): 1}, aim=[((2, 3), (-2, 30, -207), 0.8), ((1, 3), (3, 28, -184), 0.5)], loose=(12, 11)),
         dict(name='NAL_R', gun='nalewak', left=0, p=(20, 2, 4), f=(0.28, 0.52, 0.80), n=(-0.93, -0.30, 0.10), q=[5, 10, 0, 15, 20] + [0, 50, 62, 36] + [0, 55, 66, 38] + [0, 58, 68, 40] + [0, 60, 70, 42], touch={(2, 3): 1, (3, 3): 1, (4, 3): 1, (5, 3): 0.8, (1, 3): 0.8, 'palm': 2.0},
              aim=[((2, 3), (-4, -36, -40), 1.0), ((3, 3), (-4, -39, -24), 0.7), ((4, 3), (-4, -39, -5), 0.7), ((5, 3), (-3, -38, 13), 0.6), ('web', (4, 16, -28), 0.4)], loose=(16, 22), n0=16),
+        # wieniec kierownicy: x od osi koła na zewnątrz, y wzdłuż wieńca (w górę), z ku kierowcy; ta sama poza służy obu rękom
+        dict(name='KOLO', gun='kolo', left=0, p=(5, 0, 4), f=(0.12, -0.42, 0.90), n=(-0.86, -0.08, -0.50), q=[5, 10, 0, 15, 20] + [0, 55, 70, 40] * 4, touch={(2, 2): 1, (2, 3): 1, (3, 2): 1, (3, 3): 1, (4, 2): 1, (4, 3): 1, (5, 2): 0.8, (5, 3): 1, (1, 3): 1, 'palm': 1.6},
+             loose=(10, 12), n0=18),
     ]
+
+
+def kolo():
+    """wieniec kierownicy z auta (promień 0,088, grubość 0,0062 jednostki), punkt chwytu w zerze"""
+    import manifold3d as m3
+    r = m3.CrossSection.circle(0.0062 * MM, 24).translate((0.088 * MM, 0)).revolve(120).translate((-0.088 * MM, 0, 0)); return dict(parts=[('KOLO', 0, r)])
 
 
 def freeposes():
@@ -282,7 +291,7 @@ def freeposes():
 def solid_of(g, bron, cache={}):
     k = (g['gun'], g.get('only'), g.get('shell'))
     if k not in cache:
-        c = getattr(bron, g['gun'])(); ms = [m for n, _, m in c['parts'] if not g.get('only') or n == g['only']]
+        c = kolo() if g['gun'] == 'kolo' else getattr(bron, g['gun'])(); ms = [m for n, _, m in c['parts'] if not g.get('only') or n == g['only']]
         if g.get('shell'):
             ms.append(bron.cyl(-31, 31, 10.2, n=20).translate(np.array(SHELL, float) + [0, 0, 0]))
         cache[k] = ms
@@ -298,7 +307,7 @@ def run(g):
     r = fit(H, sdf, g); r['name'] = g['name']; return r
 
 
-FIST = {'colt': (27, -64), 'win': (-36, -30), 'tommy': (43, -86), 'nalewak': (5, -8)}  # środek układu modeli w bron.bin (a, b)
+FIST = {'colt': (27, -64), 'win': (-36, -30), 'tommy': (43, -86), 'nalewak': (5, -8), 'kolo': (0, 0)}  # środek układu modeli w bron.bin (a, b)
 K = 1.75 / 1900
 
 

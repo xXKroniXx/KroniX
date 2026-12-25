@@ -57,6 +57,7 @@ enum { SFX_BLIP, SFX_OK, SFX_CANCEL, SFX_HIT, SFX_CRIT, SFX_FIRE, SFX_HEAL, SFX_
        SFX_MAGOUT, SFX_MAGIN, SFX_RACK, SFX_SHELL, SFX_PUMP, SFX_NOZZLE, SFX_FLOW, SFX_GALLON, SFX_CRATE, SFX_COUNT };
 void game_audio_setup(void); /* sounds.c: rejestruje utwory i efekty w silniku */
 int art_exists(const char *name);
+extern int g_carview;   /* kamera w aucie: 1 z kabiny, 0 zza auta (C przełącza, zapamiętane) */
 extern int g_headbob;   /* kołysanie kamery przy chodzeniu: 0 wył., 1 słabe, 2 normalne */
 void world_look(float dx, float dy);
 
@@ -241,7 +242,6 @@ int town_barrier(float x, float y, float z, float r, float *nx, float *nz, float
 int town_light_state(int node, int ns);           /* sygnalizacja: 0 czerwone, 1 żółte, 2 zielone dla kierunku ns */
 int town_path_pt(int path, float s, float *x, float *y, float *z, float *dx, float *dz); /* punkt drogi krzywoliniowej */
 float town_path_len(int path);
-u32 minimap_city_col(int c, int x, int z);         /* kolor kafla na mapach (combat.c) */
 int town_road_over(float x, float z);              /* droga krzywoliniowa (wiadukt, droga górska) w tym punkcie */
 void ui_open_stations(int from);                   /* wybór stacji docelowej (plan.c) */
 void ui_open_plan(void);                           /* plan miasta: klawisz M */
@@ -723,7 +723,6 @@ int world_reachable_spot(float *x, float *z, float min);
 int world_los_low(float x0, float z0, float x1, float z1); /* jak world_los, ale zasłaniają też niskie meble (gracz kuca) */
 typedef struct { float aim, kick, reload /* 0 = nie, 0..1 postęp */; int hitMark, aimEnemy; } CombatHud;
 void combat_hud_state(CombatHud *o);
-u32 minimap_city_col(int c, int x, int z);
 /* hud.c */
 void hud_draw(void);
 void hud_prompt(const char *s);                             /* co klatkę; NULL albo "" = znika */

@@ -165,6 +165,8 @@ typedef struct {
 void weapon_draw_fpp(const WeaponView *v);
 int weapon_reload_frames(int w, int rounds, int empty); /* ile trwa przeładowanie */
 /* pistolet dystrybutora: pose = położenie w świecie; cam i hand (podstawa dłoni) mogą być NULL = bez ręki; squeeze 0..1 = spust */
+void wheel_hands_draw(const M4 *wheel, float r, const KxWheelHands *hs, const M4 *cam, float pitch); /* dłonie na kierownicy z oczu kierowcy */
+extern int g_body_noarms;
 void nozzle_draw(const M4 *pose, const M4 *cam, const M4 *hand, float grip, float squeeze, float pitch);
 int weapon_reload_event(int w, int frame, int rounds, int empty); /* dźwięk w tej klatce albo -1; SFX_MAGIN i SFX_SHELL = naboje są już w broni */
 int weapon_reload_shell(int frame); /* który z kolei nabój do strzelby jest w ręku (od 1) */

@@ -241,6 +241,13 @@ static void image_(unsigned tex, float x, float y, float w, float h, float u0, f
   put(v + 4, x + w, y + h, u1, v1, col, 0, 0, 0, 0, mode, 0);
   put(v + 5, x, y + h, u0, v1, col, 0, 0, 0, 0, mode, 0);
 }
+void d2_image_quad(unsigned tex, const float *p, const float *uv, uint32_t col) {
+  static const int I[6] = {0, 1, 2, 0, 2, 3};
+  if (tex != curImg) { flush(); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, tex); curImg = tex; }
+  UV2 *v = push6();
+  for (int i = 0; i < 6; i++) put(v + i, p[I[i] * 2], p[I[i] * 2 + 1], uv[I[i] * 2], uv[I[i] * 2 + 1], col, 0, 0, 0, 0, 0, 0);
+}
+void d2_flush(void) { flush(); curImg = 0; }
 void d2_image(unsigned t, float x, float y, float w, float h, float u0, float v0, float u1, float v1, uint32_t c) { image_(t, x, y, w, h, u0, v0, u1, v1, c, 0); }
 void d2_mask(unsigned t, float x, float y, float w, float h, float u0, float v0, float u1, float v1, uint32_t c) { image_(t, x, y, w, h, u0, v0, u1, v1, c, 7); }
 

@@ -1225,7 +1225,7 @@ void r_frame_begin(const RCam *cam, const REnv *env) {
   float aspect = (float)R.rw / R.rh;
   g_proj = m4_perspective(cam->fov * 3.14159265f / 180.0f, aspect, 0.045f, g_viewFar);
   /* kamera: przód f=(sin yaw, 0, cos yaw), pitch w górę dodatni */
-  M4 rot = m4_mul(m4_rotx(-cam->pitch), m4_roty(3.14159265f - cam->yaw));
+  M4 rot = m4_mul(m4_rotx(-cam->pitch), m4_roty(3.14159265f - cam->yaw)); if (cam->roll != 0) rot = m4_mul(m4_rotz(cam->roll), rot);
   g_view = m4_mul(rot, m4_mul(m4_scale(1 / g_spaceK, 1, 1 / g_spaceK), m4_translate(-cam->pos.x, -cam->pos.y, -cam->pos.z)));
   g_vp = m4_mul(g_proj, g_view);
   frustum_extract(&g_vp);

@@ -48,6 +48,20 @@ void kxb_stand(const KxSeat *s, int out, float *x, float *z, float *yaw) {
   KxFigure f; memset(&f, 0, sizeof f); V3 p = out ? at_out(s, &f) : at_door(s, &f);
   *x = p.x; *z = p.z * s->side; *yaw = (out ? 12 : 84) * DEG * -s->side;
 }
+void kxb_wheel_hands(KxWheelHands *h, float angle, float dt) {
+  if (!h->on) { memset(h, 0, sizeof *h); h->on = 1; h->angle = angle; }
+  float d = angle - h->angle; h->angle = angle; const float LIM = 0.62f, T = 0.30f;
+  for (int k = 0; k < 2; k++) {
+    if (h->busy[k]) { h->t[k] += dt / T; float u = h->t[k] > 1 ? 1 : h->t[k]; h->off[k] = h->from[k] + (h->to[k] - h->from[k]) * S(u, 0.1f, 0.9f); h->lift[k] = sinf(3.14159f * u); if (u >= 1) { h->busy[k] = 0; h->lift[k] = 0; } continue; }
+    h->off[k] += d; if (h->off[k] > LIM + 0.15f) h->off[k] = LIM + 0.15f; if (h->off[k] < -LIM - 0.15f) h->off[k] = -LIM - 0.15f; /* druga jeszcze w powietrzu: wieniec chwilę się ślizga */
+  }
+  for (int k = 0; k < 2; k++) { /* puszcza ta, która zaszła dalej */
+    if (h->busy[0] || h->busy[1]) break;
+    int j = fabsf(h->off[1]) > fabsf(h->off[0]) ? 1 - k : k; float o = h->off[j], turning = dt > 0 ? d / dt : 0;
+    int far_ = fabsf(o) > LIM, idle = fabsf(turning) < 0.25f && fabsf(o) > 0.10f; if (!far_ && !idle) continue;
+    h->busy[j] = 1; h->t[j] = 0; h->from[j] = o; h->to[j] = idle && !far_ ? 0 : fabsf(turning) < 0.25f ? 0 : turning > 0 ? -0.36f : 0.36f; break;
+  }
+}
 void kxb_wheel_grip(const KxSeat *s, int right, float steer, V3 *p, V3 *bar) { /* za dziesięć druga; steer > 0 = koło w prawo */
   float k = right ? 1.0f : -1.0f, a = 1.5708f - k * 1.05f - steer * 0.8f, u = cosf(a) * s->wheelR, v = sinf(a) * s->wheelR, ct = cosf(s->wheelTilt), st = sinf(s->wheelTilt);
   *p = v3(s->wheelC.x + v * st, s->wheelC.y + v * ct, s->wheelC.z + u);

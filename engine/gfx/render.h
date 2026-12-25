@@ -117,6 +117,7 @@ extern RCfg g_cfg;
 typedef struct {
   V3 pos;
   float yaw, pitch, fov;
+  float roll; /* przechył kamery [rad], + w prawo (0 = poziomo) */
 } RCam;
 
 typedef struct {
@@ -264,6 +265,8 @@ void d2_quad(const float *xy, const uint32_t *col); /* dowolny czworokąt: 4 pun
 void d2_circle(float cx, float cy, float r, uint32_t col);
 void d2_line(float x0, float y0, float x1, float y1, float th, uint32_t col);
 void d2_image(unsigned tex, float x, float y, float w, float h, float u0, float v0, float u1, float v1, uint32_t col);
+void d2_image_quad(unsigned tex, const float *xy, const float *uv, uint32_t col); /* obraz w dowolnym czworokącie: 4 punkty i 4 współrzędne tekstury */
+void d2_flush(void); /* przed zmianą tekstur w trakcie rysowania UI */
 void d2_mask(unsigned tex, float x, float y, float w, float h, float u0, float v0, float u1, float v1, uint32_t col); /* sam kształt z alfy tekstury w jednym kolorze (sylwetki, ikony) */
 void d2_clip(float x, float y, float w, float h);
 void d2_noclip(void);

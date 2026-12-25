@@ -12,6 +12,7 @@ const HingeSpec HINGE[VT_N] = HINGE_DATA;
 const float FILLER[VT_N][4] = FILLER_DATA;
 const CabSpec CAB[VT_N] = CAB_DATA;
 const DoorSpec DOORP[VT_N] = DOORP_DATA;
+const float DESK[VT_N][3] = DESK_DATA;
 const char *const CARMESH[VT_N] = {CARMESH_LIST};
 
 typedef struct { GMesh paint, rest, glass; V3 lo, hi; int has; } PartM;

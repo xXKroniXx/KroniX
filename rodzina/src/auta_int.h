@@ -5,6 +5,7 @@
 #include "engine.h"
 #include "assets.h"
 #include "kx_phys.h"
+#include "kx_head.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -66,6 +67,7 @@ typedef struct { float b, y, wx, wy, z; } CabSpec; /* oparcie (x), wysokość bi
 typedef struct { float hx, hy, hz, px, py, pz, belt, roof, floor, stepY, stepZ, dash; } DoorSpec; /* klamka, uchwyt od środka, dolna krawędź szyby, góra otworu, podłoga, stopień, deska */
 extern const DoorSpec DOORP[VT_N];
 extern const CabSpec CAB[VT_N];
+extern const float DESK[VT_N][3]; /* tarcza zegarów na desce: x, y, skala */
 #define DOOR_ANG 1.15f /* pełne otwarcie drzwi */
 #define EYE_X 0.115f /* oczy kierowcy względem oparcia i bioder */
 #define EYE_Y 0.300f
