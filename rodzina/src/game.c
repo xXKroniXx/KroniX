@@ -352,6 +352,7 @@ static int td_probe(const char *n) { /* wartości dla expect i until: stan gry a
   if (!strcmp(n, "stars")) return law_stars();
   if (!strcmp(n, "kontrola")) return law_stopping();
   if (!strcmp(n, "auto")) return car_player() >= 0;
+  if (!strcmp(n, "kompan")) return kompan_state(); /* 1 czeka, 2 idzie, 3 wsiada, 4 siedzi obok, 5 wysiada, 6 idzie za bohaterem */
   if (!strcmp(n, "wyrok")) return wyrok_state();
   if (!strcmp(n, "paliwo") || !strcmp(n, "silnik") || !strcmp(n, "klucz") || !strcmp(n, "akcja")) return auto_probe(n);
   if (!strncmp(n, "praca", 5)) return work_state(n[5] - '0'); /* praca0 stos, 1 paka, 2 rozładunek, 3 ludzie, 4 spłoszeni */

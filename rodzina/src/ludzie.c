@@ -896,18 +896,18 @@ void streetlife_flee(float x, float z, float ang) {
   run_from(p, W.px, W.pz);
 }
 /* kierowca wysiadł pod lufą (stoi z rękami w górze, ucieka po chwili) albo został wyrzucony na bruk */
-int streetlife_surrender(float x, float z, float ang, int type, int thrown) {
-  if (!active) return 0;
+void *streetlife_surrender(float x, float z, float ang, int type, int thrown) {
+  if (!active) return NULL;
   int k = -1; float bd = 0;
   for (int i = 0; i < MAXP; i++) { if (!peds[i].alive) { k = -1; break; } float d = (peds[i].x - W.px) * (peds[i].x - W.px) + (peds[i].z - W.pz) * (peds[i].z - W.pz); if (d > bd) { bd = d; k = i; } }
   if (k >= 0) ped_free(&peds[k]);
   Ped *p = ped_new(VK_GENT, J_CLERK, 0, (unsigned)rnd(30000) * 7919u + 3u);
-  if (!p) return 0;
+  if (!p) return NULL;
   human_variant_free(p->type); p->type = type; human_style(type, p->seed, &p->style); p->speed = human_walk_speed(type, &p->style, 0);
   p->x = p->ox = x; p->z = p->oz = z; p->ang = p->prevAng = ang; p->prop = PR_NONE; p->umbr = 0;
-  if (thrown) { float gy = world_ground(x, z), fx = sinf(ang), fz = cosf(ang); p->fromX = W.px; p->fromZ = W.pz; p->panicT = 12; knock(p, v3(x - fx * 0.1f, gy + 0.62f, z - fz * 0.1f), v3(fx * 1.7f, 0.3f, fz * 1.7f), 0); sfx_play_at(SFX_HURT, 1); }
+  if (thrown) { p->fromX = W.px; p->fromZ = W.pz; p->panicT = 12; p->st = P_DOWN; p->stT = 0; p->hp -= 4; sfx_play_at(SFX_HURT, 1); }
   else { p->st = P_HANDS; p->clip = clipn("hands_up"); p->stT = 4.5f; }
-  return 1;
+  return &p->an;
 }
 void streetlife_blast(float x, float z, float r) {
   if (!active) return;

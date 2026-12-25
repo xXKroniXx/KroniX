@@ -539,87 +539,103 @@ void human_hair_step(HairState *h, float speed, float turn, float dt) {
 
 static void compute_bones(int type, const HumanPose *p, float x, float z, float yaw, M4 *out) { ruch_bones(type, p, HT[type].piv, HT[type].scale, x, z, yaw, out); }
 
-/* najkrótszy obrót a -> b wokół punktu, który z p przenosi do q */
-static M4 aim_bone(V3 a, V3 b, V3 p, V3 q) {
-  a = v3norm(a); b = v3norm(b);
-  V3 ax = v3cross(a, b);
-  float c = a.x * b.x + a.y * b.y + a.z * b.z, k = 1.0f / (1.0f + (c < -0.98f ? -0.98f : c));
-  M4 R = m4_identity();
-  R.m[0] = ax.x * ax.x * k + c;    R.m[4] = ax.y * ax.x * k - ax.z; R.m[8] = ax.z * ax.x * k + ax.y;
-  R.m[1] = ax.x * ax.y * k + ax.z; R.m[5] = ax.y * ax.y * k + c;    R.m[9] = ax.z * ax.y * k - ax.x;
-  R.m[2] = ax.x * ax.z * k - ax.y; R.m[6] = ax.y * ax.z * k + ax.x; R.m[10] = ax.z * ax.z * k + c;
-  return m4_mul(m4_translate(q.x, q.y, q.z), m4_mul(R, m4_translate(-p.x, -p.y, -p.z)));
-}
-/* ręka sięga do celu T (kinematyka odwrotna dwóch kości; łokieć idzie w stronę pole) */
-static void reach(M4 *bones, const V3 *piv, int arm, int fore, int hand, V3 T, V3 pole) {
-  V3 S = m4_point(bones[B_CHEST], piv[arm]), u0 = v3sub(piv[fore], piv[arm]), v0 = v3sub(piv[hand], piv[fore]), d = v3sub(T, S);
-  float a = v3len(u0), b = v3len(v0), l = v3len(d), mx = (a + b) * 0.995f;
-  d = v3norm(d);
-  if (l > mx) { l = mx; T = v3add(S, v3mul(d, l)); }
-  float x = (a * a - b * b + l * l) / (2 * l), h = a * a - x * x;
-  float pd = pole.x * d.x + pole.y * d.y + pole.z * d.z;
-  V3 n = v3norm(v3sub(pole, v3mul(d, pd))), E = v3add(v3add(S, v3mul(d, x)), v3mul(n, h > 0 ? sqrtf(h) : 0));
-  bones[arm] = aim_bone(u0, v3sub(E, S), piv[arm], S);
-  bones[fore] = aim_bone(v0, v3sub(T, E), piv[fore], E);
-  bones[hand] = aim_bone(v0, v3sub(T, E), piv[hand], T);
-}
+/* ręka sięga do celu T (łokieć idzie w stronę pole) */
+static void reach(M4 *bones, const V3 *piv, int arm, int fore, int hand, V3 T, V3 pole) { kxb_limb(bones, piv, B_CHEST, arm, fore, hand, T, pole, v3(0, 0, 0)); }
 
-/* Siedzący w pojeździe: root = układ siedziska (początek w biodrach, +z do przodu), wheel = środek kierownicy w tym układzie.
- * r > 0: dłonie trzymają wieniec o promieniu r obrócony o steer i pochylony o tilt; noHead: widok z oczu (bez głowy i kapelusza). */
-static float dfTalk, dfHead;
-void human_drive_face(float talk, float head) { dfTalk = talk; dfHead = head; }
-void human_drive(int type, const M4 *root, V3 wheel, float r, float tilt, float steer, float t, int lod, int noHead) {
-  if (type < 0 || type >= NTYPES || !HT[type].lod[0].vao) return;
-  HType *h = &HT[type];
-  HumanPose ps; memset(&ps, 0, sizeof ps);
-  ps.anim = AN_DRIVE; ps.t = t; ps.seed = h->blink; ps.aimPitch = r > 0 ? 1 : 0; ps.talk = dfTalk;
-  M4 bones[NBONES];
-  compute_bones(type, &ps, 0, 0, 0, bones);
-  float s = h->scale * 0.92f, hy = (h->piv[B_LEG_L].y + h->piv[B_LEG_R].y) * 0.5f;
-  M4 fm[2];
-  if (r > 0) {
-    float ct = cosf(tilt), st = sinf(tilt);
-    const Grip *g = &GRIP[h->grip];
-    float wd = g->piv[B_HAND_R].y - g->c.y;
-    for (int k = -1; k <= 1; k += 2) {
-      float a = 1.5708f - k * 1.05f + steer * 0.8f, u = cosf(a) * r, v = sinf(a) * r; /* za dziesięć druga; wieniec: u w bok, v w górę i w stronę kierowcy */
-      V3 P = v3((wheel.x + u) / s, (wheel.y + v * ct) / s + hy, (wheel.z + v * st) / s);
-      /* pięść: wzdłuż wieńca (kciuk ku górze koła), nadgarstek od strony barku */
-      V3 Y = v3norm(v3(-sinf(a) * k * -1.0f, cosf(a) * k * -1.0f * ct, cosf(a) * k * -1.0f * st)); if (Y.y < 0) Y = v3mul(Y, -1);
-      V3 S = m4_point(bones[B_CHEST], h->piv[k > 0 ? B_ARM_L : B_ARM_R]); S.y -= 0.27f; S.x *= 1.35f; /* łokieć niżej i szerzej niż bark */
-      V3 F = v3norm(v3sub(P, S)); F = v3norm(v3sub(F, v3mul(Y, F.x * Y.x + F.y * Y.y + F.z * Y.z)));
-      V3 Z = v3mul(F, -1), X = v3cross(Y, Z), T = v3add(P, v3mul(Z, wd));
-      M4 *q = &fm[k > 0]; *q = m4_identity();
-      q->m[0] = X.x; q->m[1] = X.y; q->m[2] = X.z; q->m[4] = Y.x; q->m[5] = Y.y; q->m[6] = Y.z; q->m[8] = Z.x; q->m[9] = Z.y; q->m[10] = Z.z; q->m[12] = P.x; q->m[13] = P.y; q->m[14] = P.z;
-      if (k > 0) reach(bones, h->piv, B_ARM_L, B_FORE_L, B_HAND_L, T, v3(0.75f, -0.8f, -0.2f));
-      else reach(bones, h->piv, B_ARM_R, B_FORE_R, B_HAND_R, T, v3(-0.75f, -0.8f, -0.2f));
-    }
+/* ---------------------------------------------------------------- człowiek w układzie pojazdu */
+static M4 fist_mat(V3 P, V3 X, V3 Y, V3 Z) { M4 q = m4_identity(); q.m[0] = X.x; q.m[1] = X.y; q.m[2] = X.z; q.m[4] = Y.x; q.m[5] = Y.y; q.m[6] = Y.z; q.m[8] = Z.x; q.m[9] = Z.y; q.m[10] = Z.z; q.m[12] = P.x; q.m[13] = P.y; q.m[14] = P.z; return q; }
+static void m_quat(const M4 *m, float *q) { /* sam obrót */
+  float a = m->m[0], b = m->m[5], c = m->m[10], t = a + b + c;
+  if (t > 0) { float s = sqrtf(t + 1) * 2; q[3] = 0.25f * s; q[0] = (m->m[6] - m->m[9]) / s; q[1] = (m->m[8] - m->m[2]) / s; q[2] = (m->m[1] - m->m[4]) / s; }
+  else if (a > b && a > c) { float s = sqrtf(1 + a - b - c) * 2; q[3] = (m->m[6] - m->m[9]) / s; q[0] = 0.25f * s; q[1] = (m->m[1] + m->m[4]) / s; q[2] = (m->m[8] + m->m[2]) / s; }
+  else if (b > c) { float s = sqrtf(1 + b - a - c) * 2; q[3] = (m->m[8] - m->m[2]) / s; q[0] = (m->m[1] + m->m[4]) / s; q[1] = 0.25f * s; q[2] = (m->m[6] + m->m[9]) / s; }
+  else { float s = sqrtf(1 + c - a - b) * 2; q[3] = (m->m[1] - m->m[4]) / s; q[0] = (m->m[8] + m->m[2]) / s; q[1] = (m->m[6] + m->m[9]) / s; q[2] = 0.25f * s; }
+}
+static V3 m_dirT(const M4 *m, V3 d) { return v3(d.x * m->m[0] + d.y * m->m[1] + d.z * m->m[2], d.x * m->m[4] + d.y * m->m[5] + d.z * m->m[6], d.x * m->m[8] + d.y * m->m[9] + d.z * m->m[10]); }
+static V3 m_dir(const M4 *m, V3 d) { return v3(d.x * m->m[0] + d.y * m->m[4] + d.z * m->m[8], d.x * m->m[1] + d.y * m->m[5] + d.z * m->m[9], d.x * m->m[2] + d.y * m->m[6] + d.z * m->m[10]); }
+static M4 m_rel(const M4 *a, const M4 *b) { /* a^-1 * b dla samych obrotów */
+  M4 r = m4_identity(); for (int c = 0; c < 3; c++) { V3 v = m_dirT(a, v3(b->m[c * 4], b->m[c * 4 + 1], b->m[c * 4 + 2])); r.m[c * 4] = v.x; r.m[c * 4 + 1] = v.y; r.m[c * 4 + 2] = v.z; } return r;
+}
+static V3 to_model(const M4 *rot, const M4 *car, V3 hw, float s, float hy, V3 p) { V3 q = m_dirT(rot, v3sub(m4_point(*car, p), hw)); return v3(q.x / s, q.y / s + hy, q.z / s); }
+#define SEAT_K 0.92f /* siedzący jest odrobinę mniejszy: kabiny są ciasne */
+static float hip_y(const HType *h) { return (h->piv[B_LEG_L].y + h->piv[B_LEG_R].y) * 0.5f; }
+void human_figure(int type, KxFigure *f) {
+  static KxFigure def = {0.47f, 0.045f, 0.052f, 0.46f, {{0.30f, -0.12f, -0.07f}, {0.30f, -0.12f, 0.07f}}};
+  if (type < 0 || type >= NTYPES || !HT[type].lod[0].vao) { *f = def; return; }
+  const HType *h = &HT[type]; const V3 *p = h->piv; float s = h->scale, hy = hip_y(h), k = s * SEAT_K;
+  f->hipH = hy * s; f->ankH = p[B_FOOT_L].y * s; f->hipW = fabsf(p[B_FOOT_L].x) * s; f->torso = (0.925f - hy) * s;
+  KxStance b; memset(&b, 0, sizeof b); b.seat = 1; b.wheelW = 1; HumanPose ps; memset(&ps, 0, sizeof ps); ps.anim = AN_BODY; ps.body = &b;
+  M4 m[NBONES]; ruch_bones(type, &ps, p, s, 0, 0, 0, m);
+  for (int i = 0; i < 2; i++) { V3 a = m4_point(m[i ? B_FOOT_R : B_FOOT_L], p[i ? B_FOOT_R : B_FOOT_L]); f->sit[i] = v3(a.z * k, (a.y - hy) * k, -a.x * k); }
+}
+typedef struct { M4 model, root, fist[2]; int grip[2]; float s; } BodyOut;
+static void body_solve(int type, const KxStance *b, const M4 *car, HumanAnim *st, float talk, M4 *bones, BodyOut *o) {
+  HType *h = &HT[type]; const V3 *piv = h->piv;
+  /* postawa: stojący trzyma pion, siedzący pochyla się razem z autem */
+  V3 hw = m4_point(*car, b->hip), cf = v3(car->m[0], car->m[1], car->m[2]), cu = v3(car->m[4], car->m[5], car->m[6]);
+  V3 U = v3norm(v3add(v3mul(v3(0, 1, 0), 1 - b->seat), v3mul(cu, b->seat))), F = v3norm(v3sub(cf, v3mul(U, v3dot(cf, U)))), R = v3cross(F, U);
+  float cy = cosf(b->yaw), sy = sinf(b->yaw);
+  V3 fz = v3add(v3mul(F, cy), v3mul(R, sy)), fx = v3cross(U, fz); /* przód postaci i jej lewa strona */
+  float s = h->scale * (1 - (1 - SEAT_K) * b->seat), hy = hip_y(h);
+  M4 rot = fist_mat(hw, fx, U, fz), model = m4_mul(rot, m4_mul(m4_scale(s, s, s), m4_translate(0, -hy, 0)));
+  o->model = model; o->root = m4_mul(rot, m4_translate(0, -hy * s, 0)); o->s = s;
+  HumanPose ps; memset(&ps, 0, sizeof ps); ps.anim = AN_BODY; ps.body = b; ps.seed = h->blink; ps.talk = talk; ps.st = st; ps.t = g_time;
+  compute_bones(type, &ps, hw.x, hw.z, atan2f(fz.x, fz.z), bones);
+  /* nogi: stopa w celu, płasko, kolano do przodu (u siedzącego także w górę) */
+  static const int LG[2][4] = {{B_LEG_L, B_SHIN_L, B_FOOT_L, B_SKIRT_L}, {B_LEG_R, B_SHIN_R, B_FOOT_R, B_SKIRT_R}};
+  for (int k = 0; k < 2 && b->footW > 0; k++) {
+    const int *g = LG[k]; float sg = k ? -1.0f : 1.0f; V3 T = to_model(&rot, car, hw, s, hy, b->foot[k]), A = m4_point(bones[g[2]], piv[g[2]]); T = v3add(v3mul(A, 1 - b->footW), v3mul(T, b->footW));
+    float rise = fminf(1, fmaxf(0, (T.y - piv[g[2]].y) * 3.0f));
+    kxb_limb(bones, piv, B_PELVIS, g[0], g[1], g[2], T, v3(sg * (0.10f + 0.10f * b->seat), 0.15f + 0.9f * fmaxf(b->seat, rise * 0.6f), 1), v3(0, 0, 1));
+    V3 e = m4_point(bones[g[1]], piv[g[2]]); float ry = -(b->footYaw[k] - b->yaw) + sg * 0.10f, rx = b->footPitch[k] - 0.42f * b->seat;
+    bones[g[2]] = m4_mul(m4_translate(e.x, e.y, e.z), m4_mul(m4_roty(ry), m4_mul(m4_rotx(rx), m4_translate(-piv[g[2]].x, -piv[g[2]].y, -piv[g[2]].z))));
+    M4 rel = m_rel(&bones[B_PELVIS], &bones[g[0]]); float q[4]; static const float I[4] = {0, 0, 0, 1}; m_quat(&rel, q); if (q[3] < 0) for (int i = 0; i < 4; i++) q[i] = -q[i];
+    kxq_nlerp(I, q, 0.82f + 0.15f * b->seat, q); bones[g[3]] = m4_mul(bones[B_PELVIS], kxq_mat(q, piv[g[3]]));
   }
-  if (noHead) {
-    V3 q = h->piv[B_NECK];
+  /* ręce: nadgarstek za trzymanym drążkiem, łokieć nisko i szeroko */
+  static const int AR[2][3] = {{B_ARM_L, B_FORE_L, B_HAND_L}, {B_ARM_R, B_FORE_R, B_HAND_R}}; const Grip *gr = &GRIP[h->grip]; float wd = gr->piv[B_HAND_R].y - gr->c.y; o->grip[0] = o->grip[1] = 0;
+  for (int k = 0; k < 2; k++) if (b->handW[k] > 0.001f) {
+    const int *g = AR[k]; float sg = k ? -1.0f : 1.0f, w = b->handW[k];
+    V3 P = to_model(&rot, car, hw, s, hy, b->hand[k]), Y = v3norm(m_dirT(&rot, m_dir(car, b->bar[k]))); if (Y.y < -0.02f) Y = v3mul(Y, -1);
+    V3 S = m4_point(bones[B_CHEST], piv[g[0]]); S.y -= 0.27f; S.x *= 1.35f;
+    V3 Fw = v3norm(v3sub(P, S)); Fw = v3norm(v3sub(Fw, v3mul(Y, v3dot(Fw, Y))));
+    V3 Z = v3mul(Fw, -1), X = v3cross(Y, Z), T = v3add(P, v3mul(Z, wd)), A = m4_point(bones[g[2]], piv[g[2]]);
+    o->grip[k] = b->grip[k] > 0.5f && w > 0.8f; o->fist[k] = fist_mat(P, X, Y, Z);
+    V3 E0 = m4_point(bones[g[1]], piv[g[1]]), mid = v3mul(v3add(A, m4_point(bones[B_CHEST], piv[g[0]])), 0.5f), p0 = v3norm(v3sub(E0, mid)), p1 = v3(sg * 0.75f, -0.8f, -0.2f);
+    reach(bones, piv, g[0], g[1], g[2], v3add(v3mul(A, 1 - w), v3mul(T, w)), v3add(v3mul(p0, 1 - w), v3mul(p1, w)));
+  }
+}
+/* rysuje postać w pozie policzonej przez silnik (kx_board); eye = własne ciało widziane z oczu: bez głowy i bez tego, co tuż przy kamerze */
+void human_body(int type, const KxStance *b, const M4 *car, const M4 *pre, HumanAnim *st, float talk, int lod, int eye, M4 *headM) {
+  if (type < 0 || type >= NTYPES || !HT[type].lod[0].vao) return;
+  HType *h = &HT[type]; const V3 *piv = h->piv; const Grip *gr = &GRIP[h->grip]; M4 bones[NBONES]; BodyOut o; body_solve(type, b, car, st, talk, bones, &o); M4 model = o.model;
+  if (headM) *headM = m4_mul(model, m4_mul(bones[B_HEAD], m4_translate(piv[B_HEAD].x, piv[B_HEAD].y, piv[B_HEAD].z)));
+  if (eye) { /* głowa znika w kołnierzu */
+    V3 q = piv[B_NECK];
     M4 z = m4_mul(m4_translate(q.x, q.y - 0.03f, q.z - 0.02f), m4_mul(m4_scale(0.001f, 0.001f, 0.001f), m4_translate(-q.x, -q.y, -q.z)));
     static const int HB[] = {B_NECK, B_HEAD, B_HAIR, B_JAW, B_LID};
     for (unsigned i = 0; i < sizeof HB / sizeof HB[0]; i++) bones[HB[i]] = m4_mul(bones[B_CHEST], z);
   }
-  if (!noHead && fabsf(dfHead) > 0.01f) { /* rozmowa w aucie: głowa obraca się do rozmówcy */
-    V3 q = h->piv[B_HEAD]; float a = dfHead < -1.1f ? -1.1f : dfHead > 1.1f ? 1.1f : dfHead;
-    M4 z = m4_mul(m4_translate(q.x, q.y, q.z), m4_mul(m4_roty(a), m4_translate(-q.x, -q.y, -q.z)));
-    static const int HB[] = {B_HEAD, B_HAIR, B_JAW, B_LID};
-    for (unsigned i = 0; i < sizeof HB / sizeof HB[0]; i++) bones[HB[i]] = m4_mul(bones[HB[i]], z);
-  }
-  dfTalk = dfHead = 0;
-  M4 model = m4_mul(*root, m4_mul(m4_scale(s, s, s), m4_translate(0, -hy, 0)));
-  if (r > 0 && lod < 2) for (int k = 0; k < 2; k++) { /* rozluźniona dłoń znika w mankiecie, wieniec trzyma pięść */
-    if (!h->fist[k].vao) {
-      const Grip *g = &GRIP[h->grip]; Pal pal; palette(cparam(type), &pal);
-      M4 flip = m4_mul(m4_mul(m4_rotx(1.5707963f), m4_roty(3.1415927f)), m4_translate(k ? g->c.x : -g->c.x, -g->c.y, -g->c.z));
-      MB m; mb_init(&m); part_tris(&m, &g->p, &pal, 0, 0, 9, 0, flip, k); h->fist[k] = gm_upload(&m); mb_free(&m);
+  if (pre) model = m4_mul(*pre, model);
+  for (int k = 0; k < 2; k++) if (o.grip[k] && lod < 2) { /* rozluźniona dłoń znika w mankiecie, drążek trzyma pięść */
+    int lf = !k;
+    if (!h->fist[lf].vao) {
+      Pal pal; palette(cparam(type), &pal);
+      M4 flip = m4_mul(m4_mul(m4_rotx(1.5707963f), m4_roty(3.1415927f)), m4_translate(lf ? gr->c.x : -gr->c.x, -gr->c.y, -gr->c.z));
+      MB m; mb_init(&m); part_tris(&m, &gr->p, &pal, 0, 0, 9, 0, flip, lf); h->fist[lf] = gm_upload(&m); mb_free(&m);
     }
-    int b = k ? B_HAND_L : B_HAND_R; V3 q = h->piv[b];
-    bones[b] = m4_mul(bones[b], m4_mul(m4_translate(q.x, q.y + 0.012f, q.z), m4_mul(m4_scale(0.001f, 0.001f, 0.001f), m4_translate(-q.x, -q.y, -q.z))));
-    M4 f = m4_mul(model, fm[k]); r_draw(&h->fist[k], &f, 0);
+    int hb = (k ? B_HAND_R : B_HAND_L); V3 q = piv[hb];
+    bones[hb] = m4_mul(bones[hb], m4_mul(m4_translate(q.x, q.y + 0.012f, q.z), m4_mul(m4_scale(0.001f, 0.001f, 0.001f), m4_translate(-q.x, -q.y, -q.z))));
+    M4 f = m4_mul(model, o.fist[k]); r_draw(&h->fist[lf], &f, 0);
   }
+  if (eye) r_near_cut(0.115f);
   r_draw_bones(&h->lod[lod], &model, bones, NBONES, 0);
+  if (eye) r_near_cut(0);
+}
+/* z tej pozy ciało bezwładnie leci na ziemię */
+void human_body_drop(int type, const KxStance *b, const M4 *car, HumanAnim *st, V3 vel, V3 fall) {
+  if (type < 0 || type >= NTYPES || !HT[type].lod[0].vao) return;
+  M4 bones[NBONES]; BodyOut o; body_solve(type, b, car, NULL, 0, bones, &o); ruch_drop_pose(st, type, bones, &o.root, vel, fall);
 }
 
 static int portraitPass;

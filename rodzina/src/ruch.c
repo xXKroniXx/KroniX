@@ -126,6 +126,21 @@ static void rot_pose(const Rot *r, KxPose *o) {
 }
 static void add_rot(KxPose *o, int b, float rx, float ry, float rz) { float d[4], q[4]; kxq_euler(rx, ry, rz, d); memcpy(q, o->q[b], 16); kxq_mul(q, d, o->q[b]); }
 
+/* ustawienie z kx_board: poza stojąca przechodzi w siedzącą, na to skłon, przechył i skręt tułowia; stopy i dłonie dokłada human_body */
+static void pose_body(const HumanPose *p, const HumanStyle *s, float now, KxPose *o) {
+  const KxStance *b = p->body; Rot r; memset(&r, 0, sizeof r); KxPose d;
+  HumanPose q = *p; q.t = now + p->seed; q.aimPitch = b->wheelW; pose_drive(&q, &r); rot_pose(&r, &d);
+  kxa_sample(&LIB, s->idle[0], now, 0, o);
+  float e = b->seat, up = 1 - e;
+  kxa_blend(o, &d, e, ~0u, 1);
+  o->root[0] *= up; o->root[1] = 0; o->root[2] = 0;
+  float pq[4]; kxq_euler(b->lean, 0, b->roll, pq); kxq_mul(pq, o->q[B_PELVIS], o->q[B_PELVIS]);
+  add_rot(o, B_SPINE, b->spine * 0.45f, -b->twist * 0.45f, b->roll * 0.25f); add_rot(o, B_CHEST, b->spine * 0.55f, -b->twist * 0.55f, b->roll * 0.25f);
+  /* szyja i głowa: wzrok wraca do poziomu mimo skłonu */
+  float back = (b->lean + b->spine) * 0.62f; if (back > 0.75f) back = 0.75f;
+  add_rot(o, B_NECK, (b->headPitch - back) * 0.45f, -b->headYaw * 0.42f, -b->roll * 0.6f); add_rot(o, B_HEAD, (b->headPitch - back) * 0.55f, -b->headYaw * 0.58f, -b->roll * 0.5f);
+}
+
 /* macierze kości z pozy; k = skala przesunięcia miednicy (długość nóg) */
 static void pose_mats(const KxPose *p, const V3 *piv, float k, M4 *out) {
   for (int o = 0; o < NBONES; o++) {
@@ -180,7 +195,7 @@ void ruch_bones(int type, const HumanPose *p, const V3 *piv, float scale, float 
   KxAnimator tmp, *a = p->st ? &p->st->a : &tmp;
   if (!p->st) memset(&tmp, 0, sizeof tmp);
   float k = piv[B_PELVIS].y / LIB.ref, now = p->st ? g_time : p->t, dt = p->st ? kxa_begin(a, now, x, z, yaw) : 0;
-  int anim = p->anim, seated = anim == AN_SIT || anim == AN_DRIVE, aimMove = 0;
+  int anim = p->anim, seated = anim == AN_SIT || anim == AN_DRIVE || (anim == AN_BODY && p->body->seat > 0.5f), aimMove = 0;
   if (p->st && dt <= 0 && a->valid) { kxa_cached(a, &o); pose_extras(p, &o, now, seated, yaw, 0); pose_mats(&o, piv, k, out); return; }
   if (p->st && (anim == AN_WALK || anim == AN_RUN)) { /* zablokowany nie drepcze w miejscu */
     if (a->spd < 0.05f && a->valid) p->st->stopT += dt; else p->st->stopT = 0;
@@ -229,7 +244,8 @@ void ruch_bones(int type, const HumanPose *p, const V3 *piv, float scale, float 
       kxa_blend(&o, &u, 1, M_UPPER, 0);
     } else kxa_sample(&LIB, clip, a->t, mir, &o);
     if (anim == AN_SIT) o.root[1] = (LIB.ref + o.root[1] - piv[B_PELVIS].y) / k; /* siedzisko ma stałą wysokość niezależnie od wzrostu */
-  } else {
+  } else if (anim == AN_BODY) pose_body(p, s, now, &o);
+  else {
     Rot r; memset(&r, 0, sizeof r);
     if (anim == AN_DRIVE) pose_drive(p, &r); else pose_aim(p, &r);
     rot_pose(&r, &o); o.root[1] /= k;
@@ -241,7 +257,7 @@ void ruch_bones(int type, const HumanPose *p, const V3 *piv, float scale, float 
     kxa_sample(&LIB, s->walk, p->st->wph, 0, &w);
     kxa_blend(&o, &w, CLAMP((a->spd - 0.12f) / 0.25f, 0, 1), ~M_UPPER, 1);
   }
-  if (anim != AN_DEAD && anim != AN_CLIP && anim != AN_DRIVE && !(p->weapon && (anim == AN_AIM || anim == AN_SHOOT))) {
+  if (anim != AN_DEAD && anim != AN_CLIP && anim != AN_DRIVE && anim != AN_BODY && !(p->weapon && (anim == AN_AIM || anim == AN_SHOOT))) {
     static const int CH[4] = {B_PELVIS, B_SPINE, B_CHEST, B_NECK};
     kxq_level_head(o.q, CH, 4, B_HEAD, anim == AN_SIT ? 0.45f : 0.25f, 0.02f);
   }
@@ -250,7 +266,7 @@ void ruch_bones(int type, const HumanPose *p, const V3 *piv, float scale, float 
     HumanAnim *A = p->st;
     kxa_overlay_apply(a, &LIB, dt, &o);
     /* skręty i chód w bok: miednica patrzy tam, gdzie stopy, barki i głowa prowadzą obrót */
-    int free = anim != AN_SIT && anim != AN_DRIVE && anim != AN_DEAD && anim != AN_CLIP;
+    int free = anim != AN_SIT && anim != AN_DRIVE && anim != AN_BODY && anim != AN_DEAD && anim != AN_CLIP;
     float off = 0;
     if (free) {
       float lift[2], sw[2], w0 = a->fy;
@@ -335,21 +351,29 @@ static int rag_wall(void *c, float *x, float y, float *z, float r) {
 }
 
 static int rag_of(const HumanAnim *st) { int i = st->rag - 1; return i >= 0 && i < NRAG && RAG[i].own == st && RAG[i].r.on ? i : -1; }
+static int rag_new(HumanAnim *st, float x, float z) {
+  int i = 0;
+  for (int k = 0; k < NRAG; k++) { if (!RAG[k].r.on) { i = k; break; } if (RAG[k].age < RAG[i].age) i = k; }
+  if (RAG[i].r.on && RAG[i].own && RAG[i].own->rag == i + 1) RAG[i].own->rag = 0;
+  RAG[i].ox = x; RAG[i].oz = z; RAG[i].own = st; RAG[i].age = ++ragAge; st->rag = (short)(i + 1); return i;
+}
+void ruch_drop_pose(HumanAnim *st, int type, const M4 *bones, const M4 *root, V3 vel, V3 fall) { /* upadek z dowolnej, już policzonej pozy */
+  if (!LIB.nclip || type < 0) return;
+  int i = rag_of(st); if (i < 0) i = rag_new(st, root->m[12], root->m[14]);
+  float sc; const V3 *piv = human_pivots(type, &sc); M4 b[NBONES], r = *root; for (int k = 0; k < NBONES; k++) b[k] = bones[k];
+  kxr_start(&RAG[i].r, &RAGD, piv, b, &r, sc, vel); RAG[i].r.fall = fall;
+}
 void human_drop(HumanAnim *st, int type, float x, float y, float z, float yaw, V3 vel, V3 hit, V3 push) {
   if (!LIB.nclip || type < 0) return; /* bez grafiki (testy) nie ma modeli */
   int i = rag_of(st);
   if (i < 0) {
-    i = 0;
-    for (int k = 0; k < NRAG; k++) { if (!RAG[k].r.on) { i = k; break; } if (RAG[k].age < RAG[i].age) i = k; }
-    if (RAG[i].r.on && RAG[i].own && RAG[i].own->rag == i + 1) RAG[i].own->rag = 0;
+    i = rag_new(st, x, z);
     float sc; const V3 *piv = human_pivots(type, &sc);
     M4 b[NBONES], root = m4_mul(m4_translate(x, y, z), m4_roty(yaw));
     KxPose o;
     if (!kxa_cached(&st->a, &o)) { HumanStyle s; human_style(type, 0, &s); kxa_identity(&o); if (LIB.nclip) kxa_sample(&LIB, s.idle[0], 0, 0, &o); }
     pose_mats(&o, piv, LIB.nclip ? piv[B_PELVIS].y / LIB.ref : 1, b);
     kxr_start(&RAG[i].r, &RAGD, piv, b, &root, sc, vel);
-    RAG[i].ox = x; RAG[i].oz = z;
-    RAG[i].own = st; RAG[i].age = ++ragAge; st->rag = (short)(i + 1);
   }
   { /* przewraca się tam, dokąd pchnęło uderzenie; słabe trafienie: osuwa się w przód albo w tył */
     float l = sqrtf(push.x * push.x + push.z * push.z), vl = sqrtf(vel.x * vel.x + vel.z * vel.z);

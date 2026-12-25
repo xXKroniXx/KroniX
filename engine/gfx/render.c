@@ -54,7 +54,7 @@ static const char *FS_WORLD =
   "uniform vec4 uLPos[16]; uniform vec4 uLCol[16]; uniform vec4 uLDir[16];\n"
   "uniform vec4 uMat[160]; /* na warstwę: mnożnik uv, siła normalnych, rodzaj (1 metal, 2 skóra, 3 tkanina, 4 włosy), zmienność makro */\n"
   "uniform vec3 uAmbSky, uAmbGround, uSunDir, uSunCol, uFogCol; uniform float uFogDens, uWet, uPud, uSnow, uRain, uCSh, uWind, uTime, uExposure;\n"
-  "uniform vec4 uTint; uniform int uViewModel; uniform float uNight, uGlass;\n"
+  "uniform vec4 uTint; uniform int uViewModel; uniform float uNight, uGlass, uNearCut;\n"
   "uniform vec3 uSkyTop, uSkyHor; uniform float uOut, uShadow, uSoft; uniform mat4 uSM[2]; uniform sampler2DShadow uSM0, uSM1; uniform vec4 uSMi;\n"
   "out vec4 frag;\n"
   "vec3 skyc(vec3 d){ return mix(uSkyHor, uSkyTop, pow(max(d.y, 0.0), 0.55)); }\n"
@@ -146,7 +146,7 @@ static const char *FS_WORLD =
   "  if ((vFlags & 128) != 0 && glass < 0.5) emv = 0.0; /* świeci szyba, nie rama */\n"
   "  if (kind == 6) glass = 1.0;\n"
   "  vec3 Ng = dot(vNrm, vNrm) > 1e-10 ? normalize(vNrm) : vec3(0.0, 1.0, 0.0); if (!gl_FrontFacing) Ng = -Ng;\n"
-  "  vec3 V = uCam - vPos; float dist = length(V); V /= max(dist, 1e-4);\n"
+  "  vec3 V = uCam - vPos; float dist = length(V); V /= max(dist, 1e-4); if (dist < uNearCut) discard;\n"
   "  float emis = emv * (((vFlags & 64) != 0) ? uNight : 1.0);\n"
   "  if ((vFlags & 2) != 0) { frag = vec4(alb * (1.0 + emis*6.0), 1.0); return; }\n"
   "  if ((vFlags & 32) != 0) { float f = 0.75 + 0.25*sin(uTime*13.0+vPos.x*5.0)*sin(uTime*7.3+vPos.z*3.0); frag = vec4(alb*4.0*f, 1.0); return; }\n"
@@ -581,7 +581,7 @@ static struct {
   unsigned world, sky, glow, rain, bright, blur, down, final, post, cone, puff, shadow, dof;
   /* uniformy świata */
   float nsK; /* ostatnio ustawione uNS */
-  int wVP, wModel, wNS, wBones, wTime, wTex, wCam, wNL, wLPos, wLCol, wLDir, wAmbSky, wAmbGround, wSunDir, wSunCol, wFogCol, wFogDens, wWet, wExp, wTint, wVM, wGlass, wND, wDP, wDV;
+  int wNear, wVP, wModel, wNS, wBones, wTime, wTex, wCam, wNL, wLPos, wLCol, wLDir, wAmbSky, wAmbGround, wSunDir, wSunCol, wFogCol, wFogDens, wWet, wExp, wTint, wVM, wGlass, wND, wDP, wDV;
   unsigned worldTex, worldNrm;
   float mat[R_MAXMAT][4];           /* tabela materiałów (r_set_materials) */
   /* bufory */
@@ -739,7 +739,7 @@ static void world_program(void) {
   R.wTex = uloc(w, "uTex"); R.wCam = uloc(w, "uCam"); R.wNL = uloc(w, "uNL"); R.wLPos = uloc(w, "uLPos"); R.wLCol = uloc(w, "uLCol"); R.wLDir = uloc(w, "uLDir");
   R.wAmbSky = uloc(w, "uAmbSky"); R.wAmbGround = uloc(w, "uAmbGround"); R.wSunDir = uloc(w, "uSunDir"); R.wSunCol = uloc(w, "uSunCol");
   R.wFogCol = uloc(w, "uFogCol"); R.wFogDens = uloc(w, "uFogDens"); R.wWet = uloc(w, "uWet"); R.wExp = uloc(w, "uExposure");
-  R.wTint = uloc(w, "uTint"); R.wVM = uloc(w, "uViewModel"); R.wGlass = uloc(w, "uGlass"); R.wND = uloc(w, "uND"); R.wDP = uloc(w, "uDP"); R.wDV = uloc(w, "uDV");
+  R.wTint = uloc(w, "uTint"); R.wVM = uloc(w, "uViewModel"); R.wGlass = uloc(w, "uGlass"); R.wNear = uloc(w, "uNearCut"); R.wND = uloc(w, "uND"); R.wDP = uloc(w, "uDP"); R.wDV = uloc(w, "uDV");
 }
 
 int r_init(void) {
@@ -1397,6 +1397,7 @@ static void glass_flush(void) {
   nGlass = 0;
 }
 
+void r_near_cut(float d) { if (!R.smCasc) glUniform1f(R.wNear, d); }
 void r_draw_bones(const GMesh *m, const M4 *model, const M4 *bones, int nb, uint32_t tint) {
   if (!m || !m->n) return;
   int bl = R.smCasc ? R.smBones : R.wBones;

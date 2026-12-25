@@ -408,7 +408,7 @@ void akcja_hud(void);
 void auta_debug(const char *what, float a);
 int auto_probe(const char *what); /* testy: paliwo, silnik (hp), klucz (1 = trafiony moment naprawy) auta gracza albo najbliższego */
 /* ludzie.c: kierowca wysiada z rękami w górze (type: typ postaci); wybuch przewraca ludzi */
-int streetlife_surrender(float x, float z, float ang, int type, int thrown);
+void *streetlife_surrender(float x, float z, float ang, int type, int thrown); /* HumanAnim * przechodnia; thrown: leży, upadek nadaje wołający */
 void cars_scare(float x, float z);
 void akcja_exit(void);
 void akcja_trunk_draw(void);
@@ -539,7 +539,8 @@ void mission_overlay(void);              /* karta tytułowa, sejf, zegar */
 int mission_title_draw(void);
 int mission_marker(float *x, float *z);
 int mission_cam(RCam *cam);
-void hud_new_goal(void);                 /* następny cel wjedzie na środek ekranu, zanim schowa się w rogu */
+void hud_new_goal(void);
+float hud_card_bottom(void);                 /* następny cel wjedzie na środek ekranu, zanim schowa się w rogu */
 void hud_goal_seen(void);
 int mission_cam_on(void);                /* trwa ujęcie z polecenia cam */
 /* scena.c: reżyser rozmów, obsada scen, wstawki pokazujące cel, karty misji */
@@ -575,7 +576,14 @@ void scena_place(const char *id, float x, float z, float ang);
 void scena_act(const char *id, const char *clip, int once, int prop);
 void scena_turn(const char *id, const char *to, float ang);
 void scena_passenger(int sp);            /* mówca, który siedzi obok bohatera w aucie (-1 = nikt) */
-int scena_passenger_type(void);          /* typ postaci pasażera albo -1 */
+void scena_companion(int sp, int car);   /* jw., ale najpierw czeka na zewnątrz i sam wsiada */
+int scena_passenger_want(void);          /* typ postaci, która ma jechać z bohaterem, albo -1 */
+void kompan_meet(int type, int car, float x, float z);          /* pasażer czeka przy aucie (zaloga.c); x = z = 0: przy swoich drzwiach */
+int kompan_take(int type, float *x, float *z, float *yaw);      /* scena przejmuje go jako aktora */
+void kompan_reset(void);
+void kompan_draw(void);
+int kompan_state(void);
+void crew_draw(void);
 float scena_seat_talk(int seat);
 void scena_pose(const Ent *e, HumanPose *p); /* mowa, spojrzenie i klip narzucony przez scenę */
 void mission_map_leaving(void);

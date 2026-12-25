@@ -109,7 +109,7 @@ void ui_toast_draw(void) {
   lastF = g_frame;
   if (scena_on()) return; /* w scenie nic nie wyskakuje: poczekają */
   if (df < 0 || df > 12) df = 12;
-  float y = g_mode == MODE_WORLD ? 128 : 92;
+  float y = g_mode == MODE_WORLD ? fmaxf(128, hud_card_bottom()) : 92;
   for (int i = 0; i < toastN; i++) {
     toast[i].t += df;
     int t = toast[i].t, life = 190 + (int)strlen(toast[i].s) * 2;

@@ -434,7 +434,7 @@ def bench(c, b, h, yb, yf=0.246, ys=0.325, slot=WNE, zc=0.0):
 
 def inside(c, cab, benches, xw, slot=WNE, zd=-0.15, crank=(), up=0.0):
     """kabina: podłoga, kanapy, deska z zegarami, kolumna kierownicy, pedały, dźwignie, lusterko; kierowca po lewej (z < 0)"""
-    hw, x1, bl = cab.hw - 0.03, cab.x1 - 0.013, cab.belt; c.box(cab.x0 + 0.03, 0.236, -hw, x1 + 0.004, 0.246, hw, GUM)
+    hw, x1, bl = cab.hw - 0.03, cab.x1 - 0.013, cab.belt; c.cab, c.kab = cab, (benches[0], up, xw, zd); c.box(cab.x0 + 0.03, 0.236, -hw, x1 + 0.004, 0.246, hw, GUM)
     for b in benches: bench(c, b, hw - 0.012, min(bl + 0.055, 0.61 + up), 0.246 + up, 0.325 + up, slot=slot)
     zs = np.linspace(-hw + 0.004, hw - 0.004, 5); P = [(x1, bl + 0.006), (x1 - 0.035, bl + 0.004), (x1 - 0.060, bl - 0.012), (x1 - 0.066, bl - 0.040), (x1 - 0.060, bl - 0.105), (x1 - 0.045, bl - 0.118), (x1, bl - 0.118)]; P = spline(P, 19) if c.q else P
     c.surf(np.array([[(x, y, z) for z in zs] for x, y in P]), DRE, flip=False); c.tube([(xw + 0.004, 0.0 + s_wheel(cab), zd), (x1 - 0.002, s_wheel(cab) - 0.082, zd)], 0.008, CIE, 8)
@@ -721,12 +721,30 @@ def make(name, q):
     else: A = np.ones(len(P)) if name == 'KIER' else ao(P, N, F, []) * 0.5 + 0.5
     A = np.where(S == BIA, np.maximum(A, 0.7), A)  # pola na szyldy: narożniki leżą pod listwą
     K = np.round(np.c_[P * 8192, N * 100, S + 16 * PT, A * 60]).astype(int); _, i, inv = np.unique(K, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); F = inv[F]; F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
-    if q and name in DIM and PT.any():  # zawiasy dla gry
+    if 0:  # zawiasy dla gry: patrz dane()
         d = DOORS[name]; print('ZAW %s {%.3ff, %.3ff, %.3ff, %.3ff}, {%.3ff, %.3ff, %.3ff, %.3ff}, {%.3ff, %.3ff, %.3ff, %.3ff}' % ((name,) + tuple(d) + tuple(c.maska) + tuple(c.klapa)), 'WLW {%.3ff, %.3ff, %.3ff, %.2ff}' % c.wlew, flush=True)
     return name + ('' if q else '_L'), P[i], N[i], F, S[i] + 16 * PT[i], A[i]
 
 
 def job(a): return make(*a)
+
+
+BIODRA = {'COUPE': 0.345, 'LIMO': 0.372, 'VAN': 0.372}  # wysokość bioder kierowcy, gdy inna niż 3,7 cm (0.037) nad siedziskiem
+
+
+def dane(out):
+    """src/auta_dane.h: wszystko, co gra musi wiedzieć o kształcie auta (zawiasy, wlew, kabina, klamka, próg), prosto z modeli"""
+    ns = [n for n in MODELS if n in DOORS]; T = {k: [] for k in ('HINGE', 'FILLER', 'CAB', 'DOORP')}; f = lambda *v: '{' + ', '.join('%.3ff' % x for x in v) + '}'
+    for n in ns:
+        c = Car(True); MODELS[n](c); k = SK if n in HEAVY else 1.0; cab = c.cab; d = DOORS[n]; W = DIM[n][0]; b, up, xw, zd = c.kab
+        if k != 1: c.P = [p * k for p in c.P]; c.maska, c.klapa = (tuple(k * v for v in t) for t in (c.maska, c.klapa))
+        wlew(c, n); y = cab.belt - 0.045; x = d[0] / k + 0.035
+        T['HINGE'].append('{%s, %s, %s}' % (f(*d), f(*c.maska), f(*c.klapa))); T['FILLER'].append('{%.3ff, %.3ff, %.3ff, %.2ff}' % c.wlew)
+        T['CAB'].append(f(b * k, BIODRA.get(n, (0.362 + up if k == 1 else 0.402)) * k, xw * k, s_wheel(cab) * k, zd * k))
+        T['DOORP'].append(f(*(v * k for v in (x, y, cab.z(y) + 0.012, d[0] / k + 0.105, cab.belt - 0.100, cab.z(cab.belt - 0.1) - 0.030, cab.belt)), cab.sh * k if cab.wind and cab.sh - cab.belt > 0.1 else 9, 0.246 * k, 0.1545 * k, W + 0.006 * k, (cab.x1 - 0.075) * k))
+    h = ['/* Plik tworzy tools/props/auta.py (python3 -I auta.py dane): nie poprawiać ręcznie. */', '#ifndef AUTA_DANE_H', '#define AUTA_DANE_H', '#define CARMESH_LIST ' + ', '.join('"%s"' % n for n in ns)]
+    for k, v in T.items(): h.append('#define %s_DATA { \\\n  %s}' % (k, ', \\\n  '.join(v)))
+    open(out, 'w').write('\n'.join(h + ['#endif', '']))
 
 
 KAB = -0.03
@@ -756,10 +774,13 @@ def preview(ms, out):
 
 if __name__ == '__main__':
     from multiprocessing import Pool
+    DANE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'auta_dane.h')
+    if 'dane' in sys.argv: dane(DANE); sys.exit()
     if 'podglad' in sys.argv:
         k = sys.argv.index('podglad'); ns = sys.argv[k + 2:]; ms = [make(n.replace('_L', ''), not n.endswith('_L')) for n in ns]
         for m in ms: print(m[0], len(m[3]), 'tr', len(m[1]), 'w', np.round(m[1].min(0), 3), np.round(m[1].max(0), 3))
         preview(ms, sys.argv[k + 1]); sys.exit()
+    dane(DANE)
     with Pool(4) as p: ms = p.map(job, [(n, q) for n in MODELS for q in (True, False)], 1)
     b = [struct.pack('<4sI', b'AUT1', sum(len(m[3]) for m in ms))]
     for nm, P, N, F, S, A in ms:

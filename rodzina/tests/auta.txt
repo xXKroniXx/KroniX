@@ -15,7 +15,7 @@ debug auto near 1
 wait 20
 press a
 wait 30
-expect akcja 8
+expect akcja 7
 until klucz 1 300
 press a
 wait 5

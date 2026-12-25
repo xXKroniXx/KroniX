@@ -62,9 +62,13 @@ typedef struct {
 extern const VSpec VS[VT_N];
 extern const float VMASS[VT_N];
 extern float rideH[VT_N];
-typedef struct { float b, y, wx, wy; } CabSpec; /* oparcie (x), wysokość bioder, kierownica */
+typedef struct { float b, y, wx, wy, z; } CabSpec; /* oparcie (x), wysokość bioder, kierownica, z kierowcy (< 0) */
+typedef struct { float hx, hy, hz, px, py, pz, belt, roof, floor, stepY, stepZ, dash; } DoorSpec; /* klamka, uchwyt od środka, dolna krawędź szyby, góra otworu, podłoga, stopień, deska */
+extern const DoorSpec DOORP[VT_N];
 extern const CabSpec CAB[VT_N];
-#define DRIVER_Z (-0.15f)
+#define DOOR_ANG 1.15f /* pełne otwarcie drzwi */
+#define EYE_X 0.115f /* oczy kierowcy względem oparcia i bioder */
+#define EYE_Y 0.300f
 #define WHEEL_TILT 0.68f
 /* zawiasy z tools/props/auta.py (ZAW): drzwi (tył, przód = zawias, dół, bok), maska (x i y od kabiny, x i y od chłodnicy), klapa (x, y zawiasu, x końca, pół szerokości) */
 typedef struct { float door[4], hood[4], lid[4]; } HingeSpec;
@@ -88,6 +92,7 @@ void car_drop(int i);
 int car_start(Car *c, float v);
 u32 car_tint(const Car *c);
 int cabin_man(const Car *c, int i);
+int car_mats(const Car *c, M4 *body, M4 *pre); /* macierz auta (y = 0 pod kołami); 1 = wnętrze: pre dokłada skalę poziomą */
 void cars_take(int i);           /* gracz siada za kierownicą (bez animacji) */
 int cars_out_spot(int i, float *x, float *z); /* wolne miejsce obok auta do wysiadania */
 /* auta.c */
@@ -111,5 +116,30 @@ void akcja_draw(void);                      /* bohater w scenie wsiadania itd. *
 int akcja_cam(RCam *cam);
 void akcja_hud(void);
 void akcja_map(void);
-int akcja_driver_hidden(int i);             /* kierowca właśnie wysiada: nie rysuj go w kabinie */
+int akcja_entering(void);                   /* auto, do którego bohater właśnie wsiada, albo -1 */
+int akcja_shown(void);                      /* bohater widoczny (kamera już obok auta) */
+int crew_fpp(void);                         /* wsiadanie oglądane z oczu */
+/* zaloga.c: ludzie wsiadający, wysiadający i wyciągani; numery osób z crew_start (-1 = brak miejsca) */
+void car_seat_spec(const Car *c, int seat, int side, KxSeat *s); /* fotel: 0 kierowca, 1 obok; side: -1 lewe drzwi, 1 prawe */
+int car_side_free(Car *c, int seat, int side);
+int crew_start(int type, int car, int seat, int side, int exit, int hero, float rate, const HumanAnim *from);
+void crew_from(int k, float x, float z, float yaw);
+int crew_drag(int k, int victimType, int victimHero);
+int crew_used(int k);
+int crew_done(int k);
+float crew_time(int k);
+float crew_left(int k); /* sekundy do końca */
+int crew_opened(int k);
+int crew_hides(int car, int seat);
+int crew_where(int k, float *x, float *z, float *yaw);
+int crew_eye(int k, V3 *eye, float *yaw, float *pitch);
+HumanAnim *crew_anim(int k);
+void crew_fall(int k, HumanAnim *st, float push);
+void crew_free(int k);
+void crew_reset(void);
+void crew_update(float dt);
+int walk_step(const Car *c, float *x, float *z, float *yaw, float tx, float tz, float v, float dt);
+void kompan_update(float dt);
+int kompan_seated(int car); /* typ pasażera obok kierowcy albo -1 */
+int kompan_waiting(void);
 #endif

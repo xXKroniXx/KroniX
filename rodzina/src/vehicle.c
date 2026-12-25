@@ -41,10 +41,6 @@ const VSpec VS[VT_N] = {
   {"Hartman Moving Van", 1.57f, 0.56f, 0.238f, 1.086f, -0.903f, 9.4f, 4.1f, 1.25f, 0, 0, 1.36f},
 };
 
-const CabSpec CAB[VT_N] = { /* oparcie (x), wysokość bioder, kierownica */
-  {-0.12f, 0.362f, 0.20f, 0.530f}, {-0.19f, 0.345f, 0.13f, 0.520f}, {-0.225f, 0.362f, 0.095f, 0.495f}, {0.0f, 0.372f, 0.32f, 0.550f},
-  {-0.12f, 0.362f, 0.20f, 0.530f}, {-0.12f, 0.362f, 0.20f, 0.530f}, {-0.03f, 0.372f, 0.27f, 0.555f}, {-0.115f, 0.362f, 0.205f, 0.540f},
-  {0.159f, 0.490f, 0.494f, 0.671f}, {0.159f, 0.490f, 0.494f, 0.671f}, {0.159f, 0.490f, 0.494f, 0.671f}, {0.159f, 0.490f, 0.494f, 0.671f}};
 static int dbgShow; /* debug carshow: ludzie także w stojących autach */
 static int cockpit; /* widok z kabiny (C) */
 static int lookK, lookPit; static float lookA; /* rozmowa przez okno: głowa sama zwraca się ku policjantowi */
@@ -112,6 +108,7 @@ static void car_sync(Car *c) {
 }
 
 int car_player(void) { return drive; }
+int crew_fpp(void) { return cockpit; }
 
 /* postać w obrysie auta (najechało albo podjechało w korku): wypchnij najkrótszą drogą na zewnątrz */
 int cars_push_out(float *x, float *z, float gy, float r) {
@@ -499,7 +496,7 @@ void cars_init_map(void) {
   MapDef *m = &S.maps[W.map];
   /* nowa mapa = nowy świat fizyki: rekwizyty ruchome (kosze, skrzynie, beczki) i auta */
   kxp_reset();
-  auto_reset(); akcja_map();
+  auto_reset(); akcja_map(); crew_reset(); kompan_reset();
   phys_world_setup();
   city_phys_begin();
   graph_init(m);
@@ -1124,7 +1121,7 @@ void cars_update(void) {
       float thr = 0, st = 0;
       v->handbrake = 0; v->brakeIn = 0;
       if (ctl) {
-        if (in.held[BTN_UP]) thr += 1;
+        if (in.held[BTN_UP]) { if (kompan_waiting()) { static float last; if (g_time - last > 3 || g_time < last) ui_toast("Chwila, pasażer jeszcze wsiada"); last = g_time; } else thr += 1; }
         if (in.held[BTN_DOWN]) thr -= 1;
         if (in.held[BTN_SL] || in.held[BTN_LEFT]) st += 1;
         if (in.held[BTN_SR] || in.held[BTN_RIGHT]) st -= 1;
@@ -1158,6 +1155,7 @@ void cars_update(void) {
   }
   auto_update();
   akcja_update();
+  crew_update(dt); kompan_update(dt);
   kxp_step(dt);
   if (KX_ENV("KX_PHYSDBG") && drive >= 0) {
     KxVehicle *v = kxv(cars[drive].veh); KxBody *b = kxp_body(v->body);
@@ -1270,7 +1268,7 @@ int cars_camera(RCam *cam, float alpha) {
     KxVehicle *kv = kxv(c->veh);
     if (kv) {
       const float *q = &CAB[c->type].b; float rh = rideH[c->type];
-      V3 e = kxp_to_world(kv->body, v3(q[0] + 0.115f, q[1] + 0.300f - rh, DRIVER_Z)), f = kxp_to_world(kv->body, v3(q[0] + 1.115f, q[1] + 0.300f - rh, DRIVER_Z));
+      V3 e = kxp_to_world(kv->body, v3(q[0] + EYE_X, q[1] + EYE_Y - rh, CAB[c->type].z)), f = kxp_to_world(kv->body, v3(q[0] + EYE_X + 1, q[1] + EYE_Y - rh, CAB[c->type].z));
       cam->pos = e; cam->yaw = atan2f(f.x - e.x, f.z - e.z) + camOff; cam->pitch = asinf(CLAMP(f.y - e.y, -1, 1)) * cosf(camOff) - 0.13f + camPit;
       cam->fov = (float)g_cfg.fov;
       return 1;
@@ -1322,6 +1320,12 @@ void cars_lights(int night) {
 }
 
 /* kabina: kierownica i ludzie (kierowca, w taksówce i limuzynie bywa pasażer) */
+int car_mats(const Car *c, M4 *body, M4 *pre) {
+  KxVehicle *v = kxv(c->veh); if (!v) { *body = m4_identity(); return 0; }
+  *body = m4_mul(kxp_matrix(v->body), m4_translate(0, -rideH[c->type], 0));
+  if (g_spaceK == 1) return 0;
+  *pre = m4_mul(m4_translate(c->x, c->y, c->z), m4_mul(r_space(), m4_translate(-c->x, -c->y, -c->z))); return 1;
+}
 int cabin_man(const Car *c, int i) {
   static int who[12], n = -1;
   if (n < 0) {
@@ -1333,27 +1337,21 @@ int cabin_man(const Car *c, int i) {
   if (c->type >= VT_VAN) return who[5 + (c->col & 1)];
   return who[2 + (unsigned)(c->col * 7 + i * 3 + c->type) % 10];
 }
-static void cabin_draw(const Car *c, int i, const M4 *body, float steer, float d2) {
-  int t = c->type, sc = scena_on(), lod = d2 > 5 * 5, eye = i == drive && cockpit && !captive && !sc, ps = i == drive ? scena_passenger_type() : -1;
-  M4 wm = m4_mul(*body, m4_mul(m4_translate(CAB[t].wx, CAB[t].wy, DRIVER_Z), m4_mul(m4_rotz(-WHEEL_TILT), m4_rotx(-steer * 3.2f))));
+static void seat_draw(const Car *c, int type, int seat, float steer, const M4 *body, const M4 *pre, float talk, float head, int lod, int eye) {
+  KxSeat s; KxFigure f; KxStance b; car_seat_spec(c, seat ? 1 : 0, seat ? 1 : -1, &s);
+  if (seat == 2) { float rb = c->type == VT_LIMO ? -0.95f : -0.70f; if (c->type != VT_POLICE) s.hip.x = rb + 0.085f; } /* tylna kanapa */
+  human_figure(type, &f); kxb_seated(&s, &f, steer, &b); b.headYaw = head; human_body(type, &b, body, pre, NULL, talk, lod, eye, NULL);
+}
+static void cabin_draw(const Car *c, int i, const M4 *body, const M4 *phys, const M4 *pre, float steer, float d2) {
+  int t = c->type, sc = scena_on(), lod = d2 > 5 * 5, eye = i == drive && cockpit && !captive && !sc, ps = kompan_seated(i);
+  M4 wm = m4_mul(*body, m4_mul(m4_translate(CAB[t].wx, CAB[t].wy, CAB[t].z), m4_mul(m4_rotz(-WHEEL_TILT), m4_rotx(-steer * 3.2f))));
   r_draw(&steerMesh[lod], &wm, 0);
-  if (!c->ai && i != drive && !dbgShow) return;
-  if (akcja_driver_hidden(i) || (i == drive && captive && capEmpty) || (c->mis == 3 && capEmpty)) return; /* konwojenci wysiedli do walki */
-  /* siedzisko: biodra w początku układu, +z człowieka = przód auta (+x) */
-  float bx = CAB[t].b + 0.085f;
-  M4 seat = m4_mul(*body, m4_mul(m4_translate(bx, CAB[t].y, DRIVER_Z), m4_roty(1.5707963f)));
-  if (i == drive) human_drive_face(scena_seat_talk(0), sc && ps >= 0 ? -0.55f : 0);
-  human_drive(cabin_man(c, i), &seat, v3(0, CAB[t].wy - CAB[t].y, CAB[t].wx - bx), 0.088f, WHEEL_TILT, -steer * 1.2f, g_time + i * 3.7f, eye ? 0 : d2 < 5 * 5 ? 0 : d2 < 13 * 13 ? 1 : 2, eye);
-  if (ps >= 0) { /* kto jedzie z nami: fotel obok kierowcy */
-    seat = m4_mul(*body, m4_mul(m4_translate(bx - 0.01f, CAB[t].y - 0.01f, -DRIVER_Z), m4_roty(1.5707963f)));
-    human_drive_face(sc ? scena_seat_talk(1) : 0, sc ? 0.55f : 0.16f + 0.14f * sinf(g_time * 0.31f));
-    human_drive(ps, &seat, v3(0, 0, 0), 0, 0, 0, g_time + 4.7f, d2 < 6 * 6 ? 0 : d2 < 13 * 13 ? 1 : 2, 0);
-  }
-  if ((i == drive && captive) || (i != drive && (t == VT_TAXI || t == VT_LIMO || t == VT_POLICE) && (c->col + i) % 3)) { /* pasażer */
-    float rb = t == VT_LIMO ? -0.95f : -0.70f;
-    seat = m4_mul(*body, m4_mul(m4_translate((t == VT_POLICE ? CAB[t].b : rb) + 0.085f, CAB[t].y - 0.01f, 0.15f), m4_roty(1.5707963f)));
-    human_drive(t == VT_POLICE ? cabin_man(c, i) : cabin_man(c, i + 5), &seat, v3(0, 0, 0), 0, 0, 0, g_time + i * 2.1f, d2 < 5 * 5 ? 0 : d2 < 13 * 13 ? 1 : 2, 0);
-  }
+  if (!c->ai && i != drive && !dbgShow && ps < 0) return;
+  if ((i == drive && captive && capEmpty) || (c->mis == 3 && capEmpty)) return; /* konwojenci wysiedli do walki */
+  int l = d2 < 5 * 5 ? 0 : d2 < 13 * 13 ? 1 : 2;
+  if (!crew_hides(i, 0) && (c->ai || i == drive || dbgShow)) seat_draw(c, cabin_man(c, i), 0, -steer * 1.2f, phys, pre, i == drive ? scena_seat_talk(0) : 0, i == drive && sc && ps >= 0 ? 0.55f : 0.10f * sinf(g_time * 0.43f + i), eye ? 0 : l, eye);
+  if (ps >= 0 && !crew_hides(i, 1)) seat_draw(c, ps, 1, 0, phys, pre, sc ? scena_seat_talk(1) : 0, sc ? -0.55f : -0.16f - 0.14f * sinf(g_time * 0.31f), l, 0); /* kto jedzie z nami */
+  if ((i == drive && captive) || (i != drive && c->ai && (t == VT_TAXI || t == VT_LIMO || t == VT_POLICE) && (c->col + i) % 3 && !crew_hides(i, 1))) seat_draw(c, t == VT_POLICE ? cabin_man(c, i) : cabin_man(c, i + 5), t == VT_POLICE ? 1 : 2, 0, phys, pre, 0, 0.3f * sinf(g_time * 0.31f + i), l, 0); /* pasażer */
 }
 
 /* oczy siedzącego w aucie (układ świata) i kierunek jazdy jako yaw; seat: 0 kierowca, 1 pasażer obok */
@@ -1361,8 +1359,8 @@ int cars_seat(int i, int seat, V3 *h, float *yaw) {
   if (i < 0 || i >= ncars || !cars[i].alive) return 0;
   KxVehicle *v = kxv(cars[i].veh);
   if (!v) return 0;
-  int t = cars[i].type; float X = CAB[t].b + 0.115f, Y = CAB[t].y + 0.300f - rideH[t];
-  V3 e = kxp_to_world(v->body, v3(X, Y, seat ? -DRIVER_Z : DRIVER_Z)), f = kxp_to_world(v->body, v3(X + 1, Y, seat ? -DRIVER_Z : DRIVER_Z));
+  int t = cars[i].type; float X = CAB[t].b + EYE_X, Y = CAB[t].y + EYE_Y - rideH[t], Z = seat ? -CAB[t].z : CAB[t].z;
+  V3 e = kxp_to_world(v->body, v3(X, Y, Z)), f = kxp_to_world(v->body, v3(X + 1, Y, Z));
   *h = e; *yaw = atan2f(f.x - e.x, f.z - e.z);
   return 1;
 }
@@ -1380,9 +1378,9 @@ void cars_draw(void) {
     KxVehicle *v = kxv(c->veh);
     if (!v) continue;
     /* nadwozie: pełna orientacja bryły (przechył, nurkowanie, dachowanie wynikają z fizyki) */
-    M4 bm = kxp_matrix(v->body);
-    if (g_spaceK != 1) { V3 o = v3(c->x, c->y, c->z); bm = m4_mul(m4_translate(o.x, o.y, o.z), m4_mul(r_space(), m4_mul(m4_translate(-o.x, -o.y, -o.z), bm))); } /* auto w hali albo salonie */
-    M4 body = m4_mul(bm, m4_translate(0, -rideH[c->type], 0));
+    M4 bm = kxp_matrix(v->body), phys, pre; int sp = car_mats(c, &phys, &pre);
+    if (sp) bm = m4_mul(pre, bm); /* auto w hali albo salonie */
+    M4 body = sp ? m4_mul(pre, phys) : phys;
     float ld = d2 / (g_cfg.detail * g_cfg.detail); /* jakość przesuwa progi szczegółu */
     int lod = r_shadow_active() ? (ld < 8 * 8 ? 1 : 2) : ld > 22 * 22 ? 2 : ld > 13 * 13; float ws = vs->wr / 0.17f;
     if (!lod && auto_split(c)) auto_draw(c, &body, car_tint(c));
@@ -1395,7 +1393,7 @@ void cars_draw(void) {
     }
     if (c->load > 0 && ld < 60 * 60) crates_bed_draw(&body, c->load, 0);
     if (!r_shadow_active() && !c->burnt && ld < 26 * 26) { r_deform(c->dent, c->ndent); r_draw(&carSign[c->type][(c->col * 3 + c->park * 5 + c->type) & 3], &body, 0); r_deform(NULL, 0); } /* tablice i napisy na burtach */
-    if (!r_shadow_active() && ld < 26 * 26) cabin_draw(c, i, &body, v->steer, d2);
+    if (!r_shadow_active() && ld < 26 * 26) cabin_draw(c, i, &body, &phys, sp ? &pre : NULL, v->steer, d2);
     /* koła: na ugiętym zawieszeniu, obrót z prędkości, przednie skręcają */
     if (d2 < (r_shadow_active() ? 12 * 12 : 45 * 45))
       for (int w = 0; w < 4; w++) {

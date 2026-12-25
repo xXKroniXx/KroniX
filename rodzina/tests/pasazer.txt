@@ -1,0 +1,45 @@
+wait 10
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+debug time 13
+debug god
+autoplay 0
+debug warp miasto 110 114 1
+wait 60
+log jazda z pasażerem: czeka, wsiada swoimi drzwiami, siedzi, wysiada razem z bohaterem
+debug script m_nico
+until kompan 1 1500 a a
+wait 220
+debug auto typ 2
+debug auto near 0
+wait 5
+press a
+until kompan 2 60
+until kompan 3 400
+until auto 1 400
+until kompan 4 400
+wait 30
+press a
+until kompan 5 300
+until auto 0 60
+until kompan 6 400
+wait 30
+press a
+until auto 1 500
+until kompan 4 500
+log wyrzucenie kierowcy: bohater wyciąga go i sam siada
+debug warp miasto 164 115 1
+wait 200
+debug auto stop 1
+wait 90
+debug auto near 0
+wait 5
+press a
+until auto 1 700
+wait 30
+press a
+until auto 0 60
+until akcja 0 400
+quit

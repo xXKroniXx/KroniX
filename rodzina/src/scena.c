@@ -272,7 +272,8 @@ static int resolve(int sp) {
     if (r && r->vanish) { r->vanish = 0; r->go = 0; } /* już odchodził: wraca do rozmowy */
     return cast_add(C_ENT, b);
   }
-  float x, z;
+  float x, z, ya;
+  if (kompan_take(ty, &x, &z, &ya)) { b = akt_new(sp, S.speakers[sp].id, x, z, ya); return b ? cast_add(C_ENT, b) : -1; } /* wysiadł razem z bohaterem */
   if (!spot_near_hero(&x, &z, 0)) return -1;
   b = akt_new(sp, S.speakers[sp].id, x, z, atan2f(W.px - x, W.pz - z));
   return b ? cast_add(C_ENT, b) : -1;
@@ -388,7 +389,15 @@ void scena_reset(void) { /* nowa mapa albo koniec gry: wskaźniki na postacie s�
   if (D.clear) kxd_end(&D);
 }
 void scena_passenger(int sp) { passSp = sp; }
-int scena_passenger_type(void) { return car_player() >= 0 && !cars_is_captive() ? sp_type(passSp) : -1; }
+/* początek jazdy: aktor ze sceny zostaje kompanem, a gdy go nie było, czeka przy drzwiach pasażera */
+void scena_companion(int sp, int car) {
+  passSp = sp; int ty = sp_type(sp); if (ty < 0) return;
+  float x = 0, z = 0;
+  for (int i = 0; i < W.n; i++) { Ent *e = &W.ents[i]; if (akt_index(e) >= 0 && e->vis && !e->dead && e->htype == ty && dist2p(e) < 14 * 14) { x = e->x; z = e->z; akt_drop(e); break; } }
+  if (car < 0 && !x && !z && !spot_near_hero(&x, &z, 2.2f)) return;
+  kompan_meet(ty, car, x, z);
+}
+int scena_passenger_want(void) { return cars_is_captive() ? -1 : sp_type(passSp); }
 
 /* ---------------------------------------------------------------- polecenia skryptu */
 static Ent *who(const char *id, int *hero) {

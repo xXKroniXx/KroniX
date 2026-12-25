@@ -1,28 +1,18 @@
 /* Części i zniszczenia aut: drzwi, maska i bagażnik na zawiasach, blacha gięta w miejscu uderzenia (r_deform), zderzaki i drzwi, które
  * odpadają jako osobne bryły, stłuczone szyby i reflektory, przebite opony, para, dym, ogień i wybuch, paliwo w baku. */
 #include "auta_int.h"
+#include "auta_dane.h"
 #include "kx_ui.h"
 #include "town_int.h"
 #include "kx_weather.h"
 extern KxWeather g_wx;
 
-const HingeSpec HINGE[VT_N] = {
-  {{-0.045f, 0.245f, 0.225f, 0.345f}, {0.296f, 0.575f, 0.900f, 0.555f}, {-0.842f, 0.512f, -1.030f, 0.285f}},
-  {{-0.110f, 0.215f, 0.225f, 0.335f}, {0.266f, 0.565f, 0.850f, 0.548f}, {-0.343f, 0.534f, -0.888f, 0.302f}},
-  {{-0.100f, 0.170f, 0.225f, 0.325f}, {0.236f, 0.555f, 0.830f, 0.545f}, {-0.366f, 0.504f, -0.862f, 0.293f}},
-  {{0.040f, 0.360f, 0.225f, 0.370f}, {0.416f, 0.600f, 1.200f, 0.585f}, {-1.126f, 0.530f, -1.325f, 0.300f}},
-  {{-0.045f, 0.245f, 0.225f, 0.345f}, {0.296f, 0.575f, 0.900f, 0.555f}, {-0.842f, 0.512f, -1.030f, 0.285f}},
-  {{-0.045f, 0.245f, 0.225f, 0.345f}, {0.296f, 0.575f, 0.900f, 0.555f}, {-0.842f, 0.512f, -1.030f, 0.285f}},
-  {{0.000f, 0.305f, 0.225f, 0.375f}, {0.356f, 0.600f, 1.000f, 0.575f}, {-1.100f, 0.240f, -1.100f, 0.360f}},
-  {{-0.035f, 0.245f, 0.225f, 0.355f}, {0.296f, 0.585f, 0.970f, 0.565f}, {-1.107f, 0.400f, -1.107f, 0.385f}},
-  {{0.122f, 0.537f, 0.311f, 0.433f}, {0.605f, 0.726f, 1.293f, 0.714f}, {-1.574f, 0.605f, -1.574f, 0.555f}},
-  {{0.122f, 0.537f, 0.311f, 0.433f}, {0.605f, 0.726f, 1.293f, 0.714f}, {-1.570f, 0.610f, -1.570f, 0.543f}},
-  {{0.122f, 0.537f, 0.311f, 0.433f}, {0.605f, 0.726f, 1.293f, 0.714f}, {-1.581f, 0.500f, -1.581f, 0.329f}},
-  {{0.122f, 0.537f, 0.311f, 0.433f}, {0.605f, 0.726f, 1.293f, 0.714f}, {-1.562f, 0.616f, -1.562f, 0.476f}}};
-const float FILLER[VT_N][4] = { /* tools/props/auta.py (WLW) */
-  {-0.665f, 0.478f, -0.343f, -0.03f}, {-0.440f, 0.452f, -0.325f, 0.36f}, {-0.440f, 0.440f, -0.308f, 0.60f}, {-0.840f, 0.500f, -0.368f, -0.03f}, {-0.665f, 0.478f, -0.345f, -0.03f}, {-0.665f, 0.478f, -0.343f, -0.03f},
-  {-0.240f, 0.400f, -0.422f, -0.02f}, {-0.095f, 0.430f, -0.350f, -0.08f}, {-0.183f, 0.372f, -0.515f, 0}, {-0.183f, 0.372f, -0.515f, 0}, {-0.183f, 0.372f, -0.515f, 0}, {-0.183f, 0.372f, -0.515f, 0}};
-const char *const CARMESH[VT_N] = {"SEDAN", "COUPE", "ROADSTER", "LIMO", "TAXI", "POLICE", "VAN", "PICKUP", "TRUCK", "COAL", "TANKER", "BOXTRUCK"};
+/* wymiary z modeli: tools/props/auta.py */
+const HingeSpec HINGE[VT_N] = HINGE_DATA;
+const float FILLER[VT_N][4] = FILLER_DATA;
+const CabSpec CAB[VT_N] = CAB_DATA;
+const DoorSpec DOORP[VT_N] = DOORP_DATA;
+const char *const CARMESH[VT_N] = {CARMESH_LIST};
 
 typedef struct { GMesh paint, rest, glass; V3 lo, hi; int has; } PartM;
 static PartM PM[VT_N][CP_N];
@@ -69,8 +59,8 @@ M4 auto_part_tf(const Car *c, int part) {
       float a = c->open[DR_HOOD] * 2.95f * (part == CP_HOODL ? 1 : -1), sl = atan2f(h->hood[3] - h->hood[1], h->hood[2] - h->hood[0]);
       return about(v3(h->hood[0], h->hood[1], 0), m4_mul(m4_rotz(sl), m4_mul(m4_rotx(a), m4_rotz(-sl))));
     }
-    case CP_DOORL: return about(v3(h->door[1], 0, -h->door[3]), m4_roty(-c->open[DR_L] * 1.15f));
-    case CP_DOORR: return about(v3(h->door[1], 0, h->door[3]), m4_roty(c->open[DR_R] * 1.15f));
+    case CP_DOORL: return about(v3(h->door[1], 0, -h->door[3]), m4_roty(-c->open[DR_L] * DOOR_ANG));
+    case CP_DOORR: return about(v3(h->door[1], 0, h->door[3]), m4_roty(c->open[DR_R] * DOOR_ANG));
     case CP_LID:
       if (car_vanlike(c->type)) return about(v3(h->lid[0], 0, -h->lid[3]), m4_roty(-c->open[DR_TRUNK] * 1.95f));
       if (car_bed(c->type)) return about(v3(h->lid[0], h->lid[1], 0), m4_rotz(c->open[DR_TRUNK] * 1.60f));

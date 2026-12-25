@@ -126,7 +126,7 @@ int mission_exec(Cmd *k) {
       scena_passenger(-1);
       for (Cmd *n = k + 1; n < S.cmds + S.ncmds && n < k + 30; n++) {
         if (n->op == OP_FADE || n->op == OP_END || n->op == OP_SAY || (n->op == OP_MISSION && (n->n == MI_BOARD || n->n == MI_MCAR))) break;
-        if (n->op == OP_MISSION && n->n == MI_SUB && strcmp(S.speakers[n->i[0]].id, "vincenzo") && strcmp(S.speakers[n->i[0]].sprite, "-")) { scena_passenger(n->i[0]); break; }
+        if (n->op == OP_MISSION && n->n == MI_SUB && strcmp(S.speakers[n->i[0]].id, "vincenzo") && strcmp(S.speakers[n->i[0]].sprite, "-")) { if (car_player() >= 0) scena_passenger(n->i[0]); else scena_companion(n->i[0], Q.cUsed ? Q.car : -1); break; }
       }
       if (Q.cUsed && car_player() != Q.car) scena_show_car(Q.car, k->s[0], 2.4f);
       return Q.cUsed ? 1 : 0;

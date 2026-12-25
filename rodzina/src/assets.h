@@ -1,6 +1,7 @@
 /* Zasoby proceduralne: warstwy tekstur, modele rekwizytów, postacie 3D. */
 #ifndef ASSETS_H
 #define ASSETS_H
+#include "kx_board.h"
 #include "render.h"
 #include "kx_anim.h"
 
@@ -75,7 +76,7 @@ void goods_counter(MB *dst, int kind, uint32_t seed, M4 tf); /* pod szkłem lady
 #define NBONES 24 /* limit shadera (uBones) */
 enum { B_ROOT, B_PELVIS, B_SPINE, B_HEAD, B_ARM_L, B_FORE_L, B_ARM_R, B_FORE_R, B_LEG_L, B_SHIN_L, B_LEG_R, B_SHIN_R, B_GUN, B_HAIR, B_SKIRT_L, B_SKIRT_R,
   B_HAND_L, B_HAND_R, B_FOOT_L, B_FOOT_R, B_JAW, B_LID, B_CHEST, B_NECK };
-enum { AN_IDLE, AN_WALK, AN_RUN, AN_AIM, AN_SHOOT, AN_HIT, AN_DEAD, AN_TALK, AN_SIT, AN_DANCE, AN_PLAY, AN_DRIVE /* patrz human_drive */, AN_CLIP /* dowolny klip z bazy: pole clip */ };
+enum { AN_IDLE, AN_WALK, AN_RUN, AN_AIM, AN_SHOOT, AN_HIT, AN_DEAD, AN_TALK, AN_SIT, AN_DANCE, AN_PLAY, AN_DRIVE /* patrz human_drive */, AN_CLIP /* dowolny klip z bazy: pole clip */, AN_BODY /* ustawienie z kx_board: patrz human_body */ };
 /* styl ruchu postaci: numery klipów z bazy (assets/people/ruch.bin), dobrane do wieku, budowy i zawodu */
 typedef struct { short walk, run, idle[2], talk[2], sit; float rate; uint8_t mirror, group; } HumanStyle;
 /* pamięć animacji jednej postaci (wystarczy wyzerować): przejścia między klipami, faza kroku z drogi, spojrzenie, szmaciana lalka */
@@ -99,6 +100,7 @@ typedef struct {
   float clipT;      /* AN_CLIP: czas klipu narzucony z gry (> 0) */
   int lie;          /* leży na wznak z głową przeciwnie do yaw */
   float seed;       /* wypełnia human_draw: przesunięcie mrugania */
+  const KxStance *body; /* AN_BODY */
   float hairX, hairZ; /* wychylenie włosów (bezwładność, human_hair_step) */
 } HumanPose;
 /* bezwładność włosów: sprężyna z tłumieniem; speed = prędkość postaci, turn = prędkość obrotu [rad/s] */
@@ -131,8 +133,12 @@ int human_count(void);
 const char *human_name(int i);
 void humans_build(void);
 void human_draw(int type, float x, float y, float z, float yaw, const HumanPose *pose, uint32_t tint);
-void human_drive(int type, const M4 *root, V3 wheel, float r, float tilt, float steer, float t, int lod, int noHead);
-void human_drive_face(float talk, float head); /* najbliższe human_drive: ruch ust 0..1 i skręt głowy (dodatni w lewo) */
+/* Człowiek w układzie pojazdu (kx_board): siedzi, prowadzi, wsiada albo wysiada. car: macierz auta (y = 0 pod kołami), pre: dodatkowe przekształcenie
+ * świata albo NULL; st: przejście z poprzedniej animacji (NULL = sama poza); talk 0..1; eye: widok z oczu (bez głowy), head: macierz głowy w świecie albo NULL */
+void human_body(int type, const KxStance *b, const M4 *car, const M4 *pre, HumanAnim *st, float talk, int lod, int eye, M4 *head);
+void human_body_drop(int type, const KxStance *b, const M4 *car, HumanAnim *st, V3 vel, V3 fall); /* bezwładny upadek z tej pozy */
+void ruch_drop_pose(HumanAnim *st, int type, const M4 *bones, const M4 *root, V3 vel, V3 fall);
+void human_figure(int type, KxFigure *f); /* wymiary postaci dla kx_board */
 void human_studio(int on); /* wokół human_draw w r_portrait_*: zawsze najdokładniejsza siatka */
 unsigned human_portrait(int type); /* tekstura 256x256 z głową postaci */
 void humans_portraits_build(void);

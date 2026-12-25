@@ -960,7 +960,7 @@ static void draw_scene(int what) {
   if (!(what & 2)) return;
   r_tag("rekwizyty"); city_draw_props();
   r_tag("auta"); cars_draw();
-  akcja_draw(); akcja_trunk_draw();
+  akcja_draw(); crew_draw(); kompan_draw(); akcja_trunk_draw();
   r_tag("ulica"); streetlife_draw();
   r_tag("działki"); if (S.maps[W.map].city) { lots_draw(); station_draw(); }
   r_tag("postacie");
@@ -1022,7 +1022,7 @@ void world_draw(void) {
   /* słup światła nad celem misji */
   {
     float mx, mz;
-    if (world_marker_pos(&mx, &mz) && !M()->interior && !scena_on()) {
+    if (world_marker_pos(&mx, &mz) && !M()->interior && !scena_on() && !akcja_active()) {
       float p = 0.75f + 0.25f * sinf(g_time * 3.0f);
       /* miękki słup światła (od ziemi w górę, wygasa z wysokością) + poświata u podstawy */
       float mg = world_ground(mx, mz) + 0.05f;

@@ -166,6 +166,8 @@ static int newGoal; static float cardT0 = -99;
 void hud_new_goal(void) { newGoal = 1; }
 void hud_goal_seen(void) { newGoal = 0; } /* wstawka już go pokazała */
 /* nowy cel: najpierw duży napis na środku, po czterech sekundach w rogu */
+static float cardBot;
+float hud_card_bottom(void) { return g_time - cardT0 < 4.4f && H.objective[0] ? cardBot : 0; } /* dół napisu „Nowy cel”: powiadomienia układają się pod nim */
 static int goal_card(void) {
   static float lastT; if (g_time < lastT) cardT0 = -99;
   lastT = g_time;
@@ -177,6 +179,7 @@ static int goal_card(void) {
   char ln[3][256]; int n = d2_wrap(FONT_SERIF, 34, H.objective, 860, ln, 3);
   float y = 132 - 40 * up, w = 0;
   for (int i = 0; i < n; i++) w = fmaxf(w, d2_text_w(FONT_SERIF, 34, ln[i]));
+  cardBot = w > 520 ? y + 58 + n * 42 : 0;
   kxu_soft(UI_W / 2 - w / 2 - 50, y - 14, w + 100, 58 + n * 42, 0.7f * a);
   kxu_caps_c(FONT_BOLD, 14, UI_W / 2, y, "Nowy cel", 0.34f, kxu_a(UI_GOLD, a));
   d2_hgrad(UI_W / 2 - 150 * e, y + 21, 150 * e, 1.4f, 0x00D8B26A, kxu_a(UI_GOLD, a)); d2_hgrad(UI_W / 2, y + 21, 150 * e, 1.4f, kxu_a(UI_GOLD, a), 0x00D8B26A);

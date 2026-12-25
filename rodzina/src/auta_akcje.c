@@ -3,10 +3,11 @@
 #include "auta_int.h"
 #include "kx_ui.h"
 
-enum { AK_NONE, AK_OPEN, AK_SIT, AK_OUT, AK_PICK, AK_SMASH, AK_DRAG, AK_WIRE, AK_HOOD, AK_TRUNK, AK_BACK, AK_STASH };
+enum { AK_NONE, AK_WALK, AK_BOARD, AK_OUT, AK_PICK, AK_SMASH, AK_WIRE, AK_HOOD, AK_TRUNK, AK_BACK, AK_STASH };
 static struct {
   int st, car, side, crime, next; float t, rate;
   float hx, hz;                /* bohater w układzie auta */
+  int crew, drag; float wx, wz, wyaw; /* zaloga.c: bohater wsiada; dojście do drzwi */
   int clip; float clipT; HumanAnim an;
   float k; V3 cp, ca;          /* wejście kamery 0..1; położenie i cel w układzie auta */
   RCam last; int lastOk;
@@ -18,15 +19,17 @@ static struct {
   /* bagażnik */
   int cur, col, top[2]; CarTrunk *box; const char *boxName;
 } A;
-static struct { int used, type, car, mode; float t; HumanAnim an; } drv[4]; /* kierowcy wysiadający pod lufą (mode 0) albo wyrzucani (1) */
+static struct { int crew, type, mode; } drv[4]; /* kierowcy wysiadający pod lufą (mode 0) albo wyrzucani (1) */
 static struct { int car; float t; } hold = {-1, 0};
 static int hero = -1;
 static float rnd01(void) { return (rand() % 1000) / 1000.0f; }
 static float ease(float t) { t = CLAMP(t, 0, 1); return t * t * (3 - 2 * t); }
 
 int akcja_active(void) { return A.st != AK_NONE; }
-void akcja_map(void) { memset(&A, 0, sizeof A); memset(drv, 0, sizeof drv); A.car = -1; hold.car = -1; }
-static void stop(void) { A.st = AK_NONE; A.t = 0; }
+void akcja_map(void) { memset(&A, 0, sizeof A); for (int k = 0; k < 4; k++) drv[k].crew = -1; A.car = A.crew = -1; hold.car = -1; }
+static void stop(void) { if (A.crew >= 0) crew_free(A.crew); A.crew = -1; A.st = AK_NONE; A.t = 0; }
+int akcja_entering(void) { return A.st == AK_WALK || A.st == AK_BOARD ? A.car : -1; }
+int akcja_shown(void) { return A.k > 0.30f || crew_fpp(); }
 static Car *C_(void) { return A.car >= 0 && A.car < ncars && cars[A.car].alive ? &cars[A.car] : NULL; }
 static const char *item_id(int k) { static const char *const N[] = {"narzedzia", "kanister", "wytrychy"}; return N[k]; }
 static int have(int k) { int i = item_find(item_id(k)); return i >= 0 && H.inv[i] > 0 ? i : -1; }
@@ -42,7 +45,7 @@ static int zone(int *car, V3 *lp) {
     float ox = fmaxf(0, fabsf(l.x) - L), oz = fmaxf(0, fabsf(l.z) - Wd), d = sqrtf(ox * ox + oz * oz);
     if (d >= best) continue;
     V3 q = car_to_world(c, v3(CLAMP(l.x, -L * 0.8f, L * 0.8f), 0.4f, 0)); float dx = q.x - W.px, dz = q.z - W.pz, dl = sqrtf(dx * dx + dz * dz) + 1e-4f;
-    if ((dx * sinf(W.yaw) + dz * cosf(W.yaw)) / dl < 0.25f) continue;
+    if ((dx * sinf(W.yaw) + dz * cosf(W.yaw)) / dl < (d < 0.34f ? -0.12f : 0.25f)) continue; /* tuż przy aucie wystarczy stać bokiem */
     best = d; *car = i; *lp = l;
     z = c->ai || fabsf(c->speed) > 0.5f ? Z_DOOR : l.x > HINGE[c->type].hood[0] + 0.24f ? Z_HOOD : l.x < -L + 0.34f ? Z_TRUNK : Z_DOOR;
   }
@@ -61,18 +64,22 @@ static int cam_free(const Car *c, V3 p) { /* czy z tego miejsca widać auto (śc
 }
 static void cam_side(int close) {
   Car *c = C_(); const HingeSpec *h = &HINGE[c->type]; float s = (float)A.side, dx = (h->door[0] + h->door[1]) / 2;
-  V3 F[5] = {{dx - 1.35f, 1.02f, s * 1.75f}, {dx + 1.55f, 1.05f, s * 1.65f}, {dx - 0.15f, 1.12f, s * 2.25f}, {dx - 1.9f, 1.30f, s * 0.9f}, {dx - 0.4f, 1.9f, s * 1.1f}};
+  V3 F[5] = {{dx - 1.40f, 1.02f, s * 1.50f}, {dx + 1.55f, 1.05f, s * 1.65f}, {dx - 0.15f, 1.12f, s * 2.25f}, {dx - 1.9f, 1.30f, s * 0.9f}, {dx - 0.4f, 1.9f, s * 1.1f}};
   if (close) for (int k = 0; k < 3; k++) { F[k].x = dx + (F[k].x - dx) * 0.72f; F[k].z = s * (0.42f + (fabsf(F[k].z) - 0.42f) * 0.70f); F[k].y -= 0.10f; }
   int k = 0; while (k < 4 && !cam_free(c, F[k])) k++;
   A.cp = F[k]; A.ca = v3(dx - 0.02f, close ? 0.50f : 0.52f, s * (close ? 0.44f : 0.36f));
 }
 int akcja_cam(RCam *cam) { /* cam: zwykły widok; wynik: widok sceny z płynnym przejściem */
   static float lastT; float dt = CLAMP(g_time - lastT, 0, 0.1f); lastT = g_time;
-  int on = A.st != AK_NONE && A.st != AK_BACK && !(A.st == AK_OUT && A.t > 1.0f);
+  int on = A.st != AK_NONE && A.st != AK_BACK;
   Car *c = C_();
   A.k = CLAMP(A.k + (on ? dt / 0.42f : -dt / 0.45f), 0, 1);
   if (g_kxu_snap) A.k = on;
   if (A.k <= 0 || !c) { A.k = 0; return 0; }
+  if (crew_fpp() && (A.st == AK_BOARD || A.st == AK_OUT || A.st == AK_BACK) && crew_used(A.crew)) { /* wsiadanie z oczu */
+    V3 e; float y, pt; crew_eye(A.crew, &e, &y, &pt); float k = A.st == AK_BACK ? ease(A.k) : ease(A.k * 1.4f);
+    cam->pos = v3add(v3mul(cam->pos, 1 - k), v3mul(e, k)); cam->yaw += wrap_pi(y - cam->yaw) * k; cam->pitch += (pt - cam->pitch) * k; return 1;
+  }
   V3 p = car_to_world(c, A.cp), t = car_to_world(c, A.ca), d = v3sub(t, p); float k = ease(A.k), yaw = atan2f(d.x, d.z), pit = atan2f(d.y, sqrtf(d.x * d.x + d.z * d.z));
   float g = world_ground_at(p.x, p.y, p.z) + 0.25f; if (p.y < g) p.y = g;
   cam->pos = v3(cam->pos.x + (p.x - cam->pos.x) * k, cam->pos.y + (p.y - cam->pos.y) * k, cam->pos.z + (p.z - cam->pos.z) * k);
@@ -82,71 +89,58 @@ int akcja_cam(RCam *cam) { /* cam: zwykły widok; wynik: widok sceny z płynnym 
 
 /* ---------------------------------------------------------------- bohater i kierowcy w kadrze */
 static void clip_set(const char *n) { A.clip = human_clip(n); A.clipT = 0; }
+static int hero_t(void) { if (hero < 0) hero = human_find("vincenzo"); return hero; }
 static void hero_stand(void) { /* przy klamce */
-  const HingeSpec *h = &HINGE[C_()->type];
-  A.hx = h->door[0] + 0.100f; A.hz = A.side * (h->door[3] + 0.250f);
+  KxSeat q; float y; car_seat_spec(C_(), 0, A.side, &q); kxb_stand(&q, 0, &A.hx, &A.hz, &y); A.hx += 0.06f; A.hz += A.side * 0.02f;
 }
 static void hero_draw(float x, float y, float z, float yaw) {
   Car *c = C_(); if (!c) return;
-  if (hero < 0) hero = human_find("vincenzo");
   V3 w = car_to_world(c, v3(x, 0, z)); float gy = world_ground_at(w.x, c->y + 0.3f, w.z);
   HumanPose p; memset(&p, 0, sizeof p);
-  p.anim = AN_CLIP; p.clip = A.clip; p.t = A.clipT; p.mirror = A.side > 0;
-  human_draw(hero, w.x, fmaxf(gy, c->y) + y, w.z, c->ang + PI_F / 2 + yaw, &p, 0);
+  p.anim = AN_CLIP; p.clip = A.clip; p.t = A.clipT; p.clipT = A.clipT + 1e-3f; p.mirror = A.side > 0; p.st = &A.an;
+  human_draw(hero_t(), w.x, fmaxf(gy, c->y) + y, w.z, c->ang + PI_F / 2 + yaw, &p, 0);
 }
 void akcja_draw(void) {
-  if (A.k > 0.30f && C_()) {
-    float in_ = A.side < 0 ? PI_F / 2 : -PI_F / 2; /* twarzą do auta: yaw 0 świata auta = +x */
-    const CabSpec *q = &CAB[C_()->type];
-    if (A.st == AK_OPEN || A.st == AK_PICK || A.st == AK_SMASH || A.st == AK_DRAG) {
-      float b = A.st == AK_OPEN ? ease((A.clipT - 0.45f) / 0.45f) : 0;
-      hero_draw(A.hx - 0.05f * b, 0, A.hz + A.side * 0.04f * b, in_ - PI_F / 2);
-    } else if (A.st == AK_SIT) {
-      float e = ease((A.clipT - 0.12f) / (human_clip_dur(A.clip) * 0.86f - 0.12f));
-      hero_draw(A.hx - 0.05f + (q->b + 0.085f - A.hx + 0.05f) * e, 0.075f * e, A.hz + (A.side * 0.37f - A.hz) * e, in_ - PI_F / 2);
-    } else if (A.st == AK_OUT) {
-      float e = 1 - ease(A.clipT / (human_clip_dur(A.clip) * 0.80f));
-      hero_draw(A.hx - 0.08f + (q->b + 0.085f - A.hx + 0.08f) * e, 0.075f * e, A.hz + (A.side * 0.35f - A.hz) * e, -in_ - PI_F / 2);
-    }
+  if (!akcja_shown() || !C_()) return;
+  if (A.st == AK_WALK && !crew_fpp()) {
+    HumanPose p; memset(&p, 0, sizeof p); p.anim = A.rate > 1.8f ? AN_RUN : AN_WALK; p.st = &A.an; p.t = g_time;
+    human_draw(hero_t(), A.wx, world_ground_at(A.wx, C_()->y + 0.3f, A.wz), A.wz, A.wyaw, &p, 0);
   }
-  for (int k = 0; k < 4; k++) if (drv[k].used) { /* kierowca */
-    Car *c = &cars[drv[k].car]; if (!c->alive) { drv[k].used = 0; continue; }
-    const HingeSpec *h = &HINGE[c->type]; const CabSpec *q = &CAB[c->type]; int cl = human_clip("car_exit");
-    float r = drv[k].mode ? 1.7f : 1.15f, t = drv[k].t - (drv[k].mode ? 0.35f : 0.30f); if (t < 0) t = 0;
-    float e = 1 - ease(t * r / (human_clip_dur(cl) * 0.8f)), hx = h->door[0] + 0.05f, hz = -(h->door[3] + 0.25f);
-    V3 w = car_to_world(c, v3(hx + (q->b + 0.085f - hx) * e, 0, hz + (-0.15f - 0.20f - hz) * e)); float gy = world_ground_at(w.x, c->y + 0.3f, w.z);
-    HumanPose p; memset(&p, 0, sizeof p); p.anim = AN_CLIP; p.clip = cl; p.t = t * r;
-    human_draw(drv[k].type, w.x, fmaxf(gy, c->y) + 0.075f * e, w.z, c->ang + PI_F, &p, 0);
-  }
+  if (A.st == AK_PICK || A.st == AK_SMASH) hero_draw(A.hx, 0, A.hz, A.side < 0 ? 0 : PI_F);
 }
-int akcja_driver_hidden(int i) { for (int k = 0; k < 4; k++) if (drv[k].used && drv[k].car == i) return 1; return 0; }
-static void driver_out(int i, int mode) {
-  for (int k = 0; k < 4; k++) if (!drv[k].used) {
-    drv[k].used = 1; drv[k].car = i; drv[k].type = cabin_man(&cars[i], i); drv[k].mode = mode; drv[k].t = 0;
-    auto_open(&cars[i], DR_L, 1); cars[i].ai = 0; cars[i].keys = 1; cars[i].locked = 0; cars[i].eng = 1; cars[i].keep = cars[i].keep;
-    sfx_play_at(SFX_CARDOOR, 2); return;
+static void driver_out(int i, int mode) { /* 0: sam wysiada z rękami w górze, 1: wyciągany przez bohatera (A.crew) */
+  for (int k = 0; k < 4; k++) if (drv[k].crew < 0) {
+    int ty = cabin_man(&cars[i], i), n = mode ? crew_drag(A.crew, ty, 0) : crew_start(ty, i, 0, -1, 1, 0, 1.45f, NULL);
+    if (n >= 0) { drv[k].crew = n; drv[k].type = ty; drv[k].mode = mode; }
+    cars[i].ai = 0; cars[i].keys = 1; cars[i].locked = 0; cars[i].eng = 1; return;
   }
 }
 
 /* ---------------------------------------------------------------- przejścia między krokami */
-static void begin(int i, int st) { A.st = st; A.car = i; A.t = 0; A.sus = A.susT = 0; A.rate = law_stars() ? 2.1f : 1.55f; W.vx = W.vz = 0; memset(&A.an, 0, sizeof A.an); }
-static void go_open(void) { A.st = AK_OPEN; A.t = 0; clip_set("car_open"); hero_stand(); cam_side(0); sfx_play(SFX_CARDOOR); }
+static void begin(int i, int st) { A.st = st; A.car = i; A.t = 0; A.sus = A.susT = 0; A.rate = law_stars() ? 1.95f : 1.35f; W.vx = W.vz = 0; memset(&A.an, 0, sizeof A.an); A.crew = -1; A.drag = 0; }
+static void go_board(float x, float z, float yaw) { /* z tego miejsca łapie za klamkę */
+  A.st = AK_BOARD; A.t = 0; cam_side(0); A.crew = crew_start(hero_t(), A.car, 0, A.side, 0, 1, A.rate, &A.an);
+  if (A.crew < 0) { cars_take(A.car); stop(); return; }
+  crew_from(A.crew, x, z, yaw);
+}
+static void go_walk(void) { A.st = AK_WALK; A.t = 0; A.wx = W.px; A.wz = W.pz; A.wyaw = W.yaw; cam_side(0); }
+static void go_open(void) { V3 w = car_to_world(C_(), v3(A.hx, 0, A.hz)); go_board(w.x, w.z, wrap_pi(C_()->ang + (A.side < 0 ? 0 : PI_F))); } /* prosto z pozy przy zamku */
 static void go_wire(void) {
   Car *c = C_(); const CabSpec *q = &CAB[c->type];
   A.st = AK_WIRE; A.t = 0; A.needle = 0; A.prog = 0; A.spark = 0;
-  A.cp = v3(q->b + 0.10f, q->y + 0.27f, DRIVER_Z + 0.02f); A.ca = v3(q->wx + 0.05f, q->wy - 0.02f, DRIVER_Z + 0.09f);
+  A.cp = v3(q->b + 0.10f, q->y + 0.27f, CAB[c->type].z + 0.02f); A.ca = v3(q->wx + 0.05f, q->wy - 0.02f, CAB[c->type].z + 0.09f);
 }
 static void go_out_fpp(Car *c, float x, float z) { W.gy = world_ground_at(x, c->y, z); W.px = W.ppx = x; W.pz = W.ppz = z; }
 void akcja_exit(void) { /* gracz wysiada (vehicle.c sprawdził prędkość) */
-  int i = drive; Car *c = &cars[i]; float x, z;
-  if (!cars_out_spot(i, &x, &z)) return;
-  V3 l = car_to_local(c, v3(x, c->y, z));
-  begin(i, AK_OUT); A.side = l.z < 0 ? -1 : 1; A.rate *= 1.05f;
-  hero_stand(); clip_set("car_exit"); cam_side(0);
-  auto_open(c, A.side < 0 ? DR_L : DR_R, 1); sfx_play(SFX_CARDOOR);
+  int i = drive; Car *c = &cars[i]; float x, z, y;
+  int side = car_side_free(c, 0, -1) ? -1 : car_side_free(c, 0, 1) ? 1 : 0;
+  if (!side) { cars_force_out(); return; }
+  begin(i, AK_OUT); A.side = side; A.rate *= 0.92f; cam_side(0);
+  KxSeat s; car_seat_spec(c, 0, side, &s); kxb_stand(&s, 1, &x, &z, &y);
+  A.crew = crew_start(hero_t(), i, 0, side, 1, 1, A.rate, NULL);
   drive = -1; c->speed = 0; if (c->own == 1) c->eng = 0;
-  go_out_fpp(c, x, z); W.yaw = c->ang + (A.side < 0 ? PI_F / 2 : -PI_F / 2) + PI_F / 2 * 0; W.pitch = 0;
-  W.yaw = wrap_pi(atan2f(x - c->x, z - c->z));
+  V3 p = car_to_world(c, v3(x, 0, z)); go_out_fpp(c, p.x, p.z);
+  W.yaw = wrap_pi(c->ang + PI_F / 2 - y); W.pitch = 0;
   audio_engine(0, 0);
 }
 static void pick_begin(int lid) {
@@ -169,7 +163,7 @@ int auta_use(void) {
   if (c->ai) { /* z kierowcą w środku: otwórz drzwi i wyciągnij go */
     if (fabsf(c->speed) > 1.5f) { ui_toast("Za szybko jedzie"); return 1; }
     if (c->type == VT_POLICE) return cars_enter();
-    begin(i, AK_DRAG); A.side = -1; clip_set("car_drag"); hero_stand(); cam_side(0); A.next = 0;
+    begin(i, AK_WALK); A.side = -1; A.drag = 1; go_walk();
     c->aimT = 9; c->stuckT = 0;
     return 1;
   }
@@ -184,8 +178,8 @@ int auta_use(void) {
     if (!c->own && !c->trInit && !c->keys) { pick_begin(1); return 1; }
     A.lid = 0; return 1;
   }
-  begin(i, c->locked && !c->own ? AK_PICK : AK_OPEN); A.side = side;
-  if (A.st == AK_PICK) { sfx_play(SFX_LOCK); pick_begin(0); } else go_open();
+  begin(i, c->locked && !c->own ? AK_PICK : AK_WALK); A.side = side;
+  if (A.st == AK_PICK) { sfx_play(SFX_LOCK); pick_begin(0); } else go_walk();
   return 1;
 }
 const char *auta_prompt(void) {
@@ -233,7 +227,7 @@ static int driver_aimed(void) {
   for (int i = 0; i < ncars; i++) {
     Car *c = &cars[i];
     if (!c->alive || !c->ai || c->type == VT_POLICE || c->mis || c->panicT > 0 || fabsf(c->x - W.px) > 9 || fabsf(c->z - W.pz) > 9) continue;
-    V3 p = car_to_world(c, v3(CAB[c->type].b + 0.10f, CAB[c->type].y + 0.22f, DRIVER_Z)); float x = p.x - W.px, y = p.y - W.gy - 0.78f, z = p.z - W.pz, d = sqrtf(x * x + y * y + z * z);
+    V3 p = car_to_world(c, v3(CAB[c->type].b + 0.10f, CAB[c->type].y + 0.22f, CAB[c->type].z)); float x = p.x - W.px, y = p.y - W.gy - 0.78f, z = p.z - W.pz, d = sqrtf(x * x + y * y + z * z);
     float cs = (x * dx + y * dy + z * dz) / fmaxf(d, 0.01f), an = acosf(CLAMP(cs, -1, 1)) - 0.34f / fmaxf(d, 0.5f);
     if (d < 8.5f && an < best && world_los(W.px, W.pz, c->x, c->z)) { best = an; b = i; }
   }
@@ -368,22 +362,20 @@ static void hood_update(Car *c, float dt) {
 static void enter_done(Car *c) {
   int i = A.car, foreign = c->own == 0;
   cars_take(i);
-  auto_open(c, A.side < 0 ? DR_L : DR_R, 0);
+  if (A.crew >= 0) { crew_free(A.crew); A.crew = -1; }
   if (!c->keys && foreign) { go_wire(); return; }
   if (c->eng < 1) sfx_play(SFX_STARTER);
   c->keys = 1; A.st = AK_BACK; A.t = 0;
 }
 void akcja_update(void) {
   const float dt = 1.0f / 60;
-  for (int k = 0; k < 4; k++) if (drv[k].used) {
-    Car *c = &cars[drv[k].car]; if (!c->alive) { drv[k].used = 0; continue; }
-    drv[k].t += dt;
-    float T = drv[k].mode ? 0.35f + human_clip_dur(human_clip("car_exit")) / 1.7f * 0.86f : 0.30f + human_clip_dur(human_clip("car_exit")) / 1.15f;
-    if (drv[k].t >= T) {
-      const HingeSpec *h = &HINGE[c->type]; V3 w = car_to_world(c, v3(h->door[0] + 0.05f, 0, -(h->door[3] + 0.25f)));
-      if (streetlife_surrender(w.x, w.z, c->ang + PI_F, drv[k].type, drv[k].mode)) {} else streetlife_flee(w.x, w.z, c->ang + PI_F);
-      drv[k].used = 0;
-    }
+  for (int k = 0; k < 4; k++) if (drv[k].crew >= 0) {
+    int n = drv[k].crew; float x, z, y;
+    if (!crew_where(n, &x, &z, &y)) { drv[k].crew = -1; continue; }
+    if (!(drv[k].mode ? crew_time(n) > 1.30f : crew_done(n))) continue;
+    HumanAnim *an = streetlife_surrender(x, z, y, drv[k].type, drv[k].mode);
+    if (!an) streetlife_flee(x, z, y); else if (drv[k].mode) crew_fall(n, an, 1.9f); else if (crew_anim(n)) *an = *crew_anim(n);
+    crew_free(n); drv[k].crew = -1;
   }
   for (int i = 0; i < ncars; i++) { if (cars[i].aimT > 0) cars[i].aimT -= dt; if (cars[i].panicT > 0) cars[i].panicT -= dt; }
   if (!g_autoplay) holdup_update(dt);
@@ -393,27 +385,24 @@ void akcja_update(void) {
   if (!c || c->burnt || W.trans || script_blocking() || g_autoplay) { if (c) { auto_open(c, DR_L, 0); auto_open(c, DR_R, 0); } stop(); return; }
   A.t += dt; A.clipT += dt * A.rate;
   float dur = A.clip >= 0 ? human_clip_dur(A.clip) : 1;
-  int dr = A.side < 0 ? DR_L : DR_R;
   switch (A.st) {
-    case AK_OPEN:
-      if (A.clipT > 0.45f && c->openTo[dr] < 1) auto_open(c, dr, 1);
-      if (!c->own) suspicion(dt, 0);
-      if (A.clipT >= dur * 0.82f) { A.st = AK_SIT; A.t = 0; clip_set("car_enter"); }
+    case AK_WALK: { /* kilka kroków do drzwi */
+      KxSeat q; float tx, tz, ty; car_seat_spec(c, 0, A.side, &q); kxb_stand(&q, 0, &tx, &tz, &ty); float v = A.rate > 1.8f || A.drag ? 2.7f : 1.55f;
+      if (walk_step(c, &A.wx, &A.wz, &A.wyaw, tx, tz, v, dt) || A.t > 3) {
+        go_board(A.wx, A.wz, A.wyaw);
+        if (A.drag) { A.drag = 0; if (c->ai) { law_crime(CR_CARJACK, c->x, c->z); driver_out(A.car, 1); } }
+      }
       break;
-    case AK_SIT:
-      if (A.clipT > dur * 0.80f && c->openTo[dr] > 0) { auto_open(c, dr, 0); sfx_play(SFX_CARDOOR2); }
-      if (A.clipT >= dur) enter_done(c);
+    }
+    case AK_BOARD:
+      if (c->aimT > 0) c->aimT = 0.5f;
+      if (!c->own && crew_time(A.crew) < 1) suspicion(dt, 0);
+      if (crew_done(A.crew)) enter_done(c);
       break;
     case AK_OUT:
-      if (A.clipT >= dur * 0.88f && c->openTo[dr] > 0) { auto_open(c, dr, 0); sfx_play(SFX_CARDOOR2); }
-      if (A.clipT >= dur) { A.st = AK_BACK; A.t = 0; }
+      if (crew_done(A.crew)) { A.st = AK_BACK; A.t = 0; }
       break;
-    case AK_BACK: stop(); break;
-    case AK_DRAG:
-      c->aimT = 0.5f;
-      if (A.clipT > 0.3f && !A.next) { A.next = 1; law_crime(CR_CARJACK, c->x, c->z); driver_out(A.car, 1); }
-      if (A.next && A.clipT >= dur) { A.st = AK_SIT; A.t = 0; clip_set("car_enter"); }
-      break;
+    case AK_BACK: if (A.k < 0.32f || A.t > 0.6f || A.crew < 0) stop(); break; /* wysiadł: stoi, dopóki kamera nie wróci do jego oczu */
     case AK_SMASH:
       if (A.clipT > 0.52f && !A.next) { A.next = 1; cars_glass(A.car, A.side < 0 ? 1 : 2); gfx_shake(3); streetlife_scare(c->x, c->z, 3); if (streetlife_witness(c->x, c->z, 16)) { A.sus = fminf(1, A.sus + 0.55f); if (A.sus >= 1) law_crime(CR_THEFT, c->x, c->z); } }
       if (A.clipT >= dur * 0.95f) { c->locked = 0; go_open(); }
@@ -564,12 +553,18 @@ void auta_debug(const char *w, float a) {
     if (k >= 0) { cars[k].mis = 0; cars[k].keep = 0; } fprintf(stderr, "patrol %d\n", k); return;
   }
   if (!strcmp(w, "stop")) { bd = 1e9f; put = -1; for (int k = 0; k < ncars; k++) if (cars[k].alive && cars[k].ai && !cars[k].cop) { float d = (cars[k].x - W.px) * (cars[k].x - W.px) + (cars[k].z - W.pz) * (cars[k].z - W.pz); if (d < bd) { bd = d; put = k; } } if (put >= 0) cars[put].aimT = 60; }
+  if (!strcmp(w, "typ")) { bd = 1e9f; for (int k = 0; k < ncars; k++) if (cars[k].alive && !cars[k].ai && cars[k].type == (int)a) { float d = (cars[k].x - W.px) * (cars[k].x - W.px) + (cars[k].z - W.pz) * (cars[k].z - W.pz); if (d < bd) { bd = d; put = k; } } return; } /* następne polecenia dotyczą najbliższego auta tego typu */
   if (put >= 0 && put < ncars && cars[put].alive) i = put;
   if (drive >= 0) i = drive;
   if (i < 0) return;
   Car *c = &cars[i];
+  if (!strcmp(w, "cam")) { /* kadry testowe wokół drzwi: 1 z tyłu, 2 z przodu, 3 z góry, 4 przez przednią szybę; ujemne = prawa strona, 0 = zwykła kamera */
+    int k = abs((int)a); float s = a < 0 ? 1 : -1, dx = (HINGE[c->type].door[0] + HINGE[c->type].door[1]) / 2; if (!k) { world_debug_cam(NULL); return; }
+    V3 P[5] = {{0, 0, 0}, {dx - 0.95f, 0.85f, s * 1.45f}, {dx + 1.25f, 0.95f, s * 1.35f}, {dx - 0.1f, 1.75f, s * 1.25f}, {dx + 1.05f, 0.85f, -s * 0.10f}}, p = car_to_world(c, P[k > 4 ? 4 : k]), t = car_to_world(c, v3(dx - 0.05f, 0.47f, s * 0.36f));
+    float v[5] = {p.x, p.y, p.z, atan2f(t.x - p.x, t.z - p.z), atan2f(t.y - p.y, sqrtf((t.x - p.x) * (t.x - p.x) + (t.z - p.z) * (t.z - p.z)))}; world_debug_cam(v); return;
+  }
   if (!strcmp(w, "hood")) auto_open(c, DR_HOOD, a); else if (!strcmp(w, "trunk")) { auto_open(c, DR_TRUNK, a); } else if (!strcmp(w, "doors")) { auto_open(c, DR_L, a); auto_open(c, DR_R, a); }
-  else if (!strcmp(w, "aim")) { V3 q = car_to_world(c, v3(a > 0 ? a : 2.4f, 0, -1.3f)), p = car_to_world(c, v3(CAB[c->type].b + 0.10f, CAB[c->type].y + 0.22f, DRIVER_Z)); W.px = W.ppx = q.x; W.pz = W.ppz = q.z; W.yaw = atan2f(p.x - q.x, p.z - q.z); W.pitch = atan2f(p.y - W.gy - 0.78f, sqrtf((p.x - q.x) * (p.x - q.x) + (p.z - q.z) * (p.z - q.z))); }
+  else if (!strcmp(w, "aim")) { V3 q = car_to_world(c, v3(a > 0 ? a : 2.4f, 0, -1.3f)), p = car_to_world(c, v3(CAB[c->type].b + 0.10f, CAB[c->type].y + 0.22f, CAB[c->type].z)); W.px = W.ppx = q.x; W.pz = W.ppz = q.z; W.yaw = atan2f(p.x - q.x, p.z - q.z); W.pitch = atan2f(p.y - W.gy - 0.78f, sqrtf((p.x - q.x) * (p.x - q.x) + (p.z - q.z) * (p.z - q.z))); }
   else if (!strcmp(w, "hp")) c->hp = a; else if (!strcmp(w, "fuel")) c->fuel = a; else if (!strcmp(w, "lock")) { c->locked = a > 0; c->keys = 0; } else if (!strcmp(w, "fire")) c->fireT = 0.01f + a; else if (!strcmp(w, "boom")) cars_explode(i);
   else if (!strcmp(w, "hit")) { static int n; float L = VS[c->type].L; V3 P[4] = {{L, 0.4f, -0.2f}, {0.1f, 0.4f, -0.42f}, {-L, 0.4f, 0.1f}, {L, 0.4f, 0.25f}}; auto_hit(i, car_to_world(c, P[n++ & 3]), a); }
   else if (!strcmp(w, "own")) { c->own = (int)a; c->trInit = 1; c->tr.cash = 340; c->tr.wpn[WPN_TOMMY] = 1; c->tr.ammo[WPN_TOMMY] = 50; int k = 0; for (int q = 0; q < 4; q++) { c->tr.it[k].id = (short)item_find((const char *[]){"whisky", "apteczka", "naboje_t", "chleb"}[q]); c->tr.it[k++].n = 2; } }
