@@ -80,6 +80,11 @@ void hand_props_build(void) {
         mb_paint(0xFF3A1E1A, L_LEATHER); mb_rbox(&b, v3(-0.015f, -0.155f, -0.046f), v3(0.015f, -0.080f, 0.046f), 0.006f); mb_paint(0xFFC8A860, L_BRASS); mb_box(&b, v3(-0.016f, -0.082f, -0.036f), v3(0.016f, -0.078f, 0.036f));
         mb_paint(0xFF3A1E1A, L_LEATHER); for (int s = -1; s <= 1; s += 2) mb_box(&b, v3(-0.002f, -0.080f, s * 0.030f - 0.002f), v3(0.002f, 0.0f, s * 0.030f + 0.002f)); mb_box(&b, v3(-0.002f, -0.003f, -0.032f), v3(0.002f, 0.001f, 0.032f));
         break;
+      case PR_CLIPBOARD: /* deseczka z listem przewozowym (leży na lewym przedramieniu) i ołówek: osobno niżej */
+        mb_paint(0xFF7A5230, L_WOOD); mb_box(&b, v3(-0.048f, -0.003f, -0.062f), v3(0.048f, 0.001f, 0.066f)); mb_paint(0xFFF0EADA, L_PLASTER); mb_box(&b, v3(-0.043f, 0.001f, -0.058f), v3(0.043f, 0.0022f, 0.054f));
+        mb_paint(0xFF6A6458, L_PLASTER); for (int i = 0; i < 9; i++) mb_box_faces(&b, v3(-0.036f, 0.0022f, 0.040f - i * 0.0105f), v3(0.036f - (i * 7 % 5) * 0.007f, 0.0026f, 0.0425f - i * 0.0105f), 8);
+        mb_paint(0xFFB8BCC4, L_CHROME); mb_box(&b, v3(-0.016f, 0.001f, 0.052f), v3(0.016f, 0.007f, 0.066f));
+        break;
       case PR_COUNT: mb_paint(0xFF5A3420, L_WOOD); mb_cyl_z(&b, v3(0, 0, 0.15f), 0.0028f, 0.40f, 6, 3); mb_paint(0xFFE8E0D0, L_CLOTH); mb_box(&b, v3(-0.002f, -0.010f, -0.04f), v3(0.002f, -0.008f, 0.34f)); break;
     }
     if (b.n) { if (k == PR_COUNT) bow = gm_upload(&b); else PM[k] = gm_upload(&b); }
@@ -128,6 +133,7 @@ void hand_prop_draw(int prop, V3 hl, V3 hr, V3 dl, V3 dr, V3 neck, V3 head, floa
     case PR_PAPERS: m = basis(v3add(hl, v3add(v3mul(dl, -0.05f), v3(0, 0.022f, 0))), fw, up); break;
     case PR_SPONGE: m = basis(v3add(hr, v3mul(dr, 0.02f)), fw, up); break;
     case PR_CANE: { V3 u = v3norm(v3sub(hr, v3(hr.x + fw.x * 0.05f, gy, hr.z + fw.z * 0.05f))); float k = (hr.y - gy) / 0.40f; m = m4_mul(basis(hr, v3cross(rt, u), u), m4_scale(1, k > 0.3f ? k : 0.3f, 1)); break; }
+    case PR_CLIPBOARD: m = basis(v3add(hl, v3add(v3mul(dl, 0.03f), v3add(v3mul(fw, 0.045f), v3(rt.x * 0.015f, 0.022f, rt.z * 0.015f)))), v3add(fw, v3(rt.x * 0.25f, 0.42f, rt.z * 0.25f)), up); break;
     case PR_HANDBAG: m = basis(v3add(hl, v3mul(dl, -0.06f)), fw, up); break;
     default: m = basis(hr, fw, up); break; /* teczka, butelka, kubek: pionowo z prawej dłoni */
   }

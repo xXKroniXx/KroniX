@@ -54,7 +54,7 @@ enum { SFX_BLIP, SFX_OK, SFX_CANCEL, SFX_HIT, SFX_CRIT, SFX_FIRE, SFX_HEAL, SFX_
        SFX_PISTOL, SFX_TOMMY, SFX_SHOTGUN, SFX_PUNCH, SFX_RELOAD, SFX_EMPTY, SFX_STEP, SFX_HURT,
        SFX_HORN, SFX_PHONE, SFX_GLASS, SFX_BELL, SFX_TYPE, SFX_PAPER, SFX_CAR, SFX_TRAIN, SFX_SIREN, SFX_EXPLOSION, SFX_THUNDER,
        SFX_SWING, SFX_BLOCK, SFX_CARDOOR, SFX_CARDOOR2 /* zatrzaśnięcie */, SFX_STARTER, SFX_LOCK, SFX_LOCKOK, SFX_SLIDE, SFX_TICK,
-       SFX_MAGOUT, SFX_MAGIN, SFX_RACK, SFX_SHELL, SFX_PUMP, SFX_NOZZLE, SFX_FLOW, SFX_GALLON, SFX_COUNT };
+       SFX_MAGOUT, SFX_MAGIN, SFX_RACK, SFX_SHELL, SFX_PUMP, SFX_NOZZLE, SFX_FLOW, SFX_GALLON, SFX_CRATE, SFX_COUNT };
 void game_audio_setup(void); /* sounds.c: rejestruje utwory i efekty w silniku */
 int art_exists(const char *name);
 extern int g_headbob;   /* kołysanie kamery przy chodzeniu: 0 wył., 1 słabe, 2 normalne */
@@ -143,7 +143,7 @@ enum { DK_CHIMNEY, DK_GASHOLDER, DK_WATERTOWER, DK_STOCKGATE, DK_CATTLE, DK_BOXC
        DK_LOOKOUT, DK_RADIOMAST, DK_LUMBER, DK_COAL, DK_STALL,
        /* town_lot.c */
        DK_GASSTATION, DK_PARKROW, DK_PARKBOOTH, DK_TERMINAL, DK_HANGAR, DK_TRIMOTOR, DK_BIPLANE, DK_WINDSOCK, DK_RACETRACK, DK_GRANDSTAND,
-       DK_WHITECITY, DK_FERRIS, DK_CAROUSEL, DK_TENT, DK_COUNT };
+       DK_WHITECITY, DK_FERRIS, DK_CAROUSEL, DK_TENT, DK_LOADBAY /* praca.c: stos skrzyń i ciężarówka */, DK_TRUCKSPOT /* zaparkowana ciężarówka: s = typ */, DK_COUNT };
 
 typedef struct {
   char id[24], name[48], music[24], bg[24];
@@ -592,6 +592,24 @@ void people_names(const Osoba *o, const char **first, const char **last);
 const char *people_job(const Osoba *o);
 const char *people_line(const Osoba *o, unsigned h);
 void people_say(const char *who, const char *line);
+/* praca.c: tragarze przy ciężarówkach; i = miejsce * 4 + rola (0, 1 tragarze, 2 na pace, 3 brygadzista) */
+typedef struct { float x, y, z, ang, t, blend, atYaw; int clip, gest, prop, walk, once; V3 at; } WorkPose;
+void work_map(void);
+int work_slots(void);
+int work_spot(int i, float *x, float *z, float *yaw, int *role);
+int work_ready(int i);
+void work_join(int i);
+void work_leave(int i, int gone);
+void work_update(float dt);
+int work_pose(int i, WorkPose *o);
+int work_deal(int i, char *line, int n);
+void work_draw(void);
+int work_debug(int i, float *x, float *z, float *yaw);
+int work_state(int what);
+void work_debug_mode(int i, int mode, int bed);
+int work_bay_truck(int i, float *x, float *z, float *ang);
+void people_work_fall(int i);              /* człowiek z paki spada na bruk */
+void crates_bed_draw(const M4 *m, int n, uint32_t tint);
 void people_map(void);
 void people_update(float dt);
 void people_spawn_step(int first);

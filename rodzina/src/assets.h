@@ -22,6 +22,7 @@ enum {
   L_PROP0, L_PROP_LAST = L_PROP0 + 13, /* wypalone tekstury mebli i rekwizytów ze skanów (tools/props/bake.py) */
   L_SIGNS3, L_WP_FLORAL, L_WP_DAMASK, L_WP_STRIPE, L_HEXTILE, /* jasne tapety i mozaika podłogowa: barwę nadaje styl wnętrza (wnetrze.c) */
   L_GUN0, L_GUN_LAST = L_GUN0 + 5, L_HAND, /* broń, pistolet dystrybutora i dłonie z widoku z oczu (tools/props/bron.py, tools/people/dlonie.py) */
+  L_LIVERY, /* napisy na burtach, tablice rejestracyjne, boki skrzyń (car_signs, praca.c) */
   L_FACE0, L_FACE_LAST = L_FACE0 + 8, /* twarze: 5 męskich, 3 kobiece, dziecko */
   L_COUNT
 };
@@ -94,6 +95,8 @@ typedef struct {
   int look; float lx, ly, lz; /* patrzy na punkt świata */
   int mirror;       /* AN_CLIP w odbiciu lustrzanym */
   int prop;         /* rzecz w dłoniach: PR_* (reka.c) */
+  float propK, propYaw; V3 propAt; /* PR_CRATE: 0 = w rękach, 1 = stoi w punkcie świata propAt; dłonie trzymają ją cały czas */
+  float clipT;      /* AN_CLIP: czas klipu narzucony z gry (> 0) */
   int lie;          /* leży na wznak z głową przeciwnie do yaw */
   float seed;       /* wypełnia human_draw: przesunięcie mrugania */
   float hairX, hairZ; /* wychylenie włosów (bezwładność, human_hair_step) */
@@ -112,7 +115,7 @@ float human_clip_dur(int clip);
 void human_style(int type, unsigned seed, HumanStyle *o);  /* styl dla typu; seed wybiera wariant (0 = stały styl postaci) */
 float human_walk_speed(int type, const HumanStyle *s, int run); /* naturalna prędkość klipu [jedn./s] */
 /* rzeczy trzymane w dłoniach */
-enum { PR_NONE, PR_PAPER, PR_CIG, PR_UMBRELLA, PR_CASE, PR_BROOM, PR_BAG, PR_VIOLIN, PR_PAPERS, PR_BOTTLE, PR_SPONGE, PR_CUP, PR_CANE, PR_HANDBAG, PR_COUNT };
+enum { PR_NONE, PR_PAPER, PR_CIG, PR_UMBRELLA, PR_CASE, PR_BROOM, PR_BAG, PR_VIOLIN, PR_PAPERS, PR_BOTTLE, PR_SPONGE, PR_CUP, PR_CANE, PR_HANDBAG, PR_CLIPBOARD, PR_CRATE, PR_COUNT };
 void hand_props_build(void);
 void hand_prop_draw(int prop, V3 hl, V3 hr, V3 dl, V3 dr, V3 neck, V3 head, float yaw, float gy, float s, uint32_t tint);
 /* gest na górę ciała (np. "wave", "shrug", "hat_fix"); pętla trwa do human_gesture(st, -1, 0) */
@@ -167,6 +170,8 @@ void casings_draw(void);
 enum { CP_BODY, CP_HOODL, CP_HOODR, CP_DOORL, CP_DOORR, CP_LID, CP_ENGINE, CP_BAY, CP_BUMPF, CP_BUMPR, CP_GLF, CP_GLL, CP_GLR, CP_GLB, CP_LID2, CP_FUEL, CP_N };
 #define CP_ALL 0xFFFFu
 #define CP_CLOSED (CP_ALL & ~(1u << CP_ENGINE | 1u << CP_BAY)) /* zamknięte auto: wnętrza maski i bagażnika nie widać */
+void crate_draw(const M4 *m, int kind, uint32_t tint); /* praca.c: skrzynia 0,30 x 0,20 x 0,22, początek w środku dna */
 int car_part(const char *name, int part, uint32_t paint, unsigned mask, MB *out);
+void car_signs(const char *name, int kind, int variant, MB *out); /* tablice rejestracyjne i malowane napisy na polach burt; kind: 0 same tablice, 1 furgon, 2 ciężarówka meblowa, 3 cysterna */
 
 #endif

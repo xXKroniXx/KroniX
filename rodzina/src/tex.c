@@ -951,6 +951,49 @@ static void t_signs(int base) {
       text_center(FONT_SERIF, sz, x0 + 128, y0 + 32 + sz * 0.35f, t, rgb(0xE8C878), 2, 0.04f);
     }
 }
+/* burty furgonów i ciężarówek, cysterny, tablice rejestracyjne i boki skrzyń; układ zna car_signs (models.c) i praca.c */
+static void livery_cell(int x0, int y0, int w, int h, uint32_t bg, uint32_t fg, uint32_t rim, const char *a, const char *b, int seed) {
+  for (int y = y0; y < y0 + h; y++) for (int x = x0; x < x0 + w; x++) {
+    C4 c = mulc(rgb(bg), 0.90f + 0.16f * fbm((float)x / N, (float)y / N, 14, 4, seed)); int e = x - x0 < y - y0 ? x - x0 : y - y0, f = x0 + w - 1 - x < y0 + h - 1 - y ? x0 + w - 1 - x : y0 + h - 1 - y; e = e < f ? e : f;
+    if (e >= 4 && e < 6) c = rgb(rim);
+    c.a = 0.45f; PX(x, y) = c;
+  }
+  float sz = h * (b ? 0.46f : 0.66f); while (text_w(FONT_SERIF, sz, a, 1) > w - 26 && sz > 9) sz -= 0.5f;
+  text_center(FONT_SERIF, sz, x0 + w / 2, y0 + (b ? h * 0.36f : h * 0.5f) + sz * 0.35f, a, rgb(fg), 1, 0.05f);
+  if (b) { float s2 = h * 0.23f; while (text_w(FONT_BOLD, s2, b, 1) > w - 30 && s2 > 8) s2 -= 0.5f; text_center(FONT_BOLD, s2, x0 + w / 2, y0 + h * 0.76f + s2 * 0.35f, b, rgb(rim), 1, 0.03f); }
+  for (int y = y0; y < y0 + h; y++) for (int x = x0; x < x0 + w; x++) { float d = fbm((float)x / N, (float)y / N, 7, 5, seed + 1); if (d > 0.60f) PX(x, y) = mixc(PX(x, y), rgb(0x5A4E40), (d - 0.60f) * 1.6f); } /* kurz i zacieki */
+}
+static void t_livery(void) {
+  static const struct { const char *a, *b; uint32_t bg, fg, rim; } S_[10] = {
+    {"Lake Shore Dairy", "MILK \xe2\x80\xa2 CREAM \xe2\x80\xa2 BUTTER", 0xE8E2D0, 0x1E3A5A, 0x8A2A22}, {"PARCEL DELIVERY", "ANYWHERE IN THE CITY", 0x2A2018, 0xE0B860, 0xD8C8A0},
+    {"Golden Crust Bread", "FRESH EVERY MORNING", 0xD8A840, 0x5A1E14, 0xF4EAD0}, {"Snow White Laundry", "WET WASH \xe2\x80\xa2 6 CENTS A POUND", 0x2E5A56, 0xF0EADA, 0xE8C878},
+    {"KEYSTONE", "MOVING \xe2\x80\xa2 STORAGE \xe2\x80\xa2 PACKING", 0x5A1C18, 0xF0D898, 0xE8DCC0}, {"MIDWEST FURNITURE CO.", "EASY TERMS \xe2\x80\xa2 HALSTED ST.", 0x1E2E4A, 0xE8DCC0, 0xD8A850},
+    {"LAKESIDE EXPRESS", "CHICAGO \xe2\x80\xa2 DETROIT \xe2\x80\xa2 MILWAUKEE", 0x24402E, 0xF0E4C4, 0xE0B860}, {"UNION COLD STORAGE", "MEAT \xe2\x80\xa2 FISH \xe2\x80\xa2 POULTRY", 0xDCD6C6, 0x7A1E1A, 0x2A3A4A},
+    {"PRAIRIE STATE OIL CO.", NULL, 0xD8D0BC, 0x8A1E18, 0x8A1E18}, {"FLAMMABLE \xe2\x80\xa2 KEEP FIRE AWAY", NULL, 0x8A1E18, 0xF0E4C8, 0xF0E4C8}};
+  static const char *PL_[4] = {"482\xc2\xb7" "917", "1\xc2\xb7" "036\xc2\xb7" "254", "715\xc2\xb7" "380", "290\xc2\xb7" "641"};
+  fill(rgb(0x8A7A60), 0.3f);
+  for (int i = 0; i < 8; i++) livery_cell((i & 1) * 256, (i >> 1) * 84, 256, 84, S_[i].bg, S_[i].fg, S_[i].rim, S_[i].a, S_[i].b, 700 + i * 3);
+  for (int i = 0; i < 2; i++) livery_cell(0, 336 + i * 44, 512, 44, S_[8 + i].bg, S_[8 + i].fg, S_[8 + i].rim, S_[8 + i].a, NULL, 730 + i * 3);
+  for (int i = 0; i < 4; i++) { /* tablice: cyfry i pasek stanu */
+    int x0 = (i & 1) * 128, y0 = 424 + (i >> 1) * 44; livery_cell(x0, y0, 128, 44, 0x20342A, 0xE6DEC4, 0x20342A, "", NULL, 740 + i);
+    for (int y = y0; y < y0 + 44; y++) for (int x = x0; x < x0 + 128; x++) { int e = x - x0 < 2 || y - y0 < 2 || x > x0 + 125 || y > y0 + 41; if (e) PX(x, y) = rgb(0xD8D0B8); }
+    float sz = 30; while (text_w(FONT_BOLD, sz, PL_[i], 1) > 112) sz -= 0.5f;
+    text_center(FONT_BOLD, sz, x0 + 64, y0 + 17 + sz * 0.35f, PL_[i], rgb(0xE6DEC4), 1, 0.05f); text_center(FONT_BOLD, 9.5f, x0 + 64, y0 + 39, "ILLINOIS 1933", rgb(0xE6DEC4), 2, 0.03f);
+  }
+  for (int i = 0; i < 2; i++) { /* boki skrzyń: trzy klepki i farba przez szablon */
+    int x0 = 256 + i * 128, y0 = 424;
+    for (int y = y0; y < 512; y++) for (int x = x0; x < x0 + 128; x++) {
+      int p = (y - y0) / 30; float g = fbm((float)x / N * 0.35f, (float)y / N, 46, 4, 760 + p + i * 5); C4 c = mixc(rgb(0x7E5E48), rgb(0xB8937A), 0.25f + 0.75f * g); c = mulc(c, 0.90f + 0.07f * ((p * 7 + i * 3) % 3));
+      if ((y - y0) % 30 < 2 && y > y0 + 4) c = mulc(c, 0.30f);
+      c.a = 0.15f; PX(x, y) = c;
+    }
+    const char *A[2] = {"UNION PACKING", "FRAGILE"}, *B_[2] = {"CHICAGO, ILL.", "THIS SIDE UP"}, *D[2] = {"48 CANS", "GLASS"}; uint32_t ink = i ? 0x6A1A14 : 0x241A12;
+    float sz = 24; while (text_w(FONT_BOLD, sz, A[i], 1) > 96) sz -= 0.5f;
+    text_center(FONT_BOLD, sz, x0 + 64, y0 + 24 + sz * 0.2f, A[i], rgb(ink), 1, 0.05f); sz = 15; while (text_w(FONT_BOLD, sz, B_[i], 1) > 90) sz -= 0.5f; text_center(FONT_BOLD, sz, x0 + 64, y0 + 50, B_[i], rgb(ink), 1, 0.03f);
+    text_center(FONT_BOLD, 13, x0 + 64, y0 + 76, D[i], rgb(ink), 2, 0.03f);
+    for (int y = y0; y < 512; y++) for (int x = x0; x < x0 + 128; x++) if (fbm((float)x / N, (float)y / N, 60, 3, 790) > 0.60f) PX(x, y) = mixc(PX(x, y), rgb(0xA08068), 0.55f);
+  }
+}
 static void t_neon(void) {
   fill(rgb(0x0A0A0C), 0.3f);
   const char *w[8] = {"JAZZ", "BAR", "HOTEL", "CAFE", "DANCING", "OPEN", "BILLIARDS", "CASINO"};
@@ -1291,6 +1334,7 @@ void tex_generate(void) {
       case L_SIGNS: t_signs(0); break;
       case L_SIGNS2: t_signs(16); break;
       case L_SIGNS3: t_signs(32); break;
+      case L_LIVERY: t_livery(); break;
       case L_NEON: t_neon(); break;
       case L_TABLECLOTH: t_tablecloth(); break;
       case L_LEATHER: t_leather(); break;

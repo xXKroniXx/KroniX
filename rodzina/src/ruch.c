@@ -219,6 +219,7 @@ void ruch_bones(int type, const HumanPose *p, const V3 *piv, float scale, float 
       float per = c->stride * k * scale / c->cycles; /* droga na cykl */
       if (p->st) a->t += a->dist / per; else a->t = p->t * c->cycles / c->dur * speed;
     } else if (anim == AN_DEAD) a->t = p->deadT * c->dur;
+    else if (anim == AN_CLIP && p->clipT > 0) a->t = p->clipT;
     else if (p->st) a->t += dt * speed; else a->t = p->t * speed;
     int mir = s->mirror && !p->weapon && (anim == AN_IDLE || anim == AN_WALK || anim == AN_RUN || anim == AN_TALK || anim == AN_SIT); if (anim == AN_CLIP) mir = p->mirror;
     kxa_identity(&o);

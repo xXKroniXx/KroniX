@@ -287,6 +287,12 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "people")) people_debug();
   else if (!strcmp(t[0], "obst") && n >= 3) people_debug_map((float)atof(t[1]), (float)atof(t[2]));
   else if (!strcmp(t[0], "spot") && n >= 2) people_debug_spot(t[1]);
+  else if (!strcmp(t[0], "bay") && n >= 2) { /* bay NR [KĄT] [ODLEGŁOŚĆ]: gracz przed miejscem załadunku */
+    float x, z, a, ang = n >= 3 ? (float)atof(t[2]) : 0.9f, r = n >= 4 ? (float)atof(t[3]) : 3.6f;
+    if (work_debug(atoi(t[1]), &x, &z, &a)) {
+      float cx = x + sinf(a) * 1.7f, cz = z + cosf(a) * 1.7f; W.px = W.ppx = cx + sinf(a + ang) * r; W.pz = W.ppz = cz + cosf(a + ang) * r; W.yaw = a + ang + PI_F; W.pitch = -0.08f; W.gy = world_ground(W.px, W.pz); city_stream(W.px, W.pz, 1); cars_init_map(); people_map(); if (n >= 6) work_debug_mode(atoi(t[1]), atoi(t[4]), atoi(t[5]));
+    }
+  }
   else if (!strcmp(t[0], "ride") && n >= 3) printf("przejazd: %d\n", streetlife_board(atoi(t[1]), atoi(t[2])));
   else if (!strcmp(t[0], "station") && n >= 2) { float x, z, y; if (town_station_spot(atoi(t[1]), 0, &x, &z, &y)) { W.px = W.ppx = x; W.pz = W.ppz = z; W.yaw = y; W.gy = world_ground(x, z); city_stream(x, z, 1); } }
   else if (!strcmp(t[0], "deck")) { W.gy = world_ground_at(W.px, 50, W.pz); } /* na wiadukt nad graczem */
@@ -347,6 +353,7 @@ static int td_probe(const char *n) { /* wartości dla expect i until: stan gry a
   if (!strcmp(n, "auto")) return car_player() >= 0;
   if (!strcmp(n, "wyrok")) return wyrok_state();
   if (!strcmp(n, "paliwo") || !strcmp(n, "silnik") || !strcmp(n, "klucz") || !strcmp(n, "akcja")) return auto_probe(n);
+  if (!strncmp(n, "praca", 5)) return work_state(n[5] - '0'); /* praca0 stos, 1 paka, 2 rozładunek, 3 ludzie, 4 spłoszeni */
   if (!strcmp(n, "pistolet")) return station_state(0); /* 0 na haku, 2 w ręku, 4 we wlewie */
   if (!strcmp(n, "dlug")) return station_state(1);
   if (!strncmp(n, "ma_", 3)) { int it = item_find(n + 3); return it >= 0 ? H.inv[it] : -1; } /* ile sztuk w ekwipunku */

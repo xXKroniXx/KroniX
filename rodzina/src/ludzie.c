@@ -31,7 +31,7 @@ static float (*door)[4];  /* x, z, nx, nz drzwi budynków */
 static short parkX[64], parkZ[64]; static int nPark;
 static short cls[BC_OTHER + 1][CM_BLD]; static int ncls[BC_OTHER + 1];
 
-enum { S_NEWSBOY, S_SHINE, S_BUSK, S_SWEEP, S_LEAN, S_BEG, S_DICE, S_TALK, S_WAIT, S_WINDOW, S_BENCH, S_BREAK, S_TRAFFIC, S_PHOTO, S_DRUNK, S_N };
+enum { S_NEWSBOY, S_SHINE, S_BUSK, S_SWEEP, S_LEAN, S_BEG, S_DICE, S_TALK, S_WAIT, S_WINDOW, S_BENCH, S_BREAK, S_TRAFFIC, S_PHOTO, S_DRUNK, S_WORK /* praca.c; h = numer stanowiska */, S_N };
 typedef struct { float x, z, yaw, h; uint8_t kind, slot, n, h0, h1; int8_t who; uint8_t dead; } Spot; /* who: indeks w peds albo -1 */
 static Spot spots[NSPOT];
 static int nspot;
@@ -40,7 +40,7 @@ enum { P_WALK, P_WAIT, P_DOOR, P_SPOT, P_STAND, P_DOWN, P_RISE, P_COWER, P_HANDS
 typedef struct {
   int alive, type, res, spot;
   unsigned seed;
-  float x, z, ox, oz, ang, speed, laneW;
+  float x, z, ox, oz, ang, speed, laneW; float yy, oyy; /* wysokość, gdy stoi na pace */ WorkPose wp;
   int st; float stT, animT;
   int gx, gz, goal, bld, doorOut; /* cel: kafel; budynek, do którego wchodzi */
   short path[PATHN * 2]; int np, ip, plan; float planT;
@@ -257,6 +257,7 @@ static void make_spots(const CityDef *C) {
     float *d = door[i]; float sd = h & 8 ? 0.8f : -0.8f;
     for (int k = 0; k < 2; k++) add_spot(S_BREAK, d[0] + d[3] * (sd + k * 0.42f) + d[2] * 0.1f, d[1] - d[2] * (sd + k * 0.42f) + d[3] * 0.1f, atan2f(d[2], d[3]) + (k ? -0.7f : 0.7f), k, 2, 6, 21, 0);
   }
+  for (int i = 0; i < work_slots() && nspot < NSPOT; i++) { float yw; int role; if (work_spot(i, &x, &z, &yw, &role)) spots[nspot++] = (Spot){x, z, yw, (float)i, S_WORK, (uint8_t)role, 1, 5, 23, -1, 0}; }
   float yw, sh;
   for (int i = 0; city_seat(i, &x, &z, &yw, &sh) && nspot < NSPOT; i++) if (hsh(88, (unsigned)i) % 5 < 2) add_spot(S_BENCH, x, z, yw, 0, 1, 9, 21, sh);
   for (int i = 0; i < C->ndeco && nspot < NSPOT; i++) if (C->deco[i].kind == DK_STATUE || C->deco[i].kind == DK_FOUNTAIN) add_spot(S_PHOTO, C->deco[i].x + 2.6f, C->deco[i].z + 1.2f, atan2f(-2.6f, -1.2f), 0, 1, 10, 18, 0);
@@ -266,6 +267,7 @@ static int in_hours(int h, int a, int b) { return a < b ? h >= a && h < b : h >=
 /* ---------------------------------------------------------------- ciało w pobliżu gracza */
 static int npeds(void) { int n = 0; for (int i = 0; i < MAXP; i++) n += peds[i].alive; return n; }
 static void ped_free(Ped *p) {
+  if (p->spot >= 0 && spots[p->spot].kind == S_WORK) work_leave((int)spots[p->spot].h, 0);
   if (p->spot >= 0 && spots[p->spot].who == (int)(p - peds)) spots[p->spot].who = -1;
   human_variant_free(p->type);
   p->alive = 0;
@@ -432,26 +434,35 @@ static void spot_pose(Ped *p, const Spot *s) { /* wygląd i zajęcie człowieka 
     case S_BREAK: p->clip = clipn(h & 1 ? "smoke" : "coffee"); p->prop = h & 1 ? PR_CIG : PR_CUP; break;
     case S_TRAFFIC: p->clip = clipn(h & 1 ? "traffic" : "traffic2"); break;
     case S_PHOTO: p->clip = clipn("photo"); break;
+    case S_WORK: break;
     case S_DRUNK: p->clip = clipn(h & 1 ? "idle_drunk" : "sit_ground"); p->prop = h & 1 ? PR_BOTTLE : PR_NONE; break;
   }
 }
 static void spawn_spot(int si) {
   Spot *s = &spots[si];
   static const int8_t K[S_N][3] = {{VK_BOY, VK_BOY, VK_BOY}, {VK_GENT, VK_RICH, VK_CLERK}, {VK_GENT, VK_BUM, VK_CLERK}, {VK_WORKER, VK_WORKER, VK_CLERK}, {VK_THUG, VK_WORKER, VK_GENT}, {VK_BUM, VK_BUM, VK_BUM}, {VK_WORKER, VK_THUG, VK_WORKER},
-    {VK_GENT, VK_LADY, VK_WORKER}, {VK_CLERK, VK_LADY, VK_GENT}, {VK_WORKER, VK_WORKER, VK_WORKER}, {VK_GENT, VK_LADY, VK_MATRON}, {VK_WORKER, VK_WORKER, VK_WORKER}, {0, 0, 0}, {VK_LADYRICH, VK_GENT, VK_LADY}, {VK_BUM, VK_THUG, VK_WORKER}};
+    {VK_GENT, VK_LADY, VK_WORKER}, {VK_CLERK, VK_LADY, VK_GENT}, {VK_WORKER, VK_WORKER, VK_WORKER}, {VK_GENT, VK_LADY, VK_MATRON}, {VK_WORKER, VK_WORKER, VK_WORKER}, {0, 0, 0}, {VK_LADYRICH, VK_GENT, VK_LADY}, {VK_BUM, VK_THUG, VK_WORKER}, {VK_WORKER, VK_WORKER, VK_WORKER}};
   static const uint8_t KJ[VK_N] = {J_CLERK, J_CLERK, J_BOSS, J_WORKER, J_THUG, J_BUM, J_HOUSEWIFE, J_NIGHT, J_HOUSEWIFE, J_KID, J_KID};
   /* rano, po południu i wieczorem przychodzą inni ludzie; gazeciarz i żebrak mają stałe miejsca */
   int shift = s->kind == S_NEWSBOY || s->kind == S_BEG || s->kind == S_BUSK || s->kind == S_TRAFFIC ? 0 : H.day * 8 + H.clock / 180;
   unsigned h = hsh(hsh((unsigned)si, 515), (unsigned)shift);
   if (s->kind == S_BENCH && h % 3 == 0) return;
   if (s->n > 1 && s->kind == S_TALK && hsh(hsh((unsigned)(si - s->slot), 9), (unsigned)shift) % 3 == 0) return; /* nie zawsze ktoś tu gada */
-  int kind = s->kind == S_SHINE && s->slot ? VK_BOY : K[s->kind][h % 3];
+  if (s->kind == S_WORK && !work_ready((int)s->h)) return;
+  int kind = s->kind == S_SHINE && s->slot ? VK_BOY : s->kind == S_WORK && s->slot == 2 ? VK_CLERK : K[s->kind][h % 3];
   Ped *p = ped_new(kind, KJ[kind], kind == VK_LADY || kind == VK_LADYRICH || kind == VK_MATRON || kind == VK_GIRL, h | 1);
   if (!p) return;
   if (s->kind == S_TRAFFIC) { human_variant_free(p->type); p->type = human_find("gliniarz"); human_style(p->type, h, &p->style); }
   p->x = p->ox = s->x; p->z = p->oz = s->z; p->ang = p->prevAng = s->yaw; p->spot = si; p->job = p->job;
   s->who = (int8_t)(p - peds);
+  if (s->kind == S_WORK) { work_join((int)s->h); if (work_pose((int)s->h, &p->wp)) { p->x = p->ox = p->wp.x; p->z = p->oz = p->wp.z; p->ang = p->prevAng = p->wp.ang; p->yy = p->oyy = p->wp.y; } }
   spot_pose(p, s);
+}
+/* zejście ze stanowiska: miejsce wolne; dead = dziś już nikt tu nie przyjdzie */
+static void spot_quit(Ped *p) {
+  if (p->spot < 0) return;
+  Spot *s = &spots[p->spot]; s->who = -1; s->dead = 1; p->spot = -1;
+  if (s->kind == S_WORK) work_leave((int)s->h, 1);
 }
 
 /* ---------------------------------------------------------------- budowa miasta */
@@ -461,6 +472,7 @@ void people_map(void) {
   memset(peds, 0, sizeof peds);
   active = !m->interior && m->city != NULL;
   if (!active) return;
+  work_map();
   static int made = -1;
   const CityDef *C = m->city;
   rs = (unsigned)(H.clock * 977 + 31 + H.day);
@@ -636,7 +648,7 @@ static void ped_walk(Ped *p, float dt) {
 }
 static void run_from(Ped *p, float x, float z) {
   float dx = p->x - x, dz = p->z - z, d = sqrtf(dx * dx + dz * dz) + 0.01f;
-  if (p->spot >= 0) { spots[p->spot].who = -1; spots[p->spot].dead = 1; p->spot = -1; }
+  spot_quit(p);
   p->prop = PR_NONE; p->clip = -1; p->bld = -1; p->goal = G_STROLL;
   if (p->gest) { human_gesture(&p->an, -1, 0); p->gest = 0; }
   p->gx = (int)(p->x + dx / d * 30 + rnd(15) - 7); p->gz = (int)(p->z + dz / d * 30 + rnd(15) - 7);
@@ -646,9 +658,10 @@ static void knock(Ped *p, V3 hit, V3 push, int hurt) {
   float sp = p->st == P_WALK ? (p->panicT > 0 ? 2.0f : p->speed) : 0;
   if (p->st == P_DOWN) return;
   if (p->gest) { human_gesture(&p->an, -1, 0); p->gest = 0; }
-  human_drop(&p->an, p->type, p->x, world_ground(p->x, p->z), p->z, p->ang, v3(sinf(p->ang) * sp, 0, cosf(p->ang) * sp), hit, push);
+  int bed = p->spot >= 0 && spots[p->spot].kind == S_WORK && p->yy > world_ground(p->x, p->z) + 0.2f;
+  human_drop(&p->an, p->type, p->x, bed ? p->yy : world_ground(p->x, p->z), p->z, p->ang, v3(sinf(p->ang) * sp, 0, cosf(p->ang) * sp), hit, push);
   p->hp -= hurt; p->st = P_DOWN; p->stT = 0; p->prop = PR_NONE; p->umbr = 0;
-  if (p->spot >= 0) { spots[p->spot].who = -1; spots[p->spot].dead = 1; p->spot = -1; }
+  spot_quit(p);
   if (p->hp <= 0 && p->res >= 0) res[p->res].dead = 1;
 }
 static void ped_update(Ped *p, float dt) {
@@ -683,6 +696,14 @@ static void ped_update(Ped *p, float dt) {
     case P_TALK: p->stT -= dt; p->lookT = 0.5f; p->ang = wrapa(p->ang + wrapa(atan2f(-dx, -dz) - p->ang) * fminf(1, dt * 5)); if (p->stT <= 0) { if (p->spot >= 0) spot_pose(p, &spots[p->spot]); else { p->st = P_WALK; p->clip = -1; } p->stT = 0; } break;
     case P_SPOT: {
       Spot *s = &spots[p->spot];
+      if (s->kind == S_WORK) { /* prowadzi praca.c; po godzinach rozchodzą się, gdy nikt nie patrzy */
+        p->oyy = p->yy;
+        if (!work_pose((int)s->h, &p->wp)) { ped_free(p); break; }
+        p->x = p->wp.x; p->z = p->wp.z; p->yy = p->wp.y; p->ang = p->wp.ang; p->clip = p->wp.clip; p->prop = p->wp.prop;
+        if (!in_hours(clock_hour(), s->h0, s->h1) && hidden(p->x, p->z, 30)) ped_free(p);
+        else if (s->slot == 2 && d2 < 6 && p->lookT <= 0 && rnd(200) == 0) p->lookT = 1.5f;
+        break;
+      }
       p->ang = wrapa(p->ang + wrapa(s->yaw - p->ang) * fminf(1, dt * 4));
       if ((!in_hours(clock_hour(), s->h0, s->h1) || (g_rainK > 0.3f && (s->kind == S_DICE || s->kind == S_BENCH || s->kind == S_BUSK || s->kind == S_PHOTO))) && rnd(600) == 0) { /* koniec na dziś: idzie do domu */
         s->who = -1; p->spot = -1; p->clip = -1; p->prop = PR_NONE; p->st = P_WALK;
@@ -740,8 +761,10 @@ static const char *line_for(Ped *p, unsigned h) {
   static const char *const SHINE_[] = {"Buty jak lustro za pięć centów, szefie!", "Siadaj pan, za minutę będzie się pan w nich przeglądał."};
   static const char *const DICE_[] = {"Stawiasz czy tylko patrzysz?", "Siódemka! Mówiłem, że siódemka!"};
   static const char *const COP[] = {"Przechodzić, nie zatrzymywać się.", "Proszę nie rozpraszać. Kieruję ruchem.", "Widziałem dziś trzy stłuczki, nie chcę czwartej."};
+  static const char *const LOADM[] = {"Osiemnaście skrzyń, plecy jak z drewna. I tak do wieczora.", "Trzydzieści pięć centów za godzinę. Dobrze, że w ogóle.", "Nie stój pan pod burtą, bo spadnie na nogę.", "Podobno w skrzyniach mięso. Lekkie to mięso i brzęczy."};
+  static const char *const LOADB[] = {"Wszystko ma się zgadzać co do sztuki. Szef liczy.", "Kierowca czeka, a oni noszą jak na pogrzebie.", "Jak trafi się panu ładunek bez papierów, mogę rzucić okiem.", "Ciężarówka ma wyjechać przed gwizdkiem."};
   static const char *const FAME[] = {"Pan Vitale... Nic nie widziałem, nic nie mówiłem.", "Moje uszanowanie, panie Vitale.", "Niech rodzina panu zdrowa będzie, panie Vitale."};
-  if (p->spot >= 0) switch (spots[p->spot].kind) { case S_NEWSBOY: return PL(PAPER); case S_BUSK: return PL(BUSK_); case S_SHINE: if (spots[p->spot].slot) return PL(SHINE_); break; case S_DICE: return PL(DICE_); case S_TRAFFIC: return PL(COP); default: break; }
+  if (p->spot >= 0) switch (spots[p->spot].kind) { case S_NEWSBOY: return PL(PAPER); case S_BUSK: return PL(BUSK_); case S_SHINE: if (spots[p->spot].slot) return PL(SHINE_); break; case S_DICE: return PL(DICE_); case S_TRAFFIC: return PL(COP); case S_WORK: if (spots[p->spot].slot == 2) return PL(LOADB); return PL(LOADM); default: break; }
   if (tycoon_active() && tycoon_day() > 12 && h % 3 == 0 && p->kind != VK_THUG) return pickl(FAME, 3, h >> 3);
   if (h % 4 == 0 && g_wx.now.rain > 0.3f) return pickl(RAIN, 3, h >> 3);
   if (h % 4 == 0 && g_wx.snow > 0.3f) return pickl(SNOW, 3, h >> 3);
@@ -773,7 +796,8 @@ int people_talk(void) {
   Ped *p = active ? ped_front(1.25f) : NULL;
   if (!p) return 0;
   ped_name(p, Say.who, sizeof Say.who);
-  Say.line = line_for(p, hsh(p->seed, (unsigned)(H.clock / 7)));
+  static char deal[128];
+  Say.line = p->spot >= 0 && spots[p->spot].kind == S_WORK && work_deal((int)spots[p->spot].h, deal, sizeof deal) ? deal : line_for(p, hsh(p->seed, (unsigned)(H.clock / 7)));
   Say.t = 4.2f; p->lookT = 5;
   if (p->res >= 0) res[p->res].met = 1;
   int k = p->spot >= 0 ? spots[p->spot].kind : -1;
@@ -903,7 +927,7 @@ void streetlife_scare(float x, float z, float r) {
     if (!p->alive || p->st == P_DOWN || p->st == P_RISE || p->st == P_COWER || d2 > r * r) continue;
     p->fromX = x; p->fromZ = z;
     if (p->panicT <= 0 && p->seed % 7 == 0 && p->kind != VK_THUG) { /* kuli się ze strachu */
-      if (p->spot >= 0) { spots[p->spot].who = -1; spots[p->spot].dead = 1; p->spot = -1; }
+      spot_quit(p);
       p->prop = PR_NONE; p->st = P_COWER; p->clip = clipn("cower"); p->stT = 4 + rnd(30) / 10.0f;
       continue;
     }
@@ -947,7 +971,7 @@ void people_aimed(void) {
   if (!active || combat_aim() < 0.6f) return;
   float t; Ped *p = on_line(W.px, W.pz, sinf(W.yaw), cosf(W.yaw), 5.5f, 0.26f, &t);
   if (!p || p->st == P_RISE || p->st == P_COWER || p->st == P_DOOR || p->panicT > 0) return;
-  if (p->st != P_HANDS) { if (p->spot >= 0) { spots[p->spot].who = -1; spots[p->spot].dead = 1; p->spot = -1; } p->prop = PR_NONE; p->st = P_HANDS; p->clip = clipn("hands_up"); if (p->gest) { human_gesture(&p->an, -1, 0); p->gest = 0; } }
+  if (p->st != P_HANDS) { spot_quit(p); p->prop = PR_NONE; p->st = P_HANDS; p->clip = clipn("hands_up"); if (p->gest) { human_gesture(&p->an, -1, 0); p->gest = 0; } }
   p->stT = 1.4f;
 }
 int people_count(void) { return active ? npeds() : 0; }
@@ -956,6 +980,7 @@ void people_update(float dt) {
   if (Say.t > 0) Say.t -= dt;
   if (!active) return;
   planUsed = 0;
+  work_update(dt);
   spawnT -= dt;
   if (spawnT <= 0) { people_spawn_step(0); spawnT = npeds() < g_pedBudget * crowd() * 0.6f ? 0.10f : 0.25f; }
   static int first; first = (first + 7) % MAXP; /* wyznaczanie drogi po kolei, żeby nikt nie czekał wiecznie */
@@ -965,6 +990,7 @@ void people_update(float dt) {
 
 void people_draw(void) {
   if (!active) return;
+  work_draw();
   V3 c = g_camPos;
   float fx = sinf(W.yaw), fz = cosf(W.yaw), al = CLAMP(g_alpha, 0, 1);
   int sh = r_shadow_active();
@@ -974,7 +1000,8 @@ void people_draw(void) {
     float x = p->ox + (p->x - p->ox) * al, z = p->oz + (p->z - p->oz) * al, dx = x - c.x, dz = z - c.z, d2 = dx * dx + dz * dz;
     if (d2 > 44 * 44 || (sh && d2 > 26 * 26)) continue;
     if (d2 > 4 && dx * fx + dz * fz < -2) continue; /* za plecami */
-    float gy = world_ground(x, z);
+    int work = p->st == P_SPOT && p->spot >= 0 && spots[p->spot].kind == S_WORK;
+    float gy = work ? p->oyy + (p->yy - p->oyy) * al : world_ground(x, z);
     if (!r_visible_sphere(x, gy + 0.9f, z, 1.0f)) continue;
     HumanPose hp;
     memset(&hp, 0, sizeof hp);
@@ -982,10 +1009,16 @@ void people_draw(void) {
     int moving = p->st == P_WALK || p->st == P_DOOR;
     hp.anim = p->st == P_DOWN ? AN_DEAD : p->st == P_TALK ? AN_TALK : moving ? (p->panicT > 0 ? AN_RUN : AN_WALK) : p->clip >= 0 ? AN_CLIP : AN_IDLE;
     if (p->spot >= 0 && spots[p->spot].kind == S_BENCH && p->st == P_SPOT) { hp.anim = AN_SIT; gy += spots[p->spot].h - 0.25f; }
+    if (work) { /* tragarze: chód ze skrzynią, podnoszenie i odstawianie */
+      const WorkPose *w = &p->wp;
+      if (w->walk) hp.anim = AN_WALK;
+      hp.clipT = w->once ? w->t : 0; hp.propK = w->blend; hp.propAt = w->at; hp.propYaw = w->atYaw;
+      if (!sh && p->gest != w->gest + 2) { human_gesture(&p->an, w->gest, 0); p->gest = w->gest + 2; }
+    }
     /* parasol w deszczu */
     int wet = g_rainK > 0.12f && p->umbr && p->spot < 0 && p->panicT <= 0 && (moving || p->st == P_WAIT || p->st == P_STAND || p->st == P_TALK);
     if (wet) { hp.prop = PR_UMBRELLA; if (hp.anim == AN_CLIP) hp.anim = AN_IDLE; }
-    if (!sh && wet != (p->gest == 1)) { human_gesture(&p->an, wet ? clipn("umbrella") : -1, 1); p->gest = wet; }
+    if (!work && !sh && wet != (p->gest == 1)) { human_gesture(&p->an, wet ? clipn("umbrella") : -1, 1); p->gest = wet; }
     if (hp.prop == PR_CIG && moving && !wet) hp.prop = PR_NONE;
     if (p->lookT > 0 && p->st != P_DOWN) { hp.look = 1; hp.lx = W.px; hp.lz = W.pz; hp.ly = W.gy + 0.80f - gy - 0.82f; }
     if (sh) { hp.hairX = p->hair.ax; hp.hairZ = p->hair.az; }
@@ -998,6 +1031,9 @@ void people_draw(void) {
     hp.st = &p->an; hp.style = &p->style;
     human_draw(p->type, x, gy, z, p->ang, &hp, 0);
   }
+}
+void people_work_fall(int i) { /* auto wyjeżdża spod nóg człowieka na pace */
+  for (int k = 0; k < MAXP; k++) { Ped *p = &peds[k]; if (p->alive && p->spot >= 0 && spots[p->spot].kind == S_WORK && (int)spots[p->spot].h == i) { knock(p, v3(p->x, p->yy + 0.25f, p->z), v3(-sinf(p->ang) * 1.2f, 0.6f, -cosf(p->ang) * 1.2f), 5); return; } }
 }
 void people_debug(void) {
   static const char *const ST[] = {"idzie", "czeka", "drzwi", "miejsce", "stoi", "lezy", "wstaje", "kuli", "rece", "gada"};
@@ -1015,7 +1051,7 @@ void people_debug_map(float x, float z) {
   for (float b = z - 2; b < z + 3; b += 0.2f) { for (float a = x - 3; a < x + 3; a += 0.1f) putchar(kxc_overlap(city_coll(), a, b, 0.02f, KXC_SOLID) ? '#' : city_tile((int)a, (int)b)); printf("  %.1f\n", b); }
 }
 void people_debug_spot(const char *n) { /* gracz przed najbliższym miejscem danego rodzaju */
-  static const char *const SN_[S_N] = {"gazeta", "pucybut", "grajek", "zamiata", "oparty", "zebrak", "kosci", "rozmowa", "czeka", "szyby", "lawka", "przerwa", "ruch", "foto", "pijany"};
+  static const char *const SN_[S_N] = {"gazeta", "pucybut", "grajek", "zamiata", "oparty", "zebrak", "kosci", "rozmowa", "czeka", "szyby", "lawka", "przerwa", "ruch", "foto", "pijany", "praca"};
   int b = -1; float bd = 1e9f;
   for (int i = 0; i < nspot; i++) { if (strcmp(SN_[spots[i].kind], n) || spots[i].slot) continue; float d = fabsf(spots[i].x - W.px) + fabsf(spots[i].z - W.pz); if (d < bd && d > 3) { bd = d; b = i; } }
   if (b < 0) { printf("brak miejsca %s\n", n); return; }

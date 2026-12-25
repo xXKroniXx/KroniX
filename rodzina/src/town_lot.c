@@ -317,6 +317,18 @@ static void tent_build(int seed, int lod) {
   mb_paint(0xFF6A5A48, L_WOOD); mb_cyl(O, v3(0, 0, 0), 0.05f, 0.04f, 4.1f, 8, 0); mb_paint(0xFFE8B838, L_CLOTH); two(v3(0, 3.8f, 0), v3(0.7f, 3.85f, 0.05f), v3(0.7f, 4.0f, 0.05f), v3(0, 4.1f, 0));
 }
 
+static void loadbay_build(int lod) { /* praca.c: palety pod stosem, beczki, worki, wózek; ubita ziemia pod kołami */
+  mb_paint(0xFF6E6458, L_DIRT); P_.uvs = 0.5f; mb_quad_world(O, v3(-1.9f, 0.006f, 1.9f), v3(1.7f, 0.006f, 1.9f), v3(1.7f, 0.006f, -0.7f), v3(-1.9f, 0.006f, -0.7f));
+  for (int s = 0; s < (lod ? 1 : 3); s++) { float x0 = -0.52f + s * 0.352f, x1 = lod ? 0.52f : x0 + 0.335f; /* trzy palety */
+    mb_paint(0xFFB49468, L_WOOD_LIGHT); P_.uvs = 1.4f;
+    if (lod) { mb_box(O, v3(x0, 0, -0.245f), v3(x1, 0.045f, 0.255f)); continue; }
+    for (int k = 0; k < 5; k++) { float z = -0.245f + k * 0.106f; mb_box(O, v3(x0, 0.034f, z), v3(x1, 0.045f, z + 0.076f)); }
+    for (int k = 0; k < 3; k++) { float x = x0 + k * (x1 - x0 - 0.03f) / 2; mb_box(O, v3(x, 0, -0.245f), v3(x + 0.03f, 0.034f, 0.255f)); }
+  }
+  if (lod) return;
+  model_add(O, MD_BARREL, -1.55f, 0, 0.35f, 0.4f, 1, 0); model_add(O, MD_SACKS, -1.45f, 0, -0.25f, 0.3f, 1, 0); model_add(O, MD_HANDTRUCK, 1.32f, 0, 0.10f, -0.7f, 1, 0);
+}
+
 /* ---------------------------------------------------------------- kolizje i budowa (wołane z town_deco.c) */
 void lot_scan(const CDeco *d, void (*cb)(float, float, float, float, unsigned), void (*cc)(float, float, float, unsigned)) {
   const unsigned A = KXC_SOLID | KXC_CAR | KXC_BULLET, B = KXC_SOLID | KXC_CAR;
@@ -335,6 +347,7 @@ void lot_scan(const CDeco *d, void (*cb)(float, float, float, float, unsigned), 
     case DK_WHITECITY: cb(-3.4f, 0, 0.8f, 0.7f, A); cb(3.4f, 0, 0.8f, 0.7f, A); break;
     case DK_FERRIS: cb(0, 0, 2.6f, 1.7f, B); cb(3.05f, 0.95f, 0.35f, 0.35f, A); break;
     case DK_CAROUSEL: cc(0, 0, 3.1f, B); break;
+    case DK_LOADBAY: { CDeco u = *d; (void)u; cb(0, 0.005f, 0.52f, 0.25f, B); cb(-1.55f, 0.35f, 0.24f, 0.24f, A); cb(-1.45f, -0.25f, 0.30f, 0.22f, A); cb(1.32f, 0.10f, 0.22f, 0.16f, B); break; }
     case DK_TENT: for (int k = 0; k < 16; k++) { float a = (k + 0.5f) * PI_F / 8; if (k == 3 || k == 4) continue; cc(cosf(a) * 2.4f, sinf(a) * 2.4f, 0.42f, B); } break;
     default: break;
   }
@@ -355,6 +368,7 @@ void lot_build(int i, int lod) { /* geometria w układzie obiektu (O ustawione p
     case DK_WHITECITY: whitecity_build(lod); break;
     case DK_FERRIS: ferris_base(); break;
     case DK_CAROUSEL: carousel_base(); break;
+    case DK_LOADBAY: loadbay_build(lod); break;
     case DK_TENT: tent_build(i, lod); break;
     default: break;
   }

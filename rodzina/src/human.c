@@ -652,9 +652,26 @@ void human_draw(int type, float x, float y, float z, float yaw, const HumanPose 
     V3 q = h->piv[B_HAND_R]; /* rozluźniona dłoń znika w mankiecie, w jej miejscu jest pięść zaciśnięta na broni */
     bones[B_HAND_R] = m4_mul(bones[B_HAND_R], m4_mul(m4_translate(q.x, q.y + 0.012f, q.z), m4_mul(m4_scale(0.001f, 0.001f, 0.001f), m4_translate(-q.x, -q.y, -q.z))));
   }
+  int crate = !rag && ps.prop == PR_CRATE;
+  if (crate) { /* skrzynia między dłońmi (albo jeszcze na stosie), ręce sięgają do jej boków */
+    float sk = portraitPass ? 1 : g_spaceK, cy = cosf(yaw), sy = sinf(yaw), k = ps.propK, cwy, da = ps.propYaw - yaw;
+    while (da > 3.1416f) da -= 6.2831853f;
+    while (da < -3.1416f) da += 6.2831853f;
+    if (da > 1.5708f) da -= 3.1415927f; else if (da < -1.5708f) da += 3.1415927f; /* skrzynia jest symetryczna */
+    V3 a = m4_point(bones[B_HAND_L], h->piv[B_HAND_L]), b = m4_point(bones[B_HAND_R], h->piv[B_HAND_R]), c = v3((a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f - 0.050f, (a.z + b.z) * 0.5f + 0.030f);
+    float dx = (ps.propAt.x - x) / (s * sk), dz = (ps.propAt.z - z) / (s * sk); V3 r = v3(dx * cy - dz * sy, (ps.propAt.y - y) / s, dx * sy + dz * cy);
+    if (k > 0) c = v3add(v3mul(c, 1 - k), v3mul(r, k));
+    cwy = da * k; float cc = cosf(cwy), cs = sinf(cwy);
+    for (int e = -1; e <= 1; e += 2) { /* nadgarstek za uchwytem, palce wzdłuż boku ku przodowi */
+      float gx = e * 0.166f / s, gz = -0.036f; V3 T = v3(c.x + gx * cc + gz * cs, c.y + 0.052f, c.z - gx * cs + gz * cc);
+      if (e > 0) reach(bones, h->piv, B_ARM_L, B_FORE_L, B_HAND_L, T, v3(0.75f, -0.45f, -0.75f)); else reach(bones, h->piv, B_ARM_R, B_FORE_R, B_HAND_R, T, v3(-0.75f, -0.45f, -0.75f));
+    }
+    V3 w = m4_point(model, c); M4 m = m4_mul(m4_translate(w.x, w.y, w.z), m4_mul(m4_scale(sk, 1, sk), m4_roty(yaw + cwy)));
+    crate_draw(&m, 0, tint);
+  }
   r_draw_bones(&h->lod[lod], &model, bones, NBONES, tint);
   if (armed) r_draw_bones(&h->guns[w][lod > 0], &model, bones, NBONES, tint);
-  if (ps.prop && lod < 2) {
+  if (ps.prop && ps.prop != PR_CRATE && lod < 2) {
     V3 P[6]; static const int BI[6] = {B_HAND_L, B_FORE_L, B_HAND_R, B_FORE_R, B_NECK, B_HEAD};
     for (int i = 0; i < 6; i++) P[i] = m4_point(model, m4_point(bones[BI[i]], h->piv[BI[i]]));
     V3 dl = v3norm(v3sub(P[0], P[1])), dr = v3norm(v3sub(P[2], P[3]));

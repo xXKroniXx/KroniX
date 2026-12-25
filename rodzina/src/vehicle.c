@@ -18,7 +18,7 @@ int city_tile(int x, int z);
 Car cars[MAXCARS];
 int ncars, drive = -1;
 static int enterT;
-static GMesh carPaint[VT_N][3], carRest[VT_N][3], carGlass[VT_N][3], wheelMesh[2][3], steerMesh[2]; /* [..][1] = wersja uproszczona na średnią odległość, [2] = na dal i do cieni */
+static GMesh carPaint[VT_N][3], carRest[VT_N][3], carGlass[VT_N][3], carSign[VT_N][4], wheelMesh[2][3], steerMesh[2]; /* [..][1] = wersja uproszczona na średnią odległość, [2] = na dal i do cieni */
 static float camPit, camYaw, camOff, camDist = 3.6f, camT;
 static int camInit;
 
@@ -297,12 +297,13 @@ static void route_next(Car *c) { /* wybór dalszej drogi na końcu odcinka */
 static const int PARKT[8] = {VT_SEDAN, VT_COUPE, VT_SEDAN, VT_PICKUP, VT_VAN, VT_ROADSTER, VT_SEDAN, VT_COUPE};
 static const int TRAFT[16] = {VT_SEDAN, VT_TAXI, VT_VAN, VT_COUPE, VT_SEDAN, VT_PICKUP, VT_TAXI, VT_POLICE, VT_SEDAN, VT_LIMO, VT_ROADSTER, VT_VAN, VT_TAXI, VT_COUPE, VT_SEDAN, VT_PICKUP};
 #define MAXPARK 420
-static struct { float x, z, ang; u8 type, col, taken; } parks[MAXPARK];
+static struct { float x, z, ang; u8 type, col, taken, bay; } parks[MAXPARK];
 static int nparks;
 #define MAXCAND 2600
 static struct { short e; u8 dir; float s; float x, y, z; } cand[MAXCAND]; /* punkty pojawiania się ruchu */
 static int ncand, aiTarget = 20;
 
+Car *cars_bay(int k) { for (int i = 0; i < ncars; i++) if (cars[i].alive && cars[i].bay == k + 1) return &cars[i]; return NULL; }
 Car *car_new(void) {
   int i = 0;
   while (i < ncars && cars[i].alive) i++;
@@ -354,6 +355,9 @@ static void graph_init(const MapDef *m) {
         ncand++;
       }
     }
+  memset(parks, 0, sizeof parks);
+  for (int i = 0; nparks < MAXPARK && work_bay_truck(i, &parks[nparks].x, &parks[nparks].z, &parks[nparks].ang); i++) { parks[nparks].type = VT_TRUCK; parks[nparks].col = (u8)((i * 5 + 2) % NCOL); parks[nparks++].bay = (u8)(i + 1); }
+  for (int i = 0; i < Gr->ndeco && nparks < MAXPARK; i++) if (Gr->deco[i].kind == DK_TRUCKSPOT) { const CDeco *d = &Gr->deco[i]; parks[nparks].x = d->x; parks[nparks].z = d->z; parks[nparks].ang = d->yaw; parks[nparks].type = (u8)(VT_TRUCK + (int)d->s % 4); parks[nparks++].col = (u8)((i * 7 + 1) % NCOL); }
   /* miejsca parkingowe z kafli 'c' */
   for (int z = 1; z < m->h - 1; z++)
     for (int x = 1; x < m->w - 1 && nparks < MAXPARK; x++) {
@@ -454,7 +458,7 @@ static void traffic_stream(int init) {
     if (d2 > 56 * 56 || (!init && d2 < 30 * 30) || near_car(parks[k].x, parks[k].z, 2.4f, -1)) continue;
     Car *c = car_new();
     if (!c) break;
-    c->x = parks[k].x; c->z = parks[k].z; c->ang = parks[k].ang; c->type = parks[k].type; c->col = parks[k].col; c->park = k + 1;
+    c->x = parks[k].x; c->z = parks[k].z; c->ang = parks[k].ang; c->type = parks[k].type; c->col = parks[k].col; c->park = k + 1; c->bay = parks[k].bay;
     parks[k].taken = 1;
     if (!car_start(c, 0)) { car_drop((int)(c - cars)); break; }
     if (!init) break;
@@ -587,6 +591,7 @@ static void car_up(GMesh *g, const char *base, int lod, int part) {
 }
 void cars_build(void) {
   auta_build();
+  for (int t = 0; t < VT_N; t++) for (int k = 0; k < 4; k++) { MB b; mb_init(&b); car_signs(CARMESH[t], t == VT_VAN ? 1 : t == VT_BOXTRUCK ? 2 : t == VT_TANKER ? 3 : 0, k, &b); carSign[t][k] = gm_upload(&b); mb_free(&b); }
   for (int l = 0; l < 3; l++) {
     for (int t = 0; t < VT_N; t++) { car_up(&carPaint[t][l], CARMESH[t], l, 1); car_up(&carRest[t][l], CARMESH[t], l, 2); car_up(&carGlass[t][l], CARMESH[t], l, 4); }
     car_up(&wheelMesh[0][l], "KOLO", l, 3); car_up(&wheelMesh[1][l], "KOLO2", l, 3); if (l < 2) car_up(&steerMesh[l], "KIER", l, 3);
@@ -1371,6 +1376,8 @@ void cars_draw(void) {
       if (!c->burnt) r_draw_glass(&carGlass[c->type][lod], &body, 0x24FFFFFF);
       r_deform(NULL, 0);
     }
+    if (c->load > 0 && ld < 60 * 60) crates_bed_draw(&body, c->load, 0);
+    if (!r_shadow_active() && !c->burnt && ld < 26 * 26) { r_deform(c->dent, c->ndent); r_draw(&carSign[c->type][(c->col * 3 + c->park * 5 + c->type) & 3], &body, 0); r_deform(NULL, 0); } /* tablice i napisy na burtach */
     if (!r_shadow_active() && ld < 26 * 26) cabin_draw(c, i, &body, v->steer, d2);
     /* koła: na ugiętym zawieszeniu, obrót z prędkości, przednie skręcają */
     if (d2 < (r_shadow_active() ? 12 * 12 : 45 * 45))

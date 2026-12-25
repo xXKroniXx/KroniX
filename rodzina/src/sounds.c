@@ -148,7 +148,7 @@ static const KxSfxDef SFX[SFX_COUNT] = {
   {"swing", 0.5f, 3, 0.06f, 0}, {"block", 0.7f, 2, 0.06f, 0}, {"cardoor", 0.55f, 1, 0.04f, 0}, {"cardoor2", 0.7f, 2, 0.04f, 0},
   {"starter", 0.6f, 2, 0.02f, 0}, {"lock", 0.5f, 3, 0.05f, 0}, {"lockok", 0.6f, 1, 0.01f, 0}, {"slide", 0.32f, 2, 0.03f, 0}, {"tick", 0.30f, 2, 0.02f, 0},
   {"magout", 0.6f, 2, 0.03f, 0}, {"magin", 0.7f, 2, 0.03f, 0}, {"rack", 0.7f, 2, 0.03f, 0}, {"shell", 0.6f, 3, 0.05f, 0}, {"pump", 0.75f, 2, 0.03f, 0},
-  {"nozzle", 0.6f, 3, 0.05f, 0}, {"flow", 0.42f, 3, 0.05f, 0}, {"gallon", 0.35f, 1, 0.01f, 0},
+  {"nozzle", 0.6f, 3, 0.05f, 0}, {"flow", 0.42f, 3, 0.05f, 0}, {"gallon", 0.35f, 1, 0.01f, 0}, {"crate", 0.62f, 3, 0.06f, 0},
 };
 
 static void gen(int id, int v, KxBuf *b, unsigned *rp) {
@@ -496,6 +496,12 @@ static void gen(int id, int v, KxBuf *b, unsigned *rp) {
       kx_fx_noise(d, b->n, 0.16f, 3000, 900, 0.24f, 0.02f, 34, &r);
       kx_fx_click(d, b->n, 0.27f, 2100 * jit, 0.9f, 100, &r);
       kx_fx_thump(d, b->n, 0.27f, 300, 150, 0.4f, 50);
+      break;
+    case SFX_CRATE: /* drewniana skrzynia o deski: głuchy łomot i stuk listew */
+      d = kx_fx_new(b, 0.30f);
+      kx_fx_thump(d, b->n, 0, 190 * jit, 82, 0.95f, 24);
+      kx_fx_click(d, b->n, 0.004f, 640 * jit, 0.55f, 60, &r);
+      kx_fx_click(d, b->n, 0.052f, 520 * jit, 0.35f, 75, &r);
       break;
     case SFX_NOZZLE: /* mosiądz o stal: pistolet na haku albo w szyjce wlewu */
       d = kx_fx_new(b, 0.32f);

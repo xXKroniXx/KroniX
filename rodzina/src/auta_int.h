@@ -44,9 +44,11 @@ typedef struct {
   /* napad na kierowcę */
   float aimT, panicT; int rolled, chance;
   int load;                      /* skrzynie na pace ciężarówki (VT_TRUCK) */
+  int bay;                       /* stoi pod załadunkiem: miejsce + 1 (praca.c) */
 } Car;
 extern Car cars[MAXCARS];
 extern int ncars, drive;
+Car *cars_bay(int i); /* ciężarówka miejsca załadunku i albo NULL */
 
 typedef struct {
   const char *name;

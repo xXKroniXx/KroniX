@@ -702,6 +702,41 @@ int car_part(const char *name, int part, uint32_t paint, unsigned mask, MB *out)
   }
   return 0;
 }
+/* Pola materiału 10 (jasne płytki) to tablice rejestracyjne z przodu i z tyłu oraz szyldy na burtach: dostają wycinek warstwy L_LIVERY. */
+void car_signs(const char *name, int kind, int variant, MB *out) {
+  int van = kind == 1, box = kind == 2, tank = kind == 3;
+  if (!carB) { MB t; mb_init(&t); car_part(name, 2, 0, CP_CLOSED, &t); mb_free(&t); }
+  if (!carB) return;
+  for (const unsigned char *p = carB + 8, *end = carB + carBn; p + 32 <= end;) {
+    int nv = (int)le32(p + 24), ni = (int)le32(p + 28);
+    const unsigned char *P = p + 32, *N = P + nv * 6, *A = N + nv * 3, *M = A + nv, *I = M + nv, *nx = I + ni * 2;
+    if (nx > end) return;
+    if (strncmp((const char *)p, name, 16)) { p = nx; continue; }
+    float bb[4][4]; for (int g = 0; g < 4; g++) { bb[g][0] = bb[g][1] = 1e9f; bb[g][2] = bb[g][3] = -1e9f; }
+    for (int pass = 0; pass < 2; pass++) for (int k = 0; k < ni; k += 3) {
+      int id[3]; float n[3] = {0}, q[3][3];
+      for (int j = 0; j < 3; j++) { id[j] = I[(k + j) * 2] | I[(k + j) * 2 + 1] << 8; for (int e = 0; e < 3; e++) { n[e] += (int8_t)N[id[j] * 3 + e]; q[j][e] = (int16_t)(P[id[j] * 6 + e * 2] | P[id[j] * 6 + e * 2 + 1] << 8) / 8192.0f; } }
+      if ((M[id[0]] & 15) != 10) continue;
+      int ex = fabsf(n[0]) > fabsf(n[2]) && fabsf(n[0]) > fabsf(n[1]), g = ex ? (n[0] < 0) : 2 + (n[2] < 0);
+      if (!ex && (!(van || box || tank) || fabsf(n[2]) < fabsf(n[1]))) continue;
+      if (!pass) { for (int j = 0; j < 3; j++) { float u = q[j][ex ? 2 : 0], v = q[j][1]; bb[g][0] = fminf(bb[g][0], u); bb[g][1] = fminf(bb[g][1], v); bb[g][2] = fmaxf(bb[g][2], u); bb[g][3] = fmaxf(bb[g][3], v); } continue; }
+      float r[4]; /* wycinek: u0 v0 u1 v1 */
+      if (ex) { r[0] = (variant & 1) * 0.25f; r[1] = (424 + (variant >> 1) * 44) / 512.0f; r[2] = r[0] + 0.25f; r[3] = r[1] + 44 / 512.0f; }
+      else if (tank) { r[0] = 0; r[1] = (336 + (variant & 1) * 44) / 512.0f; r[2] = 1; r[3] = r[1] + 44 / 512.0f; }
+      else { int c = variant + (box ? 4 : 0); r[0] = (c & 1) * 0.5f; r[1] = (c >> 1) * 84 / 512.0f; r[2] = r[0] + 0.5f; r[3] = r[1] + 84 / 512.0f; }
+      Vert *o = mb_push(out, 3);
+      for (int j = 0; j < 3; j++) {
+        Vert *w = &o[j]; memset(w, 0, sizeof *w); float ao = 0.12f + 0.88f * sqrtf(A[id[j]] / 255.0f);
+        for (int e = 0; e < 3; e++) { w->p[e] = q[j][e]; w->n[e] = (int8_t)N[id[j] * 3 + e] / 127.0f; w->c[e] = (uint8_t)(fminf(1, ao) * 235); }
+        w->p[ex ? 0 : 2] += (n[ex ? 0 : 2] > 0 ? 1 : -1) * 0.0012f;
+        float u = (q[j][ex ? 2 : 0] - bb[g][0]) / fmaxf(bb[g][2] - bb[g][0], 1e-4f), v = (q[j][1] - bb[g][1]) / fmaxf(bb[g][3] - bb[g][1], 1e-4f);
+        if (g == 0 || g == 3) u = 1 - u; /* czytane od lewej z każdej strony */
+        w->uv[0] = r[0] + (r[2] - r[0]) * fminf(fmaxf(u, 0.004f), 0.996f); w->uv[1] = r[1] + (r[3] - r[1]) * fminf(fmaxf(1 - v, 0.01f), 0.99f); w->uv[2] = L_LIVERY;
+      }
+    }
+    return;
+  }
+}
 /* całe auto stojące (wystawy, place budowy): karoseria i cztery koła */
 static int car_static(const char *name, const char *wheel, float W, float wr, float xf, float xr) {
   if (!car_part(name, 3, 0xFFFFFFFF, CP_CLOSED, M_)) return 0;
