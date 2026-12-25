@@ -1,6 +1,7 @@
 /* Świat 3D: logika mapy (kolizje, encje, ruch gracza FPP, interakcja, drzwi, zdarzenia)
  * oraz rysowanie sceny przez renderer GPU (geometria z city.c, postacie z human.c). */
 #include "engine.h"
+#include "kx_weather.h"
 #include "kx_prof.h"
 #include "kx_coll.h"
 #include "kx_phys.h"
@@ -136,12 +137,12 @@ static float dir_angle(int dir) {
 static EntDef spawnDefs[32];
 static int nspawn;
 
+extern KxWeather g_wx;
 static void world_audio_ambience_only(void) {
   MapDef *m = M();
   Region *g = W.region >= 0 ? &S.regions[W.region] : NULL;
   int amb = g && g->ambient ? g->ambient : m->ambient ? m->ambient : m->interior ? AMB_ROOM : AMB_STREET;
-  float rain = m->interior ? 0.0f : g_rainK;
-  if (!m->interior && g && g->rain) rain = fminf(1.0f, rain + 0.35f);
+  float rain = g_rainK * (m->interior ? 0.55f : 1.0f); /* pod dachem słychać stłumiony szum */
   audio_ambience(amb, rain, amb == AMB_CHURCH || amb == AMB_WAREHOUSE ? 2 : m->interior ? 1 : 0);
 }
 /* muzyka i tło dźwiękowe bieżącej mapy */
@@ -152,8 +153,7 @@ void world_audio(void) {
   else if (m->music[0]) music_play(m->music);
   int amb = g && g->ambient ? g->ambient : m->ambient ? m->ambient : m->interior ? AMB_ROOM : AMB_STREET;
   float space = amb == AMB_CHURCH || amb == AMB_WAREHOUSE ? 2 : m->interior ? 1 : 0;
-  float rain = m->interior ? 0.0f : g_rainK;
-  if (!m->interior && g && g->rain) rain = fminf(1.0f, rain + 0.35f);
+  float rain = g_rainK * (m->interior ? 0.55f : 1.0f); /* pod dachem słychać stłumiony szum */
   audio_ambience(amb, rain, space);
 }
 
@@ -710,8 +710,9 @@ void world_update(void) {
   /* pogoda się zmienia: odśwież szum deszczu, gdy zmiana jest wyraźna */
   {
     static float lastRain = -1;
+    audio_wind(g_wx.now.wind);
     clock_update_env();
-    if (!M()->interior && fabsf(g_rainK - lastRain) > 0.15f) { lastRain = g_rainK; world_audio_ambience_only(); }
+    if (fabsf(g_rainK - lastRain) > 0.08f) { lastRain = g_rainK; world_audio_ambience_only(); }
   }
   update_npcs();
   law_update();
@@ -721,73 +722,26 @@ void world_update(void) {
 
 /* ---------------------------------------------------------------- rysowanie */
 extern int g_hudOff;
+extern KxWeather g_wx;
 static REnv env_for_map(const MapDef *m) {
   REnv e;
   memset(&e, 0, sizeof e);
   e.exposure = 1.14f;
   if (m->interior) {
     e.interior = 1;
-    float f[3] = {0.035f, 0.026f, 0.022f};
+    float f[3] = {0.045f, 0.036f, 0.031f};
     memcpy(e.fogCol, f, sizeof f);
-    e.fogDensity = 0.035f;
-    e.ambSky[0] = 0.2f; e.ambSky[1] = 0.165f; e.ambSky[2] = 0.135f;
-    e.ambGround[0] = 0.07f; e.ambGround[1] = 0.055f; e.ambGround[2] = 0.045f;
+    e.fogDensity = 0.018f;
+    e.ambSky[0] = 0.27f; e.ambSky[1] = 0.235f; e.ambSky[2] = 0.20f;
+    e.ambGround[0] = 0.13f; e.ambGround[1] = 0.105f; e.ambGround[2] = 0.085f;
     e.sunDir[0] = 0.3f; e.sunDir[1] = 0.8f; e.sunDir[2] = 0.4f;
     e.sunCol[0] = 0.05f; e.sunCol[1] = 0.045f; e.sunCol[2] = 0.04f;
-    e.exposure = 1.05f;
+    e.exposure = 1.05f; e.roomShadow = 0.85f;
+    for (int k = 0; k < 3; k++) e.ambSky[k] += g_wx.flash * 0.10f; /* błysk za oknem */
     return e;
   }
-  /* na zewnątrz: pora dnia (zegar) i pogoda (deszcz falami, w Polonii i w porcie częściej) */
-  Region *rg = W.region >= 0 ? &S.regions[W.region] : NULL;
-  float rain = g_rainK;
-  if (rg && rg->rain) rain = fminf(1.0f, rain + 0.35f);
-  REnv n = e, d = e;
-  {
-    float top[3] = {0.012f, 0.016f, 0.035f}, hor[3] = {0.11f, 0.08f, 0.12f}, glow[3] = {0.22f, 0.11f, 0.05f};
-    memcpy(n.skyTop, top, 12); memcpy(n.skyHorizon, hor, 12); memcpy(n.skyGlow, glow, 12);
-    n.fogCol[0] = 0.075f; n.fogCol[1] = 0.062f; n.fogCol[2] = 0.085f;
-    n.fogDensity = 0.0125f + 0.012f * rain;
-    n.ambSky[0] = 0.12f; n.ambSky[1] = 0.125f; n.ambSky[2] = 0.17f;
-    n.ambGround[0] = 0.06f; n.ambGround[1] = 0.05f; n.ambGround[2] = 0.045f;
-    n.sunDir[0] = -0.4f; n.sunDir[1] = 0.55f; n.sunDir[2] = 0.6f;
-    n.sunCol[0] = 0.1f; n.sunCol[1] = 0.12f; n.sunCol[2] = 0.2f;
-    n.moon = 1.0f - 0.75f * rain;
-    n.stars = 1.0f - 0.9f * rain;
-    n.exposure = 1.0f;
-  }
-  {
-    float top[3] = {0.10f, 0.25f, 0.58f}, hor[3] = {0.55f, 0.68f, 0.82f}, glow[3] = {0.10f, 0.07f, 0.03f};
-    memcpy(d.skyTop, top, 12); memcpy(d.skyHorizon, hor, 12); memcpy(d.skyGlow, glow, 12);
-    d.fogCol[0] = 0.50f; d.fogCol[1] = 0.62f; d.fogCol[2] = 0.75f;
-    d.fogDensity = 0.0052f + 0.011f * rain;
-    d.ambSky[0] = 0.66f; d.ambSky[1] = 0.74f; d.ambSky[2] = 0.88f;
-    d.ambGround[0] = 0.40f; d.ambGround[1] = 0.36f; d.ambGround[2] = 0.31f;
-    /* słońce wędruje ze wschodu na zachód (po południowej stronie nieba) */
-    float hr = H.clock / 60.0f, sa = CLAMP((hr - 5.5f) / 14.5f, 0.04f, 0.96f) * PI_F, up = sinf(sa);
-    d.sunDir[0] = cosf(sa); d.sunDir[1] = 0.16f + 0.92f * up; d.sunDir[2] = 0.52f;
-    d.sunCol[0] = 3.7f; d.sunCol[1] = 3.05f + 0.3f * up; d.sunCol[2] = 2.0f + 0.85f * up;
-    d.exposure = 1.12f;
-    d.clouds = 0.42f + 0.58f * rain;
-    n.clouds = 0.30f + 0.55f * rain;
-    /* pochmurno w deszczu: szarzej, słońce za chmurami */
-    for (int k = 0; k < 3; k++) {
-      d.sunCol[k] *= 1.0f - 0.92f * rain;
-      d.skyTop[k] = d.skyTop[k] + (0.36f - d.skyTop[k]) * rain * 0.8f;
-      d.skyHorizon[k] = d.skyHorizon[k] + (0.50f - d.skyHorizon[k]) * rain * 0.8f;
-      d.fogCol[k] = d.fogCol[k] + (0.48f - d.fogCol[k]) * rain * 0.8f;
-      d.ambSky[k] = d.ambSky[k] + (0.62f - d.ambSky[k]) * rain * 0.7f;
-    }
-  }
-  r_env_lerp(&d, &n, g_nightK, &e);
-  /* złota godzina: ciepły horyzont i niskie, pomarańczowe słońce */
-  float dk = g_duskK * (1.0f - 0.6f * rain);
-  e.skyGlow[0] += 0.85f * dk; e.skyGlow[1] += 0.32f * dk; e.skyGlow[2] += 0.04f * dk;
-  e.skyHorizon[0] += 0.22f * dk; e.skyHorizon[1] -= 0.04f * dk; e.skyHorizon[2] -= 0.18f * dk * (1 - g_nightK);
-  e.sunCol[0] += 0.5f * dk; e.sunCol[1] -= 0.25f * dk * (1 - g_nightK); e.sunCol[2] -= 0.75f * dk * (1 - g_nightK);
-  if (e.sunCol[2] < 0.05f) e.sunCol[2] = 0.05f;
-  e.fogCol[0] += 0.14f * dk; e.fogCol[1] -= 0.02f * dk; e.fogCol[2] -= 0.14f * dk * (1 - g_nightK);
-  e.rain = rain;
-  e.wet = fmaxf(rain, 0.35f * g_nightK); /* nocą rosa, po deszczu mokro */
+  /* na zewnątrz wszystko liczy pogoda silnika: wysokość słońca, chmury, mgła, wilgoć, śnieg */
+  kxw_env(&g_wx, H.clock / 60.0f, game_doy(), &e);
   return e;
 }
 
@@ -938,10 +892,10 @@ void world_draw(void) {
   city_steam(g_time);
   if (!m->interior) town_dynamic_draw(); /* światła sygnalizacji, dym, fontanna, latarnia morska */
   r_glow_flush();
-  if (env.rain > 0 && !W.ride) r_rain(env.rain * 0.55f);
+  if (!m->interior && !W.ride) r_precip(env.rain, env.snowfall, driving ? 1.2f : 0);
   if (!script_blocking() && g_mode == MODE_WORLD && !driving && !W.seated && !W.ride && !g_hudOff) combat_draw_view();
   float hurt = W.hurtT / 18.0f;
-  { float dn = env.interior ? 0 : 1 - g_nightK; r_grade(0.92f - 0.06f * dn, 1.0f - 0.55f * dn, 1.0f - 0.35f * dn + hurt * 0.8f, 0); }
+  { float dn = env.interior ? 0 : 1 - g_nightK; r_grade(0.96f + 0.06f * dn, 0.8f - 0.45f * dn, 0.80f - 0.35f * dn + hurt * 0.8f, 0); }
   r_frame_end();
 }
 

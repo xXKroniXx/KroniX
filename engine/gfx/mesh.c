@@ -100,6 +100,22 @@ void mb_quad(MB *b, V3 a, V3 c, V3 d, V3 e, float u0, float v0, float u1, float 
   setv(v + 3, a, n, u0, v1); setv(v + 4, d, n, u1, v0); setv(v + 5, e, n, u0, v0);
 }
 
+void mb_sheet(MB *b, const V3 *p, int nu, int nv, float u1, float v1, int two) {
+#define SP(i, j) p[(j) * nu + (i)]
+  for (int side = 0; side < (two ? 2 : 1); side++)
+    for (int j = 0; j + 1 < nv; j++)
+      for (int i = 0; i + 1 < nu; i++) {
+        static const int C[2][6][2] = {{{0, 0}, {0, 1}, {1, 1}, {0, 0}, {1, 1}, {1, 0}}, {{0, 0}, {1, 1}, {0, 1}, {0, 0}, {1, 0}, {1, 1}}};
+        Vert *v = mb_push(b, 6);
+        for (int k = 0; k < 6; k++) {
+          int x = i + C[side][k][0], y = j + C[side][k][1];
+          V3 du = v3sub(SP(x + 1 < nu ? x + 1 : x, y), SP(x > 0 ? x - 1 : x, y)), dv = v3sub(SP(x, y + 1 < nv ? y + 1 : y), SP(x, y > 0 ? y - 1 : y));
+          V3 n = v3norm(v3cross(dv, du));
+          setv(v + k, SP(x, y), side ? v3mul(n, -1) : n, u1 * x / (nu - 1), v1 * y / (nv - 1));
+        }
+      }
+#undef SP
+}
 /* uv z rzutu na płaszczyznę prostopadłą do dominującej osi normalnej */
 static void world_uv(V3 p, V3 n, float *u, float *v) {
   float ax = fabsf(n.x), ay = fabsf(n.y), az = fabsf(n.z);

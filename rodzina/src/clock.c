@@ -1,46 +1,53 @@
-/* Pora dnia i pogoda: zegar gry (1 sekunda = 1 minuta), płynne przejścia zmierzch/świt,
- * deszcz przychodzący falami, godziny otwarcia sklepów, sen do wybranej godziny. */
+/* Pora dnia i pogoda: zegar gry (1 sekunda = 1 minuta), kalendarz, pogoda z silnika (kx_weather),
+ * godziny otwarcia sklepów, sen do wybranej godziny. */
 #include "engine.h"
+#include "kx_weather.h"
 
 float g_nightK = 1.0f, g_rainK = 0.0f, g_duskK = 0.0f;
-float g_rainForce = -1.0f; /* debug/testy: wymuszona pogoda (<0 = naturalna) */
-static int sub;
+KxWeather g_wx;
+static int sub, wxForce = -1;
+static KxWx wxCustom;
+static double wxLast = -1;
+#define WX_SEED 1932u
 
-static float smooth01(float a, float b, float x) {
-  float t = (x - a) / (b - a);
-  t = t < 0 ? 0 : t > 1 ? 1 : t;
-  return t * t * (3 - 2 * t);
-}
-/* 0 w dzień (7:00–17:30), 1 w nocy (20:30–5:30), płynnie o świcie i zmierzchu */
-float clock_night(int m) {
-  float h = m / 60.0f;
-  if (h < 12) return 1.0f - smooth01(5.5f, 7.0f, h);
-  return smooth01(17.5f, 20.5f, h);
-}
-/* złota godzina: maksimum ok. 18:45 i 6:15 */
-static float clock_dusk(int m) {
-  float h = m / 60.0f;
-  float a = 1.0f - fabsf(h - 18.75f) / 1.6f, b = 1.0f - fabsf(h - 6.25f) / 1.0f;
-  return fmaxf(0, fmaxf(a, b));
-}
-static float hash1(int n) { unsigned h = (unsigned)n * 2654435761u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; return (h & 0xFFFF) / 65535.0f; }
-/* deszcz: wartość szumu w blokach 3-godzinnych, wygładzona */
-static float rain_at(long absMin) {
-  long blk = absMin / 180;
-  float f = (absMin % 180) / 180.0f;
-  float a = hash1((int)blk), b = hash1((int)blk + 1);
-  float v = a + (b - a) * (f * f * (3 - 2 * f));
-  return smooth01(0.52f, 0.68f, v);
-}
-static long abs_min(void) { return (long)H.day * 1440 + H.clock; }
+/* fabuła rusza 10 października 1932, kronika rodziny 1 czerwca 1933 */
+int game_doy(void) { int d = tycoon_active() ? 152 + tycoon_day() : 282 + H.day; return (d - 1) % 365 + 1; }
+float clock_night(int m) { return kxw_night(m / 60.0f, game_doy()); }
+static double abs_hours(void) { return H.day * 24.0 + H.clock / 60.0 + sub / 3600.0; }
 
 void clock_update_env(void) {
-  g_nightK = clock_night(H.clock);
-  g_duskK = clock_dusk(H.clock);
-  g_rainK = g_rainForce >= 0 ? g_rainForce : rain_at(abs_min());
+  int doy = game_doy();
+  double h = abs_hours();
+  float hr = (float)fmod(h, 24.0), el;
+  KxWx t;
+  if (wxForce >= 0) t = wxForce < KXW_COUNT ? KXW_PRESET[wxForce] : wxCustom;
+  else kxw_at(WX_SEED, h, doy, &t);
+  float dm = (float)((h - wxLast) * 60);
+  if (wxLast < 0 || dm < 0 || dm > 45) { /* wczytanie gry, sen, skok zegara */
+    if (wxForce < 0) kxw_catchup(&g_wx, WX_SEED, h, doy);
+    else { g_wx.now = t; for (int k = 0; k < 24; k++) kxw_integrate(&g_wx, &t, 5, doy, hr); }
+  } else if (dm > 0) kxw_integrate(&g_wx, &t, dm, doy, hr);
+  wxLast = h;
+  kxw_sun(hr, doy, &el, NULL);
+  g_nightK = kxw_night(hr, doy);
+  g_duskK = expf(-(el - 2) * (el - 2) / 40.0f);
+  g_rainK = g_wx.now.rain;
+}
+void clock_weather(int kind, int snap) { wxForce = kind; if (snap) wxLast = -1; clock_update_env(); }
+void clock_weather_rain(float k) {
+  wxCustom = KXW_PRESET[k > 0.05f ? KXW_RAIN : KXW_FAIR];
+  if (k > 0.05f) { wxCustom.rain = k; wxCustom.storm = k > 0.97f ? 0.8f : 0; }
+  g_wx.wet = g_wx.puddle = g_wx.snow = 0;
+  clock_weather(KXW_COUNT, 1);
+}
+void clock_weather_tick(void) {
+  int in = S.maps[W.map].interior;
+  kxw_tick(&g_wx, 1.0f / 60);
+  if (g_wx.thunder > 0) sfx_play_at(SFX_THUNDER, (1.05f - g_wx.thunder) * 14 + (in ? 12 : 0));
 }
 
 void clock_tick(void) {
+  clock_weather_tick();
   if (++sub < 60) return;
   sub = 0;
   if (++H.clock >= 1440) { H.clock = 0; H.day++; }

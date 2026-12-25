@@ -718,6 +718,8 @@ static struct {
   int clinkT;
 } A;
 
+static float ambWind, ambWindT, wdL, wdL2, wdR, wdR2, wdPh;
+void audio_wind(float k) { ambWindT = k; }
 void audio_ambience(int kind, float rain, float space) {
   if (kind != ambKind) {
     ambKind = kind;
@@ -784,6 +786,15 @@ static void ambience_sample(float *l, float *r, float *send) {
         break;
       }
     }
+  }
+  ambWind += (ambWindT - ambWind) * 0.00003f;
+  if (ambWind > 0.12f && ambKind != AMB_NONE) { /* wiatr: szum o wędrującej barwie i porywach */
+    wdPh += 1.0f / SR; if (wdPh > 1000) wdPh = 0;
+    float gu = 0.5f + 0.5f * fsin(wdPh * 0.11f) * fsin(wdPh * 0.037f + 0.2f), g = (ambWind - 0.12f) * (0.35f + 0.65f * gu * gu);
+    float c = (interior ? 0.012f : 0.022f) + 0.05f * g;
+    wdL += (rnd_f(&grng) - wdL) * c; wdL2 += (wdL - wdL2) * c; wdR += (rnd_f(&grng) - wdR) * c; wdR2 += (wdR - wdR2) * c;
+    float a = g * (interior ? 0.9f : 1.7f);
+    L += (wdL2 + 0.25f * (wdL - wdL2)) * a; R += (wdR2 + 0.25f * (wdR - wdR2)) * a;
   }
   if (ambKind == AMB_NONE) { *l = L; *r = R; *send = 0; return; }
   float n = rnd_f(&grng);

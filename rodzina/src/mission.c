@@ -185,7 +185,7 @@ int mission_exec(Cmd *k) {
       return 0;
     case MI_TITLE: if (in_auto()) return 0; Q.goal = MI_TITLE; Q.label = -1; Q.t = 0; Q.t1 = k->s[0]; Q.t2 = k->s[1]; sfx_play(SFX_BELL); return 2;
     case MI_TIME: H.clock = (k->i[0] * 60 + k->i[1]) % 1440; clock_update_env(); return 0;
-    case MI_WEATHER: g_rainForce = k->i[0] == 1 ? 0.95f : k->i[0] == 0 ? 0.0f : -1; return 0;
+    case MI_WEATHER: clock_weather(k->i[0], g_fade > 160 || k->i[1]); return 0;
     case MI_RIDE: {
       int a = -1, b = -1;
       for (int i = 0; i < town_station_count(); i++) { if (!strcmp(town_station_name(i), k->s[0])) a = i; if (!strcmp(town_station_name(i), k->s[1])) b = i; }

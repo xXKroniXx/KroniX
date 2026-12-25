@@ -61,6 +61,8 @@ void mb_cyl_z(MB *b, V3 c, float r, float len, int seg, int caps); /* oś Z */
 void mb_sphere(MB *b, V3 c, float rx, float ry, float rz, int seg);
 void mb_rbox(MB *b, V3 mn, V3 mx, float bevel); /* fazowany prostopadłościan (miękki wygląd) */
 void mb_arch_z(MB *b, V3 c, float r, float thick, float hw, float a0, float a1, int seg); /* łuk (błotnik, sklepienie) wokół osi z, kąty od +x do +y */
+/* płat z siatki nu x nv punktów (wiersz po wierszu, od góry) z gładkimi normalnymi: zasłony, flagi, obrusy; two = widoczny z obu stron */
+void mb_sheet(MB *b, const V3 *p, int nu, int nv, float u1, float v1, int two);
 void mb_beam(MB *b, V3 a, V3 c, float hw); /* belka o przekroju kwadratowym 2*hw między punktami a i c (zastrzały, kratownice) */
 /* Gładka powierzchnia parametryczna: f(u,v) dla u,v w 0..1, normalne liczone z siatki (wygładzone).
  * Strona zewnętrzna = dP/du x dP/dv. uv ma na wejściu wartości liniowe z prostokąta (u0,v0)-(u1,v1); funkcja może je nadpisać. */
@@ -113,6 +115,8 @@ typedef struct {
   float wet;        /* 0..1 mokra nawierzchnia */
   float rain;       /* 0..1 intensywność deszczu */
   float exposure;
+  float roomShadow, roomFloor; /* wnętrze: siła miękkich cieni od góry (0 = brak) i wysokość podłogi */
+  float adaptKey; /* średnia jasność, do której dąży oko (0 = domyślna 0.14); niżej = ciemniejszy nastrój */
   int interior;     /* bez nieba */
   float moon;       /* 0..1 widoczność księżyca */
   float stars;
@@ -120,6 +124,8 @@ typedef struct {
   float puddle;     /* 0..1 kałuże */
   float snow;       /* 0..1 pokrywa śnieżna na wszystkim, co zwrócone do góry */
   float wind;       /* 0..1 siła wiatru: drzewa, kierunek deszczu i śniegu */
+  float snowfall;   /* 0..1 padający śnieg */
+  float storm;      /* 0..1 burza: ciemne, kłębiaste chmury */
 } REnv;
 
 extern int g_winW, g_winH;
@@ -156,6 +162,7 @@ void r_draw_bones(const GMesh *m, const M4 *model, const M4 *bones, int nbones, 
 void r_glow(float x, float y, float z, float size, float r, float g, float b); /* addytywna poświata */
 void r_glow_flush(void);
 void r_rain(float intensity);
+void r_precip(float rain, float snow, float nearCut); /* deszcz i śnieg wokół kamery; nearCut: bez opadu bliżej niż tyle (wnętrze auta) */
 /* stożek światła (latarnia, reflektor): wierzchołek u góry, rozszerza się w dół */
 void r_cone(float x, float y, float z, float topR, float botR, float h, float r, float g, float b);
 /* kłąb pary/dymu (miękka, półprzezroczysta chmurka); a = krycie 0..1 */
@@ -166,16 +173,20 @@ M4 r_cam_to_world(void); /* lokalny układ kamery: +x prawo, +y góra, -z przód
 void r_frame_end(void);          /* postprocess na ekran */
 int r_project(float x, float y, float z, float *sx, float *sy); /* do UI (współrzędne 1280x720) */
 int r_screenshot(const char *path);
+void r_adapt_snap(void); /* oko od razu przyzwyczajone: po zmianie mapy, wczytaniu, cięciu kamery */
 void r_grade(float sat, float warm, float vignette, float flash); /* korekcja koloru klatki */
 
 /* tekstury: tablica warstw 512x512 + osobne */
 #define TEXSZ 512
-unsigned r_texarray(int layers, const uint8_t *rgba); /* RGBA 512x512 x layers */
+unsigned r_texarray(int layers, const uint8_t *rgba);
+void r_tex_cutout(unsigned arr, int layer, const uint8_t *rgba); /* mipmapy warstwy z testem alfa zachowujące krycie: liście i kraty nie znikają z daleka */ /* RGBA 512x512 x layers */
 unsigned r_texarray_rg(int layers, const uint8_t *rg); /* normalne: RG 512x512 x layers */
 void r_set_world_textures(unsigned arr, unsigned normals);
 /* materiał warstwy: mnożnik uv, siła normalnych, rodzaj, zmienność w skali metrów (0 = brak) */
-#define R_MAXMAT 112
-enum { MK_PLAIN, MK_METAL, MK_SKIN, MK_CLOTH, MK_HAIR }; /* MK_SKIN: alfa tekstury = pokrycie włosem (brwi, zarost), emisja wierzchołka = ton włosów: 0 czarne, 0.5 blond/rude, 1 siwe */
+#define R_MAXMAT 160
+enum { MK_PLAIN, MK_METAL, MK_SKIN, MK_CLOTH, MK_HAIR, MK_ROAD /* jezdnia: śnieg zamienia się w breję */,
+       MK_DISPLAY /* wystawa za szybą: gotowy obraz z głębią w alfie (0 szyba, 1 tło), silnik liczy paralaksę; nrmK = głębokość / szerokość kafla,
+                     macro = odległość oka wypalania / szerokość kafla (oko 0.111 kafla nad środkiem). Kafel musi mieć uv 0..1 */ }; /* MK_SKIN: alfa tekstury = pokrycie włosem (brwi, zarost), emisja wierzchołka = ton włosów: 0 czarne, 0.5 blond/rude, 1 siwe */
 void r_set_material(int layer, float uvMul, float nrmK, int kind, float macro);
 unsigned r_tex2d(int w, int h, const uint8_t *rgba, int filter); /* RGBA8 */
 

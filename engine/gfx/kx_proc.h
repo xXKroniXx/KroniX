@@ -15,6 +15,7 @@ void kxp_begin(void);              /* przydziela płótno i dekoduje atlas czcio
 void kxp_end(void);
 void kxp_layers_begin(int n);      /* tablica warstw dla GPU */
 void kxp_layer_store(int layer);   /* kopiuje płótno do warstwy */
+void kxp_layer_cutout(int layer); /* warstwa z testem alfa: mipmapy zachowają krycie */
 void kxp_normal(float strength);   /* siła normalnych liczonych z kxp_hgt przy zapisie warstwy (0 = płasko) */
 /* skan materiału (NAZWA_c.jpg, NAZWA_n.jpg z paczki zasobów) na bieżące płótno.
  * mean: docelowa średnia barwa (0 = barwa skanu); detail < 0: podmień płótno, 0..1: domieszaj strukturę

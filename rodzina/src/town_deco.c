@@ -22,10 +22,36 @@ static void quad2n(V3 a, V3 b, V3 c, V3 d, float u0, float v0, float u1, float v
 /* ---------------------------------------------------------------- drzewa */
 #define TREEV 3
 static MB treeMB[3][TREEV][2];
-static void card(V3 c, float ang, float tilt, float r, float u0, float v0, V3 ctr) { /* karta liści, środek c */
-  float dx = cosf(ang) * r, dz = sinf(ang) * r, tx = -sinf(ang) * tilt * r, tz = cosf(ang) * tilt * r, hy = r * sqrtf(1 - tilt * tilt * 0.8f);
-  quad2n(v3(c.x - dx - tx, c.y - hy, c.z - dz - tz), v3(c.x + dx - tx, c.y - hy, c.z + dz - tz), v3(c.x + dx + tx, c.y + hy, c.z + dz + tz), v3(c.x - dx + tx, c.y + hy, c.z - dz + tz), u0, v0, u0 + 0.5f, v0 + 0.5f, ctr, 0.35f);
+/* karta liści: środek c, oś „góry” karty d, obrót a wokół niej; q = ćwiartka tekstury */
+static void card(V3 c, V3 d, float a, float r, int q, V3 ctr) {
+  V3 s0 = v3norm(v3cross(fabsf(d.y) > 0.9f ? v3(1, 0, 0) : v3(0, 1, 0), d)), s1 = v3cross(d, s0);
+  V3 s = v3mul(v3add(v3mul(s0, cosf(a)), v3mul(s1, sinf(a))), r), t = v3mul(d, r);
+  float u = (q & 1) * 0.5f, v = (q >> 1 & 1) * 0.5f;
+  quad2n(v3sub(v3sub(c, s), t), v3sub(v3add(c, s), t), v3add(v3add(c, s), t), v3add(v3sub(c, s), t), u, v, u + 0.5f, v + 0.5f, ctr, 0.35f);
 }
+/* gałąź świerku: od pnia na zewnątrz, opadająca, z łamanym końcem; w = pół szerokości, vert = karta pionowa */
+static void bough(V3 b, float a, float len, float rise, float w, int q, int vert, V3 ctr) {
+  float u = (q & 1) * 0.5f, v = (q >> 1 & 1) * 0.5f, ca = cosf(a), sa = sinf(a);
+  V3 m = v3(b.x + ca * len * 0.55f, b.y + rise * len, b.z + sa * len * 0.55f), e = v3(b.x + ca * len, b.y + rise * len - len * 0.20f, b.z + sa * len);
+  V3 s = vert ? v3(0, w, 0) : v3(-sa * w, 0, ca * w);
+  quad2n(v3sub(b, s), v3add(b, s), v3add(m, s), v3sub(m, s), u, v + 0.225f, u + 0.5f, v + 0.5f, ctr, 0.35f);
+  quad2n(v3sub(m, s), v3add(m, s), v3add(e, s), v3sub(e, s), u, v, u + 0.5f, v + 0.225f, ctr, 0.35f);
+}
+/* konar o zmiennej grubości między punktami (kora) */
+static void limb(V3 a, V3 b, float ra, float rb, int seg) {
+  V3 d = v3norm(v3sub(b, a)), s = v3norm(v3cross(fabsf(d.y) > 0.9f ? v3(1, 0, 0) : v3(0, 1, 0), d)), t = v3cross(d, s);
+  float L = v3len(v3sub(b, a)) * 1.6f;
+  int n0 = O->n;
+  for (int i = 0; i < seg; i++) {
+    float p0 = i * 6.2832f / seg, p1 = (i + 1) * 6.2832f / seg;
+    V3 n = v3add(v3mul(s, cosf(p0)), v3mul(t, sinf(p0))), m = v3add(v3mul(s, cosf(p1)), v3mul(t, sinf(p1)));
+    n0 = O->n;
+    mb_quad(O, v3add(a, v3mul(n, ra)), v3add(a, v3mul(m, ra)), v3add(b, v3mul(m, rb)), v3add(b, v3mul(n, rb)), i * 1.0f / seg, 0, (i + 1) * 1.0f / seg, L);
+    for (int k = n0; k < O->n; k++) { V3 q = v3(O->v[k].p[0], O->v[k].p[1], O->v[k].p[2]), w = v3sub(q, a); w = v3norm(v3sub(w, v3mul(d, v3dot(w, d)))); O->v[k].n[0] = w.x; O->v[k].n[1] = w.y; O->v[k].n[2] = w.z; }
+  }
+}
+static uint32_t leafcol(float l, float warm) { int r = (int)(255 * fminf(1, l * (1 + warm))), g = (int)(255 * fminf(1, l)), b = (int)(255 * fminf(1, l * (1 - warm))); return 0xFF000000u | (uint32_t)(r << 16 | g << 8 | b); }
+#define RT(k) ((H32(k, q * 7 + kind, 777) & 1023) / 1023.0f)
 void trees_init(void) {
   if (treeMB[0][0][0].v || !g_render) return;
   MB *keep = O;
@@ -35,49 +61,67 @@ void trees_init(void) {
         MB *m = &treeMB[kind][q][lod];
         mb_init(m);
         O = m;
-        uint32_t h = H32(kind, q, 501);
         if (kind == 1) { /* świerk */
-          float H = 3.1f + q * 0.5f;
-          mb_paint(0xFF4A3828, L_WOOD); P_.uvs = 3;
-          mb_cyl(O, v3(0, -0.15f, 0), 0.1f, 0.03f, H * 0.9f, lod ? 3 : 6, 0);
-          int tiers = lod ? 2 : 6;
-          for (int t = 0; t < tiers; t++) {
-            float f = (float)t / tiers, y = 0.45f + f * (H - 0.75f), r = (1 - f) * 1.05f + 0.16f;
-            int n = lod ? 3 : 7;
-            if (lod) r *= 1.0f;
-            for (int k = 0; k < n; k++) {
-              float a = k * 6.2832f / n + t * 0.45f, ca = cosf(a), sa = sinf(a), w = r * (lod ? 0.95f : 0.62f), th = lod ? H * 0.55f : H * 0.24f;
-              mb_paint(0xFFB8C8A8, L_FOLIAGE); P_.flags = VF_ALPHATEST | VF_FOLIAGE;
-              V3 i0 = v3(-sa * w * 0.35f, y + th, ca * w * 0.35f), i1 = v3(sa * w * 0.35f, y + th, -ca * w * 0.35f);
-              V3 o0 = v3(ca * r - sa * w, y - 0.12f * r, sa * r + ca * w), o1 = v3(ca * r + sa * w, y - 0.12f * r, sa * r - ca * w);
-              quad2n(o0, o1, i1, i0, 0, 0.5f, 0.5f, 1.0f, v3(0, y - 0.3f, 0), 0.3f);
+          float H = 4.0f + q * 0.7f, R = 1.02f + q * 0.10f;
+          mb_paint(0xFFB0A090, L_BARK);
+          limb(v3(0, -0.15f, 0), v3(0, H * 0.92f, 0), 0.085f + q * 0.01f, 0.012f, lod ? 4 : 8);
+          if (lod) {
+            mb_paint(leafcol(0.92f, 0), L_FIR); P_.flags = VF_ALPHATEST | VF_FOLIAGE;
+            for (int k = 0; k < 3; k++) { V3 c = v3(0, H * 0.53f, 0); float a = k * 1.047f, w = R * 1.12f; V3 s = v3(cosf(a) * w, 0, sinf(a) * w), t = v3(0, H * 0.49f, 0); quad2n(v3sub(v3sub(c, s), t), v3sub(v3add(c, s), t), v3add(v3add(c, s), t), v3add(v3sub(c, s), t), 0.5f, 0.5f, 1, 1, v3(0, H * 0.3f, 0), 0.3f); }
+          } else {
+            int tiers = 12, n = 0;
+            for (int t = 0; t < tiers; t++) {
+              float f = (float)t / tiers, y = 0.42f + f * (H - 1.25f), r = R * (1 - f * 0.80f) * (0.90f + 0.2f * RT(t));
+              int k1 = t < 8 ? 6 : 5;
+              for (int k = 0; k < k1; k++, n++) {
+                float a = k * 6.2832f / k1 + t * 1.13f + (RT(n + 40) - 0.5f) * 0.5f, l = r * (0.84f + 0.3f * RT(n + 200)), yy = y + (RT(n + 90) - 0.5f) * 0.18f;
+                mb_paint(leafcol(0.72f + 0.26f * RT(n + 300) + 0.10f * f, 0.05f), L_FIR); P_.flags = VF_ALPHATEST | VF_FOLIAGE;
+                V3 b = v3(cosf(a) * 0.03f, yy, sinf(a) * 0.03f), c = v3(0, yy - 0.5f, 0);
+                bough(b, a, l, 0.10f - 0.10f * f, l * 0.52f, n % 3, 0, c);
+                bough(v3(b.x, b.y - l * 0.06f, b.z), a, l * 0.96f, 0.10f - 0.10f * f, l * 0.30f, (n + 1) % 3, 1, c);
+              }
             }
+            mb_paint(leafcol(0.95f, 0.03f), L_FIR); P_.flags = VF_ALPHATEST | VF_FOLIAGE; /* czubek */
+            for (int k = 0; k < 3; k++) card(v3(0, H - 0.62f, 0), v3(0, 1, 0), k * 1.047f + 0.4f, 0.66f, 3, v3(0, H - 1.2f, 0));
           }
-        } else {
-          float tr = kind == 2 ? 1.25f : 1.0f, H = kind == 2 ? 2.35f : 2.1f + q * 0.35f, R = kind == 2 ? 0.95f : 1.15f + q * 0.12f;
-          mb_paint(kind == 2 ? 0xFF6A6054 : 0xFF5A4634, L_WOOD); P_.uvs = 3;
-          mb_cyl(O, v3(0, -0.15f, 0), 0.13f, 0.08f, tr + 0.35f, lod ? 4 : 8, 0);
-          if (!lod) for (int k = 0; k < 5; k++) { float a = k * 1.257f + (h & 7) * 0.2f; mb_beam(O, v3(0, tr * 0.85f + k * 0.07f, 0), v3(cosf(a) * R * 0.55f, H + 0.05f * (k % 3), sinf(a) * R * 0.55f), 0.028f); }
-          V3 ctr = v3(0, H, 0);
-          int n = lod ? 3 : 13;
-          for (int k = 0; k < n; k++) {
-            float a = k * 2.4f + (h >> 4 & 7) * 0.3f, e = lod ? 0 : (k + 0.5f) / n * 2 - 1, rr = sqrtf(fmaxf(0, 1 - e * e)), s = lod ? R * 1.25f : R * (0.52f + (H32(k, q, kind + 9) & 7) * 0.022f);
-            V3 c = lod ? ctr : v3(cosf(a) * rr * R * 0.62f, H + e * R * 0.62f, sinf(a) * rr * R * 0.62f);
-            uint32_t g = lod ? 0 : H32(k, q, 77) & 3;
-            mb_paint(e > 0.2f ? (g & 1 ? 0xFFE8F0C0 : 0xFFD8E4A8) : (g & 1 ? 0xFFB8C890 : 0xFFA4B880), L_FOLIAGE); P_.flags = VF_ALPHATEST | VF_FOLIAGE;
-            if (lod) card(c, k * 1.047f, 0, s, 0, 0, ctr);
-            else { card(c, a, 0.25f, s, 0, 0, ctr); card(c, a + 1.57f, -0.3f, s, 0, 0, ctr); }
+        } else { /* drzewo liściaste: pień, konary, kępy liści na ich końcach */
+          int street = kind == 2;
+          float tr = street ? 1.35f + q * 0.1f : 1.05f + q * 0.18f, H = street ? 2.35f + q * 0.12f : 2.5f + q * 0.32f, R = street ? 0.92f + q * 0.05f : 1.30f + q * 0.14f;
+          V3 lean = v3((RT(1) - 0.5f) * 0.22f, tr, (RT(2) - 0.5f) * 0.22f), ctr = v3(lean.x, H, lean.z);
+          mb_paint(street ? 0xFFC8BCAA : 0xFFB4A694, L_BARK);
+          float tw = street ? 0.085f : 0.115f + q * 0.012f;
+          if (!lod) limb(v3(0, -0.12f, 0), v3(lean.x * 0.1f, 0.12f, lean.z * 0.1f), tw * 1.7f, tw * 1.08f, 10);
+          limb(v3(lean.x * 0.1f, lod ? -0.1f : 0.12f, lean.z * 0.1f), lean, tw * 1.08f, tw * 0.78f, lod ? 5 : 10);
+          int nl = lod ? 5 : 7, id = 0;
+          for (int k = 0; k <= nl; k++) {
+            float a = k * 2.399f + RT(3), up = k == nl ? 1.0f : 0.15f + 0.75f * RT(10 + k), rr = k == nl ? 0.12f : sqrtf(1 - up * up * 0.72f);
+            V3 e = v3(ctr.x + cosf(a) * rr * R * 0.66f, ctr.y - R * 0.28f + up * R * 0.92f, ctr.z + sinf(a) * rr * R * 0.66f);
+            V3 mid = v3(lean.x + (e.x - lean.x) * 0.42f + (RT(20 + k) - 0.5f) * 0.14f, lean.y + (e.y - lean.y) * 0.58f, lean.z + (e.z - lean.z) * 0.42f + (RT(30 + k) - 0.5f) * 0.14f);
+            mb_paint(street ? 0xFFC8BCAA : 0xFFB4A694, L_BARK);
+            if (!lod) { limb(v3(lean.x, lean.y - 0.05f - 0.03f * (k & 3), lean.z), mid, tw * 0.55f, tw * 0.33f, 6); limb(mid, e, tw * 0.33f, tw * 0.10f, 5); }
+            int nc = lod ? 1 : 3;
+            for (int j = 0; j < nc; j++, id++) {
+              float ja = RT(50 + id) * 6.28f, jr = lod ? 0 : R * 0.30f, s = lod ? R * 0.62f : R * (0.36f + 0.09f * RT(80 + id));
+              V3 c = v3(e.x + cosf(ja) * jr, e.y + (RT(110 + id) - 0.5f) * R * 0.42f, e.z + sinf(ja) * jr), out = v3sub(c, ctr);
+              float dep = fminf(v3len(out) / R, 1), low = (c.y - ctr.y) / R;
+              V3 d = v3norm(v3(out.x * 0.8f + (RT(140 + id) - 0.5f) * 0.5f, 0.55f * R + out.y, out.z * 0.8f + (RT(170 + id) - 0.5f) * 0.5f));
+              mb_paint(leafcol(CLAMP(0.56f + 0.34f * dep + 0.18f * low + 0.10f * RT(200 + id), 0.45f, 1), 0.02f + 0.08f * RT(230 + id)), L_LEAF); P_.flags = VF_ALPHATEST | VF_FOLIAGE;
+              float a0 = RT(260 + id) * 3.14f;
+              for (int x = 0; x < (lod ? 2 : 3); x++) card(c, d, a0 + x * (lod ? 1.571f : 1.047f), s, (id + x) & 3, ctr);
+              if (!lod) card(v3add(c, v3mul(d, s * 0.15f)), v3norm(v3(d.z + 0.2f, 0.15f, -d.x)), 1.45f, s * 0.95f, (id + 2) & 3, ctr); /* z góry i z dołu też widać liście */
+            }
           }
         }
       }
   O = keep;
 }
+#undef RT
 void tree_add(float x, float y, float z, int kind, int lod, uint32_t h) {
   MB *m = &treeMB[kind][h % TREEV][lod ? 1 : 0];
   float s = (kind == 2 ? 0.95f : 0.85f) + (h >> 8 & 15) * 0.024f;
   int n0 = O->n;
   mb_append_tf(O, m, m4_mul(m4_translate(x, y, z), m4_mul(m4_roty((h >> 12 & 31) * 0.2f), m4_scale(s, s * (0.92f + (h >> 17 & 7) * 0.025f), s))));
-  float t = 0.82f + (h >> 20 & 15) * 0.016f, warm = (h >> 24 & 7) * 0.02f;
+  float t = 0.80f + (h >> 20 & 15) * 0.013f, warm = (h >> 24 & 7) * 0.02f;
   for (int i = n0; i < O->n; i++) if (O->v[i].flags & VF_FOLIAGE) { O->v[i].c[0] = (uint8_t)(O->v[i].c[0] * fminf(1, t + warm)); O->v[i].c[1] = (uint8_t)(O->v[i].c[1] * t); O->v[i].c[2] = (uint8_t)(O->v[i].c[2] * t); }
 }
 
@@ -622,7 +666,7 @@ void deco_build(int i, int lod) {
       if (lod) bx(-1.7f, 0, -1.3f, 1.7f, 1.35f, 1.3f);
       else for (int k = 0; k < 7; k++) { float y = 0.1f + k * 0.19f; for (int s = -1; s <= 1; s += 2) { mb_cyl_x(O, v3(0, y, s * 1.3f), 0.1f, 3.7f, 7, 3); mb_cyl_z(O, v3(s * 1.7f, y + 0.09f, 0), 0.1f, 2.9f, 7, 3); } }
       mb_paint(0xFF6A5A48, L_SHINGLE); mb_quad_world(O, v3(-2.1f, 1.25f, 1.75f), v3(2.1f, 1.25f, 1.75f), v3(2.1f, 2.3f, 0), v3(-2.1f, 2.3f, 0)); mb_quad_world(O, v3(2.1f, 1.25f, -1.75f), v3(-2.1f, 1.25f, -1.75f), v3(-2.1f, 2.3f, 0), v3(2.1f, 2.3f, 0)); mb_paint(0xFF9A7450, L_SIDING); for (int s = -1; s <= 1; s += 2) { V3 a = v3(s * 1.7f, 1.3f, 1.3f * s), b = v3(s * 1.7f, 1.3f, -1.3f * s), t = v3(s * 1.7f, 2.2f, 0); mb_quad_world(O, a, b, t, t); }
-      mb_paint(0xFFFFFFFF, L_DOOR); mb_quad(O, v3(-0.3f, 0, 1.415f), v3(0.3f, 0, 1.415f), v3(0.3f, 1.1f, 1.415f), v3(-0.3f, 1.1f, 1.415f), 0, 0, 1, 1); mb_paint(0xFFFFD090, L_WINDOW); P_.emis = 0.4f; P_.flags = VF_NIGHT; mb_quad(O, v3(0.7f, 0.5f, 1.415f), v3(1.3f, 0.5f, 1.415f), v3(1.3f, 1.0f, 1.415f), v3(0.7f, 1.0f, 1.415f), 0, 0, 1, 1); mb_paint(0xFFA8A298, L_ROCK); bx(-1.5f, 0, -0.3f, -1.0f, 2.8f, 0.25f);
+      door_paint(0xFFFFFFFF); mb_quad(O, v3(-0.3f, 0, 1.415f), v3(0.3f, 0, 1.415f), v3(0.3f, 1.1f, 1.415f), v3(-0.3f, 1.1f, 1.415f), 0, 0, 1, 1); mb_paint(0xFFFFD090, L_WINDOW); P_.emis = 0.4f; P_.flags = VF_NIGHT; mb_quad(O, v3(0.7f, 0.5f, 1.415f), v3(1.3f, 0.5f, 1.415f), v3(1.3f, 1.0f, 1.415f), v3(0.7f, 1.0f, 1.415f), 0, 0, 1, 1); mb_paint(0xFFA8A298, L_ROCK); bx(-1.5f, 0, -0.3f, -1.0f, 2.8f, 0.25f);
       break;
     case DK_WOODPILE: mb_paint(0xFFA07A50, L_WOOD); for (int r = 0; r < 4; r++) for (int k = 0; k < 9 - r; k++) mb_cyl_z(O, v3(-0.8f + k * 0.2f + r * 0.1f, 0.1f + r * 0.17f, 0), 0.1f, 0.6f, 7, 3); break;
     case DK_LOOKOUT: { /* taras widokowy z barierką i lunetą */

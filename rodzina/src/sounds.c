@@ -144,6 +144,7 @@ static const KxSfxDef SFX[SFX_COUNT] = {
   {"horn", 0.6f, 1, 0.02f, 0}, {"phone", 0.5f, 1, 0.02f, 0}, {"glass", 0.5f, 1, 0.02f, 0}, {"bell", 0.6f, 1, 0.02f, 0},
   {"type", 0.4f, 1, 0.02f, 0}, {"paper", 0.4f, 1, 0.02f, 0}, {"car", 0.5f, 1, 0.02f, 0},
   {"train", 0.7f, 2, 0.04f, 0}, {"siren", 0.5f, 1, 0.01f, 0}, {"explosion", 1.0f, 2, 0.05f, 0},
+  {"thunder", 1.0f, 2, 0.02f, 0},
 };
 
 static void gen(int id, int v, KxBuf *b, unsigned *rp) {
@@ -384,6 +385,21 @@ static void gen(int id, int v, KxBuf *b, unsigned *rp) {
         lp += (x - lp) * kx_fx_lp(500);
         d[i] = lp * (t < 0.2f ? t / 0.2f : 1) * fmaxf(0, 1 - t / 2.5f);
       }
+      break;
+    }
+    case SFX_THUNDER: { /* suchy trzask z bliska (wariant 0), potem dudnienie przetaczające się po niebie */
+      d = kx_fx_new(b, 7.0f);
+      float l1 = 0, l2 = 0, l3 = 0, env = 0, tgt = 0; int left = 0;
+      if (v == 0) for (int k = 0; k < 7; k++) kx_fx_noise(d, b->n, 0.02f + k * 0.045f, 5200.0f - k * 500, 300, 0.55f - k * 0.05f, 0.002f, 16, &r);
+      for (int i = 0; i < b->n; i++) {
+        float t = i / (float)AUDIO_RATE, n = kx_fx_rand(&r);
+        if (--left <= 0) { left = (int)(AUDIO_RATE * (0.10f + 0.22f * (kx_fx_rand(&r) * 0.5f + 0.5f))); tgt = 0.25f + 0.75f * fabsf(kx_fx_rand(&r)); }
+        env += (tgt - env) * 0.0006f;
+        l1 += (n - l1) * kx_fx_lp(260.0f - 26 * t); l2 += (l1 - l2) * kx_fx_lp(170.0f - 16 * t); l3 += (l2 - l3) * 0.0008f;
+        d[i] += (l2 - l3) * 7.5f * env * fminf(1, t * 4) * expf(-t * 0.55f) * fminf(1, (7.0f - t) * 1.2f);
+      }
+      kx_fx_thump(d, b->n, 0.12f, 60, 28, 0.6f, 3.5f);
+      kx_fx_softclip(b, 1.5f);
       break;
     }
     default: d = kx_fx_new(b, 0.05f);

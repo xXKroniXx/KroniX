@@ -40,8 +40,8 @@ static const char *FS_WORLD =
   "in vec3 vPos; in vec3 vNrm; in vec3 vUV; in vec4 vCol; flat in int vFlags;\n"
   "uniform sampler2DArray uTex, uNrm; uniform vec3 uCam; uniform int uNL;\n"
   "uniform vec4 uLPos[16]; uniform vec4 uLCol[16]; uniform vec4 uLDir[16];\n"
-  "uniform vec4 uMat[112]; /* na warstwę: mnożnik uv, siła normalnych, rodzaj (1 metal, 2 skóra, 3 tkanina, 4 włosy), zmienność makro */\n"
-  "uniform vec3 uAmbSky, uAmbGround, uSunDir, uSunCol, uFogCol; uniform float uFogDens, uWet, uPud, uSnow, uTime, uExposure;\n"
+  "uniform vec4 uMat[160]; /* na warstwę: mnożnik uv, siła normalnych, rodzaj (1 metal, 2 skóra, 3 tkanina, 4 włosy), zmienność makro */\n"
+  "uniform vec3 uAmbSky, uAmbGround, uSunDir, uSunCol, uFogCol; uniform float uFogDens, uWet, uPud, uSnow, uRain, uCSh, uWind, uTime, uExposure;\n"
   "uniform vec4 uTint; uniform int uViewModel; uniform float uNight;\n"
   "uniform vec3 uSkyTop, uSkyHor; uniform float uOut, uShadow, uSoft; uniform mat4 uSM[2]; uniform sampler2DShadow uSM0, uSM1; uniform vec4 uSMi;\n"
   "out vec4 frag;\n"
@@ -64,6 +64,13 @@ static const char *FS_WORLD =
   "  if (m1 < 1.0 && q1.z < 1.0) s1 = mix(pcf(uSM1, q1, uSMi.w*1.3, a), 1.0, smoothstep(0.85, 1.0, m1));\n"
   "  s = m < 1.0 ? mix(s, s1, smoothstep(0.88, 1.0, m)) : s1;\n"
   "  return mix(1.0, s, uShadow); }\n"
+  "/* wnętrza: miękki cień od góry (lampy pod sufitem) z mapy cieni rzuconej pionowo; szeroka półcień, 12 próbek po spirali */\n"
+  "float roomShadow(vec3 P, vec3 N){\n"
+  "  if (uShadow <= 0.0) return 1.0;\n"
+  "  vec3 q = (uSM[0]*vec4(P + N*0.02, 1.0)).xyz*0.5 + 0.5; vec2 e = abs(q.xy - 0.5)*2.0; float m = max(e.x, e.y); if (m > 0.98) return 1.0;\n"
+  "  float a = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))*6.2831, s = 0.0; q.z -= 0.004;\n"
+  "  for (float i = 0.0; i < 12.0; i += 1.0) { float r = sqrt((i + 0.5)/12.0), t = i*2.39996 + a; s += texture(uSM0, vec3(q.xy + vec2(cos(t), sin(t))*r*r*uSMi.y, q.z)); }\n"
+  "  return mix(1.0, mix(s/12.0, 1.0, smoothstep(0.80, 0.98, m)), uShadow); }\n"
   "float hash(vec2 p){ p = fract(p*vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.y); }\n"
   "float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);\n"
   "  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }\n"
@@ -75,25 +82,50 @@ static const char *FS_WORLD =
   "/* przybliżona całka odbicia otoczenia */\n"
   "vec3 envF(vec3 F0, float r, float nv){ vec4 q = r*vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);\n"
   "  float k = min(q.x*q.x, exp2(-9.28*nv))*q.x + q.y; vec2 ab = vec2(-1.04, 1.04)*k + q.zw; return F0*ab.x + ab.y; }\n"
+  "/* krople deszczu: rozchodzące się kręgi na wodzie */\n"
+  "vec2 drops(vec2 p){ vec2 g = vec2(0.0); for (int k = 0; k < 2; k++) { p = p*1.31 + 5.7; vec2 c = floor(p), f = fract(p) - 0.5; float h = hash(c + float(k)*19.0), t = fract(uTime*(0.9 + 0.5*h) + h*7.0);\n"
+  "  if (hash(c + floor(uTime*(0.9 + 0.5*h) + h*7.0)*3.1) > uRain*1.3) continue; f -= (vec2(h, fract(h*17.0)) - 0.5)*0.4; float r = length(f), w = r - t*0.42; g += f/max(r, 1e-3)*sin(w*48.0)*smoothstep(0.09, 0.0, abs(w))*(1.0 - t); } return g; }\n"
+  "/* co widać w szybie: niebo nad dachami, niżej ciemne kamienice po drugiej stronie ulicy (zmyślone, ale stoją w miejscu) */\n"
+  "vec3 street(vec3 P, vec3 R){ float k = 11.0/max(length(R.xz), 0.05); vec3 q = P + R*k; vec2 c = floor(q.xz/4.0); float h = P.y + 2.0 + 4.5*hash(c), y = abs(R.y)*k + P.y;\n"
+  "  float w = step(0.42, fract(y*0.95))*step(0.38, fract((q.x + q.z)*0.85)); vec3 wall = (uAmbSky*0.30 + uSunCol*0.05)*(0.5 + 0.5*hash(c + 5.0))*vec3(1.0, 0.88, 0.78)*(1.0 - 0.22*w) + vec3(1.0, 0.62, 0.26)*w*uNight*0.05*step(0.6, hash(floor(vec2(y*0.95, (q.x + q.z)*0.85))));\n"
+  "  return mix(wall, skyc(vec3(R.x, abs(R.y), R.z)), smoothstep(-0.2, 0.2, y - h)); }\n"
   "void main(){\n"
-  "  int LY = clamp(int(vUV.z + 0.5), 0, 111); vec4 mat = uMat[LY]; int kind = int(mat.z + 0.5);\n"
+  "  int LY = clamp(int(vUV.z + 0.5), 0, 159); vec4 mat = uMat[LY]; int kind = int(mat.z + 0.5);\n"
   "  vec3 uv = vec3(vUV.xy*mat.x, vUV.z);\n"
   "  if ((vFlags & 8) != 0) uv.xy += vec2(uTime*0.03, uTime*0.017);\n"
-  "  vec4 t = texture(uTex, uv);\n"
+  "  vec4 t = texture(uTex, uv); vec3 dp1 = dFdx(vPos), dp2 = dFdy(vPos); vec2 d1 = dFdx(uv.xy), d2 = dFdy(uv.xy);\n"
+  "  float frm = 0.0;\n"
+  "  if (kind == 6) { /* relief wystawy: promień wzroku idzie w głąb, aż trafi na towar */\n"
+  "    bool okno = mat.y > 0.6 && mat.y < 0.8; if (okno && t.a < 0.045) { kind = 0; t.a = 0.38; frm = 1.0; } /* okno: rama leży w płaszczyźnie szyby i bierze zwykłe światło */\n"
+  "    else if (max(dot(d1, d1), dot(d2, d2)) < 1.6e-4) {\n"
+  "      vec3 n = normalize(vNrm), W = normalize(vPos - uCam), a = cross(dp2, n), b = cross(n, dp1); float de = dot(dp1, a); de = abs(de) < 1e-14 ? 1e-14 : de;\n"
+  "      vec3 gu = (a*d1.x + b*d2.x)/de, gv = (a*d1.y + b*d2.y)/de; vec2 st = vec2(dot(gu, W), dot(gv, W))*mat.y/(max(-dot(W, n), 0.10)*length(gv));\n"
+  "      const vec2 c = vec2(0.5, 0.389); float z0 = 0.0, z = 0.0; vec2 s = uv.xy;\n"
+  "      float ns = mix(34.0, 14.0, clamp(-dot(W, n), 0.0, 1.0)); for (float i = 0.0; i < ns; i += 1.0) { z = min((i + 0.6)/(ns - 0.6), 1.0); s = c + (uv.xy + st*z - c)*(mat.w/(mat.w + mat.y*z)); float h = textureGrad(uTex, vec3(clamp(s, 0.004, 0.996), uv.z), d1, d2).a;\n"
+  "        if (h <= z && z - h < 0.13 && !(okno && h < 0.045)) { /* towar ma grubość ok. 8 cm: za nim promień leci dalej */\n"
+  "          for (int k = 0; k < 5; k++) { float m = (z0 + z)*0.5; s = c + (uv.xy + st*m - c)*(mat.w/(mat.w + mat.y*m)); if (textureGrad(uTex, vec3(clamp(s, 0.004, 0.996), uv.z), d1, d2).a <= m) z = m; else z0 = m; }\n"
+  "          s = c + (uv.xy + st*z - c)*(mat.w/(mat.w + mat.y*z)); break; }\n"
+  "        z0 = z; }\n"
+  "      if (mat.y > 0.8) s = 1.0 - abs(1.0 - mod(s, 2.0)); /* daleki widok za oknem: poza brzegiem lustro, nie smuga */\n"
+  "      t = textureGrad(uTex, vec3(clamp(s, 0.004, 0.996), uv.z), d1, d2); }\n"
+  "    if (frm < 0.5) t.a = 0.95;\n"
+  "    mat.yw = vec2(0.0); }\n"
   "  if ((vFlags & 1) != 0 && t.a < 0.5) discard;\n"
-  "  vec3 alb = pow(t.rgb, vec3(2.2)) * vCol.rgb * uTint.rgb;\n"
-  "  float gloss = ((vFlags & 1) != 0) ? 0.2 : t.a, glass = 0.0, emv = vCol.a;\n"
+  "  vec3 alb = pow(t.rgb, vec3(2.2)) * mix(vCol.rgb, vec3(1.0), frm) * uTint.rgb;\n"
+  "  float gloss = ((vFlags & 1) != 0) ? 0.2 : t.a, glass = 0.0, emv = vCol.a*(1.0 - frm);\n"
   "  if (kind == 2) { /* skóra: alfa = włoski (brwi, zarost, linia włosów) w tonie z vCol.a */\n"
   "    vec3 hc = emv < 0.5 ? mix(vec3(0.010, 0.007, 0.006), vec3(0.23, 0.115, 0.045), emv*2.0) : mix(vec3(0.09, 0.085, 0.08), vec3(0.50, 0.49, 0.47), emv*2.0 - 1.0);\n"
   "    alb = mix(alb, hc*(0.35 + 0.65*dot(vCol.rgb, vec3(0.4))), t.a); gloss = mix(0.47, 0.30, t.a); emv = 0.0; }\n"
   "  if ((vFlags & 128) != 0 && t.a > 0.7) { alb = mix(vec3(0.022, 0.028, 0.035)*(0.6 + t.b), alb, uNight); glass = 1.0; gloss = 0.94; }\n"
+  "  if ((vFlags & 128) != 0 && glass < 0.5) emv = 0.0; /* świeci szyba, nie rama */\n"
+  "  if (kind == 6) glass = 1.0;\n"
   "  vec3 Ng = dot(vNrm, vNrm) > 1e-10 ? normalize(vNrm) : vec3(0.0, 1.0, 0.0); if (!gl_FrontFacing) Ng = -Ng;\n"
   "  vec3 V = uCam - vPos; float dist = length(V); V /= max(dist, 1e-4);\n"
   "  float emis = emv * (((vFlags & 64) != 0) ? uNight : 1.0);\n"
   "  if ((vFlags & 2) != 0) { frag = vec4(alb * (1.0 + emis*6.0), 1.0); return; }\n"
   "  if ((vFlags & 32) != 0) { float f = 0.75 + 0.25*sin(uTime*13.0+vPos.x*5.0)*sin(uTime*7.3+vPos.z*3.0); frag = vec4(alb*4.0*f, 1.0); return; }\n"
   "  /* normalna z mapy; styczne z pochodnych ekranowych, więc siatki nie muszą ich przechowywać */\n"
-  "  vec3 N = Ng, dp1 = dFdx(vPos), dp2 = dFdy(vPos), tb = vec3(0.0); vec2 d1 = dFdx(uv.xy), d2 = dFdy(uv.xy);\n"
+  "  vec3 N = Ng, tb = vec3(0.0);\n"
   "  vec2 nm = (texture(uNrm, uv).rg*2.0 - 1.0039)*mat.y;\n"
   "  { vec3 a = cross(dp2, Ng), b = cross(Ng, dp1), T = a*d1.x + b*d2.x, B = a*d1.y + b*d2.y; if (!gl_FrontFacing) { T = -T; B = -B; }\n"
   "    float im = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-24)); tb = B*im;\n"
@@ -102,17 +134,21 @@ static const char *FS_WORLD =
   "  if (mat.w > 0.0) { /* plamy i zabrudzenia w skali metrów rozbijają powtarzalność kafla */\n"
   "    vec2 q = abs(Ng.y) > 0.6 ? vPos.xz : vec2(vPos.x + vPos.z, vPos.y);\n"
   "    float m = vnoise(q*0.37) *0.6 + vnoise(q*1.7 + 7.0)*0.4; alb *= 1.0 + (m - 0.5)*mat.w; gloss *= 1.0 + (0.5 - m)*mat.w*0.7; }\n"
-  "  float rough = clamp(1.0 - gloss, 0.04, 1.0), wet = 0.0, pud = 0.0, sn = 0.0;\n"
+  "  float rough = clamp(1.0 - gloss, 0.04, 1.0), wet = 0.0, pud = 0.0, sn = 0.0, splash = 0.0;\n"
   "  if (world && !water && (uWet > 0.001 || uSnow > 0.001)) {\n"
   "    float up = smoothstep(0.55, 0.92, Ng.y);\n"
-  "    if (uSnow > 0.001 && kind != 2) { float n = vnoise(vPos.xz*2.3)*0.5 + vnoise(vPos.xz*9.0)*0.3 + vnoise(vPos.xz*0.31)*0.45;\n"
-  "      sn = smoothstep(0.0, 0.35, uSnow*1.75 - n + (N.y - 1.0)*2.2 - (1.0 - uSnow)*0.35) * smoothstep(0.35, 0.75, Ng.y); if (leaf) sn = max(sn, uSnow*0.55*smoothstep(-0.2, 0.7, Ng.y)); }\n"
+  "    if (uSnow > 0.001 && kind != 2) { vec2 sq = mat2(0.8, 0.6, -0.6, 0.8)*vPos.xz; float n = vnoise(sq*2.3)*0.40 + vnoise(vPos.xz*7.1)*0.25 + vnoise(sq*23.0)*0.17 + vnoise(vPos.xz*0.31)*0.45;\n"
+  "      sn = smoothstep(0.0, 0.30, uSnow*(kind == 5 ? 1.15 : 1.75) - n + (N.y - 1.0)*2.2 - (1.0 - uSnow)*0.35) * smoothstep(0.35, 0.75, Ng.y); if (leaf) sn = max(sn, uSnow*0.55*smoothstep(-0.2, 0.7, Ng.y)); }\n"
   "    wet = uWet * mix(0.45, 1.0, up) * (1.0 - sn) * (glass > 0.5 ? 0.0 : 1.0);\n"
-  "    if (uPud > 0.001 && Ng.y > 0.9) pud = uPud * (1.0 - sn) * smoothstep(0.93, 0.99, Ng.y) * smoothstep(0.52, 0.66, vnoise(vPos.xz*0.45)*0.66 + vnoise(vPos.xz*1.9)*0.27 + (0.5 - dot(t.rgb, vec3(0.33)))*0.12 + uPud*0.08);\n"
+  "    if (uPud > 0.001 && Ng.y > 0.9) pud = uPud * (1.0 - sn) * smoothstep(0.93, 0.99, Ng.y) * smoothstep(0.51, 0.70, vnoise(vPos.xz*0.45)*0.66 + vnoise(vPos.xz*1.9)*0.27 + (0.5 - dot(t.rgb, vec3(0.33)))*0.12 + uPud*0.08);\n"
   "    /* woda w porach: ciemniej i gładziej, w kałuży znika faktura podłoża */\n"
   "    alb *= mix(1.0, mix(0.62, 0.9, float(kind == 1)), wet) * (1.0 - pud*0.35);\n"
-  "    rough = mix(rough, min(rough, 0.30 + 0.25*rough), wet); rough = mix(rough, 0.045, pud);\n"
+  "    rough = mix(rough, min(rough, kind == 5 || kind == 1 ? 0.28 + 0.25*rough : 0.40 + 0.42*rough), wet); rough = mix(rough, 0.045, pud);\n"
   "    N = normalize(mix(N, Ng, max(pud*0.96, wet*0.25)));\n"
+  "    if (uRain > 0.01 && Ng.y > 0.8 && dist < 22.0) { float nr = 1.0 - smoothstep(12.0, 22.0, dist);\n"
+  "      if (pud > 0.05) { vec2 g = drops(vPos.xz*5.0)*0.30*pud*nr; N = normalize(N + vec3(g.x, 0.0, g.y)); }\n"
+  "      vec2 sc = floor(vPos.xz*11.0); float sh0 = hash(sc), st = uTime*7.0 + sh0*9.0; if (hash(sc + floor(st)*1.7) > 1.0 - 0.10*uRain) { vec2 sf = fract(vPos.xz*11.0) - 0.5; splash = (1.0 - smoothstep(0.02, 0.20, length(sf)))*(1.0 - fract(st))*nr; } }\n"
+  "    if (kind == 5 && sn > 0.0) { float sl = vnoise(vPos.xz*vec2(3.1, 3.1) + 9.0)*0.6 + vnoise(vPos.xz*13.0)*0.4; wet = max(wet, sn*0.8); alb = mix(alb, vec3(0.30, 0.30, 0.31), sn*(0.35 + 0.45*sl)); sn *= 0.25 + 0.55*sl*sl; } /* rozjeżdżona breja */\n"
   "    if (sn > 0.0) { alb = mix(alb, vec3(0.80, 0.84, 0.90)*(0.9 + 0.1*vnoise(vPos.xz*31.0)), sn); rough = mix(rough, 0.72, sn);\n"
   "      vec2 g = vec2(vnoise(vPos.xz*5.0 + 3.0) - 0.5, vnoise(vPos.xz*5.0 + 31.0) - 0.5); N = normalize(mix(N, normalize(Ng + vec3(g.x, 0.0, g.y)*0.35), sn)); if (kind == 1) kind = 0; }\n"
   "  }\n"
@@ -123,32 +159,39 @@ static const char *FS_WORLD =
   "  /* drobna faktura widziana z daleka zamienia się w chropowatość (bez iskrzenia) */\n"
   "  { vec3 nx = dFdx(N), ny = dFdy(N); float v = min(0.5*(dot(nx, nx) + dot(ny, ny)), 0.18); rough = sqrt(sqrt(clamp(rough*rough*rough*rough + v*v + v*0.12, 0.0, 1.0))); }\n"
   "  float a = max(rough*rough, 0.0025), nv = max(dot(N, V), 0.001);\n"
-  "  float metal = kind == 1 ? 1.0 : 0.0; vec3 F0 = mix(vec3(kind == 2 ? 0.028 : 0.04), alb, metal), dif = alb*(1.0 - metal);\n"
+  "  float metal = kind == 1 ? 1.0 : 0.0, por = 1.0 - 0.82*smoothstep(0.50, 0.92, rough)*(1.0 - metal); /* trawa, ziemia, mur: pory gaszą odblask */\n"
+  "   vec3 F0 = mix(vec3(kind == 2 ? 0.028 : 0.04), alb, metal), dif = alb*(1.0 - metal);\n"
   "  vec3 amb = mix(uAmbGround, uAmbSky, N.y*0.5 + 0.5);\n"
+  "  float rsh = 1.0; if (uOut < 0.5 && uViewModel == 0) { rsh = 1.0 - (1.0 - roomShadow(vPos, Ng))*smoothstep(-0.35, 0.5, Ng.y); amb *= 0.34 + 0.66*rsh; }\n"
+  "  if (kind == 6) amb = uAmbSky*0.62;\n"
   "  vec3 col = dif*amb, wrap = kind == 2 ? vec3(0.19, 0.13, 0.10) : kind == 3 ? vec3(0.10) : vec3(0.0);\n"
+  "  if (kind == 6) dif = vec3(0.0); /* wystawa ma światło wypalone: słońce i lampy dają tylko odblask na szybie */\n"
   "  float ndR = dot(N, uSunDir), nd = max(ndR, 0.0);\n"
   "  float sh = uOut < 0.5 ? 1.0 : uViewModel == 1 ? sunShadow(uCam, vec3(0.0, 1.0, 0.0))*0.62 : uViewModel == 0 ? sunShadow(vPos, leaf ? uSunDir : Ng) : 1.0;\n"
-  "  if (leaf) col += uSunCol*sh*dif*(0.3 + 0.55*abs(ndR)); /* liście prześwitują */\n"
+  "  if (uCSh > 0.0) { vec2 q = (vPos.xz + uSunDir.xz*vPos.y)*0.011 + uTime*vec2(0.010, 0.004)*(0.4 + uWind); sh *= 1.0 - uCSh*smoothstep(0.52, 0.72, vnoise(q)*0.72 + vnoise(q*2.7)*0.28); } /* cienie chmur suną po mieście */\n"
+  "  if (leaf) { float hl = ndR*0.5 + 0.5, bl = max(dot(-V, uSunDir), 0.0); col += uSunCol*sh*dif*(0.12 + 0.80*hl*hl); /* korona jako bryła; pod słońce liście świecą */\n"
+  "    col += uSunCol*sh*dif*vec3(1.15, 1.25, 0.55)*pow(bl, 5.0)*0.9; }\n"
   "  else { col += uSunCol*sh*dif*clamp((vec3(ndR) + wrap)/(1.0 + wrap), 0.0, 1.0);\n"
   "    if (kind == 4) { vec3 H = normalize(uSunDir + V); float th = dot(tb, H); col += uSunCol*sh*(pow(sqrt(max(1.0 - th*th, 0.0)), 60.0)*0.10 + alb*pow(sqrt(max(1.0 - th*th, 0.0)), 14.0)*0.5)*smoothstep(-0.2, 0.5, ndR); }\n"
-  "    else col += uSunCol*sh*spec(N, V, uSunDir, nd, nv, max(a, 0.004), F0); }\n"
+  "    else col += uSunCol*sh*por*spec(N, V, uSunDir, nd, nv, max(a, 0.004), F0); }\n"
   "  for (int i=0;i<16;i++){ if (i>=uNL) break;\n"
   "    vec3 L = uLPos[i].xyz - vPos; float d = length(L); float r = uLPos[i].w;\n"
   "    if (d >= r) continue;\n"
-  "    L /= d; float at = 1.0 - d/r; at *= at; at /= (1.0 + d*d*0.09);\n"
+  "    L /= d; float at = 1.0 - d/r; at *= at; at /= (1.0 + d*d*0.09); at *= mix(1.0, rsh, 0.85*smoothstep(0.0, 0.5, L.y));\n"
   "    if (uLCol[i].w < 0.999) { float cs = dot(-L, uLDir[i].xyz); at *= smoothstep(uLCol[i].w, mix(uLCol[i].w, 1.0, 0.45), cs); if (at <= 0.0) continue; }\n"
   "    float lr = dot(N, L), ln = max(lr, 0.0);\n"
   "    vec3 c = dif*clamp((vec3(lr) + wrap)/(1.0 + wrap), 0.0, 1.0);\n"
   "    if (kind == 4) { vec3 H = normalize(L + V + vec3(0.0, 1e-4, 0.0)); float th = dot(tb, H); c += (pow(sqrt(max(1.0 - th*th, 0.0)), 60.0)*0.10 + alb*pow(sqrt(max(1.0 - th*th, 0.0)), 14.0)*0.5)*smoothstep(-0.2, 0.5, lr); }\n"
-  "    else if (ln > 0.0) c += spec(N, V, L, ln, nv, max(a, 0.012), F0); /* żarówka ma rozmiar: odblask nie bywa punktem */\n"
+  "    else if (ln > 0.0) c += por*spec(N, V, L, ln, nv, max(a, 0.012), F0); /* żarówka ma rozmiar: odblask nie bywa punktem */\n"
   "    col += uLCol[i].rgb*at*c;\n"
   "  }\n"
   "  if (kind == 3) col += alb*amb*pow(1.0 - nv, 3.0)*0.9; /* meszek tkaniny */\n"
   "  if (!leaf) { vec3 R = reflect(-V, N), ec;\n"
-  "    if (uOut > 0.5) { ec = mix(skyc(vec3(R.x, abs(R.y), R.z)), uAmbGround, smoothstep(0.02, -0.35, R.y)*(water ? 0.0 : 1.0)); ec = mix(ec, amb, rough*rough); ec *= 0.45 + 0.55*sh; }\n"
-  "    else { float w = R.y*0.5 + 0.5; ec = mix(uAmbGround, uAmbSky, w)*(1.0 + 1.6*(1.0 - rough)*smoothstep(0.2, 0.9, w)); }\n"
-  "    vec3 E = envF(F0, rough, nv);\n"
+  "    if (uOut > 0.5) { ec = mix(skyc(vec3(R.x, abs(R.y), R.z)), uAmbGround, smoothstep(0.02, -0.35, R.y)*(water ? 0.0 : 1.0)); ec = mix(ec, amb, rough*rough); ec *= 0.45 + 0.55*sh; if (glass > 0.5 && uViewModel == 0) ec = street(vPos, R); }\n"
+  "    else { float w = R.y*0.5 + 0.5; ec = mix(uAmbGround, uAmbSky, w)*(0.75 + 1.4*(1.0 - rough)*smoothstep(0.2, 0.9, w))*(0.25 + 0.75*rsh); }\n"
+  "    vec3 E = envF(F0, rough, nv)*por;\n"
   "    if (water) col = col*0.5 + ec*E*1.1 + uSunCol*sh*pow(max(dot(R, uSunDir), 0.0), 220.0)*1.4; else col += ec*E*(kind == 4 ? 0.35 : 1.0); }\n"
+  "  col += splash*(uAmbSky*0.30 + uSunCol*0.05);\n"
   "  col += alb * emis * 4.0;\n"
   "  float fogF = 0.0;\n"
   "  vec3 fogc = uFogCol + uSunCol * uOut * 0.16 * pow(max(dot(-V, uSunDir), 0.0), 6.0);\n"
@@ -171,34 +214,45 @@ static const char *VS_FULL =
 
 static const char *FS_SKY =
   "#version 330 core\n"
-  "in vec2 vUV; uniform mat4 uInvVP; uniform vec3 uTop, uHor, uGlow, uMoonDir, uSunDir, uSunCol; uniform float uMoon, uStars, uTime, uCloud;\n"
+  "in vec2 vUV; uniform mat4 uInvVP; uniform vec3 uTop, uHor, uGlow, uMoonDir, uSunDir, uSunCol, uAmb; uniform float uMoon, uStars, uTime, uCloud, uStorm, uWind;\n"
   "out vec4 frag;\n"
   "float hash(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7)))*43758.5453); }\n"
-  "float h2(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }\n"
-  "float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);\n"
+  "float h2(vec2 p){ p = fract(p*vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.y); }\n"
+  "float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*f*(f*(f*6.0 - 15.0) + 10.0);\n"
   "  return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }\n"
-  "float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += vn(p)*a; p = mat2(1.6,1.2,-1.2,1.6)*p + 3.7; a *= 0.5; } return s; }\n"
+  "const mat2 RM = mat2(1.6, 1.2, -1.2, 1.6);\n"
+  "/* chmury: kształt z niskich częstotliwości, brzegi strzępione kłębami */\n"
+  "float base(vec2 p){ return vn(p)*0.55 + vn(RM*p + 3.7)*0.27 + vn(RM*RM*p + 9.1)*0.18; }\n"
+  "float dens(vec2 p, float c0){\n"
+  "  float n = base(p), a = 0.16, q = 0.0; vec2 r = RM*RM*p*1.35 + 1.7*n; for (int i = 0; i < 4; i++) { q += abs(vn(r)*2.0 - 1.0)*a; r = RM*r + 5.3; a *= 0.55; }\n"
+  "  return clamp((n - q*0.62 - c0)*3.4, 0.0, 1.0); }\n"
   "void main(){\n"
   "  vec4 a = uInvVP * vec4(vUV*2.0-1.0, 1.0, 1.0); vec3 d = normalize(a.xyz/a.w);\n"
-  "  float h = clamp(d.y, -0.2, 1.0);\n"
-  "  vec3 col = mix(uHor, uTop, pow(max(h,0.0), 0.55));\n"
-  "  col += uGlow * exp(-max(h,0.0)*9.0) * 0.9;\n"
-  "  if (h < 0.0) col = mix(uHor, uHor*0.6, -h*4.0);\n"
-  "  float sl = dot(uSunCol, vec3(0.33)), sd = max(dot(d, uSunDir), 0.0), day = smoothstep(0.25, 0.8, sl);\n"
-  "  col += uSunCol * day * (pow(sd, 6.0)*0.10 + pow(sd, 90.0)*0.22);\n"
-  "  col += uSunCol * day * smoothstep(0.99925, 0.9996, sd) * 7.0 * (1.0 - uCloud*0.9);\n"
+  "  float h = max(d.y, 0.0), sd = max(dot(d, uSunDir), 0.0);\n"
+  "  vec3 col = mix(uHor, uTop, 1.0 - pow(1.0 - h, 2.6));\n"
+  "  float az = dot(normalize(d.xz + 1e-5), normalize(uSunDir.xz + 1e-5))*0.5 + 0.5, sl = dot(uSunCol, vec3(0.33)), day = smoothstep(0.25, 0.8, sl), nt = 1.0 - day;\n"
+  "  col += uGlow * exp(-h*mix(4.2, 9.0, nt)) * mix(0.10 + 0.90*az*az*az, 0.9, nt*step(sl, 0.16));\n"
+  "  if (d.y < 0.0) col = mix(uHor, uHor*0.6, min(-d.y*4.0, 1.0));\n"
+  "  float clr = 1.0 - smoothstep(0.55, 0.95, uCloud);\n"
+  "  col += uSunCol * day * clr * (pow(sd, 5.0)*0.045 + pow(sd, 60.0)*0.16);\n"
+  "  vec3 disc = uSunCol * day * clr * smoothstep(0.99940, 0.99962, sd) * 9.0;\n"
   "  vec3 s = floor(d*180.0); float st = hash(s);\n"
-  "  if (st > 0.9965 && h > 0.05) col += vec3(0.9,0.9,1.0) * (0.5+0.5*sin(uTime*2.0+st*80.0)) * uStars * smoothstep(0.05,0.4,h);\n"
+  "  if (st > 0.9965 && h > 0.05) disc += vec3(0.9,0.9,1.0) * (0.5+0.5*sin(uTime*2.0+st*80.0)) * uStars * smoothstep(0.05,0.4,h);\n"
   "  float md = dot(d, uMoonDir);\n"
-  "  col += vec3(1.0,0.97,0.88) * smoothstep(0.9993, 0.9996, md) * 3.0 * uMoon;\n"
+  "  if (md > 0.9993) { vec3 mc = (d - uMoonDir)*32.0; disc += vec3(1.0,0.97,0.88) * smoothstep(0.99935, 0.9995, md) * 2.6 * uMoon * (0.72 + 0.28*vn(mc.xy*3.0 + mc.z*3.0 + 4.0)); }\n"
   "  col += vec3(0.6,0.65,0.8) * pow(max(md,0.0), 400.0) * 0.8 * uMoon;\n"
-  "  if (uCloud > 0.01 && d.y > 0.015) { /* chmury: warstwa na stałej wysokości, jaśniejsze od strony słońca */\n"
-  "    vec2 p = d.xz/(d.y + 0.16)*1.15 + uTime*vec2(0.006, 0.0025);\n"
-  "    float n = fbm(p), c0 = 0.74 - uCloud*0.44, c = smoothstep(c0, c0 + 0.24, n + 0.08*fbm(p*3.1));\n"
-  "    float lit = clamp(0.55 + 1.5*(n - fbm(p + uSunDir.xz*0.22)), 0.0, 1.0);\n"
-  "    vec3 cc = mix(uHor*0.62 + uTop*0.12, uHor*0.75 + uSunCol*0.34 + 0.02*uSunCol, lit) * (1.0 - 0.35*uCloud*(1.0 - lit));\n"
-  "    col = mix(col, cc, c * smoothstep(0.015, 0.16, d.y) * 0.92);\n"
+  "  float cover = 0.0;\n"
+  "  if (uCloud > 0.01 && d.y > 0.004) {\n"
+  "    vec2 wd = uTime*vec2(0.0065, 0.0026)*(0.5 + 1.8*uWind), p = d.xz/(d.y + 0.11)*0.62 + wd; float pv = smoothstep(0.004, 0.13, d.y);\n"
+  "    float ci = smoothstep(0.52, 0.95, base(p*vec2(0.55, 1.5) + 31.0 + wd*0.6))*0.30*(1.0 - smoothstep(0.4, 0.8, uCloud)); col += (uSunCol*0.07*day + uHor*0.18)*ci*pv; /* pierzaste wysoko */\n"
+  "    float c0 = mix(0.60, 0.02, pow(uCloud, 0.85)), c = dens(p, c0);\n"
+  "    if (c > 0.002) { /* grubość chmury w stronę słońca = samozacienienie */\n"
+  "      vec2 L = uSunDir.xz/(uSunDir.y + 0.35); float o = c*0.9 + dens(p + L*0.055, c0)*0.8 + dens(p + L*0.15, c0)*0.7, lit = exp(-o*1.55);\n"
+  "      vec3 sh = uAmb*mix(0.50, 0.42, uStorm) + uHor*0.12, cc = sh*(0.74 + 0.40*exp(-c*2.2)) + uSunCol*(0.05*nt + day*(0.30*lit*(1.0 + 2.6*pow(sd, 7.0)) + 0.035));\n"
+  "      float ov = smoothstep(0.62, 0.95, uCloud); if (ov > 0.0) { float t = base(p*1.1 + 7.0)*0.62 + base(p*3.1 - wd)*0.38; cc = mix(cc, uTop*mix(1.32, 0.78, uStorm*0.6) * mix(0.70, 1.26, smoothstep(0.28, 0.72, t)) + uSunCol*0.5*day*pow(sd, 3.0), ov); }\n"
+  "      cc += uGlow*0.42*nt*(1.0 - 0.6*h); cover = smoothstep(0.0, 0.42, c)*pv; cc = mix(uHor, cc, smoothstep(0.0, 0.22, d.y)); col = mix(col, cc, cover*0.97); }\n"
   "  }\n"
+  "  col += disc*(1.0 - cover);\n"
   "  frag = vec4(col, 0.0);\n"
   "}\n";
 
@@ -227,43 +281,39 @@ static const char *FS_GLOW =
   "in vec2 vC; in vec4 vCol; out vec4 frag;\n"
   "void main(){ float r = length(vC); float a = exp(-r*r*4.5) - 0.011; if (a <= 0.0) discard; frag = vec4(vCol.rgb * a, 1.0); }\n";
 
+#define R_NDROP 9000
 static const char *VS_RAIN =
   "#version 330 core\n"
   "layout(location=0) in vec4 aSeed;\n"
-  "uniform mat4 uVP; uniform vec3 uCam; uniform float uTime;\n"
-  "out float vA; out float vS; out float vD;\n"
+  "uniform mat4 uVP; uniform vec3 uCam; uniform float uTime, uMode, uWind, uNear;\n"
+  "out vec2 vC; out float vK;\n"
   "void main(){\n"
-  "  int corner = gl_VertexID % 6;\n"
-  "  float box = 14.0;\n"
-  "  vec3 p = aSeed.xyz * box;\n"
-  "  float fall = uTime * (9.0 + aSeed.w*3.0);\n"
-  "  p.y = mod(aSeed.y*box*0.5 - fall, 8.0) - 1.0;\n"
-  "  p.x = uCam.x + mod(p.x - uCam.x + box*0.5, box) - box*0.5 + fall*0.06;\n"
-  "  p.z = uCam.z + mod(p.z - uCam.z + box*0.5, box) - box*0.5;\n"
-  "  p.y += uCam.y - 3.0;\n"
-  "  int side = (corner == 1 || corner == 2 || corner == 4) ? 1 : 0;\n"
-  "  int top = (corner == 2 || corner == 4 || corner == 5) ? 1 : 0;\n"
-  "  vec3 fd = normalize(vec3(-0.06, -1.0, 0.0));\n"
-  "  vec3 toC = uCam - p; float dist = length(toC);\n"
-  "  vec3 rt = normalize(cross(fd, toC));\n"
-  "  float w = 0.0026 + dist*0.0017;\n"
-  "  p += rt * (side == 1 ? w : -w);\n"
-  "  if (top == 1) p -= fd * (0.32 + aSeed.w*0.18);\n"
-  "  vA = top == 1 ? 0.0 : 1.0; vS = side == 1 ? 1.0 : -1.0;\n"
-  "  vD = dist;\n"
+  "  int c = gl_VertexID % 6; float sx = (c == 1 || c == 2 || c == 4) ? 1.0 : -1.0, sy = (c == 2 || c == 4 || c == 5) ? 1.0 : -1.0;\n"
+  "  float box = uMode < 0.5 ? 16.0 : 13.0, hgt = uMode < 0.5 ? 9.0 : 7.0; vec3 p = aSeed.xyz*box, vel;\n"
+  "  vec2 wd = vec2(0.93, 0.36)*(uMode < 0.5 ? 0.6 + 3.4*uWind : 0.25 + 3.2*uWind);\n"
+  "  if (uMode < 0.5) vel = vec3(wd.x, -(10.0 + aSeed.w*4.0), wd.y);\n"
+  "  else { vel = vec3(wd.x, -(0.75 + aSeed.w*0.65), wd.y); p.x += sin(uTime*(0.8 + aSeed.w) + aSeed.x*40.0)*0.28; p.z += cos(uTime*(0.7 + aSeed.w*0.8) + aSeed.z*40.0)*0.28; }\n"
+  "  p += vel*uTime; p.xz = uCam.xz + mod(p.xz - uCam.xz + box*0.5, box) - box*0.5; p.y = uCam.y - hgt*0.42 + mod(p.y, hgt);\n"
+  "  vec3 toC = uCam - p; float dist = length(toC); vC = vec2(sx, sy);\n"
+  "  float lim = uMode < 0.5 ? 8.0 : 6.4; vK = (1.0 - smoothstep(lim*0.6, lim, dist))*smoothstep(uNear, uNear + 0.35, dist);\n"
+  "  if (uMode < 0.5) { /* smuga: droga kropli w czasie otwartej migawki; blisko szeroka i nieostra, daleko cienka */\n"
+  "    vec3 fd = normalize(vel), rt = normalize(cross(fd, toC)); float w = 0.0016 + dist*0.00075; p += rt*sx*w - fd*(sy*0.5 + 0.5)*(0.20 + aSeed.w*0.16);\n"
+  "    vK *= clamp(0.0042/w, 0.35, 1.0)*(0.45 + 0.55*fract(aSeed.w*13.7)); }\n"
+  "  else { vec3 z = toC/max(dist, 1e-3), rt = normalize(cross(vec3(0.0, 1.0, 0.0), z)), up = cross(z, rt); float w = max(0.0045 + 0.0060*fract(aSeed.w*7.3), dist*0.0011); p += (rt*sx + up*sy)*w; }\n"
   "  gl_Position = uVP * vec4(p, 1.0);\n"
   "}\n";
 static const char *FS_RAIN =
   "#version 330 core\n"
-  "in float vA; in float vS; in float vD; uniform float uInt; uniform vec3 uCol; out vec4 frag;\n"
-  "void main(){ float e = 1.0 - abs(vS); float near = 1.0 - smoothstep(9.0, 14.0, vD);\n"
-  "  float a = e * (0.15 + vA*0.85) * uInt * near; frag = vec4(uCol * a, a * 0.55); }\n";
+  "in vec2 vC; in float vK; uniform float uInt, uMode; uniform vec3 uCol; out vec4 frag;\n"
+  "void main(){ float a; if (uMode < 0.5) { float e = 1.0 - vC.x*vC.x; a = e*(1.0 - smoothstep(0.55, 1.0, abs(vC.y)))*0.36; }\n"
+  "  else a = (1.0 - smoothstep(0.35, 1.0, length(vC)))*0.9;\n"
+  "  a *= vK*uInt; if (a < 0.003) discard; frag = vec4(uCol*a, a*(uMode < 0.5 ? 0.45 : 0.9)); }\n";
 
 static const char *FS_BRIGHT =
   "#version 330 core\n"
-  "in vec2 vUV; uniform sampler2D uSrc; uniform float uExp; out vec4 frag;\n"
-  "void main(){ vec2 px = 1.0/vec2(textureSize(uSrc,0));\n"
-  "  vec3 c = (texture(uSrc, vUV+px*vec2(-0.5,-0.5)).rgb + texture(uSrc, vUV+px*vec2(0.5,-0.5)).rgb + texture(uSrc, vUV+px*vec2(-0.5,0.5)).rgb + texture(uSrc, vUV+px*vec2(0.5,0.5)).rgb)*0.25*uExp;\n"
+  "in vec2 vUV; uniform sampler2D uSrc, uAd; uniform float uExp; out vec4 frag;\n"
+  "void main(){ vec2 px = 1.0/vec2(textureSize(uSrc,0)); float ex = uExp*texelFetch(uAd, ivec2(0), 0).r;\n"
+  "  vec3 c = (texture(uSrc, vUV+px*vec2(-0.5,-0.5)).rgb + texture(uSrc, vUV+px*vec2(0.5,-0.5)).rgb + texture(uSrc, vUV+px*vec2(-0.5,0.5)).rgb + texture(uSrc, vUV+px*vec2(0.5,0.5)).rgb)*0.25*ex;\n"
   "  float l = max(c.r, max(c.g, c.b)); float k = max(l - 1.0, 0.0) / max(l, 1e-4);\n"
   "  vec3 o = min(c * k, vec3(40.0)); if (any(isnan(o))) o = vec3(0.0);\n"
   "  frag = vec4(o, 1.0); }\n";
@@ -279,9 +329,18 @@ static const char *FS_DOWN =
   "#version 330 core\n"
   "in vec2 vUV; uniform sampler2D uSrc; out vec4 frag;\n"
   "void main(){ frag = vec4(texture(uSrc, vUV).rgb, 1.0); }\n";
+/* oko: średnia jasność kadru (środek waży więcej) -> mnożnik ekspozycji, wygładzony w czasie; 1 piksel, bez czytania z GPU */
+static const char *FS_ADAPT =
+  "#version 330 core\n"
+  "uniform sampler2D uSrc, uPrev; uniform float uExp, uDt, uKey; uniform vec3 uLim; out vec4 frag;\n"
+  "void main(){ float s = 0.0, w = 0.0; for (int y = 0; y < 9; y++) for (int x = 0; x < 16; x++) {\n"
+  "  vec2 p = (vec2(x, y) + 0.5)/vec2(16.0, 9.0), q = (p - vec2(0.5, 0.45))*vec2(1.0, 1.2); float k = exp(-dot(q, q)*5.0); vec3 c = textureLod(uSrc, p, 0.0).rgb;\n"
+  "  float l = dot(c, vec3(0.2126, 0.7152, 0.0722))*uExp; if (!(l >= 0.0)) l = 0.0; s += k*log2(clamp(l, 0.004, 4.0)); w += k; }\n"
+  "  float t = clamp(exp2((log2(uKey) - s/w)*uLim.z), uLim.x, uLim.y), p = texelFetch(uPrev, ivec2(0), 0).r;\n"
+  "  if (!(p > 0.01)) p = t; float r = t < p ? 2.6 : 1.1; frag = vec4(mix(p, t, uDt < 0.0 ? 1.0 : 1.0 - exp(-uDt*r)), 0.0, 0.0, 1.0); }\n";
 static const char *FS_FINAL =
   "#version 330 core\n"
-  "in vec2 vUV; uniform sampler2D uSrc; uniform sampler2D uB1; uniform sampler2D uB2; uniform sampler2D uB3;\n"
+  "in vec2 vUV; uniform sampler2D uSrc; uniform sampler2D uB1; uniform sampler2D uB2; uniform sampler2D uB3; uniform sampler2D uAd;\n"
   "uniform float uExp, uBloom, uTime, uSat, uWarm, uVig, uFlash, uFxaa; uniform vec2 uRes;\n"
   "out vec4 frag;\n"
   "/* AgX: krzywa kliszy filmowej w przestrzeni logarytmicznej; światła bledną jak na taśmie, zamiast się przesycać */\n"
@@ -310,7 +369,7 @@ static const char *FS_FINAL =
   "  float lb = lum(b); return (lb < mn || lb > mx) ? a : b;\n"
   "}\n"
   "void main(){\n"
-  "  vec3 c = srcAA(vUV) * uExp;\n"
+  "  vec3 c = srcAA(vUV) * uExp * texelFetch(uAd, ivec2(0), 0).r;\n"
   "  vec3 b = texture(uB1, vUV).rgb*0.5 + texture(uB2, vUV).rgb*0.35 + texture(uB3, vUV).rgb*0.3;\n"
   "  c += b * uBloom;\n"
   "  c = agx(c*1.75);\n"
@@ -418,7 +477,7 @@ static const char *FS_PUFF =
   "float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }\n"
   "void main(){ float r = length(vC); if (r > 1.0) discard;\n"
   "  float n = vn(vC*2.5 + vec2(vSeed*7.0, uTime*0.4)) * 0.6 + vn(vC*5.0 - vec2(uTime*0.3, vSeed*3.0)) * 0.4;\n"
-  "  float a = (1.0 - r*r) * (0.45 + n*0.75) * vCol.a; frag = vec4(vCol.rgb, clamp(a, 0.0, 1.0)); }\n";
+  "  float e = 1.0 - r, a = smoothstep(0.0, 0.75, e*(0.55 + n*1.15) - 0.10) * vCol.a; frag = vec4(vCol.rgb, clamp(a, 0.0, 1.0)); }\n";
 
 char g_glError[1024];
 static void gl_err(const char *what, const char *name, const char *log) {
@@ -466,6 +525,7 @@ static struct {
   unsigned hdrFbo, hdrTex, hdrDepth; /* hdrDepth: tekstura głębi (SSR, SSAO) */
   unsigned postFbo, postTex;
   unsigned bFbo[6], bTex[6];
+  unsigned adapt, aFbo[2], aTex[2]; int aCur, aSnap; float aTime, aWas; /* adaptacja oka */
   int rw, rh, bw[3], bh[3];
   unsigned emptyVao;
   /* poświaty */
@@ -603,6 +663,13 @@ int r_init(void) {
   R.glow = compile(VS_GLOW, FS_GLOW, "glow");
   R.rain = compile(VS_RAIN, FS_RAIN, "rain");
   R.bright = compile(VS_FULL, FS_BRIGHT, "bright");
+  R.adapt = compile(VS_FULL, FS_ADAPT, "adapt");
+  for (int i = 0; i < 2; i++) {
+    glGenFramebuffers(1, &R.aFbo[i]); glBindFramebuffer(GL_FRAMEBUFFER, R.aFbo[i]);
+    R.aTex[i] = make_tex(1, 1, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_NEAREST);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, R.aTex[i], 0);
+  }
+  glBindFramebuffer(GL_FRAMEBUFFER, 0); R.aSnap = 1;
   R.blur = compile(VS_FULL, FS_BLUR, "blur");
   R.down = compile(VS_FULL, FS_DOWN, "down");
   R.final = compile(VS_FULL, FS_FINAL, "final");
@@ -645,7 +712,7 @@ int r_init(void) {
   glEnableVertexAttribArray(1); glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 9 * 4, (void *)12);
   glEnableVertexAttribArray(2); glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, 9 * 4, (void *)20);
   /* deszcz: smuga = 2 trójkąty (6 wierzchołków) na kroplę */
-  enum { NDROP = 3000 };
+  enum { NDROP = R_NDROP };
   static float seeds[NDROP * 6 * 4];
   unsigned s = 12345;
   for (int i = 0; i < NDROP; i++) {
@@ -694,6 +761,43 @@ static unsigned texarray(int layers, const uint8_t *px, int comp) {
 }
 
 unsigned r_texarray(int layers, const uint8_t *rgba) { return texarray(layers, rgba, 4); }
+void r_tex_cutout(unsigned arr, int layer, const uint8_t *px) {
+  int n = TEXSZ;
+  float *a = (float *)malloc(sizeof(float) * 4 * n * n);
+  if (!a) return;
+  double cov = 0;
+  for (int i = 0; i < n * n; i++) {
+    for (int k = 0; k < 3; k++) { float v = px[i * 4 + k] / 255.0f; a[i * 4 + k] = v * v; }
+    a[i * 4 + 3] = px[i * 4 + 3] / 255.0f;
+    cov += px[i * 4 + 3] >= 128;
+  }
+  cov /= (double)n * n;
+  glBindTexture(GL_TEXTURE_2D_ARRAY, arr);
+  glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+  for (int l = 1; n > 1; l++) {
+    n /= 2;
+    for (int y = 0; y < n; y++) /* w miejscu: zapis nigdy nie wyprzedza odczytu */
+      for (int x = 0; x < n; x++) for (int k = 0; k < 4; k++) {
+        const float *q = a + ((size_t)y * 2 * n * 2 + x * 2) * 4 + k;
+        a[((size_t)y * n + x) * 4 + k] = (q[0] + q[4] + q[n * 8] + q[n * 8 + 4]) * 0.25f;
+      }
+    float lo = 0.5f, hi = 8; /* mnożnik alfy, przy którym tyle samo tekseli przechodzi test co na poziomie 0 */
+    for (int it = 0; it < 12; it++) {
+      float m = (lo + hi) * 0.5f; int c = 0;
+      for (int i = 0; i < n * n; i++) c += a[i * 4 + 3] * m >= 0.5f;
+      if (c < cov * n * n) lo = m; else hi = m;
+    }
+    uint8_t *t = (uint8_t *)malloc((size_t)n * n * 4);
+    if (!t) break;
+    for (int i = 0; i < n * n; i++) {
+      for (int k = 0; k < 3; k++) t[i * 4 + k] = (uint8_t)(sqrtf(a[i * 4 + k]) * 255 + 0.5f);
+      t[i * 4 + 3] = (uint8_t)(fminf(a[i * 4 + 3] * hi, 1) * 255 + 0.5f);
+    }
+    glTexSubImage3D(GL_TEXTURE_2D_ARRAY, l, 0, 0, layer, n, n, 1, GL_RGBA, GL_UNSIGNED_BYTE, t);
+    free(t);
+  }
+  free(a);
+}
 unsigned r_texarray_rg(int layers, const uint8_t *rg) { return texarray(layers, rg, 2); }
 
 unsigned r_tex2d(int w, int h, const uint8_t *rgba, int filter) {
@@ -754,6 +858,8 @@ static void world_uniforms_env(void) {
   glUniform1f(uloc(R.world, "uPud"), e->interior ? 0 : e->puddle);
   glUniform1f(uloc(R.world, "uSnow"), e->interior ? 0 : e->snow);
   glUniform1f(uloc(R.world, "uWind"), e->wind);
+  glUniform1f(uloc(R.world, "uRain"), e->interior ? 0 : e->rain);
+  { float c = e->clouds; glUniform1f(uloc(R.world, "uCSh"), e->interior ? 0 : 0.75f * fminf(1, c * 2.6f) * (c > 0.8f ? 0 : 1)); }
   glUniform4fv(uloc(R.world, "uMat"), R_MAXMAT, &R.mat[0][0]);
   glUniform1i(uloc(R.world, "uNrm"), 7);
   glActiveTexture(GL_TEXTURE0 + 7); glBindTexture(GL_TEXTURE_2D_ARRAY, R.worldNrm); glActiveTexture(GL_TEXTURE0);
@@ -864,6 +970,7 @@ void r_env_lerp(const REnv *a, const REnv *b, float t, REnv *out) {
   r.puddle = a->puddle + (b->puddle - a->puddle) * t;
   r.snow = a->snow + (b->snow - a->snow) * t;
   r.wind = a->wind + (b->wind - a->wind) * t;
+  r.snowfall = a->snowfall + (b->snowfall - a->snowfall) * t; r.storm = a->storm + (b->storm - a->storm) * t;
   r.interior = t < 0.5f ? a->interior : b->interior;
   *out = r;
 }
@@ -888,7 +995,8 @@ int r_shadow_active(void) { return R.smCasc; }
 int r_shadow_begin(const RCam *cam, const REnv *env, int c) {
   float lum = (env->sunCol[0] + env->sunCol[1] + env->sunCol[2]) / 3;
   if (c == 0) R.smK = env->interior || !g_cfg.shadows ? 0 : fmaxf(0, fminf(1, (lum - 0.22f) / 0.35f));
-  if (R.smK <= 0 || !R.shadow) { R.smOk[c] = 0; return 0; }
+  if (c == 0 && env->interior && g_cfg.shadows) R.smK = env->roomShadow;
+  if (R.smK <= 0 || !R.shadow || (c && env->interior)) { R.smOk[c] = 0; return 0; }
   shadow_targets(g_cfg.shadows > 1 ? 2048 : 1024);
   V3 sd = v3norm(v3(env->sunDir[0], env->sunDir[1], env->sunDir[2]));
   float r = SM_R[c], fw = c ? 0.45f : 0.55f, cp = cosf(cam->pitch);
@@ -905,8 +1013,18 @@ int r_shadow_begin(const RCam *cam, const REnv *env, int c) {
   m.m[0] = x.x / r; m.m[4] = x.y / r; m.m[8] = x.z / r; m.m[12] = -cx / r;
   m.m[1] = y.x / r; m.m[5] = y.y / r; m.m[9] = y.z / r; m.m[13] = -cy / r;
   float d = 2 / (zf + zn);
+  if (env->interior) { /* pokój: rzut z góry, lekko pochylony; sufit i belki leżą nad płaszczyzną bliską */
+    float R0 = 11, kx = 0.16f, kz = 0.10f, top = env->roomFloor + 1.32f, lo = env->roomFloor - 0.6f, h = top - lo;
+    px = 2 * R0 / R.smSize; cx = floorf((cam->pos.x + sinf(cam->yaw) * R0 * 0.6f) / px) * px; cy = floorf((cam->pos.z + cosf(cam->yaw) * R0 * 0.6f) / px) * px;
+    m = m4_identity();
+    m.m[0] = 1 / R0; m.m[4] = -kx / R0; m.m[8] = 0; m.m[12] = (-cx + kx * env->roomFloor) / R0;
+    m.m[1] = 0; m.m[5] = kz / R0; m.m[9] = -1 / R0; m.m[13] = (cy - kz * env->roomFloor) / R0;
+    m.m[2] = 0; m.m[6] = -2 / h; m.m[10] = 0; m.m[14] = (top + lo) / h;
+    R.smVP[c] = m; R.smC[c] = cam->pos; R.smAge[c] = 0; R.smOk[c] = 1;
+  } else {
   m.m[2] = -z.x * d; m.m[6] = -z.y * d; m.m[10] = -z.z * d; m.m[14] = cz * d + (zf - zn) / (zf + zn);
   R.smVP[c] = m; R.smC[c] = ctr; R.smDir[c] = sd; R.smAge[c] = 0; R.smOk[c] = 1;
+  }
   R.smCasc = c + 1;
   R.env = *env;
   g_camPos = cam->pos;
@@ -935,7 +1053,7 @@ void r_shadow_end(void) {
 }
 static void shadow_uniforms(void) {
   unsigned w = R.world;
-  int on = !R.env.interior && R.smK > 0 && R.smOk[0] && R.smOk[1];
+  int on = R.smK > 0 && R.smOk[0] && (R.env.interior || R.smOk[1]);
   if (!R.smSize) shadow_targets(16); /* próbniki muszą mieć poprawną teksturę także bez cieni */
   glUniform1f(uloc(w, "uOut"), R.env.interior ? 0.0f : 1.0f);
   glUniform3f(uloc(w, "uSkyTop"), R.env.skyTop[0], R.env.skyTop[1], R.env.skyTop[2]);
@@ -944,7 +1062,7 @@ static void shadow_uniforms(void) {
   glUniform1f(uloc(w, "uSoft"), g_cfg.shadows > 2 ? 1.0f : 0.0f);
   glUniform1i(uloc(w, "uSM0"), 5); glUniform1i(uloc(w, "uSM1"), 6);
   glUniformMatrix4fv(uloc(w, "uSM"), 2, GL_FALSE, R.smVP[0].m);
-  glUniform4f(uloc(w, "uSMi"), 2 * SM_R[0] / R.smSize, 2 * SM_R[1] / R.smSize, 1.0f / R.smSize, 1.0f / R.smSize);
+  glUniform4f(uloc(w, "uSMi"), 2 * SM_R[0] / R.smSize, R.env.interior ? 0.24f / 22 : 2 * SM_R[1] / R.smSize, 1.0f / R.smSize, 1.0f / R.smSize);
   glActiveTexture(GL_TEXTURE0 + 5); glBindTexture(GL_TEXTURE_2D, R.smTex[0]);
   glActiveTexture(GL_TEXTURE0 + 6); glBindTexture(GL_TEXTURE_2D, R.smTex[1]);
   glActiveTexture(GL_TEXTURE0);
@@ -988,7 +1106,7 @@ void r_frame_begin(const RCam *cam, const REnv *env) {
     glUniform3f(uloc(R.sky, "uTop"), env->skyTop[0], env->skyTop[1], env->skyTop[2]);
     glUniform3f(uloc(R.sky, "uHor"), env->skyHorizon[0], env->skyHorizon[1], env->skyHorizon[2]);
     glUniform3f(uloc(R.sky, "uGlow"), env->skyGlow[0], env->skyGlow[1], env->skyGlow[2]);
-    V3 md = v3norm(v3(env->sunDir[0], env->sunDir[1] + 0.25f, env->sunDir[2]));
+    V3 md = v3norm(v3(env->sunDir[0], env->sunDir[1], env->sunDir[2])); /* nocą światło „słońca” to światło księżyca */
     glUniform3f(uloc(R.sky, "uMoonDir"), md.x, md.y, md.z);
     glUniform1f(uloc(R.sky, "uMoon"), env->moon);
     glUniform1f(uloc(R.sky, "uStars"), env->stars);
@@ -997,6 +1115,9 @@ void r_frame_begin(const RCam *cam, const REnv *env) {
     glUniform3f(uloc(R.sky, "uSunDir"), sdn.x, sdn.y, sdn.z);
     glUniform3f(uloc(R.sky, "uSunCol"), env->sunCol[0], env->sunCol[1], env->sunCol[2]);
     glUniform1f(uloc(R.sky, "uCloud"), env->clouds);
+    glUniform1f(uloc(R.sky, "uStorm"), env->storm);
+    glUniform1f(uloc(R.sky, "uWind"), env->wind);
+    glUniform3f(uloc(R.sky, "uAmb"), env->ambSky[0], env->ambSky[1], env->ambSky[2]);
     glBindVertexArray(R.emptyVao);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glDepthMask(GL_TRUE);
@@ -1218,28 +1339,36 @@ void r_glow_flush(void) {
   glUseProgram(R.world);
 }
 
-void r_rain(float intensity) {
-  if (intensity <= 0) return;
+static void precip(int mode, float k, float nearCut) {
+  if (k <= 0.01f) return;
+  if (k > 1) k = 1;
+  const REnv *e = &R.env;
   glUseProgram(R.rain);
   glUniformMatrix4fv(uloc(R.rain, "uVP"), 1, GL_FALSE, g_vp.m);
   glUniform3f(uloc(R.rain, "uCam"), g_camPos.x, g_camPos.y, g_camPos.z);
   glUniform1f(uloc(R.rain, "uTime"), g_time);
-  glUniform1f(uloc(R.rain, "uInt"), intensity);
+  glUniform1f(uloc(R.rain, "uMode"), (float)mode);
+  glUniform1f(uloc(R.rain, "uWind"), e->wind);
+  glUniform1f(uloc(R.rain, "uNear"), nearCut);
+  glUniform1f(uloc(R.rain, "uInt"), mode ? 1.0f : 0.55f + 0.45f * k);
   /* kropla rozprasza światło nieba: za dnia jasna i półkryjąca, nocą ledwie widoczna poza światłem lamp */
-  glUniform3f(uloc(R.rain, "uCol"), 0.20f + R.env.ambSky[0] * 0.85f, 0.24f + R.env.ambSky[1] * 0.85f, 0.31f + R.env.ambSky[2] * 0.85f);
+  float s = mode ? 0.95f : 1.05f, b = mode ? 0.05f : 0.16f;
+  glUniform3f(uloc(R.rain, "uCol"), b + e->ambSky[0] * s, b * 1.08f + e->ambSky[1] * s, b * 1.25f + e->ambSky[2] * s);
   glEnable(GL_BLEND);
   glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
   glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
   glDepthMask(GL_FALSE);
   glBindVertexArray(R.rainVao);
   glDisable(GL_CULL_FACE);
-  glDrawArrays(GL_TRIANGLES, 0, ((int)(3000 * (intensity > 1 ? 1 : intensity))) * 6);
+  glDrawArrays(GL_TRIANGLES, 0, (int)(R_NDROP * (0.12f + 0.88f * k)) * 6);
   glEnable(GL_CULL_FACE);
   glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
   glDepthMask(GL_TRUE);
   glDisable(GL_BLEND);
   glUseProgram(R.world);
 }
+void r_precip(float rain, float snow, float nearCut) { precip(0, rain, nearCut); precip(1, snow, nearCut); }
+void r_rain(float intensity) { precip(0, intensity, 0); }
 
 void r_viewmodel_begin(float fov) {
   r_glow_flush();
@@ -1267,6 +1396,7 @@ static void fullscreen(void) {
   glDrawArrays(GL_TRIANGLES, 0, 3);
 }
 
+void r_adapt_snap(void) { R.aSnap = 1; }
 void r_grade(float sat, float warm, float vignette, float flash) {
   R.grade[0] = sat; R.grade[1] = warm; R.grade[2] = vignette; R.grade[3] = flash;
 }
@@ -1305,12 +1435,29 @@ void r_frame_end(void) {
     fullscreen();
     src = R.postTex;
   }
+  { /* adaptacja oka: cel z tego kadru, przejście płynne; po zmianie miejsca (r_adapt_snap) od razu */
+    float dt = g_time - R.aTime; R.aTime = g_time;
+    if (dt < 0 || dt > 0.25f) dt = 0.25f;
+    if (R.env.adaptKey <= 0) { R.env.adaptKey = 0.14f; }
+    int nx = R.aCur ^ 1;
+    glBindFramebuffer(GL_FRAMEBUFFER, R.aFbo[nx]);
+    glViewport(0, 0, 1, 1);
+    glUseProgram(R.adapt);
+    glUniform1i(uloc(R.adapt, "uSrc"), 0); glUniform1i(uloc(R.adapt, "uPrev"), 4);
+    glUniform1f(uloc(R.adapt, "uExp"), R.env.exposure); glUniform1f(uloc(R.adapt, "uDt"), R.aSnap ? -1.0f : dt); glUniform1f(uloc(R.adapt, "uKey"), R.env.adaptKey);
+    glUniform3f(uloc(R.adapt, "uLim"), 0.70f, 2.1f, 0.55f); /* najciemniej, najjaśniej, siła (1 = pełna) */
+    glActiveTexture(GL_TEXTURE0 + 4); glBindTexture(GL_TEXTURE_2D, R.aTex[R.aCur]);
+    glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, src);
+    fullscreen();
+    R.aCur = nx; R.aSnap = 0;
+    glActiveTexture(GL_TEXTURE0 + 4); glBindTexture(GL_TEXTURE_2D, R.aTex[nx]); glActiveTexture(GL_TEXTURE0);
+  }
   if (g_cfg.bloom) {
     /* jasne fragmenty -> poziom 0 */
     glBindFramebuffer(GL_FRAMEBUFFER, R.bFbo[0]);
     glViewport(0, 0, R.bw[0], R.bh[0]);
     glUseProgram(R.bright);
-    glUniform1i(uloc(R.bright, "uSrc"), 0);
+    glUniform1i(uloc(R.bright, "uSrc"), 0); glUniform1i(uloc(R.bright, "uAd"), 4);
     glUniform1f(uloc(R.bright, "uExp"), R.env.exposure);
     glBindTexture(GL_TEXTURE_2D, src);
     fullscreen();
@@ -1344,7 +1491,7 @@ void r_frame_end(void) {
   glUniform1i(uloc(R.final, "uSrc"), 0);
   glUniform1i(uloc(R.final, "uB1"), 1);
   glUniform1i(uloc(R.final, "uB2"), 2);
-  glUniform1i(uloc(R.final, "uB3"), 3);
+  glUniform1i(uloc(R.final, "uB3"), 3); glUniform1i(uloc(R.final, "uAd"), 4);
   glUniform1f(uloc(R.final, "uExp"), R.env.exposure);
   glUniform1f(uloc(R.final, "uBloom"), g_cfg.bloom ? 0.55f : 0.0f);
   glUniform1f(uloc(R.final, "uTime"), g_time);

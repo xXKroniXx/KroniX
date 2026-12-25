@@ -92,12 +92,19 @@ static int street_side(const Face *f, float n) {
 }
 
 /* ---------------------------------------------------------------- okna i ściany */
-static void glass(uint32_t h, int frac) { /* szyba: nocą część okien świeci */
-  if ((int)(h % 100) < frac) {
-    static const uint32_t W[4] = {0xFFFFD49A, 0xFFFFC27A, 0xFFF0E0B0, 0xFFFFB070};
-    mb_paint(W[(h >> 8) % 4], L_WINDOW);
-    P_.emis = 0.32f + (h >> 12) % 5 * 0.05f; P_.flags = VF_NIGHT;
-  } else mb_paint((h >> 7) % 3 ? 0xFF4A5868 : 0xFF5E6A74, L_WINDOW);
+/* okno z pokojem w głębi (MK_DISPLAY): pięć urządzeń, każde po ciemku i z zapaloną lampą; panes = ile okien obok siebie */
+static void okno(const Face *f, float s0, float s1, float y0, float y1, float out, int panes, uint32_t h, int frac, int office) {
+  float w = (s1 - s0) / panes;
+  for (int k = 0; k < panes; k++) {
+    uint32_t q = H32((int)(h & 0xFFFFFF), k, 71);
+    int lit = (int)((k ? q : h) % 100) < frac, v = office && q % 10 < 7 ? (q % 10 < 4 ? 3 : 1) : (int)((q >> 4) % 5), m = (q >> 9) & 1;
+    if (lit) { static const uint32_t C[3] = {0xFF9A8E80, 0xFF9A968E, 0xFF8E7C68}; mb_paint(C[(q >> 11) % 3], L_OKNO + 5 + v); P_.emis = 0.42f + (q >> 13) % 5 * 0.07f; P_.flags = VF_NIGHT; }
+    else mb_paint((q >> 11) % 3 ? 0xFFFFFFFF : 0xFFD8D8D0, L_OKNO + v);
+    fquv(f, s0 + w * k, s0 + w * (k + 1), y0, y1, out, m ? 1 : 0, 0, m ? 0 : 1, 1);
+  }
+}
+static void glass(uint32_t h, int frac) { /* sama szyba (łuki, świetliki): nocą część świeci */
+  if ((int)(h % 100) < frac) { mb_paint(0xFFFFD49A, L_WINDOW); P_.emis = 0.36f; P_.flags = VF_NIGHT; } else mb_paint(0xFF4A5868, L_WINDOW);
 }
 static void reveal(const Face *f, float s0, float s1, float y0, float y1, float dep) {
   mb_quad_world(O, fp(f, s0, y0, 0), fp(f, s0, y0, -dep), fp(f, s0, y1, -dep), fp(f, s0, y1, 0));
@@ -119,8 +126,7 @@ static void floor_row(const Face *f, const Look *l, float a, float b, float y, f
       float c = a + (i + 0.5f) * bw;
       uint32_t h = H32(seed + i * 13, (int)(y * 4), 23);
       if (y < 9.5f) { mb_paint(l->tc, l->trim); fb_(f, c - w / 2 - 0.03f, c + w / 2 + 0.03f, y0 - 0.05f, y0, 0, 0.04f, 24); }
-      glass(h, lit);
-      fquv(f, c - w / 2, c + w / 2, y0, y1, 0.008f, 0, 0, l->bay > 1.6f && l->ww > 0.6f ? 2 : 1, 1);
+      okno(f, c - w / 2, c + w / 2, y0, y1, 0.008f, l->bay > 1.6f && l->ww > 0.6f ? 2 : 1, h, lit, l->bay > 1.6f);
     }
     return;
   }
@@ -138,9 +144,7 @@ static void floor_row(const Face *f, const Look *l, float a, float b, float y, f
       for (int k = 0; k < 4; k++) { float t0 = k / 4.0f, t1 = (k + 1) / 4.0f, r0 = 0.09f * 4 * t0 * (1 - t0), r1 = 0.09f * 4 * t1 * (1 - t1); float p0 = s0 - 0.03f + (w + 0.06f) * t0, p1 = s0 - 0.03f + (w + 0.06f) * t1;
         mb_quad_world(O, fp(f, p0, y1 - 0.01f + r0, 0.02f), fp(f, p1, y1 - 0.01f + r1, 0.02f), fp(f, p1, y1 + 0.1f + r1, 0.02f), fp(f, p0, y1 + 0.1f + r0, 0.02f)); }
     } else fb_(f, s0 - 0.06f, s1 + 0.06f, y1, y1 + 0.09f, 0, 0.025f, 31);
-    glass(h, lit);
-    int panes = w > 1.0f ? 3 : 1;
-    fquv(f, s0, s1, y0, y1, -dep, 0, 0, (float)panes, 1);
+    okno(f, s0, s1, y0, y1, -dep, w > 1.0f ? 3 : 1, h, lit, w > 1.0f);
     if (h % 7 == 0 && !side) { /* skrzynka z kwiatami */
       mb_paint(0xFF6A4A30, L_WOOD); fb(f, s0 + 0.03f, s1 - 0.03f, y0, y0 + 0.08f, 0.0f, 0.1f);
       mb_paint(h % 2 ? 0xFFC86A5A : 0xFF8AB868, L_GRASS); fb_(f, s0 + 0.05f, s1 - 0.05f, y0 + 0.08f, y0 + 0.13f, 0.01f, 0.09f, 31);
@@ -197,7 +201,7 @@ static void house_door(const Face *f, const Look *l, float c, float H, int steps
   fq(f, a, c - hw, 0, H, 0); fq(f, c + hw, b, 0, H, 0); fq(f, c - hw, c + hw, y1 + 0.2f, H, 0);
   mb_paint(0xFF4A3826, L_WOOD); reveal(f, c - hw, c + hw, 0, y1 + 0.2f, dep);
   mb_paint(0xFF2A2018, L_WOOD); fq(f, c - hw - 0.01f, c + hw + 0.01f, 0, y1 + 0.21f, -dep - 0.004f); /* futryna za skrzydłem: bez szpar */
-  mb_paint(H32((int)(f->ox * 3), (int)(f->oz * 3 + c * 5), 9) % 3 ? 0xFFFFFFFF : 0xFFB8D0B8, L_DOOR);
+  door_paint(H32((int)(f->ox * 3), (int)(f->oz * 3 + c * 5), 9) % 3 ? 0xFFFFFFFF : 0xFFB8D0B8);
   fquv(f, c - hw + 0.02f, c + hw - 0.02f, 0.06f, y1, -dep, 0, 0, 1, 1);
   mb_paint(0xFFFFDCA0, L_STAINED); P_.emis = 0.3f; P_.flags = VF_NIGHT;
   fquv(f, c - hw + 0.02f, c + hw - 0.02f, y1 + 0.02f, y1 + 0.18f, -dep, 0, 0.7f, 1, 0.95f);
@@ -239,7 +243,7 @@ static int shop_units(const CBld *b, const Face *f, float n, Unit *u) {
   }
   return k;
 }
-/* rodzaj wystawy wg szyldu (16 wystaw w warstwach L_SHOPWIN..L_SHOPWIN4): każda branża ma swoją witrynę */
+/* rodzaj wystawy wg szyldu (16 wystaw w warstwach od L_SHOPWIN): każda branża ma swoją witrynę */
 enum { WIN_KONFEKCJA, WIN_DELIKATESY, WIN_BUTELKI, WIN_LOMBARD, WIN_KWIATY, WIN_KSIAZKI, WIN_JUBILER, WIN_NARZEDZIA,
        WIN_PIEKARNIA, WIN_SZEWC, WIN_MUZYKA, WIN_FRYZJER, WIN_PRALNIA, WIN_TRAFIKA, WIN_HERBATA, WIN_JADALNIA };
 static int win_kind(int sign, int seed) {
@@ -252,9 +256,9 @@ static int win_kind(int sign, int seed) {
 static void shopwin(const Face *f, float s0, float s1, float y0, float y1, float d, int kind) {
   int n = (int)((s1 - s0) / (y1 - y0) + 0.5f);
   if (n < 1) n = 1;
-  float w = (s1 - s0) / n, u = (kind & 1) * 0.5f, v = (kind >> 1 & 1) * 0.5f;
-  mb_paint(0xFFFFEAC4, kind < 4 ? L_SHOPWIN : L_SHOPWIN2 + kind / 4 - 1); P_.emis = 0.34f; P_.flags = VF_NIGHT;
-  for (int i = 0; i < n; i++) fquv(f, s0 + w * i, s0 + w * (i + 1), y0, y1, d, i & 1 ? u + 0.497f : u + 0.003f, v + 0.003f, i & 1 ? u + 0.003f : u + 0.497f, v + 0.497f);
+  float w = (s1 - s0) / n;
+  mb_paint(0xFFFFFFFF, L_SHOPWIN + kind); P_.emis = 0.34f; P_.flags = VF_NIGHT;
+  for (int i = 0; i < n; i++) fquv(f, s0 + w * i, s0 + w * (i + 1), y0, y1, d, i & 1 ? 1 : 0, 0, i & 1 ? 0 : 1, 1);
 }
 static void storefront(const Face *f, const Look *l, const Unit *u, float H, int seed) {
   uint32_t h = H32(seed, (int)(u->a * 7), 43);
@@ -275,8 +279,8 @@ static void storefront(const Face *f, const Look *l, const Unit *u, float H, int
     for (int k = 0; k < np; k++) { float w = (s1 - s0) / np; fb(f, s0 + k * w + 0.05f, s0 + (k + 1) * w - 0.05f, 0.05f, bk - 0.05f, 0, 0.018f); }
     fb(f, s0, s1, bk, bk + 0.04f, -dep, 0.03f);
     shopwin(f, s0, s1, bk + 0.04f, gt, -dep, win_kind(u->sign, (int)(s0 * 7)));
-    mb_paint(0xFFD8E0D0, L_STAINED); P_.emis = 0.2f; P_.flags = VF_NIGHT; /* luksfery nad witryną */
-    fquv(f, s0, s1, gt + 0.04f, tr, -dep, 0, 0.72f, (s1 - s0) * 1.4f, 0.95f);
+    mb_paint(0xFFFFE8C0, L_PRISM); P_.emis = 0.24f; P_.flags = VF_NIGHT | VF_WINDOWS; /* luksfery nad witryną */
+    fquv(f, s0, s1, gt + 0.04f, tr, -dep, 0, 0, floorf((s1 - s0) * 17) / 8, 0.25f);
     mb_paint(fr, L_PAINT);
     fb(f, s0, s1, gt, gt + 0.04f, -dep, 0.015f);
     fb(f, s0, s0 + 0.045f, bk, tr, -dep, 0.012f); fb(f, s1 - 0.045f, s1, bk, tr, -dep, 0.012f);
@@ -289,7 +293,7 @@ static void storefront(const Face *f, const Look *l, const Unit *u, float H, int
   mb_paint(0xFFFFFFFF, L_CHECKER); P_.uvs = 1.6f;
   mb_quad_world(O, fp(f, d0, 0.065f, 0.02f), fp(f, d1, 0.065f, 0.02f), fp(f, d1, 0.065f, -rec), fp(f, d0, 0.065f, -rec));
   mb_paint(0xFF2A2018, L_WOOD); fq(f, d0 + 0.02f, d1 - 0.02f, 0, tr + 0.01f, -rec); /* futryna */
-  mb_paint(0xFFE8E0D0, L_DOOR); fquv(f, d0 + 0.05f, d1 - 0.05f, 0.065f, 1.06f, -rec + 0.004f, 0, 0, 1, 1);
+  door_paint(0xFFE8E0D0); fquv(f, d0 + 0.05f, d1 - 0.05f, 0.065f, 1.06f, -rec + 0.004f, 0, 0, 1, 1);
   mb_paint(0xFFFFE0A8, L_WINDOW); P_.emis = 0.25f; P_.flags = VF_NIGHT; fquv(f, d0 + 0.05f, d1 - 0.05f, 1.07f, tr, -rec + 0.004f, 0, 0, 2, 0.5f);
   mb_paint(0xFFC8A040, L_BRASS); fb(f, d1 - 0.13f, d1 - 0.1f, 0.48f, 0.6f, -rec, -rec + 0.04f);
   /* szyld na całą szerokość lokalu */
@@ -338,8 +342,7 @@ static void oriel(const Face *f, const Look *l, float c, float y0, float y1, int
     for (float y = y0; y < y1 - 0.1f; y += FL) {
       mb_paint(l->tc, l->trim); P_.uvs = 0.7f; fq(&q, 0, len, y, y + FL, 0);
       mb_paint(l->tc, l->trim); fb_(&q, 0, len, y, y + 0.08f, 0, 0.03f, 28);
-      glass(H32(seed + k, (int)(y * 3), 29), 40);
-      fquv(&q, len * 0.16f, len * 0.84f, y + 0.36f, y + 1.24f, 0.008f, 0, 0, 1, 1);
+      okno(&q, len * 0.16f, len * 0.84f, y + 0.36f, y + 1.24f, 0.008f, 1, H32(seed + k, (int)(y * 3), 29), 40, 0);
     }
   }
   mb_paint(l->tc, l->trim);
@@ -444,7 +447,7 @@ static void roof_clutter(const CBld *b, float H) {
   uint32_t h = H32(b->seed, 3, 53);
   float y = H - 0.22f;
   float cx = b->x + b->w * (0.3f + (h & 3) * 0.13f), cz = b->z + b->d * (0.3f + (h >> 2 & 3) * 0.13f);
-  if (b->w * b->d > 24) { mb_paint(0xFFD8C8B8, L_BRICK_DARK); P_.uvs = 0.8f; mb_box_faces(O, v3(cx - 0.6f, y, cz - 0.5f), v3(cx + 0.6f, y + 0.95f, cz + 0.5f), 63 & ~4); mb_paint(0xFF4A4038, L_DOOR); mb_quad(O, v3(cx - 0.2f, y, cz + 0.51f), v3(cx + 0.2f, y, cz + 0.51f), v3(cx + 0.2f, y + 0.8f, cz + 0.51f), v3(cx - 0.2f, y + 0.8f, cz + 0.51f), 0, 0, 1, 1); }
+  if (b->w * b->d > 24) { mb_paint(0xFFD8C8B8, L_BRICK_DARK); P_.uvs = 0.8f; mb_box_faces(O, v3(cx - 0.6f, y, cz - 0.5f), v3(cx + 0.6f, y + 0.95f, cz + 0.5f), 63 & ~4); door_paint(0xFF4A4038); mb_quad(O, v3(cx - 0.2f, y, cz + 0.51f), v3(cx + 0.2f, y, cz + 0.51f), v3(cx + 0.2f, y + 0.8f, cz + 0.51f), v3(cx - 0.2f, y + 0.8f, cz + 0.51f), 0, 0, 1, 1); }
   chimney_stack(b->x + 0.5f, b->z + b->d * 0.7f, y, 0.9f);
   if (h % 4 == 0 && b->floors >= 3 && b->w >= 5) model_add(O, MD_TANK, b->x + b->w - 1.4f, y, b->z + b->d - 1.5f, 0, 1.25f, 0);
   mb_paint(0xFF6A6E70, L_METAL);
@@ -531,7 +534,7 @@ static void style_bungalow(const CBld *b, const Look *l, float H) {
   static const uint32_t RC[4] = {0xFFE8D0C0, 0xFFC0D0C0, 0xFFD0C8C8, 0xFFF0D0B0};
   hip_roof(b->x, b->z, b->x + b->w, b->z + b->d, H, 1.15f, L_SHINGLE, RC[h % 4], 0.22f);
   /* lukarna od frontu */
-  { Face q = f; q.ox -= f.nx * 0.9f; q.oz -= f.nz * 0.9f; float m = n * 0.5f; mb_paint(0xFFE8E0D0, L_SIDING); fb(&q, m - 0.55f, m + 0.55f, H + 0.2f, H + 0.85f, -1.0f, 0); glass(h, 50); fquv(&q, m - 0.38f, m + 0.38f, H + 0.42f, H + 0.78f, 0.01f, 0, 0, 2, 1); mb_paint(RC[h % 4], L_SHINGLE); fb(&q, m - 0.7f, m + 0.7f, H + 0.85f, H + 0.95f, -1.0f, 0.14f); }
+  { Face q = f; q.ox -= f.nx * 0.9f; q.oz -= f.nz * 0.9f; float m = n * 0.5f; mb_paint(0xFFE8E0D0, L_SIDING); fb(&q, m - 0.55f, m + 0.55f, H + 0.2f, H + 0.85f, -1.0f, 0); okno(&q, m - 0.38f, m + 0.38f, H + 0.42f, H + 0.78f, 0.01f, 3, h, 50, 0); mb_paint(RC[h % 4], L_SHINGLE); fb(&q, m - 0.7f, m + 0.7f, H + 0.85f, H + 0.95f, -1.0f, 0.14f); }
   chimney_stack(b->x + b->w * 0.75f, b->z + b->d * 0.6f, H + 0.6f, 0.6f);
 }
 static void style_office(const CBld *b, const Look *l, float H) { /* szkoła chicagowska: filary, szerokie okna, mocny gzyms */
@@ -549,7 +552,7 @@ static void style_office(const CBld *b, const Look *l, float H) { /* szkoła chi
         if (n - e > 0.3f) floor_row(&f, &g, e, n, 0, FL, 1, 0, b->seed + 3, 70);
         mb_paint(0xFF4A3A28, L_MARBLE); P_.uvs = 0.5f; fq(&f, a, e, 1.2f, FL, 0); fq(&f, a, c - 0.6f, 0, 1.2f, 0); fq(&f, c + 0.6f, e, 0, 1.2f, 0);
         reveal(&f, c - 0.6f, c + 0.6f, 0, 1.2f, 0.3f);
-        for (int q = -1; q <= 1; q++) { mb_paint(0xFFE0D0B0, L_DOOR); fquv(&f, c + q * 0.4f - 0.19f, c + q * 0.4f + 0.19f, 0.06f, 1.12f, -0.29f, 0, 0, 1, 1); }
+        for (int q = -1; q <= 1; q++) { door_paint(0xFFE0D0B0); fquv(&f, c + q * 0.4f - 0.19f, c + q * 0.4f + 0.19f, 0.06f, 1.12f, -0.29f, 0, 0, 1, 1); }
         mb_paint(0xFFC8A860, L_BRASS); fb(&f, c - 0.62f, c + 0.62f, 1.12f, 1.2f, -0.3f, 0.02f);
         mb_paint(0xFF2A2C30, L_METAL); fb(&f, c - 1.0f, c + 1.0f, 1.26f, 1.36f, 0, 1.1f);
         mb_paint(0xFFC8A860, L_BRASS); fb(&f, c - 1.02f, c + 1.02f, 1.3f, 1.34f, 0, 1.12f);
@@ -587,7 +590,7 @@ static void deco_tier(const CBld *b, const Look *l, float in, float y0, float y1
     for (int i = 0; i < nb; i++) { /* pionowe pasy: szyby i ciemne podokienniki */
       float c = (i + 0.5f) * bw;
       mb_paint(0xFF6A6058, L_TERRACOTTA); P_.uvs = 0.8f; fq(f, c - w / 2, c + w / 2, yb + 0.1f, y1 - 0.35f, 0.006f);
-      for (float y = yb; y < y1 - 0.6f; y += FL) { glass(H32(b->seed + i, (int)(y * 2) + k * 77, 23), 30); fquv(f, c - w / 2, c + w / 2, y + l->wy, y + l->wy + l->wh, 0.012f, 0, 0, 1, 1); }
+      for (float y = yb; y < y1 - 0.6f; y += FL) { okno(f, c - w / 2, c + w / 2, y + l->wy, y + l->wy + l->wh, 0.012f, w > 1.0f ? 2 : 1, H32(b->seed + i, (int)(y * 2) + k * 77, 23), 30, 1); }
     }
     if (!lodk) { mb_paint(l->wc, l->wall); P_.uvs = l->uvs; for (int i = 0; i <= nb; i++) { float s = i * bw, q = i % 2 ? 0.08f : 0.13f; fb_(f, CLAMP(s - q, 0, n), CLAMP(s + q, 0, n), yb, y1 + (i % 2 ? 0.0f : 0.3f), 0, i % 2 ? 0.07f : 0.12f, 27); } }
     mb_paint(0xFFF0E8D8, L_TERRACOTTA); P_.uvs = 0.8f; fb_(f, 0, n, y1 - 0.3f, y1, 0, 0.05f, 28);
@@ -612,7 +615,7 @@ static void style_deco(const CBld *b, const Look *l, float H, int far) {
       if (k == b->front) {
         mb_paint(0xFFE8E0D0, L_TERRACOTTA); fb(&f, c - 0.95f, c - 0.6f, 0, g + 0.5f, 0, 0.18f); fb(&f, c + 0.6f, c + 0.95f, 0, g + 0.5f, 0, 0.18f); fb(&f, c - 0.6f, c + 0.6f, 1.6f, g + 0.7f, 0, 0.12f);
         mb_paint(0xFFC8A860, L_BRASS); for (int q = 0; q < 5; q++) mb_quad_world(O, fp(&f, c + (q - 2) * 0.05f, 1.65f, 0.125f), fp(&f, c + (q - 2) * 0.05f + 0.03f, 1.65f, 0.125f), fp(&f, c + (q - 2) * 0.22f + 0.05f, g + 0.6f, 0.125f), fp(&f, c + (q - 2) * 0.22f - 0.02f, g + 0.6f, 0.125f));
-        for (int q = -1; q <= 1; q++) { mb_paint(0xFFE0C890, L_DOOR); fquv(&f, c + q * 0.38f - 0.18f, c + q * 0.38f + 0.18f, 0.06f, 1.2f, 0.015f, 0, 0, 1, 1); }
+        for (int q = -1; q <= 1; q++) { door_paint(0xFFE0C890); fquv(&f, c + q * 0.38f - 0.18f, c + q * 0.38f + 0.18f, 0.06f, 1.2f, 0.015f, 0, 0, 1, 1); }
         mb_paint(0xFFFFE0A0, L_STAINED); P_.emis = 0.4f; P_.flags = VF_NIGHT; fquv(&f, c - 0.58f, c + 0.58f, 1.22f, 1.58f, 0.015f, 0, 0.5f, 1, 0.8f);
         V3 p = fp(&f, c, 1.4f, 0.8f); addlight(p.x, p.y, p.z, 2.6f, 2.0f, 1.2f, 4.5f, 0);
       }
@@ -676,7 +679,7 @@ static void style_civic(const CBld *b, const Look *l, float H) { /* ratusz, bank
     V3 a = fp(&f, pa - 0.1f, ctop + 0.5f, pd + 0.3f), e = fp(&f, pb + 0.1f, ctop + 0.5f, pd + 0.3f), t = fp(&f, (pa + pb) / 2, ctop + 0.5f + (pb - pa) * 0.17f, pd + 0.3f);
     V3 a2 = fp(&f, pa - 0.1f, ctop + 0.5f, 0), e2 = fp(&f, pb + 0.1f, ctop + 0.5f, 0), t2 = fp(&f, (pa + pb) / 2, t.y, 0);
     mb_quad_world(O, a, e, t, t); mb_paint(0xFFB8C8B8, L_STONE); mb_quad_world(O, a2, a, t, t2); mb_quad_world(O, e, e2, t2, t);
-    for (int q = -1; q <= 1; q++) { if (b->style == S_POLICE && q) continue; float dc = c + q * 1.1f; mb_paint(0xFFE0C8A0, L_DOOR); fquv(&f, dc - 0.3f, dc + 0.3f, 0.18f, 1.35f, 0.01f, 0, 0, 1, 1); mb_paint(0xFFC8BEA8, L_STONE); fb(&f, dc - 0.38f, dc - 0.3f, 0.18f, 1.42f, 0, 0.06f); fb(&f, dc + 0.3f, dc + 0.38f, 0.18f, 1.42f, 0, 0.06f); fb(&f, dc - 0.44f, dc + 0.44f, 1.35f, 1.47f, 0, 0.1f); }
+    for (int q = -1; q <= 1; q++) { if (b->style == S_POLICE && q) continue; float dc = c + q * 1.1f; door_paint(0xFFE0C8A0); fquv(&f, dc - 0.3f, dc + 0.3f, 0.18f, 1.35f, 0.01f, 0, 0, 1, 1); mb_paint(0xFFC8BEA8, L_STONE); fb(&f, dc - 0.38f, dc - 0.3f, 0.18f, 1.42f, 0, 0.06f); fb(&f, dc + 0.3f, dc + 0.38f, 0.18f, 1.42f, 0, 0.06f); fb(&f, dc - 0.44f, dc + 0.44f, 1.35f, 1.47f, 0, 0.1f); }
     if (b->sign >= 0) sign_quad(&f, c, fminf(pb - pa - 0.4f, 2.0f), ctop + 0.06f, ctop + 0.46f, pd + 0.245f, b->sign);
     if (b->style == S_POLICE) /* niebieskie kule przy wejściu */
       for (int q = -1; q <= 1; q += 2) { V3 p = fp(&f, c + q * 0.75f, 1.35f, pd + 0.3f); mb_paint(0xFF2A2C30, L_METAL); mb_cyl(O, v3(p.x, 0, p.z), 0.05f, 0.04f, 1.25f, 7, 0); mb_paint(0xFF5A90FF, L_WHITE); P_.emis = 0.6f; mb_sphere(O, p, 0.13f, 0.13f, 0.13f, 9); addlight(p.x, p.y, p.z, 0.5f, 0.9f, 2.4f, 4, 0); }
@@ -773,7 +776,7 @@ static void style_theatre(const CBld *b, const Look *l, float H) {
   side_face(b, b->front, &f, &n);
   float dt = door_tile(&f, n), c = dt >= 0 ? dt : n * 0.5f;
   mb_paint(0xFF4A2A28, L_MARBLE); P_.uvs = 0.5f; fq(&f, 0, n, 0, FL, 0);
-  for (int q = -2; q <= 2; q++) { mb_paint(0xFFE0B878, L_DOOR); fquv(&f, c + q * 0.62f - 0.28f, c + q * 0.62f + 0.28f, 0.06f, 1.15f, 0.012f, 0, 0, 1, 1); mb_paint(0xFFC8A860, L_BRASS); fb(&f, c + q * 0.62f - 0.31f, c + q * 0.62f - 0.28f, 0, 1.2f, 0, 0.04f); }
+  for (int q = -2; q <= 2; q++) { door_paint(0xFFE0B878); fquv(&f, c + q * 0.62f - 0.28f, c + q * 0.62f + 0.28f, 0.06f, 1.15f, 0.012f, 0, 0, 1, 1); mb_paint(0xFFC8A860, L_BRASS); fb(&f, c + q * 0.62f - 0.31f, c + q * 0.62f - 0.28f, 0, 1.2f, 0, 0.04f); }
   for (int q = -1; q <= 1; q += 2) { float s = c + q * 2.6f; mb_paint(0xFFC8A860, L_BRASS); fb(&f, s - 0.44f, s + 0.44f, 0.22f, 1.28f, 0, 0.03f); mb_paint(0xFFFFFFFF, q < 0 ? L_POSTER1 : L_POSTER3); P_.emis = 0.1f; P_.flags = VF_NIGHT; fquv(&f, s - 0.4f, s + 0.4f, 0.26f, 1.24f, 0.034f, 0, 0, 1, 1); }
   /* markiza z żarówkami */
   float mw = fminf(3.0f, n * 0.4f), md = 1.55f;
@@ -816,7 +819,7 @@ static void style_church(const CBld *b, const Look *l, float H) {
   /* fasada: portal, rozeta, wieża z iglicą */
   float dt = door_tile(&f, n), c = dt >= 0 ? dt : n * 0.5f;
   mb_paint(0xFFD8D0C0, L_STONE); fb(&f, c - 0.75f, c + 0.75f, 0, 1.75f, 0, 0.16f);
-  mb_paint(0xFFE0C8A0, L_DOOR); fquv(&f, c - 0.5f, c, 0.12f, 1.35f, 0.165f, 0, 0, 1, 1); fquv(&f, c, c + 0.5f, 0.12f, 1.35f, 0.165f, 1, 0, 0, 1);
+  door_paint(0xFFE0C8A0); fquv(&f, c - 0.5f, c, 0.12f, 1.35f, 0.165f, 0, 0, 1, 1); fquv(&f, c, c + 0.5f, 0.12f, 1.35f, 0.165f, 1, 0, 0, 1);
   mb_paint(0xFFC0B8AA, L_STONE); for (int k = 0; k < 3; k++) fb(&f, c - 0.95f, c + 0.95f, 0, 0.17f - k * 0.055f, 0, 0.32f + k * 0.13f);
   { V3 r = fp(&f, n * 0.5f, H + 0.2f, 0.02f); (void)r; for (int q = 0; q < 14; q++) { float a0 = q * 0.4488f, a1 = a0 + 0.4488f, R = half * 0.34f, cy = H * 0.86f; mb_paint(0xFFFFFFFF, L_STAINED); P_.emis = 0.4f; P_.flags = VF_NIGHT; mb_quad(O, fp(&f, n * 0.5f, cy, 0.02f), fp(&f, n * 0.5f, cy, 0.02f), fp(&f, n * 0.5f + cosf(a1) * R, cy + sinf(a1) * R, 0.02f), fp(&f, n * 0.5f + cosf(a0) * R, cy + sinf(a0) * R, 0.02f), 0.5f, 0.2f, 0.6f, 0.9f); mb_paint(0xFFD8D0C0, L_STONE); mb_quad_world(O, fp(&f, n * 0.5f + cosf(a0) * R, cy + sinf(a0) * R, 0.03f), fp(&f, n * 0.5f + cosf(a1) * R, cy + sinf(a1) * R, 0.03f), fp(&f, n * 0.5f + cosf(a1) * (R + 0.12f), cy + sinf(a1) * (R + 0.12f), 0.03f), fp(&f, n * 0.5f + cosf(a0) * (R + 0.12f), cy + sinf(a0) * (R + 0.12f), 0.03f)); } }
   float tw = 1.15f, th = H + rise * 0.55f + 2.2f;
@@ -839,7 +842,7 @@ static void style_gas(const CBld *b, const Look *l, float H) {
   mb_paint(l->wc, l->wall); P_.uvs = 0.6f; fb(&in, 0.4f, n - 0.4f, 0, H, -hut, 0);
   mb_paint(0xFFB02A20, L_PAINT); fb(&in, 0.36f, n - 0.36f, H * 0.62f, H * 0.7f, -hut - 0.02f, 0.03f); fb(&in, 0.3f, n - 0.3f, H, H + 0.14f, -hut - 0.06f, 0.08f);
   shopwin(&in, 0.7f, n * 0.45f, 0.3f, 0.9f, 0.012f, 3);
-  mb_paint(0xFFFFFFFF, L_DOOR); fquv(&in, n * 0.55f, n * 0.55f + 0.5f, 0, 1.05f, 0.012f, 0, 0, 1, 1);
+  door_paint(0xFFFFFFFF); fquv(&in, n * 0.55f, n * 0.55f + 0.5f, 0, 1.05f, 0.012f, 0, 0, 1, 1);
   sign_quad(&in, n * 0.5f, 1.6f, H + 0.14f, H + 0.54f, 0.02f, b->sign >= 0 ? b->sign : 30);
   /* wiata i dystrybutory */
   mb_paint(0xFFF0ECE4, L_PAINT); fb(&f, 0.6f, n - 0.6f, 1.75f, 1.95f, -(dep - hut), 0.1f);
@@ -890,7 +893,7 @@ static void style_showroom(const CBld *b, const Look *l, float H) { /* salon aut
   int nm = (int)(n / 1.5f);
   for (int i = 0; i <= nm; i++) { float s = i * n / nm; if (fabsf(s - c) < 0.35f) continue; fb(&f, CLAMP(s - 0.025f, 0, n), CLAMP(s + 0.025f, 0, n), 0.07f, top, -0.05f, 0.02f); }
   mb_paint(0xFF22252A, L_PAINT); fb(&f, 0, c - 0.32f, 0, 0.2f, -0.06f, 0.03f); fb(&f, c + 0.32f, n, 0, 0.2f, -0.06f, 0.03f);
-  mb_paint(0xFFE8E0D0, L_DOOR); fquv(&f, c - 0.3f, c + 0.3f, 0.07f, 1.15f, -0.02f, 0, 0, 1, 1);
+  door_paint(0xFFE8E0D0); fquv(&f, c - 0.3f, c + 0.3f, 0.07f, 1.15f, -0.02f, 0, 0, 1, 1);
   mb_paint(0xFF1E3A5A, L_PAINT); fb(&f, 0, n, top, top + 0.5f, 0, 0.12f); sign_quad(&f, n * 0.5f, 2.0f, top + 0.02f, top + 0.48f, 0.125f, b->sign >= 0 ? b->sign : 29);
   mb_paint(l->wc, l->wall); P_.uvs = l->uvs; fq(&f, 0, n, top + 0.5f, 2.0f, 0);
   floor_row(&f, l, 0, n, 2.0f, H - 2.0f, 1, 0, b->seed, 40);
@@ -906,7 +909,7 @@ static void style_garage(const CBld *b, const Look *l, float H) {
   int nb = (int)(n / 3.2f);
   if (nb < 2) nb = 2;
   mb_paint(l->wc, l->wall); P_.uvs = l->uvs; fq(&f, 0, n, 0, FL + 0.3f, 0);
-  for (int i = 0; i < nb; i++) { float c = (i + 0.5f) * n / nb; if (dt >= 0 && fabsf(dt - c) < 1.3f) { mb_paint(0xFFE8E0D0, L_DOOR); fquv(&f, dt - 0.28f, dt + 0.28f, 0.05f, 1.1f, 0.012f, 0, 0, 1, 1); glass(3, 90); fquv(&f, dt + 0.5f, dt + 1.2f, 0.4f, 1.1f, 0.012f, 0, 0, 1, 1); continue; } mb_paint(0xFF4A5A6A, L_GARAGE); fquv(&f, c - 1.1f, c + 1.1f, 0, 1.45f, 0.012f, 0, 0, 2, 1); mb_paint(0xFFC8C0B0, L_STONE); fb(&f, c - 1.22f, c - 1.1f, 0, 1.55f, 0, 0.07f); fb(&f, c + 1.1f, c + 1.22f, 0, 1.55f, 0, 0.07f); fb(&f, c - 1.22f, c + 1.22f, 1.45f, 1.57f, 0, 0.09f); V3 p = fp(&f, c, 1.6f, 0.6f); addlight(p.x, p.y, p.z, 2.0f, 1.6f, 1.0f, 4.5f, 5); }
+  for (int i = 0; i < nb; i++) { float c = (i + 0.5f) * n / nb; if (dt >= 0 && fabsf(dt - c) < 1.3f) { door_paint(0xFFE8E0D0); fquv(&f, dt - 0.28f, dt + 0.28f, 0.05f, 1.1f, 0.012f, 0, 0, 1, 1); okno(&f, dt + 0.5f, dt + 1.2f, 0.4f, 1.1f, 0.012f, 2, 3, 90, 1); continue; } mb_paint(0xFF4A5A6A, L_GARAGE); fquv(&f, c - 1.1f, c + 1.1f, 0, 1.45f, 0.012f, 0, 0, 2, 1); mb_paint(0xFFC8C0B0, L_STONE); fb(&f, c - 1.22f, c - 1.1f, 0, 1.55f, 0, 0.07f); fb(&f, c + 1.1f, c + 1.22f, 0, 1.55f, 0, 0.07f); fb(&f, c - 1.22f, c + 1.22f, 1.45f, 1.57f, 0, 0.09f); V3 p = fp(&f, c, 1.6f, 0.6f); addlight(p.x, p.y, p.z, 2.0f, 1.6f, 1.0f, 4.5f, 5); }
   sign_quad(&f, n * 0.5f, 2.2f, FL + 0.32f, FL + 0.86f, 0.05f, b->sign >= 0 ? b->sign : 18);
   mb_paint(l->wc, l->wall); P_.uvs = l->uvs; fq(&f, 0, n, FL + 0.3f, H, 0);
   cornice(&f, l, n, H, 0);

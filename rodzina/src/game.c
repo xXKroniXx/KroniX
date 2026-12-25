@@ -1,5 +1,6 @@
 /* Rdzeń: stan bohatera, zapis/wczytanie, tryby gry, pętla klatki, sterownik testów. */
 #include "engine.h"
+#include "kx_weather.h"
 #include "kx_coll.h"
 #include "kx_prof.h"
 #include <time.h>
@@ -235,9 +236,12 @@ void game_debug(const char *cmdline) {
     else if (!strcmp(t[1], "scale")) r_set_quality_scale(v);
   }
   else if (!strcmp(t[0], "mark") && n >= 3) world_marker_set(W.map, atoi(t[1]), atoi(t[2]), NULL);
-  else if (!strcmp(t[0], "night") && n >= 2) { H.clock = atoi(t[1]) ? 23 * 60 : 12 * 60; g_rainForce = n > 2 ? (float)atof(t[2]) : 0.0f; }
+  else if (!strcmp(t[0], "night") && n >= 2) { H.clock = atoi(t[1]) ? 23 * 60 : 12 * 60; clock_weather_rain(n > 2 ? (float)atof(t[2]) : 0.0f); }
   else if (!strcmp(t[0], "time") && n >= 2) { H.clock = (int)(atof(t[1]) * 60) % 1440; }
-  else if (!strcmp(t[0], "rain") && n >= 2) g_rainForce = (float)atof(t[1]);
+  else if (!strcmp(t[0], "rain") && n >= 2) clock_weather_rain((float)atof(t[1]));
+  else if (!strcmp(t[0], "wx") && n >= 2) clock_weather(kxw_find(t[1]), 1); /* wx clear|fair|overcast|fog|drizzle|rain|storm|snow|blizzard|auto */
+  else if (!strcmp(t[0], "day") && n >= 2) { H.day = atoi(t[1]); clock_update_env(); }
+  else if (!strcmp(t[0], "flash")) { extern KxWeather g_wx; g_wx.flash = 1; g_wx.flashT = 0.54f; g_wx.thunderV = 1; }
   else if (!strcmp(t[0], "state")) printf("stan: px=%.4f pz=%.4f yaw=%.4f pitch=%.4f bob=%.4f ppx=%.4f alpha=%.2f shake=%d\n", W.px, W.pz, W.yaw, W.pitch, W.bob, W.ppx, g_alpha, g_shake);
   else if (!strcmp(t[0], "endday")) { int k = n > 1 ? atoi(t[1]) : 1; for (int i = 0; i < k; i++) tycoon_end_day(); }
   else if (!strcmp(t[0], "mode") && n >= 2) game_set_mode(!strcmp(t[1], "world") ? MODE_WORLD : !strcmp(t[1], "menu") ? MODE_MENU : MODE_TITLE);

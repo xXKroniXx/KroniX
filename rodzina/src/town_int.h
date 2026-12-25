@@ -47,6 +47,8 @@ static inline V3 fp(const Face *f, float s, float y, float d) { return v3(f->ox 
 static inline void fq(const Face *f, float s0, float s1, float y0, float y1, float d) {
   mb_quad_world(O, fp(f, s0, y0, d), fp(f, s1, y0, d), fp(f, s1, y1, d), fp(f, s0, y1, d));
 }
+/* drzwi z szybą: w dzień szkło ciemnieje i odbija ulicę, w nocy lekko świeci */
+static inline void door_paint(uint32_t c) { mb_paint(c, L_DOOR); P_.emis = 0.14f; P_.flags = VF_WINDOWS | VF_NIGHT; }
 static inline void fquv(const Face *f, float s0, float s1, float y0, float y1, float d, float u0, float v0, float u1, float v1) {
   mb_quad(O, fp(f, s0, y0, d), fp(f, s1, y0, d), fp(f, s1, y1, d), fp(f, s0, y1, d), u0, v0, u1, v1);
 }

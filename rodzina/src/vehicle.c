@@ -3,6 +3,8 @@
  * pierwszeństwo, autostrada); auta istnieją tylko w okolicy gracza.
  * Jednostki: 1 kafel ≈ 1,9 m, prędkość w kaflach/s, masa w kg. Model auta ma przód w +x. */
 #include "kx_nav.h"
+#include "kx_weather.h"
+extern KxWeather g_wx;
 #include "engine.h"
 #include "kx_prof.h"
 #include "kx_coll.h"
@@ -1224,7 +1226,7 @@ int cars_pilot_there(void) { return pilotDone; }
 void cars_update(void) {
   float dt = 1.0f / 60;
   if (Gr && W.time % 6 == 0) traffic_stream(0);
-  float grip = S.maps[W.map].interior ? 1.0f : 1.0f - 0.28f * g_rainK; /* mokra jezdnia: mniej przyczepności */
+  float grip = S.maps[W.map].interior ? 1.0f : kxw_grip(&g_wx); /* mokro, kałuże, śnieg */
   for (int i = 0; i < ncars; i++) {
     Car *c = &cars[i];
     if (!c->alive) continue;

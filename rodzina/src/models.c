@@ -1,5 +1,9 @@
 /* Modele rekwizytów (low-poly, fazowane krawędzie). Jednostka = 1 kafel ≈ 1,9 m; człowiek ≈ 0,93. */
 #include "assets.h"
+#include "kx_prof.h"
+#include "kx_pak.h"
+#include "kx_img.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -182,9 +186,9 @@ static void m_fireplace(void) {
   PNT(0xFF2A1A10, L_WOOD);
   mb_cyl_x(M_, v3(0, 0.05f, 0.06f), 0.04f, 0.4f, 6, 3);
   /* obraz nad kominkiem */
-  PNT(0xFFC89A48, L_BRASS); box(-0.34f, 1.05f, -0.105f, 0.34f, 1.44f, -0.085f);
+  PNT(0xFF3A2818, L_WOOD); box(-0.31f, 0.995f, -0.100f, 0.31f, 1.465f, -0.078f);
   PNT(0xFFFFFFFF, L_PAINTING);
-  mb_quad(M_, v3(0.31f, 1.08f, -0.108f), v3(-0.31f, 1.08f, -0.108f), v3(-0.31f, 1.41f, -0.108f), v3(0.31f, 1.41f, -0.108f), 0.004f, 0.004f, 0.496f, 0.496f);
+  mb_quad(M_, v3(0.32f, 0.985f, -0.102f), v3(-0.32f, 0.985f, -0.102f), v3(-0.32f, 1.475f, -0.102f), v3(0.32f, 1.475f, -0.102f), 0.003f, 0.003f, 0.497f, 0.497f);
 }
 static void m_crate(void) {
   PNT(0xFFFFFFFF, L_CRATE); P_.uvs = 1.0f;
@@ -197,10 +201,11 @@ static void m_crate(void) {
   mb_quad(M_, c[5], c[1], c[2], c[6], 0, 0, 1, 1);
   mb_quad(M_, c[3], c[7], c[6], c[2], 0, 0, 1, 1);
 }
+static int scan_model(const char *name, MB *out);
 static void m_crates(void) {
   MB *save = M_;
   MB t; mb_init(&t);
-  M_ = &t; m_crate(); M_ = save;
+  M_ = &t; if (!scan_model("CRATE", &t)) m_crate(); M_ = save;
   mb_append_tf(M_, &t, m4_translate(-0.14f, 0, 0.02f));
   mb_append_tf(M_, &t, m4_mul(m4_translate(0.2f, 0, -0.05f), m4_roty(0.3f)));
   mb_append_tf(M_, &t, m4_mul(m4_translate(0.0f, 0.54f, 0.0f), m4_mul(m4_roty(-0.2f), m4_scale(0.85f, 0.85f, 0.85f))));
@@ -674,7 +679,42 @@ int objmodel_find(const char *n) {
   return -1;
 }
 
+/* ---------------------------------------------------------------- modele ze skanów: assets/props/modele.bin (tools/props/bake.py)
+ * Układ: 'MOD1', trójkąty; na model: nazwa[16], warstwa, flagi (1 = liście z alfą), nv, ni, pozycje i16/8192, normalne i8, uv u16, świecenie u8, indeksy u16. */
+static unsigned char *scanB; static int scanN_;
+static uint32_t le32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+static void scans_open(void) {
+  int len = 0; const unsigned char *d = kx_asset("modele.bin", &len);
+  scanB = d && len > 4 ? kx_inflate(d + 4, len - 4, (int)le32(d) + 64, &scanN_) : NULL;
+  if (scanB && (scanN_ != (int)le32(d) || memcmp(scanB, "MOD1", 4))) { kx_jpg_free(scanB); scanB = NULL; }
+}
+static int scan_model(const char *name, MB *out) {
+  if (!scanB) return 0;
+  for (const unsigned char *p = scanB + 8, *end = scanB + scanN_; p + 32 <= end;) {
+    int layer = (int)le32(p + 16), fl = (int)le32(p + 20), nv = (int)le32(p + 24), ni = (int)le32(p + 28);
+    const unsigned char *P = p + 32, *N = P + nv * 6, *T = N + nv * 3, *E = T + nv * 4, *I = E + nv, *nx = I + ni * 2;
+    if (nv < 0 || ni < 0 || nx > end) return 0;
+    if (strncmp((const char *)p, name, 16)) { p = nx; continue; }
+    for (int side = 0; side < (fl & 1 ? 2 : 1); side++) { /* liście widać z obu stron */
+      Vert *v = mb_push(out, ni);
+      for (int k = 0; k < ni; k++) {
+        int o = side ? k - k % 3 + 2 - k % 3 : k, i = I[o * 2] | I[o * 2 + 1] << 8; Vert *q = &v[k];
+        memset(q, 0, sizeof *q);
+        for (int c = 0; c < 3; c++) { q->p[c] = (int16_t)(P[i * 6 + c * 2] | P[i * 6 + c * 2 + 1] << 8) / 8192.0f; q->n[c] = (int8_t)N[i * 3 + c] / 127.0f * (side ? -1 : 1); }
+        for (int c = 0; c < 2; c++) q->uv[c] = (T[i * 4 + c * 2] | T[i * 4 + c * 2 + 1] << 8) / 65535.0f;
+        q->uv[2] = (float)(L_PROP0 + layer); q->c[0] = q->c[1] = q->c[2] = 255; q->c[3] = E[i]; q->flags = fl & 1 ? VF_ALPHATEST : 0;
+      }
+    }
+    return 1;
+  }
+  return 0;
+}
+static const char *const SCAN_OF[MD_COUNT] = {
+  [MD_CHAIR] = "CHAIR", [MD_STOOL] = "STOOL", [MD_TABLE] = "TABLE", [MD_ARMCHAIR] = "ARMCHAIR", [MD_COUCH] = "COUCH", [MD_SOFA] = "SOFA", [MD_BED] = "BED",
+  [MD_DRESSER] = "DRESSER", [MD_WARDROBE] = "WARDROBE", [MD_CRATE] = "CRATE", [MD_BARREL] = "BARREL", [MD_CHANDELIER] = "CHANDELIER", [MD_CEILLAMP] = "CEILLAMP",
+  [MD_PLANT] = "PLANT", [MD_HYDRANT] = "HYDRANT", [MD_TRASH] = "TRASH"};
 void models_build(void) {
+  scans_open();
   void (*fn[MD_COUNT])(void) = {
     m_lamp, m_hydrant, m_trash, m_bench, m_newsstand, m_table, m_chair, m_bar, m_stool, m_shelf,
     m_piano, m_desk, m_bookcase, m_fireplace, m_crate, m_crates, m_barrel, m_vat, m_pew, m_altar,
@@ -686,10 +726,12 @@ void models_build(void) {
     mb_init(&MODEL_MB[i]);
     M_ = &MODEL_MB[i];
     mb_paint(0xFFFFFFFF, L_WHITE);
-    if (fn[i]) fn[i](); else furniture_build(i, M_);
+    if (SCAN_OF[i] && scan_model(SCAN_OF[i], M_)) { /* gotowe */ } else if (fn[i]) fn[i](); else furniture_build(i, M_);
     MODELS[i] = gm_upload(&MODEL_MB[i]);
+    if (KX_ENV("KX_MESHSTAT")) printf("[model] %d tr %d  x %.2f..%.2f  y %.2f..%.2f  z %.2f..%.2f\n", i, MODEL_MB[i].n / 3, MODELS[i].bmin[0], MODELS[i].bmax[0], MODELS[i].bmin[1], MODELS[i].bmax[1], MODELS[i].bmin[2], MODELS[i].bmax[2]);
   }
   mb_paint(0xFFFFFFFF, L_WHITE);
+  kx_jpg_free(scanB); scanB = NULL;
 }
 
 /* wtapia model w siatkę mapy: obrót wokół Y, skala, przemalowanie białych elementów */

@@ -84,6 +84,7 @@ int kxp_scan(const char *name, uint32_t mean, float detail, int rep, float nstr)
       if (detail < 0 && mono) { float l = (s[0] * 0.3f + s[1] * 0.59f + s[2] * 0.11f) / lum; p->r = l * t3[0]; p->g = l * t3[1]; p->b = l * t3[2]; p->a = 1 - s[5]; }
       else if (detail < 0) { p->r = s[0] * k3[0]; p->g = s[1] * k3[1]; p->b = s[2] * k3[2]; p->a = 1 - s[5]; }
       else {
+        if (p->a > 0.93f) { scanN[(y * N + x) * 2] = scanN[(y * N + x) * 2 + 1] = 0; continue; } /* szyby i lustra bez faktury skanu */
         float l = (s[0] * 0.3f + s[1] * 0.59f + s[2] * 0.11f) / lum, f = 1 + (l - 1) * detail;
         p->r *= f; p->g *= f; p->b *= f;
       }
@@ -93,6 +94,8 @@ int kxp_scan(const char *name, uint32_t mean, float detail, int rep, float nstr)
   kx_jpg_free(c); kx_jpg_free(n);
   return 1;
 }
+static uint8_t cutout[256];
+void kxp_layer_cutout(int L) { if (L >= 0 && L < 256) cutout[L] = 1; }
 void kxp_layer_store(int L) {
   uint8_t *dst = layers + (size_t)L * N * N * 4;
   for (int i = 0; i < N * N; i++) {
@@ -131,6 +134,7 @@ unsigned kxp_layers_finish(const char *dumpPpm) {
     }
   }
   unsigned t = g_render ? r_texarray(nlayers, layers) : 0;
+  if (t) for (int L = 0; L < nlayers && L < 256; L++) if (cutout[L]) r_tex_cutout(t, L, layers + (size_t)L * N * N * 4);
   nrmTex = g_render ? r_texarray_rg(nlayers, nrms) : 0;
   free(nrms); free(scanN); nrms = NULL; scanN = NULL;
   return t;

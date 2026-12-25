@@ -622,11 +622,15 @@ static void ground_tile(int x, int z) {
     mb_paint(0xFFFFFFFF, L_ROCK); P_.uvs = 0.6f;
     for (int q = 0; q < 3; q++) { float a = q * 2.1f + (h % 7), r = 0.22f + ((h >> (q * 3)) & 7) * 0.035f; mb_sphere(O, v3(X + 0.5f + cosf(a) * 0.24f * q, gy + r * 0.25f, Z + 0.5f + sinf(a) * 0.24f * q), r * 1.2f, r * 0.8f, r, 6); }
   } else if ((f == '"' || f == ';') && c == f && !covered_by_path(x, z) && h % 3 == 0) { /* kępy trawy i krzewy */
-    mb_paint(f == '"' ? 0xFFA8C878 : 0xFFC8C890, L_FOLIAGE); P_.flags = VF_ALPHATEST | VF_FOLIAGE;
+    int big = h % 27 == 0 && f == ';', qd = big ? 2 : h >> 23 & 1; /* krzew albo jedna z dwóch kęp */
+    float qu = (qd & 1) * 0.5f, qv = (qd >> 1) * 0.5f;
+    mb_paint(big ? 0xFFB8C098 : f == '"' ? 0xFFDCE8B8 : 0xFFE8E0B0, L_FOLIAGE); P_.flags = VF_ALPHATEST | VF_FOLIAGE;
     float a = (h >> 5 & 31) * 0.2f, r = 0.16f + (h >> 10 & 7) * 0.014f, hh = 0.12f + (h >> 13 & 7) * 0.018f;
     float cx = X + 0.2f + (h >> 16 & 7) * 0.08f, cz = Z + 0.2f + (h >> 19 & 7) * 0.08f, y = town_terrain(cx, cz) - 0.02f;
-    if (h % 27 == 0 && f == ';') { r *= 2.6f; hh *= 3.0f; }
-    for (int q = 0; q < 2; q++) { float dx = cosf(a + q * 1.57f) * r, dz = sinf(a + q * 1.57f) * r; mb_quad(O, v3(cx - dx, y, cz - dz), v3(cx + dx, y, cz + dz), v3(cx + dx, y + hh, cz + dz), v3(cx - dx, y + hh, cz - dz), 0.5f, 0, 1.0f, 0.5f); mb_quad(O, v3(cx + dx, y, cz + dz), v3(cx - dx, y, cz - dz), v3(cx - dx, y + hh, cz - dz), v3(cx + dx, y + hh, cz + dz), 0.5f, 0, 1.0f, 0.5f); }
+    if (big) { r *= 1.9f; hh *= 2.6f; }
+    int n0 = O->n;
+    for (int q = 0; q < 2; q++) { float dx = cosf(a + q * 1.57f) * r, dz = sinf(a + q * 1.57f) * r; mb_quad(O, v3(cx - dx, y, cz - dz), v3(cx + dx, y, cz + dz), v3(cx + dx, y + hh, cz + dz), v3(cx - dx, y + hh, cz - dz), qu, qv, qu + 0.5f, qv + 0.5f); mb_quad(O, v3(cx + dx, y, cz + dz), v3(cx - dx, y, cz - dz), v3(cx - dx, y + hh, cz - dz), v3(cx + dx, y + hh, cz + dz), qu, qv, qu + 0.5f, qv + 0.5f); }
+    for (int q = n0; q < O->n; q++) { O->v[q].n[0] *= 0.25f; O->v[q].n[1] = 0.97f; O->v[q].n[2] *= 0.25f; } /* świecą się jak murawa pod nimi */
   }
 }
 static void chunk_water(int x0, int z0, int x1, int z1) {

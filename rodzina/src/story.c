@@ -2,6 +2,7 @@
  * Format: sekcje "@typ id", w skryptach jedna komenda na linię,
  * linia zaczynająca się od cudzysłowu = kwestia aktualnego mówcy, ":etykieta" = etykieta. */
 #include "engine.h"
+#include "kx_weather.h"
 
 Story S;
 
@@ -277,7 +278,10 @@ static int parse_mission(const char *c) {
       break;
     case MI_TITLE: k->s[0] = sval(1) ? sval(1) : ""; k->s[1] = sval(2) ? sval(2) : ""; break;
     case MI_TIME: k->i[0] = ival(1, 12); k->i[1] = ival(2, 0); break;
-    case MI_WEATHER: k->i[0] = !sval(1) || !strcmp(sval(1), "auto") ? -1 : !strcmp(sval(1), "rain"); break;
+    case MI_WEATHER: /* weather auto | 0 | clear fair overcast fog drizzle rain storm snow blizzard */
+      k->i[0] = !sval(1) || !strcmp(sval(1), "auto") ? -1 : !strcmp(sval(1), "0") ? KXW_FAIR : kxw_find(sval(1));
+      if (k->i[0] < 0 && sval(1) && strcmp(sval(1), "auto")) err("nieznana pogoda '%s'", sval(1));
+      break;
     case MI_RIDE: k->s[0] = sval(1) ? sval(1) : ""; k->s[1] = sval(2) ? sval(2) : ""; break;
     case MI_CAM: { /* cam orbit X Y promień wysokość stopnie/s kąt | cam shot X Y H CX CY CH [X2 Y2 H2] | cam off */
       const char *m = sval(1) ? sval(1) : "off";

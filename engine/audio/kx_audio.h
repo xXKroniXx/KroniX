@@ -43,6 +43,7 @@ extern int g_volume; /* 0..10 */
  * Wydarzenia tła używają efektów o nazwach: horn, car, bell, text, glass (jeśli są). */
 enum { AMB_NONE, AMB_STREET, AMB_HARBOR, AMB_ROOM, AMB_CROWD, AMB_OFFICE, AMB_CHURCH, AMB_WAREHOUSE };
 void audio_ambience(int kind, float rain, float space);
+void audio_wind(float k); /* 0..1: szum i poświsty wiatru (we wnętrzach stłumione) */
 void audio_engine(float rpm, float gain); /* silnik pojazdu: obroty 0..1, głośność 0..1 */
 
 /* narzędzia do syntezy efektów (dla generatorów gry) */

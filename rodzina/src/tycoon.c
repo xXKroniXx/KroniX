@@ -1108,6 +1108,7 @@ void tycoon_init(void) {
 }
 
 int tycoon_active(void) { return T.active; }
+int tycoon_day(void) { return T.day; }
 
 static int var_or(const char *n, int def) { int v = var_find(n, 0); return v >= 0 ? H.vars[v] : def; }
 

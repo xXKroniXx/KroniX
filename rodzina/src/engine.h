@@ -34,7 +34,7 @@ extern int g_shake;
 enum { SFX_BLIP, SFX_OK, SFX_CANCEL, SFX_HIT, SFX_CRIT, SFX_FIRE, SFX_HEAL, SFX_DOOR,
        SFX_CHEST, SFX_LEVEL, SFX_ENCOUNTER, SFX_FLEE, SFX_DIE, SFX_MAGIC, SFX_TEXT,
        SFX_PISTOL, SFX_TOMMY, SFX_SHOTGUN, SFX_PUNCH, SFX_RELOAD, SFX_EMPTY, SFX_STEP, SFX_HURT,
-       SFX_HORN, SFX_PHONE, SFX_GLASS, SFX_BELL, SFX_TYPE, SFX_PAPER, SFX_CAR, SFX_TRAIN, SFX_SIREN, SFX_EXPLOSION, SFX_COUNT };
+       SFX_HORN, SFX_PHONE, SFX_GLASS, SFX_BELL, SFX_TYPE, SFX_PAPER, SFX_CAR, SFX_TRAIN, SFX_SIREN, SFX_EXPLOSION, SFX_THUNDER, SFX_COUNT };
 void game_audio_setup(void); /* sounds.c: rejestruje utwory i efekty w silniku */
 int art_exists(const char *name);
 extern int g_headbob;   /* kołysanie kamery przy chodzeniu: 0 wył., 1 słabe, 2 normalne */
@@ -244,7 +244,11 @@ int save_game(void);
 const char *story_errors_text(void); /* pierwsze błędy danych: plik, linia, opis */
 /* clock.c: pora dnia i pogoda */
 extern float g_nightK, g_rainK, g_duskK; /* 0..1: noc, deszcz, złota godzina */
-extern float g_rainForce;
+/* pełny stan pogody: KxWeather g_wx (kx_weather.h) */
+void clock_weather(int kind, int snap); /* wymuszona pogoda (KXW_*, -1 = naturalna); snap = od razu */
+void clock_weather_rain(float k);       /* debug: deszcz o zadanej sile */
+void clock_weather_tick(void);          /* 60 Hz: błyskawice i grzmoty */
+int game_doy(void);                     /* dzień roku (1..365) wg kalendarza gry */
 float clock_night(int minutes);
 void clock_tick(void);
 void clock_update_env(void);
@@ -545,6 +549,7 @@ void tycoon_end_day(void);
 void tycoon_save(FILE *f);
 int tycoon_load_line(const char *line);
 int tycoon_active(void);
+int tycoon_day(void);
 void tycoon_travel_open(void);
 void tycoon_travel_update(void);
 void tycoon_travel_draw(void);
