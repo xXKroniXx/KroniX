@@ -48,23 +48,39 @@ typedef struct {
   void *user;
 } KxBody;
 
+#define KXV_GEARS 5
+/* dane auta w zwykłych jednostkach (Nm, obr./min), przeliczane przez kxv_tune */
+typedef struct {
+  float torque, rpmIdle, rpmPeak, rpmMax; /* największy moment i obroty, przy których wypada; ograniczenie obrotów */
+  int ngears; float ratio[KXV_GEARS], reverse, final; /* przełożenia skrzyni i przekładnia główna */
+  float vmax, mu, shift;                  /* prędkość maksymalna [jednostki/s], przyczepność opon, czas zmiany biegu [s] */
+  int driven;                             /* napęd: 1 przód, 2 tył, 3 cztery koła */
+} KxCarSpec;
+
 typedef struct {
   int used, body;
   V3 mount[4];     /* mocowania kół w układzie bryły: 0 lewy przód, 1 prawy przód, 2 lewy tył, 3 prawy tył */
-  float wheelR, rest, k, c;      /* promień koła, długość zawieszenia, sztywność, tłumienie (na koło) */
-  float engine, brake, mu, drag, maxSteer, rollRes;
-  float steerFade;                /* o ile skręt maleje z prędkością: maxSteer / (1 + v * steerFade); 0 = 0.09 */
-  float gearTop[4]; int ngears;  /* prędkości maksymalne biegów (przyspieszenie dzieli się na biegi) */
-  /* sterowanie ustawiane przez grę: gaz -1..1 (ujemny = wsteczny), hamulec 0..1, skręt -1..1 (+ = w lewo) */
+  float wheelR, rest, k, c;       /* promień koła, długość zawieszenia, sztywność, tłumienie (na koło) */
+  float antiroll, lift;           /* stabilizator (ułamek k); wysokość przyłożenia siły opon: 0 = na ziemi, 1 = w środku masy */
+  float brake, brakeBias, mu, drag, rollRes, maxSteer;
+  float steerFade, steerRate;     /* o ile skręt maleje z prędkością (0 = 0.09); szybkość ręki: pełnych skrętów na sekundę (0 = natychmiast, dla AI) */
+  /* zespół napędowy (kxv_tune) */
+  float torque, rpmIdle, rpmPeak, rpmMax, ratio[KXV_GEARS], ratioR, inertiaE, inertiaW, shiftTime, vmax; int ngears, driven;
+  float slipX, slipY, slide;      /* poślizg wzdłużny i boczny przy największej sile, ile przyczepności zostaje w pełnym ślizgu */
+  /* sterowanie ustawiane przez grę: gaz -1..1 (ujemny = hamulec, a na postoju wsteczny), hamulec 0..1, skręt -1..1 (+ = w lewo) */
   float throttle, brakeIn, steerIn, handbrake;
-  /* pomoc kierowcy 0..1: opony nie gubią trakcji bocznej od samego gazu, a nadmiar obrotu jest tłumiony.
+  float power;                    /* sprawność silnika 0..1 (uszkodzenia, brak paliwa) */
+  int on, manual;                 /* 0 zgaszony, 1 rozrusznik kręci, 2 pracuje; skrzynia ręczna: kxv_shift */
+  int flat;                       /* przebite opony (bity kół) */
+  /* pomoc kierowcy 0..1: gaz i hamulec nie zabierają całego trzymania bocznego, a nadmiar obrotu jest tłumiony.
    * 0 = surowy model (łatwo o bączka na mokrym), 1 = auto wybacza błędy; ręczny zawsze pozwala zarzucić tyłem */
   float assist;
+  float gripScale;                /* mnożnik przyczepności (np. mokra nawierzchnia) */
   /* stan — do rysowania, dźwięku i AI */
-  float compress[4], spin[4], slip[4], prevComp[4];
-  int ground[4], gear;
-  float steer, rpm, speed, lateral;
-  float gripScale; /* mnożnik przyczepności (np. mokra nawierzchnia) */
+  float compress[4], spin[4], omega[4], slip[4], prevComp[4], fy[4], surfMu[4], surfRoll[4];
+  int ground[4], gear, gearNext, locked, shifted, surfN; /* bieg: -1 wsteczny, 0 luz, 1.. ; shifted rośnie przy każdej zmianie (dźwięk) */
+  float eng, clutch, shiftT, sinceShift, crank, gas, pedalB, load; /* obroty wału [rad/s], sprzęgło 0..1, pedały po wygładzeniu, obciążenie silnika */
+  float steer, rpm, speed, lateral; /* rpm = ułamek obrotów maksymalnych */
 } KxVehicle;
 
 typedef struct {
@@ -73,6 +89,7 @@ typedef struct {
   float (*ground)(void *ctx, float x, float y, float z); /* wysokość podłoża pod punktem (y rozstrzyga: na wiadukcie czy pod nim) */
   int (*level)(void *ctx, float x, float y, float z);    /* opcjonalnie: 1 = punkt jest na wyższym poziomie (wiadukt) i nie zderza się z kaflami ani z siatką kolizji pod nim */
   int (*barrier)(void *ctx, V3 p, V3 *n, float *depth);  /* opcjonalnie: bariery na wysokości (balustrady wiaduktów) */
+  void (*surface)(void *ctx, float x, float y, float z, float *mu, float *roll); /* opcjonalnie: przyczepność i opór toczenia podłoża (1 = suchy asfalt) */
   int (*solid)(void *ctx, int ix, int iz);      /* 1 = kafel jest ścianą (dowolnie wysoką) */
   struct KxColl *coll;                          /* rekwizyty statyczne (kx_coll), wysokość collH */
   float collH;
@@ -106,5 +123,9 @@ int kxv_create(V3 pos, float yaw, V3 he, float mass, const KxVehicle *tmpl);
 KxVehicle *kxv(int id);
 float kxv_steer_limit(const KxVehicle *v, float speed); /* największy skręt kół przy tej prędkości (dla AI) */
 void kxv_remove(int id);
+void kxv_tune(KxVehicle *v, const KxCarSpec *s, float mass, float g, float unit); /* silnik, skrzynia, hamulce i opór z danych auta; najpierw ustaw wheelR i mount; unit = metrów w jednostce */
+float kxv_torque(const KxVehicle *v, float rpm); /* krzywa momentu 0..1 */
+int kxv_shift(KxVehicle *v, int dir);            /* skrzynia ręczna */
+void kxv_forces(KxVehicle *v, float dt);         /* wewnętrzne: siły na podkrok (kx_drive.c) */
 
 #endif

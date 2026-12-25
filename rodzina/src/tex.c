@@ -1206,7 +1206,7 @@ static void t_far(int kind) {
  * stolarka, tapeta), a skan dokłada mu fakturę. mul: ile razy zagęścić uv, żeby 1 m był metrem. */
 typedef struct { int layer; const char *scan; uint32_t mean; float detail; int rep; float nscan, mul, nrm; int kind; float macro; } Mat;
 static const Mat MT[] = {
-  {L_ASPHALT, "asphalt_01", 0x55524D, -1, 1, 1.2f, 2, 1, MK_ROAD, 0.34f},
+  {L_ASPHALT, "asphalt_01", 0x6B6862, -1, 1, 1.2f, 2, 1, MK_ROAD, 0.34f},
   {L_SIDEWALK, "concrete_floor_worn_001", 0, 0.45f, 2, 0.9f, 1, 1, MK_PLAIN, 0.26f},
   {L_COBBLE, "cobblestone_01", 0x5C5752, -1, 1, 1.2f, 1, 1, MK_ROAD, 0.22f},
   {L_BRICK, "red_brick_03", 0x7E5244, -1, 1, 1.1f, 3, 1, MK_PLAIN, 0.30f},

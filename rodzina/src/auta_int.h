@@ -47,6 +47,9 @@ typedef struct {
   int load;                      /* skrzynie na pace ciężarówki (VT_TRUCK) */
   int bay;                       /* stoi pod załadunkiem: miejsce + 1 (praca.c) */
 } Car;
+void tyres_draw(void);
+typedef struct { KxCarSpec s; KxMotorSpec m; } CarDrive;
+extern const CarDrive DRIVE[VT_N];
 extern Car cars[MAXCARS];
 extern int ncars, drive;
 Car *cars_bay(int i); /* ciężarówka miejsca załadunku i albo NULL */

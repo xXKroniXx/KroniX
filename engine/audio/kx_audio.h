@@ -10,6 +10,7 @@
 #ifndef KX_AUDIO_H
 #define KX_AUDIO_H
 #include <stdint.h>
+#include "kx_motor.h"
 
 #define AUDIO_RATE 44100 /* stereo, próbki przeplatane L,P */
 #define KX_MUS_CH 6
@@ -44,7 +45,11 @@ extern int g_volume; /* 0..10 */
 enum { AMB_NONE, AMB_STREET, AMB_HARBOR, AMB_ROOM, AMB_CROWD, AMB_OFFICE, AMB_CHURCH, AMB_WAREHOUSE };
 void audio_ambience(int kind, float rain, float space);
 void audio_wind(float k); /* 0..1: szum i poświsty wiatru (we wnętrzach stłumione) */
-void audio_engine(float rpm, float gain); /* silnik pojazdu: obroty 0..1, głośność 0..1 */
+/* silniki pojazdów na żywo (kx_motor.h): slot 0 = auto gracza, dalsze = najbliższe w okolicy; in = NULL ucisza */
+#define KX_MOTORS 4
+void audio_motor(int slot, const KxMotorSpec *spec, const KxMotorIn *in);
+void audio_road(const KxRoadIn *in);      /* opony, nawierzchnia, pęd powietrza; NULL = cisza */
+void audio_engine(float rpm, float gain); /* wersja prosta: obroty 0..1; audio_engine(0, 0) ucisza wszystkie silniki i opony */
 
 /* narzędzia do syntezy efektów (dla generatorów gry) */
 float *kx_fx_new(KxBuf *b, float sec);

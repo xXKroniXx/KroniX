@@ -63,30 +63,56 @@ static int phys_barrier(void *ctx, V3 p, V3 *n, float *depth) {
   return town_barrier(p.x, p.y, p.z, 0, &n->x, &n->z, depth);
 }
 static int phys_solid(void *ctx, int ix, int iz) { (void)ctx; return tile_move_solid(city_tile(ix, iz)); }
+static void phys_surface(void *ctx, float x, float y, float z, float *mu, float *roll);
 static void phys_world_setup(void) {
   KxPhysWorld *w = kxp_world();
   w->gravity = v3(0, -GRAV, 0);
-  w->ground = phys_ground; w->solid = phys_solid; w->level = phys_level; w->barrier = phys_barrier; w->ctx = NULL;
+  w->ground = phys_ground; w->solid = phys_solid; w->level = phys_level; w->barrier = phys_barrier; w->surface = phys_surface; w->ctx = NULL;
   w->coll = city_coll(); w->collH = 0.7f; w->collMask = KXC_CAR;
   w->substeps = 4; w->iters = 6;
 }
+static void phys_surface(void *ctx, float x, float y, float z, float *mu, float *roll) { /* przyczepność i opór nawierzchni */
+  (void)ctx; *mu = *roll = 1;
+  if (S.maps[W.map].interior || town_level(x, y, z)) return;
+  switch (city_tile((int)floorf(x), (int)floorf(z))) {
+    case ':': *mu = 0.93f; *roll = 1.5f; break;                        /* bruk */
+    case '"': case 'T': *mu = 0.64f; *roll = 4.5f; break;              /* trawa */
+    case ';': case 'N': case '^': *mu = 0.60f; *roll = 5.5f; break;    /* łąka */
+    case 'l': *mu = 0.74f; *roll = 2.6f; break;                        /* ziemia */
+    case '/': case 'E': *mu = 0.70f; *roll = 2.4f; break;              /* żwir */
+    case 'v': *mu = 0.52f; *roll = 8.0f; break;                        /* piasek */
+    default: break;
+  }
+}
+/* silnik i napęd każdego typu: moment [Nm], obroty, przełożenia; obok głos (cylindry, długość rury, tłumik) */
+const CarDrive DRIVE[VT_N] = {
+  {{205, 580, 1600, 3700, 3, {2.90f, 1.62f, 1}, 3.5f, 4.11f, 0, 0, 0.48f, 2}, {4, 0, 2.7f, 400, 0.62f, 0.60f, 0.70f}},
+  {{250, 600, 1900, 4100, 3, {2.75f, 1.58f, 1}, 3.4f, 3.90f, 0, 0, 0.42f, 2}, {8, 1, 2.4f, 470, 0.60f, 0.40f, 0.55f}},
+  {{275, 640, 2100, 4400, 3, {2.55f, 1.52f, 1}, 3.2f, 3.70f, 0, 0, 0.34f, 2}, {8, 0, 2.2f, 620, 0.34f, 0.45f, 0.60f}},
+  {{440, 480, 1500, 3700, 3, {2.60f, 1.50f, 1}, 3.2f, 4.30f, 0, 0, 0.50f, 2}, {16, 1, 3.2f, 330, 0.18f, 0.16f, 0.25f}},
+  {{205, 560, 1500, 3600, 3, {2.90f, 1.62f, 1}, 3.5f, 4.11f, 0, 0, 0.48f, 2}, {6, 0, 2.7f, 380, 0.50f, 0.50f, 0.65f}},
+  {{265, 600, 1900, 4100, 3, {2.75f, 1.58f, 1}, 3.4f, 3.90f, 0, 0, 0.40f, 2}, {8, 1, 2.5f, 450, 0.52f, 0.38f, 0.50f}},
+  {{225, 540, 1400, 3400, 3, {3.10f, 1.70f, 1}, 3.7f, 4.60f, 0, 0, 0.55f, 2}, {4, 0, 2.9f, 380, 0.72f, 0.66f, 0.85f}},
+  {{230, 560, 1500, 3500, 3, {3.00f, 1.66f, 1}, 3.6f, 4.30f, 0, 0, 0.50f, 2}, {6, 0, 2.9f, 410, 0.58f, 0.55f, 0.80f}},
+  {{390, 450, 1200, 2700, 4, {5.20f, 2.90f, 1.65f, 1}, 6.0f, 5.80f, 0, 0, 0.68f, 2}, {6, 0, 3.6f, 300, 0.66f, 0.70f, 1.0f}},
+  {{440, 440, 1150, 2600, 4, {5.40f, 2.95f, 1.66f, 1}, 6.2f, 6.20f, 0, 0, 0.74f, 2}, {6, 0, 3.8f, 280, 0.70f, 0.74f, 1.0f}},
+  {{430, 450, 1150, 2600, 4, {5.30f, 2.90f, 1.65f, 1}, 6.1f, 6.10f, 0, 0, 0.72f, 2}, {6, 0, 3.7f, 290, 0.64f, 0.70f, 1.0f}},
+  {{410, 450, 1200, 2700, 4, {5.20f, 2.90f, 1.65f, 1}, 6.0f, 5.90f, 0, 0, 0.70f, 2}, {6, 0, 3.6f, 300, 0.60f, 0.66f, 0.95f}},
+};
 /* parametry fizyczne auta z jego specyfikacji (wymiary, osie, osiągi) */
 static KxVehicle veh_template(int t, float *rideH) {
   const VSpec *vs = &VS[t];
-  KxVehicle v;
+  KxVehicle v; KxCarSpec cs = DRIVE[t].s;
   memset(&v, 0, sizeof v);
   float m = VMASS[t], my = -0.1f, wz = vs->W - 0.04f;
   v.mount[0] = v3(vs->wfx, my, -wz); v.mount[1] = v3(vs->wfx, my, wz);
   v.mount[2] = v3(vs->wrx, my, -wz); v.mount[3] = v3(vs->wrx, my, wz);
   v.wheelR = vs->wr; v.rest = 0.16f;
-  float load = m * GRAV * 0.25f, comp = 0.045f;
-  v.k = load / comp; v.c = 2.0f * 0.38f * sqrtf(v.k * m * 0.25f);
-  v.engine = m * vs->accel * 0.36f;
-  v.gearTop[0] = vs->vmax * 0.36f; v.gearTop[1] = vs->vmax * 0.68f; v.gearTop[2] = vs->vmax * 1.02f; v.ngears = 3;
-  v.drag = v.engine / (vs->vmax * vs->vmax) * 0.95f;
-  v.brake = m * 6.5f;
-  v.mu = 0.85f + (vs->grip - 1.5f) * 0.3f;
-  v.maxSteer = 0.80f * CLAMP((vs->wfx - vs->wrx) / 1.24f, 1.0f, 1.22f); v.steerFade = 0.16f; /* ciasne ulice: mały promień przy parkowaniu, spokojnie przy prędkości */ v.rollRes = m * 0.012f; v.assist = 0.75f;
+  float load = m * GRAV * 0.25f, comp = 0.052f; /* resory z epoki: miękko, z wyraźnym przechyłem */
+  v.k = load / comp; v.c = 2.0f * 0.32f * sqrtf(v.k * m * 0.25f); v.antiroll = 0.25f; v.lift = 0.25f;
+  v.maxSteer = 0.80f * CLAMP((vs->wfx - vs->wrx) / 1.24f, 1.0f, 1.22f); v.steerFade = 0.16f; /* ciasne ulice: mały promień przy parkowaniu, spokojnie przy prędkości */
+  v.assist = 0.75f; cs.vmax = vs->vmax; cs.mu = 0.85f + (vs->grip - 1.5f) * 0.3f;
+  kxv_tune(&v, &cs, m, GRAV, 1.9f);
   /* wysokość środka nadwozia nad ziemią w spoczynku: koło + zawieszenie ugięte pod ciężarem */
   *rideH = -(my - (v.rest - comp)) + vs->wr;
   return v;
@@ -1111,6 +1137,51 @@ void cars_pilot(float x, float z, float v) {
   if (!pilot) pilot = 1;
 }
 int cars_pilot_there(void) { return pilotDone; }
+/* silnik: zgaszony, kręci rozrusznik, pracuje */
+static void motor_state(Car *c, KxVehicle *v, int mine) {
+  int can = c->hp > 0 && !c->burnt && c->fuel > 0.01f, was = v->on;
+  v->on = !can ? 0 : c->eng >= 1 ? 2 : c->eng > 0.02f ? 1 : 0;
+  v->power = c->mis && !mine ? 1 : c->eng >= 1 ? auto_power(c) : 0;
+  if (v->on == 2 && was != 2) v->eng = fmaxf(v->eng, v->rpmIdle * 0.1047f * 1.9f); /* zaskoczył: obroty podskakują i opadają */
+  if (mine) kxp_wake(v->body); else v->steerRate = 0;
+  v->flat = c->flat;
+}
+/* dźwięk: slot 0 — auto gracza, pozostałe — najbliższe pracujące silniki; do tego opony i pęd powietrza */
+static int sndCar[KX_MOTORS], sndWait[KX_MOTORS], sndStamp;
+static void motor_voice(int slot, int i, float gain, float pan, float cut) {
+  Car *c = &cars[i]; KxVehicle *v = kxv(c->veh); if (!v) return;
+  KxMotorIn in = {v->on, v->on ? v->eng * 9.549f : 0, v->load, v->gear == v->ngears || v->gear == 0 || v->shiftT > 0 ? 0 : v->gear < 0 ? 19 : 14, 0, gain, pan, cut};
+  in.miss = v->on == 2 && c->hp < 40 ? (40 - c->hp) / 45 : c->fuel < 3 ? 0.5f : 0;
+  audio_motor(slot, &DRIVE[c->type].m, &in);
+}
+static void cars_sound(void) {
+  float yaw = drive >= 0 ? camYaw + PI_F / 2 + (cockpit ? camOff : 0) : W.yaw; int pick[KX_MOTORS] = {drive, -1, -1, -1}; float pd[KX_MOTORS] = {0, 26 * 26, 26 * 26, 26 * 26};
+  sndStamp = 0;
+  for (int i = 0; i < ncars; i++) {
+    Car *c = &cars[i]; KxVehicle *v = c->alive && i != drive ? kxv(c->veh) : NULL; if (!v || (!v->on && v->eng < 3)) continue;
+    float dx = c->x - W.px, dz = c->z - W.pz, d = dx * dx + dz * dz;
+    for (int k = 1; k < KX_MOTORS; k++) if (sndCar[k] == i + 1) d *= 0.7f; /* nie przeskakuj między równie bliskimi */
+    for (int k = 1; k < KX_MOTORS; k++) if (d < pd[k]) { for (int q = KX_MOTORS - 1; q > k; q--) { pd[q] = pd[q - 1]; pick[q] = pick[q - 1]; } pd[k] = d; pick[k] = i; break; }
+  }
+  int used = 0;
+  for (int k = 0; k < KX_MOTORS; k++) { int keep = 0; if (sndCar[k]) for (int q = 0; q < KX_MOTORS; q++) if (pick[q] == sndCar[k] - 1 && (k == 0) == (q == 0)) { keep = 1; used |= 1 << q; } if (!keep) { if (sndCar[k]) sndWait[k] = 9; sndCar[k] = 0; } }
+  for (int k = 0; k < KX_MOTORS; k++) {
+    if (!sndCar[k]) { audio_motor(k, NULL, NULL); if (sndWait[k] > 0) { sndWait[k]--; continue; } for (int q = k ? 1 : 0; q < (k ? KX_MOTORS : 1); q++) if (!(used >> q & 1) && pick[q] >= 0) { sndCar[k] = pick[q] + 1; used |= 1 << q; break; } }
+    if (!sndCar[k]) continue;
+    int i = sndCar[k] - 1; Car *c = &cars[i];
+    if (i == drive) { motor_voice(k, i, 0.72f, 0, cockpit ? (c->type == VT_ROADSTER ? 3200 : 1250) : 5200); continue; }
+    float dx = c->x - W.px, dz = c->z - W.pz, d = sqrtf(dx * dx + dz * dz), rx = -cosf(yaw), rz = sinf(yaw), in = cockpit && drive >= 0 ? 0.55f : 1;
+    motor_voice(k, i, 0.55f * in / (1 + d * 0.28f + d * d * 0.02f) * CLAMP((26 - d) / 6, 0, 1), d > 0.3f ? CLAMP((dx * rx + dz * rz) / d, -1, 1) * fminf(1, d / 3) : 0, (cockpit && drive >= 0 ? 1100 : 5200) / (1 + d * 0.10f));
+  }
+  if (drive >= 0) {
+    Car *c = &cars[drive]; KxVehicle *v = kxv(c->veh); KxRoadIn r = {0}; float mr = 0; int air = 1;
+    if (v) { for (int k = 0; k < 4; k++) { r.skid = fmaxf(r.skid, v->slip[k]); mr = fmaxf(mr, v->surfRoll[k]); if (v->ground[k]) air = 0; } }
+    int open = c->type == VT_ROADSTER; r.roll = air ? 0 : fabsf(c->speed) * 1.9f; r.rough = CLAMP((mr - 1) * 0.16f, 0.06f, 0.8f); r.wet = CLAMP(g_wx.wet, 0, 1); r.wind = fminf(1.2f, fabsf(c->speed) / 17) * (open ? 1.0f : 0.7f); r.gain = 0.9f; r.cut = cockpit && !open ? 1900 : 7500;
+    if (mr > 1.8f) r.skid *= 0.35f; /* na trawie i żwirze nie piszczy, tylko chrzęści */
+    audio_road(&r);
+  } else audio_road(NULL);
+}
+void cars_audio_tick(void) { if (sndStamp++ == 3) { audio_engine(0, 0); memset(sndCar, 0, sizeof sndCar); } } /* menu, sceny bez aut: silniki milkną */
 void cars_update(void) {
   float dt = 1.0f / 60;
   if (Gr && W.time % 6 == 0) traffic_stream(0);
@@ -1122,9 +1193,10 @@ void cars_update(void) {
     if (!v) continue;
     v->gripScale = grip;
     int dead = c->hp <= 0; /* rozbity silnik: auto toczy się, ale nie jedzie */
+    motor_state(c, v, i == drive);
     if (i == drive) {
       int ctl = !script_blocking() && !W.trans && !akcja_active() && !captive;
-      if (c->eng < 1 && c->keys && c->hp > 0 && !c->burnt) c->eng = fminf(1, c->eng + dt / 0.75f);
+      if (c->eng < 1 && c->keys && c->hp > 0 && !c->burnt) c->eng = fminf(1, c->eng + dt / (0.85f + 0.012f * fmaxf(0, 70 - c->hp) + (c->fuel < 4 ? 0.6f : 0))); /* rozrusznik kręci dłużej, gdy silnik poturbowany */
       float thr = 0, st = 0;
       v->handbrake = 0; v->brakeIn = 0;
       if (ctl) {
@@ -1144,7 +1216,7 @@ void cars_update(void) {
         if (enterT > 0) enterT--;
         else if (in.pressed[BTN_A] && fabsf(c->speed) < 2.5f) { v->throttle = 0; v->brakeIn = 1; cars_exit(!g_autoplay); continue; }
       } else { thr = 0; v->brakeIn = 1; }
-      v->throttle = dead ? 0 : thr * auto_power(c); v->steerIn = st;
+      v->throttle = thr; v->steerIn = st; v->steerRate = 1.8f;
       if (pilot && Gr) {
         static int still;
         if (pilot == 1) { pilot = 2; pilot_start(c); still = 0; }
@@ -1155,9 +1227,9 @@ void cars_update(void) {
       }
     } else if (c->ai) {
       if (c->cop) cop_drive(i); else ai_drive(i);
-      if (dead) v->throttle = 0; else if (!c->mis) v->throttle *= auto_power(c);
+      if (dead) v->throttle = 0;
     } else {
-      v->throttle = 0; v->steerIn = 0; v->brakeIn = 0.4f; v->handbrake = 1; /* zaparkowane: na ręcznym */
+      v->throttle = 0; v->steerIn = 0; v->brakeIn = 0; v->handbrake = 1; /* zaparkowane: na ręcznym */
     }
   }
   auto_update();
@@ -1165,8 +1237,8 @@ void cars_update(void) {
   crew_update(dt); kompan_update(dt);
   kxp_step(dt);
   if (KX_ENV("KX_PHYSDBG") && drive >= 0) {
-    KxVehicle *v = kxv(cars[drive].veh); KxBody *b = kxp_body(v->body);
-    fprintf(stderr, "fiz z=%.2f y=%.3f v=%.2f thr=%.1f imp=%.0f stat=%d g=%d%d%d%d comp=%.3f %.3f slip=%.2f ground=%.2f\n", b->p.z, b->p.y, v->speed, v->throttle, b->impact, b->hitStatic, v->ground[0], v->ground[1], v->ground[2], v->ground[3], v->compress[0], v->compress[2], v->slip[2], world_ground(b->p.x, b->p.z));
+    KxVehicle *v = kxv(cars[drive].veh); KxBody *b = kxp_body(v->body); V3 rt = kxp_dir(v->body, v3(0, 0, 1)), fw = kxp_dir(v->body, v3(1, 0, 0));
+    fprintf(stderr, "fiz %.2f %.2f,%.2f mph=%.1f on=%d g=%d rpm=%.0f sp=%.2f load=%.2f thr=%.1f hb=%.0f st=%.2f obr=%.2f bok=%.2f przech=%.1f nurek=%.1f slip=%.2f %.2f %.2f %.2f mu=%.2f imp=%.0f\n", W.time / 60.0f, b->p.x, b->p.z, v->speed * 4.25f, v->on, v->gear, v->eng * 9.549f, v->clutch, v->load, v->throttle, v->handbrake, v->steer, b->w.y, v->lateral, asinf(rt.y) * 57.3f, asinf(fw.y) * 57.3f, v->slip[0], v->slip[1], v->slip[2], v->slip[3], v->surfMu[2], b->impact);
   }
   for (int i = 0; i < ncars; i++) {
     Car *c = &cars[i];
@@ -1179,7 +1251,6 @@ void cars_update(void) {
       traffic_watch(c);
       W.ppx = W.px; W.ppz = W.pz;
       W.px = c->x; W.pz = c->z; W.gy = c->y; W.yaw = wrap_pi(c->ang + PI_F / 2); /* minimapa i wszystko, co pyta o kierunek */
-      audio_engine(v ? v->rpm * (c->hp > 0 && c->eng >= 1 && c->fuel > 0.01f ? 1.0f : 0.0f) : 0, 1);
       /* kamera: kierunek auta z opóźnieniem + odchylenie myszą */
       camOff -= in.mdx * 0.004f;
       if (fabsf(in.mdx) < 0.01f) camT += dt; else camT = 0;
@@ -1197,6 +1268,7 @@ void cars_update(void) {
     }
   }
   kxp_clear_impacts();
+  cars_sound();
 }
 
 /* ---- konwój: gracz jedzie jako więzień; potem wraca na nogi obok auta */
@@ -1396,7 +1468,7 @@ int cars_seat(int i, int seat, V3 *h, float *yaw) {
 
 u32 car_tint(const Car *c) { return c->burnt ? 0xFF1E1A18 : VS[c->type].fixedCol ? VS[c->type].col : COLS[c->col]; }
 void cars_draw(void) {
-  auto_debris_draw();
+  auto_debris_draw(); tyres_draw();
   for (int i = 0; i < ncars; i++) {
     Car *c = &cars[i];
     if (!c->alive) continue;

@@ -378,6 +378,7 @@ typedef struct { int used; float fuel; unsigned gone, loose; int flat, nd, burnt
 void cars_build(void);
 void cars_init_map(void);
 void cars_update(void);
+void cars_audio_tick(void); /* co klatkę, w każdym trybie: ucisza silniki, gdy świat stoi */
 void cars_draw(void);
 void cars_lights(int night);
 void cars_hud(void);

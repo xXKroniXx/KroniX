@@ -5,6 +5,7 @@
 #include "kx_ui.h"
 #include "town_int.h"
 #include "kx_weather.h"
+#include "kx_trail.h"
 extern KxWeather g_wx;
 
 /* wymiary z modeli: tools/props/auta.py */
@@ -100,7 +101,42 @@ void auto_draw(Car *c, const M4 *body, u32 tint) {
 }
 
 /* ---------------------------------------------------------------- urwane części: osobne bryły */
-void auto_reset(void) { memset(deb, 0, sizeof deb); memset(boom, 0, sizeof boom); }
+/* opony: ślady na jezdni, koleiny w śniegu i na trawie, dym i pył spod kół */
+#define NDUST 48
+static struct { V3 p, v; float t, life, size, a, c; } dust[NDUST];
+static int dustN;
+static void dust_add(V3 p, V3 v, float life, float size, float a, float c) { int k = dustN++ % NDUST; dust[k].p = p; dust[k].v = v; dust[k].t = 0.001f; dust[k].life = life; dust[k].size = size; dust[k].a = a; dust[k].c = c; }
+static void tyres_update(int i, Car *c, KxVehicle *v, float dt) {
+  static const float RUB[3] = {0.012f, 0.012f, 0.013f}, MUD[3] = {0.050f, 0.036f, 0.022f}, SLUSH[3] = {0.10f, 0.105f, 0.115f};
+  float dx = c->x - W.px, dz = c->z - W.pz, sp = fabsf(c->speed), wet = CLAMP(g_wx.wet, 0, 1), snow = CLAMP(g_wx.snow * 1.6f, 0, 1); int near_ = dx * dx + dz * dz < 34 * 34;
+  if (!near_ || S.maps[W.map].interior) { for (int k = 0; k < 4; k++) kxtr_add(i * 4 + k, v3(0, 0, 0), v3(0, 0, 0), 0, RUB); return; }
+  KxBody *b = kxp_body(v->body); if (b->sleeping) return;
+  (void)dt;
+  for (int k = 0; k < 4; k++) {
+    float sl = v->slip[k], soft = v->surfRoll[k] > 1.9f ? 1 : 0, a; const float *col;
+    if (soft) { a = (0.10f + 0.20f * wet) * CLAMP(sp * 0.4f, 0, 1) + sl * 0.45f; col = MUD; }
+    else if (snow > 0.12f) { a = snow * 0.5f * CLAMP(sp * 0.5f, 0, 1) + sl * 0.3f; col = SLUSH; }
+    else { a = CLAMP((sl - 0.22f) * 1.2f, 0, 0.88f) * (1 - 0.7f * wet); col = RUB; }
+    if (!v->ground[k]) a = 0;
+    V3 w = kxp_to_world(v->body, v3(v->mount[k].x, 0, v->mount[k].z)), s = kxp_dir(v->body, v3(0, 0, VS[c->type].wr * 0.20f)); w.y = world_ground_at(w.x, w.y, w.z) + 0.006f; s.y = 0;
+    kxtr_add(i * 4 + k, w, s, a, col);
+    if (sl > 0.4f && (W.time + k * 3 + i) % (soft ? 5 : 4) == 0) {
+      float r1 = rnd01() - 0.5f, r2 = rnd01() - 0.5f; V3 vv = v3(b->v.x * 0.25f + r1 * 0.6f, 0.35f + 0.3f * rnd01(), b->v.z * 0.25f + r2 * 0.6f);
+      if (soft) dust_add(w, vv, 0.9f, 0.20f, 0.34f * sl * (1 - 0.8f * wet), 0.16f); else if (wet > 0.5f || snow > 0.2f) dust_add(w, v3(vv.x * 1.5f, 0.9f, vv.z * 1.5f), 0.45f, 0.13f, 0.26f, 0.45f); else dust_add(w, vv, 1.2f, 0.14f, 0.20f * sl * sl, 0.62f);
+    } else if (soft && sp > 4 && wet < 0.4f && k >= 2 && (W.time + k * 5 + i) % 7 == 0) dust_add(w, v3(b->v.x * 0.1f, 0.25f, b->v.z * 0.1f), 1.3f, 0.18f, fminf(0.22f, sp * 0.02f), 0.24f);
+  }
+}
+void tyres_draw(void) {
+  if (r_shadow_active()) return;
+  kxtr_draw(46);
+  float day = 0.10f + 0.90f * (1 - g_nightK);
+  for (int k = 0; k < NDUST; k++) if (dust[k].t > 0) { float u = dust[k].t / dust[k].life, c = dust[k].c * day; r_puff(dust[k].p.x, dust[k].p.y + 0.06f, dust[k].p.z, dust[k].size * (1 + 2.6f * u), c, c, c * 1.01f, dust[k].a * (1 - u) * fminf(1, u * 8)); }
+}
+static void dust_update(float dt) {
+  for (int k = 0; k < NDUST; k++) if (dust[k].t > 0) { dust[k].t += dt; if (dust[k].t >= dust[k].life) { dust[k].t = 0; continue; } float q = 1 - 1.6f * dt; dust[k].v = v3(dust[k].v.x * q + g_wx.now.wind * dt * 0.5f, dust[k].v.y * q, dust[k].v.z * q); dust[k].p = v3add(dust[k].p, v3mul(dust[k].v, dt)); }
+  kxtr_update(dt, 0.004f + 0.05f * g_wx.now.rain + 0.04f * g_wx.now.snow);
+}
+void auto_reset(void) { kxtr_clear(); memset(dust, 0, sizeof dust); memset(deb, 0, sizeof deb); memset(boom, 0, sizeof boom); }
 static void deb_free(Debris *d) { if (d->used) kxp_remove(d->body); d->used = 0; }
 void auto_part_off(int i, int part, V3 push) {
   Car *c = &cars[i]; KxVehicle *v = kxv(c->veh); const PartM *q = &PM[c->type][part];
@@ -278,11 +314,12 @@ int cars_bullet(float x, float y, float z, int dmg) {
 void auto_update(void) {
   const float dt = 1.0f / 60;
   for (int k = 0; k < 6; k++) if (boom[k].t > 0) { boom[k].t += dt; if (boom[k].t > 5) boom[k].t = 0; }
-  debris_update(dt);
+  debris_update(dt); dust_update(dt);
   for (int i = 0; i < ncars; i++) {
     Car *c = &cars[i];
     if (!c->alive) continue;
     KxVehicle *v = kxv(c->veh);
+    if (v) tyres_update(i, c, v, dt);
     float sp = fabsf(c->speed), acc = (c->speed - c->prevSpeed) * 60;
     for (int k = 0; k < DR_N; k++) { /* skrzydła na sprężynie; luźne klapią od pędu i hamowania */
       float to = c->openTo[k];
@@ -297,12 +334,12 @@ void auto_update(void) {
       if (fabsf(to - c->open[k]) < 0.002f && fabsf(c->openV[k]) < 0.01f) { c->open[k] = to; c->openV[k] = 0; }
     }
     if (v && c->flat) { /* kapcie: gorsza przyczepność, ściąga w bok, opór */
-      int n = 0, l = 0; for (int w = 0; w < 4; w++) if (c->flat >> w & 1) { n++; l += w & 1 ? -1 : 1; }
-      v->gripScale *= 1 - 0.10f * n; v->steerIn = CLAMP(v->steerIn + l * 0.07f * fminf(1, sp * 0.3f), -1, 1); v->throttle *= 1 - 0.13f * n;
+      int l = 0; for (int w = 0; w < 4; w++) if (c->flat >> w & 1) l += w & 1 ? -1 : 1;
+      v->steerIn = CLAMP(v->steerIn + l * 0.10f * fminf(1, sp * 0.3f), -1, 1);
     }
     if (i == drive && !g_autoplay && v) {
       float was = c->fuel;
-      if (auto_power(c) > 0) c->fuel = fmaxf(0, c->fuel - (0.012f + 0.085f * fabsf(v->throttle)) * dt * (0.55f + VMASS[c->type] / 3100));
+      if (auto_power(c) > 0) c->fuel = fmaxf(0, c->fuel - (0.012f + 0.085f * v->gas) * dt * (0.55f + VMASS[c->type] / 3100));
       if (was > 12 && c->fuel <= 12) ui_toast("Resztka paliwa. Szukaj stacji benzynowej");
       if (was > 0.01f && c->fuel <= 0.01f) { ui_toast("Bak jest pusty"); sfx_play(SFX_EMPTY); }
     }

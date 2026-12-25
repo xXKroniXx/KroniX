@@ -954,20 +954,22 @@ void sfx_play_at(int id, float dist) {
 
 void sfx_play_pan(int id, float gain, float pan) { sfx_play_ex(id, gain, pan); }
 
-/* silnik auta: ciągły dźwięk, wysokość zależna od obrotów */
-static float engRpm, engGain, engRpmT, engGainT, engPh, engPh2, engLp, engLp2;
-void audio_engine(float rpm, float gain) { engRpmT = rpm; engGainT = gain; }
-static float engine_sample(void) {
-  engRpm += (engRpmT - engRpm) * 0.0004f;
-  engGain += (engGainT - engGain) * 0.0008f;
-  if (engGain < 0.001f) return 0;
-  float f = 24 + engRpm * 62;
-  engPh += f / SR; if (engPh > 1) engPh -= 1;
-  engPh2 += f * 0.5f / SR; if (engPh2 > 1) engPh2 -= 1;
-  float x = (engPh < 0.18f ? 1.0f : -0.22f) + 0.5f * (engPh2 < 0.3f ? 1.0f : -0.3f) + rnd_f(&grng) * (0.15f + engRpm * 0.25f);
-  engLp += (x - engLp) * lp_coef(280 + engRpm * 900);
-  engLp2 += (engLp - engLp2) * lp_coef(500 + engRpm * 1200);
-  return engLp2 * engGain * (0.10f + engRpm * 0.08f);
+/* silniki i jazda (kx_motor.c) */
+static KxMotor motors[KX_MOTORS];
+static KxRoad road;
+void audio_motor(int slot, const KxMotorSpec *spec, const KxMotorIn *in) {
+  if (slot < 0 || slot >= KX_MOTORS) return;
+  KxMotor *m = &motors[slot];
+  if (!in) { m->t.gain = 0; return; }
+  if (spec) m->s = *spec;
+  if (m->c.gain < 0.001f) { m->c.rpm = in->rpm; m->c.load = in->load; m->c.cut = in->cut; m->c.gear = in->gear; }
+  m->t = *in; m->used = 1;
+}
+void audio_road(const KxRoadIn *in) { if (in) road.t = *in; else { road.t.gain = 0; road.t.skid = 0; } }
+void audio_engine(float rpm, float gain) {
+  static const KxMotorSpec S6 = {6, 0, 2.6f, 420, 0.5f, 0.5f, 0.5f};
+  if (gain <= 0) { for (int i = 0; i < KX_MOTORS; i++) motors[i].t.gain = 0; audio_road(NULL); return; }
+  KxMotorIn in = {2, 500 + rpm * 3300, 0.25f + rpm * 0.5f, 0, 0, gain, 0, 5000}; audio_motor(0, &S6, &in);
 }
 
 /* renderuje n ramek stereo (przeplatane L,P) */
@@ -1021,8 +1023,11 @@ void audio_render(int16_t *out, int n) {
     }
     float aL, aR, aS;
     ambience_sample(&aL, &aR, &aS);
-    float eng = engine_sample();
-    sfxL += eng; sfxR += eng;
+    for (int k = 0; k < KX_MOTORS; k++) if (motors[k].used) {
+      float e = kxmo_sample(&motors[k]), pn = motors[k].c.pan += (motors[k].t.pan - motors[k].c.pan) * 0.001f;
+      sfxL += e * (1 - 0.6f * fmaxf(0, pn)); sfxR += e * (1 + 0.6f * fminf(0, pn));
+    }
+    float rd = kxmo_road(&road); sfxL += rd; sfxR += rd;
     revFb += (revFbT - revFb) * 0.0001f;
     float send = (musL + musR) * 0.5f * musRev + (sfxL + sfxR) * 0.5f * (0.12f + 0.12f * ambSpace) + aS + (aL + aR) * 0.1f;
     float rl, rr;

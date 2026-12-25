@@ -364,7 +364,6 @@ static void enter_done(Car *c) {
   cars_take(i);
   if (A.crew >= 0) { crew_free(A.crew); A.crew = -1; }
   if (!c->keys && foreign) { go_wire(); return; }
-  if (c->eng < 1) sfx_play(SFX_STARTER);
   c->keys = 1; A.st = AK_BACK; A.t = 0;
 }
 void akcja_update(void) {
@@ -425,7 +424,7 @@ void akcja_update(void) {
       int in_ = fabsf(A.needle - A.band) < 0.125f;
       A.prog = CLAMP(A.prog + (in_ ? dt / 1.5f : -dt * 0.10f), 0, 1);
       if (in.pressed[BTN_B]) { stop(); A.k = 0; akcja_exit(); break; }
-      if (A.prog >= 1) { c->keys = 1; sfx_play(SFX_STARTER); ui_toast("Silnik chodzi. Zjeżdżaj stąd"); A.st = AK_BACK; A.t = 0; }
+      if (A.prog >= 1) { c->keys = 1; ui_toast("Silnik chodzi. Zjeżdżaj stąd"); A.st = AK_BACK; A.t = 0; }
       break;
     }
     case AK_HOOD: hood_update(c, dt); break;

@@ -377,10 +377,9 @@ void testdrv_frame(void) {
     if (!strcmp(cmd, "wait")) { tdWait = atoi(arg); return; }
     if (!strcmp(cmd, "press")) { int b = btn_parse(arg); if (b >= 0) { tdHold[b] = 1; g_btn_raw[b] = 1; } tdWait = 2; return; }
     if (!strcmp(cmd, "hold")) {
-      char bn[16]; int fr = 10;
-      sscanf(arg, "%15s %d", bn, &fr);
-      int b = btn_parse(bn);
-      if (b >= 0) { tdHold[b] = fr; g_btn_raw[b] = 1; }
+      char bn[48]; int fr = 10; /* kilka naraz: hold up+left 60 */
+      sscanf(arg, "%47s %d", bn, &fr);
+      for (char *q = strtok(bn, "+"); q; q = strtok(NULL, "+")) { int b = btn_parse(q); if (b >= 0) { tdHold[b] = fr; g_btn_raw[b] = 1; } }
       tdWait = fr;
       return;
     }
@@ -545,6 +544,7 @@ void kx_game_frame(void) {
   if (g_testdrv) { g_kxu_snap = 1; testdrv_frame(); } /* zrzuty: interfejs od razu w stanie końcowym */
   input_update();
   if (g_bot) bot_frame();
+  cars_audio_tick();
   switch (g_mode) {
     case MODE_TITLE: ui_title_update(); break;
     case MODE_WORLD: H.playFrames++; clock_tick(); world_update(); autosave_tick(); break;

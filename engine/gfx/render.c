@@ -528,17 +528,20 @@ static const char *FS_CONE =
   "void main(){ float h = clamp(vCol.a, 0.0, 1.0); frag = vec4(vCol.rgb * vF * pow(1.0-h, 1.8) * 0.16, 0.0); }\n";
 
 /* ---- kłęby pary i dymu: miękkie, półprzezroczyste, z szumem */
+#define MARKMAX 480 /* odcinki śladów na ziemi w jednej klatce */
 static const char *VS_PUFF =
   "#version 330 core\n"
   "layout(location=0) in vec3 aPos; layout(location=1) in vec2 aCorner; layout(location=2) in vec4 aCol; layout(location=3) in float aSize;\n"
   "uniform mat4 uVP; uniform vec3 uRight, uUp; out vec2 vC; out vec4 vCol; out float vSeed;\n"
-  "void main(){ vC = aCorner; vCol = aCol; vSeed = fract(aPos.x*1.7+aPos.z*3.1); vec3 p = aPos + (uRight*aCorner.x + uUp*aCorner.y)*aSize; gl_Position = uVP*vec4(p,1.0); }\n";
+  "void main(){ vC = aCorner; vCol = aCol; vSeed = aSize < 0.0 ? -1.0 : fract(aPos.x*1.7+aPos.z*3.1); vec3 p = aPos + (uRight*aCorner.x + uUp*aCorner.y)*max(aSize, 0.0); gl_Position = uVP*vec4(p,1.0); }\n";
 static const char *FS_PUFF =
   "#version 330 core\n"
   "in vec2 vC; in vec4 vCol; in float vSeed; uniform float uTime; out vec4 frag;\n"
   "float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }\n"
   "float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }\n"
-  "void main(){ float r = length(vC); if (r > 1.0) discard;\n"
+  "void main(){\n"
+  "  if (vSeed < 0.0) { float w = abs(vC.x), k = (1.0 - smoothstep(0.62, 1.0, w)) * (0.62 + 0.38*vn(vec2(vC.x*5.0, vC.y*1.6))) * (0.75 + 0.25*vn(vec2(vC.x*2.0, vC.y*9.0))); frag = vec4(vCol.rgb, k*vCol.a); return; }\n" /* ślad na ziemi */
+  "  float r = length(vC); if (r > 1.0) discard;\n"
   "  float n = vn(vC*2.5 + vec2(vSeed*7.0, uTime*0.4)) * 0.6 + vn(vC*5.0 - vec2(uTime*0.3, vSeed*3.0)) * 0.4;\n"
   "  float e = 1.0 - r, a = smoothstep(0.0, 0.75, e*(0.55 + n*1.15) - 0.10) * vCol.a; frag = vec4(vCol.rgb, clamp(a, 0.0, 1.0)); }\n";
 
@@ -600,9 +603,9 @@ static struct {
   /* deszcz */
   unsigned rainVao, rainVbo;
   /* stożki światła i kłęby pary */
-  unsigned coneVao, coneVbo, puffVao, puffVbo;
-  float coneBuf[48 * 72 * 10], puffBuf[256 * 6 * 10];
-  int ncone, npuff;
+  unsigned coneVao, coneVbo, puffVao, puffVbo, markVao, markVbo;
+  float coneBuf[48 * 72 * 10], puffBuf[256 * 6 * 10], markBuf[MARKMAX * 6 * 10];
+  int ncone, npuff, nmark;
   int ready;
   REnv env;
   float grade[4];
@@ -777,6 +780,15 @@ int r_init(void) {
   glBindVertexArray(R.puffVao);
   glBindBuffer(GL_ARRAY_BUFFER, R.puffVbo);
   glBufferData(GL_ARRAY_BUFFER, sizeof R.puffBuf, NULL, GL_DYNAMIC_DRAW);
+  glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 40, (void *)0);
+  glEnableVertexAttribArray(1); glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 40, (void *)12);
+  glEnableVertexAttribArray(2); glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, 40, (void *)20);
+  glEnableVertexAttribArray(3); glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, 40, (void *)36);
+  glGenVertexArrays(1, &R.markVao);
+  glGenBuffers(1, &R.markVbo);
+  glBindVertexArray(R.markVao);
+  glBindBuffer(GL_ARRAY_BUFFER, R.markVbo);
+  glBufferData(GL_ARRAY_BUFFER, sizeof R.markBuf, NULL, GL_DYNAMIC_DRAW);
   glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 40, (void *)0);
   glEnableVertexAttribArray(1); glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 40, (void *)12);
   glEnableVertexAttribArray(2); glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, 40, (void *)20);
@@ -1196,7 +1208,7 @@ int r_shadow_begin(const RCam *cam, const REnv *env, int pass) {
 void r_shadow_end(void) {
   R.smCasc = 0; gmark(GM_SHADOW);
   glDisable(GL_POLYGON_OFFSET_FILL);
-  nLightsAll = 0; R.nglow = R.ncone = R.npuff = 0;
+  nLightsAll = 0; R.nglow = R.ncone = R.npuff = R.nmark = 0;
 }
 static void shadow_uniforms(void) {
   unsigned w = R.world;
@@ -1244,7 +1256,7 @@ void r_frame_begin(const RCam *cam, const REnv *env) {
   glDepthMask(GL_TRUE);
   glClearColor(env->fogCol[0], env->fogCol[1], env->fogCol[2], 0);
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-  R.ncone = R.npuff = 0;
+  R.ncone = R.npuff = R.nmark = 0;
   glDisable(GL_BLEND);
   skyDone = env->interior; /* niebo rysuje się po scenie: tylko tam, gdzie naprawdę je widać */
   glEnable(GL_DEPTH_TEST);
@@ -1420,7 +1432,7 @@ void r_glow(float x, float y, float z, float size, float r, float g, float b) {
 }
 
 static void puff_flush(void) {
-  if (!R.npuff) return;
+  if (!R.npuff && !R.nmark) return;
   glUseProgram(R.puff);
   glUniformMatrix4fv(uloc(R.puff, "uVP"), 1, GL_FALSE, g_vp.m);
   glUniform3f(uloc(R.puff, "uRight"), camRight[0], camRight[1], camRight[2]);
@@ -1431,9 +1443,14 @@ static void puff_flush(void) {
   glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
   glDepthMask(GL_FALSE);
   glDisable(GL_CULL_FACE);
+  if (R.nmark) {
+    glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(-2, -4);
+    glBindVertexArray(R.markVao); glBindBuffer(GL_ARRAY_BUFFER, R.markVbo); glBufferSubData(GL_ARRAY_BUFFER, 0, R.nmark * 6 * 10 * 4, R.markBuf); glDrawArrays(GL_TRIANGLES, 0, R.nmark * 6);
+    glDisable(GL_POLYGON_OFFSET_FILL); R.nmark = 0;
+  }
   glBindVertexArray(R.puffVao);
   glBindBuffer(GL_ARRAY_BUFFER, R.puffVbo);
-  glBufferSubData(GL_ARRAY_BUFFER, 0, R.npuff * 6 * 10 * 4, R.puffBuf);
+  if (R.npuff) glBufferSubData(GL_ARRAY_BUFFER, 0, R.npuff * 6 * 10 * 4, R.puffBuf);
   glDrawArrays(GL_TRIANGLES, 0, R.npuff * 6);
   glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
   glDepthMask(GL_TRUE);
@@ -1499,6 +1516,16 @@ void r_puff(float x, float y, float z, float size, float r, float g, float b, fl
     v[i * 10 + 5] = r; v[i * 10 + 6] = g; v[i * 10 + 7] = b; v[i * 10 + 8] = a; v[i * 10 + 9] = size;
   }
   R.npuff++;
+}
+
+void r_mark(const V3 q[4], const float *rgb, float a0, float a1, float u) {
+  if (R.nmark >= MARKMAX || R.smCasc) return;
+  static const unsigned char T[6] = {0, 1, 2, 0, 2, 3};
+  float *v = &R.markBuf[R.nmark++ * 6 * 10], l = v3len(v3sub(q[3], q[0]));
+  for (int i = 0; i < 6; i++, v += 10) {
+    int k = T[i]; v[0] = q[k].x; v[1] = q[k].y; v[2] = q[k].z; v[3] = k == 1 || k == 2 ? 1 : -1; v[4] = k >= 2 ? u + l : u;
+    v[5] = rgb[0]; v[6] = rgb[1]; v[7] = rgb[2]; v[8] = k >= 2 ? a1 : a0; v[9] = -1;
+  }
 }
 
 static void sky_draw(void) {
