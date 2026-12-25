@@ -16,6 +16,7 @@ static HGLRC hglrc;
 static int keys[256];
 static int fullscreen;
 static WINDOWPLACEMENT prevPlacement = {sizeof(WINDOWPLACEMENT)};
+static int mouseBtn[3], captured;
 static int resized, clientW = 1280, clientH = 720;
 static float padLookX, padLookY;
 
