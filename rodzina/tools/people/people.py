@@ -1,0 +1,344 @@
+"""Obsada gry -> assets/people/ludzie.bin (wymaga numpy, scipy, trimesh[embree], fast-simplification i zasobów MakeHuman CC0).
+
+Uruchom: python3 skin.py && python3 people.py. Wynik jest w repozytorium, więc do zbudowania gry nie jest to potrzebne.
+Format opisany w src/people.c.
+"""
+import struct
+import sys
+import time
+import zlib
+
+import numpy as np
+import trimesh
+
+import tailor as T
+from body import (ARM_L, ARM_R, FORE_L, FORE_R, HAIR, HAND_L, HAND_R, HEAD, JAW, LEG_L, LID, Body, base)
+from heads import WOODB, Head, canon, decimate, head_uv, tris
+from tailor import EYE, F_EYE, F_METAL, F_PLAIN, F_SKIN, METAL, SK, Out, Tailor, vnormals
+
+BODY = {
+    'm0': dict(sex=1, old=0.20, muscle=0.42, weight=0.36),
+    'm1': dict(sex=1, old=0.25, muscle=0.60, weight=0.50),
+    'm2': dict(sex=1, old=0.45, muscle=0.62, weight=0.80),
+    'f1': dict(sex=0, old=0.12, muscle=0.42, weight=0.43),
+    'f2': dict(sex=0, old=0.55, muscle=0.42, weight=0.72),
+    'd': dict(sex=1, old=-0.72, muscle=0.5, weight=0.45),
+}
+M1, M2, M3, M4, M5, K1, K2, K3, KID = range(9)
+IT = {'nose/nose-hump-incr': 0.35, 'nose/nose-scale-vert-incr': 0.2}
+PIW, ORZ, NIE, SZA = range(4)  # tęczówki
+
+
+def P(body, fit, face, old, hair='men', hat=None, iris=PIW, weight=None, sex=1, **kw):
+    o = dict(body=body, fit=fit, face=face, old=old, hair=hair, hat=hat, iris=iris, sex=sex)
+    o['weight'] = weight if weight is not None else {'m0': 0.38, 'm1': 0.50, 'm2': 0.78, 'f1': 0.42, 'f2': 0.68, 'd': 0.45}[body]
+    o.update(kw)
+    return o
+
+
+S = lambda **k: (T.suit, k)
+V = lambda **k: (T.vest, k)
+R = lambda **k: (T.shirt, k)
+C = lambda **k: (T.coat, k)
+D = lambda **k: (T.dress, k)
+ASIA = {'asian': 1.0}
+CAST = {
+    'vincenzo': P('m1', S(three=True), M1, 0.18, hat='fedora', tilt=(.05, .03), amp=0.15, headscale=1.0, detail={'chin/chin-width-incr': .25, 'chin/chin-prominent-incr': .25, 'cheek/lr-cheek-bones-incr': .45, 'eyebrows/eyebrows-angle-down': .35, **IT}),
+    'don': P('m2', S(three=True), M4, 0.78, 'old', must='chevron', detail={'neck/neck-double-incr': .7, 'nose/nose-hump-incr': .7, 'nose/nose-volume-incr': .4, 'cheek/lr-cheek-volume-incr': .4}),
+    'nico': P('m1', S(), M1, 0.10, hat='fedora', tilt=(.10, .04), detail={'chin/chin-prominent-incr': .4, 'nose/nose-point-up': .2, 'mouth/mouth-angles-up': .3}),
+    'lucia': P('f1', D(style='evening', long=True, beads=0.020), K1, 0.03, 'long', sex=0, amp=0.18, ear=1, detail={'cheek/lr-cheek-bones-incr': .4, 'mouth/mouth-upperlip-volume-incr': .3}),
+    'sean': P('m1', S(), M1, 0.15, hat='fedora', iris=NIE, tilt=(-.06, .03), detail={'head/head-rectangular': .5}),
+    'paddy': P('m2', V(sleeves='rolled', tied=False), M2, 0.55, hat='cap', iris=NIE, must='walrus', detail={'nose/nose-volume-incr': .6}),
+    'doyle': P('m2', (T.uniform, {}), M2, 0.50, hat='police', iris=NIE, must='chevron', detail={'neck/neck-double-incr': .5}),
+    'walsh': P('m1', C(belted=True), M3, 0.45, 'men', hat='fedora', iris=SZA, detail={'head/head-rectangular': .5, 'chin/chin-cleft-incr': .5}),
+    'gliniarz': P('m1', (T.uniform, {}), M1, 0.25, hat='police', iris=NIE),
+    'zbir': P('m1', S(dbl=True), M2, 0.35, hat='fedora', detail={'nose/nose-scale-horiz-incr': .5, 'chin/chin-width-incr': .6, 'forehead/forehead-nubian-incr': .4}),
+    'zbir2': P('m1', V(sleeves='rolled', tied=False), M2, 0.30, hat='cap', iris=SZA, detail={'chin/chin-bones-incr': .6}),
+    'dokowiec': P('m2', R(kerchief=True), M2, 0.40, hat='cap', beard=1, must='walrus', iris=ORZ),
+    'bokser': P('m2', (T.bare, {}), M2, 0.18, iris=NIE, weight=0.55, detail={'nose/nose-scale-horiz-incr': .7, 'nose/nose-hump-decr': .4, 'chin/chin-width-incr': .7}),
+    'piekarz': P('m2', (T.apron, {}), M3, 0.55, 'old', hat='toque', must='handle', iris=ORZ, detail={'cheek/lr-cheek-volume-incr': .6}),
+    'feliks': P('m0', V(), M5, 0.72, 'bald', must='handle', glasses=1, iris=SZA),
+    'santo': P('m0', V(), M1, 0.10, hat='cap', tilt=(-.07, -.02), detail={'chin/chin-width-decr': .4}),
+    'gazeciarz': P('d', R(sleeves='long'), KID, -0.72, hat='cap', tilt=(-.08, -.03), iris=ORZ, amp=0.2),
+    'fabrizio': P('m1', S(three=True), M4, 0.80, 'old', must='pencil', cane=1, iris=SZA, detail={'head/head-rectangular': .6, 'cheek/lr-cheek-inner-decr': .5, 'nose/nose-hump-incr': .6}),
+    'bosman': P('m2', (T.peacoat, {}), M4, 0.70, 'old', hat='navy', beard=1, must='walrus', iris=NIE),
+    'sedzia': P('m1', V(watch=True), M4, 0.75, 'old', must='walrus', glasses=1, iris=SZA),
+    'mickey': P('m1', R(kerchief=True), M4, 0.65, hat='cap', must='chevron', iris=NIE, tilt=(.07, 0)),
+    'kelner': P('m0', V(bow=True, watch=False), M1, 0.20, 'men', part=1, must=None, detail={'nose/nose-hump-incr': .5}),
+    'helena': P('f2', D(sleeves='long'), K3, 0.90, None, hat='scarf', sex=0, iris=NIE),
+    'pan': P('m1', S(), M3, 0.40, 'men', hat='fedora', iris=ORZ),
+    'pani': P('f1', D(), K1, 0.20, 'short', hat='cloche', sex=0, iris=NIE, beads=0),
+    'robotnik': P('m1', R(), M2, 0.30, hat='cap', iris=ORZ),
+    'menel': P('m0', C(tied=False, shabby=True), M4, 0.70, 'old', beard=1, must='walrus', iris=SZA, weight=0.25, detail={'cheek/lr-cheek-inner-decr': .7}),
+    'mafioso': P('m1', S(dbl=True), M2, 0.32, hat='fedora', tilt=(.08, .05), detail={'cheek/lr-cheek-bones-incr': .5, **IT}),
+    'lucky': P('m1', S(dbl=True, spat=True), M2, 0.35, hat='fedora', tilt=(.13, .04), must='pencil', detail={'mouth/mouth-angles-up': .4, **IT}),
+    'bronek': P('m2', V(sleeves='rolled', tied=False), M4, 0.60, 'old', hat='cap', must='walrus', iris=NIE),
+    'zoska': P('f1', D(apr=True), K2, 0.10, 'bun', sex=0, iris=NIE),
+    'ksiadz': P('m1', (T.cassock, {}), M4, 0.60, 'old', iris=SZA, detail={'mouth/mouth-angles-up': .3}),
+    'mama': P('f2', D(sleeves='long'), K3, 0.75, 'bun', sex=0, detail={**IT}),
+    'janek': P('m0', R(sleeves='long'), M1, 0.02, hat='cap', tilt=(-.08, -.03), iris=NIE, detail={'chin/chin-width-decr': .3}),
+    'lee': P('m1', (T.coat, dict(collar='robe')), M4, 0.62, 'old', must='pencil', race=ASIA),
+    'triada': P('m1', R(sus=False), M1, 0.20, hat='cap', race=ASIA),
+    'kane': P('m2', S(three=True, spat=True), M4, 0.72, 'old', hat='top', must='walrus', cigar=1, cane=1, iris=NIE, detail={'neck/neck-double-incr': .9, 'cheek/lr-cheek-volume-incr': .8}),
+    'ochroniarz': P('m2', C(), M2, 0.30, hat='fedora', weight=0.60, detail={'chin/chin-width-incr': .7, 'head/head-square': .6}),
+    'russo': P('m1', S(), M2, 0.45, hat='fedora', tilt=(.09, .03), cigar=1, detail={'nose/nose-hump-incr': .8, 'nose/nose-scale-depth-incr': .5}),
+    'agent': P('m1', S(), M1, 0.35, hat='fedora', iris=SZA, detail={'head/head-square': .5, 'chin/chin-cleft-incr': .4}),
+    'gino': P('m1', V(sleeves='rolled', tied=False), M2, 0.40, hat='cap', must='chevron'),
+    'silvio': P('m0', S(three=True), M4, 0.70, 'old', detail={'cheek/lr-cheek-inner-decr': .5, 'nose/nose-scale-vert-incr': .5}),
+    'sal': P('m2', S(dbl=True), M2, 0.45, hat='fedora', tilt=(.12, .04), must='pencil', cigar=1, detail={'neck/neck-double-incr': .6, 'nose/nose-volume-incr': .6}),
+    'dolores': P('f1', D(style='evening', long=True), K1, 0.08, 'bob', sex=0, ear=1, amp=0.25, detail={'eyes/lr-eye-corner2-up': .4}),
+    'flapper': P('f1', D(style='evening', beads=0.075), K1, 0.02, 'short', hat='cloche', sex=0, iris=SZA, ear=1),
+    'muzyk': P('m1', S(bow=True, square=False), M1, 0.25, 'men', must='pencil', race={'african': 0.55, 'caucasian': 0.45}),
+    'barman': P('m1', V(bow=True), M2, 0.40, 'men', part=1, must='handle', iris=ORZ),
+    'kessler': P('m1', C(belted=True), M1, 0.35, hat='fedora', iris=NIE, detail={'cheek/lr-cheek-inner-decr': .4, 'head/head-rectangular': .5}),
+    'bokser2': P('m2', (T.bare, {}), M2, 0.20, weight=0.50, race={'african': 0.6, 'caucasian': 0.4}, detail={'chin/chin-width-incr': .5}),
+    'pan2': P('m2', S(dbl=True), M3, 0.55, 'old', hat='fedora', must='chevron', iris=ORZ),
+    'pan3': P('m0', V(), M1, 0.30, 'men', part=1, glasses=1, iris=ORZ),
+    'elegant': P('m1', C(), M4, 0.65, 'old', hat='fedora', must='handle', cane=1, iris=SZA),
+    'pani2': P('f1', D(beads=0.020), K2, 0.30, 'bob', sex=0, iris=NIE, ear=1),
+    'pani3': P('f1', D(), K2, 0.25, 'short', hat='cloche', sex=0),
+    'robotnik2': P('m2', R(overalls=True, sus=False), M2, 0.35, hat='cap', iris=NIE),
+    'marynarz': P('m2', (T.peacoat, {}), M2, 0.30, hat='navy', beard=1, must='chevron', iris=NIE, weight=0.55),
+}
+
+
+def hemi(n, k, rng):
+    """k kierunków ważonych cosinusem wokół każdej normalnej"""
+    u, a = rng.random((len(n), k)), rng.random((len(n), k)) * 2 * np.pi
+    r = np.sqrt(u)
+    t = np.cross(n, np.where(np.abs(n[:, :1]) < 0.8, [[1.0, 0, 0]], [[0, 1.0, 0]]))
+    t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
+    b = np.cross(n, t)
+    return (t[:, None] * (r * np.cos(a))[..., None] + b[:, None] * (r * np.sin(a))[..., None] + n[:, None] * np.sqrt(1 - u)[..., None]).reshape(-1, 3)
+
+
+def ao(Pt, N, mesh, k=40, seed=0):
+    d = hemi(N, k, np.random.default_rng(seed))
+    o = np.repeat(Pt + N * 0.0016, k, 0)
+    hit = mesh.ray.intersects_any(o, d).reshape(-1, k)
+    v = 1 - hit.mean(1)
+    return np.clip(0.30 + 0.70 * v ** 0.9 * 1.12, 0.25, 1.0)
+
+
+def skin_faces(b, info):
+    """odsłonięta skóra: dłonie, przedramiona, dekolt, łydki (bez głowy, która jest osobną siatką)"""
+    G, Y = b.G[:13380], b.P[:13380, 1]
+    arms = G[:, [ARM_L, ARM_R, FORE_L, FORE_R, HAND_L, HAND_R]].sum(1)
+    F = canonbody()
+    k = (arms > 0.4) & (Y < info['hands'] + 0.014)
+    if info.get('bare'):
+        k = ((arms > 0.02) | (Y > info['neck'])) & (G[:, [HAND_L, HAND_R]].sum(1) < 0.5)
+        k |= (Y < b.piv[LEG_L][1] - 0.02) & (Y > 0.10) & (arms < 0.5)
+    if info.get('evening'):
+        k |= (Y > info['neck']) | (arms > 0.02)
+    if info.get('legs'):
+        k |= (Y < b.piv[LEG_L][1] - 0.06) & (Y > 0.018) & (arms < 0.5)
+    # szyja: także ściany przecinające granicę z siatką głowy, żeby na styku nie było dziurek
+    seam = (Y > info['neck']) & (Y > canon()['ycut'] - 0.012)
+    return F[(k | seam)[F].all(1)]
+
+
+def canonbody():
+    F, g = base()[2], base()[4]
+    c = canon()
+    key = {tuple(sorted(f)) for f in c['F'].tolist()}
+    f = F[g == 'body']
+    return f[[tuple(sorted(x)) not in key for x in f.tolist()]]
+
+
+def add_skin(o, b, info, budget=(2600, 420, 90)):
+    f = skin_faces(b, info)
+    if not len(f):
+        return
+    i, inv = np.unique(f, return_inverse=True)
+    t = tris(inv.reshape(-1, 4))
+    P_, vt = b.P[i], np.zeros((len(i), 2))
+    F0, Fu, g = base()[2], base()[3], base()[4]
+    m = np.full(19158, -1)
+    m[F0[g == 'body'].ravel()] = Fu[g == 'body'].ravel()
+    vt = base()[1][m[i]] * 4
+    vt[:, 1] *= -1
+    big = len(t) / 3000
+    n = [int(x * max(1, min(big, 2.2))) for x in budget]
+    N = vnormals(P_, t)
+    hand = b.G[i][:, [HAND_L, HAND_R]].sum(1)
+    o.add(P_, vt, SK, F_SKIN, b.top2(i), [decimate(P_, t, x) for x in n], 1 - 0.0 * hand, N)
+
+
+def one_outfit(key, b, fn, kw):
+    t = Tailor(b, seed=3)
+    info = fn(t, seed=zlib.crc32(key.encode()) % 97, **kw)
+    add_skin(t.o, b, info)
+    return t.o.done()
+
+
+def merged(o, P2, F2):
+    return trimesh.Trimesh(np.r_[o.P, P2], np.r_[o.F[0], F2 + len(o.P)], process=False)
+
+
+# ---------------------------------------------------------------- zapis
+def delta(a):
+    a = np.asarray(a).astype(np.int64)
+    return np.diff(a, axis=0, prepend=np.zeros((1,) + a.shape[1:], np.int64))
+
+
+def put16(a):
+    d = (delta(a).T.ravel()) & 0xFFFF
+    return (d & 255).astype(np.uint8).tobytes() + (d >> 8).astype(np.uint8).tobytes()
+
+
+def put8(a):
+    return (delta(a).T.ravel() & 255).astype(np.uint8).tobytes()
+
+
+Q = 24000.0
+UVQ = 4096.0
+
+
+def part_bytes(o):
+    F = [f for f in o.F]
+    used = np.unique(np.concatenate([f.ravel() for f in F])) if sum(map(len, F)) else np.zeros(0, int)
+    # kolejność wierzchołków wg pierwszego użycia: pamięć podręczna GPU i lepsza kompresja
+    first = np.unique(F[0].ravel(), return_index=True)
+    order = first[0][np.argsort(first[1])]
+    rest = np.setdiff1d(used, order)
+    order = np.r_[order, rest].astype(int)
+    m = np.full(len(o.P), -1)
+    m[order] = np.arange(len(order))
+    assert len(order) < 65536
+    pos = np.round(o.P[order] * Q)
+    uv = np.round(o.uv[order] * UVQ)
+    uv[:, 0] -= 0
+    assert np.abs(pos).max(initial=0) < 32768, 'pozycja poza zakresem'
+    uv = np.clip(uv, -32767, 32767)
+    nrm = np.round(np.nan_to_num(o.N[order]) * 127)
+    b = struct.pack('<I', len(order)) + put16(pos) + put8(nrm) + put16(uv)
+    b += put8(o.slot[order]) + put8(o.fab[order]) + put8(np.round(np.clip(o.sh[order], 0, 1) * 255))
+    b += put8(o.b1[order]) + put8(o.b2[order]) + put8(np.round(np.clip(o.w2[order], 0, 0.5) * 255))
+    for f in F:
+        b += struct.pack('<I', f.size) + put16(m[f].ravel())
+    return b
+
+
+def cane(h, cls):
+    p = cls.piv[HAND_R] + np.array([0.004, -0.042, 0.012])
+    pts = np.array([[p[0], p[1] + 0.012, p[2]], [p[0], p[1], p[2]], [p[0], p[1] * 0.5, p[2]], [p[0], 0.004, p[2]]])
+    h.beam(pts, 0.0042, WOODB, T.F_LEATHER, 8, bone=HAND_R, lod=((1, 1), (1, 2), (3, 2)), taper=[1.1, 1.1, 0.9, 0.7])
+    h.ball(p + [0, 0.016, 0], 0.0095, METAL, F_METAL, 10, bone=HAND_R, lod=((1, 1), (2, 2), None))
+
+
+def fit_key(a):
+    fn, kw = a['fit']
+    return a['body'] + '_' + fn.__name__ + '_' + '_'.join(f'{k}{v}' for k, v in sorted(kw.items()))
+
+
+def job_outfit(a):
+    """strój: szycie + zacienienie zagłębień (z neutralną głową)"""
+    b = Body(**BODY[a['body']])
+    fn, kw = a['fit']
+    o = one_outfit(fit_key(a), b, fn, kw)
+    # ręce liczone osobno: cień dłoni wypalony na biodrze zostałby tam, gdy ręka się ruszy
+    m = merged(o, b.P, tris(canon()['F']))
+    arm = np.isin(o.b1, [FORE_L, FORE_R, HAND_L, HAND_R]) | (np.isin(o.b1, [ARM_L, ARM_R]) & (o.P[:, 1] < b.piv[ARM_L][1] - 0.05))
+    va = np.r_[arm, np.zeros(len(m.vertices) - len(arm), bool)][m.faces]
+    A = trimesh.Trimesh(m.vertices, m.faces[va.any(1)], process=False)
+    B = trimesh.Trimesh(m.vertices, m.faces[~va.all(1)], process=False)
+    k = np.ones(len(o.P))
+    k[~arm] = ao(o.P[~arm], o.N[~arm], B)
+    k[arm] = ao(o.P[arm], o.N[arm], A)
+    k = np.where(np.isin(o.b1, [HAND_L, HAND_R]), 0.45 + 0.55 * k, k)
+    o.sh = o.sh * k
+    return o, b.piv
+
+
+def job_char(name, a, o):
+    c = canon()
+    idx, T_ = c['idx'], tris(c['F'])
+    cls = Body(**BODY[a['body']])
+    look = dict(sex=a['sex'], old=a['old'], weight=a['weight'], race=a.get('race'), amp=a.get('amp', 0.38), detail=a.get('detail', {}), headscale=a.get('headscale', 1.0))
+    h = Head(cls, name, look)
+    h.eyes(a['iris']); h.teeth()
+    hat = a['hat']
+    under = hat is not None
+    if a['hair'] in ('men', 'old', 'bald', 'peak'):
+        h.hair_men(a['hair'], under_hat=under, part=0.020 if a.get('part') else None, sweep=0.35 if a.get('part') else 0.0, top=0.0055 if a['hair'] == 'old' else 0.0075)
+    elif a['hair']:
+        h.hair_women(a['hair'], under_hat=under)
+    if a.get('must'):
+        h.mustache(a['must'])
+    if a.get('beard'):
+        h.beard()
+    if a.get('glasses'):
+        h.glasses()
+    if a.get('cigar'):
+        h.cigar()
+    if a.get('ear'):
+        h.earrings()
+    if hat:
+        h.hat('cap' if hat == 'navy' else hat, a.get('tilt', (0.0, 0.0)), navy=hat == 'navy')
+    if a.get('cane'):
+        cane(h, cls)
+    h.o.done()
+    full = trimesh.Trimesh(np.r_[h.o.P, h.P, o.P], np.r_[h.o.F[0], T_ + len(h.o.P), o.F[0] + len(h.o.P) + len(h.P)], process=False)
+    w = ao(h.o.P, h.o.N, full, 32)
+    h.o.sh = h.o.sh * np.where(h.o.fab == F_EYE, np.clip(0.55 + 0.45 * w, 0, 1), w)
+    return h, ao(h.P[idx], h.N[idx], full, 40)
+
+
+def main(only=None):
+    from concurrent.futures import ProcessPoolExecutor
+    t0 = time.time()
+    c = canon()
+    idx = c['idx']
+    inv = np.full(19158, -1); inv[idx] = np.arange(len(idx))
+    Th = inv[tris(c['F'])]
+    HP = c['P'][idx]
+    Hl = [Th, decimate(HP, Th, 1300), decimate(HP, Th, 260)]
+    jawtop = c['b'].top2(idx)
+    cast = {n: a for n, a in CAST.items() if not only or n in only}
+    keys = {}
+    for a in cast.values():
+        keys.setdefault(fit_key(a), a)
+    kl = list(keys)
+    with ProcessPoolExecutor(4) as ex:
+        res = list(ex.map(job_outfit, keys.values()))
+        outs = [(k, piv, o) for k, (o, piv) in zip(kl, res)]
+        names = list(cast)
+        fo = [kl.index(fit_key(cast[n])) for n in names]
+        heads = list(ex.map(job_char, names, [cast[n] for n in names], [outs[i][2] for i in fo], chunksize=3))
+    chars = [(n, i, h, sh, cast[n]) for n, i, (h, sh) in zip(names, fo, heads)]
+    b = bytearray(b'LUD1')
+    b += struct.pack('<III', len(idx), len(outs), len(chars))
+    uv = head_uv(c['P'][idx])
+    b += put16(np.round(uv * 16384)) + put8(jawtop[0]) + put8(jawtop[1]) + put8(np.round(jawtop[2] * 255))
+    for f in Hl:
+        b += struct.pack('<I', f.size) + put16(f.ravel())
+    for key, piv, o in outs:
+        b += struct.pack('<48s', key.encode()[:47]) + piv.astype('<f4').tobytes() + part_bytes(o)
+    for name, k, h, sh, a in chars:
+        b += struct.pack('<24sII', name.encode(), k, a['face']) + h.piv.astype('<f4').tobytes()
+        b += put16(np.round(h.P[idx] * Q)) + put8(np.round(h.N[idx] * 127)) + put8(np.round(sh * 255)) + part_bytes(h.o)
+    # dłonie: prawa zaciśnięta na rękojeści (dla każdej budowy ciała) i ręce do widoku z oczu
+    gr = {k: Body(**v, grip=1.0) for k, v in BODY.items()}
+    b += struct.pack('<I', len(gr))
+    for k, g in gr.items():
+        o = Out()
+        F = canonbody()
+        f = F[(g.G[:13380, HAND_R] > 0.35)[F].all(1)]
+        i, iv = np.unique(f, return_inverse=True)
+        t = tris(iv.reshape(-1, 4))
+        o.add(g.P[i], np.zeros((len(i), 2)) + g.P[i][:, :2] * 6, SK, F_SKIN, (np.full(len(i), 12),) * 2 + (np.zeros(len(i)),), [decimate(g.P[i], t, x) for x in (1300, 260, 60)], 1.0, vnormals(g.P[i], t))
+        o.done()
+        o.sh = ao(o.P, o.N, trimesh.Trimesh(o.P, o.F[0], process=False), 40)
+        j = g.jt
+        gc = (j['finger2-1.R'] + j['finger4-1.R'] + j['finger2-3.R'] + j['finger4-3.R']) / 4  # środek pięści
+        b += struct.pack('<8s', k.encode()) + g.piv.astype('<f4').tobytes() + gc.astype('<f4').tobytes() + part_bytes(o)
+    z = zlib.compress(bytes(b), 9)
+    open('../../assets/people/ludzie.bin', 'wb').write(struct.pack('<I', len(b)) + z)
+    tr = [sum(len(f) for f in o.F[0:1]) for _, _, o in outs]
+    print(f'{len(chars)} postaci, {len(outs)} strojów, {len(b)/1e6:.1f} MB -> {len(z)/1e6:.2f} MB, trójkąty stroju {min(tr)}..{max(tr)}, {time.time()-t0:.0f} s')
+    return outs, chars
+
+
+if __name__ == '__main__':
+    main(set(sys.argv[1:]) or None)

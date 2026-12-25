@@ -14,7 +14,12 @@ def render(path, V, F, col, views=((0, 0.46, 1.05, 0.0),), size=(420, 760), norm
         c, s = np.cos(yaw), np.sin(yaw)
         o = np.stack([X * c + 2 * s + cx, Y + cy, -X * s + 2 * c], -1).reshape(-1, 3)
         d = np.tile([-s, 0, -c], (len(o), 1)).astype(float)
-        loc, ray, tri = m.ray.intersects_location(o, d, multiple_hits=False)
+        loc, ray, tri = m.ray.intersects_location(o, d, multiple_hits=True)
+        k = (m.face_normals[tri] * d[ray]).sum(1) < 0  # jak w grze: tylne ściany są niewidoczne
+        loc, ray, tri = loc[k], ray[k], tri[k]
+        q = np.lexsort(((loc * d[ray]).sum(1), ray)); loc, ray, tri = loc[q], ray[q], tri[q]
+        k = np.r_[True, ray[1:] != ray[:-1]] if len(ray) else np.zeros(0, bool)
+        loc, ray, tri = loc[k], ray[k], tri[k]
         im = np.full((h * w, 3), 0.30)
         if normals is None:
             n = m.face_normals[tri]

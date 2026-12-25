@@ -243,7 +243,8 @@ class Body:
 
     def top2(self, idx=None):
         G = self.G if idx is None else self.G[idx]
-        o = np.argsort(-G, 1)[:, :2]
-        a, b = np.take_along_axis(G, o, 1).T
+        o = np.argsort(-G, 1)[:, :3]
+        a, b, c = np.take_along_axis(G, o, 1).T
+        a, b = a - c * 0.999, b - c  # bez trzeciej wagi nie ma skoku tam, gdzie zmienia się para kości
         w2 = np.where(a + b > 0, b / np.maximum(a + b, 1e-9), 0)
         return o[:, 0], o[:, 1], w2

@@ -1404,7 +1404,7 @@ static void t_far(int kind) {
 typedef struct { int layer; const char *scan; uint32_t mean; float detail; int rep; float nscan, mul, nrm; int kind; float macro; } Mat;
 static const Mat MT[] = {
   {L_ASPHALT, "asphalt_01", 0x4A4A4B, -1, 1, 1.2f, 2, 1, MK_PLAIN, 0.34f},
-  {L_SIDEWALK, "concrete_floor_02", 0, 0.75f, 2, 0.9f, 1, 1, MK_PLAIN, 0.26f},
+  {L_SIDEWALK, "concrete_floor_worn_001", 0, 0.45f, 2, 0.9f, 1, 1, MK_PLAIN, 0.26f},
   {L_COBBLE, "cobblestone_01", 0x5C5752, -1, 1, 1.2f, 1, 1, MK_PLAIN, 0.22f},
   {L_BRICK, "red_brick_03", 0x7E5244, -1, 1, 1.1f, 3, 1, MK_PLAIN, 0.30f},
   {L_BRICK_DARK, "brick_wall_001", 0x5C463C, -1, 1, 1.1f, 2, 1, MK_PLAIN, 0.30f},
@@ -1412,7 +1412,7 @@ static const Mat MT[] = {
   {L_GRANITE, "concrete_floor_02", 0x98958F, -1, 1, 0.5f, 1, 1, MK_PLAIN, 0.14f},
   {L_PLASTER, "plastered_wall", 0xD2C8B4, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0.14f},
   {L_TERRACOTTA, "plastered_wall", 0, 0.8f, 1, 0.8f, 1, 1, MK_PLAIN, 0.20f},
-  {L_CONCRETE, "concrete_floor_02", 0x7A7772, -1, 1, 0.9f, 2, 1, MK_PLAIN, 0.26f},
+  {L_CONCRETE, "concrete_floor_worn_001", 0x7A7772, -1, 1, 0.9f, 2, 1, MK_PLAIN, 0.26f},
   {L_ROOF, "gravel_concrete_03", 0x343230, -1, 1, 1.0f, 2, 1, MK_PLAIN, 0.30f},
   {L_SHINGLE, "roof_slates_03", 0x56483E, -1, 1, 1.2f, 1, 1, MK_PLAIN, 0.20f},
   {L_CORRUGATED, "corrugated_iron_02", 0x656669, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0.30f},
@@ -1428,6 +1428,7 @@ static const Mat MT[] = {
   {L_LEATHER, "brown_leather", 0x4A2A1A, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0},
   {L_VELVET, "velour_velvet", 0, 0.7f, 1, 0.6f, 1, 1, MK_CLOTH, 0},
   {L_CARPET, "dirty_carpet", 0, 0.45f, 1, 0.7f, 1, 1, MK_CLOTH, 0.10f},
+  {L_LINEN, NULL, 0, 0, 1, 0, 1, 1, MK_CLOTH, 0},
   {L_CLOTH, "caban", 0xC7C7C7, -1, 1, 0.9f, 2, 1, MK_CLOTH, 0},
   {L_TWEED, "poly_wool_herringbone", 0xAFAFAF, -1, 1, 1.0f, 2, 1, MK_CLOTH, 0},
   {L_HERRINGBONE, "poly_wool_herringbone", 0xAFAFAF, -1, 1, 1.0f, 2, 1, MK_CLOTH, 0},
@@ -1450,9 +1451,12 @@ static const Mat MT[] = {
   {L_GHOST, "red_brick_03", 0, 0.5f, 1, 0.9f, 1, 1, MK_PLAIN, 0.2f},
   {L_BRASS, NULL, 0, 0, 1, 0, 1, 0, MK_METAL, 0},
   {L_CHROME, NULL, 0, 0, 1, 0, 1, 0, MK_METAL, 0},
-  {L_HAIR, NULL, 0, 0, 1, 0, 1, 1, MK_HAIR, 0},
-  {L_SKIN, NULL, 0, 0, 1, 0, 1, 1, MK_SKIN, 0},
-  {L_FACES, NULL, 0, 0, 1, 0, 1, 0, MK_SKIN, 0},
+  {L_HAIR, "wlosy", 0, -1, 1, 1.0f, 1, 1, MK_HAIR, 0},
+  {L_SKIN, "skora", 0, -1, 1, 1.0f, 1, 1, MK_SKIN, 0},
+  {L_EYES, "oczy", 0, -1, 1, 0, 1, 0, MK_PLAIN, 0},
+  {L_FACE0, "twarz_m1", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 1, "twarz_m2", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 2, "twarz_m3", 0, -1, 1, 1, 1, 1, MK_SKIN, 0},
+  {L_FACE0 + 3, "twarz_m4", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 4, "twarz_m5", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 5, "twarz_k1", 0, -1, 1, 1, 1, 1, MK_SKIN, 0},
+  {L_FACE0 + 6, "twarz_k2", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 7, "twarz_k3", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 8, "twarz_d", 0, -1, 1, 1, 1, 1, MK_SKIN, 0},
 };
 static const Mat *mat_of(int L) { for (unsigned i = 0; i < sizeof MT / sizeof MT[0]; i++) if (MT[i].layer == L) return &MT[i]; return NULL; }
 void tex_generate(void) {
@@ -1465,7 +1469,7 @@ void tex_generate(void) {
     if (mt && mt->scan && mt->detail < 0 && kxp_scan(mt->scan, mt->mean, -1, mt->rep, mt->nscan)) { kxp_layer_store(L); continue; }
     switch (L) {
       case L_WHITE: t_white(); break;
-      case L_CLOTH: t_cloth(); break;
+      case L_CLOTH: case L_LINEN: t_cloth(); break;
       case L_SKIN: t_skin(); break;
       case L_HAIR: t_hair(); break;
       case L_PINSTRIPE: t_pinstripe(); break;
@@ -1516,7 +1520,6 @@ void tex_generate(void) {
       case L_TIN_CEILING: t_tin(); break;
       case L_WAINSCOT: t_wainscot(); break;
       case L_TILE_WHITE: t_tile_white(); break;
-      case L_FACES: t_faces(); break;
       case L_FOLIAGE: t_foliage(); break;
       case L_FENCE: t_fence(); break;
       case L_GRATE: t_grate(); break;

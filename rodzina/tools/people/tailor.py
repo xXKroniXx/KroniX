@@ -5,6 +5,7 @@ Kolory nadaje gra: wierzchołek niesie numer SLOTU (skóra, marynarka, krawat...
 """
 import numpy as np
 import trimesh
+from scipy.ndimage import gaussian_filter1d
 from scipy.spatial import cKDTree
 
 from body import (ARM_L, ARM_R, CHEST, FOOT_L, FOOT_R, FORE_L, FORE_R, HAND_L, HAND_R, HEAD, JAW, LEG_L, LEG_R, LID,
@@ -276,18 +277,26 @@ class Tailor:
     def trunk_mask(self):
         return (self.arm[0] + self.arm[1] < 0.5) & (self.G[:, [HEAD, JAW, LID]].sum(1) < 0.5)
 
-    def torso(self, ys, ease, slot, fab=F_MAIN, nu=56, pad=0.0, hem=None, neckline=None, fold=0.0012, flare=None, seed=0, lod=((1, 1), (2, 2), (4, 4)), sh=1.0, pleat=0.0, npl=9, cols=None):
+    def torso(self, ys, ease, slot, fab=F_MAIN, nu=56, pad=0.0, hem=None, neckline=None, fold=0.0012, flare=None, seed=0, lod=((1, 1), (2, 2), (4, 4)), sh=1.0, pleat=0.0, npl=9, cols=None, armhole=None):
         """tułów od góry (ys malejące); ease(y) luz, pad: poduszki na ramionach, hem/neckline(theta): podniesienie
         dołu i obniżenie góry, pleat: fałdy spódnicy, cols: (kąt od, do) dla fartucha"""
         ys = np.asarray(ys, float)
         yd = np.linspace(ys[0], ys[-1], max(60, 2 * len(ys)))
         H, C = self.support(self.trunk_mask, np.maximum(yd, 0.09 * self.k), sy=1.8)
         th = np.arange(H.shape[1]) / H.shape[1] * TAU
+        n2 = np.c_[np.sin(th), np.cos(th)]
+        Ha = H + C @ n2.T  # poniżej bioder tkanina zwisa prosto, nie opina ud
+        ih = int(np.argmin(np.abs(yd - (self.yhip + 0.005))))
+        if ih < len(yd) - 2:
+            Ha[ih:] = np.maximum.accumulate(Ha[ih:], axis=0)
+            C[ih:] = C[ih]
+            H = Ha - C @ n2.T
         H = H + np.array([ease(y) + (flare(y) if flare else 0) for y in yd])[:, None]
+        H += 0.0085 * gauss(yd - (self.ysh - 0.055), 0.035)[:, None] * np.abs(np.sin(th)) ** 2  # pod pachą tułów sięga w głąb rękawa
         if pad:  # poszerzenie barku: tylko na boki i tylko przy ramieniu
             H += pad * gauss(yd - (self.ysh + 0.006), 0.030)[:, None] * np.abs(np.sin(th)) ** 3
         if pleat:
-            H += pleat * smooth(self.yhip + 0.04, ys[-1], yd)[:, None] * (np.cos(npl * th + 0.6 * np.sin(2 * th)) * 0.5 + 0.35 * np.cos((npl * 2 - 3) * th + 1))[None, :]
+            H += pleat * smooth(self.yhip + 0.04, ys[-1], yd)[:, None] * (np.cos(npl * th + 0.6 * np.sin(2 * th)) * 0.6 + 0.2 * np.cos((npl * 2 - 3) * th + 1))[None, :]
         Pd, sd, tt = self.ring(H, C, yd, nu)
         self.ty, self.tcz = yd[::-1], C[::-1, 1]
         full = self.surface(Pd, sd, yd)
@@ -302,6 +311,34 @@ class Tailor:
         s = np.stack([np.interp(Y[:, j], yd[::-1], sd[::-1, i]) for j, i in enumerate(c)], 1)
         if fold and not cols:
             P = self.wrinkle(P, fold, seed=seed)
+        if armhole:  # wycięcie na rękaw: bok ścięty płaszczyzną, z której wychodzi rękaw koszuli
+            fx = lambda y: self.xsh - armhole - 0.007 * self.k * gauss(y - (self.ysh - 0.042 * self.k), 0.022) + 0.9 * np.clip(self.ysh - 0.072 * self.k - y, 0, 1)
+            self.arm_fx = lambda y: np.minimum(fx(y), self.xsh - armhole)
+            for sg in (1, -1):  # lamówka na krawędzi wycięcia: przód do góry, przez bark, tyłem w dół
+                fr, bk = [], []
+                for row in P[::-1]:
+                    x, y, z = row[:-1].T
+                    x = x * sg
+                    if y.mean() < self.ysh - 0.080 * self.k or x.max() < fx(y.mean()):
+                        continue
+                    i = np.flatnonzero((x[:-1] < fx(y[:-1])) != (x[1:] < fx(y[1:])))
+                    e = [(np.interp(0, *zip(*sorted(((x[j] - fx(y[j]), y[j]), (x[j + 1] - fx(y[j + 1]), y[j + 1]))))), np.interp(0, *zip(*sorted(((x[j] - fx(y[j]), z[j]), (x[j + 1] - fx(y[j + 1]), z[j + 1])))))) for j in i]
+                    if len(e) >= 2:
+                        e.sort(key=lambda q: q[1])
+                        bk.append(e[0]); fr.append(e[-1])
+                L = np.array(fr + bk[::-1])
+                d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]
+                L = np.stack([np.interp(np.linspace(0, d[-1], 60), d, L[:, c]) for c in (0, 1)], 1)
+                L = gaussian_filter1d(L, 2.2, axis=0, mode='nearest')[::2]
+                C3 = np.c_[sg * (fx(L[:, 0]) + 0.0005), L]
+                tn = np.gradient(C3, axis=0); tn /= np.linalg.norm(tn, axis=1, keepdims=True)
+                n1 = np.array([sg, 0, 0.0]) - tn * (tn @ np.array([sg, 0, 0.0]))[:, None]; n1 /= np.linalg.norm(n1, axis=1, keepdims=True)
+                n2_ = np.cross(tn, n1)
+                th_ = np.linspace(0, TAU, 9)
+                Bd = C3[:, None] + 0.0042 * (n1[:, None] * np.cos(th_)[None, :, None] * 0.9 + n2_[:, None] * np.sin(th_)[None, :, None] * 1.1)
+                sd_ = np.repeat(th_[None] * 0.004, len(C3), 0)
+                self.tube(Bd, sd_, slot, fab, self.weights(Bd.reshape(-1, 3), self.torso_mask), ((1, 1), (2, 2), None), sh=0.9)
+            P[..., 0] = np.clip(P[..., 0], -fx(P[..., 1]), fx(P[..., 1]))
         q = P.reshape(-1, 3)
         sk = self.skirt_weights(q, self.yhip + 0.035, self.yhip - 0.05)
         W = self.weights(q, self.torso_mask)
@@ -314,8 +351,23 @@ class Tailor:
         self.tube(P, s, slot, fab, W, lod, uv=np.stack([s, P[..., 1]], 2), sh=sh, closed=not cols, flip=flip)
         return full, P, s
 
-    def neck_ring(self, y0, y1, r0, r1, a0, a1, slot, fab, nu=22, nv=4, roll=0.0, sh=1.0, dip=0.0, points=0.0, back=0.0, taper=0.0, lod=((1, 1), (1, 2), None)):
-        """pas wokół szyi od kąta a0 do a1 (0 = przód): kołnierz; r = odstęp od szyi, points: długość rogów"""
+    def under(self, slot, fab=F_MAIN, off=0.0012, y0=0.115, y1=0.014):
+        """warstwa pod szwem rękawa: skóra tułowia i ramienia odsunięta o włos, żeby w szwie nie było dziury"""
+        v, vt, F, Fu, g = base()
+        f = F[g == 'body']
+        y, x = self.P[:, 1], np.abs(self.P[:, 0])
+        ok = (y > self.ysh - y0 * self.k) & (y < self.ysh + y1 * self.k) & (x > self.xsh - 0.034 * self.k) & (self.G[:, [FORE_L, FORE_R, HAND_L, HAND_R, HEAD]].sum(1) < 0.05)
+        f = f[ok[f].all(1)]
+        T = np.r_[f[:, [0, 1, 2]], f[:, [0, 2, 3]]]
+        i, T = np.unique(T, return_inverse=True); T = T.reshape(-1, 3)
+        P = self.P[i]; N = vnormals(P, T)
+        if (N[:, 0] * P[:, 0]).sum() < 0:
+            N = -N; T = T[:, ::-1]
+        o = np.argsort(-self.G[i], 1)
+        self.o.add(P + N * off, P[:, [2, 1]], slot, fab, top2(self.G[i]), [T, None, None], 0.92, N)
+
+    def neck_ring(self, y0, y1, r0, r1, a0, a1, slot, fab, nu=22, nv=4, roll=0.0, sh=1.0, dip=0.0, points=0.0, back=0.0, taper=0.0, spread=0.0, lod=((1, 1), (1, 2), None)):
+        """pas wokół szyi od kąta a0 do a1 (0 = przód): kołnierz; r = odstęp od szyi, points: długość rogów, spread: rozchylenie ku dołowi"""
         if not hasattr(self, 'nk'):  # czysty przekrój szyi i jej oś (szyja jest pochylona do przodu)
             m = (self.G[:, [HEAD, JAW, LID]].sum(1) < 0.97) & (self.arm[0] + self.arm[1] < 0.3) & (self.P[:, 1] > self.yneck - 0.05)
             yy = self.yneck + np.array([0.016, 0.024, 0.032]) * self.k
@@ -327,7 +379,10 @@ class Tailor:
         C = C0 + (ys - yc)[:, None] * dC
         P, s, tt = self.ring(H, C, ys, 96)
         a = np.linspace(a0, a1, nu)
-        Q = np.stack([[np.interp(a % TAU, (tt[:-1] + TAU) % TAU, P[r, :-1, c], period=TAU) for c in range(3)] for r in range(nv)]).transpose(0, 2, 1)
+        sq = spread * np.linspace(0, 1, nv)[:, None] * gauss(np.minimum(np.abs(a - a0), np.abs(a - a1)), 0.45) * np.sign(np.pi - a)
+        # kąt biegunowy (nie kąt normalnej: na płaskich bokach szyi ten stoi w miejscu i pas by się rozrywał)
+        ph = np.arctan2(P[:, :-1, 0] - C[:, None, 0], P[:, :-1, 2] - C[:, None, 1])
+        Q = np.stack([[np.interp((a + sq[r]) % TAU, ph[r] % TAU, P[r, :-1, c], period=TAU) for c in range(3)] for r in range(nv)]).transpose(0, 2, 1)
         w = (a + np.pi) % TAU - np.pi
         v = np.linspace(0, 1, nv)[:, None]
         if taper:  # końce kołnierza kładą się na klapach zamiast odstawać
@@ -358,10 +413,12 @@ class Tailor:
         ys = ys + cap * gauss(np.arange(nv), 2.5)
         P, s, tt = self.ring(H, C, ys, nu)
         # fałdy zbierają się w zgięciu łokcia i nad mankietem
-        k = 0.45 + 1.0 * gauss(ys - el, 0.045) + 0.7 * gauss(ys - y_end, 0.035)
+        k = 0.45 * smooth(top - 0.02, top - 0.09, ys) + 1.0 * gauss(ys - el, 0.045) + 0.7 * gauss(ys - y_end, 0.035)
         Q = self.wrinkle(P, 1.0, k=(1, 3), fy=(70, 150), seed=seed + side)
         P = P + (Q - P) * (fold * k)[:, None, None]
         W = self.weights(P.reshape(-1, 3), m)
+        if hasattr(self, 'arm_fx'):  # kamizelka: główka rękawa nie wychodzi poza wycięcie
+            P[..., 0] = sg * np.maximum(P[..., 0] * sg, self.arm_fx(P[..., 1]) - 0.001)
         self.tube(P, s, slot, fab, W, lod)
         return P
 
@@ -463,8 +520,10 @@ class Tailor:
 
 
 def top2(G):
-    o = np.argsort(-G, 1)[:, :2]
-    a, b = np.take_along_axis(G, o, 1).T
+    """dwie najsilniejsze kości; odjęcie trzeciej wagi usuwa skok tam, gdzie para się zmienia (inaczej tkanina się strzępi)"""
+    o = np.argsort(-G, 1)[:, :3]
+    a, b, c = np.take_along_axis(G, o, 1).T
+    a, b = a - c * 0.999, b - c
     return o[:, 0], o[:, 1], np.where(a + b > 0, b / np.maximum(a + b, 1e-9), 0)
 
 
@@ -482,15 +541,15 @@ def shirt_front(t, sf, y0, y1, a0, vest=False):
 def tie(t, sf, y0, y1, slot=TIE):
     k = t.k
     ym = y0 - 0.017 * k
-    t.patch(sf, [(-0.0105 * k, y0 + 0.002), (-0.0125 * k, y0 - 0.005 * k), (-0.0062 * k, ym)], [(0.0105 * k, y0 + 0.002), (0.0125 * k, y0 - 0.005 * k), (0.0062 * k, ym)], 0.0062, slot, F_FINE, nu=5, edge=0.0025, lod=(1, 1, 1), curl=0.0028)
-    t.patch(sf, [(-0.0058 * k, ym + 0.002), (-0.0135 * k, ym - 0.05 * k), (-0.0190 * k, y1)], [(0.0058 * k, ym + 0.002), (0.0135 * k, ym - 0.05 * k), (0.0190 * k, y1)], 0.0036, slot, F_FINE, nu=5, edge=0.0016, lod=(1, 1, 1), curl=0.0016)
+    t.patch(sf, [(-0.0085 * k, y0 + 0.007 * k), (-0.0110 * k, y0 - 0.001 * k), (-0.0062 * k, ym + 0.003 * k)], [(0.0085 * k, y0 + 0.007 * k), (0.0110 * k, y0 - 0.001 * k), (0.0062 * k, ym + 0.003 * k)], 0.0100, slot, F_FINE, nu=5, edge=0.0025, lod=(1, 1, 1), curl=0.0028)
+    t.patch(sf, [(-0.0058 * k, ym + 0.009 * k), (-0.0135 * k, ym - 0.05 * k), (-0.0190 * k, y1)], [(0.0058 * k, ym + 0.009 * k), (0.0135 * k, ym - 0.05 * k), (0.0190 * k, y1)], 0.0036, slot, F_FINE, nu=5, edge=0.0016, lod=(1, 1, 1), curl=0.0016)
 
 
 def shirt_collar(t, wings=True, slot=SHIRT, dy=0.0):
     k, yn = t.k, t.yneck + dy
-    t.neck_ring(yn - 0.012 * k, yn + 0.020 * k, 0.0030, 0.0022, 0.06, TAU - 0.06, slot, F_FINE, nu=33, nv=3, dip=0.004 * k, back=0.007 * k)
-    if wings:  # wykładany kołnierzyk o długich rogach
-        t.neck_ring(yn + 0.0212 * k, yn + 0.001 * k, 0.0026, 0.0088 * k, 0.11, TAU - 0.11, slot, F_FINE, nu=41, nv=5, roll=0.0014, dip=0.004 * k, back=0.007 * k, points=0.013 * k)
+    t.neck_ring(yn + 0.001 * k, yn + 0.0160 * k, 0.0014, 0.0014, 0.06, TAU - 0.06, slot, F_FINE, nu=33, nv=3, dip=0.005 * k, back=0.008 * k)
+    if wings:  # wykładany kołnierzyk o rozchylonych rogach
+        t.neck_ring(yn + 0.0172 * k, yn + 0.0025 * k, 0.0024, 0.0072 * k, 0.22, TAU - 0.22, slot, F_FINE, nu=45, nv=6, roll=0.0012, dip=0.005 * k, back=0.008 * k, points=0.0105 * k, spread=0.52)
 
 
 def lapels(t, sf, yb, wide=1.0, peak=True, slot=TOP, a_top=0.036):
@@ -512,7 +571,7 @@ def lapels(t, sf, yb, wide=1.0, peak=True, slot=TOP, a_top=0.036):
         cin = [(sg * inn(f), yb + L * f) for f in (1.03, 0.90, 0.775)]
         cout = [(sg * (inn(f) + w * g), yb + L * f - h) for f, g, h in ((1.03, 0.62, 0.012 * k), (0.90, 0.78, 0.006 * k), (0.79, 0.66, 0.0))]
         t.patch(sf, cin, cout, 0.0048, slot, nu=5, edge=0.0022, lod=(1, 1, 0), curl=0.0018)
-    t.neck_ring(yt + 0.008 * k, yt - 0.018 * k, 0.0118 * k, 0.0290 * k, 1.02, TAU - 1.02, slot, F_MAIN, nu=29, nv=6, roll=0.0045 * k, back=0.010 * k, taper=0.55, lod=((1, 1), (2, 2), (2, 4)))
+    t.neck_ring(yt + 0.008 * k, yt - 0.018 * k, 0.0095 * k, 0.0270 * k, 0.86, TAU - 0.86, slot, F_MAIN, nu=33, nv=6, roll=0.0040 * k, back=0.009 * k, taper=0.80, lod=((1, 1), (2, 2), (2, 4)))
 
 
 def pocket(t, sf, a, y, w, h, off=0.0032, slot=TOP, tilt=0.0):
@@ -529,6 +588,7 @@ def jacket(t, y_hem, ease=0.0105, waist=-0.004, pad=0.012, slot=TOP, seed=0, but
     e = lambda y: (ease * smooth(yt, t.ysh - 0.02, y) + 0.002 + waist * gauss(y - yw, 0.05 * k)) + 0.004 * smooth(t.yhip + 0.03, t.yhip - 0.06, y)
     fl = lambda y: flare * smooth(yw - 0.02, max(y_hem, t.ycrotch - 0.05), y)
     hem = (lambda a: hem_cut * gauss(a, 0.20)) if hem_cut else None
+    t.under(slot)
     sf, P, s = t.torso(ys, e, slot, pad=pad * k, hem=hem, flare=fl, seed=seed)
     for side in (0, 1):
         t.sleeve(side, y_cuff or t.b.piv[HAND_L][1] + 0.006, 0.0085, slot, seed=seed + 3)
@@ -550,16 +610,38 @@ def jacket(t, y_hem, ease=0.0105, waist=-0.004, pad=0.012, slot=TOP, seed=0, but
     return sf, yb
 
 
-def suit(t, seed=0, dbl=False, three=False, square=True):
+def bowtie(t, sf, y):
+    k = t.k
+    for sg in (1, -1):
+        t.patch(sf, [(sg * 0.0015, y + 0.0030 * k), (sg * 0.0015, y - 0.0030 * k)], [(sg * 0.0185 * k, y + 0.0085 * k), (sg * 0.0185 * k, y - 0.0085 * k)], 0.0070, TIE, F_FINE, nu=5, edge=0.0014, lod=(1, 1, 0), curl=0.0022)
+    t.patch(sf, [(-0.0036 * k, y + 0.0042 * k), (-0.0036 * k, y - 0.0042 * k)], [(0.0036 * k, y + 0.0042 * k), (0.0036 * k, y - 0.0042 * k)], 0.0100, TIE, F_FINE, nu=4, edge=0.0014, lod=(1, 1, 0), curl=0.0012)
+
+
+def spats(t):
+    """białe getry na butach"""
+    for side in (0, 1):
+        m = (t.G[:, [(FOOT_L, FOOT_R)[side], (SHIN_L, SHIN_R)[side]]].sum(1) > 0.5) & (t.P[:, 1] < 0.12 * t.k)
+        ys = np.linspace(0.060, 0.022, 7) * t.k
+        H, C = t.support(m & (t.P[:, 2] < 0.052), ys, nth=48, harm=7, sy=0)
+        P, s, _ = t.ring(H + 0.0050, C, ys, 20)
+        t.tube(P, s, WHITE, F_FINE, t.bone(P, (FOOT_L, FOOT_R)[side]), ((1, 1), (2, 2), None))
+
+
+def suit(t, seed=0, dbl=False, three=False, square=True, bow=False, spat=False):
     k = t.k
     t.shoes(); t.trousers()
+    if spat:
+        spats(t)
     sf, yb = jacket(t, t.yhip - 0.055 * k, seed=seed, buttons=2 if not dbl else 3, dbl=dbl)
     top = t.yneck + 0.006 * k
     shirt_front(t, sf, top, yb + 0.004, 0.040 * k)
     if three:  # kamizelka widoczna w wycięciu
         for sg in (1, -1):
             t.patch(sf, [(sg * 0.026 * k, t.ysh - 0.028 * k), (sg * 0.001, yb + 0.030 * k), (0, yb)], [(sg * 0.040 * k, t.ysh - 0.028 * k), (sg * 0.028 * k, yb + 0.030 * k), (sg * 0.003, yb)], 0.0030, TOP2, F_MAIN, nu=4, edge=0.0012)
-    tie(t, sf, top - 0.002, yb + (0.020 if three else 0.006) * k)
+    if bow:
+        bowtie(t, sf, top - 0.004 * k)
+    else:
+        tie(t, sf, top - 0.002, yb + (0.020 if three else 0.006) * k)
     shirt_collar(t)
     for sg in (1, -1):
         pocket(t, sf, sg * 0.062 * k, t.yhip + 0.030 * k, 0.050 * k, 0.017 * k)
@@ -601,6 +683,8 @@ def body_top(t, y_hem, slot, ease=0.0062, fab=F_FINE, seed=0, nrow=34, **kw):
     u = np.linspace(0, 1, nrow)
     ys = yt - (yt - y_hem) * (0.40 * u ** 1.6 + 0.60 * u)
     e = lambda y: 0.0012 + ease * smooth(yt, t.ysh - 0.02, y)
+    if 'armhole' not in kw:
+        t.under(slot, fab)
     sf, P, s = t.torso(ys, e, slot, fab, seed=seed, **kw)
     remember(t, P, s)
     return sf
@@ -631,13 +715,12 @@ def braces(t, sf, y0, y1, slot=TOP2):
         t.patch(sf, [(sg * 0.040 * k, y0), (sg * 0.036 * k, y1)], [(sg * 0.050 * k, y0), (sg * 0.045 * k, y1)], 0.0026, slot, F_PLAIN, nu=3, edge=0.0008, lod=(1, 1, 0))
 
 
-def vest(t, seed=0, sleeves='long', tied=True, watch=True):
+def vest(t, seed=0, sleeves='long', tied=True, watch=True, bow=False):
     k = t.k
     t.shoes(); t.trousers()
     yw = t.yhip + 0.115 * k
     ax = t.xsh - 0.012 * k
-    slot = lambda q: np.where((np.abs(q[:, 0]) > ax) & (q[:, 1] > t.ysh - 0.055 * k), SHIRT, TOP)
-    sf = body_top(t, yw - 0.040 * k, slot, 0.0070, F_MAIN, seed, pad=0.004, hem=lambda a: 0.010 * k * gauss(np.abs(a) - 1.0, 0.7), flare=lambda y: 0.004 * smooth(yw, yw - 0.04, y))
+    sf = body_top(t, yw - 0.040 * k, TOP, 0.0062, F_MAIN, seed, armhole=0.013 * k, pad=0.004, hem=lambda a: 0.010 * k * gauss(np.abs(a) - 1.0, 0.7), flare=lambda y: 0.004 * smooth(yw, yw - 0.04, y))
     yb, top = t.ysh - 0.055 * k, t.yneck + 0.004 * k
     t.patch(sf, [(-0.036 * k, top), (-0.030 * k, t.ysh), (-0.0015, yb)], [(0.036 * k, top), (0.030 * k, t.ysh), (0.0015, yb)], 0.0010, SHIRT, F_FINE, nu=7, edge=0, lod=(1, 1, 1))
     for sg in (1, -1):  # obszycie wycięcia
@@ -649,14 +732,16 @@ def vest(t, seed=0, sleeves='long', tied=True, watch=True):
     if watch:  # dewizka
         a = np.linspace(0, 1, 12)
         t.patch(sf, [(0.002 + 0.043 * k * x, yw + 0.034 * k - 0.016 * k * np.sin(np.pi * x)) for x in a], [(0.002 + 0.043 * k * x, yw + 0.0315 * k - 0.016 * k * np.sin(np.pi * x)) for x in a], 0.0045, METAL, F_METAL, nu=2, edge=0, lod=(1, 0, 0))
-    if tied:
+    if bow:
+        bowtie(t, sf, top - 0.004 * k)
+    elif tied:
         tie(t, sf, top - 0.002, yb - 0.004)
     shirt_collar(t)
     hands = long_sleeves(t, SHIRT, seed=seed) if sleeves == 'long' else rolled(t, SHIRT, seed=seed)
     return dict(neck=top, hands=hands)
 
 
-def shirt(t, seed=0, sleeves='rolled', sus=True):
+def shirt(t, seed=0, sleeves='rolled', sus=True, kerchief=False, overalls=False):
     k = t.k
     t.shoes(); t.trousers()
     yw = t.yhip + 0.100 * k
@@ -668,12 +753,22 @@ def shirt(t, seed=0, sleeves='rolled', sus=True):
     if sus:
         braces(t, sf, t.yneck - 0.006 * k, yw)
     shirt_collar(t, slot=TOP)
+    if kerchief:  # chustka na szyi
+        t.neck_ring(top + 0.012 * k, top - 0.006 * k, 0.0050, 0.0105, 0, TAU, TIE, F_FINE, nu=33, nv=5, roll=0.004, back=0.005 * k, points=0.0)
+        t.patch(sf, [(-0.0060, top - 0.002), (-0.0150, top - 0.026 * k), (-0.0040, top - 0.044 * k)], [(0.0060, top - 0.002), (0.0110, top - 0.022 * k), (-0.0010, top - 0.044 * k)], 0.0060, TIE, F_FINE, nu=5, edge=0.0014, lod=(1, 1, 0), curl=0.002)
+    if overalls:  # ogrodniczki: karczek z kieszenią i szelki z klamrami
+        yb = t.ysh - 0.055 * k
+        t.patch(sf, [(-0.046 * k, yb), (-0.062 * k, yw - 0.004)], [(0.046 * k, yb), (0.062 * k, yw - 0.004)], 0.0036, PANTS, F_MAIN, nu=9, edge=0.0012, lod=(1, 1, 1))
+        t.patch(sf, [(-0.024 * k, yb - 0.018 * k), (-0.024 * k, yb - 0.054 * k)], [(0.024 * k, yb - 0.018 * k), (0.024 * k, yb - 0.054 * k)], 0.0054, PANTS, F_MAIN, nu=5, edge=0.0012, lod=(1, 0, 0), sh=0.93)
+        for sg in (1, -1):
+            t.patch(sf, [(sg * 0.030 * k, t.yneck - 0.004), (sg * 0.034 * k, yb - 0.006)], [(sg * 0.043 * k, t.yneck - 0.004), (sg * 0.046 * k, yb - 0.006)], 0.0046, PANTS, F_MAIN, nu=3, edge=0.0008, lod=(1, 1, 0))
+            t.button(sf, sg * 0.040 * k, yb - 0.006, 0.0042, METAL, F_METAL, off=0.0070)
     belt(t, sf, yw - 0.001)
     hands = rolled(t, TOP, seed=seed) if sleeves == 'rolled' else long_sleeves(t, TOP, seed=seed)
     return dict(neck=top, hands=hands)
 
 
-def coat(t, seed=0, tied=True, belted=False, collar='lapel'):
+def coat(t, seed=0, tied=True, belted=False, collar='lapel', shabby=False):
     """płaszcz do pół łydki, dwurzędowy"""
     k = t.k
     t.shoes(); t.trousers()
@@ -686,7 +781,10 @@ def coat(t, seed=0, tied=True, belted=False, collar='lapel'):
         shirt_front(t, sf, top, yb + 0.004, 0.040 * k)
         if tied:
             tie(t, sf, top - 0.002, yb + 0.006 * k)
-        shirt_collar(t)
+        if not shabby:
+            shirt_collar(t)
+        else:  # szalik zamiast kołnierzyka
+            t.neck_ring(top + 0.016 * k, top - 0.010 * k, 0.0060, 0.0130, 0, TAU, SHIRT, F_PLAIN, nu=33, nv=6, roll=0.006, back=0.004 * k)
     else:  # kurtka marynarska / szata: stójka
         t.neck_ring(top - 0.004 * k, top + 0.016 * k, 0.0060, 0.0072, 0.10, TAU - 0.10, TOP2, F_MAIN, nu=33, nv=4, back=0.007 * k, dip=0.004 * k)
     for sg in (1, -1):
@@ -757,6 +855,12 @@ def cassock(t, seed=0):
         t.button(sf, 0.0012, t.yneck - 0.014 * k - i * 0.030 * k, 0.0028, BLACK, off=0.0042)
     t._ly, t._ll = t._jy, t._jl
     belt(t, sf, t.yhip + 0.105 * k, 0.016 * k, TOP2, False, 0.0045)
+    yc = t.ysh - 0.075 * k  # krzyż na łańcuszku
+    for w, h_ in ((0.0022, 0.017), (0.0105, 0.0022)):
+        dy = 0.005 * k if w > h_ else 0
+        t.patch(sf, [(-w, yc + dy + h_), (-w, yc + dy - h_)], [(w, yc + dy + h_), (w, yc + dy - h_)], 0.0058, METAL, F_METAL, nu=3, edge=0.0008, lod=(1, 0, 0))
+    for sg in (1, -1):
+        t.patch(sf, [(sg * 0.030 * k, t.yneck - 0.006 * k), (sg * 0.0002, yc + 0.018 * k)], [(sg * 0.0312 * k, t.yneck - 0.006 * k), (sg * 0.0014, yc + 0.018 * k)], 0.0036, METAL, F_METAL, nu=2, edge=0, lod=(1, 0, 0))
     return dict(neck=top, hands=t.b.piv[HAND_L][1] + 0.010)
 
 
@@ -783,16 +887,41 @@ def remember_from(t, sf):
 
 
 def bare(t, seed=0):
-    """bokser: nagi tors, spodnie z szerokim pasem"""
+    """bokser: nagi tors, spodenki z szerokim pasem, wysokie buty, rękawice"""
     k = t.k
-    t.shoes(); t.trousers(waist=t.yhip + 0.085 * k, ease=0.012)
+    t.shoes()
+    t.trousers(waist=t.yhip + 0.085 * k, ease=0.016, bottom=0.062, y_end=t.yhip - 0.115 * k, cuff=False, short=True, fab=F_FINE)
     y = t.yhip + 0.080 * k
     ys = np.linspace(y + 0.010 * k, y - 0.012 * k, 5)
-    t.torso(ys, lambda q: 0.0052, TOP2, F_LEATHER, fold=0, nu=40, lod=((1, 1), (2, 2), (4, 4)))
+    t.torso(ys, lambda q: 0.0062, TOP2, F_FINE, fold=0, nu=40, lod=((1, 1), (2, 2), (4, 4)))
+    for side in (0, 1):
+        f, s_ = (FOOT_L, FOOT_R)[side], (SHIN_L, SHIN_R)[side]
+        m = self_leg = (t.leg[side] > 0.5) & (t.P[:, 1] > 0.02)
+        ys = np.linspace(0.150, 0.030, 12) * k
+        H, C = t.support(m & (t.P[:, 2] < 0.055), ys, nth=48, harm=7)
+        P, s, _ = t.ring(H + 0.0042, C, ys, 18)
+        t.tube(P, s, SHOES, F_LEATHER, no_bone(t.weights(P.reshape(-1, 3), self_leg), f, s_) if False else t.weights(P.reshape(-1, 3), self_leg), ((1, 1), (2, 2), (4, 3)))
+        hb = (HAND_L, HAND_R)[side]
+        sg = 1 - 2 * side
+        w = t.b.piv[hb]
+        th, v = np.linspace(0, TAU, 21)[None, :], np.linspace(0, 1, 13)[:, None]
+        r = np.interp(v, [0, 0.12, 0.30, 0.42, 0.65, 0.88, 0.97, 1.0], [0.0215, 0.0235, 0.0205, 0.0265, 0.0345, 0.0300, 0.0170, 0.0010])
+        P = np.stack([w[0] + r * 0.88 * np.sin(th) - sg * 0.002 * v, w[1] + 0.030 - 0.105 * v + 0 * th, w[2] + r * 1.12 * np.cos(th) + 0.012 * v], 2)
+        t.tube(P, P[..., 0], TIE, F_LEATHER, t.bone(P, hb), ((1, 1), (2, 2), (4, 4)))
+        r = np.interp(v, [0, 0.2, 0.7, 0.95, 1.0], [0.004, 0.0120, 0.0135, 0.0080, 0.0005])
+        P = np.stack([w[0] - sg * 0.016 + r * np.sin(th), w[1] - 0.012 - 0.050 * v + 0 * th, w[2] + 0.034 + 0.006 * v + r * np.cos(th)], 2)
+        t.tube(P, P[..., 0], TIE, F_LEATHER, t.bone(P, hb), ((1, 1), (2, 2), None))
     return dict(neck=y - 0.004, hands=9.0, bare=True)
 
 
-def dress(t, seed=0, style='day', long=False):
+def pearls(t, sf, y0, drop, w=0.034):
+    k, n = t.k, 27
+    for i in range(n):
+        q = 2 * i / (n - 1) - 1
+        t.button(sf, w * k * q, y0 - drop * k * (1 - q * q), 0.0026, WHITE, F_LEATHER, off=0.0044)
+
+
+def dress(t, seed=0, style='day', long=False, sleeves='short', apr=False, beads=0.0):
     """suknia lat 30.: dopasowana góra, talia, spódnica poniżej kolan rozszerzana ze skosu"""
     k = t.k
     t.shoes(low=True)
@@ -803,9 +932,11 @@ def dress(t, seed=0, style='day', long=False):
     top = t.yneck + (-0.004 if ev else 0.002) * k
     nl = (lambda a: (0.092 * gauss(a, 0.62) + 0.050 * gauss(np.abs(a) - np.pi, 0.7) + 0.012) * k) if ev else (lambda a: 0.030 * k * gauss(a, 0.40))
     fl = lambda y: 0.004 * smooth(yw, t.yhip, y) + (0.030 if not long else 0.040) * k * smooth(t.yhip - 0.02, y_hem, y) ** 1.2
-    e = lambda y: 0.0030 + 0.0022 * smooth(top, t.ysh - 0.03, y) - 0.0016 * gauss(y - yw, 0.03)
+    e = lambda y: (0.0030 if ev else 0.0046) + 0.0022 * smooth(top, t.ysh - 0.03, y) - 0.0016 * gauss(y - yw, 0.03)
     u = np.linspace(0, 1, 58)
-    sf, P, s = t.torso(top - (top - y_hem) * u, e, TOP, F_FINE if ev else F_MAIN, nu=64, neckline=nl, flare=fl, pleat=0.0085 * k, npl=7, seed=seed, fold=0.0012)
+    if not ev:
+        t.under(TOP, F_MAIN, 0.0004, y0=0.070, y1=0.020)
+    sf, P, s = t.torso(top - (top - y_hem) * u, e, TOP, F_FINE if ev else F_MAIN, nu=64, neckline=nl, flare=fl, pleat=0.0060 * k, npl=7, seed=seed, fold=0.0012)
     remember(t, P, s)
     belt(t, sf, yw, (0.007 if not ev else 0.010) * k, TOP2, not ev, 0.0028)
     if ev:
@@ -813,13 +944,23 @@ def dress(t, seed=0, style='day', long=False):
         for side in (0, 1):  # krótki, opadający rękawek
             t.sleeve(side, t.ysh - 0.050 * k, 0.0060, TOP, F_FINE, nv=12, seed=seed, wide=0.012, fold=0.003)
         hands = t.ysh - 0.046 * k
+    elif sleeves == 'long':
+        hands = long_sleeves(t, TOP, F_MAIN, seed=seed, ease=0.0062)
     else:
         for side in (0, 1):
             t.sleeve(side, t.ysh - 0.085 * k, 0.0060, TOP, F_MAIN, nv=18, seed=seed, puff=0.0055 * k, fold=0.0030)
             t.cuff(side, t.ysh - 0.078 * k, t.ysh - 0.090 * k, 0.0062, TOP2, F_PLAIN)
         hands = t.ysh - 0.080 * k
+    if not ev:
         # szeroki kołnierz i kokarda
         t.neck_ring(t.yneck + 0.006 * k, t.yneck - 0.020 * k, 0.0030, 0.0270 * k, 0.16, TAU - 0.16, TOP2, F_FINE, nu=41, nv=6, roll=0.003, back=0.004 * k, points=0.010 * k, taper=0.35)
         for i in range(4):
             t.button(sf, 0, t.ysh - 0.030 * k - i * 0.026 * k, 0.0032, TOP2, F_FINE, off=0.003)
+    if beads:
+        pearls(t, sf, t.yneck - 0.014 * k, beads)
+    if apr:  # biały fartuch kelnerski/domowy na sukni
+        y0, y1 = t.ysh - 0.050 * k, y_hem + 0.050 * k
+        u = np.linspace(0, 1, 26)
+        t.torso(y0 - (y0 - y1) * u, lambda y: 0.0070, TOP2, F_FINE, cols=(-1.35, 1.35), neckline=lambda a: 0.110 * k * smooth(0.45, 0.95, np.abs(a)), flare=lambda y: fl(y) + 0.007, lod=((1, 1), (2, 2), (4, 3)))
+        belt(t, sf, yw, 0.009 * k, TOP2, False, 0.0070)
     return dict(neck=(top - 0.125 * k) if ev else top - 0.034 * k, hands=hands, legs=True, evening=ev)

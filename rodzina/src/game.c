@@ -226,10 +226,11 @@ void game_debug(const char *cmdline) {
     for (int i = 3; i < n && k < 8; i++) { int h = human_find(t[i]); if (h >= 0) ty[k++] = h; }
     world_debug_lineup(ty, k, atoi(t[1]), (float)atof(t[2]));
   }
+  else if (!strcmp(t[0], "hud") && n >= 2) { extern int g_hudOff; g_hudOff = !atoi(t[1]); }
   else if (!strcmp(t[0], "toshop") && n >= 2) { float x, z, y; if (city_shop_find(atoi(t[1]), &x, &z, &y)) { W.px = x; W.pz = z; W.yaw = y; W.pitch = 0; } else printf("brak sklepu %s\n", t[1]); }
   else if (!strcmp(t[0], "cfg") && n >= 3) {
     int v = atoi(t[2]);
-    if (!strcmp(t[1], "ssr")) g_cfg.ssr = v; else if (!strcmp(t[1], "ssao")) g_cfg.ssao = v; else if (!strcmp(t[1], "shadows")) g_cfg.shadows = v;
+    if (!strcmp(t[1], "ssr")) g_cfg.ssr = v; else if (!strcmp(t[1], "fov")) g_cfg.fov = v; else if (!strcmp(t[1], "ssao")) g_cfg.ssao = v; else if (!strcmp(t[1], "shadows")) g_cfg.shadows = v;
     else if (!strcmp(t[1], "lights")) g_cfg.maxLights = v; else if (!strcmp(t[1], "msaa")) { g_cfg.msaa = v; r_resize(g_winW, g_winH); }
     else if (!strcmp(t[1], "scale")) r_set_quality_scale(v);
   }

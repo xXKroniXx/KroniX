@@ -439,6 +439,28 @@ static GMesh upload(const MB *b, int weld) {
   bounds(&g, b);
   return g;
 }
+void gm_upload_lods(GMesh *out, int nlod, const Vert *v, int nv, const uint16_t *const *idx, const int *ni) {
+  unsigned vbo;
+  glGenBuffers(1, &vbo);
+  glBindBuffer(GL_ARRAY_BUFFER, vbo);
+  glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)sizeof(Vert) * nv, v, GL_STATIC_DRAW);
+  MB m = {(Vert *)v, nv, nv};
+  for (int k = 0; k < nlod; k++) {
+    GMesh *g = &out[k];
+    memset(g, 0, sizeof *g);
+    glGenVertexArrays(1, &g->vao);
+    glBindVertexArray(g->vao);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    setup_attribs();
+    glGenBuffers(1, &g->ebo);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g->ebo);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)ni[k] * 2, idx[k], GL_STATIC_DRAW);
+    g->vbo = k ? 0 : vbo; /* bufor wierzchołków należy do poziomu 0 */
+    g->n = g->ni = ni[k];
+    if (k) { memcpy(g->bmin, out[0].bmin, sizeof g->bmin); memcpy(g->bmax, out[0].bmax, sizeof g->bmax); } else bounds(g, &m);
+  }
+  glBindVertexArray(0);
+}
 GMesh gm_upload(const MB *b) { return upload(b, 1); }
 GMesh gm_upload_raw(const MB *b) { return upload(b, 0); }
 void gm_update(GMesh *g, const MB *b) {

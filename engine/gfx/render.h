@@ -79,6 +79,8 @@ void mb_colorize_ao(MB *b, float (*ao)(float x, float y, float z));
 
 GMesh gm_upload(const MB *b);              /* statyczna: łączy powtórzone wierzchołki i dodaje indeksy (gładkie siatki: ~5x mniej pracy i pamięci GPU) */
 GMesh gm_upload_raw(const MB *b);          /* bez sklejania: do siatek wysyłanych w trakcie gry (strumieniowanie), gdy liczy się czas klatki */
+/* gotowa siatka z indeksami w kilku poziomach szczegółu na wspólnym buforze wierzchołków (postacie, pojazdy z plików) */
+void gm_upload_lods(GMesh *out, int nlod, const Vert *v, int nv, const uint16_t *const *idx, const int *ni);
 void gm_update(GMesh *g, const MB *b); /* dynamiczne */
 void gm_free(GMesh *g);
 
@@ -173,7 +175,7 @@ unsigned r_texarray_rg(int layers, const uint8_t *rg); /* normalne: RG 512x512 x
 void r_set_world_textures(unsigned arr, unsigned normals);
 /* materiał warstwy: mnożnik uv, siła normalnych, rodzaj, zmienność w skali metrów (0 = brak) */
 #define R_MAXMAT 112
-enum { MK_PLAIN, MK_METAL, MK_SKIN, MK_CLOTH, MK_HAIR };
+enum { MK_PLAIN, MK_METAL, MK_SKIN, MK_CLOTH, MK_HAIR }; /* MK_SKIN: alfa tekstury = pokrycie włosem (brwi, zarost), emisja wierzchołka = ton włosów: 0 czarne, 0.5 blond/rude, 1 siwe */
 void r_set_material(int layer, float uvMul, float nrmK, int kind, float macro);
 unsigned r_tex2d(int w, int h, const uint8_t *rgba, int filter); /* RGBA8 */
 

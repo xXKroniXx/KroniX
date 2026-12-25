@@ -720,6 +720,7 @@ void world_update(void) {
 }
 
 /* ---------------------------------------------------------------- rysowanie */
+extern int g_hudOff;
 static REnv env_for_map(const MapDef *m) {
   REnv e;
   memset(&e, 0, sizeof e);
@@ -805,7 +806,7 @@ static void draw_lineup(void) {
     float dd = nlineup == 1 ? 0.55f : nlineup <= 3 ? 0.85f : 1.5f;
     float x = W.px + fx * dd + rx * o, z = W.pz + fz * dd + rz * o;
     HumanPose hp; memset(&hp, 0, sizeof hp);
-    hp.anim = lineupAnim; hp.t = g_time + i * 0.37f;
+    hp.anim = lineupAnim; hp.t = g_time + i * 0.37f; if (lineupAnim == AN_AIM) hp.weapon = i % 3 + 1;
     human_draw(lineup[i], x, world_ground_at(x, W.gy, z), z, W.yaw + PI_F + lineupYaw, &hp, 0);
   }
 }
@@ -938,14 +939,16 @@ void world_draw(void) {
   if (!m->interior) town_dynamic_draw(); /* światła sygnalizacji, dym, fontanna, latarnia morska */
   r_glow_flush();
   if (env.rain > 0 && !W.ride) r_rain(env.rain * 0.55f);
-  if (!script_blocking() && g_mode == MODE_WORLD && !driving && !W.seated && !W.ride) combat_draw_view();
+  if (!script_blocking() && g_mode == MODE_WORLD && !driving && !W.seated && !W.ride && !g_hudOff) combat_draw_view();
   float hurt = W.hurtT / 18.0f;
   { float dn = env.interior ? 0 : 1 - g_nightK; r_grade(0.92f - 0.06f * dn, 1.0f - 0.55f * dn, 1.0f - 0.35f * dn + hurt * 0.8f, 0); }
   r_frame_end();
 }
 
 /* nakładki UI świata: podpowiedź interakcji, nazwa lokacji, HUD */
+int g_hudOff; /* debug: kadry bez HUD-u i broni */
 void world_draw_ui(void) {
+  if (g_hudOff) return;
   if (!script_blocking()) { combat_draw_hud(); if (g_mode == MODE_WORLD) mission_hud(); }
   if (!script_blocking() && !W.trans && g_mode == MODE_WORLD) {
     Ent *t = look_target(NULL);

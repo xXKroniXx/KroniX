@@ -8,13 +8,14 @@ enum {
   L_WALLPAPER_RED, L_WALLPAPER_GREEN, L_WOODFLOOR, L_PARQUET, L_CHECKER, L_CARPET, L_CONCRETE, L_ROOF,
   L_WINDOW, L_SHOPWIN, L_DOOR, L_AWNING, L_WOOD, L_WOOD_LIGHT, L_METAL, L_BRASS, L_CRATE, L_BARREL,
   L_CORRUGATED, L_WATER, L_POSTER1, L_POSTER2, L_POSTER3, L_SIGNS, L_NEON, L_TABLECLOTH, L_LEATHER,
-  L_VELVET, L_BOOKS, L_STAINED, L_GRASS, L_TIN_CEILING, L_WAINSCOT, L_TILE_WHITE, L_FACES, L_FOLIAGE,
+  L_VELVET, L_BOOKS, L_STAINED, L_GRASS, L_TIN_CEILING, L_WAINSCOT, L_TILE_WHITE, L_FOLIAGE,
   L_FENCE, L_GRATE, L_SKYLINE, L_NEWSPAPER, L_MAPWALL, L_MARBLE, L_BOTTLES, L_PAINTING, L_FIRE, L_GRAVEL,
   L_PAINT, L_CHROME, L_TIRE,
   /* duże miasto */
   L_GRANITE, L_SAND, L_DIRT, L_ROCK, L_WILDGRASS, L_SIDING, L_SHINGLE, L_TERRACOTTA, L_RIVET, L_MULLION, L_GARAGE,
   L_SIGNS2, L_SHOPWIN2, L_SHOPWIN3, L_SHOPWIN4, L_HAIR, L_PINSTRIPE, L_HERRINGBONE, L_EYES, L_GHOST, L_STREETS, L_FAR_BRICK, L_FAR_STONE, L_FAR_DECO,
-  L_BARK, L_TWEED,
+  L_BARK, L_TWEED, L_LINEN,
+  L_FACE0, L_FACE_LAST = L_FACE0 + 8, /* twarze: 5 męskich, 3 kobiece, dziecko */
   L_COUNT
 };
 
@@ -49,8 +50,9 @@ int goods_bookcase(const char *map, int kind);               /* co stoi w biblio
 void goods_counter(MB *dst, int kind, uint32_t seed, M4 tf); /* pod szkłem lady, y = 0 na blacie */
 
 /* postacie */
-#define NBONES 16
-enum { B_ROOT, B_PELVIS, B_SPINE, B_HEAD, B_ARM_L, B_FORE_L, B_ARM_R, B_FORE_R, B_LEG_L, B_SHIN_L, B_LEG_R, B_SHIN_R, B_GUN, B_HAIR, B_SKIRT_L, B_SKIRT_R };
+#define NBONES 24 /* limit shadera (uBones) */
+enum { B_ROOT, B_PELVIS, B_SPINE, B_HEAD, B_ARM_L, B_FORE_L, B_ARM_R, B_FORE_R, B_LEG_L, B_SHIN_L, B_LEG_R, B_SHIN_R, B_GUN, B_HAIR, B_SKIRT_L, B_SKIRT_R,
+  B_HAND_L, B_HAND_R, B_FOOT_L, B_FOOT_R, B_JAW, B_LID, B_CHEST, B_NECK };
 enum { AN_IDLE, AN_WALK, AN_RUN, AN_AIM, AN_SHOOT, AN_HIT, AN_DEAD, AN_TALK, AN_SIT, AN_DANCE, AN_PLAY };
 typedef struct {
   int anim;
@@ -59,7 +61,9 @@ typedef struct {
   int weapon;       /* 0 pięści, 1 pistolet, 2 strzelba, 3 tommy */
   float deadT;      /* 0..1 upadek */
   float hitT;
-  float talk;
+  float talk;       /* 0..1 poruszanie ustami (AN_TALK robi to sam) */
+  float dist;       /* przebyta droga [jednostki]: faza kroku bez ślizgania stóp; 0 = z czasu */
+  float seed;       /* wypełnia human_draw: przesunięcie mrugania */
   float hairX, hairZ; /* wychylenie włosów (bezwładność, human_hair_step) */
 } HumanPose;
 /* bezwładność włosów: sprężyna z tłumieniem; speed = prędkość postaci, turn = prędkość obrotu [rad/s] */
@@ -72,9 +76,11 @@ void humans_build(void);
 void human_draw(int type, float x, float y, float z, float yaw, const HumanPose *pose, uint32_t tint);
 unsigned human_portrait(int type); /* tekstura 256x256 z głową postaci */
 void humans_portraits_build(void);
+void human_hand_mesh(int type, int left, float scale, MB *out); /* zaciśnięta dłoń z rękawem, środek pięści w (0,0,0), palce ku -z, kciuk ku +y */
 
 /* broń w widoku FPP */
 void weapons_build(void);
+void weapon_model(int weapon, MB *out); /* sama broń: chwyt w (0,0,0), lufa ku -z */
 void weapon_draw_fpp(int weapon, float bob, float kick, float reload, float swap, float punch, int flash);
 
 #endif
