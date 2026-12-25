@@ -13,6 +13,7 @@ static KxClipLib LIB;
 #define M_ARMS (BIT(B_ARM_L) | BIT(B_FORE_L) | BIT(B_HAND_L) | BIT(B_ARM_R) | BIT(B_FORE_R) | BIT(B_HAND_R))
 #define M_UPPER (M_ARMS | BIT(B_SPINE) | BIT(B_CHEST) | BIT(B_NECK) | BIT(B_HEAD))
 
+float g_windK;
 static int PARENT[NBONES] = {[B_ROOT] = -1, [B_PELVIS] = B_ROOT, [B_SPINE] = B_PELVIS, [B_CHEST] = B_SPINE, [B_NECK] = B_CHEST, [B_HEAD] = B_NECK,
   [B_JAW] = B_HEAD, [B_LID] = B_HEAD, [B_HAIR] = B_HEAD, [B_ARM_L] = B_CHEST, [B_FORE_L] = B_ARM_L, [B_HAND_L] = B_FORE_L, [B_ARM_R] = B_CHEST, [B_FORE_R] = B_ARM_R,
   [B_HAND_R] = B_FORE_R, [B_GUN] = B_FORE_R, [B_LEG_L] = B_PELVIS, [B_SHIN_L] = B_LEG_L, [B_FOOT_L] = B_SHIN_L, [B_LEG_R] = B_PELVIS, [B_SHIN_R] = B_LEG_R, [B_FOOT_R] = B_SHIN_R,
@@ -136,7 +137,8 @@ static void pose_mats(const KxPose *p, const V3 *piv, float k, M4 *out) {
   }
 }
 /* twarz (mruganie 0,15 s co kilka sekund, usta przy mowie), włosy, spódnica i poły płaszcza */
-static void pose_extras(const HumanPose *p, KxPose *o, float now, int seated) {
+static float wrap(float a) { while (a > PI_F) a -= 2 * PI_F; while (a < -PI_F) a += 2 * PI_F; return a; }
+static void pose_extras(const HumanPose *p, KxPose *o, float now, int seated, float yaw, float dt) {
   float t = now, lid, jaw;
   float bt = fmodf(t + p->seed, 4.3f), bd = fmodf(t + p->seed, 11.7f), bk = bt < 0.16f ? sinf(bt / 0.16f * 3.1416f) : bd < 0.14f ? sinf(bd / 0.14f * 3.1416f) : 0;
   lid = -0.085f + 0.58f * bk;
@@ -148,11 +150,24 @@ static void pose_extras(const HumanPose *p, KxPose *o, float now, int seated) {
   for (int s = 0; s < 2; s++) { /* materiał zostaje trochę za udem, ale przy dużym wykroku udo go napina */
     const float *q = o->q[s ? B_LEG_R : B_LEG_L];
     float a = 2 * sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]), sf = seated ? 0.97f : 0.74f + 0.22f * CLAMP((a - 0.25f) / 0.45f, 0, 1);
-    kxq_nlerp(I, q, sf, o->q[s ? B_SKIRT_R : B_SKIRT_L]);
+    float *k = o->q[s ? B_SKIRT_R : B_SKIRT_L];
+    kxq_nlerp(I, q, sf, k);
+    HumanAnim *A = p->st;
+    if (!A || seated || k[3] < 0.3f) continue;
+    /* tkanina ma masę: goni udo na sprężynie, przy zwrocie odchyla się na zewnątrz, na wietrze lekko faluje */
+    float turn = dt > 0 ? CLAMP(wrap(yaw - A->cyaw) / dt, -6, 6) : 0, sg = s ? -1.0f : 1.0f, wn = g_windK * 0.05f;
+    float T[3] = {2 * k[0] + wn * sinf(t * 3.1f + p->seed), 2 * k[1], 2 * k[2] + sg * fabsf(turn) * 0.022f + wn * sinf(t * 4.3f + p->seed * 2 + s)};
+    float *c = A->cl[s], *v = A->cv[s], h = fminf(dt, 0.1f), far = 0;
+    for (int i = 0; i < 3; i++) far += fabsf(c[i] - T[i]);
+    if (far > 0.9f || dt > 0.25f) { memcpy(c, T, sizeof T); memset(v, 0, sizeof T); }
+    for (; h > 1e-4f; h -= 1.0f / 90) { float d = fminf(h, 1.0f / 90); for (int i = 0; i < 3; i++) { v[i] += ((T[i] - c[i]) * 210 - v[i] * 13) * d; c[i] += v[i] * d; } }
+    float lim = 0.045f + 0.05f * CLAMP(a, 0, 1);
+    for (int i = 0; i < 3; i++) c[i] = T[i] + CLAMP(c[i] - T[i], -lim, lim);
+    float l2 = (c[0] * c[0] + c[1] * c[1] + c[2] * c[2]) * 0.25f;
+    k[0] = c[0] * 0.5f; k[1] = c[1] * 0.5f; k[2] = c[2] * 0.5f; k[3] = sqrtf(fmaxf(0, 1 - l2));
   }
+  if (p->st) p->st->cyaw = yaw;
 }
-
-static float wrap(float a) { while (a > PI_F) a -= 2 * PI_F; while (a < -PI_F) a += 2 * PI_F; return a; }
 
 void ruch_bones(int type, const HumanPose *p, const V3 *piv, float scale, float x, float z, float yaw, M4 *out) {
   static HumanStyle def[128]; static char defOk[128];
@@ -164,7 +179,7 @@ void ruch_bones(int type, const HumanPose *p, const V3 *piv, float scale, float 
   if (!p->st) memset(&tmp, 0, sizeof tmp);
   float k = piv[B_PELVIS].y / LIB.ref, now = p->st ? g_time : p->t, dt = p->st ? kxa_begin(a, now, x, z, yaw) : 0;
   int anim = p->anim, seated = anim == AN_SIT || anim == AN_DRIVE, aimMove = 0;
-  if (p->st && dt <= 0 && a->valid) { kxa_cached(a, &o); pose_extras(p, &o, now, seated); pose_mats(&o, piv, k, out); return; }
+  if (p->st && dt <= 0 && a->valid) { kxa_cached(a, &o); pose_extras(p, &o, now, seated, yaw, 0); pose_mats(&o, piv, k, out); return; }
   if (p->st && (anim == AN_WALK || anim == AN_RUN)) { /* zablokowany nie drepcze w miejscu */
     if (a->spd < 0.05f && a->valid) p->st->stopT += dt; else p->st->stopT = 0;
     if (p->st->stopT > 0.15f) anim = AN_IDLE;
@@ -223,6 +238,10 @@ void ruch_bones(int type, const HumanPose *p, const V3 *piv, float scale, float 
     kxa_sample(&LIB, s->walk, p->st->wph, 0, &w);
     kxa_blend(&o, &w, CLAMP((a->spd - 0.12f) / 0.25f, 0, 1), ~M_UPPER, 1);
   }
+  if (anim != AN_DEAD && anim != AN_CLIP && anim != AN_DRIVE && !(p->weapon && (anim == AN_AIM || anim == AN_SHOOT))) {
+    static const int CH[4] = {B_PELVIS, B_SPINE, B_CHEST, B_NECK};
+    kxq_level_head(o.q, CH, 4, B_HEAD, anim == AN_SIT ? 0.45f : 0.25f, 0.02f);
+  }
   if (p->hitT > 0) { float h = p->hitT, sg = sd & 1 ? 1.0f : -1.0f; add_rot(&o, B_SPINE, -0.22f * h, 0.12f * h * sg, 0); add_rot(&o, B_CHEST, -0.18f * h, 0.18f * h * sg, 0.08f * h * sg); add_rot(&o, B_HEAD, 0.25f * h, -0.15f * h * sg, 0); }
   if (p->st) {
     HumanAnim *A = p->st;
@@ -269,7 +288,7 @@ void ruch_bones(int type, const HumanPose *p, const V3 *piv, float scale, float 
     }
     kxa_end(a, &o);
   }
-  pose_extras(p, &o, now, seated);
+  pose_extras(p, &o, now, seated, yaw, p->st ? dt : 0);
   pose_mats(&o, piv, k, out);
 }
 void human_gesture(HumanAnim *st, int clip, int armsOnly) {

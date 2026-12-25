@@ -91,7 +91,7 @@ static const CharParam CP[] = {
  * tej samej budowy ciała. Wierzchołek niesie numer SLOTU (skóra, marynarka, krawat...), a barwy daje tabela CP.
  * Zapis: u32 rozmiar, potem zlib: "LUD1", u32 nH, nStroje, nPostacie; kolumny różnicowe (u16 najpierw młodsze bajty). */
 #define PQ (1.0f / 24000.0f)
-typedef struct { int nv; int16_t *pos, *uv; int8_t *nrm; uint8_t *slot, *fab, *sh, *b1, *b2, *w2; uint16_t *ix[3]; int ni[3]; } Part;
+typedef struct { int nv; int16_t *pos, *uv; int8_t *nrm; uint8_t *slot, *fab, *sh, *b1, *b2, *w2, *ed; uint16_t *ix[3]; int ni[3]; } Part;
 typedef struct { char key[49]; V3 piv[NBONES]; Part p; } Outfit;
 typedef struct { char key[9]; V3 piv[NBONES], c; Part p; } Grip;
 typedef struct { GMesh lod[3]; GMesh guns[4][2], fist[2]; V3 piv[NBONES]; int outfit, face, grip; float scale, blink; unsigned portrait; Part acc; int16_t *hpos; int8_t *hnrm; uint8_t *hsh; } HType;
@@ -123,7 +123,7 @@ static void rd_part(Part *p) {
   int n = p->nv = (int)rd32();
   p->pos = (int16_t *)rd16(n, 3); p->nrm = (int8_t *)rd8(n, 3); p->uv = (int16_t *)rd16(n, 2);
   p->slot = (uint8_t *)rd8(n, 1); p->fab = (uint8_t *)rd8(n, 1); p->sh = (uint8_t *)rd8(n, 1);
-  p->b1 = (uint8_t *)rd8(n, 1); p->b2 = (uint8_t *)rd8(n, 1); p->w2 = (uint8_t *)rd8(n, 1);
+  p->b1 = (uint8_t *)rd8(n, 1); p->b2 = (uint8_t *)rd8(n, 1); p->w2 = (uint8_t *)rd8(n, 1); p->ed = (uint8_t *)rd8(n, 1);
   for (int k = 0; k < 3; k++) { p->ni[k] = (int)rd32(); p->ix[k] = (uint16_t *)rd16(p->ni[k], 1); }
 }
 
@@ -203,7 +203,7 @@ static void put_vert(Vert *v, const Part *p, int i, const Pal *pal) {
   for (int a = 0; a < 3; a++) { v->p[a] = p->pos[i * 3 + a] * PQ; v->n[a] = p->nrm[i * 3 + a] / 127.0f; }
   v->uv[0] = p->uv[i * 2] / 4096.0f * uvs; v->uv[1] = p->uv[i * 2 + 1] / 4096.0f * uvs * (f >= FB_HAIR && f <= FB_FACE ? 1 : -1); v->uv[2] = (float)L;
   v->c[0] = (uint8_t)(c >> 16); v->c[1] = (uint8_t)(c >> 8); v->c[2] = (uint8_t)c;
-  v->c[3] = s == SL_EMBER ? 200 : f == FB_SKIN ? 0 : 0;
+  v->c[3] = s == SL_EMBER ? 200 : f == FB_HAIR ? p->ed[i] : 0; /* włosy: próg rozcinający brzeg na kosmyki */
   v->bone = p->b1[i]; v->bone2 = p->b2[i]; v->w2 = p->w2[i]; v->flags = 0;
 }
 

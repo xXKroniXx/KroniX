@@ -5,7 +5,7 @@ from PIL import Image
 from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
 
 from body import base
-from heads import canon, eye_rim, head_uv, tris
+from heads import canon, eye_rim, hair_region, head_uv, tris
 from tailor import gauss, smooth
 
 N = 512
@@ -95,15 +95,16 @@ def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, fema
     col = np.tile(BASE, (N, N, 1))
     mul = lambda m, c: col.__imul__(1 + m[..., None] * (np.array(c) - 1))
     # plamistość: ukrwienie, piegi, różne partie twarzy
-    mul(np.clip(0.5 + 0.22 * fnoise(9, seed), 0, 1), [1.0, 0.955, 0.935])
-    mul(np.clip(0.5 + 0.25 * fnoise(3, seed + 9), 0, 1), [1.0, 0.965, 0.95])
+    mul(np.clip(0.5 + 0.22 * fnoise(11, seed), 0, 1), [1.0, 0.982, 0.972])
+    mul(np.clip(0.5 + 0.25 * fnoise(3, seed + 9), 0, 1), [0.992, 0.978, 0.970])
+    mul(np.clip(fnoise(0.7, seed + 12) - 0.9, 0, 1) * front, [0.972, 0.965, 0.960])  # pory i drobne przebarwienia
     blush = gauss(np.hypot(x - 0.031, (y + 0.017) * 1.15), 0.017) * front
     nose = gauss(np.hypot(x * 1.2, y + 0.020), 0.010) * smooth(0.075, 0.085, z)
-    mul(blush, [1.0, 0.950 - 0.025 * makeup, 0.940 - 0.015 * makeup])
-    mul(nose, [1.0, 0.945, 0.935])
-    mul(gauss(np.hypot(x, y + 0.055), 0.010) * front, [1.0, 0.95, 0.94])
+    mul(blush, [1.0, 0.968 - 0.035 * makeup, 0.962 - 0.025 * makeup])
+    mul(nose, [1.0, 0.965, 0.957])
+    mul(gauss(np.hypot(x, y + 0.055), 0.010) * front, [1.0, 0.975, 0.97])
     ear = np.clip(EAR * 1.3, 0, 1)
-    mul(ear, [1.0, 0.94, 0.925])
+    mul(ear, [1.0, 0.972, 0.965])
     mul(smooth(0.022, 0.038, y) * front, [1.0, 0.985, 0.95])
     # odległość od brzegu powiek, zmierzona na siatce (ujemna w szparze oka)
     ec, eg, ed_, _ = eye_rim()
@@ -111,9 +112,9 @@ def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, fema
     rim = map_coordinates(ed_, [(ey - eg[0]) / (eg[1] - eg[0]), (ex - eg[0]) / (eg[1] - eg[0])], order=1, mode='nearest')
     rim = np.where((np.maximum(np.abs(ex), np.abs(ey)) < eg[-1]) & (z > 0.055), rim, 1.0)
     upl = smooth(-0.0032, -0.0008, ey + 0.10 * ex)  # powieka górna
-    mul(gauss(rim, 0.0062) * front * (rim < 0.5), [0.955 - 0.04 * age, 0.925 - 0.05 * age, 0.925 - 0.03 * age])  # oczodół
+    mul(gauss(rim, 0.0062) * front * (rim < 0.5), [0.965 - 0.04 * age, 0.950 - 0.05 * age, 0.945 - 0.04 * age])  # oczodół
     bag = gauss(rim - 0.0052, 0.0026) * (1 - upl) * front
-    mul(bag * (0.18 + age * 0.55), [0.90, 0.85, 0.87])
+    mul(bag * (0.18 + age * 0.55), [0.90, 0.87, 0.875])
     # usta: łuk Kupidyna, wypełnienie, linia zwarcia
     ym = -0.0372
     hw = 0.0165
@@ -123,12 +124,12 @@ def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, fema
     lip = smooth(-0.0010, 0.0016, np.minimum(upy - y, y - loy)) * front * (t < 1.0)
     lc = np.array([0.900, 0.845, 0.835]) if not female else np.array([0.92, 0.755, 0.75])
     if makeup > 0:
-        lc = lc * (1 - makeup) + np.array([0.80, 0.33, 0.34]) * makeup
+        lc = lc * (1 - makeup) + np.array([0.80, 0.44, 0.44]) * makeup
     mul(lip, lc)
     line = gauss(y - ym - 0.0002 * (t ** 2), 0.0006) * smooth(1.06, 0.85, t) * front
     mul(line, [0.45, 0.30, 0.29])
     # brzeg powieki i rzęsy
-    mul(smooth(0.0002, -0.0004, rim), [0.93, 0.70, 0.68])  # wilgotny, różowy brzeg
+    mul(smooth(0.0002, -0.0004, rim), [0.96, 0.82, 0.79])  # wilgotny, różowy brzeg
     lash = gauss(rim - 0.00035, 0.00042 + 0.00022 * max(makeup, 0.4 * female)) * smooth(-0.0042, 0.0, ex + 0.0008 * upl)
     mul(lash * (0.34 + 0.66 * upl) * (0.62 + 0.38 * max(makeup, 0.4 * female)), [0.20, 0.15, 0.13])
     crease = gauss(rim - 0.0031 - 0.0004 * np.cos(ex * 250), 0.00055) * upl * front  # załamek powieki
@@ -186,12 +187,10 @@ def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, fema
     d = 1 - np.abs(y - np.interp(x, X, Y)) / np.maximum(bw, 1e-5)
     d = np.minimum(d, np.minimum((x - 0.0042) / 0.0042, (0.0305 - x) / 0.0035))
     st = strokes(x, y, np.interp(x, [0.006, 0.014, 0.03], [1.15, 0.45, -0.35]), 0.0034, 0.00042, seed + 80)
-    hairm = np.maximum(smooth(-0.05, 0.85, d + 0.22 * st), 0.62 * smooth(0.0, 0.7, d)) * smooth(-0.6, 0.0, d) * front * 0.86
-    from heads import Head
-    fake = type('F', (), {'c': canon()})()
-    s_ = Q[..., 1] - Head.hairline(fake, hline)(Q.reshape(-1, 3)).reshape(N, N)
+    hairm = np.maximum(smooth(0.0, 0.95, d + 0.16 * st), 0.66 * smooth(0.0, 0.8, d)) * smooth(-0.35, 0.15, d) * front * 0.80
+    s_ = hair_region(hline)(Q.reshape(-1, 3)).reshape(N, N)
     st2 = strokes(sx, Q[..., 1] + 0.4 * z, 1.45, 0.0030, 0.00035, seed + 90)
-    root = smooth(-0.0050, 0.0035, s_ + 0.0016 * st2) * (1 - ear)
+    root = smooth(-0.0018, 0.0052, s_ + 0.0014 * st2) * (1 - 0.8 * ear)
     hairm = np.maximum(hairm, root * 0.95)
     if stubble > 0:
         hairm = np.maximum(hairm, dots * min(1, stubble) * 0.62)
@@ -242,21 +241,22 @@ def eyes():
 
 
 def hair():
-    """pasma wzdłuż osi v: jasność (mnoży kolor włosów) i rowki w mapie normalnych"""
-    def st(s, k, seed):
+    """pasma wzdłuż osi v: jasność (mnoży kolor włosów), rowki w mapie normalnych, alfa = wysokość pasma (próg w shaderze rozcina brzeg na kosmyki)"""
+    def st(s, k, seed, along=3):
         r = np.random.default_rng(seed)
-        line = gaussian_filter(r.normal(size=N), s, mode='wrap')
-        a = np.tile(line, (N, 1))
-        bend = gaussian_filter(r.normal(size=(N, N)), (60, 30), mode='wrap'); bend *= k / bend.std()
+        a = gaussian_filter(r.normal(size=(N, N)), (along, s), mode='wrap')
+        a = a / a.std(0, keepdims=True).mean() * 0.35 + np.tile(gaussian_filter(r.normal(size=N), s, mode='wrap'), (N, 1)) / 1.0
+        bend = gaussian_filter(r.normal(size=(N, N)), (70, 40), mode='wrap'); bend *= k / bend.std()
         ii = (np.arange(N)[None, :] + bend) % N
         i0 = ii.astype(int); f = ii - i0
         a = np.take_along_axis(a, i0 % N, 1) * (1 - f) + np.take_along_axis(a, (i0 + 1) % N, 1) * f
-        a = gaussian_filter(a, (3, 0), mode='wrap')
         return a / a.std()
-    h = 0.30 * st(7, 5, 1) + 0.6 * st(2.4, 4, 2) + 0.6 * st(0.9, 3, 3)
-    v = np.clip(0.82 + 0.085 * h, 0.35, 1)
+    fine, mid, wide = st(0.8, 4, 3, 40), st(2.0, 5, 2, 60), st(5.5, 5, 1, 90)
+    h = 0.85 * fine + 0.40 * mid + 0.10 * wide
+    r = np.argsort(np.argsort(h.ravel())).reshape(N, N) / (N * N - 1.0)  # rozkład równomierny: próg = odsetek pasm
+    v = 0.77 + 0.21 * r ** 0.8 + 0.018 * np.clip(mid, -2, 2)
     col = np.dstack([v, v * 0.99, v * 0.975])
-    save('wlosy', col, h, 0.55, 0.45)
+    save('wlosy', col, h, 0.42, 0.04 + 0.92 * r)
 
 
 if __name__ == '__main__':

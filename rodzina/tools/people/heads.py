@@ -5,7 +5,7 @@ import zlib
 import fast_simplification
 import numpy as np
 import trimesh
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
 from scipy.spatial import cKDTree
 
 from body import HAIR, HAND_R, HEAD, JAW, LID, NECK, Body, base
@@ -81,6 +81,37 @@ def eye_rim(n=241, half=0.0145):
     return ec, g, d, op
 
 
+@functools.lru_cache(None)
+def hair_region(kind):
+    """odległość od brzegu owłosienia (dodatnia wewnątrz) na rozwinięciu głowy wzorcowej: linia włosów, bokobrody i obrys ucha"""
+    c = canon()
+    ye, R = c['ye'], 0.043
+    low = {'men': [(0, .0390), (.30, .0395), (.46, .0385), (.56, .0325), (.61, .0190), (.65, .0050), (.70, -.0090), (.76, -.0140)],
+           'peak': [(0, .0365), (.14, .0385), (.36, .0440), (.52, .0400), (.61, .0230), (.66, .0060), (.71, -.0090), (.76, -.0140)],
+           'old': [(0, .0430), (.16, .0445), (.38, .0510), (.54, .0470), (.65, .0290), (.70, .0070), (.75, -.0090), (.79, -.0125)],
+           'women': [(0, .0380), (.33, .0375), (.50, .0345), (.60, .0240), (.66, .0060), (.72, -.0120), (.78, -.0185)]}
+    low['bald'] = [(0, .0700), (.70, .0700), (.74, -.0050), (.79, -.0105)]
+    nape = [(1.44, -.0150), (1.50, -.0215), (1.75, -.0305), (2.10, -.0385), (2.50, -.0425), (3.1416, -.0435)]
+    T = np.array(low[kind] + nape)
+    h = 0.0005
+    a = np.arange(0, np.pi + 0.3, h / R)
+    y = np.arange(-0.095, 0.075, h)
+    A, Y = np.meshgrid(a, y)
+    m = Y > np.interp(np.minimum(A, 2 * np.pi - A), T[:, 0], T[:, 1])
+    if kind == 'bald':
+        m &= Y < 0.0185 + 0.013 * smooth(0.9, 2.2, A)
+    K = c['P'][c['ear'] & (c['P'][:, 0] > 0)] if c['ear'].dtype == bool else c['P'][c['ear'] > 0]
+    q = np.c_[np.arctan2(K[:, 0], K[:, 2] - 0.012) * R, K[:, 1] - ye]
+    d, _ = cKDTree(q).query(np.c_[A.ravel() * R, Y.ravel()])
+    m &= (d.reshape(A.shape) > 0.0021)
+    D = gaussian_filter((distance_transform_edt(m) - distance_transform_edt(~m)) * h, 1.5)
+
+    def f(P):
+        aa = np.abs(np.arctan2(P[:, 0], P[:, 2] - 0.012))
+        return map_coordinates(D, [(P[:, 1] - ye - y[0]) / h, aa * R / h], order=1, mode='nearest')
+    return f
+
+
 class Head:
     def __init__(self, cls_body, name, look):
         c = canon()
@@ -100,10 +131,12 @@ class Head:
             det[t + '-' + (p if x > 0 else m)] = abs(x)
         shape = rng.choice(['oval', 'square', 'rectangular', 'triangular', 'round', 'invertedtriangular', 'diamond'])
         det['head/head-' + shape] = rng.uniform(0.15, 0.5)
-        for q in ('eyes/lr-eye-height1', 'eyes/lr-eye-height2', 'eyes/lr-eye-height3'):  # oczy trochę szerzej otwarte
+        for q in ('eyes/lr-eye-height1', 'eyes/lr-eye-height2', 'eyes/lr-eye-height3'):  # powieki lekko opuszczone, bez wytrzeszczu
             det.pop(q + '-decr', None)
-            det[q + '-incr'] = det.get(q + '-incr', 0) * 0.4 + 0.30
-        det['mouth/mouth-angles-up'] = det.pop('mouth/mouth-angles-down', 0) * 0.2 + max(det.get('mouth/mouth-angles-up', 0), 0.12)  # spokojne, nie opadające kąciki
+            det[q + '-incr'] = det.get(q + '-incr', 0) * 0.35 + (0.04 if look['sex'] > 0.5 else 0.14)
+        det['mouth/mouth-angles-up'] = det.pop('mouth/mouth-angles-down', 0) * 0.2 + max(det.get('mouth/mouth-angles-up', 0), 0.24)  # spokojne, nie opadające kąciki
+        x = det.pop('mouth/mouth-scale-horiz-incr', 0) - det.pop('mouth/mouth-scale-horiz-decr', 0) - 0.18  # węższe usta
+        det['mouth/mouth-scale-horiz-' + ('incr' if x > 0 else 'decr')] = abs(x)
         for k, w in look.get('detail', {}).items():
             stem = k.rsplit('-', 1)[0]
             for q in [q for q in det if q.rsplit('-', 1)[0] == stem]:
@@ -172,7 +205,7 @@ class Head:
             T = tris(inv.reshape(-1, 4))
             self.o.add(self.P[i], self.P[i][:, :2] * 4, TEETH if grp != 'helper-tongue' else RED, F_PLAIN, one(len(i), b), [T, None, None], sh, vnormals(self.P[i], T))
 
-    def shell(self, field, uvf, slot=HR, fab=F_HAIR, sub=1, lods=(None, 700, 160), bone=None, sh=None, disp=None):
+    def shell(self, field, uvf, slot=HR, fab=F_HAIR, sub=1, lods=(None, 700, 160), bone=None, sh=None, disp=None, ed=None, plain=False):
         """powłoka nad skórą: field(K) = grubość w punktach głowy wzorcowej (ujemna chowa brzeg pod skórą)"""
         c = self.c
         F = c['F']
@@ -186,7 +219,8 @@ class Head:
             k, p, n, e = (np.concatenate([a, np.stack([a[j].mean(0) for j in m]) if a.ndim > 1 else np.array([a[j].mean() for j in m])]) if False else m @ a for a in (k, p, n, e))
         n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
         t = field(k)
-        t = np.where(e > 0.2, -0.004, t)
+        if not plain:
+            t = np.where(e > 0.2, -0.004, t)
         keep = (t[f] > 0).any(1)
         f = f[keep]
         i, inv = np.unique(f, return_inverse=True)
@@ -198,18 +232,30 @@ class Head:
         if len(T) == 0:
             return
         F_ = [T] + [decimate(Q, T, x) if x else None for x in lods[1:]]
-        self.o.add(Q, uvf(k), slot, fab, one(len(Q), HEAD) if bone is None else bone(k), F_, 1.0 if sh is None else sh(k, t), vnormals(Q, T))
+        self.o.add(Q, uvf(k), slot, fab, one(len(Q), HEAD) if bone is None else bone(k), F_, 1.0 if sh is None else sh(k, t), vnormals(Q, T), ed=ed and ed(k, t))
 
     # ---- fryzury
-    def hairline(self, kind):
+    def hair_men(self, kind='men', top=0.0075, side=0.0024, part=None, sweep=0.0, under_hat=False, quiff=0.003):
         ye = self.c['ye']
-        T = {'men': [(0, .0400), (.35, .0400), (.62, .0375), (.80, .0300), (.95, .0140), (1.06, -.0040), (1.20, -.0150), (1.42, -.0150), (1.52, .0100), (1.95, .0080), (2.08, -.0170), (2.45, -.0400), (3.1416, -.0430)],
-             'peak': [(0, .0375), (.18, .0400), (.45, .0450), (.70, .0420), (.90, .0240), (1.02, .0000), (1.20, -.0150), (1.42, -.0150), (1.52, .0100), (1.95, .0080), (2.08, -.0170), (2.45, -.0400), (3.1416, -.0430)],
-             'old': [(0, .0440), (.22, .0470), (.50, .0510), (.78, .0440), (.98, .0180), (1.10, -.0020), (1.20, -.0130), (1.42, -.0130), (1.52, .0100), (1.95, .0080), (2.08, -.0170), (2.45, -.0400), (3.1416, -.0430)],
-             'bald': [(0, .0600), (1.05, .0600), (1.15, .0140), (1.22, -.0080), (1.42, -.0100), (1.52, .0100), (1.95, .0080), (2.08, -.0170), (2.45, -.0400), (3.1416, -.0400)],
-             'women': [(0, .0390), (.40, .0385), (.70, .0330), (.92, .0160), (1.05, -.0060), (1.18, -.0200), (1.45, -.0240), (2.08, -.0240), (2.45, -.0420), (3.1416, -.0460)]}[kind]
-        T = np.array(T)
-        return lambda K: ye + np.interp(np.abs(np.arctan2(K[:, 0], K[:, 2] - 0.012)), T[:, 0], T[:, 1])
+        rng = self.rng
+        D = hair_region(kind)
+        fr = rng.uniform(40, 120, 6); ph = rng.uniform(0, TAU, 6)
+        uvf = self.strands(sweep)
+        if under_hat:
+            top, quiff = 0.0024, 0
+        if kind == 'bald':
+            top = side
+
+        def thick(K):
+            up = smooth(ye + 0.006, ye + 0.044, K[:, 1])
+            t = side + (top - side) * up + quiff * gauss(K[:, 0], 0.030) * gauss(K[:, 1] - ye - 0.046, 0.012) * smooth(0.03, 0.06, K[:, 2])
+            u = uvf(K)[:, 0]
+            t = t * (1 + 0.07 * sum(np.sin(u * a * 1.2 + b) for a, b in zip(fr, ph)) / 2.4)
+            t = t * (1 - 0.45 * smooth(ye - 0.012, ye - 0.040, K[:, 1]))  # przystrzyżony kark
+            if part is not None and not under_hat:
+                t = t - 0.0042 * gauss(K[:, 0] - part, 0.0020) * smooth(ye + 0.034, ye + 0.042, K[:, 1]) * smooth(-0.045, -0.01, K[:, 2])
+            return t
+        self.hair_shell(D, thick, uvf, rise=0.55, fade=0.0060)
 
     def strands(self, sweep=0.0, scale=9.0):
         """UV wzdłuż pasm: bieguny przy uszach, więc włosy biegną od czoła do karku; sweep obraca czesanie na bok"""
@@ -226,50 +272,43 @@ class Head:
             return np.c_[lat * 0.060 * scale, lon * 0.060 * scale * 0.35]
         return f
 
-    def hair_men(self, kind='men', top=0.0075, side=0.0022, part=None, sweep=0.0, under_hat=False, quiff=0.003):
-        L = self.hairline(kind)
-        ye = self.c['ye']
-        rng = self.rng
-        fr = rng.uniform(55, 95, 5); ph = rng.uniform(0, TAU, 5)
-        uvf = self.strands(sweep)
-        if under_hat:
-            top, quiff = 0.0022, 0
+    def hair_shell(self, D, thick, uvf, rise=0.5, fade=0.006, outer=0.0011):
+        """czapa włosów: dolna warstwa pełna, wierzchnia z samych pasm; brzeg rozchodzi się na pojedyncze kosmyki"""
+        q = {}
 
         def field(K):
-            s = K[:, 1] - L(K)
-            up = smooth(ye + 0.008, ye + 0.044, K[:, 1])
-            t = side + (top - side) * up + quiff * gauss(K[:, 0], 0.030) * gauss(K[:, 1] - ye - 0.046, 0.012) * smooth(0.03, 0.06, K[:, 2])
-            u = uvf(K)[:, 0]
-            t = t * (1 + 0.10 * sum(np.sin(u * a * 1.2 + b) for a, b in zip(fr, ph)) / 2.2)
-            if part is not None and not under_hat:
-                t = t - 0.0042 * gauss(K[:, 0] - part, 0.0020) * smooth(ye + 0.034, ye + 0.042, K[:, 1]) * smooth(-0.045, -0.01, K[:, 2])
-            return ramp(t, s, 0.42)
-        self.shell(field, uvf, sub=1, lods=(None, 900, 170), sh=lambda K, t: 0.72 + 0.28 * smooth(0.0, 0.004, t))
+            d = D(K)
+            q['d'] = d
+            return np.where(d > -0.0022, np.minimum(thick(K), 0.0005 + rise * np.maximum(d, 0)), -0.004)
+        self.shell(field, uvf, sub=1, lods=(None, 900, 170), sh=lambda K, t: 0.66 + 0.34 * smooth(0.0, 0.004, t), ed=lambda K, t: 1 - D(K) / fade, plain=True)
+        self.shell(lambda K: np.where(D(K) > 0.0008, field(K) + outer, -0.004), lambda K: uvf(K) * [1.13, 1.0] + [0.37, 0.21], sub=1, lods=(None, None, None), sh=lambda K, t: 0.98 + 0 * t,
+                   ed=lambda K, t: np.maximum(0.52, 1.10 - D(K) / (fade * 1.3)), plain=True)
 
     def hair_women(self, style='bob', hem=None, under_hat=False, waves=True):
         ye = self.c['ye']
-        L = self.hairline('women')
+        D = hair_region('women')
         uvf = self.strands(0.55 if style != 'bun' else 0.0)
-        wv = (lambda y, a: np.sin(y * 420 + 1.7 * np.sin(a * 1.0 + 0.6) + 0.5 * np.sin(a * 3))) if waves else (lambda y, a: 0 * y)
+        wv = (lambda y, a: np.sin(y * 330 + 1.9 * np.sin(a * 1.0 + 0.6) + 0.7 * np.sin(a * 3) + 0.5 * np.sin(a * 7 + 1))) if waves else (lambda y, a: 0 * y)
         top = 0.0035 if under_hat else 0.0095
         side = 0.0060 if style != 'bun' else 0.0055
 
-        def field(K):
-            s = K[:, 1] - L(K)
+        def thick(K):
+            d = D(K)
             a = np.arctan2(K[:, 0], K[:, 2])
             t = side + (top - side) * smooth(ye + 0.01, ye + 0.045, K[:, 1])
-            t = t + (0.0017 if not under_hat else 0.0006) * wv(K[:, 1] - ye, a) * smooth(0.0, 0.012, s)
+            t = t + (0.0013 if not under_hat else 0.0005) * wv(K[:, 1] - ye, a) * smooth(0.0, 0.012, d)
             if not under_hat:
                 t = t - 0.0045 * gauss(K[:, 0] - 0.017, 0.0020) * smooth(ye + 0.034, ye + 0.042, K[:, 1]) * smooth(-0.04, -0.005, K[:, 2])
-            return ramp(t, s, 0.5)
-        self.shell(field, uvf, sub=1, lods=(None, 900, 170), sh=lambda K, t: 0.70 + 0.30 * smooth(0.0, 0.005, t))
+            return t
+        self.hair_shell(D, thick, uvf, rise=0.65)
         ex, ez, ey = self.earpos()
         if style == 'bun':  # kok nisko na karku
             c = np.array([0, ey - 0.012, self.back(ey - 0.012) - 0.010])
             th, v = np.linspace(0, TAU, 25)[None, :], np.linspace(-np.pi / 2, np.pi / 2, 13)[:, None]
-            r = 1 + 0.05 * np.sin(6 * th + 5 * v)
-            P = np.stack([c[0] + 0.027 * r * np.cos(v) * np.sin(th), c[1] + 0.024 * r * np.sin(v) * np.ones_like(th), c[2] + 0.021 * r * np.cos(v) * np.cos(th)], 2)
-            self.sheet(P, HR, F_HAIR, uv=np.stack([v * np.ones_like(th) * 0.22 + th * 0.08, th * np.ones_like(v) * 0.05], 2))
+            for g, e in ((1.0, 0.0), (1.05, 0.55)):
+                r = g * (1 + 0.04 * np.sin(6 * th + 5 * v))
+                P = np.stack([c[0] + 0.027 * r * np.cos(v) * np.sin(th), c[1] + 0.024 * r * np.sin(v) * np.ones_like(th), c[2] + 0.021 * r * np.cos(v) * np.cos(th)], 2)
+                self.sheet(P, HR, F_HAIR, uv=np.stack([v * np.ones_like(th) * 0.42 + th * 0.10 + e, th * np.ones_like(v) * 0.12], 2), ed=e, lod=((1, 1), (2, 2), (4, 4)) if not e else ((1, 1), None, None))
             return
         # boki i tył: opływowa kurtyna z falami, zawinięta pod żuchwę
         ye = self.eye[1]
@@ -284,16 +323,20 @@ class Head:
         rx = ex + 0.0035 + 0.0085 * np.sin(np.clip(v * 1.15, 0, 1) * np.pi) - (0.016 if style != 'long' else 0.005) * smooth(0.80, 1.0, v) - 0.016 * (1 - smooth(0, 0.34, v))
         rzb = (cz - self.back(ye - 0.005)) + 0.004 + 0.006 * np.sin(v * np.pi) - 0.022 * smooth(0.35, 1.0, v) * (1 if style != 'long' else 0.4) - 0.016 * (1 - smooth(0, 0.34, v))
         w = wv(ys[:, None] - ye, np.arctan2(np.sin(A), np.cos(A))) * smooth(0, 0.2, v)[:, None]
-        k = 1 + 0.028 * w
-        edge = 1 - 0.20 * np.abs(t[None, :]) ** 9
-        X = np.sin(A) * rx[:, None] * k * edge
-        Z = cz + np.where(np.cos(A) < 0, np.cos(A) * rzb[:, None], np.cos(A) * 0.052) * k
-        P = np.stack([X, np.repeat(ys[:, None], nu, 1) + 0.004 * np.abs(np.sin(A * 4 + 1)) * smooth(0.85, 1, v)[:, None], Z], 2)
         low = smooth(0.25, 1.0, v)
         n = nv * nu
         G = np.zeros((n, 24)); G[:, HAIR] = np.repeat(low * 0.85, nu); G[:, HEAD] = 1 - G[:, HAIR]
-        uv = np.stack([A * 0.060 * 9 * 0.9, np.repeat(ys[:, None], nu, 1) * 3.2], 2)
-        self.sheet(P, HR, F_HAIR, uv=uv, W=top2(G), closed=False, twosided=True, sh=np.repeat(0.78 + 0.22 * np.cos((v - 0.4) * 1.6), nu) * (1 - 0.0 * v[0]))
+        vv, tt = np.repeat(v[:, None], nu, 1), np.repeat(np.abs(t)[None], nv, 0)
+        lock = 0.10 * np.sin(A * 23 + 1.3) + 0.08 * np.sin(A * 41)  # kosmyki różnej długości
+        ed = np.maximum(smooth(0.80, 1.02, vv + lock * 0.35) * 1.25, (tt - 0.90) / 0.10 * 1.0)
+        for g, o in ((1.0, 0.0), (1.022, 0.5)):
+            k = (1 + 0.019 * w) * g
+            edge = 1 - 0.20 * np.abs(t[None, :]) ** 9
+            X = np.sin(A) * rx[:, None] * k * edge
+            Z = cz + np.where(np.cos(A) < 0, np.cos(A) * rzb[:, None], np.cos(A) * 0.052) * k
+            P = np.stack([X, np.repeat(ys[:, None], nu, 1) + 0.004 * np.abs(np.sin(A * 4 + 1)) * smooth(0.85, 1, v)[:, None], Z], 2)
+            uv = np.stack([A * 0.060 * 9 * 0.9 + o, np.repeat(ys[:, None], nu, 1) * 3.2 + o], 2)
+            self.sheet(P, HR, F_HAIR, uv=uv, W=top2(G), closed=False, twosided=not o, sh=np.repeat((0.96 if o else 0.74) + 0.22 * np.cos((v - 0.4) * 1.6), nu), ed=(np.maximum(ed, 0.54) if o else ed).ravel(), lod=((1, 1), None, None) if o else ((1, 1), (2, 2), (4, 4)))
 
     def earpos(self):
         e = self.P[self.c['ear']]
@@ -334,7 +377,7 @@ class Head:
 
         def bone(K):  # wąsy należą do górnej wargi
             return one(len(K), HEAD)
-        self.shell(field, uvf, sub=1, lods=(None, 90, None), bone=bone)
+        self.shell(field, uvf, sub=1, lods=(None, 90, None), bone=bone, ed=lambda K, t: np.maximum(0.60 - t / (S[3] * 0.62), 0.38 if style == 'pencil' else -0.5))
 
     def beard(self, long=0.008):
         ye = self.c['ye']
@@ -356,11 +399,11 @@ class Head:
             i = cKDTree(self.c['P'][:13380]).query(K)[1]
             G[:, JAW] = j[i]; G[:, HEAD] = 1 - j[i]
             return top2(G)
-        self.shell(field, uvf, sub=0, lods=(None, 260, 60), bone=bone, sh=lambda K, t: 0.75 + 0.25 * smooth(0, 0.004, t),
+        self.shell(field, uvf, sub=0, lods=(None, 260, 60), bone=bone, sh=lambda K, t: 0.75 + 0.25 * smooth(0, 0.004, t), ed=lambda K, t: 1 - t / 0.0032,
                    disp=lambda Q, k, n, t: Q + np.c_[0 * t, -0.35 * np.clip(t, 0, 1), 0 * t])
 
     # ---- siatki pomocnicze
-    def sheet(self, P, slot, fab, uv=None, W=None, closed=True, twosided=False, sh=1.0, up=None, lod=((1, 1), (2, 2), (4, 4)), bone=HEAD):
+    def sheet(self, P, slot, fab, uv=None, W=None, closed=True, twosided=False, sh=1.0, up=None, lod=((1, 1), (2, 2), (4, 4)), bone=HEAD, ed=None):
         nv, nu = P.shape[:2]
         N = grid_normals(P, closed)
         c = P[:, :-1].mean((0, 1))
@@ -374,9 +417,9 @@ class Head:
         W = W or one(nv * nu, bone)
         F = [grid_faces(nv, nu, *l, flip) if l else None for l in lod]
         q, u = P.reshape(-1, 3), U.reshape(-1, 2)
-        self.o.add(q, u, slot, fab, W, F, sh, N.reshape(-1, 3))
+        self.o.add(q, u, slot, fab, W, F, sh, N.reshape(-1, 3), ed=ed)
         if twosided:
-            self.o.add(q - N.reshape(-1, 3) * 0.0012, u, slot, fab, W, [f[:, ::-1] if f is not None else None for f in F], np.asarray(sh) * 0.6, -N.reshape(-1, 3))
+            self.o.add(q - N.reshape(-1, 3) * 0.0012, u, slot, fab, W, [f[:, ::-1] if f is not None else None for f in F], np.asarray(sh) * 0.6, -N.reshape(-1, 3), ed=ed)
 
     def beam(self, pts, r, slot, fab, n=6, bone=HEAD, lod=((1, 1), None, None), taper=None, sh=1.0):
         pts = np.asarray(pts, float)
@@ -540,8 +583,9 @@ class Head:
             self.sheet(up_ - [0, 0.0022, 0], HATC, F_FINE, up=(3, -1), lod=((1, 1), (2, 2), None), sh=0.6)
             self.sheet(np.array([ring(1.0 - 0.0008 * y * 1000 / 45 * 0.9, yl + y, 0.0014, 0.0014) for y in (0.001, 0.021)]), BANDC, F_FINE, lod=((1, 1), (1, 2), (1, 6)))
         elif kind == 'scarf':
-            L = self.hairline('women')
             yb = self.c['ye']
+            LT = np.array([(0, .0390), (.40, .0385), (.70, .0330), (.92, .0160), (1.05, -.0060), (1.18, -.0200), (1.45, -.0240), (2.08, -.0240), (2.45, -.0420), (3.1416, -.0460)])
+            L = lambda K: yb + np.interp(np.abs(np.arctan2(K[:, 0], K[:, 2] - 0.012)), LT[:, 0], LT[:, 1])
 
             def field(K):
                 s = K[:, 1] - np.minimum(L(K) + 0.001, yb + 0.034) + 0.008 * smooth(1.0, 1.6, np.abs(np.arctan2(K[:, 0], K[:, 2])))

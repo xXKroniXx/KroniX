@@ -112,9 +112,9 @@ def hemi(n, k, rng):
     return (t[:, None] * (r * np.cos(a))[..., None] + b[:, None] * (r * np.sin(a))[..., None] + n[:, None] * np.sqrt(1 - u)[..., None]).reshape(-1, 3)
 
 
-def ao(Pt, N, mesh, k=40, seed=0):
+def ao(Pt, N, mesh, k=40, seed=0, off=0.0016):
     d = hemi(N, k, np.random.default_rng(seed))
-    o = np.repeat(Pt + N * 0.0016, k, 0)
+    o = np.repeat(Pt + N * off, k, 0)
     hit = mesh.ray.intersects_any(o, d).reshape(-1, k)
     v = 1 - hit.mean(1)
     return np.clip(0.30 + 0.70 * v ** 0.9 * 1.12, 0.25, 1.0)
@@ -171,6 +171,9 @@ def add_skin(o, b, info, budget=(2600, 420, 90)):
     P_ = P_ - N * np.where(tuck, 0.0012, 0.0)[:, None]
     if info.get('evening'):  # pod brzegiem sukni skóra cofnięta, żeby nie przebijała
         P_ = P_ - N * (0.0030 * (1 - T.smooth(info['neck'] + 0.020, info['neck'] + 0.050, P_[:, 1])) * (b.G[i][:, [FORE_L, FORE_R, HAND_L, HAND_R]].sum(1) < 0.3) * (P_[:, 1] > b.piv[LEG_L][1]))[:, None]
+    if not info.get('evening') and not info.get('bare'):  # skóra przy karku schowana pod ramionami ubrania
+        nb = T.smooth(0.026, 0.040, np.abs(P_[:, 0])) * (P_[:, 1] > info['neck'] - 0.03) * (b.G[i][:, [FORE_L, FORE_R, HAND_L, HAND_R]].sum(1) < 0.05)
+        P_ = P_ - N * (0.0065 * nb)[:, None] - np.array([0, 0.004, 0]) * nb[:, None]
     hand = b.G[i][:, [HAND_L, HAND_R]].sum(1)
     o.add(P_, vt, SK, F_SKIN, b.top2(i), [decimate(P_, t, x) for x in n], 1 - 0.0 * hand, N)
 
@@ -224,7 +227,7 @@ def part_bytes(o):
     nrm = np.round(np.nan_to_num(o.N[order]) * 127)
     b = struct.pack('<I', len(order)) + put16(pos) + put8(nrm) + put16(uv)
     b += put8(o.slot[order]) + put8(o.fab[order]) + put8(np.round(np.clip(o.sh[order], 0, 1) * 255))
-    b += put8(o.b1[order]) + put8(o.b2[order]) + put8(np.round(np.clip(o.w2[order], 0, 0.5) * 255))
+    b += put8(o.b1[order]) + put8(o.b2[order]) + put8(np.round(np.clip(o.w2[order], 0, 0.5) * 255)) + put8(np.round(o.ed[order] * 255))
     for f in F:
         b += struct.pack('<I', f.size) + put16(m[f].ravel())
     return b
@@ -254,8 +257,9 @@ def job_outfit(a):
     A = trimesh.Trimesh(m.vertices, m.faces[va.any(1)], process=False)
     B = trimesh.Trimesh(m.vertices, m.faces[~va.all(1)], process=False)
     k = np.ones(len(o.P))
-    k[~arm] = ao(o.P[~arm], o.N[~arm], B)
-    k[arm] = ao(o.P[arm], o.N[arm], A)
+    # start promieni nad naszywkami: punkt pod guzikiem czy klapą nie robi ciemnej plamy na sąsiednim materiale
+    k[~arm] = ao(o.P[~arm], o.N[~arm], B, off=0.0085)
+    k[arm] = ao(o.P[arm], o.N[arm], A, off=0.0060)
     k = np.where(np.isin(o.b1, [HAND_L, HAND_R]), 0.45 + 0.55 * k, k)
     o.sh = o.sh * k
     return o, b.piv
@@ -267,6 +271,11 @@ def job_char(name, a, o):
     cls = Body(**BODY[a['body']])
     look = dict(sex=a['sex'], old=a['old'], weight=a['weight'], race=a.get('race'), amp=a.get('amp', 0.38), detail=a.get('detail', {}), headscale=a.get('headscale', 1.0))
     h = Head(cls, name, look)
+    fn, kw = a['fit']
+    if fn is not T.bare and kw.get('style') != 'evening':  # dolny brzeg siatki głowy chowa się pod ramionami ubrania
+        x, y = np.abs(h.P[:, 0]), c['P'][:, 1]
+        w = T.smooth(0.024, 0.036, x) * T.smooth(c['ycut'] + 0.026, c['ycut'] + 0.010, y)
+        h.P = h.P - np.array([0, 0.016, 0]) * w[:, None]
     h.eyes(a['iris']); h.teeth()
     hat = a['hat']
     under = hat is not None

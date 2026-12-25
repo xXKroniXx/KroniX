@@ -29,7 +29,11 @@ void kxa_blend(KxPose *a, const KxPose *b, float w, uint32_t mask, int root); /*
 /* kwaterniony */
 void kxq_euler(float rx, float ry, float rz, float *q);          /* Ry * Rx * Rz, jak m4_mul(m4_roty, m4_mul(m4_rotx, m4_rotz)) */
 void kxq_mul(const float *a, const float *b, float *out);
+/* wzrok trzyma poziom jak u człowieka: z pochylenia i przechyłu głowy zostaje ułamek keep (0..1), poprawkę dzielą szyja i głowa.
+ * chain: kości od miednicy po szyję (szyja ostatnia), head: głowa; bias = docelowe pochylenie (+ w dół) */
+void kxq_level_head(float (*q)[4], const int *chain, int n, int head, float keep, float bias);
 void kxq_nlerp(const float *a, const float *b, float t, float *out);
+V3 kxq_rot(const float *q, V3 v);                               /* wektor obrócony kwaternionem */
 M4 kxq_mat(const float *q, V3 pivot);                            /* obrót wokół punktu */
 
 /* Stan animacji jednej postaci (wystarczy wyzerować). Kolejność w klatce:

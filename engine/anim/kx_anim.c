@@ -24,6 +24,33 @@ void kxq_nlerp(const float *a, const float *b, float t, float *o) {
   n = 1.0f / sqrtf(n);
   o[0] = x * n; o[1] = y * n; o[2] = z * n; o[3] = w * n;
 }
+V3 kxq_rot(const float *q, V3 v) {
+  V3 u = v3(q[0], q[1], q[2]), t = v3mul(v3cross(u, v), 2);
+  return v3add(v3add(v, v3mul(t, q[3])), v3cross(u, t));
+}
+void kxq_level_head(float (*q)[4], const int *chain, int n, int head, float keep, float bias) {
+  float w[4] = {0, 0, 0, 1};
+  for (int i = 0; i < n; i++) kxq_mul(w, q[chain[i]], w);
+  kxq_mul(w, q[head], w);
+  V3 f = kxq_rot(w, v3(0, 0, 1)), r = kxq_rot(w, v3(1, 0, 0));
+  float h = sqrtf(f.x * f.x + f.z * f.z), pt = asinf(fmaxf(-1, fminf(1, f.y))), rl = asinf(fmaxf(-1, fminf(1, r.y)));
+  if (h < 0.2f) return; /* leży albo patrzy w pion: nic do poziomowania */
+  float ep = (pt + bias) * (1 - keep), er = -rl * (1 - keep) * 0.8f, c[4], cp[4], cr[4];
+  V3 ax = v3(f.z / h, 0, -f.x / h); /* oś pozioma w poprzek spojrzenia: dodatni obrót pochyla głowę w dół */
+  float a = ep * 0.25f, b = er * 0.25f;
+  cp[0] = ax.x * sinf(a); cp[1] = 0; cp[2] = ax.z * sinf(a); cp[3] = cosf(a);
+  cr[0] = f.x / h * sinf(b); cr[1] = 0; cr[2] = f.z / h * sinf(b); cr[3] = cosf(b);
+  kxq_mul(cp, cr, c);
+  float pq[4] = {0, 0, 0, 1};
+  for (int i = 0; i <= n; i++) {
+    int j = i < n ? chain[i] : head;
+    if (i >= n - 1) { /* q' = P^-1 * C * P * q */
+      float ip[4] = {-pq[0], -pq[1], -pq[2], pq[3]}, t[4];
+      kxq_mul(c, pq, t); kxq_mul(ip, t, t); kxq_mul(t, q[j], q[j]);
+    }
+    kxq_mul(pq, q[j], pq);
+  }
+}
 M4 kxq_mat(const float *q, V3 p) {
   float x = q[0], y = q[1], z = q[2], w = q[3];
   M4 r;

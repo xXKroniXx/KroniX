@@ -187,8 +187,17 @@ class Body:
             ax = hd() / np.linalg.norm(hd())
             across = pt('finger2-1' + s) - pt('finger5-1' + s)
             fl = -across / np.linalg.norm(across) * sg
-            relax = {1: (4, 10, 8), 2: (12, 20, 12), 3: (18, 26, 16), 4: (22, 30, 18), 5: (26, 32, 20)}
+            relax = {1: (4, 14, 14), 2: (12, 22, 13), 3: (16, 27, 16), 4: (20, 31, 18), 5: (24, 34, 20)}
             hold = {1: (22, 25, 30), 2: (62, 78, 45), 3: (70, 82, 50), 4: (74, 84, 52), 5: (78, 84, 52)}
+            if grip < 1:  # rozluźniona dłoń: palce obok siebie, a nie w wachlarz
+                d3 = pt('finger3-1' + s, 'tail') - pt('finger3-1' + s); d3 /= np.linalg.norm(d3)
+                b = 'finger1-1' + s  # kciuk przy dłoni
+                d = pt(b, 'tail') - pt(b); d /= np.linalg.norm(d)
+                turn(sub[b], rot_between(d, d * 0.5 + ax * 0.5), pt(b))
+                for f in (2, 4, 5):
+                    b = f'finger{f}-1{s}'
+                    d = pt(b, 'tail') - pt(b); d /= np.linalg.norm(d)
+                    turn(sub[b], rot_between(d, d * 0.35 + d3 * 0.65), pt(b))
             for f in range(1, 6):
                 if grip > 1:  # pięść: paliczki ustawione wprost, kciuk w poprzek zgiętych palców
                     ac = across / np.linalg.norm(across)

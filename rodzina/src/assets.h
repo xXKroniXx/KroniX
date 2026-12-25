@@ -39,6 +39,7 @@ enum {
   MD_UPBASS, MD_DRUMKIT, MD_MIC, MD_BOXRING, MD_ROULETTE, MD_CHALKBOARD, MD_SAX, MD_CLOCK, MD_LOCKERS,
   MD_STOVE, MD_SINK, MD_WARDROBE, MD_COUCH, MD_ARMCHAIR, MD_DRESSER, MD_FLOORLAMP, MD_COATRACK, MD_CABINET, MD_COUNT
 };
+extern float g_windK; /* 0..1: wiatr działający na ubrania (0 we wnętrzu) */
 extern GMesh MODELS[MD_COUNT];
 void models_build(void);
 void model_add(MB *dst, int model, float x, float y, float z, float yaw, float scale, uint32_t tint);
@@ -62,7 +63,7 @@ enum { AN_IDLE, AN_WALK, AN_RUN, AN_AIM, AN_SHOOT, AN_HIT, AN_DEAD, AN_TALK, AN_
 /* styl ruchu postaci: numery klipów z bazy (assets/people/ruch.bin), dobrane do wieku, budowy i zawodu */
 typedef struct { short walk, run, idle[2], talk[2], sit; float rate; uint8_t mirror, group; } HumanStyle;
 /* pamięć animacji jednej postaci (wystarczy wyzerować): przejścia między klipami, faza kroku z drogi, spojrzenie, szmaciana lalka */
-typedef struct { KxAnimator a; float ly, lp, lw, stopT, wph, lean; short rag; } HumanAnim;
+typedef struct { KxAnimator a; float ly, lp, lw, stopT, wph, lean; float cl[2][3], cv[2][3], cyaw; /* sprężynująca tkanina: poły i spódnica */ short rag; } HumanAnim;
 typedef struct {
   int anim;
   float t;          /* czas animacji */
