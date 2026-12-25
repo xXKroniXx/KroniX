@@ -9,7 +9,8 @@
 
 static float nightK = 1.0f; /* r_set_night: 0 dzień .. 1 noc */
 
-RCfg g_cfg = {4, 1, 100, 16, 1, 75, 1, 1, 1, 1, 2};
+float g_spaceK = 1;
+RCfg g_cfg = {4, 1, 100, 16, 1, 62, 1, 1, 1, 1, 2};
 int g_winW = 1280, g_winH = 720;
 float g_time;
 float g_viewFar = 450.0f; /* daleka płaszczyzna kamery */
@@ -21,7 +22,7 @@ static const char *VS_WORLD =
   "#version 330 core\n"
   "layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec3 aUV;\n"
   "layout(location=3) in vec4 aCol; layout(location=4) in vec4 aBF;\n"
-  "uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uBones[24]; uniform float uTime, uWind;\n"
+  "uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uBones[24]; uniform float uTime, uWind; uniform vec3 uNS;\n"
   "uniform int uND; uniform vec4 uDP[12]; uniform vec4 uDV[12]; /* wgniecenia (r_deform): środek i promień, przesunięcie i pogniecenie */\n"
   "out vec3 vPos; out vec3 vNrm; out vec3 vUV; out vec4 vCol; flat out int vFlags;\n"
   "void main(){\n"
@@ -38,7 +39,7 @@ static const char *VS_WORLD =
   "    p += v*f*cr; nr -= g*dot(v, nr)/max(0.35, 1.0 + dot(v, g)); worn *= 1.0 - 0.45*f*min(1.0, ru*2.0);\n"
   "  }\n"
   "  vec4 wp = M * vec4(p, 1.0);\n"
-  "  vPos = wp.xyz; vNrm = mat3(M) * (uND > 0 ? normalize(nr) : nr); vUV = aUV;\n"
+  "  vPos = wp.xyz; vNrm = mat3(M) * (uND > 0 ? normalize(nr) : nr) * uNS; /* uNS: skala pozioma pomieszczeń (g_spaceK) */ vUV = aUV;\n"
   "  vCol = vec4(pow(aCol.rgb, vec3(2.2))*worn, aCol.a); vFlags = fl;\n"
   "  gl_Position = uVP * wp;\n"
   "}\n";
@@ -196,13 +197,13 @@ static const char *FS_WORLD =
   "    float lr = dot(N, L), ln = max(lr, 0.0);\n"
   "    vec3 c = dif*clamp((vec3(lr) + wrap)/(1.0 + wrap), 0.0, 1.0);\n"
   "    if (kind == 4) c += hairSpec(tb, N, V, L, alb, t.r)*0.8*smoothstep(-0.2, 0.5, lr);\n"
-  "    else if (ln > 0.0) c += por*spec(N, V, L, ln, nv, max(a, 0.012), F0); /* żarówka ma rozmiar: odblask nie bywa punktem */\n"
+  "    else if (ln > 0.0) c += por*spec(N, V, L, ln, nv, max(a, uOut < 0.5 ? 0.045 : 0.012), F0); /* żarówka ma rozmiar: odblask nie bywa punktem */\n"
   "    col += uLCol[i].rgb*at*c;\n"
   "  }\n"
   "  if (kind == 3) col += alb*amb*pow(1.0 - nv, 3.0)*0.9; /* meszek tkaniny */\n"
   "  if (!leaf) { vec3 R = reflect(-V, N), ec;\n"
   "    if (uOut > 0.5) { ec = mix(skyc(vec3(R.x, abs(R.y), R.z)), uAmbGround, smoothstep(0.02, -0.35, R.y)*(water ? 0.0 : 1.0)); ec = mix(ec, amb, rough*rough); ec *= 0.45 + 0.55*sh; if (uViewModel == 0 && (glass > 0.5 || ((kind == 7 || kind == 1) && rough < 0.32))) { ec = street(vPos, R); if (kind != 6 && glass < 0.5) ec = mix(ec, uAmbGround*0.24 + uSunCol*0.025*sh, smoothstep(0.03, -0.10, R.y)); } } /* lakier i chrom: ulica, niebo i jezdnia */\n"
-  "    else { float w = R.y*0.5 + 0.5; ec = mix(uAmbGround, uAmbSky, w)*(0.75 + 1.4*(1.0 - rough)*smoothstep(0.2, 0.9, w))*(0.25 + 0.75*rsh); }\n"
+  "    else { float w = R.y*0.5 + 0.5; ec = mix(uAmbGround, uAmbSky, w)*(0.75 + 1.4*(1.0 - rough)*smoothstep(0.2, 0.9, w))*(0.25 + 0.75*rsh)*vec3(1.02, 0.86, 0.66); } /* odbija się ciepły sufit i ściany */\n"
   "    vec3 E = envF(F0, rough, nv)*por;\n"
   "    if (water) col = col*0.5 + ec*E*1.1 + uSunCol*sh*pow(max(dot(R, uSunDir), 0.0), 220.0)*1.4; else col += ec*E*(kind == 4 ? 0.35 : 1.0); }\n"
   "  col += splash*(uAmbSky*0.30 + uSunCol*0.05);\n"
@@ -404,7 +405,7 @@ static const char *FS_FINAL =
 static const char *FS_POST =
   "#version 330 core\n"
   "in vec2 vUV; uniform sampler2D uSrc; uniform sampler2D uDepth;\n"
-  "uniform mat4 uProj, uInvProj, uView, uInvView; uniform vec2 uRes; uniform float uTime, uSSR, uAO;\n"
+  "uniform mat4 uProj, uInvProj, uView, uInvView; uniform vec2 uRes; uniform float uTime, uSSR, uAO, uSpace2;\n"
   "out vec4 frag;\n"
   "float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }\n"
   "vec3 vpos(vec2 uv){ float d = texture(uDepth, uv).r; vec4 p = uInvProj * vec4(uv*2.0-1.0, d*2.0-1.0, 1.0); return p.xyz/p.w; }\n"
@@ -438,7 +439,7 @@ static const char *FS_POST =
   "    float ph = fract(uTime*0.9 + hash(cell)); float rr = length(f - (vec2(hash(cell+3.1), hash(cell+7.7))-0.5)*0.5);\n"
   "    float ring = sin((rr - ph*0.5)*40.0) * (1.0-ph) * smoothstep(0.5, 0.0, rr);\n"
   "    vec3 nw = normalize(vec3(ring*0.05*(f.x), 1.0, ring*0.05*(f.y)) + vec3(sin(W.x*3.1+uTime*0.5), 0.0, cos(W.z*2.7))*0.012);\n"
-  "    vec3 N = normalize((uView * vec4(nw, 0.0)).xyz);\n"
+  "    vec3 N = normalize((uView * vec4(nw*vec3(uSpace2, 1.0, uSpace2), 0.0)).xyz);\n"
   "    vec3 V = normalize(P); vec3 R = reflect(V, N);\n"
   "    vec3 pos = P; float st = 0.14 + jit*0.1; vec2 huv = vec2(-1.0); float fadeI = 0.0;\n"
   "    for (int i = 0; i < 22; i++) {\n"
@@ -532,7 +533,8 @@ static unsigned compile(const char *vs, const char *fs, const char *name) {
 static struct {
   unsigned world, sky, glow, rain, bright, blur, down, final, post, cone, puff, shadow;
   /* uniformy świata */
-  int wVP, wModel, wBones, wTime, wTex, wCam, wNL, wLPos, wLCol, wLDir, wAmbSky, wAmbGround, wSunDir, wSunCol, wFogCol, wFogDens, wWet, wExp, wTint, wVM, wGlass, wND, wDP, wDV;
+  float nsK; /* ostatnio ustawione uNS */
+  int wVP, wModel, wNS, wBones, wTime, wTex, wCam, wNL, wLPos, wLCol, wLDir, wAmbSky, wAmbGround, wSunDir, wSunCol, wFogCol, wFogDens, wWet, wExp, wTint, wVM, wGlass, wND, wDP, wDV;
   unsigned worldTex, worldNrm;
   float mat[R_MAXMAT][4];           /* tabela materiałów (r_set_materials) */
   /* bufory */
@@ -711,7 +713,7 @@ int r_init(void) {
   glEnableVertexAttribArray(2); glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, 40, (void *)20);
   glEnableVertexAttribArray(3); glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, 40, (void *)36);
   unsigned w = R.world;
-  R.wVP = uloc(w, "uVP"); R.wModel = uloc(w, "uModel"); R.wBones = uloc(w, "uBones"); R.wTime = uloc(w, "uTime");
+  R.wVP = uloc(w, "uVP"); R.wModel = uloc(w, "uModel"); R.wNS = uloc(w, "uNS"); R.wBones = uloc(w, "uBones"); R.wTime = uloc(w, "uTime");
   R.wTex = uloc(w, "uTex"); R.wCam = uloc(w, "uCam"); R.wNL = uloc(w, "uNL"); R.wLPos = uloc(w, "uLPos"); R.wLCol = uloc(w, "uLCol"); R.wLDir = uloc(w, "uLDir");
   R.wAmbSky = uloc(w, "uAmbSky"); R.wAmbGround = uloc(w, "uAmbGround"); R.wSunDir = uloc(w, "uSunDir"); R.wSunCol = uloc(w, "uSunCol");
   R.wFogCol = uloc(w, "uFogCol"); R.wFogDens = uloc(w, "uFogDens"); R.wWet = uloc(w, "uWet"); R.wExp = uloc(w, "uExposure");
@@ -1093,13 +1095,13 @@ void r_frame_begin(const RCam *cam, const REnv *env) {
   g_proj = m4_perspective(cam->fov * 3.14159265f / 180.0f, aspect, 0.045f, g_viewFar);
   /* kamera: przód f=(sin yaw, 0, cos yaw), pitch w górę dodatni */
   M4 rot = m4_mul(m4_rotx(-cam->pitch), m4_roty(3.14159265f - cam->yaw));
-  g_view = m4_mul(rot, m4_translate(-cam->pos.x, -cam->pos.y, -cam->pos.z));
+  g_view = m4_mul(rot, m4_mul(m4_scale(1 / g_spaceK, 1, 1 / g_spaceK), m4_translate(-cam->pos.x, -cam->pos.y, -cam->pos.z)));
   g_vp = m4_mul(g_proj, g_view);
   frustum_extract(&g_vp);
   g_invVP = m4_inverse(g_vp);
   g_camToWorld = m4_inverse(g_view);
-  camRight[0] = g_view.m[0]; camRight[1] = g_view.m[4]; camRight[2] = g_view.m[8];
-  camUp[0] = g_view.m[1]; camUp[1] = g_view.m[5]; camUp[2] = g_view.m[9];
+  camRight[0] = rot.m[0] * g_spaceK; camRight[1] = rot.m[4]; camRight[2] = rot.m[8] * g_spaceK;
+  camUp[0] = rot.m[1] * g_spaceK; camUp[1] = rot.m[5]; camUp[2] = rot.m[9] * g_spaceK;
   nLightsAll = 0;
   R.nglow = 0;
   vmActive = 0;
@@ -1222,6 +1224,7 @@ void r_draw(const GMesh *m, const M4 *model, uint32_t tint) {
     return;
   }
   glUniformMatrix4fv(R.wModel, 1, GL_FALSE, model ? model->m : id.m);
+  { float q = model && g_spaceK != 1 ? 1 / (g_spaceK * g_spaceK) : 1; if (q != R.nsK) { R.nsK = q; glUniform3f(R.wNS, q, 1, q); } }
   set_tint(tint);
   draw_mesh(m);
 }
@@ -1257,6 +1260,7 @@ static void glass_flush(void) {
   for (int i = 0; i < nGlass; i++) {
     glUniform1f(R.wGlass, fmaxf(0.02f, (glassQ[i].tint >> 24) / 255.0f));
     glUniformMatrix4fv(R.wModel, 1, GL_FALSE, glassQ[i].tf.m);
+    { float q = 1 / (g_spaceK * g_spaceK); if (q != R.nsK) { R.nsK = q; glUniform3f(R.wNS, q, 1, q); } }
     set_tint(glassQ[i].tint | 0xFF000000u);
     if (glassQ[i].nd || (i && glassQ[i - 1].nd)) dents_set(glassQ[i].dn, glassQ[i].nd);
     draw_mesh(glassQ[i].m);
@@ -1484,6 +1488,7 @@ void r_frame_end(void) {
     glUniform2f(uloc(R.post, "uRes"), (float)R.rw, (float)R.rh);
     glUniform1f(uloc(R.post, "uTime"), g_time);
     glUniform1f(uloc(R.post, "uSSR"), g_cfg.ssr && R.env.wet > 0.01f ? 1.0f : 0.0f);
+    glUniform1f(uloc(R.post, "uSpace2"), g_spaceK * g_spaceK);
     glUniform1f(uloc(R.post, "uAO"), g_cfg.ssao ? 1.0f : 0.0f);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, R.hdrDepth);

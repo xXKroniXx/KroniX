@@ -20,7 +20,7 @@ enum {
   L_RAMA, L_RAMA_LAST = L_RAMA + 2, /* ramy okien: 1, 2 i 3x2 szyby w skrzydle */
   L_OKNO, L_OKNO_LAST = L_OKNO + 9, /* okna z pokojem w głębi: 5 po ciemku, 5 z lampą */
   L_PROP0, L_PROP_LAST = L_PROP0 + 13, /* wypalone tekstury mebli i rekwizytów ze skanów (tools/props/bake.py) */
-  L_SIGNS3,
+  L_SIGNS3, L_WP_FLORAL, L_WP_DAMASK, L_WP_STRIPE, L_HEXTILE, /* jasne tapety i mozaika podłogowa: barwę nadaje styl wnętrza (wnetrze.c) */
   L_FACE0, L_FACE_LAST = L_FACE0 + 8, /* twarze: 5 męskich, 3 kobiece, dziecko */
   L_COUNT
 };
@@ -38,7 +38,18 @@ enum {
   MD_MAILBOX, MD_PHONE, MD_RADIO, MD_GRAMOPHONE, MD_COUNTER, MD_SAFE, MD_RING, MD_TANK, MD_CEILLAMP,
   MD_SOFA, MD_BOAT, MD_LEDGER, MD_PHOTO, MD_MONEY, MD_BOTTLE, MD_BRIEFCASE, MD_SCONCE,
   MD_UPBASS, MD_DRUMKIT, MD_MIC, MD_BOXRING, MD_ROULETTE, MD_CHALKBOARD, MD_SAX, MD_CLOCK, MD_LOCKERS,
-  MD_STOVE, MD_SINK, MD_WARDROBE, MD_COUCH, MD_ARMCHAIR, MD_DRESSER, MD_FLOORLAMP, MD_COATRACK, MD_CABINET, MD_COUNT
+  MD_STOVE, MD_SINK, MD_WARDROBE, MD_COUCH, MD_ARMCHAIR, MD_DRESSER, MD_FLOORLAMP, MD_COATRACK, MD_CABINET,
+  /* meble.c: wyspy na środek pokoju */
+  MD_COFFEETABLE, MD_KTABLE, MD_CARDTABLE, MD_PUBTABLE, MD_TEATABLE, MD_POOL, MD_PALLET, MD_SACKS, MD_HANDTRUCK, MD_TROLLEY, MD_SCREEN3, MD_LUGGAGE,
+  MD_DISPLAYF, MD_DISPLAYC, MD_SHOWCASE, MD_TYPEDESK, MD_ENGINESTAND, MD_TIRES, MD_SEATSROW, MD_ROPEPOST, MD_PUNCHBAG,
+  /* pod ścianę */
+  MD_SIDEBOARD, MD_CLOCKTALL, MD_PHONOCAB, MD_SLOTM, MD_CIGM, MD_WORKBENCH, MD_IRONSTOVE, MD_BATHTUB, MD_WC, MD_BASIN, MD_ICEBOX, MD_SEWING, MD_NIGHTSTAND,
+  MD_BARRELRACK, MD_TOOLCHEST, MD_MAILBOXES, MD_PHONEBOOTH, MD_BIGSAFE, MD_VITRINE, MD_RADIATOR, MD_SCALE, MD_BREADRACK, MD_CANDLESTAND, MD_CONFESSIONAL,
+  /* drobiazgi w kątach */
+  MD_SPITTOON, MD_UMBRELLAS, MD_BUCKET, MD_BOXES, MD_NEWSBUNDLE, MD_BOTTLECRATE, MD_BOOKPILE, MD_TOYS, MD_PLANTSTAND,
+  /* na ścianę: ściana w z = 0, rzecz wystaje ku -z */
+  MD_WPHOTOS, MD_WCLOCK, MD_WMIRROR, MD_WCALENDAR, MD_WSHELF, MD_WHOOKS, MD_WPOSTER1, MD_WPOSTER2, MD_WPOSTER3, MD_WNOTICE, MD_WPIPES, MD_WFUSE,
+  MD_WDART, MD_WBEER, MD_WMENU, MD_WCROSS, MD_WPHONE, MD_WTOOLS, MD_WEXT, MD_WPLATES, MD_WMAP, MD_WPENNANTS, MD_WMEDCAB, MD_COUNT
 };
 extern float g_windK; /* 0..1: wiatr działający na ubrania (0 we wnętrzu) */
 extern GMesh MODELS[MD_COUNT];
@@ -48,6 +59,8 @@ extern MB MODEL_MB[MD_COUNT]; /* geometria CPU (do wtapiania w statyczną siatk�
 int objmodel_find(const char *name); /* model przedmiotu dla obiektu na mapie (np. "ledger") */
 
 void furniture_build(int md, MB *out); /* furniture.c: meble mieszkań (MD_STOVE..MD_COATRACK) */
+void cash_register(MB *out, M4 tf); /* kasa na ladę (meble.c) */
+void meble_build(int md, MB *out);     /* meble.c: wyposażenie lokali i drobiazgi (MD_COFFEETABLE..MD_WMEDCAB) */
 /* towar na regałach i ladach (goods.c) */
 enum { GD_SPOZYWCZE, GD_ALKOHOL, GD_AKTA, GD_APTEKA, GD_PIEKARNIA, GD_NARZEDZIA, GD_ZEGARY, GD_HERBATA, GD_LOMBARD, GD_TYTON, GD_KSIAZKI, GD_BAR };
 int goods_kind(const char *map);

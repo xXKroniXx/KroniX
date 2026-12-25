@@ -46,7 +46,7 @@ static inline int is_walk(int c) { return c == ',' || c == '*' || c == 'L' || c 
 
 /* ściana: początek krawędzi, kierunek wzdłuż (patrząc na ścianę: w prawo), normalna na zewnątrz */
 typedef struct { float ox, oz, ux, uz, nx, nz; } Face;
-static inline V3 fp(const Face *f, float s, float y, float d) { return v3(f->ox + f->ux * s + f->nx * d, y, f->oz + f->uz * s + f->nz * d); }
+static inline V3 fp(const Face *f, float s, float y, float d) { d *= g_spaceK; return v3(f->ox + f->ux * s + f->nx * d, y, f->oz + f->uz * s + f->nz * d); }
 static inline void fq(const Face *f, float s0, float s1, float y0, float y1, float d) {
   mb_quad_world(O, fp(f, s0, y0, d), fp(f, s1, y0, d), fp(f, s1, y1, d), fp(f, s0, y1, d));
 }
@@ -92,4 +92,28 @@ typedef struct { char typ; PSample *p; int n; float len, hw; } PathRT;
 extern PathRT Tpath[CM_PATH];
 int path_query(float x, float z, int typ, float *h, float *lat, float *dx, float *dz, int *pi); /* 1 = punkt nad/pod jezdnią drogi */
 #define DECK_MIN 0.3f  /* od tej wysokości jezdnia jest „wyższym poziomem” */
+
+/* ---- wnetrze.c: styl i wyposażenie wnętrz */
+enum { TH_NONE, TH_HOME, TH_RICH, TH_BAR, TH_CLUB, TH_CASINO, TH_RESTAURANT, TH_TEA, TH_OFFICE, TH_POLICE, TH_ARCHIVE, TH_BANK, TH_HOSPITAL, TH_PHARMACY, TH_SHOP, TH_TOBACCO,
+       TH_HARDWARE, TH_BAKERY, TH_PAWN, TH_STATION, TH_GASSHOP, TH_BREWERY, TH_WAREHOUSE, TH_FOUNDRY, TH_GARAGE, TH_SALON, TH_GYM, TH_CHURCH, TH_BOOKIE, TH_ATELIER,
+       TH_LOBBY, TH_HOTEL, TH_CINEMA, TH_COUNT };
+/* kafle mebli dostawianych przez dekoratora */
+enum { DR_FIRST = 128, DR_FILL = DR_FIRST, DR_POOL, DR_POOLV, DR_COFFEE, DR_CARD, DR_KTABLE, DR_PUB, DR_TEA, DR_TABLE, DR_PALLET, DR_SACKS, DR_HANDTRUCK, DR_TROLLEY, DR_SCREEN, DR_LUGGAGE,
+       DR_FRUIT, DR_CANS, DR_SHOWCASE, DR_TYPEDESK, DR_ENGINE, DR_TIRES, DR_SEATS, DR_ROPE, DR_PUNCH, DR_SIDEBOARD, DR_CLOCK, DR_PHONO, DR_SLOT, DR_CIG, DR_WORKBENCH, DR_IRONSTOVE,
+       DR_TUB, DR_WC, DR_BASIN, DR_ICEBOX, DR_SEWING, DR_NIGHT, DR_BARRELRACK, DR_TOOLCHEST, DR_MAILBOX, DR_BOOTH, DR_SAFE, DR_VITRINE, DR_SCALE, DR_BREAD, DR_CANDLES, DR_CONFESS,
+       DR_CABINET, DR_LOCKERS, DR_NEWSSTAND, DR_RADIO, DR_COUNT };
+typedef struct { short md; float h, back; u8 place, near_, rug; } DressDef; /* wysokość, odsunięcie ku ścianie */
+typedef struct { int wall; uint32_t wallC; int wain; /* 0 drewno, 1 kafelki, 2 malowana, 3 marmur */ uint32_t wainC, railC, cornC; int fl; uint32_t floorC; int tile, curtain; } RoomStyle;
+const DressDef *dress_def(int c);
+int room_theme(const MapDef *m);
+int room_windows(const MapDef *m);
+int room_brick(const MapDef *m, int c);
+int room_wall_window(const MapDef *m, int tx, int tz, int nx, int nz);
+const RoomStyle *room_style(const MapDef *m);
+int room_table(const MapDef *m, uint32_t h);
+void room_dress(MapDef *m, int mi);
+void room_decor_begin(MapDef *m);
+void room_face_decor(MB *mb, const Face *f, int tx, int tz);
+void room_clutter(MB *mb, KxColl *co);
+void room_rug(MB *mb, float x, float z, float hw, float hd, uint32_t h);
 #endif

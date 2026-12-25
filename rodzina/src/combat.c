@@ -76,6 +76,7 @@ static float bullet_block_t(float ox, float oy, float oz, float dx, float dy, fl
       if (strchr("XktbhPdeBAm", c)) h = 0.6f;
       if (strchr("TpLFIY", c)) h = (c == 'T') ? 2.4f : 0.0f;
       if (c == 'c' || c == 'C') h = 0.8f;
+      if (c >= 128 || (c >= '1' && c <= '8')) h = tile_prop_height(c); /* meble: kula przelatuje nad niskimi */
       if (y < h) return t;
     }
   }
@@ -132,7 +133,7 @@ static Ent *ray_ent(float ox, float oy, float oz, float dx, float dy, float dz, 
     Ent *e = &W.ents[i];
     if (!e->vis || e->dead || e->spawnT > 0) continue;
     if (wantHostile ? !e->hostile : !(e->ally)) continue;
-    float fx = ox - e->x, fz = oz - e->z, r = 0.26f;
+    float fx = ox - e->x, fz = oz - e->z, r = 0.26f * g_spaceK;
     float a = dx * dx + dz * dz, b = 2 * (dx * fx + dz * fz), c = fx * fx + fz * fz - r * r;
     float disc = b * b - 4 * a * c;
     if (disc < 0 || a < 1e-6f) continue;
@@ -150,12 +151,12 @@ static Ent *ray_ent(float ox, float oy, float oz, float dx, float dy, float dz, 
 /* zwraca odległość trafienia (range = pudło) */
 static float player_shot(float spreadYaw, float spreadPitch, int dmg, float range) {
   float yaw = W.yaw + spreadYaw, pitch = W.pitch + spreadPitch;
-  float dx = sinf(yaw) * cosf(pitch), dy = sinf(pitch), dz = cosf(yaw) * cosf(pitch);
+  float dx = sinf(yaw) * cosf(pitch) * g_spaceK, dy = sinf(pitch), dz = cosf(yaw) * cosf(pitch) * g_spaceK; /* wnętrza: skala pozioma */
   float oy = W.gy + 0.78f;
   float wt = bullet_block_t(W.px, oy, W.pz, dx, dy, dz, range);
   float ht, hy;
   Ent *e = ray_ent(W.px, oy, W.pz, dx, dy, dz, wt, 1, &ht, &hy);
-  float pt, ch = cosf(pitch);
+  float pt, ch = cosf(pitch) * g_spaceK;
   if (ch > 0.8f && streetlife_shot(W.px, W.pz, dx / ch, dz / ch, e ? ht * ch : wt * ch, &pt) && oy + dy * pt - W.gy > 0 && oy + dy * pt - W.gy < 0.95f) {
     spark(W.px + dx / ch * pt, oy + dy * pt, W.pz + dz / ch * pt, 0xFFB13E53);
     law_crime(CR_HIT, W.px, W.pz);
@@ -290,7 +291,7 @@ void combat_update(void) {
   int trig = WD[H.weapon].autof ? in.held[BTN_FIRE] : in.pressed[BTN_FIRE];
   if (trig && C.cool <= 0 && C.swapT <= 0) fire();
   /* celownik nad wrogiem */
-  float dx = sinf(W.yaw) * cosf(W.pitch), dy = sinf(W.pitch), dz = cosf(W.yaw) * cosf(W.pitch);
+  float dx = sinf(W.yaw) * cosf(W.pitch) * g_spaceK, dy = sinf(W.pitch), dz = cosf(W.yaw) * cosf(W.pitch) * g_spaceK;
   { float oy = W.gy + 0.78f; if (W.time % 3 == 0) C.aimEnemy = ray_ent(W.px, oy, W.pz, dx, dy, dz, bullet_block_t(W.px, oy, W.pz, dx, dy, dz, 30), 1, NULL, NULL) != NULL; }
 }
 
@@ -320,6 +321,7 @@ static void face(Ent *e, float tx, float tz) { e->ang = atan2f(tx - e->x, tz - e
 
 void combat_move(Ent *e, float tx, float tz, float speed);
 static void move_towards(Ent *e, float tx, float tz, float speed) {
+  speed *= g_spaceK;
   float dx = tx - e->x, dz = tz - e->z;
   float d = sqrtf(dx * dx + dz * dz);
   if (d < 0.05f) { e->moving = 0; return; }
@@ -431,19 +433,19 @@ void combat_ent_update(Ent *e) {
     return;
   }
   /* walka */
-  float range = EN_RANGE[wpn];
+  float range = EN_RANGE[wpn] * (wpn == WPN_FISTS ? g_spaceK : 1);
   if (!los || dist > range * 0.85f) { move_towards(e, tx, tz, speed); return; }
-  if (wpn == WPN_FISTS && dist > 0.75f) { move_towards(e, tx, tz, speed * 1.2f); return; }
+  if (wpn == WPN_FISTS && dist > 0.75f * g_spaceK) { move_towards(e, tx, tz, speed * 1.2f); return; }
   face(e, tx, tz);
   e->moving = 0;
   if ((W.time + e->d->x * 7) % 90 < 20 && wpn != WPN_FISTS) { /* krok w bok */
     float sx = cosf(e->ang), sz = -sinf(e->ang);
     float s = ((e->d->y + W.time / 90) % 2) ? 1.0f : -1.0f;
-    move_circle(&e->x, &e->z, sx * speed * 0.6f * s, sz * speed * 0.6f * s, 0.2f, e);
+    move_circle(&e->x, &e->z, sx * speed * g_spaceK * 0.6f * s, sz * speed * g_spaceK * 0.6f * s, 0.2f, e);
     e->moving = 2;
   }
-  if (wpn != WPN_FISTS && dist < 1.7f) { /* za blisko: cofa się, dalej celując */
-    move_circle(&e->x, &e->z, -sinf(e->ang) * speed * 0.55f, -cosf(e->ang) * speed * 0.55f, 0.2f, e);
+  if (wpn != WPN_FISTS && dist < 1.7f * g_spaceK) { /* za blisko: cofa się, dalej celując */
+    move_circle(&e->x, &e->z, -sinf(e->ang) * speed * g_spaceK * 0.55f, -cosf(e->ang) * speed * g_spaceK * 0.55f, 0.2f, e);
     e->moving = 2;
   }
   if (e->cool > 0) return;

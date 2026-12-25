@@ -397,7 +397,7 @@ void script_update(void) {
       float d = sqrtf(dx * dx + dz * dz);
       if (d > 0.04f && !g_autoplay) {
         e->ang = atan2f(dx, dz);
-        e->x += dx / d * 0.03f; e->z += dz / d * 0.03f;
+        e->x += dx / d * 0.03f * g_spaceK; e->z += dz / d * 0.03f * g_spaceK;
         e->moving = 1;
         return;
       }

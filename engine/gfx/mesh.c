@@ -117,7 +117,9 @@ void mb_sheet(MB *b, const V3 *p, int nu, int nv, float u1, float v1, int two) {
 #undef SP
 }
 /* uv z rzutu na płaszczyznę prostopadłą do dominującej osi normalnej */
+float mb_uvXZ = 1; /* skala pozioma tekstur kładzionych według świata (pomieszczenia ze skalą g_spaceK: 1/k) */
 static void world_uv(V3 p, V3 n, float *u, float *v) {
+  p.x *= mb_uvXZ; p.z *= mb_uvXZ;
   float ax = fabsf(n.x), ay = fabsf(n.y), az = fabsf(n.z);
   if (ay >= ax && ay >= az) { *u = p.x; *v = p.z; }
   else if (ax >= az) { *u = n.x > 0 ? -p.z : p.z; *v = -p.y; }
@@ -378,10 +380,14 @@ void mb_loft(MB *b, const MbRing *r, int n, int seg, float sq, int caps) {
 
 void mb_append_tf(MB *dst, const MB *src, M4 tf) {
   Vert *v = mb_push(dst, src->n);
+  /* skala osobna dla osi: normalne przez odwrotność skali (kolumny macierzy podzielone przez kwadrat długości) */
+  M4 nt = tf; float l2[3];
+  for (int c = 0; c < 3; c++) l2[c] = tf.m[c * 4] * tf.m[c * 4] + tf.m[c * 4 + 1] * tf.m[c * 4 + 1] + tf.m[c * 4 + 2] * tf.m[c * 4 + 2];
+  if (fabsf(l2[0] - l2[1]) + fabsf(l2[1] - l2[2]) > 1e-4f * l2[1] && l2[0] * l2[1] * l2[2] > 1e-12f) for (int c = 0; c < 3; c++) for (int r = 0; r < 3; r++) nt.m[c * 4 + r] /= l2[c];
   for (int i = 0; i < src->n; i++) {
     v[i] = src->v[i];
     V3 p = m4_point(tf, v3(src->v[i].p[0], src->v[i].p[1], src->v[i].p[2]));
-    V3 n = v3norm(m4_dir(tf, v3(src->v[i].n[0], src->v[i].n[1], src->v[i].n[2])));
+    V3 n = v3norm(m4_dir(nt, v3(src->v[i].n[0], src->v[i].n[1], src->v[i].n[2])));
     v[i].p[0] = p.x; v[i].p[1] = p.y; v[i].p[2] = p.z;
     v[i].n[0] = n.x; v[i].n[1] = n.y; v[i].n[2] = n.z;
   }

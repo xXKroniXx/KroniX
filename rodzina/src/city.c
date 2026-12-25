@@ -5,7 +5,7 @@
 #include "kx_prof.h"
 
 /* ---------------------------------------------------------------- kafelki */
-typedef struct { char c; int kind; int floorL; int wallL; float h; } TDef;
+typedef struct { int c; int kind; int floorL; int wallL; float h; } TDef;
 static const TDef TD[] = {
   {'.', K_FLOOR, L_ASPHALT}, {'-', K_FLOOR, L_ASPHALT}, {'|', K_FLOOR, L_ASPHALT}, {',', K_FLOOR, L_SIDEWALK},
   {':', K_FLOOR, L_COBBLE}, {'"', K_FLOOR, L_GRASS}, {'_', K_FLOOR, L_WOODFLOOR}, {'q', K_FLOOR, L_CHECKER},
@@ -33,24 +33,28 @@ static const TDef TD[] = {
   {'N', K_BB, L_WILDGRASS}, {'^', K_BB, L_WILDGRASS},
 };
 #define NTD ((int)(sizeof(TD) / sizeof(TD[0])))
-static const TDef *tdef[128];
+static const TDef *tdef[256];
+static TDef drdef[DR_COUNT - DR_FIRST]; /* meble dekoratora (wnetrze.c) */
 static void tdef_init(void) {
   static int done;
   if (done) return;
   done = 1;
-  for (int i = 0; i < NTD; i++) tdef[(int)TD[i].c] = &TD[i];
+  for (int i = 0; i < NTD; i++) tdef[TD[i].c] = &TD[i];
+  for (int i = 0; i < DR_COUNT - DR_FIRST; i++) { drdef[i] = (TDef){DR_FIRST + i, K_PROP, L_WOODFLOOR, 0, dress_def(DR_FIRST + i)->h}; tdef[DR_FIRST + i] = &drdef[i]; }
 }
-int tile_valid(int c) { tdef_init(); return c > 0 && c < 128 && tdef[c] != NULL; }
-int tile_solid(int c) { tdef_init(); if (c <= 0 || c >= 128 || !tdef[c]) return 1; return tdef[c]->kind != K_FLOOR; }
+int tile_valid(int c) { tdef_init(); return c > 0 && c < 256 && tdef[c] != NULL; }
+int tile_solid(int c) { tdef_init(); if (c <= 0 || c >= 256 || !tdef[c]) return 1; return tdef[c]->kind != K_FLOOR; }
+/* meble pod ścianą blokują dokładnie swoim obrysem (solid_model), a nie całym kaflem: można do nich podejść */
+static int tile_exact(int c) { return c > DR_FILL || (c >= '1' && c <= '6') || c == 'S' || c == 'u' || c == 'f' || c == 'P' || c == 'e'; }
 /* dla ruchu postaci: latarnie, drzewa, filary, rośliny i ławki mają dokładne kształty w siatce kolizji */
 int tile_move_solid(int c) {
   tdef_init();
-  if (c <= 0 || c >= 128 || !tdef[c]) return 1;
+  if (c <= 0 || c >= 256 || !tdef[c]) return 1;
   int k = tdef[c]->kind;
-  return k != K_FLOOR && k != K_BB && c != 'e' && c != 'X' && c != 'k'; /* skrzynie i beczki są ruchome (fizyka) */
+  return k != K_FLOOR && k != K_BB && c != 'X' && c != 'k' && !tile_exact(c); /* skrzynie i beczki są ruchome (fizyka) */
 }
-int tile_kind(int c) { tdef_init(); return c > 0 && c < 128 && tdef[c] ? tdef[c]->kind : K_BLOCK; }
-static const TDef *td_c(int c) { tdef_init(); return (c > 0 && c < 128 && tdef[c]) ? tdef[c] : tdef['x']; }
+int tile_kind(int c) { tdef_init(); return c > 0 && c < 256 && tdef[c] ? tdef[c]->kind : K_BLOCK; }
+static const TDef *td_c(int c) { tdef_init(); return (c > 0 && c < 256 && tdef[c]) ? tdef[c] : tdef['x']; }
 int tile_blocks_sight(int c) {
   const TDef *t = td_c(c);
   if (t->kind == K_BLOCK) return 1;
@@ -109,9 +113,10 @@ static CityReg regTown, regRoom, *R = &regRoom;
 #define ndyn R->ndy
 #define coll R->co
 static int curTag = -1, physReady;
-static GMesh cityMesh;
-static MB mb;
+static GMesh cityMesh, glassMesh; /* glassMesh: szyby gablot (przezroczyste) */
+static MB mb, mbg;
 static int interior;
+#define ROOM_K 1.5f /* ile razy kafel pomieszczenia jest większy niż metry świata */
 KxColl *city_coll(void) { return coll; }
 int city_tile(int x, int z) { return Mp ? tile(x, z) : 'x'; }
 void city_tag(int tag) { curTag = tag; }
@@ -147,7 +152,7 @@ static void fbox(const Face *f, float s0, float s1, float y0, float y1, float d0
 
 void add_dyn(int md, float x, float y, float z, float yaw, float scale, V3 he, float mass) {
   if (ndyn >= MAXDYN) return;
-  dyn[ndyn++] = (DynProp){md, x, y, z, yaw, scale, mass, v3(he.x * scale, he.y * scale, he.z * scale), -1, curTag};
+  dyn[ndyn++] = (DynProp){md, x, y, z, yaw, scale, mass, v3(he.x * scale * g_spaceK, he.y * scale, he.z * scale * g_spaceK), -1, curTag};
 }
 /* po wczytaniu mapy (nowy świat fizyki): wszystkie bryły od nowa */
 void city_phys_begin(void) {
@@ -179,6 +184,7 @@ void city_draw_props(void) {
     float dx = b->p.x - c.x, dz = b->p.z - c.z;
     if (dx * dx + dz * dz > 45 * 45 || !r_visible_sphere(b->p.x, b->p.y, b->p.z, 0.6f)) continue;
     M4 m = m4_mul(kxp_matrix(d->body), m4_mul(m4_translate(0, -d->he.y, 0), m4_scale(d->scale, d->scale, d->scale)));
+    if (g_spaceK != 1) m = m4_mul(m4_translate(b->p.x, b->p.y, b->p.z), m4_mul(r_space(), m4_mul(m4_translate(-b->p.x, -b->p.y, -b->p.z), m)));
     r_draw(&MODELS[d->md], &m, 0);
   }
 }
@@ -253,6 +259,7 @@ static void door_unit(const Face *f, int wallL, uint32_t wcol) {
 }
 
 /* ---------------------------------------------------------------- wnętrza */
+static void furn(int md, float x, float y, float z, float yaw); /* mebel w skali pomieszczenia */
 static int goodsKind;   /* branża wnętrza: co stoi na regałach */
 static int roomWindows; /* wnętrze ma okna na ulicę (nie: piwnice, magazyny, spelunki) */
 /* okno w ścianie wnętrza: widok na kamienice naprzeciwko, rama, zasłony albo krata; jasność według pory dnia przy wejściu */
@@ -272,7 +279,7 @@ static void room_window(const Face *f, uint32_t h, int barred) {
     static const uint32_t C[4] = {0xFF9A3A34, 0xFF5C7A54, 0xFFC0A060, 0xFF5E7090};
     enum { NU = 19, NV = 9 };
     V3 pt[NU * NV];
-    mb_paint(C[(goodsKind * 7 + Mw) & 3], L_CLOTH);
+    mb_paint(C[room_style(Mp)->curtain & 3], L_CLOTH);
     for (int s = 0; s < 2; s++) { /* zasłony: ciężki materiał w fałdach, zebrany taśmą */
       for (int j = 0; j < NV; j++) {
         float t = (float)j / (NV - 1), y = (y1 + 0.075f) * (1 - t) + 0.05f * t, tie = expf(-(t - 0.60f) * (t - 0.60f) * 26), w = 0.215f * (1 - 0.52f * tie), out = 0.115f;
@@ -293,24 +300,35 @@ static void room_window(const Face *f, uint32_t h, int barred) {
   }
   if (day > 0.2f) { V3 p = fp(f, 0.5f, (y0 + y1) * 0.5f, 0.35f); float k = day * (barred ? 0.5f : 1.0f) * (1 - 0.35f * wet); addlight(p.x, p.y, p.z, 1.0f * k, 1.08f * k, 1.15f * k, 3.4f, 0); }
 }
+/* dolna część ściany: boazeria, kafelki, olejna albo marmur */
+static void wainscot(const Face *f, const RoomStyle *rs, float a, float b) {
+  static const int WL[4] = {L_WAINSCOT, L_TILE_WHITE, L_PAINT, L_MARBLE};
+  mb_paint(rs->wainC, WL[rs->wain & 3]);
+  if (rs->wain == 0) { fquad_uv(f, a, b, 0, 0.42f, 0.012f, a, 0, b, 0.5f); return; }
+  P_.uvs = rs->wain == 1 ? 1.4f : 1.0f; fquad(f, a, b, 0, 0.42f, 0.012f);
+  if (rs->wain == 2) { mb_paint(rs->railC, L_PAINT); fbox(f, 0.485f, 0.515f, 0.06f, 0.42f, 0.012f, 0.020f); }
+}
 static void interior_face(const Face *f, int c, int tx, int tz) {
   float ch = Mp->ceil;
   const TDef *t = td_c(c);
   int wl = t->wallL;
+  const RoomStyle *rs = room_style(Mp);
+  int styled = c == 'i' || c == 'j' || c == 'Q'; /* tapeta z mapy ustępuje stylowi lokalu */
   if (c == 'D') { /* ściana z drzwiami: ten sam materiał i boazeria co ściany obok */
     int wx = (int)f->ux, wz = (int)f->uz, n = 0;
     for (int k = 1; k < 4 && (!n || n == 'D'); k++) { n = isblock(tx - wx * k, tz - wz * k) ? tile_at(tx - wx * k, tz - wz * k) : 0; if (!n || n == 'D') n = isblock(tx + wx * k, tz + wz * k) ? tile_at(tx + wx * k, tz + wz * k) : n; }
     if (!n || n == 'D' || n == 'g' || n == 'z') n = 'Q';
-    int nl = td_c(n)->wallL, plain = n == 'M' || n == '#' || n == 'x' || n == 'R' || n == 'w' || n == 'W';
+    int nl = td_c(n)->wallL, plain = n == 'M' || n == '#' || n == 'x' || ((n == 'R' || n == 'w' || n == 'W') && !room_brick(Mp, n));
     P_.uvs = 1;
-    door_unit(f, plain && nl == L_ROOF ? L_CONCRETE : nl, 0xFFFFFFFF);
+    int ns = (n == 'i' || n == 'j' || n == 'Q' || (room_theme(Mp) == TH_BAKERY && !plain)) && rs->wall;
+    door_unit(f, plain && nl == L_ROOF ? L_CONCRETE : ns ? rs->wall : nl, ns ? rs->wallC : 0xFFFFFFFF);
     if (plain) return;
     for (int k = 0; k < 2; k++) {
       float a = k ? 0.79f : 0, b = k ? 1 : 0.21f;
-      mb_paint(0xFFFFFFFF, L_WAINSCOT); fquad_uv(f, a, b, 0, 0.42f, 0.012f, a, 0, b, 0.5f);
-      mb_paint(0xFF3A2414, L_WOOD); fbox(f, a, b, 0.42f, 0.46f, 0, 0.04f); fbox(f, a, b, 0, 0.06f, 0, 0.03f);
+      wainscot(f, rs, a, b);
+      mb_paint(rs->railC, rs->wain ? L_PAINT : L_WOOD); fbox(f, a, b, 0.42f, 0.46f, 0, 0.04f); fbox(f, a, b, 0, 0.06f, 0, 0.03f);
     }
-    mb_paint(0xFFD8CCB0, L_PLASTER); fbox(f, 0, 1, ch - 0.06f, ch, 0, 0.06f);
+    mb_paint(rs->cornC, L_PLASTER); fbox(f, 0, 1, ch - 0.06f, ch, 0, 0.06f);
     return;
   }
   if (c == 'g') { /* witraż */
@@ -320,36 +338,41 @@ static void interior_face(const Face *f, int c, int tx, int tz) {
     fquad_uv(f, 0.2f, 0.8f, 0.6f, ch - 0.3f, 0.01f, 0, 0, 1, 1);
     return;
   }
-  if (c == 'M' || c == '#' || c == 'x' || c == 'R' || c == 'w' || c == 'W') { mb_paint(0xFFFFFFFF, wl == L_ROOF ? L_CONCRETE : wl); fquad(f, 0, 1, 0, ch, 0); return; }
+  int brick = room_brick(Mp, c);
+  if (brick && room_theme(Mp) == TH_BAKERY) styled = 1;
+  if (!brick && (c == 'M' || c == '#' || c == 'x' || c == 'R' || c == 'w' || c == 'W')) { mb_paint(0xFFFFFFFF, wl == L_ROOF ? L_CONCRETE : wl); fquad(f, 0, 1, 0, ch, 0); if (c != 'x') room_face_decor(&mb, f, tx, tz); return; }
   if (c == 'z') { mb_paint(0xFFFFFFFF, L_VELVET); fquad_uv(f, 0, 1, 0, ch, 0.02f, 0, 0, 1, ch); return; }
   /* boazeria + tapeta + listwy; na zewnętrznych narożnikach (koniec ściany) listwy
    * wydłużamy o ich głębokość, żeby zeszły się z listwami ściany prostopadłej */
   int ux = (int)f->ux, uz = (int)f->uz;
   float e0 = isblock(tx - ux, tz - uz) ? 0.0f : 1.0f, e1 = isblock(tx + ux, tz + uz) ? 0.0f : 1.0f;
-  mb_paint(0xFFFFFFFF, L_WAINSCOT);
-  fquad_uv(f, -0.012f * e0, 1 + 0.012f * e1, 0, 0.42f, 0.012f, 0, 0, 1, 0.5f);
-  mb_paint(0xFF3A2414, L_WOOD);
+  wainscot(f, rs, -0.012f * e0, 1 + 0.012f * e1);
+  mb_paint(rs->railC, rs->wain ? L_PAINT : L_WOOD);
   fbox(f, -0.04f * e0, 1 + 0.04f * e1, 0.42f, 0.46f, 0, 0.04f);
   fbox(f, -0.03f * e0, 1 + 0.03f * e1, 0, 0.06f, 0, 0.03f);
-  mb_paint(0xFFFFFFFF, wl); P_.uvs = wl == L_BRICK || wl == L_BRICK_DARK || wl == L_STONE ? 0.62f : 1.5f; /* cegła ma mieć rozmiar cegły */
+  if (styled && rs->wall) wl = rs->wall;
+  mb_paint(styled && rs->wall ? rs->wallC : 0xFFFFFFFF, wl); P_.uvs = wl == L_BRICK || wl == L_BRICK_DARK || wl == L_STONE ? 0.62f : 1.5f; /* cegła ma mieć rozmiar cegły */
   fquad(f, 0, 1, 0.46f, ch, 0);
-  mb_paint(0xFFD8CCB0, L_PLASTER);
+  mb_paint(rs->cornC, L_PLASTER);
   fbox(f, -0.06f * e0, 1 + 0.06f * e1, ch - 0.06f, ch, 0, 0.06f);
   uint32_t h = H32(tx, tz, (int)(f->nx * 3 + f->nz * 7));
   int ix = tx + (int)f->nx, iz = tz + (int)f->nz, tall = tile_prop_height(tile(ix, iz)) > 0.9f; /* przed ścianą stoi szafa albo regał */
-  int outer = tx == 0 || tz == 0 || tx == Mw - 1 || tz == Mh - 1;
-  if (roomWindows && outer && !tall && ((tx + tz) & 1) && h % 5 != 1) { room_window(f, h, 0); return; }
+  if (roomWindows && !tall && room_wall_window(Mp, tx, tz, (int)f->nx, (int)f->nz)) {
+    room_window(f, h, 0);
+    if (td(ix, iz)->kind == K_FLOOR) { V3 p = fp(f, 0.5f, 0, 0.075f); furn(MD_RADIATOR, p.x, 0, p.z, atan2f(-f->nx, -f->nz)); } /* kaloryfer pod oknem */
+    return;
+  }
   if (!tall && h % 9 < 2 && c != 'Q') { /* obrazy: cztery motywy, każdy w ramie */
     int q = (h >> 5) % 4;
-    float u = (q & 1) * 0.5f, v = (q >> 1) * 0.5f, w = q & 1 ? 0.235f : 0.33f, hh = q & 1 ? w / 0.857f : w / 1.299f, yc = 0.93f;
+    float u = (q & 1) * 0.5f, v = (q >> 1) * 0.5f, w = fminf((q & 1 ? 0.235f : 0.33f) * g_spaceK, 0.45f), hh = w / g_spaceK / (q & 1 ? 0.857f : 1.299f), yc = 0.93f;
     mb_paint(0xFF3A2818, L_WOOD); fbox(f, 0.5f - w + 0.012f, 0.5f + w - 0.012f, yc - hh + 0.012f, yc + hh - 0.012f, 0, 0.024f);
     mb_paint(0xFFFFFFFF, L_PAINTING); fquad_uv(f, 0.5f - w, 0.5f + w, yc - hh, yc + hh, 0.026f, u + 0.003f, v + 0.003f, u + 0.497f, v + 0.497f);
   } else if (h % 9 == 3) {
     V3 p = fp(f, 0.5f, 0.95f, 0);
-    model_add(&mb, MD_SCONCE, p.x, p.y, p.z, atan2f(f->nx, f->nz), 1.0f, 0);
+    furn(MD_SCONCE, p.x, p.y, p.z, atan2f(f->nx, f->nz));
     V3 lp = fp(f, 0.5f, 0.95f, 0.25f);
     addlight(lp.x, lp.y, lp.z, 1.3f, 1.0f, 0.6f, 2.6f, 0);
-  }
+  } else if (!tall) room_face_decor(&mb, f, tx, tz);
 }
 
 /* ---------------------------------------------------------------- podłoga, rekwizyty */
@@ -385,8 +408,20 @@ static void floor_tile(int x, int z, int c) {
     }
   }
   float y = 0;
-  mb_paint(0xFFFFFFFF, fl);
+  const RoomStyle *rs = room_style(Mp); uint32_t fc = 0xFFFFFFFF;
+  if (fl == L_WOODFLOOR) { fl = rs->fl; fc = rs->floorC; }
+  if (fl == L_CHECKER && rs->tile) fl = rs->tile;
+  mb_paint(fc, fl);
   P_.uvs = (fl == L_CHECKER || fl == L_SIDEWALK) ? 0.5f : (fl == L_CARPET) ? 0.75f : 1.0f;
+  if (c == 'r') for (int k = 0; k < 4; k++) { /* dywan z mapy: lamówka tam, gdzie się kończy */
+    int nx = x + (k == 0) - (k == 1), nz = z + (k == 2) - (k == 3);
+    if (tile(nx, nz) == 'r' || !isfloor(nx, nz)) continue;
+    static const float W[3][2] = {{0, 0.030f}, {0.030f, 0.075f}, {0.095f, 0.110f}}; static const uint32_t C[3] = {0xFF3A1A16, 0xFFC8A050, 0xFFC8A050};
+    for (int q = 0; q < 3; q++) { float a = W[q][0], b = W[q][1], yy = 0.003f + 0.001f * (k > 1); mb_paint(C[q], L_CARPET); P_.uvs = 1.5f;
+      if (k == 0) mb_quad_world(&mb, v3(X + 1 - b, yy, Z), v3(X + 1 - b, yy, Z + 1), v3(X + 1 - a, yy, Z + 1), v3(X + 1 - a, yy, Z)); if (k == 1) mb_quad_world(&mb, v3(X + a, yy, Z), v3(X + a, yy, Z + 1), v3(X + b, yy, Z + 1), v3(X + b, yy, Z));
+      if (k == 2) mb_quad_world(&mb, v3(X, yy, Z + 1 - b), v3(X, yy, Z + 1 - a), v3(X + 1, yy, Z + 1 - a), v3(X + 1, yy, Z + 1 - b)); if (k == 3) mb_quad_world(&mb, v3(X, yy, Z + a), v3(X, yy, Z + b), v3(X + 1, yy, Z + b), v3(X + 1, yy, Z + a)); }
+    mb_paint(fc, fl); P_.uvs = 0.75f;
+  }
   if (c == 'y') { mb_paint(0xFFE8E0D0, L_CLOTH); y = 0.2f; }
   mb_quad_world(&mb, v3(X, y, Z), v3(X, y, Z + 1), v3(X + 1, y, Z + 1), v3(X + 1, y, Z));
   if (c == 'y') {
@@ -403,17 +438,120 @@ static void floor_tile(int x, int z, int c) {
     mb_quad_world(&mb, v3(X, ch, Z), v3(X + 1, ch, Z), v3(X + 1, ch, Z + 1), v3(X, ch, Z + 1));
     if (cs == 3) {
       mb_paint(0xFF3A2414, L_WOOD);
-      if (x % 2 == 0) mb_box(&mb, v3(X - 0.05f, ch - 0.1f, Z), v3(X + 0.05f, ch, Z + 1));
+      if (x % 2 == 0) mb_box(&mb, v3(X - 0.05f * g_spaceK, ch - 0.1f, Z), v3(X + 0.05f * g_spaceK, ch, Z + 1));
     }
-    if (cs == 4 && z % 2 == 0) { mb_paint(0xFF2A1A10, L_WOOD); mb_box(&mb, v3(X, ch - 0.06f, Z - 0.04f), v3(X + 1, ch, Z + 0.04f)); }
+    if (cs == 4 && z % 2 == 0) { mb_paint(0xFF2A1A10, L_WOOD); mb_box(&mb, v3(X, ch - 0.06f, Z - 0.04f * g_spaceK), v3(X + 1, ch, Z + 0.04f * g_spaceK)); }
   }
 }
 
+/* obrys modelu (x0, z0, x1, z1) liczony raz z siatki: tylko to, co niżej niż 1 */
+static const float *model_bb(int md) {
+  static float bb[MD_COUNT][4]; static u8 have[MD_COUNT];
+  float *b = bb[md];
+  if (!have[md]) {
+    have[md] = 1; b[0] = b[1] = 1e9f; b[2] = b[3] = -1e9f;
+    const MB *m = &MODEL_MB[md];
+    for (int i = 0; i < m->n; i++) { const float *p = m->v[i].p; if (p[1] > 1.0f) continue; if (p[0] < b[0]) b[0] = p[0]; if (p[2] < b[1]) b[1] = p[2]; if (p[0] > b[2]) b[2] = p[0]; if (p[2] > b[3]) b[3] = p[2]; }
+    if (b[2] < b[0]) { b[0] = b[1] = -0.3f; b[2] = b[3] = 0.3f; }
+  }
+  return b;
+}
 #define SHELF_TURN 3.14159265f /* modele mebli przyściennych mają front w stronę -z, a yaw pokazuje w głąb pokoju */
+/* Kafle pomieszczeń są większe niż metry świata (g_spaceK): mebel rozciąga się w poziomie razem z nimi, więc na ekranie ma swoje
+ * prawdziwe wymiary, a pokój nie wygląda jak hala. Put: miejsce modelu, sx = skala szerokości (głębokość zawsze g_spaceK). */
+typedef struct { float x, z, yaw, sx; } Put;
+static M4 put_tf(const Put *p, float y) { return m4_mul(m4_translate(p->x, y, p->z), m4_mul(m4_roty(p->yaw), m4_scale(p->sx, 1, g_spaceK))); }
+static void put_model(int md, const Put *p, float y) { mb_append_tf(&mb, &MODEL_MB[md], put_tf(p, y)); }
+static void put_solid(int md, const Put *p) {
+  const float *b = model_bb(md); float K = g_spaceK, cx = (b[0] + b[2]) * 0.5f * p->sx, cz = (b[1] + b[3]) * 0.5f * K, cs = cosf(p->yaw), sn = sinf(p->yaw);
+  kxc_box(coll, p->x + cx * cs + cz * sn, p->z - cx * sn + cz * cs, (b[2] - b[0]) * 0.5f * p->sx, (b[3] - b[1]) * 0.5f * K, p->yaw, KXC_SOLID);
+}
+static void furn(int md, float x, float y, float z, float yaw) { Put p = {x, z, yaw, g_spaceK}; put_model(md, &p, y); }
+static int door_near(int x, int z) { return tile(x + 1, z) == 'D' || tile(x - 1, z) == 'D' || tile(x, z + 1) == 'D' || tile(x, z - 1) == 'D'; }
+/* kafel obok mebla musi zostać wolny: ściana, inny mebel, przejście przy drzwiach albo czyjeś miejsce */
+static int side_busy(int x, int z) {
+  if (!isfloor(x, z) || door_near(x, z)) return 1;
+  for (int i = 0; i < Mp->nents; i++) if (Mp->ents[i].x == x && Mp->ents[i].y == z) return 1;
+  return 0;
+}
+/* mebel plecami do ściany (yaw: w głąb pokoju); szerszy niż kafel odsuwa się od zajętego sąsiada albo zwęża */
+static Put wall_put(int md, int x, int z, float yaw, int wall) {
+  const float *b = model_bb(md); float K = g_spaceK, fx = sinf(yaw), fz = cosf(yaw), my = yaw + SHELF_TURN, rx = cosf(my), rz = -sinf(my), sx = K, sh = 0;
+  int dx = (int)lroundf(rx), dz = (int)lroundf(rz), bR = side_busy(x + dx, z + dz), bL = side_busy(x - dx, z - dz);
+  float oR = b[2] * K - 0.49f, oL = -b[0] * K - 0.49f;
+  if (oR > 0 || oL > 0) {
+    if (bR && bL) { sx = fminf(K, 0.98f / (b[2] - b[0])); sh = -(b[0] + b[2]) * 0.5f * sx; }
+    else if (bR && oR > 0) sh = -oR;
+    else if (bL && oL > 0) sh = oL;
+  }
+  float back = wall ? 0.495f - b[3] * K : 0;
+  return (Put){x + 0.5f - fx * back + rx * sh, z + 0.5f - fz * back + rz * sh, my, sx};
+}
+static int face_dir_open(int x, int z, float *yaw);
+/* ciąg takich samych mebli (regały, lada, bar): na n kaflach stoi tyle sztuk, ile się mieści przy prawdziwej szerokości.
+ * Zwraca liczbę sztuk tylko dla pierwszego kafla ciągu; join: bez przerw między sztukami. */
+static int run_put(int md, int x, int z, float yaw, int wall, int join, Put *out, int max) {
+  int c = tile(x, z), ax = (int)lroundf(fabsf(cosf(yaw))), az = (int)lroundf(fabsf(sinf(yaw))), n = 1; float y2;
+  #define SAME(a, b) (tile(a, b) == c && (face_dir_open(a, b, &y2), fabsf(y2 - yaw) < 0.1f))
+  if (SAME(x - ax, z - az)) return 0;
+  while (SAME(x + ax * n, z + az * n)) n++;
+  #undef SAME
+  if (n == 1) { out[0] = wall_put(md, x, z, yaw, wall); return 1; }
+  int m = (int)lroundf(n / g_spaceK); if (m < 1) m = 1; if (m > max) m = max;
+  const float *b = model_bb(md); float w = (float)n / m, back = wall ? 0.495f - b[3] * g_spaceK : 0, sx = join ? w : fminf(g_spaceK, w);
+  for (int i = 0; i < m; i++) { float s = (i + 0.5f) * w - 0.5f; out[i] = (Put){x + 0.5f + ax * s - sinf(yaw) * back, z + 0.5f + az * s - cosf(yaw) * back, yaw + SHELF_TURN, sx}; }
+  return m;
+}
+/* towar na meblu: bez rozciągania na boki ponad skalę pomieszczenia */
+static M4 goods_tf(const Put *p, float y, float turn) { Put q = *p; q.yaw += turn; if (q.sx > g_spaceK) q.sx = g_spaceK; return put_tf(&q, y); }
+#define GOODS(call) do { float u_ = mb_uvXZ; mb_uvXZ = 1; call; mb_uvXZ = u_; } while (0)
+static void chairs_round(int x, int z, float r) {
+  static const int D[4][2] = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
+  float X = x + 0.5f, Z = z + 0.5f; r *= g_spaceK;
+  for (int k = 0; k < 4; k++) {
+    if (!isfloor(x + D[k][0], z + D[k][1]) || door_near(x + D[k][0], z + D[k][1])) continue;
+    float cyaw = atan2f((float)-D[k][0], (float)-D[k][1]), j = ((H32(x, z, k) >> 5) % 7 - 3.0f) * 0.05f;
+    furn(MD_CHAIR, X + D[k][0] * r, 0, Z + D[k][1] * r, cyaw + 3.14159f + j); /* oparcie modelu jest po stronie +z: na zewnątrz stołu */
+    add_seat(X + D[k][0] * (r + 0.02f), Z + D[k][1] * (r + 0.02f), cyaw, 0.26f);
+  }
+}
+/* mebel dostawiony przez dekoratora */
+static void dress_tile(int x, int z, int c) {
+  const DressDef *d = dress_def(c); const float K = g_spaceK;
+  float X = x + 0.5f, Z = z + 0.5f, yaw = 0; uint32_t h = H32(x, z, 43);
+  if (c == DR_FILL) return;
+  if (c == DR_POOL) { Put p = {X + 0.5f, Z, 0, fminf(K, 1.3f)}; put_model(MD_POOL, &p, 0); put_solid(MD_POOL, &p); addlight(X + 0.5f, 1.05f, Z, 1.5f, 1.35f, 0.9f, 2.6f, 0); return; }
+  int seats4 = c == DR_CARD || c == DR_KTABLE || c == DR_PUB || c == DR_TEA || c == DR_TABLE, atWall = 0;
+  if (!seats4) for (int k = 0; k < 4; k++) atWall |= isblock(x + (k == 0) - (k == 1), z + (k == 2) - (k == 3));
+  if (atWall) face_dir_open(x, z, &yaw);
+  else if (!seats4) { /* wolno stojące: przodem do najbliższych drzwi */
+    int bx = Mw / 2, bz = Mh, bd = 1 << 30;
+    for (int i = 0; i < Mp->nents; i++) if (Mp->ents[i].type == ENT_WARP) { int a = Mp->ents[i].x - x, b = Mp->ents[i].y - z; if (a * a + b * b < bd) { bd = a * a + b * b; bx = Mp->ents[i].x; bz = Mp->ents[i].y; } }
+    yaw = (abs(bx - x) > abs(bz - z) ? (bx > x ? 1.5708f : -1.5708f) : bz > z ? 0 : 3.14159f) + ((h >> 6) % 7 - 3.0f) * 0.04f;
+  }
+  if (d->rug) room_rug(&mb, X, Z, 0.92f * K, 0.70f * K, H32(x, z, 47));
+  int turned = c == DR_LOCKERS || c == DR_RADIO; /* starsze modele mają front w stronę +z */
+  Put p = {X, Z, yaw + SHELF_TURN, K};
+  if (atWall && d->back > 0) p = wall_put(d->md, x, z, yaw, 1);
+  if (turned) { p.yaw = yaw; if (atWall) { float bk = 0.495f + model_bb(d->md)[1] * K; p.x = X - sinf(yaw) * bk; p.z = Z - cosf(yaw) * bk; } }
+  put_model(d->md, &p, 0); put_solid(d->md, &p);
+  float fx = sinf(yaw), fz = cosf(yaw), px = p.x, pz = p.z;
+  if (seats4) chairs_round(x, z, c == DR_CARD ? 0.46f : 0.40f);
+  if (c == DR_TYPEDESK) { furn(MD_CHAIR, px - fx * 0.36f * K, 0, pz - fz * 0.36f * K, yaw + 3.14159f); add_seat(px - fx * 0.38f * K, pz - fz * 0.38f * K, yaw, 0.26f); }
+  if (c == DR_SEATS) { float q = 0.21f * p.sx; add_seat(px + fz * q, pz - fx * q, yaw, 0.24f); add_seat(px - fz * q, pz + fx * q, yaw, 0.24f); }
+  if (c == DR_CARD) addlight(X, 1.05f, Z, 1.2f, 1.0f, 0.65f, 2.2f, 0);
+  if (c == DR_NIGHT) addlight(px, 0.62f, pz, 1.2f, 0.85f, 0.5f, 1.8f, 0);
+  if (c == DR_TYPEDESK) addlight(px, 0.75f, pz, 0.9f, 0.85f, 0.55f, 1.6f, 0);
+  if (c == DR_CANDLES) addlight(px, 0.7f, pz, 1.5f, 0.95f, 0.45f, 2.6f, 2);
+  if (c == DR_PHONO) addlight(px + fx * 0.35f, 0.5f, pz + fz * 0.35f, 0.5f, 0.35f, 0.15f, 1.2f, 0);
+  if (c == DR_IRONSTOVE) { addlight(px + fx * 0.4f, 0.28f, pz + fz * 0.4f, 1.5f, 0.7f, 0.25f, 2.4f, 2); if (Mp->ceil > 1.5f) { mb_paint(0xFF22201E, L_METAL); mb_cyl(&mb, v3(px - fx * 0.03f, 1.5f, pz - fz * 0.03f), 0.052f * K, 0.052f * K, Mp->ceil - 1.5f, 12, 0); } }
+}
 static void prop_tile(int x, int z, int c) {
   float X = x + 0.5f, Z = z + 0.5f;
   float yaw = 0;
   uint32_t h = H32(x, z, 41);
+  if (c >= DR_FIRST) { dress_tile(x, z, c); return; }
+  const float K = g_spaceK; Put pt[32]; int n;
   switch (c) {
     case 'X': { /* skrzynie: pojedyncza albo stos trzech (każda osobną bryłą) */
       float y0 = (h % 7) * 0.2f - 0.6f, cy = cosf(y0), sy = sinf(y0);
@@ -422,92 +560,113 @@ static void prop_tile(int x, int z, int c) {
       else {
         float o[3][3] = {{-0.14f, 0, 0.02f}, {0.2f, 0, -0.05f}, {0, 0.54f, 0}};
         for (int k = 0; k < 3; k++) {
-          float ox = o[k][0] * cy + o[k][2] * sy, oz = -o[k][0] * sy + o[k][2] * cy;
+          float ox = (o[k][0] * cy + o[k][2] * sy) * K, oz = (-o[k][0] * sy + o[k][2] * cy) * K;
           add_dyn(MD_CRATE, X + ox, o[k][1], Z + oz, y0 + (k == 1 ? 0.3f : k == 2 ? -0.2f : 0), k == 2 ? 0.85f : 1.0f, he, 30);
         }
       }
       break;
     }
-    case 'k': add_dyn(MD_BARREL, X, 0, Z, (h % 9) * 0.7f, 1.0f, v3(0.2f, 0.27f, 0.2f), 55); if (h % 2) add_dyn(MD_BARREL, X + 0.22f, 0, Z - 0.18f, 1.0f, 0.9f, v3(0.2f, 0.27f, 0.2f), 55); break;
+    case 'k': add_dyn(MD_BARREL, X, 0, Z, (h % 9) * 0.7f, 1.0f, v3(0.2f, 0.27f, 0.2f), 55); if (h % 2) add_dyn(MD_BARREL, X + 0.22f * K, 0, Z - 0.18f * K, 1.0f, 0.9f, v3(0.2f, 0.27f, 0.2f), 55); break;
     case 't': {
-      model_add(&mb, MD_TABLE, X, 0, Z, 0, 1.0f, 0);
-      static const int D[4][2] = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
-      for (int k = 0; k < 4; k++) {
-        if (!isfloor(x + D[k][0], z + D[k][1])) continue;
-        float cyaw = atan2f((float)-D[k][0], (float)-D[k][1]);
-        model_add(&mb, MD_CHAIR, X + D[k][0] * 0.38f, 0, Z + D[k][1] * 0.38f, cyaw + 3.14159f, 1.0f, 0); /* oparcie modelu jest po stronie +z: na zewnątrz stołu */
-        add_seat(X + D[k][0] * 0.4f, Z + D[k][1] * 0.4f, cyaw, 0.26f);
-      }
+      int tm = room_table(Mp, h);
+      furn(tm, X, 0, Z, tm == MD_TABLE ? 0 : (h % 4) * 1.5708f * (tm != MD_KTABLE));
+      chairs_round(x, z, tm == MD_CARDTABLE ? 0.46f : 0.38f);
+      if (tm == MD_CARDTABLE) addlight(X, 1.05f, Z, 1.2f, 1.0f, 0.65f, 2.2f, 0);
       break;
     }
-    case 'h': face_dir_open(x, z, &yaw); model_add(&mb, MD_PEW, X, 0, Z, interior ? 3.14159f : yaw, 1.0f, 0); add_seat(X, Z, interior ? 0.0f : yaw + 3.14159f, 0.25f); break;
-    case 'e': face_dir_open(x, z, &yaw); model_add(&mb, MD_BENCH, X, 0.0f, Z, yaw + 3.14159f, 1.0f, 0); kxc_box(coll, X, Z, 0.5f, 0.14f, yaw + 3.14159f, KXC_SOLID); add_seat(X + sinf(yaw) * 0.02f, Z + cosf(yaw) * 0.02f, yaw, 0.25f); break;
+    case 'h': { /* ławy kościelne: zawsze przodem do ołtarza, każda na dwie–trzy osoby */
+      int ax = interior ? 1 : 0, w = 1;
+      if (!interior) { face_dir_open(x, z, &yaw); furn(MD_PEW, X, 0, Z, yaw); add_seat(X, Z, yaw + 3.14159f, 0.25f); break; }
+      if (ax && tile(x - 1, z) == 'h') break;
+      while (tile(x + w, z) == 'h') w++;
+      int m = (int)lroundf(w / K); if (m < 1) m = 1;
+      for (int i = 0; i < m; i++) { Put p = {x + (i + 0.5f) * w / m, Z, 3.14159f, (float)w / m}; put_model(MD_PEW, &p, 0); }
+      for (int i = 0; i < w; i++) add_seat(X + i, Z, 0, 0.25f);
+      break;
+    }
+    case 'e': {
+      int wall = isblock(x + 1, z) || isblock(x - 1, z) || isblock(x, z + 1) || isblock(x, z - 1); face_dir_open(x, z, &yaw);
+      n = run_put(MD_BENCH, x, z, yaw, wall, 0, pt, 32);
+      for (int i = 0; i < n; i++) { put_model(MD_BENCH, &pt[i], 0); put_solid(MD_BENCH, &pt[i]); add_seat(pt[i].x + sinf(yaw) * 0.02f, pt[i].z + cosf(yaw) * 0.02f, yaw, 0.25f); }
+      break;
+    }
     case 'b': {
       face_dir_open(x, z, &yaw);
-      model_add(&mb, MD_BAR, X, 0, Z, yaw, 1.0f, 0);
-      goods_bar(&mb, goodsKind, h, m4_mul(m4_translate(X, 0.6f, Z), m4_roty(yaw)));
+      n = run_put(MD_BAR, x, z, yaw, 0, 1, pt, 32);
       float fx = sinf(yaw), fz = cosf(yaw);
-      if (isfloor((int)floorf(X + fx), (int)floorf(Z + fz)) && h % 2) {
-        model_add(&mb, MD_STOOL, X + fx * 0.55f, 0, Z + fz * 0.55f, 0, 1.0f, 0);
-        add_seat(X + fx * 0.55f, Z + fz * 0.55f, yaw + 3.14159f, 0.36f);
+      for (int i = 0; i < n; i++) {
+        pt[i].yaw = yaw; if (n == 1) { pt[i].x = X; pt[i].z = Z; pt[i].sx = 1; } /* lada łączy się z sąsiadami, więc trzyma się swoich kafli */
+        uint32_t q = H32(x + i, z, 41); float sx = pt[i].x + fx * 0.55f * K, sz = pt[i].z + fz * 0.55f * K;
+        put_model(MD_BAR, &pt[i], 0); GOODS(goods_bar(&mb, goodsKind, q, goods_tf(&pt[i], 0.6f, 0)));
+        if (isfloor((int)floorf(sx), (int)floorf(sz)) && !door_near((int)floorf(sx), (int)floorf(sz)) && q % 4) { furn(MD_STOOL, sx, 0, sz, 0); add_seat(sx, sz, yaw + 3.14159f, 0.36f); }
       }
       break;
     }
-    case 'S': face_dir_open(x, z, &yaw); model_add(&mb, MD_SHELF, X - sinf(yaw) * 0.3f, 0, Z - cosf(yaw) * 0.3f, yaw + SHELF_TURN, 1.0f, 0);
-      goods_shelf(&mb, goodsKind, h, m4_mul(m4_translate(X - sinf(yaw) * 0.3f, 0, Z - cosf(yaw) * 0.3f), m4_roty(yaw + SHELF_TURN))); break;
-    case 'u': face_dir_open(x, z, &yaw); model_add(&mb, MD_BOOKCASE, X - sinf(yaw) * 0.32f, 0, Z - cosf(yaw) * 0.32f, yaw + SHELF_TURN, 1.0f, 0);
-      goods_shelf(&mb, goods_bookcase(Mp->id, goodsKind), h + 9, m4_mul(m4_translate(X - sinf(yaw) * 0.32f, 0, Z - cosf(yaw) * 0.32f), m4_roty(yaw + SHELF_TURN))); break;
-    case 'P': face_dir_open(x, z, &yaw); model_add(&mb, MD_PIANO, X - sinf(yaw) * 0.2f, 0, Z - cosf(yaw) * 0.2f, yaw + SHELF_TURN, 1.0f, 0); break;
-    case 'd': face_dir_open(x, z, &yaw); model_add(&mb, MD_DESK, X, 0, Z, yaw + 3.14159f, 1.0f, 0); break;
-    case 'f':
-      face_dir_open(x, z, &yaw);
-      model_add(&mb, MD_FIREPLACE, X - sinf(yaw) * 0.3f, 0, Z - cosf(yaw) * 0.3f, yaw + SHELF_TURN, 1.0f, 0);
-      addlight(X + sinf(yaw) * 0.2f, 0.35f, Z + cosf(yaw) * 0.2f, 3.0f, 1.4f, 0.5f, 4.5f, 2);
+    case 'S': face_dir_open(x, z, &yaw); n = run_put(MD_SHELF, x, z, yaw, 1, 0, pt, 32);
+      for (int i = 0; i < n; i++) { put_model(MD_SHELF, &pt[i], 0); GOODS(goods_shelf(&mb, goodsKind, H32(x + i, z + i, 41), goods_tf(&pt[i], 0, 0))); put_solid(MD_SHELF, &pt[i]); }
       break;
-    case 'B': face_dir_open(x, z, &yaw); model_add(&mb, MD_BED, X, 0, Z, yaw, 1.0f, 0); break;
-    case 'A':
-      model_add(&mb, MD_ALTAR, X, 0, Z, 0, 1.0f, 0);
-      addlight(X, 0.8f, Z + 0.3f, 1.4f, 1.0f, 0.55f, 2.5f, 2);
+    case 'u': face_dir_open(x, z, &yaw); n = run_put(MD_BOOKCASE, x, z, yaw, 1, 0, pt, 32);
+      for (int i = 0; i < n; i++) { put_model(MD_BOOKCASE, &pt[i], 0); GOODS(goods_shelf(&mb, goods_bookcase(Mp->id, goodsKind), H32(x + i, z + i, 41) + 9, goods_tf(&pt[i], 0, 0))); put_solid(MD_BOOKCASE, &pt[i]); }
       break;
-    case 'V': model_add(&mb, MD_VAT, X, 0, Z, (h % 4) * 1.57f, 1.0f, 0); break;
-    case 'K': { /* lada: drewniana podstawa, szklana gablota z towarem */
+    case 'd': face_dir_open(x, z, &yaw); n = run_put(MD_DESK, x, z, yaw, 0, 1, pt, 32); for (int i = 0; i < n; i++) put_model(MD_DESK, &pt[i], 0); break;
+    case 'f': case 'P': case 'B': case '1': case '2': case '3': case '4': case '5': case '6': { /* pojedyncze meble plecami do ściany */
+      static const struct { char c; int md; } FM[9] = {{'f', MD_FIREPLACE}, {'P', MD_PIANO}, {'B', MD_BED}, {'1', MD_STOVE}, {'2', MD_SINK}, {'3', MD_WARDROBE}, {'4', MD_COUCH}, {'5', MD_ARMCHAIR}, {'6', MD_DRESSER}};
+      int q = 0; while (FM[q].c != c) q++;
       face_dir_open(x, z, &yaw);
-      int ax = isfloor(x + 1, z) || isfloor(x - 1, z) ? 0 : 1; /* lada ciągnie się wzdłuż sąsiadów 'K' */
-      int along = tile(x + 1, z) == 'K' || tile(x - 1, z) == 'K';
-      (void)ax;
-      float cyaw = along ? SHELF_TURN : 1.5708f;
-      mb_paint(0xFFA87850, L_WOOD_LIGHT);
-      mb_rbox(&mb, v3(X - (along ? 0.5f : 0.3f), 0, Z - (along ? 0.3f : 0.5f)), v3(X + (along ? 0.5f : 0.3f), 0.5f, Z + (along ? 0.3f : 0.5f)), 0.01f);
-      mb_paint(0xFF2A1A10, L_WOOD);
-      mb_box(&mb, v3(X - (along ? 0.5f : 0.32f), 0.5f, Z - (along ? 0.32f : 0.5f)), v3(X + (along ? 0.5f : 0.32f), 0.53f, Z + (along ? 0.32f : 0.5f)));
-      /* towar w gablocie: kolorowe pudełka i słoiki */
-      goods_counter(&mb, goodsKind, h, m4_mul(m4_translate(X, 0.53f, Z), m4_roty(cyaw)));
-      mb_paint(0xFFBFD8E0, L_WINDOW); P_.flags = VF_WATER; /* szkło gabloty: lustrzane */
-      if (along) mb_quad_world(&mb, v3(X - 0.5f, 0.68f, Z - 0.3f), v3(X - 0.5f, 0.68f, Z + 0.3f), v3(X + 0.5f, 0.68f, Z + 0.3f), v3(X + 0.5f, 0.68f, Z - 0.3f));
-      else mb_quad_world(&mb, v3(X - 0.3f, 0.68f, Z - 0.5f), v3(X - 0.3f, 0.68f, Z + 0.5f), v3(X + 0.3f, 0.68f, Z + 0.5f), v3(X + 0.3f, 0.68f, Z - 0.5f));
-      (void)cyaw;
-      if (h % 4 == 0) model_add(&mb, MD_PHONE, X + 0.2f, 0.53f, Z, yaw, 0.5f, 0); /* kasa/telefon */
+      float fx = sinf(yaw), fz = cosf(yaw);
+      Put p = wall_put(FM[q].md, x, z, yaw, isblock(x - (int)lroundf(fx), z - (int)lroundf(fz)));
+      if (c == 'B') { /* łóżko: model ma wezgłowie po stronie -z */ float bk = 0.495f + model_bb(MD_BED)[1] * K; p.yaw = yaw; p.x += -fx * bk + (X - p.x) * fabsf(fx); p.z += -fz * bk + (Z - p.z) * fabsf(fz); }
+      if (c == '5' && h % 2) p.yaw += (h >> 4) % 2 ? 0.35f : -0.35f;
+      put_model(FM[q].md, &p, 0); if (c != 'B') put_solid(FM[q].md, &p);
+      if (c == '4') for (int s = -1; s <= 1; s += 2) add_seat(p.x + s * fz * 0.19f * p.sx + fx * 0.07f, p.z - s * fx * 0.19f * p.sx + fz * 0.07f, yaw, 0.21f);
+      if (c == '5') add_seat(p.x + fx * 0.07f, p.z + fz * 0.07f, yaw, 0.21f);
+      if (c == '1') addlight(p.x + fx * 0.45f, 0.62f, p.z + fz * 0.45f, 0.5f, 0.35f, 0.2f, 1.6f, 2);
+      if (c == 'f') addlight(X + fx * 0.3f, 0.35f, Z + fz * 0.3f, 3.0f, 1.4f, 0.5f, 4.5f, 2);
       break;
     }
-    case '1': case '2': case '3': case '4': case '5': case '6': { /* meble mieszkań: plecami do ściany */
-      static const struct { int md; float back, h; } FM[6] = {{MD_STOVE, 0.31f, 0}, {MD_SINK, 0.32f, 0}, {MD_WARDROBE, 0.33f, 0}, {MD_COUCH, 0.24f, 0.21f}, {MD_ARMCHAIR, 0.20f, 0.21f}, {MD_DRESSER, 0.33f, 0}};
-      int q = c - '1';
+    case 'A':
+      furn(MD_ALTAR, X, 0, Z, 0);
+      addlight(X, 0.8f, Z + 0.3f, 1.4f, 1.0f, 0.55f, 2.5f, 2);
+      break;
+    case 'V': furn(MD_VAT, X, 0, Z, (h % 4) * 1.57f); break;
+    case 'K': { /* lada: drewniana podstawa, szklana gablota z towarem; ciągnie się wzdłuż sąsiadów 'K' */
       face_dir_open(x, z, &yaw);
-      float fx = sinf(yaw), fz = cosf(yaw), px = X - fx * FM[q].back, pz = Z - fz * FM[q].back;
-      if (c == '5' && h % 2) yaw += ((h >> 4) % 2 ? 0.35f : -0.35f);
-      model_add(&mb, FM[q].md, px, 0, pz, yaw + SHELF_TURN, 1.0f, 0);
-      if (c == '4') { add_seat(px + fz * 0.19f + fx * 0.05f, pz - fx * 0.19f + fz * 0.05f, yaw, FM[q].h); add_seat(px - fz * 0.19f + fx * 0.05f, pz + fx * 0.19f + fz * 0.05f, yaw, FM[q].h); }
-      if (c == '5') add_seat(px + fx * 0.05f, pz + fz * 0.05f, yaw, FM[q].h);
-      if (c == '1') addlight(px + fx * 0.3f, 0.62f, pz + fz * 0.3f, 0.5f, 0.35f, 0.2f, 1.6f, 2);
+      int along = tile(x + 1, z) == 'K' || tile(x - 1, z) == 'K' || !(tile(x, z + 1) == 'K' || tile(x, z - 1) == 'K'); float a = 0.5f, b = 0.30f * K, bt = 0.315f * K; if (bt > 0.5f) bt = 0.5f;
+      mb_paint(0xFFA87850, L_WOOD_LIGHT);
+      mb_rbox(&mb, v3(X - (along ? a : b), 0, Z - (along ? b : a)), v3(X + (along ? a : b), 0.5f, Z + (along ? b : a)), 0.01f);
+      mb_paint(0xFF2A1A10, L_WOOD);
+      mb_box(&mb, v3(X - (along ? a : bt), 0.5f, Z - (along ? bt : a)), v3(X + (along ? a : bt), 0.53f, Z + (along ? bt : a)));
+      { /* gablota: przezroczyste szyby w mosiężnej ramce, zamknięta na końcach ciągu */
+        int e0 = along ? tile(x - 1, z) != 'K' : tile(x, z - 1) != 'K', e1 = along ? tile(x + 1, z) != 'K' : tile(x, z + 1) != 'K';
+        float q = b * 0.94f, s0 = -a + (e0 ? 0.03f : 0), s1 = a - (e1 ? 0.03f : 0), y0 = 0.53f, y1 = 0.69f, r = 0.007f;
+        #define GP(s, y, d) (along ? v3(X + (s), (y), Z + (d)) : v3(X + (d), (y), Z + (s)))
+        #define BAR3(sa, sb, ya, yb, da, db) do { V3 u_ = GP(sa, ya, da), w_ = GP(sb, yb, db); mb_box(&mb, v3(fminf(u_.x, w_.x), ya, fminf(u_.z, w_.z)), v3(fmaxf(u_.x, w_.x), yb, fmaxf(u_.z, w_.z))); } while (0)
+        mb_paint(0xFFB08A3A, L_BRASS);
+        for (int k = -1; k <= 1; k += 2) { BAR3(s0, s1, y1 - r, y1 + r, k * q - r * K, k * q + r * K); if (e0) BAR3(s0 - r, s0 + r, y0, y1, k * q - r * K, k * q + r * K); if (e1) BAR3(s1 - r, s1 + r, y0, y1, k * q - r * K, k * q + r * K); }
+        if (e0) BAR3(s0 - r, s0 + r, y1 - r, y1 + r, -q, q);
+        if (e1) BAR3(s1 - r, s1 + r, y1 - r, y1 + r, -q, q);
+        mb_paint(0xFFFFFFFF, L_WINDOW);
+        mb_quad_world(&mbg, GP(s0, y1, -q), GP(along ? s0 : s1, y1, along ? q : -q), GP(s1, y1, q), GP(along ? s1 : s0, y1, along ? -q : q));
+        for (int k = -1; k <= 1; k += 2) { int f = (k > 0) == along; mb_quad_world(&mbg, GP(f ? s0 : s1, y0, k * q), GP(f ? s1 : s0, y0, k * q), GP(f ? s1 : s0, y1, k * q), GP(f ? s0 : s1, y1, k * q)); }
+        #undef BAR3
+        #undef GP
+      }
+      if (goodsKind != GD_AKTA && h % 6 == 0) { float u_ = mb_uvXZ; mb_uvXZ = 1; cash_register(&mb, m4_mul(m4_translate(X, 0.697f, Z), m4_mul(m4_roty(yaw + SHELF_TURN), r_space()))); mb_uvXZ = u_; } /* kasa na ladzie */
+      /* towar w gablocie: kolorowe pudełka i słoiki, rozłożone wzdłuż całego ciągu */
+      int dx = along, dz = !along, w = 1;
+      if (tile(x - dx, z - dz) == 'K') break;
+      while (tile(x + dx * w, z + dz * w) == 'K') w++;
+      int m = (int)lroundf(w / K); if (m < 1) m = 1;
+      for (int i = 0; i < m; i++) { float s = (i + 0.5f) * w / m - 0.5f; Put p = {X + dx * s, Z + dz * s, along ? SHELF_TURN : 1.5708f, fminf(K, (float)w / m)}; GOODS(goods_counter(&mb, goodsKind, H32(x + i, z + i, 41), put_tf(&p, 0.53f))); }
       break;
     }
     case 'm':
-      if (goodsKind == GD_AKTA) { face_dir_open(x, z, &yaw); model_add(&mb, MD_CABINET, X - sinf(yaw) * 0.28f, 0, Z - cosf(yaw) * 0.28f, yaw + SHELF_TURN, 1.0f, 0); break; }
-      model_add(&mb, MD_MACHINE, X, 0, Z, (h % 4) * 1.57f, 1.0f, 0); break;
+      if (goodsKind == GD_AKTA) { face_dir_open(x, z, &yaw); n = run_put(MD_CABINET, x, z, yaw, 1, 0, pt, 32); for (int i = 0; i < n; i++) put_model(MD_CABINET, &pt[i], 0); break; }
+      furn(MD_MACHINE, X, 0, Z, (h % 4) * 1.57f); break;
     case 'Y': model_add(&mb, MD_RING, X, 0, Z, 0, 1.0f, 0); break;
     case 'F': case 'I': {
-      int horiz = isfloor(x, z - 1) || isfloor(x, z + 1);
-      model_add(&mb, c == 'F' ? MD_FENCE : MD_BARS, X, 0, Z, horiz ? 0 : 1.5708f, 1.0f, 0);
+      int horiz = isfloor(x, z - 1) || isfloor(x, z + 1); Put p = {X, Z, horiz ? 0 : 1.5708f, 1};
+      put_model(c == 'F' ? MD_FENCE : MD_BARS, &p, 0);
       break;
     }
   }
@@ -516,15 +675,15 @@ static void prop_tile(int x, int z, int c) {
 static void bb_tile(int x, int z, int c) {
   float X = x + 0.5f, Z = z + 0.5f;
   if (c == 'T') { model_add(&mb, MD_TREE, X, 0.06f, Z, (x * 7 + z) * 0.4f, 1.0f, 0); kxc_circle(coll, X, Z, 0.16f, KXC_SOLID | KXC_CAR); }
-  else if (c == 'p') { model_add(&mb, MD_PLANT, X, 0, Z, 0, 1.0f, 0); kxc_circle(coll, X, Z, 0.22f, KXC_SOLID); }
+  else if (c == 'p') { furn(MD_PLANT, X, 0, Z, 0); kxc_circle(coll, X, Z, 0.22f, KXC_SOLID); }
   else if (c == '7') { /* lampa podłogowa */
     kxc_circle(coll, X, Z, 0.12f, KXC_SOLID);
-    model_add(&mb, MD_FLOORLAMP, X, 0, Z, 0, 1.0f, 0);
+    furn(MD_FLOORLAMP, X, 0, Z, 0);
     addlight(X, 0.95f, Z, 1.7f, 1.15f, 0.62f, 3.4f, 0);
-  } else if (c == '8') { kxc_circle(coll, X, Z, 0.15f, KXC_SOLID); model_add(&mb, MD_COATRACK, X, 0, Z, (x * 5 + z) * 0.7f, 1.0f, 0); }
+  } else if (c == '8') { kxc_circle(coll, X, Z, 0.15f, KXC_SOLID); furn(MD_COATRACK, X, 0, Z, (x * 5 + z) * 0.7f); }
   else if (c == 'L') { /* lampa stojąca */
     kxc_circle(coll, X, Z, 0.22f, KXC_SOLID);
-    model_add(&mb, MD_PLANT, X, 0, Z, 0, 1.0f, 0);
+    furn(MD_PLANT, X, 0, Z, 0);
     addlight(X, 1.2f, Z, 1.8f, 1.4f, 0.9f, 4, 0);
   }
 }
@@ -535,12 +694,9 @@ void city_relight(void) { if (Mp && !Mp->city && ndyn == 0 && roomWindows) city_
 void city_build(MapDef *m) {
   Mp = m; Mw = m->w; Mh = m->h;
   interior = m->interior;
+  g_spaceK = interior && !m->city ? ROOM_K : 1; mb_uvXZ = 1; /* wnętrza: kafel to 1,27 m, a nie 1,9 m */
   goodsKind = goods_kind(m->id);
-  {
-    static const char *NOWIN[] = {"melina", "kasyno", "klub", "archiwum", "browar", "hala", "huta", "op_magazyn", "op_ulica", "kosciol", "bukmacher", "warsztat"};
-    roomWindows = 1;
-    for (unsigned i = 0; i < sizeof NOWIN / sizeof *NOWIN; i++) if (!strcmp(NOWIN[i], m->id)) roomWindows = 0;
-  }
+  roomWindows = room_windows(m);
   physReady = 0;
   tdef_init();
   if (m->city) { /* miasto: budowane raz, potem tylko strumieniowane */
@@ -555,8 +711,9 @@ void city_build(MapDef *m) {
   curTag = -1;
   if (coll) kxc_free(coll);
   coll = kxc_create(Mw, Mh);
-  if (!mb.v) mb_init(&mb);
-  mb_reset(&mb);
+  if (!mb.v) { mb_init(&mb); mb_init(&mbg); }
+  mb_reset(&mb); mb_reset(&mbg);
+  room_decor_begin(m); mb_uvXZ = 1 / g_spaceK;
   for (int z = 0; z < Mh; z++)
     for (int x = 0; x < Mw; x++) {
       int c = tile(x, z);
@@ -579,6 +736,7 @@ void city_build(MapDef *m) {
         interior_face(&f, c, x, z);
       }
     }
+  room_clutter(&mb, coll);
   /* światła wnętrz: żyrandole w siatce */
     for (int z = 1; z < Mh - 1; z++)
       for (int x = 1; x < Mw - 1; x++) {
@@ -588,18 +746,18 @@ void city_build(MapDef *m) {
         int ls = Mp->lampStyle ? Mp->lampStyle : warehouse ? 1 : 0;
         float tr = Mp->tint[0] > 0 ? Mp->tint[0] : 1, tg = Mp->tint[1] > 0 ? Mp->tint[1] : 1, tb = Mp->tint[2] > 0 ? Mp->tint[2] : 1;
         float X = x + 0.5f, Z = z + 0.5f;
-        if (ls == 0 || ls == 1) model_add(&mb, ls ? MD_CEILLAMP : MD_CHANDELIER, X, ch, Z, 0, 1.0f, 0);
+        if (ls == 0 || ls == 1) furn(ls ? MD_CEILLAMP : MD_CHANDELIER, X, ch, Z, 0);
         if (ls == 2) { /* chińskie lampiony: czerwone kule z frędzlami */
           for (int k = -1; k <= 1; k += 2) {
             float lx = X + k * 0.5f;
             mb_paint(0xFF2A1A10, L_METAL); mb_box(&mb, v3(lx - 0.005f, ch - 0.35f, Z - 0.005f), v3(lx + 0.005f, ch, Z + 0.005f));
-            mb_paint(0xFFE83A28, L_WHITE); P_.emis = 0.7f; mb_sphere(&mb, v3(lx, ch - 0.45f, Z), 0.11f, 0.13f, 0.11f, 10);
+            mb_paint(0xFFE83A28, L_WHITE); P_.emis = 0.7f; mb_sphere(&mb, v3(lx, ch - 0.45f, Z), 0.11f * g_spaceK, 0.13f, 0.11f * g_spaceK, 14);
             mb_paint(0xFFE8C048, L_BRASS); mb_box(&mb, v3(lx - 0.03f, ch - 0.6f, Z - 0.03f), v3(lx + 0.03f, ch - 0.57f, Z + 0.03f));
           }
         }
         if (ls == 3) { /* mleczne kule na łańcuszku */
           mb_paint(0xFF2A2C30, L_METAL); mb_box(&mb, v3(X - 0.006f, ch - 0.4f, Z - 0.006f), v3(X + 0.006f, ch, Z + 0.006f));
-          mb_paint(0xFFFFF4E0, L_WHITE); P_.emis = 0.9f; mb_sphere(&mb, v3(X, ch - 0.48f, Z), 0.1f, 0.1f, 0.1f, 10);
+          mb_paint(0xFFFFF4E0, L_WHITE); P_.emis = 0.9f; mb_sphere(&mb, v3(X, ch - 0.48f, Z), 0.1f * g_spaceK, 0.1f, 0.1f * g_spaceK, 16);
         }
         float lr = ls == 2 ? 2.4f : 2.0f, lg = ls == 2 ? 0.9f : 1.55f, lb = ls == 2 ? 0.6f : 0.95f;
         addlight(X, ch - 0.6f, Z, lr * tr, lg * tg, lb * tb, 6.5f, 0);
@@ -616,9 +774,11 @@ void city_build(MapDef *m) {
     if (cityMesh.vao) gm_free(&cityMesh);
     double t0 = kx_time_now();
     cityMesh = gm_upload(&mb);
+    if (glassMesh.vao) { gm_free(&glassMesh); memset(&glassMesh, 0, sizeof glassMesh); }
+    if (mbg.n) glassMesh = gm_upload(&mbg);
     if (KX_ENV("KX_MESHSTAT")) printf("[siatka] %-14s trójkąty %6d, wierzchołki %6d, światła %d, wysłanie %.1f ms\n", Mp->id, mb.n / 3, cityMesh.n, nclights, (kx_time_now() - t0) * 1000);
   }
-  mb_paint(0xFFFFFFFF, L_WHITE);
+  mb_paint(0xFFFFFFFF, L_WHITE); mb_uvXZ = 1;
 }
 void city_stream(float x, float z, int sync) { if (Mp && Mp->city) town_stream(x, z, sync); }
 
@@ -670,5 +830,5 @@ void city_steam(float time) {
 
 void city_draw(void) {
   if (Mp && Mp->city) town_draw(fminf(400.0f, r_fog_far())); /* za gęstą mgłą i tak nic nie widać */
-  else r_draw(&cityMesh, NULL, 0);
+  else { r_draw(&cityMesh, NULL, 0); if (glassMesh.vao) r_draw_glass(&glassMesh, NULL, 0x22FFFFFF); }
 }

@@ -201,31 +201,30 @@ static void t_plaster(void) {
     }
   relief(0.8f, 0);
 }
+/* adamaszek: palmeta z liśćmi w siatce ostrołuków, co drugi rząd przesunięty o pół motywu */
+static float dleaf(float x, float y, float cx, float cy, float a, float la, float lb) { /* liść: elipsa zwężona ku końcowi; >0 w środku */
+  float dx = x - cx, dy = y - cy, u = (dx * sinf(a) - dy * cosf(a)) / la, v = (dx * cosf(a) + dy * sinf(a)) / (lb * (1.05f - 0.55f * u));
+  return u > 1 || u < -1 ? -1 : 1 - (u * u + v * v);
+}
 static void damask(C4 bg, C4 fg, int seed) {
-  fill(bg, 0.12f);
-  for (int y = 0; y < N; y++)
-    for (int x = 0; x < N; x++) {
-      /* motyw w komórce 128x170, symetria lustrzana */
-      int cw = 128, ch = 128;
-      int cx = x % cw, cy = y % ch;
-      int sh = ((y / ch) & 1) ? cw / 2 : 0;
-      cx = (x + sh) % cw;
-      float px = fabsf(cx - cw / 2.0f) / (cw / 2.0f), py = (cy - ch / 2.0f) / (ch / 2.0f);
-      float m = 0;
-      float r1 = sqrtf(px * px * 2.2f + (py + 0.1f) * (py + 0.1f));
-      if (r1 < 0.55f && r1 > 0.38f) m = 1;
-      if (fabsf(py + 0.1f) < 0.08f && px < 0.75f) m = 1;
-      float r2 = sqrtf((px - 0.35f) * (px - 0.35f) * 4 + (py - 0.55f) * (py - 0.55f) * 3);
-      if (r2 < 0.35f) m = 1;
-      float r3 = sqrtf(px * px * 6 + (py + 0.75f) * (py + 0.75f) * 6);
-      if (r3 < 0.5f) m = 1;
-      if (px < 0.06f && py > -0.5f && py < 0.9f) m = 1;
-      float n = fbm((float)x / N, (float)y / N, 8, 3, seed);
-      C4 c = m ? fg : bg;
-      c = mulc(c, 0.9f + 0.2f * n);
-      c.a = m ? 0.35f : 0.1f;
-      PX(x, y) = c;
-    }
+  enum { CW = 256, CH = 256 };
+  static float M[CH][CW / 2 + 1];
+  for (int y = 0; y < CH; y++) for (int x = 0; x <= CW / 2; x++) {
+    float px = x / (CW / 2.0f), py = (y + 0.5f - CH / 2.0f) / (CH / 2.0f), m = -1;
+    for (int k = 0; k < 5; k++) { float a = k * 0.42f, r = 0.36f - 0.022f * k; m = fmaxf(m, dleaf(px, py, sinf(a) * r, 0.06f - cosf(a) * r, a, 0.25f - 0.022f * k, 0.070f - 0.004f * k)); } /* wachlarz */
+    m = fmaxf(m, dleaf(px, py, 0, -0.01f, 0, 0.17f, 0.085f) * 1.0f);
+    for (int k = 0; k < 3; k++) { float a = 2.55f - k * 0.55f, r = 0.30f; m = fmaxf(m, dleaf(px, py, sinf(a) * r * 1.15f, 0.20f - cosf(a) * r, a, 0.20f - 0.02f * k, 0.055f)); } /* liście pod palmetą */
+    m = fmaxf(m, dleaf(px, py, 0, 0.62f, 3.1416f, 0.15f, 0.045f)); m = fmaxf(m, dleaf(px, py, 0.10f, 0.74f, 2.2f, 0.10f, 0.035f)); m = fmaxf(m, dleaf(px, py, 0, -0.80f, 0, 0.10f, 0.045f));
+    float bx = 0.71f + 0.21f * cosf(py * 3.14159f), d = fabsf(px - bx); /* ostrołuk z listkami */
+    m = fmaxf(m, 1 - d * d / (0.016f * 0.016f));
+    for (int k = -4; k <= 4; k++) { float q = k * 0.21f + 0.1f, lx = 0.71f + 0.21f * cosf(q * 3.14159f), sg = k & 1 ? 1.0f : -1.0f; m = fmaxf(m, dleaf(px, py, lx + sg * 0.075f, q, sg * 0.75f, 0.095f, 0.038f)); }
+    M[y][x] = m;
+  }
+  for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) {
+    int cy = y % CH, cx = (x + ((y / CH) & 1 ? CW / 2 : 0)) % CW, mx = cx < CW / 2 ? CW / 2 - cx : cx - CW / 2; float v = M[cy][mx], m = v > 0 ? fminf(1, v * 7) : 0;
+    C4 c = mulc(mixc(bg, fg, m * (0.80f + 0.20f * fminf(1, v))), 0.92f + 0.16f * fbm((float)x / N, (float)y / N, 8, 3, seed)); c.a = 0.10f + 0.16f * m;
+    PX(x, y) = c; HX(x, y) = m;
+  }
 }
 static void t_wall_green(void) {
   fill(rgb(0x2F4A3A), 0.1f);
@@ -239,6 +238,43 @@ static void t_wall_green(void) {
       c.a = 0.12f;
       PX(x, y) = c;
     }
+}
+/* jasne tapety do barwienia: łąka z różami, adamaszek, prążki z girlandą; oraz sześciokątna mozaika podłogowa */
+static void t_wp_floral(void) {
+  fill(rgb(0xEFE8D8), 0.1f);
+  for (int k = 0; k < 40; k++) {
+    float cx = rnd01(k, 1, 733) * N, cy = rnd01(k, 2, 733) * N, s = 20 + 16 * rnd01(k, 3, 733); int st = k % 3;
+    for (int l = 0; l < 7; l++) { /* liście i płatki jako elipsy, z zawijaniem na brzegach */
+      float a = l * 0.8976f + k, r = l < 3 ? s * 1.15f : 0, ex = cx + cosf(a) * r, ey = cy + sinf(a) * r, ra = l < 3 ? s * 0.62f : s * (1.0f - (l - 3) * 0.22f), rb = l < 3 ? s * 0.24f : ra * 0.9f;
+      C4 c = l < 3 ? rgb(0xB8BE9A) : mixc(rgb(st == 0 ? 0xE0B4A8 : st == 1 ? 0xD8C49A : 0xC8B8C4), rgb(0xC08878), (l - 3) * 0.22f);
+      for (int y = (int)(ey - ra - 2); y <= ey + ra + 2; y++) for (int x = (int)(ex - ra - 2); x <= ex + ra + 2; x++) {
+        float dx = x - ex, dy = y - ey, u = (dx * cosf(a) + dy * sinf(a)) / ra, v = (-dx * sinf(a) + dy * cosf(a)) / rb, d = u * u + v * v;
+        if (d < 1) { c.a = 0.1f; PX((x % N + N) % N, (y % N + N) % N) = mulc(c, 0.92f + 0.10f * (1 - d)); }
+      }
+    }
+  }
+}
+static void t_wp_stripe(void) {
+  for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) {
+    int sx = x % 128; float w = 6 * sinf(y * 6.2832f / 128);
+    C4 c = sx < 64 ? rgb(0xEDE6D6) : rgb(0xDDD3BE);
+    if (sx == 0 || sx == 1 || sx == 63 || sx == 64) c = rgb(0xB09A6A);
+    if (sx > 64) { float d = fabsf(sx - 96 - w); if (d < 1.6f) c = rgb(0xA8AE8A); float yy = fmodf((float)y, 64) - 32, r = sqrtf((sx - 96 + w * 0.4f) * (sx - 96 + w * 0.4f) + yy * yy); if (r < 9) c = r < 4 ? rgb(0xC09070) : rgb(0xD8B49A); }
+    c = mulc(c, 0.95f + 0.09f * fbm((float)x / N, (float)y / N, 8, 3, 65)); c.a = 0.12f; PX(x, y) = c;
+  }
+}
+static void t_hextile(void) { /* mozaika z sześciokątów: biała z ciemnymi kwiatkami */
+  float R = N / 24.0f, hx = R, hy = N / 28.0f;
+  for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) {
+    float best = 1e9f, sec = 1e9f; int bi = 0, bj = 0; int j0 = (int)(y / hy);
+    for (int j = j0 - 1; j <= j0 + 2; j++) for (int i = (int)(x / hx) - 1; i <= (int)(x / hx) + 2; i++) { float cx = (i + ((j & 1) ? 0.5f : 0)) * hx, cy = j * hy, d = (x - cx) * (x - cx) + (y - cy) * (y - cy) * 1.0f; if (d < best) { sec = best; best = d; bi = i; bj = j; } else if (d < sec) sec = d; }
+    int ii = ((bi % 24) + 24) % 24, jj = ((bj % 28) + 28) % 28, dk = 0; /* kwiatek: środek i sześć sąsiadów co 8 x 14 */
+    { int gx = (ii + 4) % 8 - 4 + (jj >= 14 ? 0 : 0), gy = jj % 14 - 7; int ox = (jj / 14) & 1 ? 4 : 0; gx = ((ii + ox) % 8) - 4; if (gy == 0) dk = gx >= -1 && gx <= 1 ? (gx ? 1 : 2) : 0; if (gy == 1 || gy == -1) dk = gx == 0 || gx == -1; }
+    C4 c = dk == 1 ? rgb(0x4A5A62) : dk == 2 ? rgb(0xB89A5A) : mulc(rgb(0xE6E2D8), 0.94f + 0.08f * rnd01(ii, jj, 271));
+    float e = sqrtf(sec) - sqrtf(best), h = 1; if (e < 2.2f) { c = rgb(0x8E897E); h = 0.35f; }
+    c.a = 0.75f; PX(x, y) = c; HX(x, y) = h;
+  }
+  relief(1.0f, 0);
 }
 static void planks(uint32_t a, uint32_t b, int count, float gloss, int seed, int stagger) {
   int pw = N / count;
@@ -1160,6 +1196,7 @@ static const Mat MT[] = {
   {L_TABLECLOTH, "rough_linen", 0, 0.8f, 1, 0.8f, 1, 1, MK_CLOTH, 0},
   {L_AWNING, "rough_linen", 0, 0.8f, 1, 0.8f, 1, 1, MK_CLOTH, 0.12f},
   {L_WALLPAPER_RED, "tapeta_cz", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0.14f},
+  {L_WP_FLORAL, NULL, 0, 0, 1, 0, 1, 1, MK_PLAIN, 0.10f}, {L_WP_DAMASK, NULL, 0, 0, 1, 0, 1, 1, MK_PLAIN, 0.10f}, {L_WP_STRIPE, NULL, 0, 0, 1, 0, 1, 1, MK_PLAIN, 0.10f}, {L_HEXTILE, NULL, 0, 0, 1, 0, 1, 1, MK_PLAIN, 0.06f},
   {L_WALLPAPER_GREEN, "tapeta_zi", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0.14f},
   {L_TILE_WHITE, "white_stucco", 0, 0.4f, 1, 0.15f, 1, 1, MK_PLAIN, 0.06f},
   {L_CHECKER, "concrete_floor_02", 0, 0.22f, 2, 0.08f, 1, 1, MK_PLAIN, 0.08f},
@@ -1225,6 +1262,10 @@ void tex_generate(void) {
       case L_PLASTER: t_plaster(); break;
       case L_WALLPAPER_RED: damask(rgb(0x5A1218), rgb(0x7A2A26), 421); break;
       case L_WALLPAPER_GREEN: t_wall_green(); break;
+      case L_WP_FLORAL: t_wp_floral(); break;
+      case L_WP_DAMASK: damask(rgb(0xDCD2BE), rgb(0xF0E9DA), 423); break;
+      case L_WP_STRIPE: t_wp_stripe(); break;
+      case L_HEXTILE: t_hextile(); break;
       case L_WOODFLOOR: planks(0x745030, 0x9C6E44, 6, 0.5f, 431, 1); break;
       case L_PARQUET: t_parquet(); break;
       case L_CHECKER: t_checker(); break;

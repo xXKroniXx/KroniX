@@ -150,7 +150,7 @@ void settings_save(void) {
   settings_path(p, sizeof p);
   FILE *f = fopen(p, "w");
   if (!f) return;
-  fprintf(f, "glosnosc %d\nmysz %d\njakosc %d\nfov %d\nkolysanie %d\ndynres %d\n", g_volume, g_mouse_sens, g_quality, g_cfg.fov, g_headbob, g_cfg.dynres);
+  fprintf(f, "glosnosc %d\nmysz %d\njakosc %d\nfovv %d\nkolysanie %d\ndynres %d\n", g_volume, g_mouse_sens, g_quality, g_cfg.fov, g_headbob, g_cfg.dynres);
   fclose(f);
 }
 void settings_load(void) {
@@ -163,7 +163,7 @@ void settings_load(void) {
     if (!strcmp(k, "glosnosc")) g_volume = CLAMP(v, 0, 10);
     else if (!strcmp(k, "mysz")) g_mouse_sens = CLAMP(v, 1, 10);
     else if (!strcmp(k, "jakosc")) g_quality = CLAMP(v, 0, 3);
-    else if (!strcmp(k, "fov")) g_cfg.fov = CLAMP(v, 60, 100);
+    else if (!strcmp(k, "fovv")) g_cfg.fov = CLAMP(v, 50, 86);
     else if (!strcmp(k, "kolysanie")) g_headbob = CLAMP(v, 0, 2);
     else if (!strcmp(k, "dynres")) g_cfg.dynres = v ? 1 : 0;
   }
@@ -224,7 +224,7 @@ static void opt_change(int d) {
     case 0: g_volume = CLAMP(g_volume + d, 0, 10); break;
     case 1: g_mouse_sens = CLAMP(g_mouse_sens + d, 1, 10); break;
     case 2: quality_apply(g_quality + d); break;
-    case 3: g_cfg.fov = CLAMP(g_cfg.fov + d * 5, 60, 100); break;
+    case 3: g_cfg.fov = CLAMP(g_cfg.fov + d * 3, 50, 86); break;
     case 4: g_headbob = CLAMP(g_headbob + d, 0, 2); break;
     case 5: g_cfg.dynres = !g_cfg.dynres; if (!g_cfg.dynres) quality_apply(g_quality); break;
     case 6: g_prof_show = !g_prof_show; break;
@@ -355,7 +355,7 @@ static void view_options(void) {
     if (i == 0) snprintf(v, sizeof v, "%d", g_volume);
     if (i == 1) snprintf(v, sizeof v, "%d", g_mouse_sens);
     if (i == 2) snprintf(v, sizeof v, "%s", QNAMES[g_quality]);
-    if (i == 3) snprintf(v, sizeof v, "%d°", g_cfg.fov);
+    if (i == 3) snprintf(v, sizeof v, "%d°", (int)(2 * atanf(tanf(g_cfg.fov * PI_F / 360) * 16 / 9) * 180 / PI_F + 0.5f)); /* pokazujemy kąt w poziomie */
     if (i == 4) snprintf(v, sizeof v, "%s", g_headbob == 0 ? "wyłączone" : g_headbob == 1 ? "słabe" : "normalne");
     if (i == 5) snprintf(v, sizeof v, "%s", g_cfg.dynres ? "włączona" : "wyłączona");
     if (i == 6) snprintf(v, sizeof v, "%s", g_prof_show ? "widoczny" : "ukryty");

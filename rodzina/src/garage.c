@@ -309,7 +309,7 @@ void garage_update(void) {
 }
 int garage_cam(RCam *cam) {
   if (g_mode != MODE_GARAGE) return 0;
-  float r = 2.75f, h = 1.12f + 0.12f * sinf(orbit * 0.7f), px = stX + cosf(orbit) * r, pz = stZ + sinf(orbit) * r;
+  float r = 2.75f, h = 1.12f + 0.12f * sinf(orbit * 0.7f), k = fminf(g_spaceK, 1.3f), px = stX + cosf(orbit) * r * k, pz = stZ + sinf(orbit) * r * k;
   /* auto w prawej części kadru: panel zajmuje lewą */
   float dx = stX - px, dz = stZ - pz, l = sqrtf(dx * dx + dz * dz), tx = stX + dz / l * 0.0f, tz = stZ - dx / l * 0.0f;
   cam->pos = v3(px, h, pz);

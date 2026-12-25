@@ -230,6 +230,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "raise")) world_debug_raise();
   else if (!strcmp(t[0], "go") && n >= 5) world_debug_go((float)atof(t[1]), (float)atof(t[2]), (float)atof(t[3]), atoi(t[4])); /* obrót, przód, bok, animacja */
   else if (!strcmp(t[0], "clip") && n >= 2) world_debug_clip(human_clip(t[1]), n > 2 ? (float)atof(t[2]) : -1); /* clip NAZWA [0..1]: poza ustawionych postaci */
+  else if (!strcmp(t[0], "reach")) world_reach_test();
   else if (!strcmp(t[0], "lineup") && n >= 4) { /* lineup ANIM YAW typ1 typ2 ... */
     int ty[8], k = 0;
     for (int i = 3; i < n && k < 8; i++) { int h = t[i][0] == '@' ? human_variant(atoi(t[i] + 1), (unsigned)atoi(strchr(t[i], '.') ? strchr(t[i], '.') + 1 : "1"), t[i][strlen(t[i]) - 1] == 'z') : human_find(t[i]); if (h >= 0) ty[k++] = h; } /* @RODZAJ.ZIARNO[z] = przechodzień (z: ubrany na chłód) */

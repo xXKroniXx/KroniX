@@ -927,6 +927,7 @@ int story_load(const char *text) {
         warn("postać stoi na ścianie: %s", where);
     }
   }
+  if (!S.errors) rooms_dress();
   if (map_find(S.startMap) < 0) err("nieznana mapa startowa '%s'", S.startMap);
   if (S.hqMap[0] && map_find(S.hqMap) < 0) err("nieznana mapa kwatery '%s'", S.hqMap);
   if (S.startScript[0] && script_find(S.startScript) < 0) err("nieznany skrypt startowy '%s'", S.startScript);

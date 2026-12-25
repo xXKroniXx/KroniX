@@ -111,7 +111,7 @@ int cars_push_out(float *x, float *z, float gy, float r) {
   for (int i = 0; i < ncars; i++) {
     Car *c = &cars[i];
     if (!c->alive || i == drive || fabsf(c->y - gy) > 1.0f) continue;
-    float dx = *x - c->x, dz = *z - c->z, fx = fwdx(c->ang), fz = fwdz(c->ang), a = VS[c->type].L + r + 0.04f, b = VS[c->type].W + r + 0.03f;
+    float dx = *x - c->x, dz = *z - c->z, fx = fwdx(c->ang), fz = fwdz(c->ang), a = VS[c->type].L * g_spaceK + r + 0.04f, b = VS[c->type].W * g_spaceK + r + 0.03f;
     if (dx * dx + dz * dz > (a + b) * (a + b)) continue;
     float l = dx * fx + dz * fz, s = -dx * fz + dz * fx;
     if (fabsf(l) >= a || fabsf(s) >= b) continue;
@@ -130,7 +130,7 @@ int cars_block(float x, float z, float r) {
     float dx = x - c->x, dz = z - c->z;
     float lx = dx * fwdx(c->ang) + dz * fwdz(c->ang);
     float lz = -dx * fwdz(c->ang) + dz * fwdx(c->ang);
-    if (fabsf(lx) < VS[c->type].L + 0.03f + r && fabsf(lz) < VS[c->type].W + 0.02f + r) return 1;
+    if (fabsf(lx) < VS[c->type].L * g_spaceK + 0.03f + r && fabsf(lz) < VS[c->type].W * g_spaceK + 0.02f + r) return 1;
   }
   return 0;
 }
@@ -1257,6 +1257,7 @@ void cars_draw(void) {
     if (!v) continue;
     /* nadwozie: pełna orientacja bryły (przechył, nurkowanie, dachowanie wynikają z fizyki) */
     M4 bm = kxp_matrix(v->body);
+    if (g_spaceK != 1) { V3 o = v3(c->x, c->y, c->z); bm = m4_mul(m4_translate(o.x, o.y, o.z), m4_mul(r_space(), m4_mul(m4_translate(-o.x, -o.y, -o.z), bm))); } /* auto w hali albo salonie */
     M4 body = m4_mul(bm, m4_translate(0, -rideH[c->type], 0));
     int lod = r_shadow_active() ? 1 : d2 > 13 * 13; float ws = vs->wr / 0.17f;
     if (!lod && auto_split(c)) auto_draw(c, &body, car_tint(c));

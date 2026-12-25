@@ -5,6 +5,7 @@
 #include "ruch.h"
 #include "kx_pak.h"
 #include "kx_ragdoll.h"
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -319,12 +320,18 @@ static const KxRagDef RAGD = {
    {B_LEG_L, P_HL, P_KL, -1, 0}, {B_SHIN_L, P_KL, P_AL, -1, 11}, {B_FOOT_L, P_AL, P_AL, -1, 12}, {B_LEG_R, P_HR, P_KR, -1, 0}, {B_SHIN_R, P_KR, P_AR, -1, 14}, {B_FOOT_R, P_AR, P_AR, -1, 15}},
   {{P_HL, P_KL, P_AL, 0, 1}, {P_HR, P_KR, P_AR, 0, 1}, {P_SL, P_EL, P_WL, 2, -1}, {P_SR, P_ER, P_WR, 2, -1}}};
 #define NRAG 20
-static struct { KxRagdoll r; HumanAnim *own; unsigned age; } RAG[NRAG];
+static struct { KxRagdoll r; HumanAnim *own; unsigned age; float ox, oz; } RAG[NRAG]; /* ox, oz: środek skali poziomej wnętrza (g_spaceK) */
 static unsigned ragAge;
 
-static float rag_ground(void *c, float x, float y, float z) { (void)c; return world_ground_at(x, y + 0.25f, z); }
-static int rag_wall(void *c, float *x, float y, float *z, float r) { (void)c; return world_push_out(x, y, z, r); }
-static const KxrWorld RW = {NULL, rag_ground, rag_wall, 5.2f};
+/* lalka liczy się w metrach; świat wnętrza jest w poziomie rozciągnięty g_spaceK razy względem miejsca upadku */
+static float to_w(float v, float o) { return o + (v - o) * g_spaceK; }
+static float to_m(float v, float o) { return o + (v - o) / g_spaceK; }
+static float rag_ground(void *c, float x, float y, float z) { int i = (int)(intptr_t)c; return world_ground_at(to_w(x, RAG[i].ox), y + 0.25f, to_w(z, RAG[i].oz)); }
+static int rag_wall(void *c, float *x, float y, float *z, float r) {
+  int i = (int)(intptr_t)c; float X = to_w(*x, RAG[i].ox), Z = to_w(*z, RAG[i].oz);
+  if (!world_push_out(&X, y, &Z, r)) return 0;
+  *x = to_m(X, RAG[i].ox); *z = to_m(Z, RAG[i].oz); return 1;
+}
 
 static int rag_of(const HumanAnim *st) { int i = st->rag - 1; return i >= 0 && i < NRAG && RAG[i].own == st && RAG[i].r.on ? i : -1; }
 void human_drop(HumanAnim *st, int type, float x, float y, float z, float yaw, V3 vel, V3 hit, V3 push) {
@@ -340,6 +347,7 @@ void human_drop(HumanAnim *st, int type, float x, float y, float z, float yaw, V
     if (!kxa_cached(&st->a, &o)) { HumanStyle s; human_style(type, 0, &s); kxa_identity(&o); if (LIB.nclip) kxa_sample(&LIB, s.idle[0], 0, 0, &o); }
     pose_mats(&o, piv, LIB.nclip ? piv[B_PELVIS].y / LIB.ref : 1, b);
     kxr_start(&RAG[i].r, &RAGD, piv, b, &root, sc, vel);
+    RAG[i].ox = x; RAG[i].oz = z;
     RAG[i].own = st; RAG[i].age = ++ragAge; st->rag = (short)(i + 1);
   }
   { /* przewraca się tam, dokąd pchnęło uderzenie; słabe trafienie: osuwa się w przód albo w tył */
@@ -348,6 +356,7 @@ void human_drop(HumanAnim *st, int type, float x, float y, float z, float yaw, V
     if (vl > 1.2f) f = v3norm(v3add(f, v3mul(vel, 0.6f)));
     RAG[i].r.fall = v3mul(f, 3.6f);
   }
+  hit.x = to_m(hit.x, RAG[i].ox); hit.z = to_m(hit.z, RAG[i].oz);
   kxr_push(&RAG[i].r, &RAGD, hit, push, 0.42f);
 }
 int human_dropped(const HumanAnim *st, float *x, float *y, float *z, int *faceUp, float *yaw) {
@@ -355,9 +364,9 @@ int human_dropped(const HumanAnim *st, float *x, float *y, float *z, int *faceUp
   if (i < 0) return 0;
   const KxRagdoll *r = &RAG[i].r;
   V3 p = r->p[P_PEL], u = v3sub(r->p[P_NECK], p), sd = v3sub(r->p[P_HL], r->p[P_HR]), f = v3cross(sd, u);
-  if (x) *x = p.x;
+  if (x) *x = to_w(p.x, RAG[i].ox);
   if (y) *y = p.y;
-  if (z) *z = p.z;
+  if (z) *z = to_w(p.z, RAG[i].oz);
   if (faceUp) *faceUp = f.y > 0;
   if (yaw) *yaw = atan2f(u.x, u.z);
   return r->asleep ? 2 : 1;
@@ -378,7 +387,7 @@ int human_rise(HumanAnim *st, int type, float *x, float *z, float *yaw) {
   V3 pel = m4_point(m[B_PELVIS], piv[B_PELVIS]), nk = m4_point(m[B_NECK], piv[B_NECK]);
   float ya = ra - atan2f(nk.x - pel.x, nk.z - pel.z), c = cosf(ya), s = sinf(ya);
   *yaw = wrap(ya);
-  *x = r->p[P_PEL].x - (pel.x * c + pel.z * s) * sc; *z = r->p[P_PEL].z - (-pel.x * s + pel.z * c) * sc;
+  *x = to_w(r->p[P_PEL].x - (pel.x * c + pel.z * s) * sc, RAG[i].ox); *z = to_w(r->p[P_PEL].z - (-pel.x * s + pel.z * c) * sc, RAG[i].oz);
   /* bieżące ułożenie lalki jako poza względem nowego miejsca: klip przeniknie z niej bez przeskoku */
   float w[NBONES][4], inv[4], yq[4]; char has[NBONES] = {0};
   for (int b = 0; b < RAGD.nb; b++) { memcpy(w[RAGD.b[b].bone], r->q[b], 16); has[RAGD.b[b].bone] = 1; }
@@ -391,11 +400,11 @@ int human_rise(HumanAnim *st, int type, float *x, float *z, float *yaw) {
   }
   float g = world_ground_at(*x, r->p[P_PEL].y, *z);
   p.root[0] = pel.x / k; p.root[1] = ((r->p[P_PEL].y - g) / sc - piv[B_PELVIS].y) / k; p.root[2] = pel.z / k;
-  kxa_set(&st->a, &p, g_time, *x, *z);
+  kxa_set(&st->a, &p, g_time, *x / g_spaceK, *z / g_spaceK);
   r->on = 0; RAG[i].own = NULL; st->rag = 0;
   return clip;
 }
-void humans_physics(float dt) { for (int i = 0; i < NRAG; i++) if (RAG[i].r.on && !RAG[i].r.asleep) kxr_step(&RAG[i].r, &RAGD, &RW, dt); }
+void humans_physics(float dt) { for (int i = 0; i < NRAG; i++) if (RAG[i].r.on && !RAG[i].r.asleep) { KxrWorld w = {(void *)(intptr_t)i, rag_ground, rag_wall, 5.2f}; kxr_step(&RAG[i].r, &RAGD, &w, dt); } }
 void humans_physics_reset(void) { for (int i = 0; i < NRAG; i++) { RAG[i].r.on = 0; RAG[i].own = NULL; } }
 
 int ruch_rag_bones(HumanAnim *st, int type, const V3 *piv, const HumanPose *p, M4 *model, M4 *out) {
@@ -404,7 +413,7 @@ int ruch_rag_bones(HumanAnim *st, int type, const V3 *piv, const HumanPose *p, M
   (void)type;
   const KxRagdoll *r = &RAG[i].r;
   V3 org = r->p[P_PEL];
-  *model = m4_mul(m4_translate(org.x, org.y, org.z), m4_scale(r->s, r->s, r->s));
+  *model = m4_mul(m4_translate(to_w(org.x, RAG[i].ox), org.y, to_w(org.z, RAG[i].oz)), m4_mul(r_space(), m4_scale(r->s, r->s, r->s)));
   kxr_bones(r, &RAGD, piv, org, out);
   float lid = 0.62f * CLAMP(r->t * 2 - 0.6f, 0, 1), q[4];
   kxq_euler(lid, 0, 0, q); out[B_LID] = m4_mul(out[B_HEAD], kxq_mat(q, piv[B_LID]));

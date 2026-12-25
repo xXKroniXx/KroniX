@@ -77,6 +77,7 @@ MbRing mb_ring_at(const MbRing *r, int n, float y);             /* pierścień n
 V3 mb_ring_pt(MbRing r, float sq, float ang);                   /* punkt obwodu; ang od +z w stronę +x */
 float mb_loft_z(const MbRing *r, int n, float sq, float x, float y, int back); /* z powierzchni nad punktem (x,y): przyklejanie detali */
 void mb_append_tf(MB *dst, const MB *src, M4 tf);
+extern float mb_uvXZ; /* skala pozioma tekstur kładzionych według świata (domyślnie 1) */
 void mb_colorize_ao(MB *b, float (*ao)(float x, float y, float z));
 
 GMesh gm_upload(const MB *b);              /* statyczna: łączy powtórzone wierzchołki i dodaje indeksy (gładkie siatki: ~5x mniej pracy i pamięci GPU) */
@@ -93,7 +94,7 @@ typedef struct {
   int scale;       /* skala renderu 3D w % (50..100) */
   int maxLights;   /* 4..16 */
   int vsync;
-  int fov;         /* stopnie */
+  int fov;         /* pionowe pole widzenia w stopniach (62 = ok. 94 w poziomie przy 16:9) */
   int ssr;         /* odbicia ekranowe na mokrych powierzchniach 0/1 */
   int ssao;        /* cienie kontaktowe (ambient occlusion) 0/1 */
   int dynres;      /* dynamiczna rozdzielczość: obniża skalę, gdy GPU nie wyrabia 60 FPS */
@@ -176,6 +177,10 @@ void r_precip(float rain, float snow, float nearCut); /* deszcz i śnieg wokół
 void r_cone(float x, float y, float z, float topR, float botR, float h, float r, float g, float b);
 /* kłąb pary/dymu (miękka, półprzezroczysta chmurka); a = krycie 0..1 */
 void r_puff(float x, float y, float z, float size, float r, float g, float b, float a);
+/* skala pozioma świata (1 = zwykła): k > 1 zwęża obraz siatki x/z, więc pomieszczenia zbudowane z dużych kafli wyglądają na k razy mniejsze.
+ * Postacie i meble rysuje się wtedy rozciągnięte o k w x i z (r_space()), dzięki czemu na ekranie zachowują proporcje. */
+extern float g_spaceK;
+static inline M4 r_space(void) { return m4_scale(g_spaceK, 1, g_spaceK); }
 void r_viewmodel_begin(float fov);
 void r_viewmodel_end(void);
 M4 r_cam_to_world(void); /* lokalny układ kamery: +x prawo, +y góra, -z przód */

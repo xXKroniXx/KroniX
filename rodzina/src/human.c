@@ -617,8 +617,9 @@ void human_draw(int type, float x, float y, float z, float yaw, const HumanPose 
   float s = h->scale;
   int rag = pose->st && ruch_rag_bones(pose->st, type, h->piv, &ps, &model, bones);
   if (!rag) {
-    compute_bones(type, &ps, x, z, yaw, bones);
-    model = m4_mul(m4_translate(x, y, z), m4_mul(m4_roty(yaw), m4_scale(s, s, s)));
+    float sk = portraitPass ? 1 : g_spaceK;
+    compute_bones(type, &ps, x / sk, z / sk, yaw, bones);
+    model = m4_mul(m4_translate(x, y, z), m4_mul(m4_scale(sk, 1, sk), m4_mul(m4_roty(yaw), m4_scale(s, s, s))));
   }
   float dx = x - g_camPos.x, dy = y + 0.5f - g_camPos.y, dz = z - g_camPos.z, d2 = dx * dx + dy * dy + dz * dz;
   int lod = portraitPass ? 0 : r_shadow_active() ? (d2 < 64 ? 1 : 2) : d2 < 4.2f * 4.2f ? 0 : d2 < 15 * 15 ? 1 : 2;

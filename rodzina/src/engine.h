@@ -144,6 +144,7 @@ typedef struct {
   float ceil;
   int ceilStyle, lampStyle;  /* wnętrza: sufit (0 auto, 1 blacha, 2 tynk, 3 belki, 4 ciemne drewno), lampy (0 żyrandol, 1 przemysłowa, 2 lampiony, 3 kule) */
   float tint[3];             /* barwa światła wnętrza (0,0,0 = domyślna) */
+  int theme, seed, dressed;  /* urządzanie wnętrz (wnetrze.c): rodzaj TH_* (0 = według nazwy), ziarno, już urządzone */
   int ex, ey, edir; /* punkt wejścia przy podróży (-1 = brak) */
   u8 tiles[MAX_MAP_H][MAX_MAP_W];
   EntDef ents[MAX_ENTS];
@@ -210,6 +211,7 @@ int script_find(const char *name);
 int speaker_find(const char *id);
 int var_find(const char *name, int create);
 int tile_valid(int c);
+void rooms_dress(void);    /* wnetrze.c: meble i detale w pustych miejscach wnętrz */
 int tile_solid(int c);
 int tile_at(int x, int y);
 int tile_blocks_sight(int c);
@@ -530,6 +532,7 @@ void world_hurt_player(int dmg);
 void world_retry(int pct);
 void world_mercy_reset(void);
 void world_kill_all(void);
+int world_reach_test(void); /* debug reach: dojście do wszystkiego we wnętrzach */
 void move_circle(float *x, float *z, float dx, float dz, float r, Ent *self);
 int world_push_out(float *x, float y, float *z, float r);
 void world_draw_ui(void);

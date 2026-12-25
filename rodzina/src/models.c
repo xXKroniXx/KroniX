@@ -62,12 +62,17 @@ static void m_bench(void) {
     box(s * 0.42f - 0.02f, 0, 0.1f, s * 0.42f + 0.02f, 0.5f, 0.12f);
   }
 }
-static void m_newsstand(void) {
-  PNT(0xFF2E4A36, L_WHITE);
-  rbx(-0.3f, 0, -0.2f, 0.3f, 0.5f, 0.2f, 0.02f);
-  rbx(-0.33f, 0.5f, -0.24f, 0.33f, 0.54f, 0.24f, 0.01f);
-  PNT(0xFFFFFFFF, L_NEWSPAPER);
-  mb_quad(M_, v3(-0.26f, 0.32f, -0.21f), v3(0.26f, 0.32f, -0.21f), v3(0.26f, 0.48f, -0.17f), v3(-0.26f, 0.48f, -0.17f), 0, 0, 1, 1);
+static void m_newsstand(void) { /* kiosk z gazetami: lada, pochyły stojak z tytułami, daszek w pasy, czasopisma na sznurku */
+  PNT(0xFF35604A, L_CARPAINT); rbx(-0.34f, 0, -0.14f, 0.34f, 0.40f, 0.22f, 0.012f); PNT(0xFF27463A, L_CARPAINT); for (int k = 0; k < 4; k++) box(-0.31f + k * 0.16f, 0.05f, -0.146f, -0.18f + k * 0.16f, 0.35f, -0.138f);
+  PNT(0xFFC09A68, L_WOOD_LIGHT); rbx(-0.37f, 0.40f, -0.20f, 0.37f, 0.425f, 0.24f, 0.006f);
+  for (int k = 0; k < 4; k++) { PNT(0xFFF4EEDC, L_NEWSPAPER); float x = -0.27f + k * 0.18f, h = 0.03f + 0.012f * ((k * 5) % 3); mb_box(M_, v3(x - 0.075f, 0.425f, -0.17f), v3(x + 0.075f, 0.425f + h, 0.02f)); }
+  PNT(0xFF35604A, L_CARPAINT); for (int s = -1; s <= 1; s += 2) { box(s * 0.35f - 0.014f, 0.42f, 0.18f, s * 0.35f + 0.014f, 1.24f, 0.21f); mb_beam(M_, v3(s * 0.35f, 0.42f, -0.17f), v3(s * 0.35f, 1.10f, -0.20f), 0.020f); }
+  box(-0.35f, 0.42f, 0.20f, 0.35f, 1.20f, 0.22f);
+  static const uint32_t C[8] = {0xFFB83A2E, 0xFF2E5A8A, 0xFFD8A838, 0xFF3A7A4E, 0xFF8A3A6A, 0xFFE8E0CC, 0xFF4A6A9A, 0xFFC86A3A};
+  for (int r = 0; r < 3; r++) for (int k = 0; k < 6; k++) { float x = -0.285f + k * 0.114f, y = 0.55f + r * 0.20f, z = 0.09f + r * 0.035f; /* okładki na trzech półkach */
+    PNT(C[(r * 5 + k * 3) & 7], L_PAINT); mb_box(M_, v3(x - 0.048f, y, z), v3(x + 0.048f, y + 0.145f, z + 0.006f)); PNT(0xFFF8F2E4, L_PAINT); mb_box(M_, v3(x - 0.040f, y + 0.112f, z - 0.002f), v3(x + 0.040f, y + 0.135f, z)); PNT(C[(r + k * 5 + 3) & 7], L_PAINT); sph(x, y + 0.060f, z, 0.026f, 0.032f, 0.004f, 10); }
+  PNT(0xFFC09A68, L_WOOD_LIGHT); for (int r = 0; r < 3; r++) box(-0.34f, 0.535f + r * 0.20f, 0.06f + r * 0.035f, 0.34f, 0.548f + r * 0.20f, 0.20f);
+  for (int k = 0; k < 8; k++) { PNT(k & 1 ? 0xFFF0E6CE : 0xFFB03A2C, L_CLOTH); float a = -0.40f + k * 0.10f, b = a + 0.10f; mb_quad_world(M_, v3(a, 1.12f, -0.36f), v3(a, 1.27f, 0.23f), v3(b, 1.27f, 0.23f), v3(b, 1.12f, -0.36f)); mb_quad_world(M_, v3(a, 1.265f, 0.23f), v3(a, 1.115f, -0.36f), v3(b, 1.115f, -0.36f), v3(b, 1.265f, 0.23f)); mb_box(M_, v3(a, 1.055f, -0.366f), v3(b, 1.12f, -0.360f)); }
 }
 static void m_table(void) {
   PNT(0xFF85542F, L_WOOD);
@@ -190,22 +195,28 @@ static void m_fireplace(void) {
   PNT(0xFFFFFFFF, L_PAINTING);
   mb_quad(M_, v3(0.32f, 0.985f, -0.102f), v3(-0.32f, 0.985f, -0.102f), v3(-0.32f, 1.475f, -0.102f), v3(0.32f, 1.475f, -0.102f), 0.003f, 0.003f, 0.497f, 0.497f);
 }
-static void m_crate(void) {
-  PNT(0xFFFFFFFF, L_CRATE); P_.uvs = 1.0f;
-  float s = 0.27f;
-  /* każda ściana z całą teksturą */
-  V3 c[8] = {v3(-s, 0, -s), v3(s, 0, -s), v3(s, 2 * s, -s), v3(-s, 2 * s, -s), v3(-s, 0, s), v3(s, 0, s), v3(s, 2 * s, s), v3(-s, 2 * s, s)};
-  mb_quad(M_, c[1], c[0], c[3], c[2], 0, 0, 1, 1);
-  mb_quad(M_, c[4], c[5], c[6], c[7], 0, 0, 1, 1);
-  mb_quad(M_, c[0], c[4], c[7], c[3], 0, 0, 1, 1);
-  mb_quad(M_, c[5], c[1], c[2], c[6], 0, 0, 1, 1);
-  mb_quad(M_, c[3], c[7], c[6], c[2], 0, 0, 1, 1);
+static void m_crate(void) { /* skrzynia z desek: rama, szpary i zastrzały na dwóch bokach */
+  const float s = 0.27f, t = 0.016f; static const uint32_t C[4] = {0xFFD8B27C, 0xFFC49C66, 0xFFE0BC88, 0xFFB88E5A};
+  PNT(0xFF2A1C10, L_WOOD_LIGHT); box(-s + t, 0.01f, -s + t, s - t, 2 * s - 0.01f, s - t); /* ciemne wnętrze w szparach */
+  for (int k = 0; k < 4; k++) {
+    float y0 = 0.012f + k * 0.131f, y1 = y0 + 0.123f;
+    PNT(C[k], L_WOOD_LIGHT); box(-s + 0.008f, y0, -s + 0.006f, s - 0.008f, y1, -s + t + 0.004f); PNT(C[(k + 1) & 3], L_WOOD_LIGHT); box(-s + 0.008f, y0, s - t - 0.004f, s - 0.008f, y1, s - 0.006f);
+    PNT(C[(k + 2) & 3], L_WOOD_LIGHT); box(-s + 0.006f, y0, -s + 0.008f, -s + t + 0.004f, y1, s - 0.008f); PNT(C[(k + 3) & 3], L_WOOD_LIGHT); box(s - t - 0.004f, y0, -s + 0.008f, s - 0.006f, y1, s - 0.008f);
+    float x0 = -s + 0.008f + k * 0.1325f; PNT(C[k], L_WOOD_LIGHT); box(x0, 2 * s - 0.014f, -s + 0.006f, x0 + 0.126f, 2 * s - 0.003f, s - 0.006f);
+  }
+  PNT(0xFFB08850, L_WOOD_LIGHT);
+  for (int q = 0; q < 2; q++) { float z0 = q ? s - 0.007f : -s - 0.007f, z1 = z0 + 0.014f;
+    for (int e = 0; e < 2; e++) { float x = e ? s - 0.065f : -s - 0.004f; box(x, 0, z0, x + 0.069f, 2 * s, z1); }
+    box(-s + 0.065f, 0, z0, s - 0.065f, 0.055f, z1); box(-s + 0.065f, 2 * s - 0.055f, z0, s - 0.065f, 2 * s, z1);
+    mb_beam(M_, v3(-s + 0.08f, 0.07f, (z0 + z1) * 0.5f), v3(s - 0.08f, 2 * s - 0.07f, (z0 + z1) * 0.5f), 0.022f);
+  }
+  PNT(0xFF3A3632, L_METAL); for (int i = 0; i < 16; i++) { float x = i & 1 ? s - 0.03f : -s + 0.03f, y = (i >> 1 & 3) * 0.131f + 0.07f, z = i & 8 ? s + 0.008f : -s - 0.008f; box(x - 0.006f, y - 0.006f, z - 0.002f, x + 0.006f, y + 0.006f, z + 0.002f); }
 }
 static int scan_model(const char *name, MB *out);
 static void m_crates(void) {
   MB *save = M_;
   MB t; mb_init(&t);
-  M_ = &t; if (!scan_model("CRATE", &t)) m_crate(); M_ = save;
+  M_ = &t; m_crate(); M_ = save;
   mb_append_tf(M_, &t, m4_translate(-0.14f, 0, 0.02f));
   mb_append_tf(M_, &t, m4_mul(m4_translate(0.2f, 0, -0.05f), m4_roty(0.3f)));
   mb_append_tf(M_, &t, m4_mul(m4_translate(0.0f, 0.54f, 0.0f), m4_mul(m4_roty(-0.2f), m4_scale(0.85f, 0.85f, 0.85f))));
@@ -272,16 +283,18 @@ static void m_bars(void) {
   box(-0.5f, 0.05f, -0.02f, 0.5f, 0.1f, 0.02f);
   box(-0.5f, 1.45f, -0.02f, 0.5f, 1.5f, 0.02f);
 }
-static void m_machine(void) {
-  PNT(0xFF3A4A3E, L_METAL);
-  rbx(-0.4f, 0, -0.3f, 0.4f, 0.7f, 0.3f, 0.03f);
-  PNT(0xFF55595E, L_METAL);
-  mb_cyl_x(M_, v3(0, 0.8f, 0), 0.12f, 0.7f, 12, 3);
-  cyl(0.3f, 0.7f, 0.15f, 0.04f, 0.04f, 0.5f, 8, 2);
-  PNT(0xFFE8E2D4, L_WHITE);
-  mb_cyl_z(M_, v3(-0.2f, 0.5f, -0.31f), 0.06f, 0.02f, 12, 3);
-  PNT(0xFFA02A1E, L_WHITE); P_.emis = 0.8f;
-  sph(0.2f, 0.55f, -0.31f, 0.025f, 0.025f, 0.025f, 6);
+static void m_machine(void) { /* tokarka: żeliwne nogi, łoże, wrzeciennik z kołem pasowym, uchwyt, suport, konik */
+  const uint32_t G = 0xFF5E7466, D = 0xFF3A4A40, S = 0xFFC4CCD2;
+  PNT(D, L_CARPAINT); for (int k = 0; k < 2; k++) { float x = k ? 0.30f : -0.30f; rbx(x - 0.085f, 0, -0.20f, x + 0.085f, 0.05f, 0.20f, 0.010f); rbx(x - 0.060f, 0.05f, -0.15f, x + 0.060f, 0.40f, 0.15f, 0.020f); }
+  PNT(0xFF6A5A48, L_METAL); rbx(-0.40f, 0.36f, -0.21f, 0.42f, 0.395f, 0.19f, 0.008f); /* taca na wióry */
+  PNT(G, L_CARPAINT); rbx(-0.41f, 0.41f, -0.10f, 0.42f, 0.49f, 0.10f, 0.012f); PNT(S, L_CHROME); for (int k = -1; k <= 1; k += 2) box(-0.12f, 0.49f, k * 0.070f - 0.014f, 0.41f, 0.505f, k * 0.070f + 0.014f);
+  PNT(G, L_CARPAINT); rbx(-0.41f, 0.48f, -0.13f, -0.15f, 0.74f, 0.12f, 0.030f); PNT(D, L_CARPAINT); mb_cyl_x(M_, v3(-0.44f, 0.63f, 0), 0.11f, 0.045f, 24, 3); mb_cyl_x(M_, v3(-0.475f, 0.63f, 0), 0.075f, 0.035f, 20, 3);
+  PNT(S, L_CHROME); mb_cyl_x(M_, v3(-0.125f, 0.63f, 0), 0.085f, 0.05f, 24, 3); mb_cyl_x(M_, v3(-0.09f, 0.63f, 0), 0.050f, 0.03f, 16, 3); mb_cyl_x(M_, v3(0.09f, 0.63f, 0), 0.022f, 0.34f, 14, 3); /* uchwyt i wałek */
+  PNT(G, L_CARPAINT); rbx(0.26f, 0.50f, -0.075f, 0.39f, 0.69f, 0.075f, 0.022f); PNT(S, L_CHROME); mb_cyl_x(M_, v3(0.245f, 0.63f, 0), 0.020f, 0.06f, 12, 3); mb_cyl_x(M_, v3(0.425f, 0.63f, 0), 0.050f, 0.014f, 18, 3); /* konik */
+  PNT(D, L_CARPAINT); rbx(0.02f, 0.50f, -0.16f, 0.16f, 0.545f, 0.10f, 0.010f); rbx(0.03f, 0.40f, -0.185f, 0.15f, 0.50f, -0.10f, 0.010f); PNT(G, L_CARPAINT); rbx(0.05f, 0.545f, -0.10f, 0.13f, 0.60f, -0.03f, 0.008f);
+  PNT(S, L_CHROME); mb_cyl_z(M_, v3(0.09f, 0.45f, -0.20f), 0.042f, 0.014f, 18, 3); mb_beam(M_, v3(0.09f, 0.45f, -0.215f), v3(0.125f, 0.475f, -0.215f), 0.008f); mb_beam(M_, v3(0.09f, 0.60f, -0.06f), v3(0.14f, 0.65f, -0.09f), 0.007f); box(0.07f, 0.60f, -0.075f, 0.11f, 0.615f, 0.02f);
+  PNT(0xFF8A2A1E, L_CARPAINT); sph(0.142f, 0.655f, -0.092f, 0.012f, 0.012f, 0.012f, 8); sph(-0.20f, 0.60f, -0.135f, 0.014f, 0.014f, 0.014f, 8); PNT(0xFFD8B050, L_BRASS); box(-0.33f, 0.62f, -0.134f, -0.25f, 0.67f, -0.130f);
+  PNT(0xFF2A2420, L_LEATHER); box(-0.482f, 0.63f, -0.072f, -0.462f, 1.05f, -0.062f); box(-0.482f, 0.63f, 0.062f, -0.462f, 1.05f, 0.072f); /* pas napędowy ku wałowi pod sufitem */
 }
 static void m_tree(void) {
   PNT(0xFF4A3424, L_WOOD); P_.uvs = 3;
@@ -336,20 +349,12 @@ static void m_mailbox(void) {
   PNT(0xFFE8E2D4, L_WHITE);
   box(-0.08f, 0.32f, -0.135f, 0.08f, 0.36f, -0.13f);
 }
-static void m_phone(void) {
-  PNT(0xFF3A2414, L_WOOD);
-  rbx(-0.25f, 0, -0.25f, 0.25f, 1.2f, 0.25f, 0.03f);
-  PNT(0xFF2A3040, L_WINDOW);
-  mb_quad(M_, v3(-0.2f, 0.4f, -0.255f), v3(0.2f, 0.4f, -0.255f), v3(0.2f, 1.05f, -0.255f), v3(-0.2f, 1.05f, -0.255f), 0, 0, 1, 1);
-  PNT(0xFFE8E2D4, L_WHITE); P_.emis = 0.8f;
-  box(-0.2f, 1.08f, -0.26f, 0.2f, 1.16f, -0.25f);
-}
-static void m_radio(void) {
-  PNT(0xFF5A3A1E, L_WOOD_LIGHT);
-  rbx(-0.12f, 0, -0.07f, 0.12f, 0.22f, 0.07f, 0.02f);
-  sph(0, 0.22f, 0, 0.12f, 0.08f, 0.07f, 10);
-  PNT(0xFFD8B460, L_CLOTH); P_.emis = 0.2f;
-  mb_quad(M_, v3(0.08f, 0.06f, -0.075f), v3(-0.08f, 0.06f, -0.075f), v3(-0.08f, 0.22f, -0.075f), v3(0.08f, 0.22f, -0.075f), 0, 0, 1, 1);
+static void m_phone(void) { meble_build(MD_PHONEBOOTH, M_); }
+static void m_radio(void) { /* radio „katedralne”: łuk, tkanina głośnika z listwami, skala i gałki */
+  PNT(0xFF9A5E30, L_WOOD); rbx(-0.12f, 0, -0.07f, 0.12f, 0.17f, 0.07f, 0.008f); mb_cyl_z(M_, v3(0, 0.17f, 0), 0.12f, 0.14f, 32, 3);
+  PNT(0xFF6A3A1C, L_WOOD); rbx(-0.13f, 0, -0.08f, 0.13f, 0.018f, 0.08f, 0.005f);
+  PNT(0xFFD8B070, L_CLOTH); P_.uvs = 6; mb_cyl_z(M_, v3(0, 0.18f, -0.071f), 0.090f, 0.004f, 28, 3); PNT(0xFF7A4420, L_WOOD); for (int k = -2; k <= 2; k++) { float x = k * 0.032f, h = sqrtf(0.0081f - x * x); box(x - 0.005f, 0.18f - h, -0.080f, x + 0.005f, 0.18f + h, -0.070f); }
+  PNT(0xFFFFD890, L_WHITE); P_.emis = 0.55f; mb_cyl_z(M_, v3(0, 0.060f, -0.072f), 0.022f, 0.006f, 18, 3); PNT(0xFF22160E, L_CARPAINT); for (int k = -1; k <= 1; k += 2) mb_cyl_z(M_, v3(k * 0.06f, 0.055f, -0.077f), 0.011f, 0.014f, 14, 3);
 }
 static void m_gramophone(void) {
   PNT(0xFF7C4B2A, L_WOOD);
@@ -692,7 +697,7 @@ static int car_static(const char *name, const char *wheel, float W, float wr, fl
 }
 static const char *const SCAN_OF[MD_COUNT] = {
   [MD_CHAIR] = "CHAIR", [MD_STOOL] = "STOOL", [MD_TABLE] = "TABLE", [MD_ARMCHAIR] = "ARMCHAIR", [MD_COUCH] = "COUCH", [MD_SOFA] = "SOFA", [MD_BED] = "BED",
-  [MD_DRESSER] = "DRESSER", [MD_WARDROBE] = "WARDROBE", [MD_CRATE] = "CRATE", [MD_BARREL] = "BARREL", [MD_CHANDELIER] = "CHANDELIER", [MD_CEILLAMP] = "CEILLAMP",
+  [MD_DRESSER] = "DRESSER", [MD_WARDROBE] = "WARDROBE", [MD_BARREL] = "BARREL", [MD_CHANDELIER] = "CHANDELIER", [MD_CEILLAMP] = "CEILLAMP",
   [MD_PLANT] = "PLANT", [MD_HYDRANT] = "HYDRANT", [MD_TRASH] = "TRASH"};
 void models_build(void) {
   scans_open();
@@ -707,7 +712,7 @@ void models_build(void) {
     mb_init(&MODEL_MB[i]);
     M_ = &MODEL_MB[i];
     mb_paint(0xFFFFFFFF, L_WHITE);
-    if (SCAN_OF[i] && scan_model(SCAN_OF[i], M_)) { /* gotowe */ } else if (fn[i]) fn[i](); else furniture_build(i, M_);
+    if (SCAN_OF[i] && scan_model(SCAN_OF[i], M_)) { /* gotowe */ } else if (fn[i]) fn[i](); else if (i >= MD_COFFEETABLE) meble_build(i, M_); else furniture_build(i, M_);
     MODELS[i] = gm_upload(&MODEL_MB[i]);
     if (KX_ENV("KX_MESHSTAT")) printf("[model] %d tr %d  x %.2f..%.2f  y %.2f..%.2f  z %.2f..%.2f\n", i, MODEL_MB[i].n / 3, MODELS[i].bmin[0], MODELS[i].bmax[0], MODELS[i].bmin[1], MODELS[i].bmax[1], MODELS[i].bmin[2], MODELS[i].bmax[2]);
   }

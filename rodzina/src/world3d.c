@@ -23,8 +23,9 @@ int world_los(float x0, float z0, float x1, float z1) {
   float d = sqrtf(dx * dx + dz * dz);
   int steps = (int)(d * 6) + 1;
   for (int i = 1; i < steps; i++) {
-    float t = (float)i / steps;
-    if (tile_blocks_sight(tile_at((int)floorf(x0 + dx * t), (int)floorf(z0 + dz * t)))) return 0;
+    float t = (float)i / steps; int tx = (int)floorf(x0 + dx * t), tz = (int)floorf(z0 + dz * t);
+    if (tx == (int)floorf(x1) && tz == (int)floorf(z1)) continue; /* cel stoi na meblu (sejf w regale) */
+    if (tile_blocks_sight(tile_at(tx, tz))) return 0;
   }
   return 1;
 }
@@ -185,7 +186,7 @@ void world_load_map(int map, int tx, int ty, int dir) {
         static const int D[4][2] = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
         if (tile_at(e->d->x - D[k][0], e->d->y - D[k][1]) != 't') continue;
         e->atTable = 1; e->ang = atan2f((float)-D[k][0], (float)-D[k][1]);
-        e->x = e->homeX = e->d->x - D[k][0] * 0.58f + 0.5f; e->z = e->homeZ = e->d->y - D[k][1] * 0.58f + 0.5f;
+        e->x = e->homeX = e->d->x - D[k][0] * (1 - 0.42f * g_spaceK) + 0.5f; e->z = e->homeZ = e->d->y - D[k][1] * (1 - 0.42f * g_spaceK) + 0.5f;
       }
   }
   W.seated = 0;
@@ -328,7 +329,7 @@ void world_hurt_player(int dmg) {
 }
 
 /* ---------------------------------------------------------------- ruch */
-#define PR 0.22f
+#define PR (g_spaceK > 1 ? 0.27f : 0.22f) /* promień gracza (w pomieszczeniach kafle są większe) */
 static int move_solid(float x, float z) { return tile_move_solid(tile_at((int)floorf(x), (int)floorf(z))); }
 static int tile_blocked(float x, float z, float r) {
   return move_solid(x - r, z - r) || move_solid(x + r, z - r) || move_solid(x - r, z + r) || move_solid(x + r, z + r);
@@ -361,7 +362,7 @@ void move_circle(float *x, float *z, float dx, float dz, float r, Ent *self) {
     if (e->d->type != ENT_NPC && e->d->type != ENT_MOB) continue;
     float ex = *x - e->x, ez = *z - e->z;
     float d = sqrtf(ex * ex + ez * ez);
-    float min = r + 0.22f;
+    float min = r + 0.22f * g_spaceK;
     if (d < min && d > 0.001f) {
       float px = *x + ex / d * (min - d), pz = *z + ez / d * (min - d);
       if (!blocked_circle(px, pz, r)) { *x = px; *z = pz; }
@@ -391,7 +392,7 @@ int world_push_out(float *x, float y, float *z, float r) {
 
 static Ent *look_target(float *outDist) {
   Ent *best = NULL;
-  float bd = 1.7f;
+  float bd = g_spaceK > 1 ? 2.1f : 1.7f; /* przez ladę */
   float fx = sinf(W.yaw), fz = cosf(W.yaw);
   for (int i = 0; i < W.n; i++) {
     Ent *e = &W.ents[i];
@@ -513,6 +514,42 @@ int world_reachable_spot(float *x, float *z, float min) {
   *x = bx; *z = bz;
   return 1;
 }
+/* test (debug reach): w każdym wnętrzu z każdego miejsca wejścia gracz dojdzie do wszystkich drzwi, postaci i przedmiotów;
+ * liczy na prawdziwych kształtach mebli, co 1/8 kafla */
+int world_reach_test(void) {
+  enum { Q = 8, NM = 64 * Q }; static u8 seen[NM][NM]; static int q[NM * NM]; int bad = 0;
+  for (int mi = 0; mi < S.nmaps; mi++) {
+    MapDef *m = &S.maps[mi]; if (!m->interior || m->city || m->w > 64 || m->h > 64) continue;
+    int sx[64], sz[64], ns = 0;
+    #define ADDS(a, b) do { int dup = 0; for (int k_ = 0; k_ < ns; k_++) dup |= sx[k_] == (a) && sz[k_] == (b); if (!dup && ns < 64) { sx[ns] = (a); sz[ns++] = (b); } } while (0)
+    for (int k = 0; k < S.nmaps; k++) for (int i = 0; i < S.maps[k].nents; i++) if (S.maps[k].ents[i].type == ENT_WARP && S.maps[k].ents[i].toMap == mi) ADDS(S.maps[k].ents[i].toX, S.maps[k].ents[i].toY);
+    for (int i = 0; i < S.ncmds; i++) if (S.cmds[i].op == OP_WARP && S.cmds[i].i[0] == mi) ADDS(S.cmds[i].i[1], S.cmds[i].i[2]);
+    for (int i = 0; i < m->nents; i++) if (m->ents[i].type == ENT_WARP && m->ents[i].toMap == WARP_BACK) for (int k = 0; k < 4; k++) { int a = m->ents[i].x + (k == 0) - (k == 1), b = m->ents[i].y + (k == 2) - (k == 3); if (a >= 0 && b >= 0 && a < m->w && b < m->h && !tile_solid(m->tiles[b][a])) ADDS(a, b); }
+    if (!ns) for (int z = 0; z < m->h && !ns; z++) for (int x = 0; x < m->w && !ns; x++) if (m->tiles[z][x] == 'D') for (int k = 0; k < 4; k++) { int a = x + (k == 0) - (k == 1), b = z + (k == 2) - (k == 3); if (a >= 0 && b >= 0 && a < m->w && b < m->h && !tile_solid(m->tiles[b][a])) ADDS(a, b); } /* wejście z kodu gry */
+    if (!ns) continue;
+    world_load_map(mi, sx[0], sz[0], 0);
+    int n = 0, r = 0, freeC = 0; memset(seen, 0, sizeof seen);
+    for (int k = 0; k < ns; k++) {
+      float x = sx[k] + 0.5f, z = sz[k] + 0.5f;
+      if (blocked_circle(x, z, PR)) { bad++; printf("[dojście] %s: wejście %d,%d zastawione\n", m->id, sx[k], sz[k]); continue; }
+      int cx = (int)(x * Q), cz = (int)(z * Q); if (!seen[cz][cx] && !n) { seen[cz][cx] = 1; q[n++] = cz * NM + cx; }
+    }
+    while (r < n) { int cx = q[r] % NM, cz = q[r++] / NM; freeC++;
+      for (int k = 0; k < 4; k++) { int a = cx + (k == 0) - (k == 1), b = cz + (k == 2) - (k == 3); if (a < 0 || b < 0 || a >= m->w * Q || b >= m->h * Q || seen[b][a] || blocked_circle((a + 0.5f) / Q, (b + 0.5f) / Q, PR)) continue; seen[b][a] = 1; q[n++] = b * NM + a; } }
+    for (int k = 1; k < ns; k++) if (!seen[(int)((sz[k] + 0.5f) * Q)][(int)((sx[k] + 0.5f) * Q)] && !blocked_circle(sx[k] + 0.5f, sz[k] + 0.5f, PR)) { bad++; printf("[dojście] %s: wejście %d,%d odcięte od reszty\n", m->id, sx[k], sz[k]); }
+    for (int i = 0; i < W.n; i++) {
+      Ent *e = &W.ents[i]; int t = e->d->type; if (t != ENT_NPC && t != ENT_OBJ && t != ENT_WARP && t != ENT_EVENT) continue;
+      if ((t == ENT_NPC || t == ENT_OBJ) && e->d->script < 0) continue;
+      float tx = t == ENT_WARP || t == ENT_EVENT ? e->d->x + 0.5f : e->x, tz = t == ENT_WARP || t == ENT_EVENT ? e->d->y + 0.5f : e->z, lim = t == ENT_EVENT ? 0.5f : t == ENT_WARP ? 1.0f : 2.0f; int ok = 0;
+      for (int j = 0; j < n && !ok; j++) { float x = (q[j] % NM + 0.5f) / Q, z = (q[j] / NM + 0.5f) / Q, dx = x - tx, dz = z - tz; ok = dx * dx + dz * dz < lim * lim && (t == ENT_WARP || t == ENT_EVENT || world_los(x, z, tx, tz)); }
+      if (!ok) { bad++; printf("[dojście] %s: brak dojścia do %s (%s %d,%d)\n", m->id, e->d->id, t == ENT_WARP ? "drzwi" : t == ENT_NPC ? "postać" : t == ENT_OBJ ? "przedmiot" : "zdarzenie", e->d->x, e->d->y); }
+    }
+    float x, z, yw, h; int ns2 = 0, un = 0; for (int i = 0; city_seat(i, &x, &z, &yw, &h); i++) { int ok = 0; ns2++; for (int j = 0; j < n && !ok; j++) { float dx = (q[j] % NM + 0.5f) / Q - x, dz = (q[j] / NM + 0.5f) / Q - z; ok = dx * dx + dz * dz < 1.1f * 1.1f; } un += !ok; }
+    printf("[dojście] %-14s %4.0f kafli chodnych, siedzenia %d%s\n", m->id, freeC / (float)(Q * Q), ns2, un ? " (część poza zasięgiem)" : "");
+  }
+  printf("[dojście] razem problemów: %d\n", bad);
+  return bad;
+}
 static void update_player(void) {
   if (akcja_active()) { W.bob = 0; W.ppx = W.px; W.ppz = W.pz; return; } /* scena przy aucie */
   if (car_player() >= 0) {
@@ -548,7 +585,7 @@ static void update_player(void) {
   }
   W.crouch += ((in.held[BTN_CROUCH] ? 1.0f : 0.0f) - W.crouch) * 0.22f;
   float careful = fmaxf(combat_guard(), combat_aim()); /* w gardzie i przy celowaniu idzie się powoli */
-  float spd = (in.held[BTN_CROUCH] ? 1.05f : in.held[BTN_RUN] && careful < 0.4f ? 2.9f : 1.7f) / 60.0f * (1 - 0.42f * careful);
+  float spd = (in.held[BTN_CROUCH] ? 1.05f : in.held[BTN_RUN] && careful < 0.4f ? 2.9f : 1.7f) / 60.0f * (1 - 0.42f * careful) * g_spaceK;
   float fx = sinf(W.yaw), fz = cosf(W.yaw);
   float rx = -cosf(W.yaw), rz = sinf(W.yaw);
   float mx = 0, mz = 0;
@@ -573,7 +610,7 @@ static void update_player(void) {
     /* zderzenie ze ścianą wytraca prędkość w tym kierunku */
     W.vx = (W.px - ox) * 60; W.vz = (W.pz - oz) * 60;
     if (!air && ml > 0.01f) {
-      float step = sqrtf(sp2) / 60.0f * 7.6f;
+      float step = sqrtf(sp2) / 60.0f * 7.6f / g_spaceK;
       W.bobT += step;
       if ((int)(W.bobT / PI_F) != (int)((W.bobT - step) / PI_F) && W.crouch < 0.5f) sfx_play(SFX_STEP);
     }
@@ -684,7 +721,7 @@ static void update_npcs(void) {
       if (ml < 0.05f || --e->walkT <= 0) { e->moving = 0; e->walkT = 90 + rand() % 180; continue; }
       e->ang = atan2f(mx, mz);
       float ox = e->x, oz = e->z;
-      move_circle(&e->x, &e->z, mx / ml * 0.012f, mz / ml * 0.012f, 0.2f, e);
+      move_circle(&e->x, &e->z, mx / ml * 0.012f * g_spaceK, mz / ml * 0.012f * g_spaceK, 0.2f, e);
       if (fabsf(ox - e->x) + fabsf(oz - e->z) < 0.001f) e->moving = 0;
     } else if (--e->walkT <= 0) {
       e->tx = e->homeX + (rand() % 400 - 200) / 100.0f;
@@ -839,7 +876,7 @@ static void draw_ent(Ent *e) {
     float y = tile_prop_height(tile_at((int)floorf(e->x), (int)floorf(e->z)));
     if (y > 2) y = 0;
     y += eg;
-    M4 mm = m4_mul(m4_translate(e->x, y, e->z), m4_roty(e->ang));
+    M4 mm = m4_mul(m4_translate(e->x, y, e->z), m4_mul(r_space(), m4_roty(e->ang)));
     r_draw(&MODELS[md], &mm, 0);
     if (e->d->script >= 0) {
       float p = 0.5f + 0.5f * sinf(g_time * 3);
@@ -864,7 +901,7 @@ static void draw_ent(Ent *e) {
   }
   float gy = eg;
   if (e->d->pose == AN_SIT && !e->atTable && !e->dead && p.anim == AN_SIT) {
-    M4 cm = m4_mul(m4_translate(e->x, gy, e->z), m4_roty(e->ang + PI_F));
+    M4 cm = m4_mul(m4_translate(e->x, gy, e->z), m4_mul(r_space(), m4_roty(e->ang + PI_F)));
     r_draw(&MODELS[MD_CHAIR], &cm, 0);
   }
   if (r_shadow_active()) { p.hairX = e->hairAx; p.hairZ = e->hairAz; }
