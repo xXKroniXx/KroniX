@@ -178,6 +178,13 @@ void world_load_map(int map, int tx, int ty, int dir) {
     e->enemyDef = -1;
     e->htype = human_find(e->d->sprite);
     e->animT = (rand() % 1000) / 100.0f;
+    if (e->d->pose == AN_SIT) /* gość lokalu: na najbliższym krześle przy stoliku, przodem do blatu */
+      for (int k = 0; k < 4 && !e->atTable; k++) {
+        static const int D[4][2] = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
+        if (tile_at(e->d->x - D[k][0], e->d->y - D[k][1]) != 't') continue;
+        e->atTable = 1; e->ang = atan2f((float)-D[k][0], (float)-D[k][1]);
+        e->x = e->homeX = e->d->x - D[k][0] * 0.58f + 0.5f; e->z = e->homeZ = e->d->y - D[k][1] * 0.58f + 0.5f;
+      }
   }
   W.seated = 0;
   W.vx = W.vz = W.vy = W.jumpY = W.crouch = 0;
@@ -577,7 +584,7 @@ static void update_player(void) {
   if (in.pressed[BTN_A]) {
     Ent *t = look_target(NULL);
     if (t) {
-      if (t->d->type == ENT_NPC) t->ang = atan2f(W.px - t->x, W.pz - t->z);
+      if (t->d->type == ENT_NPC && !t->atTable) t->ang = atan2f(W.px - t->x, W.pz - t->z);
       script_start(t->d->script, t);
       return;
     }
@@ -799,14 +806,14 @@ static void draw_ent(Ent *e) {
   else if (e->shootT > 0) p.anim = AN_SHOOT;
   else if ((e->hostile || e->ally) && e->state >= 2) p.anim = e->moving ? AN_RUN : AN_AIM;
   else if (e->moving) p.anim = AN_WALK;
-  else if (script_self() == e && script_blocking()) p.anim = AN_TALK;
+  else if (script_self() == e && script_blocking() && !e->atTable) p.anim = AN_TALK;
   else p.anim = e->d->pose ? e->d->pose : AN_IDLE;
   if (p.anim == AN_AIM || p.anim == AN_SHOOT) {
     float d = sqrtf(dx * dx + dz * dz);
     p.aimPitch = atan2f(0.0f, d > 0.1f ? d : 0.1f);
   }
   float gy = eg;
-  if (e->d->pose == AN_SIT && !e->dead && p.anim == AN_SIT) {
+  if (e->d->pose == AN_SIT && !e->atTable && !e->dead && p.anim == AN_SIT) {
     M4 cm = m4_mul(m4_translate(e->x, gy, e->z), m4_roty(e->ang + PI_F));
     r_draw(&MODELS[MD_CHAIR], &cm, 0);
   }

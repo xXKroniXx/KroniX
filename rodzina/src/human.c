@@ -148,6 +148,12 @@ static int one_of(const CharParam *p, const char *list) { /* " a b c " */
 enum { SL_SKIN, SL_HAIR, SL_TOP, SL_TOP2, SL_TIE, SL_SHIRT, SL_PANTS, SL_SHOES, SL_BLACK, SL_METAL, SL_EYE, SL_TEETH, SL_WHITE, SL_HAT, SL_BAND, SL_EMBER, SL_WOOD, SL_RED, SL_N };
 enum { FB_SKIN, FB_MAIN, FB_PLAIN, FB_LEATHER, FB_METAL, FB_HAIR, FB_EYE, FB_FACE, FB_FINE };
 typedef struct { uint32_t col[SL_N]; uint32_t skin; float hairTone; int cloth; float clothUv, clothK; } Pal;
+/* barwniki sprzed wojny: wełna i filc są przygaszone, jaskrawe kolory z palety schodzą w stronę szarości */
+static uint32_t dye(uint32_t c, float k) {
+  float r = (float)((c >> 16) & 255), g = (float)((c >> 8) & 255), b = (float)(c & 255), l = r * 0.35f + g * 0.45f + b * 0.20f;
+  return 0xFF000000u | (uint32_t)(r + (l - r) * k) << 16 | (uint32_t)(g + (l - g) * k) << 8 | (uint32_t)(b + (l - b) * k);
+}
+
 static void palette(const CharParam *p, Pal *o) {
   int vest = p->top == TOP_VEST, shirt = p->top == TOP_SHIRT, female = p->top == TOP_DRESS || (p->top == TOP_APRON && p->longhair);
   uint32_t *c = o->col;
@@ -164,6 +170,8 @@ static void palette(const CharParam *p, Pal *o) {
   c[SL_BLACK] = 0xFF17130F; c[SL_METAL] = one_of(p, " gliniarz ") ? 0xFFC8CAD0 : 0xFFDDB65C; c[SL_EYE] = 0xFFFFFFFF; c[SL_TEETH] = 0xFFD8CCB4;
   c[SL_WHITE] = 0xFFF2EFE8; c[SL_HAT] = p->hat == HAT_TOQUE ? 0xFFF2F2F2 : p->hatc; c[SL_BAND] = p->band ? p->band : shade(p->hatc, 0.5f);
   c[SL_EMBER] = 0xFFFF7A30; c[SL_WOOD] = 0xFF4A2C1A; c[SL_RED] = 0xFF8A3A34;
+  { static const uint8_t S[] = {SL_TOP, SL_TOP2, SL_PANTS, SL_HAT, SL_BAND, SL_TIE};
+    for (int i = 0; i < 6; i++) c[S[i]] = dye(c[S[i]], S[i] == SL_TIE ? 0.14f : 0.36f); }
   int r = (int)((p->hair >> 16) & 255), b = (int)(p->hair & 255);
   float l = lum(p->hair);
   o->hairTone = r - b > 0x28 ? fminf(0.5f, 0.08f + l * 0.75f) : l < 0.25f ? 0.04f : 0.5f + fminf(0.5f, l * 0.55f);
@@ -483,8 +491,9 @@ static void pose_rot(const HumanPose *p, Rot *r) {
   /* twarz: mruganie (0,15 s co kilka sekund) i ruch żuchwy w trakcie mowy */
   if (p->anim != AN_DEAD) {
     float bt = fmodf(t + p->seed, 4.3f), bd = fmodf(t + p->seed, 11.7f), bk = bt < 0.16f ? sinf(bt / 0.16f * 3.1416f) : bd < 0.14f ? sinf(bd / 0.14f * 3.1416f) : 0;
-    r->rx[B_LID] = 0.17f + 0.45f * bk;
-    if (p->anim == AN_TALK || p->talk > 0) { float a = p->talk > 0 ? p->talk : 1; r->rx[B_JAW] = a * 0.13f * fabsf(sinf(t * 7.3f) * sinf(t * 2.9f + 0.7f)) + a * 0.02f; }
+    r->rx[B_LID] = -0.085f + 0.58f * bk;
+    if (p->anim == AN_TALK || p->talk > 0) { float a = p->talk > 0 ? p->talk : 1; r->rx[B_JAW] = a * 0.13f * fabsf(sinf(t * 7.3f) * sinf(t * 2.9f + 0.7f)) - 0.012f; }
+    else r->rx[B_JAW] = -0.016f; /* usta domknięte */
   } else { r->rx[B_LID] = 0.62f * fmaxf(0, fminf(1, p->deadT * 2 - 0.6f)); r->rx[B_JAW] = 0.08f; }
   if (p->hitT > 0 && p->anim != AN_DEAD) { r->rx[B_SPINE] -= p->hitT * 0.4f; r->rx[B_HEAD] -= p->hitT * 0.3f; }
   /* włosy: bezwładność podana przez wywołującego (sprężyna), plus ruch głowy */

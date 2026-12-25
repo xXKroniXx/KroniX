@@ -48,11 +48,11 @@ def main():
     x = np.arange(1024) / 1024 * 4 % 1; st = ((x > 0.5) * 1.0)[None]; e = np.abs(((x * 2) % 1) - 0.0); e = np.minimum(e, 1 - e); th = np.exp(-(e / 0.018) ** 2)[None]
     c = (rgb(0x55664E) * (1 - st[..., None]) + rgb(0x74846A) * st[..., None]) * (1 + 0.42 * (m * st)[..., None]) * (1 - th[..., None]) + rgb(0xB89A58) * th[..., None]
     save('tapeta_zi', c * (age * fine)[..., None], m * st, 0.8, 0.80 - 0.22 * m * st - 0.2 * th)
-    # dywan: arabeska w granacie na czerwieni, obrys w złamanym złocie, runo ze skanu
+    # dywan: arabeska ton w ton (głębsza czerwień, ledwie widoczny obrys), runo ze skanu
     g = load('dirty_carpet', 'Diffuse') if os.path.exists(f'{SRC}/dirty_carpet.Diffuse.jpg') else np.ones((1024, 1024, 3)) * 0.5
     d = g.mean(2); d = np.clip(d / blur(d, 20), 0.6, 1.4); b = blur(m, 2.2); ed = np.hypot(np.gradient(b, axis=0), np.gradient(b, axis=1)); ed = np.clip(ed / np.percentile(ed, 93), 0, 1) ** 1.6
     big = np.clip(noise(1024, 26, 7) * 0.5 + 0.5, 0, 1)
-    c = rgb(0x6E1E20) * (1 - m[..., None]) + (rgb(0x3A2434) * (1 - big[..., None]) + rgb(0x4A2E24) * big[..., None]) * m[..., None]; c = c * (1 - 0.34 * ed[..., None]) + rgb(0xA08A60) * 0.34 * ed[..., None]
+    c = rgb(0x6A2422) * (1 - m[..., None]) + (rgb(0x521A1E) * (1 - big[..., None]) + rgb(0x58201C) * big[..., None]) * m[..., None]; c = c * (1 - 0.12 * ed[..., None]) + rgb(0x8A5A40) * 0.12 * ed[..., None]
     knot = 1 + 0.16 * np.sign(np.sin(np.arange(1024) * np.pi / 4))[None] * np.sign(np.sin(np.arange(1024) * np.pi / 4))[:, None] * 0.5
     save('dywan', c * (d * knot * (1 + 0.10 * noise(1024, 1.2, 9)) * age)[..., None], blur(d, 1) + 0.15 * m, 2.2, 0.95)
     # boazeria: wysokie płyciny (skan obrócony), pięć na szerokość kafla

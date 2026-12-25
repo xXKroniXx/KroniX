@@ -4,6 +4,8 @@ import zlib
 
 import fast_simplification
 import numpy as np
+import trimesh
+from scipy.ndimage import distance_transform_edt
 from scipy.spatial import cKDTree
 
 from body import HAIR, HAND_R, HEAD, JAW, LID, NECK, Body, base
@@ -52,9 +54,31 @@ def head_uv(P):
     c = canon()
     a = np.arctan2(P[:, 0], P[:, 2] - 0.012)
     k = np.abs(a) / np.pi
-    u = 0.5 + 0.5 * np.sign(a) * np.where(k < 0.5, k * 1.5, 0.75 + (k - 0.5) * 0.5)
+    u = 0.5 + 0.5 * np.sign(a) * (1 - (1 - k) ** 2.3)
     y0, y1 = c['ycut'] - 0.002, c['P'][c['idx']][:, 1].max() + 0.002
-    return np.c_[u, 1 - (P[:, 1] - y0) / (y1 - y0)]
+    g = np.linspace(0, 1, 257)  # w pionie: najgęściej od brody po brwi
+    w = np.cumsum(1 + 1.2 * np.exp(-((g - 0.43) / 0.21) ** 2)); w = (w - w[0]) / (w[-1] - w[0])
+    return np.c_[u, 1 - np.interp((P[:, 1] - y0) / (y1 - y0), g, w)]
+
+
+@functools.lru_cache(None)
+def eye_rim(n=241, half=0.0145):
+    """odległość od brzegu powiek (ujemna w szparze oka), liczona rzutem od przodu na głowę wzorcową:
+    rzęsy i brzegi powiek są malowane dokładnie tam, gdzie leżą na siatce"""
+    c = canon()
+    P = c['P']
+    q = P[np.unique(base()[2][base()[4] == 'helper-l-eye'])]
+    ec, er = (q.min(0) + q.max(0)) / 2, np.ptp(q[:, 0]) / 2
+    g = np.linspace(-half, half, n)
+    X, Y = np.meshgrid(g, g)
+    o = np.c_[X.ravel() + ec[0], Y.ravel() + ec[1], np.ones(n * n)]
+    loc, ray, _ = trimesh.Trimesh(P, tris(c['F']), process=False).ray.intersects_location(o, np.tile([0, 0, -1.0], (n * n, 1)), multiple_hits=False)
+    z = np.full(n * n, -9.0); z[ray] = loc[:, 2]
+    ball = ec[2] + np.sqrt(np.maximum((er * 0.985) ** 2 - X.ravel() ** 2 - Y.ravel() ** 2, 0))
+    op = ((ball > z) & (np.hypot(X, Y).ravel() < er * 0.98)).reshape(n, n)
+    st = g[1] - g[0]
+    d = (distance_transform_edt(~op) - distance_transform_edt(op)) * st
+    return ec, g, d, op
 
 
 class Head:
@@ -79,6 +103,7 @@ class Head:
         for q in ('eyes/lr-eye-height1', 'eyes/lr-eye-height2', 'eyes/lr-eye-height3'):  # oczy trochę szerzej otwarte
             det.pop(q + '-decr', None)
             det[q + '-incr'] = det.get(q + '-incr', 0) * 0.4 + 0.30
+        det['mouth/mouth-angles-up'] = det.pop('mouth/mouth-angles-down', 0) * 0.2 + max(det.get('mouth/mouth-angles-up', 0), 0.12)  # spokojne, nie opadające kąciki
         for k, w in look.get('detail', {}).items():
             stem = k.rsplit('-', 1)[0]
             for q in [q for q in det if q.rsplit('-', 1)[0] == stem]:
@@ -141,7 +166,7 @@ class Head:
 
     def teeth(self):
         F, g = base()[2], base()[4]
-        for grp, b, sh in (('helper-upper-teeth', HEAD, 0.72), ('helper-lower-teeth', JAW, 0.62), ('helper-tongue', JAW, 0.4)):
+        for grp, b, sh in (('helper-upper-teeth', HEAD, 0.42), ('helper-lower-teeth', JAW, 0.34), ('helper-tongue', JAW, 0.3)):
             f = F[g == grp]
             i, inv = np.unique(f, return_inverse=True)
             T = tris(inv.reshape(-1, 4))

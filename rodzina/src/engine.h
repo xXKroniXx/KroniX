@@ -286,6 +286,7 @@ typedef struct {
   int spawnT;       /* >0: jeszcze za drzwiami (pojawi się za tyle klatek) */
   float hairAx, hairVx, hairAz, hairVz, prevAng; /* bezwładność włosów */
   int patrol, patT; float patX, patZ; /* patrol między homeX/Z a patX/Z: 1 tam, 2 z powrotem; patT = postój z rozglądaniem */
+  int atTable;        /* siedzi na krześle przy stoliku z mapy (nie rysuj własnego) */
   float goalX, goalZ; /* wbieganie z drzwi na pozycję (state 3) */
 } Ent;
 

@@ -390,7 +390,7 @@ class Tailor:
             top = Q[:1, :, [0, 2]]
             Q[..., [0, 2]] = top + (Q[..., [0, 2]] - top) * q[..., None]
         Q[..., 1] -= dip * gauss(w, 0.9)[None, :] - back * (1 - np.cos(w))[None, :] * 0.5
-        Q[..., 1] -= points * v ** 1.5 * gauss(np.abs(w) - abs(a0), 0.30)[None, :]
+        Q[..., 1] -= points * v ** 1.2 * (np.clip(1 - (np.abs(w) - abs(a0)) / 1.25, 0, 1) ** 1.25)[None, :]  # róg z przodu, brzeg prosto ku karkowi
         us = np.cumsum(np.c_[np.zeros(nv), np.linalg.norm(np.diff(Q, axis=1), axis=2)], 1)
         n = grid_normals(Q, False)[nv // 2, nu // 2]
         flip = n @ ((Q[nv // 2, nu // 2] - np.array([C0[0], y0, C0[1]])) * [1, 0, 1]) < 0
@@ -418,7 +418,7 @@ class Tailor:
         P = P + (Q - P) * (fold * k)[:, None, None]
         W = self.weights(P.reshape(-1, 3), m)
         if hasattr(self, 'arm_fx'):  # kamizelka: główka rękawa nie wychodzi poza wycięcie
-            P[..., 0] = sg * np.maximum(P[..., 0] * sg, self.arm_fx(P[..., 1]) - 0.001)
+            P[..., 0] = sg * np.maximum(P[..., 0] * sg, self.arm_fx(P[..., 1]) + 0.0014)
         self.tube(P, s, slot, fab, W, lod)
         return P
 
@@ -549,7 +549,7 @@ def shirt_collar(t, wings=True, slot=SHIRT, dy=0.0):
     k, yn = t.k, t.yneck + dy
     t.neck_ring(yn + 0.001 * k, yn + 0.0160 * k, 0.0014, 0.0014, 0.06, TAU - 0.06, slot, F_FINE, nu=33, nv=3, dip=0.005 * k, back=0.008 * k)
     if wings:  # wykładany kołnierzyk o rozchylonych rogach
-        t.neck_ring(yn + 0.0172 * k, yn + 0.0025 * k, 0.0024, 0.0072 * k, 0.22, TAU - 0.22, slot, F_FINE, nu=45, nv=6, roll=0.0012, dip=0.005 * k, back=0.008 * k, points=0.0105 * k, spread=0.52)
+        t.neck_ring(yn + 0.0172 * k, yn + 0.0025 * k, 0.0024, 0.0072 * k, 0.22, TAU - 0.22, slot, F_FINE, nu=61, nv=6, roll=0.0012, dip=0.005 * k, back=0.008 * k, points=0.0125 * k, spread=0.46)
 
 
 def lapels(t, sf, yb, wide=1.0, peak=True, slot=TOP, a_top=0.036):
@@ -613,8 +613,8 @@ def jacket(t, y_hem, ease=0.0105, waist=-0.004, pad=0.012, slot=TOP, seed=0, but
 def bowtie(t, sf, y):
     k = t.k
     for sg in (1, -1):
-        t.patch(sf, [(sg * 0.0015, y + 0.0030 * k), (sg * 0.0015, y - 0.0030 * k)], [(sg * 0.0185 * k, y + 0.0085 * k), (sg * 0.0185 * k, y - 0.0085 * k)], 0.0070, TIE, F_FINE, nu=5, edge=0.0014, lod=(1, 1, 0), curl=0.0022)
-    t.patch(sf, [(-0.0036 * k, y + 0.0042 * k), (-0.0036 * k, y - 0.0042 * k)], [(0.0036 * k, y + 0.0042 * k), (0.0036 * k, y - 0.0042 * k)], 0.0100, TIE, F_FINE, nu=4, edge=0.0014, lod=(1, 1, 0), curl=0.0012)
+        t.patch(sf, [(sg * 0.0015, y + 0.0030 * k), (sg * 0.0015, y - 0.0030 * k)], [(sg * 0.0185 * k, y + 0.0085 * k), (sg * 0.0185 * k, y - 0.0085 * k)], 0.0125, TIE, F_FINE, nu=5, edge=0.0014, lod=(1, 1, 0), curl=0.0022)
+    t.patch(sf, [(-0.0036 * k, y + 0.0042 * k), (-0.0036 * k, y - 0.0042 * k)], [(0.0036 * k, y + 0.0042 * k), (0.0036 * k, y - 0.0042 * k)], 0.0155, TIE, F_FINE, nu=4, edge=0.0014, lod=(1, 1, 0), curl=0.0012)
 
 
 def spats(t):
@@ -639,7 +639,7 @@ def suit(t, seed=0, dbl=False, three=False, square=True, bow=False, spat=False):
         for sg in (1, -1):
             t.patch(sf, [(sg * 0.026 * k, t.ysh - 0.028 * k), (sg * 0.001, yb + 0.030 * k), (0, yb)], [(sg * 0.040 * k, t.ysh - 0.028 * k), (sg * 0.028 * k, yb + 0.030 * k), (sg * 0.003, yb)], 0.0030, TOP2, F_MAIN, nu=4, edge=0.0012)
     if bow:
-        bowtie(t, sf, top - 0.004 * k)
+        bowtie(t, sf, top - 0.007 * k)
     else:
         tie(t, sf, top - 0.002, yb + (0.020 if three else 0.006) * k)
     shirt_collar(t)
@@ -722,7 +722,7 @@ def vest(t, seed=0, sleeves='long', tied=True, watch=True, bow=False):
     ax = t.xsh - 0.012 * k
     sf = body_top(t, yw - 0.040 * k, TOP, 0.0062, F_MAIN, seed, armhole=0.013 * k, pad=0.004, hem=lambda a: 0.010 * k * gauss(np.abs(a) - 1.0, 0.7), flare=lambda y: 0.004 * smooth(yw, yw - 0.04, y))
     yb, top = t.ysh - 0.055 * k, t.yneck + 0.004 * k
-    t.patch(sf, [(-0.036 * k, top), (-0.030 * k, t.ysh), (-0.0015, yb)], [(0.036 * k, top), (0.030 * k, t.ysh), (0.0015, yb)], 0.0010, SHIRT, F_FINE, nu=7, edge=0, lod=(1, 1, 1))
+    t.patch(sf, [(-0.036 * k, top), (-0.030 * k, t.ysh), (-0.0015, yb)], [(0.036 * k, top), (0.030 * k, t.ysh), (0.0015, yb)], 0.0022, SHIRT, F_FINE, nu=11, nv=9, edge=0, lod=(1, 1, 1))
     for sg in (1, -1):  # obszycie wycięcia
         t.patch(sf, [(sg * 0.034 * k, top), (sg * 0.029 * k, t.ysh), (0, yb)], [(sg * 0.040 * k, top), (sg * 0.036 * k, t.ysh), (sg * 0.006 * k, yb - 0.002)], 0.0030, TOP, nu=3, edge=0.0010, lod=(1, 1, 0), sh=0.92)
         pocket(t, sf, sg * 0.045 * k, yw + 0.030 * k, 0.034 * k, 0.0075 * k, off=0.0026, tilt=0.003)
@@ -816,7 +816,7 @@ def uniform(t, seed=0):
     y_hem = t.yhip - 0.060 * k
     sf, _ = jacket(t, y_hem, ease=0.0110, pad=0.014, seed=seed, buttons=0, hem_cut=0, v=False, yb=t.yneck - 0.004 * k)
     top = t.yneck + 0.006 * k
-    t.neck_ring(top - 0.006 * k, top + 0.017 * k, 0.0062, 0.0058, 0.05, TAU - 0.05, TOP2, F_MAIN, nu=33, nv=4, back=0.007 * k, dip=0.004 * k)
+    t.neck_ring(top - 0.010 * k, top + 0.015 * k, 0.0062, 0.0058, 0.008, TAU - 0.008, TOP2, F_MAIN, nu=33, nv=4, back=0.007 * k, dip=0.004 * k)
     yb = t.yhip + 0.100 * k
     for i in range(4):
         t.button(sf, 0.0012, t.yneck - 0.020 * k - i * 0.036 * k, 0.0042, METAL, F_METAL, off=0.0050)

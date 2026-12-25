@@ -2,10 +2,10 @@
 import numpy as np
 import trimesh
 from PIL import Image
-from scipy.ndimage import distance_transform_edt, gaussian_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
 
 from body import base
-from heads import canon, head_uv, tris
+from heads import canon, eye_rim, head_uv, tris
 from tailor import gauss, smooth
 
 N = 512
@@ -68,7 +68,7 @@ def save(name, col, h, k, alpha=None):
     Image.fromarray((np.clip(n, 0, 1) * 255 + 0.5).astype(np.uint8)).save(d + name + '_n.jpg', quality=86, subsampling=0)
 
 
-BASE = np.array([0.880, 0.745, 0.665])  # sRGB; gra mnoży przez odcień postaci
+BASE = np.array([0.860, 0.762, 0.700])  # sRGB; gra mnoży przez odcień postaci
 
 
 EAR = None
@@ -105,30 +105,37 @@ def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, fema
     ear = np.clip(EAR * 1.3, 0, 1)
     mul(ear, [1.0, 0.94, 0.925])
     mul(smooth(0.022, 0.038, y) * front, [1.0, 0.985, 0.95])
-    eye = gauss(np.hypot((x - 0.0165) / 1.35, (y - 0.001) * 1.15), 0.0105) * front  # oczodół
-    mul(eye, [0.95 - 0.04 * age, 0.91 - 0.05 * age, 0.91 - 0.03 * age])
-    bag = gauss(np.hypot((x - 0.0165) / 1.6, (y + 0.0115)), 0.0052) * front
-    mul(bag * (0.25 + age * 0.55), [0.91, 0.86, 0.87])
+    # odległość od brzegu powiek, zmierzona na siatce (ujemna w szparze oka)
+    ec, eg, ed_, _ = eye_rim()
+    ex, ey = x - ec[0], Q[..., 1] - ec[1]
+    rim = map_coordinates(ed_, [(ey - eg[0]) / (eg[1] - eg[0]), (ex - eg[0]) / (eg[1] - eg[0])], order=1, mode='nearest')
+    rim = np.where((np.maximum(np.abs(ex), np.abs(ey)) < eg[-1]) & (z > 0.055), rim, 1.0)
+    upl = smooth(-0.0032, -0.0008, ey + 0.10 * ex)  # powieka górna
+    mul(gauss(rim, 0.0062) * front * (rim < 0.5), [0.955 - 0.04 * age, 0.925 - 0.05 * age, 0.925 - 0.03 * age])  # oczodół
+    bag = gauss(rim - 0.0052, 0.0026) * (1 - upl) * front
+    mul(bag * (0.18 + age * 0.55), [0.90, 0.85, 0.87])
     # usta: łuk Kupidyna, wypełnienie, linia zwarcia
     ym = -0.0372
     hw = 0.0165
     t = np.clip(x / hw, 0, 1.2)
     upy = ym + 0.0052 * np.sqrt(np.clip(1 - t ** 2.2, 0, 1)) - 0.0010 * gauss(x, 0.0022) - 0.0004
     loy = ym - 0.0066 * np.sqrt(np.clip(1 - t ** 2.0, 0, 1))
-    lip = smooth(-0.0006, 0.0010, np.minimum(upy - y, y - loy)) * front * (t < 1.0)
-    lc = np.array([0.90, 0.775, 0.76]) if not female else np.array([0.92, 0.72, 0.715])
+    lip = smooth(-0.0010, 0.0016, np.minimum(upy - y, y - loy)) * front * (t < 1.0)
+    lc = np.array([0.900, 0.845, 0.835]) if not female else np.array([0.92, 0.755, 0.75])
     if makeup > 0:
         lc = lc * (1 - makeup) + np.array([0.80, 0.33, 0.34]) * makeup
     mul(lip, lc)
-    line = gauss(y - ym + 0.0010 * (t ** 2), 0.0007) * (t < 1.03) * front
-    mul(line, [0.52, 0.36, 0.34])
+    line = gauss(y - ym - 0.0002 * (t ** 2), 0.0006) * smooth(1.06, 0.85, t) * front
+    mul(line, [0.45, 0.30, 0.29])
     # brzeg powieki i rzęsy
-    lid = gauss(np.hypot((x - 0.0165) / 1.75, (y - 0.0005) * 1.15) - 0.0052, 0.0011) * front
-    up = smooth(-0.002, 0.003, y)
-    mul(lid * (0.45 + 0.55 * up) * (0.55 + 0.45 * max(makeup, 0.25 * female)), [0.52, 0.45, 0.42])
-    if makeup > 0:
-        mul(gauss(np.hypot((x - 0.018) / 1.6, y - 0.0085), 0.0050) * front * makeup, [0.88, 0.83, 0.85])
-    h = pores(seed + 20, 0.7 if female else 1.0) * (0.75 + 0.25 * front) * (1 - 0.6 * lip)
+    mul(smooth(0.0002, -0.0004, rim), [0.93, 0.70, 0.68])  # wilgotny, różowy brzeg
+    lash = gauss(rim - 0.00035, 0.00042 + 0.00022 * max(makeup, 0.4 * female)) * smooth(-0.0042, 0.0, ex + 0.0008 * upl)
+    mul(lash * (0.34 + 0.66 * upl) * (0.62 + 0.38 * max(makeup, 0.4 * female)), [0.20, 0.15, 0.13])
+    crease = gauss(rim - 0.0031 - 0.0004 * np.cos(ex * 250), 0.00055) * upl * front  # załamek powieki
+    mul(crease * (0.55 + 0.35 * age), [0.74, 0.62, 0.59])
+    if makeup > 0:  # cień do powiek do załamka
+        mul(smooth(0.0052, 0.0012, rim) * upl * front * makeup, [0.80, 0.72, 0.75])
+    h = pores(seed + 20, 0.55 if female else 0.85) * (0.75 + 0.25 * front) * (1 - 0.6 * lip) * (1 - 0.7 * smooth(0.005, 0.002, rim)) - crease * 1.6
     h = h + lip * np.sin(sx * 5200 + 2 * fnoise(6, seed + 5)) * 0.35
     # zmarszczki: czoło, lwia, kurze łapki, bruzdy nosowo-wargowe, szyja
     w = np.zeros((N, N))
@@ -147,13 +154,13 @@ def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, fema
     nl = gauss(x - nx, 0.0011) * smooth(-0.044, -0.036, y) * smooth(-0.0190, -0.0235, y) * front
     w += 1.3 * nl
     for k in range(2):
-        w += 0.55 * gauss(np.hypot((x - 0.0165) / 1.6, y - 0.001) - 0.0085 - 0.0016 * k, 0.00045) * smooth(-0.001, -0.005, y) * smooth(0.028, 0.022, x) * front
+        w += 0.55 * gauss(rim - 0.0046 - 0.0016 * k, 0.00042) * (1 - upl) * smooth(0.028, 0.022, x) * front
     neck = smooth(-0.060, -0.066, y)
     for yy in (-0.072, -0.080, -0.088):
         w += 0.8 * gauss(y - yy - 0.004 * x / 0.04 - wob, 0.0005) * neck
     k_age = np.clip((age - 0.15) * 1.25, 0.08, 1)
     h = h - gaussian_filter(w, 0.8) * 2.6 * k_age
-    mul(gaussian_filter(np.clip(w, 0, 1), 1.0) * k_age * 0.8, [0.84, 0.74, 0.71])
+    mul(gaussian_filter(np.clip(w, 0, 1), 1.0) * k_age * 0.6, [0.86, 0.78, 0.76])
     mul(gauss(x - nx, 0.0030) * smooth(-0.046, -0.036, y) * smooth(-0.0190, -0.0250, y) * front * (0.25 + 0.4 * age), [0.90, 0.83, 0.82])
     if age > 0.6:  # plamy starcze
         sp = smooth(2.1, 2.9, fnoise(2.4, seed + 50)) * (0.4 + 0.6 * smooth(0.02, 0.035, y))
@@ -177,9 +184,9 @@ def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, fema
         Y, W = [0.0110, 0.0128, 0.0150, 0.0145, 0.0112], [0.0013, 0.0015, 0.0013, 0.0010, 0.0004]
     bw = np.interp(x, X, W) * bushy
     d = 1 - np.abs(y - np.interp(x, X, Y)) / np.maximum(bw, 1e-5)
-    d = np.minimum(d, np.minimum((x - 0.0050) / 0.0016, (0.0305 - x) / 0.0025))
-    st = strokes(x, y, np.interp(x, [0.006, 0.014, 0.03], [1.15, 0.45, -0.35]), 0.0024, 0.00026, seed + 80)
-    hairm = np.maximum(smooth(-0.10, 0.50, d + 0.28 * st), 0.55 * smooth(0.0, 0.5, d)) * (d > -0.5) * front * 0.90
+    d = np.minimum(d, np.minimum((x - 0.0042) / 0.0042, (0.0305 - x) / 0.0035))
+    st = strokes(x, y, np.interp(x, [0.006, 0.014, 0.03], [1.15, 0.45, -0.35]), 0.0034, 0.00042, seed + 80)
+    hairm = np.maximum(smooth(-0.05, 0.85, d + 0.22 * st), 0.62 * smooth(0.0, 0.7, d)) * smooth(-0.6, 0.0, d) * front * 0.86
     from heads import Head
     fake = type('F', (), {'c': canon()})()
     s_ = Q[..., 1] - Head.hairline(fake, hline)(Q.reshape(-1, 3)).reshape(N, N)

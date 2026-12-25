@@ -131,11 +131,17 @@ def skin_faces(b, info):
         k |= (Y < b.piv[LEG_L][1] - 0.02) & (Y > 0.10) & (arms < 0.5)
     if info.get('evening'):
         k |= (Y > info['neck']) | (arms > 0.02)
+    elif info.get('legs'):  # rozchylony kołnierz sukienki: skóra aż po dekolt
+        k |= (Y > info['neck']) & (arms < 0.2)
     if info.get('legs'):
         k |= (Y < b.piv[LEG_L][1] - 0.06) & (Y > 0.018) & (arms < 0.5)
     # szyja: także ściany przecinające granicę z siatką głowy, żeby na styku nie było dziurek
     seam = (Y > info['neck']) & (Y > canon()['ycut'] - 0.012)
-    return F[(k | seam)[F].all(1)]
+    f = F[(k | seam)[F].all(1)]
+    if info.get('evening') or info.get('bare') or info.get('legs'):  # odsłonięta szyja: zakładka pod siatką głowy
+        c = canon()
+        f = np.r_[f, c['F'][c['P'][c['F']][..., 1].min(1) < c['ycut'] + 0.010]]
+    return f
 
 
 def canonbody():
@@ -152,7 +158,8 @@ def add_skin(o, b, info, budget=(2600, 420, 90)):
         return
     i, inv = np.unique(f, return_inverse=True)
     t = tris(inv.reshape(-1, 4))
-    P_, vt = b.P[i], np.zeros((len(i), 2))
+    P_ = b.P[i]
+    tuck = np.isin(i, canon()['idx']) & (canon()['P'][i, 1] > canon()['ycut'] + 0.004)
     F0, Fu, g = base()[2], base()[3], base()[4]
     m = np.full(19158, -1)
     m[F0[g == 'body'].ravel()] = Fu[g == 'body'].ravel()
@@ -161,6 +168,9 @@ def add_skin(o, b, info, budget=(2600, 420, 90)):
     big = len(t) / 3000
     n = [int(x * max(1, min(big, 2.2))) for x in budget]
     N = vnormals(P_, t)
+    P_ = P_ - N * np.where(tuck, 0.0012, 0.0)[:, None]
+    if info.get('evening'):  # pod brzegiem sukni skóra cofnięta, żeby nie przebijała
+        P_ = P_ - N * (0.0030 * (1 - T.smooth(info['neck'] + 0.020, info['neck'] + 0.050, P_[:, 1])) * (b.G[i][:, [FORE_L, FORE_R, HAND_L, HAND_R]].sum(1) < 0.3) * (P_[:, 1] > b.piv[LEG_L][1]))[:, None]
     hand = b.G[i][:, [HAND_L, HAND_R]].sum(1)
     o.add(P_, vt, SK, F_SKIN, b.top2(i), [decimate(P_, t, x) for x in n], 1 - 0.0 * hand, N)
 

@@ -197,6 +197,9 @@ int city_seat_at(float px, float pz, float fx, float fz) {
   float bd = 1.15f;
   for (int i = 0; i < nseats; i++) {
     float dx = seats[i].x - px, dz = seats[i].z - pz, d = sqrtf(dx * dx + dz * dz);
+    int busy = 0; /* ktoś tu już siedzi */
+    for (int k = 0; k < W.n && !busy; k++) busy = W.ents[k].atTable && W.ents[k].vis && fabsf(W.ents[k].x - seats[i].x) < 0.3f && fabsf(W.ents[k].z - seats[i].z) < 0.3f;
+    if (busy) continue;
     if (d > bd || d < 0.05f || (dx * fx + dz * fz) / d < 0.55f) continue;
     best = i; bd = d;
   }
@@ -383,7 +386,7 @@ static void floor_tile(int x, int z, int c) {
   }
   float y = 0;
   mb_paint(0xFFFFFFFF, fl);
-  P_.uvs = (fl == L_CHECKER || fl == L_SIDEWALK) ? 0.5f : (fl == L_CARPET) ? 1.15f : 1.0f;
+  P_.uvs = (fl == L_CHECKER || fl == L_SIDEWALK) ? 0.5f : (fl == L_CARPET) ? 0.75f : 1.0f;
   if (c == 'y') { mb_paint(0xFFE8E0D0, L_CLOTH); y = 0.2f; }
   mb_quad_world(&mb, v3(X, y, Z), v3(X, y, Z + 1), v3(X + 1, y, Z + 1), v3(X + 1, y, Z));
   if (c == 'y') {
