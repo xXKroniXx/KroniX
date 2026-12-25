@@ -180,8 +180,8 @@ static float player_shot(float spreadYaw, float spreadPitch, int dmg, float rang
 }
 
 /* wymiana ciosów: czy gracz trzyma gardę i czy celuje z broni */
-float combat_guard(void) { return C.guard; }
-float combat_aim(void) { return H.weapon != WPN_FISTS ? C.aim : 0; }
+float combat_guard(void) { return station_holding() ? 0 : C.guard; }
+float combat_aim(void) { return H.weapon != WPN_FISTS && !station_holding() ? C.aim : 0; }
 /* cios wręcz w gracza: garda od przodu zbija większość siły, uniesiona w ostatniej chwili (paruje) odrzuca napastnika */
 static void melee_hit_player(Ent *e, int dmg) {
   float dx = e->x - W.px, dz = e->z - W.pz, d = sqrtf(dx * dx + dz * dz) + 1e-4f;
@@ -545,10 +545,11 @@ void combat_draw_view(void) {
   float reload = 0, swap = 0;
   if (C.reloadT > 0) reload = C.reloadF + fmaxf(g_alpha, 0.01f);
   if (C.swapT > 0) swap = C.swapT / 12.0f;
+  float low = station_lower(); if (low > 0.93f) return; swap = fmaxf(swap, low); /* w ręku pistolet dystrybutora */
   /* cios: krótki zamach, szybki wyprost, wolniejszy powrót */
   float pt = C.punchT > 0 ? (PUNCH_T - C.punchT + g_alpha) / PUNCH_T : 1, punch = pt < 0.12f ? -pt / 0.12f * 0.6f : pt < 0.36f ? (pt - 0.12f) / 0.24f : pt < 1 ? (1 - pt) / 0.64f : 0;
   if (punch > 0) punch = punch * punch * (3 - 2 * punch);
-  WeaponView v = {.weapon = H.weapon, .flash = C.flashT > 0, .bob = W.bobT, .kick = C.kick / 14.0f, .reload = reload, .rounds = C.reloadN, .empty = C.reloadE, .swap = swap, .since = C.since + g_alpha, .clip = H.clip[H.weapon], .raise = C.raise, .guard = C.guard,
+  WeaponView v = {.weapon = H.weapon, .flash = C.flashT > 0, .bob = W.bobT, .kick = C.kick / 14.0f, .reload = reload, .rounds = C.reloadN, .empty = C.reloadE, .swap = swap, .since = C.since + g_alpha, .clip = H.clip[H.weapon], .raise = C.raise * (1 - low), .guard = C.guard,
                   .block = C.blockT / 12.0f, .punch = punch, .hand = C.hand, .hook = C.combo % 3 == 0 && C.combo > 0, .aim = C.aim};
   r_viewmodel_begin(52);
   weapon_draw_fpp(&v);

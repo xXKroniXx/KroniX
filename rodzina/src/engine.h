@@ -54,7 +54,7 @@ enum { SFX_BLIP, SFX_OK, SFX_CANCEL, SFX_HIT, SFX_CRIT, SFX_FIRE, SFX_HEAL, SFX_
        SFX_PISTOL, SFX_TOMMY, SFX_SHOTGUN, SFX_PUNCH, SFX_RELOAD, SFX_EMPTY, SFX_STEP, SFX_HURT,
        SFX_HORN, SFX_PHONE, SFX_GLASS, SFX_BELL, SFX_TYPE, SFX_PAPER, SFX_CAR, SFX_TRAIN, SFX_SIREN, SFX_EXPLOSION, SFX_THUNDER,
        SFX_SWING, SFX_BLOCK, SFX_CARDOOR, SFX_CARDOOR2 /* zatrzaśnięcie */, SFX_STARTER, SFX_LOCK, SFX_LOCKOK, SFX_SLIDE, SFX_TICK,
-       SFX_MAGOUT, SFX_MAGIN, SFX_RACK, SFX_SHELL, SFX_PUMP, SFX_COUNT };
+       SFX_MAGOUT, SFX_MAGIN, SFX_RACK, SFX_SHELL, SFX_PUMP, SFX_NOZZLE, SFX_FLOW, SFX_GALLON, SFX_COUNT };
 void game_audio_setup(void); /* sounds.c: rejestruje utwory i efekty w silniku */
 int art_exists(const char *name);
 extern int g_headbob;   /* kołysanie kamery przy chodzeniu: 0 wył., 1 słabe, 2 normalne */
@@ -252,9 +252,21 @@ int town_station_count(void);                      /* stacje kolejki „L” */
 const char *town_station_name(int i);
 int town_park_spot(int k, float *x, float *z, float *ang);   /* k-te stanowisko na parkingach (town_lot.c) */
 int town_pump_near(float x, float z, float r, float *px, float *pz);
+typedef struct { int deco; float x, y, z, yaw; } TownPump;
+int town_pumps(float x, float z, float r, TownPump out[2]); /* oba dystrybutory najbliższej stacji */
 int town_place(int i, int kind, float *x, float *z);
 void lots_draw(void);
-int station_filling(void);                        /* stacja.c: tankowanie */
+int station_filling(void);                        /* stacja.c: tankowanie pistoletem z wężem */
+int station_holding(void);                        /* pistolet dystrybutora w ręku (broń schowana) */
+int station_busy(void);                           /* ręka zajęta: station_control() zamiast sterowania */
+float station_lower(void);
+int station_state(int what);                      /* test: 0 = stan pistoletu, 1 = niezapłacone centy */
+void station_control(void);
+int station_can(void);                            /* R: kanister na wynos */
+void station_reset(void);
+void station_map(void);
+void station_draw(void);
+void station_debug_filler(void);
 const char *station_prompt(void);
 int station_use(void);
 void station_update(float dt);
@@ -374,7 +386,7 @@ int cars_near(void);
 int cars_enter(void);
 int cars_place(int type, int col, float x, float z, float ang, int keep); /* postaw auto; keep = nie znika z daleka */
 typedef struct { float x, y, z, ang, speed, hp; int type, col, own, cop, ai, police; } CarInfo; /* own: 1 własne, 2 kradzione */
-enum { VT_SEDAN, VT_COUPE, VT_ROADSTER, VT_LIMO, VT_TAXI, VT_POLICE, VT_VAN, VT_PICKUP, VT_N };
+enum { VT_SEDAN, VT_COUPE, VT_ROADSTER, VT_LIMO, VT_TAXI, VT_POLICE, VT_VAN, VT_PICKUP, VT_TRUCK, VT_COAL, VT_TANKER, VT_BOXTRUCK, VT_N }; /* od VT_TRUCK: ciężarówki */
 typedef struct { const char *name; float vmax, accel, grip, mass; int price, fixed; float L; } VehInfo; /* fixed: stały lakier */
 int cars_count(void);
 void cars_extra_get(int i, CarExtra *o);
@@ -557,7 +569,7 @@ int streetlife_ped_near(float x, float z, float r); /* przechodzień w promieniu
 void cars_debug(void);
 int cars_block(float x, float z, float r);
 int car_player(void);
-void cars_showcase(void);
+void cars_showcase(int from, float ang); /* test: typy aut od podanego, w rzędzie przed graczem */
 /* streetlife.c: przechodnie i kolejka nadziemna */
 int tile_move_solid(int c);
 void city_phys_begin(void);   /* po kxp_reset: bryły wszystkich ruchomych rekwizytów od nowa */

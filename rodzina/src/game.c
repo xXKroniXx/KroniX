@@ -214,6 +214,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "weapon") && n >= 2) { int w = atoi(t[1]); if (w >= 0 && w < WPN_COUNT) { H.hasWpn[w] = 1; H.ammo[w] += 100; H.weapon = w; } }
   else if (!strcmp(t[0], "clip") && n >= 2) H.clip[H.weapon] = atoi(t[1]);
   else if (!strcmp(t[0], "cash") && n >= 2) H.gold += atoi(t[1]);
+  else if (!strcmp(t[0], "tofiller")) station_debug_filler();
   else if (!strcmp(t[0], "tostation")) { float x, z; if (town_pump_near(W.px, W.pz, 1e4f, &x, &z)) { W.px = W.ppx = x + (n > 1 ? (float)atof(t[1]) : 0.8f); W.pz = W.ppz = z; W.yaw = -1.5707963f; W.pitch = 0; printf("dystrybutor %.1f %.1f\n", x, z); } } /* twarzą do najbliższego dystrybutora */
   else if (!strcmp(t[0], "script") && n >= 2) { int s = script_find(t[1]); if (s >= 0) script_start(s, NULL); else fprintf(stderr, "debug: brak skryptu %s\n", t[1]); }
   else if (!strcmp(t[0], "shop") && n >= 2) ui_open_shop((const char **)t + 1, n - 1);
@@ -230,7 +231,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "mission") && n >= 3) printf("mission: %d\n", tycoon_debug_mission(atoi(t[1]), atoi(t[2])));
   else if (!strcmp(t[0], "beat") && n >= 2) { printf("beat %s (tryb %d)\n", t[1], g_mode); tycoon_debug_beat(atoi(t[1])); }
   else if (!strcmp(t[0], "ledger")) tycoon_open();
-  else if (!strcmp(t[0], "carshow")) cars_showcase();
+  else if (!strcmp(t[0], "carshow")) cars_showcase(n > 1 ? atoi(t[1]) : 0, n > 2 ? (float)atof(t[2]) : 99);
   else if (!strcmp(t[0], "auto")) auta_debug(n > 1 ? t[1] : "", n > 2 ? (float)atof(t[2]) : 0);
   else if (!strcmp(t[0], "drive")) printf("drive: %d\n", cars_enter());
   else if (!strcmp(t[0], "car")) cars_debug();
@@ -346,6 +347,8 @@ static int td_probe(const char *n) { /* wartości dla expect i until: stan gry a
   if (!strcmp(n, "auto")) return car_player() >= 0;
   if (!strcmp(n, "wyrok")) return wyrok_state();
   if (!strcmp(n, "paliwo") || !strcmp(n, "silnik") || !strcmp(n, "klucz") || !strcmp(n, "akcja")) return auto_probe(n);
+  if (!strcmp(n, "pistolet")) return station_state(0); /* 0 na haku, 2 w ręku, 4 we wlewie */
+  if (!strcmp(n, "dlug")) return station_state(1);
   if (!strncmp(n, "ma_", 3)) { int it = item_find(n + 3); return it >= 0 ? H.inv[it] : -1; } /* ile sztuk w ekwipunku */
   int v = var_find(n, 0); return v >= 0 ? H.vars[v] : 0;
 }

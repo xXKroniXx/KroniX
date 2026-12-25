@@ -112,7 +112,7 @@ static float subT = -9; /* kiedy ostatnio był napis filmowy */
 static void crosshair(const CombatHud *c) {
   float cx = UI_W / 2.0f, cy = UI_H / 2.0f;
   int moving = in.held[BTN_UP] || in.held[BTN_DOWN] || in.held[BTN_SL] || in.held[BTN_SR];
-  float sp = kxu_to(kxu_id("celownik", 0), 6.5f + c->kick * 0.9f + (moving ? 3 : 0), 7, 22), gun = kxu_to(kxu_id("celownik", 1), H.weapon != WPN_FISTS && c->aim < 0.6f ? 1 : 0, 0, 14);
+  float sp = kxu_to(kxu_id("celownik", 0), 6.5f + c->kick * 0.9f + (moving ? 3 : 0), 7, 22), gun = kxu_to(kxu_id("celownik", 1), H.weapon != WPN_FISTS && c->aim < 0.6f && !station_holding() ? 1 : 0, 0, 14);
   u32 ch = c->aimEnemy ? 0xF0FF5A48 : 0xE0FFF6E4;
   if (gun > 0.02f) for (int k = 0; k < 4; k++) {
     float a = k * PI_F / 2, dx = sinf(a), dy = cosf(a);
@@ -131,7 +131,7 @@ static void weapon_block(const CombatHud *c, int enemies) {
   if (H.weapon != lastW || (H.weapon != WPN_FISTS && (H.clip[H.weapon] != lastC || c->reload > 0 || c->aim > 0.1f || enemies > 0 || in.held[BTN_FIRE]))) seen = g_time;
   lastW = H.weapon; lastC = H.clip[H.weapon];
   if (seen > g_time) seen = g_time;
-  float a = kxu_to(kxu_id("hud-bron", 0), g_time - seen < (H.weapon == WPN_FISTS ? 1.6f : 5) ? 1 : 0, 0, 7);
+  float a = kxu_to(kxu_id("hud-bron", 0), g_time - seen < (H.weapon == WPN_FISTS ? 1.6f : 5) && !station_holding() ? 1 : 0, 0, 7);
   if (a < 0.01f) return;
   float x = UI_W - 44, y = UI_H - 104 + 14 * (1 - a);
   char b[32];
@@ -191,7 +191,7 @@ void hud_draw(void) {
     d2_hgrad(-300, -200, 560, UI_H + 400, kxu_a(0xFF7A0A08, a), 0x007A0A08); d2_hgrad(UI_W - 260, -200, 560, UI_H + 400, 0x007A0A08, kxu_a(0xFF7A0A08, a));
     d2_grad(-300, UI_H - 170, UI_W + 600, 370, 0x007A0A08, kxu_a(0xFF7A0A08, a)); d2_grad(-300, -200, UI_W + 600, 330, kxu_a(0xFF7A0A08, a * 0.8f), 0x007A0A08);
   }
-  if (!driving) crosshair(&c);
+  if (!driving && !station_busy()) crosshair(&c);
   minimap(1);
   /* godzina i miejsce obok planu */
   char b[96];

@@ -11,7 +11,7 @@
 
 #define MAXCARS 56
 #define NCOL 8
-enum { DR_HOOD, DR_L, DR_R, DR_TRUNK, DR_N };           /* co się otwiera */
+enum { DR_HOOD, DR_L, DR_R, DR_TRUNK, DR_FUEL, DR_N };           /* co się otwiera */
 enum { GB_LAMPL = 1u << 20, GB_LAMPR = 1u << 21, GB_WINL = 1u << 22, GB_WINR = 1u << 23 }; /* Car.gone powyżej bitów części: reflektory, szyby w drzwiach */
 typedef struct {
   float x, y, z, ang, speed, steer, /* y: wysokość kół (wiadukt, wzgórza) */
@@ -43,6 +43,7 @@ typedef struct {
   CarTrunk tr; int trInit;       /* bagażnik; zawartość cudzych aut losuje się przy pierwszym otwarciu */
   /* napad na kierowcę */
   float aimT, panicT; int rolled, chance;
+  int load;                      /* skrzynie na pace ciężarówki (VT_TRUCK) */
 } Car;
 extern Car cars[MAXCARS];
 extern int ncars, drive;
@@ -66,6 +67,11 @@ extern const CabSpec CAB[VT_N];
 /* zawiasy z tools/props/auta.py (ZAW): drzwi (tył, przód = zawias, dół, bok), maska (x i y od kabiny, x i y od chłodnicy), klapa (x, y zawiasu, x końca, pół szerokości) */
 typedef struct { float door[4], hood[4], lid[4]; } HingeSpec;
 extern const HingeSpec HINGE[VT_N];
+extern const float FILLER[VT_N][4];     /* wlew paliwa na lewym boku: x, y, z i pochylenie blachy */
+extern const char *const CARMESH[VT_N]; /* nazwa siatki w auta.bin */
+static inline int car_heavy(int t) { return t >= VT_TRUCK && t <= VT_BOXTRUCK; }
+static inline int car_vanlike(int t) { return t == VT_VAN || t == VT_BOXTRUCK; }                              /* tył: dwa skrzydła */
+static inline int car_bed(int t) { return t == VT_PICKUP || t == VT_TRUCK || t == VT_COAL || t == VT_TANKER; } /* tył: opuszczana burta */
 
 static inline float fwdx(float a) { return cosf(a); }
 static inline float fwdz(float a) { return -sinf(a); }

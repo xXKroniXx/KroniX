@@ -212,6 +212,7 @@ void world_load_map(int map, int tx, int ty, int dir) {
   W.bannerT = 170;
   world_audio();
   world_refresh_visibility();
+  station_map();
   cars_init_map();
   streetlife_map();
   law_map_changed();
@@ -562,6 +563,7 @@ int world_reach_test(void) {
   return bad;
 }
 static void update_player(void) {
+  if (station_busy()) { station_control(); return; } /* ręka z pistoletem przy dystrybutorze albo wlewie */
   if (akcja_active() || domy_busy() || cars_is_captive()) { W.bob = 0; if (!cars_is_captive()) { W.ppx = W.px; W.ppz = W.pz; } return; } /* scena przy aucie albo grzebanie w zamku */
   if (car_player() >= 0) {
     /* za kierownicą: auto prowadzi vehicle.c, tu tylko zdarzenia i menu */
@@ -653,6 +655,7 @@ static void update_player(void) {
   world_look(in.mdx, in.mdy);
   check_tile_events();
   if (W.trans || script_running()) return;
+  if (in.pressed[BTN_A] && station_holding()) { station_use(); return; }
   if (in.pressed[BTN_A]) {
     Ent *t = look_target(NULL);
     if (domy_use(t, t ? NULL : look_door())) return;
@@ -690,6 +693,7 @@ static void update_player(void) {
     }
   }
   if (in.pressed[BTN_RELOAD] && domy_keys(look_door())) return;
+  if (in.pressed[BTN_RELOAD] && S.maps[W.map].city && world_enemies_alive() == 0 && station_can()) { in.pressed[BTN_RELOAD] = 0; return; }
   if (in.pressed[BTN_QUICK]) ui_quick_heal();
   if (in.pressed[BTN_B]) { ui_open_pause(); return; }
   if (wyrok_active()) return; /* w celi nie ma mapy, ekwipunku ani Księgi */
@@ -788,9 +792,9 @@ void world_update(void) {
   if (!script_blocking()) {
     update_player();
     if (g_mode != MODE_WORLD) return;
-    if (!W.seated && !W.ride && !akcja_active()) combat_update();
+    if (!W.seated && !W.ride && !akcja_active() && !station_holding()) combat_update();
   }
-  if (S.maps[W.map].city) station_update(1 / 60.0f);
+  station_update(1 / 60.0f);
   cars_update();
   if (!M()->interior) { city_stream(W.px, W.pz, 0); }
   city_props_sounds();
@@ -955,7 +959,7 @@ static void draw_scene(int what) {
   r_tag("auta"); cars_draw();
   akcja_draw(); akcja_trunk_draw();
   r_tag("ulica"); streetlife_draw();
-  r_tag("działki"); if (S.maps[W.map].city) lots_draw();
+  r_tag("działki"); if (S.maps[W.map].city) { lots_draw(); station_draw(); }
   r_tag("postacie");
   mission_world_draw();
   domy_draw();
@@ -1043,8 +1047,9 @@ void world_draw_ui(void) {
   if (!script_blocking() && !W.trans && g_mode == MODE_WORLD) {
     Ent *t = look_target(NULL);
     char b[128] = "";
-    const char *dp = car_player() < 0 && world_enemies_alive() == 0 ? domy_prompt(t, t ? NULL : look_door()) : NULL;
+    const char *dp = station_holding() ? station_prompt() : car_player() < 0 && world_enemies_alive() == 0 ? domy_prompt(t, t ? NULL : look_door()) : NULL;
     if (dp) snprintf(b, sizeof b, "%s", dp);
+    else if (station_holding()) b[0] = 0;
     else if (t) {
       const char *nm = t->d->type == ENT_NPC ? "Rozmawiaj" : "Zbadaj";
       if (t->d->script >= 0) { /* czytelniejsze podpowiedzi dla przedmiotów domowych */

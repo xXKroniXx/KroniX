@@ -5,9 +5,10 @@
 static void box(float x0, float y0, float z0, float x1, float y1, float z1) { mb_box_faces(O, v3(x0, y0, z0), v3(x1, y1, z1), 63 & ~4); }
 static void boxa(float x0, float y0, float z0, float x1, float y1, float z1) { mb_box(O, v3(x0, y0, z0), v3(x1, y1, z1)); }
 static void two(V3 a, V3 b, V3 c, V3 d) { mb_quad_world(O, a, b, c, d); mb_quad_world(O, b, a, d, c); }
-static void sign(float x, float y0, float y1, float z, float w, int back, int sg) { /* szyld frontem do +z (back: do -z) */
+static void sign(float x, float y0, float y1, float z, float w, int back, int sg) {
+  const float fr = w < 0.5f ? 0.008f : 0.03f; /* szyld frontem do +z (back: do -z) */
   Face f = back ? (Face){x + w / 2, z, -1, 0, 0, -1} : (Face){x - w / 2, z, 1, 0, 0, 1};
-  mb_paint(0xFF2A2C30, L_METAL); boxa(x - w / 2 - 0.03f, y0 - 0.03f, z - (back ? 0 : 0.04f), x + w / 2 + 0.03f, y1 + 0.03f, z + (back ? 0.04f : 0));
+  mb_paint(0xFF2A2C30, L_METAL); boxa(x - w / 2 - fr, y0 - fr, z - (back ? 0 : 0.04f), x + w / 2 + fr, y1 + fr, z + (back ? 0.04f : 0));
   sign_quad(&f, w / 2, w, y0, y1, 0.01f, sg);
 }
 static void glasswall(float x0, float y0, float x1, float y1, float z, int back) { /* okno w lokalnej ścianie */
@@ -21,20 +22,46 @@ static void doorway(float x, float w, float h, float z, int back) {
 
 /* ---------------------------------------------------------------- stacja benzynowa: 12 x 7 */
 static const float PUMP[2][2] = {{-2.1f, 1.0f}, {-0.3f, 1.0f}};
+static void ring(float x, float z, float r, float y0, float y1, float bev, int sg) { /* opaska z fazą */
+  mb_cyl(O, v3(x, y0, z), r - bev, r, bev, sg, 2); mb_cyl(O, v3(x, y0 + bev, z), r, r, y1 - y0 - 2 * bev, sg, 0); mb_cyl(O, v3(x, y1 - bev, z), r, r - bev, bev, sg, 1);
+}
+static void curved(float x, float z, float r, float a0, float a1, float y0, float y1, float th) { /* wygięta blacha na walcu */
+  int n = 10; for (int k = 0; k < n; k++) {
+    float a = a0 + (a1 - a0) * k / n, b = a0 + (a1 - a0) * (k + 1) / n; V3 p = v3(x + sinf(a) * (r + th), y0, z + cosf(a) * (r + th)), q = v3(x + sinf(b) * (r + th), y0, z + cosf(b) * (r + th)), P = p, Q = q; P.y = Q.y = y1;
+    mb_quad(O, p, q, Q, P, 0, 0, 0.2f, 0.4f); V3 pi = v3(x + sinf(a) * r, y1, z + cosf(a) * r), qi = v3(x + sinf(b) * r, y1, z + cosf(b) * r); mb_quad(O, P, Q, qi, pi, 0, 0, 0.1f, 0.02f);
+  }
+  for (int e = 0; e < 2; e++) { float a = e ? a1 : a0; V3 o = v3(x + sinf(a) * (r + th), 0, z + cosf(a) * (r + th)), i_ = v3(x + sinf(a) * (r - 0.002f), 0, z + cosf(a) * (r - 0.002f)), A = e ? o : i_, B = e ? i_ : o; mb_quad(O, v3(A.x, y0, A.z), v3(B.x, y0, B.z), v3(B.x, y1, B.z), v3(A.x, y1, A.z), 0, 0, 0.02f, 0.4f); }
+}
 static void pump(float x, float z, int lod) { /* dystrybutor ze szklanym cylindrem na górze */
-  int sg = lod ? 6 : 14;
-  mb_paint(0xFFB02A20, L_CARPAINT); mb_cyl(O, v3(x, 0.08f, z), 0.155f, 0.140f, 0.10f, sg, 0); mb_cyl(O, v3(x, 0.18f, z), 0.120f, 0.120f, 0.62f, sg, 0);
-  mb_paint(0xFFE8E2D4, L_CARPAINT); mb_cyl(O, v3(x, 0.50f, z), 0.124f, 0.124f, 0.12f, sg, 0); mb_cyl(O, v3(x, 0.80f, z), 0.145f, 0.145f, 0.035f, sg, 3);
-  mb_paint(0xFFE8A030, L_CHROME); P_.emis = 0.10f; mb_cyl(O, v3(x, 0.835f, z), 0.095f, 0.095f, 0.26f, sg, 2); /* benzyna */
-  mb_paint(0xFFC8D4D8, L_CHROME); mb_cyl(O, v3(x, 1.095f, z), 0.096f, 0.096f, 0.13f, sg, 0);
-  mb_paint(0xFFB02A20, L_CARPAINT); mb_cyl(O, v3(x, 1.225f, z), 0.135f, 0.120f, 0.045f, sg, 3);
-  if (!lod) for (int k = 0; k < 4; k++) { mb_paint(0xFFB8BCC0, L_CHROME); mb_cyl(O, v3(x + (k & 1 ? 0.082f : -0.082f), 0.83f, z + (k & 2 ? 0.082f : -0.082f)), 0.009f, 0.009f, 0.40f, 6, 0); }
-  mb_paint(0xFFFFF4DC, L_WHITE); P_.emis = 0.55f; P_.flags = VF_NIGHT; mb_sphere(O, v3(x, 1.385f, z), 0.125f, 0.125f, 0.075f, sg);
-  mb_paint(0xFFB02A20, L_PAINT); mb_cyl_z(O, v3(x, 1.385f, z), 0.060f, 0.156f, 12, 3);
-  if (lod) return;
-  mb_paint(0xFF18181A, L_TIRE); /* wąż i pistolet */
-  V3 q = v3(x + 0.10f, 0.76f, z + 0.10f); for (int k = 1; k <= 12; k++) { float t = k / 12.0f; V3 p = v3(x + 0.10f + 0.10f * sinf(t * PI_F) + 0.04f * t, 0.76f - 0.46f * powf(sinf(t * PI_F), 0.75f) - 0.05f * t, z + 0.10f - 0.20f * t); mb_beam(O, q, p, 0.011f); q = p; }
-  mb_paint(0xFFC9A050, L_BRASS); mb_beam(O, q, v3(q.x - 0.015f, q.y + 0.11f, q.z), 0.015f); mb_beam(O, v3(q.x - 0.015f, q.y + 0.11f, q.z), v3(q.x - 0.07f, q.y + 0.15f, q.z), 0.010f);
+  int sg = lod ? 8 : 32;
+  if (lod) {
+    mb_paint(0xFFB02A20, L_CARPAINT); mb_cyl(O, v3(x, 0.08f, z), 0.155f, 0.140f, 0.10f, sg, 0); mb_cyl(O, v3(x, 0.18f, z), 0.120f, 0.120f, 0.62f, sg, 0); mb_cyl(O, v3(x, 1.225f, z), 0.135f, 0.120f, 0.045f, sg, 3);
+    mb_paint(0xFFE8E2D4, L_CARPAINT); mb_cyl(O, v3(x, 0.80f, z), 0.145f, 0.145f, 0.035f, sg, 3);
+    mb_paint(0xFFE8A030, L_CHROME); P_.emis = 0.10f; mb_cyl(O, v3(x, 0.835f, z), 0.095f, 0.095f, 0.39f, sg, 0); /* z bliska: benzyna, szkło, wąż i pistolet z stacja.c */
+    mb_paint(0xFFFFF4DC, L_WHITE); P_.emis = 0.55f; P_.flags = VF_NIGHT; mb_sphere(O, v3(x, 1.385f, z), 0.125f, 0.125f, 0.075f, sg);
+    mb_paint(0xFFB02A20, L_PAINT); mb_cyl_z(O, v3(x, 1.385f, z), 0.060f, 0.156f, 12, 3);
+    return;
+  }
+  const uint32_t RED = 0xFF9E231B, IVORY = 0xFFE6DFCE;
+  mb_paint(0xFF2C2C2E, L_METAL); mb_cyl(O, v3(x, 0.078f, z), 0.168f, 0.168f, 0.012f, sg, 2); for (int k = 0; k < 6; k++) { float a = k * 1.0472f + 0.3f; mb_cyl(O, v3(x + sinf(a) * 0.158f, 0.090f, z + cosf(a) * 0.158f), 0.0065f, 0.0060f, 0.007f, 6, 2); } /* kołnierz na śrubach */
+  mb_paint(RED, L_CARPAINT); ring(x, z, 0.150f, 0.090f, 0.150f, 0.010f, sg); mb_cyl(O, v3(x, 0.150f, z), 0.139f, 0.120f, 0.030f, sg, 0); mb_cyl(O, v3(x, 0.180f, z), 0.120f, 0.120f, 0.610f, sg, 0);
+  for (int k = 0; k < 26; k++) { float a = 0.62f + k * (2 * PI_F - 1.24f) / 25; mb_beam(O, v3(x + sinf(a) * 0.1205f, 0.200f, z + cosf(a) * 0.1205f), v3(x + sinf(a) * 0.1205f, 0.440f, z + cosf(a) * 0.1205f), 0.0042f); } /* żłobkowany cokół */
+  curved(x, z, 0.1200f, -0.56f, 0.56f, 0.200f, 0.440f, 0.004f); /* klapa serwisowa */
+  mb_paint(0xFFB8BCC0, L_CHROME); ring(x, z, 0.1235f, 0.176f, 0.190f, 0.003f, sg); ring(x, z, 0.1245f, 0.450f, 0.464f, 0.003f, sg); ring(x, z, 0.1245f, 0.634f, 0.648f, 0.003f, sg);
+  mb_cyl_z(O, v3(x + 0.045f, 0.330f, z + 0.121f), 0.009f, 0.012f, 12, 1); for (int k = 0; k < 2; k++) mb_cyl(O, v3(x - 0.064f, 0.235f + k * 0.140f, z + 0.107f), 0.0045f, 0.0045f, 0.030f, 8, 3); /* zamek i zawiasy */
+  mb_paint(IVORY, L_CARPAINT); mb_cyl(O, v3(x, 0.464f, z), 0.1215f, 0.1215f, 0.170f, sg, 0); ring(x, z, 0.146f, 0.786f, 0.836f, 0.008f, sg); mb_cyl(O, v3(x, 0.770f, z), 0.121f, 0.138f, 0.017f, sg, 0);
+  for (int b = 0; b < 2; b++) sign(x, 0.694f, 0.738f, z + (b ? -0.124f : 0.124f), 0.104f, b, 37); /* cena */
+  mb_paint(0xFFF4F0E6, L_PAINT); for (int k = 1; k < 10; k++) mb_cyl(O, v3(x, 0.837f + k * 0.0372f, z), 0.0868f, 0.0868f, k == 5 ? 0.004f : 0.002f, 18, 0); /* podziałka: galony */
+  for (int k = 0; k < 4; k++) { float a = k * PI_F / 2 + PI_F / 4, X = x + sinf(a) * 0.114f, Z = z + cosf(a) * 0.114f; mb_paint(0xFFB8BCC0, L_CHROME); mb_cyl(O, v3(X, 0.834f, Z), 0.0065f, 0.0065f, 0.392f, 8, 0); mb_cyl(O, v3(X, 0.836f, Z), 0.0105f, 0.0105f, 0.008f, 6, 2); mb_cyl(O, v3(X, 1.214f, Z), 0.0105f, 0.0105f, 0.010f, 6, 3); }
+  mb_paint(RED, L_CARPAINT); ring(x, z, 0.132f, 1.224f, 1.256f, 0.007f, sg); mb_cyl(O, v3(x, 1.256f, z), 0.122f, 0.040f, 0.026f, sg, 0); mb_paint(0xFFB8BCC0, L_CHROME); mb_cyl(O, v3(x, 1.278f, z), 0.040f, 0.036f, 0.016f, 18, 2);
+  /* ręczna pompa z boku: przegub, dźwignia, gałka */
+  mb_paint(0xFF3A3C40, L_METAL); mb_cyl_x(O, v3(x - 0.130f, 0.300f, z), 0.022f, 0.030f, 14, 3); mb_beam(O, v3(x - 0.143f, 0.300f, z), v3(x - 0.176f, 0.640f, z - 0.030f), 0.0065f); mb_paint(0xFF1A1210, L_WOOD); mb_cyl(O, v3(x - 0.176f, 0.625f, z - 0.030f), 0.012f, 0.014f, 0.085f, 10, 3);
+  mb_paint(0xFFC9A050, L_BRASS); mb_cyl_x(O, v3(x + 0.165f, 0.808f, z), 0.0125f, 0.060f, 14, 3); mb_cyl_x(O, v3(x + 0.150f, 0.808f, z), 0.019f, 0.010f, 6, 3); mb_cyl(O, v3(x + 0.196f, 0.784f, z), 0.0125f, 0.0125f, 0.036f, 14, 3); /* króciec węża */
+  mb_paint(0xFFB8BCC0, L_CHROME); mb_rbox(O, v3(x - 0.026f, 0.474f, z + 0.110f), v3(x + 0.026f, 0.594f, z + 0.127f), 0.004f); /* hak pistoletu */
+  for (int s = -1; s <= 1; s += 2) { V3 q = v3(x + s * 0.0165f, 0.545f, z + 0.122f); static const float HK[5][2] = {{0.531f, 0.150f}, {0.523f, 0.176f}, {0.523f, 0.196f}, {0.533f, 0.209f}, {0.549f, 0.212f}}; for (int k = 0; k < 5; k++) { V3 p = v3(q.x, HK[k][0], z + HK[k][1]); mb_beam(O, q, p, 0.0036f); q = p; } }
+  mb_paint(0xFFFFF4DC, L_WHITE); P_.emis = 0.55f; P_.flags = VF_NIGHT; mb_sphere(O, v3(x, 1.395f, z), 0.115f, 0.115f, 0.070f, 24);
+  mb_paint(RED, L_PAINT); P_.emis = 0.15f; mb_cyl_z(O, v3(x, 1.395f, z), 0.066f, 0.146f, 28, 3); mb_paint(IVORY, L_PAINT); P_.emis = 0.4f; P_.flags = VF_NIGHT; mb_cyl_z(O, v3(x, 1.395f, z), 0.050f, 0.149f, 24, 3);
+  for (int b = 0; b < 2; b++) { Face f = b ? (Face){x + 0.05f, z - 0.0750f, -1, 0, 0, -1} : (Face){x - 0.05f, z + 0.0750f, 1, 0, 0, 1}; sign_quad(&f, 0.05f, 0.112f, 1.380f, 1.410f, 0.002f, 30); }
 }
 static void gas_build(int lod) {
   mb_paint(0xFF9A9892, L_CONCRETE); P_.uvs = 0.35f; mb_quad_world(O, v3(-5.9f, 0.008f, 3.5f), v3(5.9f, 0.008f, 3.5f), v3(5.9f, 0.008f, -1.2f), v3(-5.9f, 0.008f, -1.2f));
@@ -102,6 +129,17 @@ int town_pump_near(float x, float z, float r, float *px, float *pz) { /* najbli�
     for (int k = 0; k < 2; k++) { float wx = d->x + PUMP[k][0] * c + PUMP[k][1] * s, wz = d->z - PUMP[k][0] * s + PUMP[k][1] * c, q = (wx - x) * (wx - x) + (wz - z) * (wz - z); if (q < bd) { bd = q; *px = wx; *pz = wz; f = 1; } }
   }
   return f;
+}
+int town_pumps(float x, float z, float r, TownPump out[2]) {
+  float bd = r * r; int n = 0;
+  if (!G) return 0;
+  for (int i = 0; i < G->ndeco; i++) {
+    const CDeco *d = &G->deco[i]; float q = (d->x - x) * (d->x - x) + (d->z - z) * (d->z - z);
+    if (d->kind != DK_GASSTATION || q > bd) continue;
+    float c = cosf(d->yaw), s = sinf(d->yaw), y = town_terrain(d->x, d->z); bd = q; n = 2;
+    for (int k = 0; k < 2; k++) out[k] = (TownPump){i * 2 + k, d->x + PUMP[k][0] * c + PUMP[k][1] * s, y, d->z - PUMP[k][0] * s + PUMP[k][1] * c, d->yaw};
+  }
+  return n;
 }
 int town_place(int i, int kind, float *x, float *z) { /* i-ty obiekt danego rodzaju (plan miasta, minimapa) */
   if (!G) return 0;

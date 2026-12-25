@@ -18,14 +18,14 @@ int city_tile(int x, int z);
 Car cars[MAXCARS];
 int ncars, drive = -1;
 static int enterT;
-static GMesh carPaint[8][3], carRest[8][3], carGlass[8][3], wheelMesh[2][3], steerMesh[2]; /* [..][1] = wersja uproszczona na średnią odległość, [2] = na dal i do cieni */
+static GMesh carPaint[VT_N][3], carRest[VT_N][3], carGlass[VT_N][3], wheelMesh[2][3], steerMesh[2]; /* [..][1] = wersja uproszczona na średnią odległość, [2] = na dal i do cieni */
 static float camPit, camYaw, camOff, camDist = 3.6f, camT;
 static int camInit;
 
 static const uint32_t COLS[NCOL] = {0xFF1C1E24, 0xFF5A1C22, 0xFF2A4A34, 0xFF2C3A5A, 0xFF8A7A5A, 0xFF3A2E26, 0xFFB8AC90, 0xFF6A6E74};
 
 /* ---------------------------------------------------------------- typy pojazdów */
-const int VPRICE[VT_N] = {450, 620, 1400, 2600, 380, 0, 700, 520};
+const int VPRICE[VT_N] = {450, 620, 1400, 2600, 380, 0, 700, 520, 1100, 1250, 1500, 1200};
 const VSpec VS[VT_N] = {
   {"Bolt Model B", 1.05f, 0.42f, 0.17f, 0.62f, -0.62f, 13.0f, 7.5f, 1.9f, 0, 0, 0.97f},
   {"Falcon Coupé", 0.98f, 0.41f, 0.17f, 0.58f, -0.58f, 14.5f, 8.5f, 2.0f, 0, 0, 0.92f},
@@ -35,11 +35,16 @@ const VSpec VS[VT_N] = {
   {"Police Interceptor", 1.05f, 0.42f, 0.17f, 0.62f, -0.62f, 15.5f, 9.0f, 2.0f, 1, 0xFF15161A, 0.97f},
   {"Hartman Van", 1.15f, 0.47f, 0.19f, 0.72f, -0.68f, 10.5f, 5.5f, 1.5f, 0, 0, 1.07f},
   {"Hartman Pickup", 1.12f, 0.44f, 0.18f, 0.7f, -0.66f, 12.0f, 6.5f, 1.7f, 0, 0, 1.04f},
+  {"Hartman Stake Truck", 1.57f, 0.56f, 0.238f, 1.086f, -0.903f, 9.8f, 4.4f, 1.3f, 0, 0, 1.36f},
+  {"Hartman Coal Truck", 1.57f, 0.56f, 0.238f, 1.086f, -0.903f, 8.8f, 3.8f, 1.25f, 0, 0, 1.36f},
+  {"Hartman Tanker", 1.57f, 0.56f, 0.238f, 1.086f, -0.903f, 9.0f, 3.9f, 1.25f, 0, 0, 1.36f},
+  {"Hartman Moving Van", 1.57f, 0.56f, 0.238f, 1.086f, -0.903f, 9.4f, 4.1f, 1.25f, 0, 0, 1.36f},
 };
 
 const CabSpec CAB[VT_N] = { /* oparcie (x), wysokość bioder, kierownica */
   {-0.12f, 0.362f, 0.20f, 0.530f}, {-0.19f, 0.345f, 0.13f, 0.520f}, {-0.225f, 0.362f, 0.095f, 0.495f}, {0.0f, 0.372f, 0.32f, 0.550f},
-  {-0.12f, 0.362f, 0.20f, 0.530f}, {-0.12f, 0.362f, 0.20f, 0.530f}, {-0.03f, 0.372f, 0.27f, 0.555f}, {-0.115f, 0.362f, 0.205f, 0.540f}};
+  {-0.12f, 0.362f, 0.20f, 0.530f}, {-0.12f, 0.362f, 0.20f, 0.530f}, {-0.03f, 0.372f, 0.27f, 0.555f}, {-0.115f, 0.362f, 0.205f, 0.540f},
+  {0.159f, 0.490f, 0.494f, 0.671f}, {0.159f, 0.490f, 0.494f, 0.671f}, {0.159f, 0.490f, 0.494f, 0.671f}, {0.159f, 0.490f, 0.494f, 0.671f}};
 static int dbgShow; /* debug carshow: ludzie także w stojących autach */
 static int cockpit; /* widok z kabiny (C) */
 static int lookK, lookPit; static float lookA; /* rozmowa przez okno: głowa sama zwraca się ku policjantowi */
@@ -50,7 +55,7 @@ static int copSoft; /* zatrzymanie do kontroli: patrol trzyma się z tyłu, nie 
 
 /* ---------------------------------------------------------------- fizyka (kx_phys) */
 #define GRAV 5.16f /* 9,81 m/s² w kaflach (1 kafel ≈ 1,9 m) */
-const float VMASS[VT_N] = {1400, 1250, 1100, 2300, 1450, 1550, 1900, 1650};
+const float VMASS[VT_N] = {1400, 1250, 1100, 2300, 1450, 1550, 1900, 1650, 3300, 4600, 4200, 3800};
 static float phys_ground(void *ctx, float x, float y, float z) { (void)ctx; return world_ground_at(x, y, z); }
 static int phys_level(void *ctx, float x, float y, float z) { (void)ctx; return town_level(x, y, z); }
 static int phys_barrier(void *ctx, V3 p, V3 *n, float *depth) {
@@ -420,6 +425,16 @@ static void cops_stream(void) {
     return;
   }
 }
+/* okolice, w których się pracuje: doki, rzeźnie, huta z gazownią */
+int cars_industrial(float x, float z) {
+  int r = region_at(W.map, x, z);
+  return r >= 0 && (!strcmp(S.regions[r].id, "stockyards") || !strcmp(S.regions[r].id, "huta") || !strcmp(S.regions[r].id, "doki"));
+}
+static int traffic_type(float x, float z) { /* ciężarówki jeżdżą głównie po strefie przemysłowej, w mieście to rzadkość */
+  int r = rand() % 100;
+  if (r < (cars_industrial(x, z) ? 58 : 7)) return VT_TRUCK + rand() % 4;
+  return TRAFT[rand() % 16];
+}
 static void traffic_stream(int init) {
   if (!Gr) return;
   if (!init) cops_stream();
@@ -462,7 +477,7 @@ static void traffic_stream(int init) {
       edge_pt(c->e, c->dir, c->s, &c->x, &c->y, &c->z, &dx2, &dz2);
       lane_pt(c->e, c->dir, c->lane, c->s, &c->x, &c->y, &c->z);
       c->ang = atan2f(-dz2, dx2);
-      c->type = TRAFT[rand() % 16]; c->col = rand() % NCOL;
+      c->type = traffic_type(c->x, c->z); c->col = rand() % NCOL;
       route_next(c);
       if (!car_start(c, 3)) return;
       nai++; got = 1;
@@ -572,9 +587,8 @@ static void car_up(GMesh *g, const char *base, int lod, int part) {
 }
 void cars_build(void) {
   auta_build();
-  static const char *const N[VT_N] = {"SEDAN", "COUPE", "ROADSTER", "LIMO", "TAXI", "POLICE", "VAN", "PICKUP"};
   for (int l = 0; l < 3; l++) {
-    for (int t = 0; t < VT_N; t++) { car_up(&carPaint[t][l], N[t], l, 1); car_up(&carRest[t][l], N[t], l, 2); car_up(&carGlass[t][l], N[t], l, 4); }
+    for (int t = 0; t < VT_N; t++) { car_up(&carPaint[t][l], CARMESH[t], l, 1); car_up(&carRest[t][l], CARMESH[t], l, 2); car_up(&carGlass[t][l], CARMESH[t], l, 4); }
     car_up(&wheelMesh[0][l], "KOLO", l, 3); car_up(&wheelMesh[1][l], "KOLO2", l, 3); if (l < 2) car_up(&steerMesh[l], "KIER", l, 3);
   }
 }
@@ -1259,7 +1273,7 @@ int cars_camera(RCam *cam, float alpha) {
   }
   float yaw = camYaw + camOff;
   float fx = fwdx(yaw), fz = fwdz(yaw);
-  float want = 3.6f + fminf(1.4f, fabsf(c->speed) * 0.1f);
+  float want = (car_heavy(c->type) ? 4.7f : 3.6f) + fminf(1.4f, fabsf(c->speed) * 0.1f);
   /* kamera nie wchodzi w ściany */
   float d = 1.0f;
   int up = town_level(c->x, c->y, c->z);
@@ -1272,8 +1286,9 @@ int cars_camera(RCam *cam, float alpha) {
   float by = v ? kxp_body(v->body)->p.y - rideH[c->type] : 0;
   camY += (by - camY) * fminf(0.35f, 0.12f + fabsf(c->speed) * 0.02f);
   if (fabsf(by - camY) > 1.5f) camY = by;
-  float tx = c->x, ty = camY + 0.62f, tz = c->z;
-  float px = c->x - fx * camDist, py = camY + 1.25f + camDist * 0.08f, pz = c->z - fz * camDist;
+  by = camY + (car_heavy(c->type) ? 0.35f : 0);
+  float tx = c->x, ty = by + 0.62f, tz = c->z;
+  float px = c->x - fx * camDist, py = by + 1.25f + camDist * 0.08f, pz = c->z - fz * camDist;
   float cg = world_ground_at(px, py, pz) + 0.35f; /* wzgórza: kamera nie wchodzi pod ziemię */
   if (py < cg) py = cg;
   cam->pos = v3(px, py, pz);
@@ -1310,7 +1325,7 @@ int cabin_man(const Car *c, int i) {
   }
   if (i == drive) return who[captive ? 1 : 0];
   if (c->cop || c->type == VT_POLICE) return who[1];
-  if (c->type == VT_VAN || c->type == VT_PICKUP) return who[5 + (c->col & 1)];
+  if (c->type >= VT_VAN) return who[5 + (c->col & 1)];
   return who[2 + (unsigned)(c->col * 7 + i * 3 + c->type) % 10];
 }
 static void cabin_draw(const Car *c, int i, const M4 *body, float steer, float d2) {
@@ -1338,7 +1353,7 @@ void cars_draw(void) {
     if (!c->alive) continue;
     float d2 = (c->x - W.px) * (c->x - W.px) + (c->z - W.pz) * (c->z - W.pz);
     if (d2 > 90 * 90) continue;
-    if (!r_visible_sphere(c->x, c->y + 0.6f, c->z, 1.8f)) continue;
+    if (!r_visible_sphere(c->x, c->y + 0.6f, c->z, car_heavy(c->type) ? 2.3f : 1.8f)) continue;
     const VSpec *vs = &VS[c->type];
     KxVehicle *v = kxv(c->veh);
     if (!v) continue;
@@ -1366,15 +1381,17 @@ void cars_draw(void) {
         float st = w < 2 ? v->steer : 0;
         M4 wm = m4_mul(bm, m4_mul(m4_translate(m.x, wy, m.z + (m.z > 0 ? 0.02f : -0.02f)), m4_mul(m4_roty(st), m4_mul(m4_rotz(-v->spin[w]), m4_scale(ws, ws, 1)))));
         r_draw(&wheelMesh[c->type >= VT_VAN][lod], &wm, 0);
+        if (w > 1 && car_heavy(c->type) && lod < 2) { wm = m4_mul(wm, m4_translate(0, 0, m.z > 0 ? -0.115f : 0.115f)); r_draw(&wheelMesh[1][1], &wm, 0); } /* bliźniacze koła z tyłu */
       }
     auto_fx(i, d2);
     if (c->ai || i == drive) {
       float fx = fwdx(c->ang), fz = fwdz(c->ang), lx = fz, lz = -fx;
       float on = S.maps[W.map].interior ? 1 : fmaxf(CLAMP((g_nightK - 0.3f) * 4, 0, 1), g_rainK > 0.25f ? 0.7f : 0); /* pozycyjne po zmroku i w deszczu */
       float rear = on * 0.45f + (v->brakeIn > 0.1f ? 0.55f : 0);                                                   /* stop przy hamowaniu */
+      int hv = car_heavy(c->type); float lz_ = hv ? 0.372f : vs->W - 0.135f, tx_ = hv ? 1.56f : 0.38f - vs->wrx, tz_ = hv ? 0.470f : vs->W - 0.08f; /* lampy ciężarówek siedzą gdzie indziej */
       for (int s = -1; s <= 1; s += 2) {
-        if (on > 0.02f && !(i == drive && (cockpit || captive)) && !(c->gone & (s > 0 ? GB_LAMPL : GB_LAMPR))) r_glow(c->x + fx * vs->lx + lx * (vs->W - 0.135f) * s, c->y + 0.455f, c->z + fz * vs->lx + lz * (vs->W - 0.135f) * s, 0.2f, 0.75f * on, 0.68f * on, 0.5f * on);
-        if (rear > 0.02f) r_glow(c->x - fx * (0.38f - vs->wrx) + lx * (vs->W - 0.08f) * s, c->y + 0.335f, c->z - fz * (0.38f - vs->wrx) + lz * (vs->W - 0.08f) * s, 0.12f, 1.1f * rear, 0.09f * rear, 0.05f * rear);
+        if (on > 0.02f && !(i == drive && (cockpit || captive)) && !(c->gone & (s > 0 ? GB_LAMPL : GB_LAMPR))) r_glow(c->x + fx * vs->lx + lx * lz_ * s, c->y + (hv ? 0.598f : 0.455f), c->z + fz * vs->lx + lz * lz_ * s, 0.2f, 0.75f * on, 0.68f * on, 0.5f * on);
+        if (rear > 0.02f) r_glow(c->x - fx * tx_ + lx * tz_ * s, c->y + (hv ? 0.427f : 0.335f), c->z - fz * tx_ + lz * tz_ * s, 0.12f, 1.1f * rear, 0.09f * rear, 0.05f * rear);
       }
       if (c->cop || c->mis == 3 || (i == drive && captive)) { /* koguty: czerwono-niebieskie błyski */
         float ph = fmodf(g_time * 3 + i, 1.0f);
@@ -1391,14 +1408,14 @@ void cars_draw(void) {
 }
 
 /* test: wszystkie typy aut w rzędzie przed graczem */
-void cars_showcase(void) {
+void cars_showcase(int from, float ang) {
   for (int i = 0; i < ncars; i++) kxv_remove(cars[i].veh);
   ncars = 0;
-  for (int t = 0; t < VT_N; t++) {
+  for (int k = 0, t = from; t < VT_N; t++, k++) {
     Car *c = &cars[ncars++];
     memset(c, 0, sizeof *c);
-    c->x = W.px + 3.0f + t * 2.4f; c->z = W.pz + (t & 1 ? 1.1f : -1.1f);
-    c->ang = (t & 1) ? 2.3f : 0.85f; /* ukośnie, widok 3/4 */ c->type = t; c->col = (t * 3) % NCOL; c->alive = 1;
+    c->x = W.px + 3.0f + k * (from ? 3.4f : 2.4f); c->z = W.pz + (t & 1 ? 1.3f : -1.3f);
+    c->ang = ang < 90 ? ang : (t & 1) ? 2.3f : 0.85f; /* ukośnie, widok 3/4 */ c->type = t; c->col = (t * 3) % NCOL; c->alive = 1;
   }
   cars_spawn_all(); dbgShow = 1;
   aiTarget = 0;

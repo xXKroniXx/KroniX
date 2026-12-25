@@ -7,9 +7,9 @@
 #include "chwyty.h"
 
 #define MMU (1.75f / 1900.0f) /* milimetr broni w jednostkach widoku z oczu */
-enum { P_COLT, P_COLT_S, P_COLT_M, P_WIN, P_WIN_P, P_TOM, P_TOM_B, P_TOM_D, P_N };
-static const char *const PNAME[P_N] = {"COLT", "COLT_S", "COLT_M", "WIN", "WIN_P", "TOMMY", "TOMMY_B", "TOMMY_D"};
-static GMesh PART[P_N], AIMP[P_N]; /* AIMP: do celowania, bez kolby (oko jest tuż nad nią, zasłoniłaby pół ekranu) */
+enum { P_COLT, P_COLT_S, P_COLT_M, P_WIN, P_WIN_P, P_TOM, P_TOM_B, P_TOM_D, P_PIST, P_PIST_D, P_N };
+static const char *const PNAME[P_N] = {"COLT", "COLT_S", "COLT_M", "WIN", "WIN_P", "TOMMY", "TOMMY_B", "TOMMY_D", "PIST", "PIST_D"};
+static GMesh PART[P_N], AIMP[P_N], NOZL, SLEEVEX; /* SLEEVEX: rękaw przedłużony, gdy patrzy się z góry na wyciągniętą rękę */ /* AIMP: do celowania, bez kolby (oko jest tuż nad nią, zasłoniłaby pół ekranu) */
 static GMesh HAND[2], SLEEVE[2][2], SHELL[3], FLASH; /* prawa, lewa; rękaw: do chwytu, do pięści; na ziemi: łuska mosiężna, 12/70, magazynek */
 static M4 SLV[2][2]; /* rękaw osadzony na przedramieniu, układ dłoni w spoczynku */
 static const KxHandRig RIG = {HAND_NB, HAND_PAR, HAND_PIV};
@@ -58,6 +58,7 @@ void weapons_build(void) {
       b.n = k; AIMP[p] = gm_upload(&b);
     }
   }
+  mb_reset(&b); if (weapon_part("PIST_L", &b)) NOZL = gm_upload(&b);
   for (int left = 0; left < 2; left++) {
     mb_reset(&b); weapon_part("DLON", &b); if (left) mirror(&b); if (b.n) HAND[left] = gm_upload(&b);
     for (int f = 0; f < 2; f++) { /* oś rękawa kładzie się na osi przedramienia, mankiet zachodzi na nadgarstek */
@@ -66,6 +67,7 @@ void weapons_build(void) {
       V3 c0 = end_center(&b, 1, 0.020f), c1 = end_center(&b, 0, 0.040f), st = v3(HAND_STUB[0] * s, HAND_STUB[1], HAND_STUB[2]), ax = v3(HAND_WRIST_AXIS[0] * s, HAND_WRIST_AXIS[1], HAND_WRIST_AXIS[2]);
       V3 z = v3norm(v3sub(c1, c0)), cr = v3cross(z, ax); float q[4] = {cr.x, cr.y, cr.z, 1 + v3dot(z, ax)}, n = 1 / sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
       for (int k = 0; k < 4; k++) q[k] *= n;
+      if (!left && !f) { float zm = c0.z + (c1.z - c0.z) * 0.5f; for (int i = 0; i < b.n; i++) { float d = b.v[i].p[2] - zm; if (d > 0) b.v[i].p[2] += d * 1.6f; } SLEEVEX = gm_upload(&b); }
       st = v3sub(st, v3mul(ax, 0.032f)); SLV[left][f] = m4_mul(m4_translate(st.x, st.y, st.z), m4_mul(kxq_mat(q, v3(0, 0, 0)), m4_translate(-c0.x, -c0.y, -c0.z)));
     }
   }
@@ -133,20 +135,39 @@ void weapon_tune(int w, int what, const float *v) { /* dopasowywanie z konsoli t
   if (w >= 1 && w <= 3) memcpy(what == 2 ? RCK[w] : what ? RLD[w] : HIP[w], v, sizeof HIP[w]);
 }
 /* dłoń z rękawem; h w układzie `base` (broń albo kamera), lewa liczona w odbiciu. Przedramię celuje w łokieć z długości ręki */
+static float armPitch; /* barki nie pochylają się razem z głową: tyle radianów wraca do pionu */
 static void arm(const M4 *cw, const M4 *base, KxHandPose h, int left, int fist) {
   float s = left ? -1.0f : 1.0f;
   V3 ax = v3(HAND_WRIST_AXIS[0], HAND_WRIST_AXIS[1], HAND_WRIST_AXIS[2]), w = kxh_point(&RIG, &h, 0, v3(HAND_PIV[1][0], HAND_PIV[1][1], HAND_PIV[1][2]));
   w.x *= s; w = m4_point(*base, w); /* nadgarstek w układzie kamery */
-  V3 e = kxh_elbow(v3(s * 0.185f, -0.250f, 0.050f), w, 0.29f, 0.25f, v3(s * 0.45f, -1.0f, 0.05f));
+  V3 sh = v3(s * 0.185f, -0.250f, 0.050f); if (armPitch != 0) sh = m4_point(m4_rotx(-armPitch), sh);
+  V3 e = kxh_elbow(sh, w, 0.29f, 0.25f, v3(s * 0.45f, -1.0f, 0.05f));
   M4 b = *base; V3 d = v3sub(e, v3(b.m[12], b.m[13], b.m[14])); /* odwrotność obrotu = transpozycja */
   V3 l = v3((b.m[0] * d.x + b.m[1] * d.y + b.m[2] * d.z) * s, b.m[4] * d.x + b.m[5] * d.y + b.m[6] * d.z, b.m[8] * d.x + b.m[9] * d.y + b.m[10] * d.z);
   kxh_forearm(&RIG, &h, ax, l, 1.15f);
   M4 bn[KXH_MATS], m = m4_mul(*cw, b); int n = kxh_bones(&RIG, &h, left, bn);
   r_draw_bones(&HAND[left], &m, bn, n, 0);
-  m = m4_mul(m, m4_mul(bn[1], SLV[left][fist])); r_draw(&SLEEVE[left][fist], &m, 0);
+  m = m4_mul(m, m4_mul(bn[1], SLV[left][fist])); r_draw(armPitch != 0 && !left && SLEEVEX.vao ? &SLEEVEX : &SLEEVE[left][fist], &m, 0);
 }
 static float sstep(float u, float a, float b) { u = CLAMP((u - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); }
 static float bump01(float u, float a, float m, float b) { return u < m ? sstep(u, a, m) : 1 - sstep(u, m, b); }
+
+/* ---------------------------------------------------------------- pistolet dystrybutora: rysowany w świecie (chowa się we wlewie i za autem), w skali ludzi */
+void nozzle_draw(const M4 *pose, const M4 *cam, const M4 *hand, float grip, float squeeze, float pitch) {
+  const float WS = 0.57f; M4 m = m4_mul(*pose, m4_scale(WS, WS, WS)); V3 d = v3sub(v3(m.m[12], m.m[13], m.m[14]), g_camPos);
+  if (v3dot(d, d) > 5 * 5 && NOZL.vao) { r_draw(&NOZL, &m, 0); return; }
+  r_draw(&PART[P_PIST], &m, 0);
+  float a = squeeze * 0.13f, y = -19 * MMU, z = -63 * MMU; /* dźwignia wokół sworznia: ściśnięta idzie ku korpusowi */
+  M4 l = m4_mul(m, m4_mul(m4_translate(0, y, z), m4_mul(m4_rotx(-a), m4_translate(0, -y, -z)))); r_draw(&PART[P_PIST_D], &l, 0);
+  if (!cam || !hand) return;
+  const float *C = cam->m, *H_ = hand->m; M4 b = m4_identity(); V3 o = v3((H_[12] - C[12]) / WS, (H_[13] - C[13]) / WS, (H_[14] - C[14]) / WS);
+  for (int c = 0; c < 3; c++) for (int r = 0; r < 3; r++) b.m[c * 4 + r] = C[r * 4] * H_[c * 4] + C[r * 4 + 1] * H_[c * 4 + 1] + C[r * 4 + 2] * H_[c * 4 + 2];
+  for (int r = 0; r < 3; r++) b.m[12 + r] = C[r * 4] * o.x + C[r * 4 + 1] * o.y + C[r * 4 + 2] * o.z;
+  KxHandPose h = HAND_POSE[HP_NAL_R];
+  if (grip < 1) { KxHandPose q = h; kxh_fingers(&q, &HAND_POSE[HP_LUZ], 1); kxh_shift(&q, v3(16 * MMU * (1 - grip), -14 * MMU * (1 - grip), 0), v3(0, 0, 0)); kxh_blend(&q, &h, grip, grip, &h); }
+  for (int k = 5; k < KXH_MAXB; k++) kxq_nlerp(h.q[k], HAND_POSE[HP_PIESC].q[k], 0.10f * squeeze * grip, h.q[k]);
+  M4 cw = m4_mul(*cam, m4_scale(WS, WS, WS)); armPitch = pitch * 0.8f; arm(&cw, &b, h, 0, 0); armPitch = 0;
+}
 
 /* ---------------------------------------------------------------- przeładowanie: klucze lewej dłoni i ruch broni, czas w klatkach (60/s) */
 enum { SH0 = 20, SHT = 31, SH_IN = 19 }; /* strzelba: start pierwszego naboju, czas na nabój, chwila wsunięcia */

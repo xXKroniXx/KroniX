@@ -344,7 +344,7 @@ def material(mat, P, N, ao, wear, cav):
         w = np.clip(wear * 1.25 - 0.25 + 0.5 * (mid - 0.5), 0, 1)[:, None] * 0.7; c = c * (1 - w) + w * np.array([0.38, 0.235, 0.125]) * gr[:, None] ** 0.5
         ro = 0.40 + 0.20 * (1 - np.clip(gr, 0, 1.4) / 1.4) + 0.12 * (mid - 0.5) + 0.16 * w[:, 0]
         dirt = np.clip((1 - ao) * 1.3 + cav * 0.8 - 0.2, 0, 1)[:, None]; c = c * (1 - 0.62 * dirt); return c, ro + 0.15 * dirt[:, 0]
-    base = {'blue': (0.205, 0.210, 0.226), 'black': (0.135, 0.135, 0.142), 'bright': (0.50, 0.49, 0.47), 'brass': (0.75, 0.50, 0.20)}[mat]
+    base = {'blue': (0.205, 0.210, 0.226), 'black': (0.135, 0.135, 0.142), 'bright': (0.50, 0.49, 0.47), 'brass': (0.60, 0.455, 0.250)}[mat]
     c = np.array(base) * (0.82 + 0.36 * big)[:, None]; ro = {'blue': 0.33, 'black': 0.42, 'bright': 0.30, 'brass': 0.34}[mat] + 0.20 * (mid - 0.45) + 0.10 * (fine - 0.5)
     if mat in ('blue', 'black'):
         c = c * (1 + np.stack([0.20 * (mid - 0.5), 0.05 * (mid - 0.5), -0.15 * (mid - 0.5)], 1))  # oksyda miejscami brązowieje

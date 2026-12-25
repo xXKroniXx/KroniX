@@ -154,6 +154,8 @@ typedef struct {
 } WeaponView;
 void weapon_draw_fpp(const WeaponView *v);
 int weapon_reload_frames(int w, int rounds, int empty); /* ile trwa przeładowanie */
+/* pistolet dystrybutora: pose = położenie w świecie; cam i hand (podstawa dłoni) mogą być NULL = bez ręki; squeeze 0..1 = spust */
+void nozzle_draw(const M4 *pose, const M4 *cam, const M4 *hand, float grip, float squeeze, float pitch);
 int weapon_reload_event(int w, int frame, int rounds, int empty); /* dźwięk w tej klatce albo -1; SFX_MAGIN i SFX_SHELL = naboje są już w broni */
 int weapon_reload_shell(int frame); /* który z kolei nabój do strzelby jest w ręku (od 1) */
 void weapon_mag_drop(int w); /* pusty magazynek upada na ziemię */
@@ -162,7 +164,7 @@ void casings_update(void); /* łuski */
 void casings_draw(void);
 
 /* karoserie z auta.bin. part: 1 lakier, 2 reszta, 4 szyby; mask: które części ruchome (bit CP_*); 0 = nieruchome nadwozie */
-enum { CP_BODY, CP_HOODL, CP_HOODR, CP_DOORL, CP_DOORR, CP_LID, CP_ENGINE, CP_BAY, CP_BUMPF, CP_BUMPR, CP_GLF, CP_GLL, CP_GLR, CP_GLB, CP_LID2, CP_N };
+enum { CP_BODY, CP_HOODL, CP_HOODR, CP_DOORL, CP_DOORR, CP_LID, CP_ENGINE, CP_BAY, CP_BUMPF, CP_BUMPR, CP_GLF, CP_GLL, CP_GLR, CP_GLB, CP_LID2, CP_FUEL, CP_N };
 #define CP_ALL 0xFFFFu
 #define CP_CLOSED (CP_ALL & ~(1u << CP_ENGINE | 1u << CP_BAY)) /* zamknięte auto: wnętrza maski i bagażnika nie widać */
 int car_part(const char *name, int part, uint32_t paint, unsigned mask, MB *out);

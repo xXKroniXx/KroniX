@@ -14,7 +14,15 @@ const HingeSpec HINGE[VT_N] = {
   {{-0.045f, 0.245f, 0.225f, 0.345f}, {0.296f, 0.575f, 0.900f, 0.555f}, {-0.842f, 0.512f, -1.030f, 0.285f}},
   {{-0.045f, 0.245f, 0.225f, 0.345f}, {0.296f, 0.575f, 0.900f, 0.555f}, {-0.842f, 0.512f, -1.030f, 0.285f}},
   {{0.000f, 0.305f, 0.225f, 0.375f}, {0.356f, 0.600f, 1.000f, 0.575f}, {-1.100f, 0.240f, -1.100f, 0.360f}},
-  {{-0.035f, 0.245f, 0.225f, 0.355f}, {0.296f, 0.585f, 0.970f, 0.565f}, {-1.107f, 0.400f, -1.107f, 0.385f}}};
+  {{-0.035f, 0.245f, 0.225f, 0.355f}, {0.296f, 0.585f, 0.970f, 0.565f}, {-1.107f, 0.400f, -1.107f, 0.385f}},
+  {{0.122f, 0.537f, 0.311f, 0.433f}, {0.605f, 0.726f, 1.293f, 0.714f}, {-1.574f, 0.605f, -1.574f, 0.555f}},
+  {{0.122f, 0.537f, 0.311f, 0.433f}, {0.605f, 0.726f, 1.293f, 0.714f}, {-1.570f, 0.610f, -1.570f, 0.543f}},
+  {{0.122f, 0.537f, 0.311f, 0.433f}, {0.605f, 0.726f, 1.293f, 0.714f}, {-1.581f, 0.500f, -1.581f, 0.329f}},
+  {{0.122f, 0.537f, 0.311f, 0.433f}, {0.605f, 0.726f, 1.293f, 0.714f}, {-1.562f, 0.616f, -1.562f, 0.476f}}};
+const float FILLER[VT_N][4] = { /* tools/props/auta.py (WLW) */
+  {-0.665f, 0.478f, -0.343f, -0.03f}, {-0.440f, 0.452f, -0.325f, 0.36f}, {-0.440f, 0.440f, -0.308f, 0.60f}, {-0.840f, 0.500f, -0.368f, -0.03f}, {-0.665f, 0.478f, -0.345f, -0.03f}, {-0.665f, 0.478f, -0.343f, -0.03f},
+  {-0.240f, 0.400f, -0.422f, -0.02f}, {-0.095f, 0.430f, -0.350f, -0.08f}, {-0.183f, 0.372f, -0.515f, 0}, {-0.183f, 0.372f, -0.515f, 0}, {-0.183f, 0.372f, -0.515f, 0}, {-0.183f, 0.372f, -0.515f, 0}};
+const char *const CARMESH[VT_N] = {"SEDAN", "COUPE", "ROADSTER", "LIMO", "TAXI", "POLICE", "VAN", "PICKUP", "TRUCK", "COAL", "TANKER", "BOXTRUCK"};
 
 typedef struct { GMesh paint, rest, glass; V3 lo, hi; int has; } PartM;
 static PartM PM[VT_N][CP_N];
@@ -39,13 +47,12 @@ V3 car_to_local(const Car *c, V3 w) {
 
 /* ---------------------------------------------------------------- siatki części */
 void auta_build(void) {
-  static const char *const N[VT_N] = {"SEDAN", "COUPE", "ROADSTER", "LIMO", "TAXI", "POLICE", "VAN", "PICKUP"};
   for (int t = 0; t < VT_N; t++)
     for (int p = 0; p < CP_N; p++) {
       PartM *q = &PM[t][p]; GMesh *g[3] = {&q->paint, &q->rest, &q->glass};
       q->lo = v3(9, 9, 9); q->hi = v3(-9, -9, -9);
       for (int k = 0; k < 3; k++) {
-        MB b; mb_init(&b); car_part(N[t], 1 << k, 0xFFFFFFFF, 1u << p, &b);
+        MB b; mb_init(&b); car_part(CARMESH[t], 1 << k, 0xFFFFFFFF, 1u << p, &b);
         for (int i = 0; i < b.n; i++) {
           const float *a = b.v[i].p; q->has = 1;
           q->lo = v3(fminf(q->lo.x, a[0]), fminf(q->lo.y, a[1]), fminf(q->lo.z, a[2])); q->hi = v3(fmaxf(q->hi.x, a[0]), fmaxf(q->hi.y, a[1]), fmaxf(q->hi.z, a[2]));
@@ -65,9 +72,12 @@ M4 auto_part_tf(const Car *c, int part) {
     case CP_DOORL: return about(v3(h->door[1], 0, -h->door[3]), m4_roty(-c->open[DR_L] * 1.15f));
     case CP_DOORR: return about(v3(h->door[1], 0, h->door[3]), m4_roty(c->open[DR_R] * 1.15f));
     case CP_LID:
-      if (c->type == VT_VAN) return about(v3(h->lid[0], 0, -h->lid[3]), m4_roty(-c->open[DR_TRUNK] * 1.95f));
-      if (c->type == VT_PICKUP) return about(v3(h->lid[0], h->lid[1], 0), m4_rotz(c->open[DR_TRUNK] * 1.60f));
+      if (car_vanlike(c->type)) return about(v3(h->lid[0], 0, -h->lid[3]), m4_roty(-c->open[DR_TRUNK] * 1.95f));
+      if (car_bed(c->type)) return about(v3(h->lid[0], h->lid[1], 0), m4_rotz(c->open[DR_TRUNK] * 1.60f));
       return about(v3(h->lid[0], h->lid[1], 0), m4_rotz(-c->open[DR_TRUNK] * 1.25f));
+    case CP_FUEL: { /* klapka wlewu: zawias od przodu */
+      const float *f = FILLER[c->type]; return about(v3(f[0] + 0.0305f, 0, f[2] - 0.0065f), m4_roty(-c->open[DR_FUEL] * 2.05f));
+    }
     case CP_LID2: return about(v3(h->lid[0], 0, h->lid[3]), m4_roty(c->open[DR_TRUNK] * 1.95f));
   }
   return m4_identity();
@@ -158,7 +168,7 @@ void auto_init(Car *c) {
   unsigned h = (unsigned)((int)(c->x * 7) * 73856093 ^ (int)(c->z * 5) * 19349663 ^ c->type * 83492791 ^ c->col * 977);
   h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15;
   c->fuel = 28 + h % 68; c->eng = c->ai ? 1 : 0;
-  c->locked = !c->ai && !c->keep && (h >> 8) % 100 < (c->type == VT_POLICE || c->type == VT_LIMO ? 100 : c->type == VT_PICKUP ? 35 : 60);
+  c->locked = !c->ai && !c->keep && (h >> 8) % 100 < (c->type == VT_POLICE || c->type == VT_LIMO ? 100 : c->type >= VT_PICKUP ? 35 : 60);
   c->keys = c->ai || c->keep || (!c->locked && (h >> 16) % 100 < 22);
 }
 void auto_fix(Car *c, int body) {
@@ -288,7 +298,7 @@ void auto_update(void) {
       if (c->loose >> k & 1) {
         float w = sinf(g_time * (7 + k * 1.3f) + i) * 0.5f + 0.5f;
         to = k == DR_HOOD ? CLAMP(sp * 0.028f, 0.03f, 0.42f) * (0.7f + 0.3f * w) : k == DR_TRUNK ? 0.12f + CLAMP(sp * 0.02f, 0, 0.2f) * w : CLAMP(0.10f + acc * 0.06f + w * sp * 0.012f, 0.02f, 0.75f);
-        if (sp > 9 && k != DR_TRUNK && rand() % 900 == 0) { static const int P[DR_N] = {CP_HOODL, CP_DOORL, CP_DOORR, CP_LID}; auto_part_off(i, P[k], v3(0, 1.5f, 0)); if (k == DR_HOOD) auto_part_off(i, CP_HOODR, v3(0, 1.2f, 0)); c->loose &= ~(1u << k); }
+        if (sp > 9 && k != DR_TRUNK && rand() % 900 == 0) { static const int P[DR_N] = {CP_HOODL, CP_DOORL, CP_DOORR, CP_LID, CP_FUEL}; auto_part_off(i, P[k], v3(0, 1.5f, 0)); if (k == DR_HOOD) auto_part_off(i, CP_HOODR, v3(0, 1.2f, 0)); c->loose &= ~(1u << k); }
       } else if (k != DR_HOOD && k != DR_TRUNK && to > 0 && sp > 2.5f && c->ai) c->openTo[k] = 0; /* ruszył: drzwi się zatrzaskują */
       if (to == c->open[k] && c->openV[k] == 0) continue;
       c->openV[k] += ((to - c->open[k]) * 70 - c->openV[k] * 13.5f) * dt; c->open[k] += c->openV[k] * dt;

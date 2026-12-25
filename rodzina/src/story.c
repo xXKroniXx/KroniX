@@ -229,7 +229,7 @@ static int parse_cond(int i, int *type, int *a, int *b) {
 
 /* polecenia misji (mission.c) */
 static int veh_find(const char *s) {
-  static const char *VN[VT_N] = {"sedan", "coupe", "roadster", "limo", "taxi", "police", "van", "pickup"};
+  static const char *VN[VT_N] = {"sedan", "coupe", "roadster", "limo", "taxi", "police", "van", "pickup", "truck", "coal", "tanker", "boxtruck"};
   for (int i = 0; s && i < VT_N; i++) if (!strcmp(s, VN[i])) return i;
   err("nieznane auto '%s'", s ? s : "");
   return 0;

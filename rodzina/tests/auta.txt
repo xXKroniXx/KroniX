@@ -44,7 +44,7 @@ debug load
 wait 60
 expect paliwo 37
 expect silnik 92
-log stacja: tankowanie pieszo i kanister
+log stacja: pistolet z haka, do wlewu, ile kto trzyma; kanister na wynos
 debug tostation
 wait 40
 debug auto put 10
@@ -52,9 +52,27 @@ debug auto own 1
 debug auto fuel 60
 wait 30
 press a
-until paliwo 100 600
+until pistolet 2 400
+debug tofiller
 wait 10
 press a
+until pistolet 4 200
+hold fire 60
+wait 20
+expect paliwo 70
+hold fire 400
+until paliwo 100 500
+wait 10
+press a
+until pistolet 2 200
+debug tostation
+wait 10
+press a
+until pistolet 0 400
+expect dlug 0
+debug tostation
+wait 10
+press reload
 wait 10
 expect ma_kanister 1
 quit

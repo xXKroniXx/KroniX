@@ -15,7 +15,7 @@ static Own own[MAXOWN], hot;    /* hot: ostatnie kradzione auto zostawione w mie
 static int stage = -1, stageKind;  /* auto na podeście: indeks w vehicle.c; 1 salon, 2 warsztat */
 static float stX, stZ, stAng, orbit;
 static int salon, sel, colr;
-static const int OFFER[] = {VT_PICKUP, VT_SEDAN, VT_COUPE, VT_VAN, VT_ROADSTER, VT_LIMO};
+static const int OFFER[] = {VT_PICKUP, VT_SEDAN, VT_COUPE, VT_VAN, VT_ROADSTER, VT_LIMO, VT_TRUCK};
 #define NOFFER ((int)(sizeof(OFFER) / sizeof(OFFER[0])))
 #define NCOLR 8
 
@@ -347,7 +347,9 @@ void garage_draw(void) {
     "Szesnaście cylindrów, skóra i mahoń. Ciężki jak bank, a w środku cicho jak w kościele.",
     "Miejska taksówka. Zna każdy zaułek.", "Policyjny wóz pościgowy. Lepiej, żeby nikt cię w nim nie widział.",
     "Furgon dostawczy. Beczki, skrzynie, cokolwiek trzeba przewieźć.",
-    "Prosty wóz do prostej roboty. Tani, wytrzymały, nie do zdarcia."};
+    "Prosty wóz do prostej roboty. Tani, wytrzymały, nie do zdarcia.",
+    "Ciężarówka skrzyniowa. Na pakę wchodzi osiem skrzyń, a w dokach nikt o nią nie pyta.", "Węglarka ze stalową skrzynią. Wolna, ale nic jej nie zatrzyma.",
+    "Cysterna na benzynę. Lepiej nie palić przy niej papierosów.", "Furgon meblowy. W środku zmieści się całe mieszkanie albo cała skrytka."};
   int ty = salon ? OFFER[sel] : o->type;
   char ln[3][256];
   int nl = d2_wrap(FONT_SANS, 17, DESC[ty], PW - 44, ln, 3);
@@ -355,7 +357,7 @@ void garage_draw(void) {
   bar(x + 22, 232, "Prędkość", v.vmax / 20.0f);
   bar(x + 22, 260, "Przyspieszenie", v.accel / 9.0f);
   bar(x + 22, 288, "Przyczepność", v.grip / 3.4f);
-  bar(x + 22, 316, "Masa", v.mass / 2400);
+  bar(x + 22, 316, "Masa", fminf(1, v.mass / 3600));
   if (salon) { snprintf(s, sizeof s, "$%d", v.price); d2_text_sh(FONT_SANS, 17, x + 22, 344, "Cena", UI_GREY); d2_text_sh(FONT_BOLD, 20, x + 172, 342, s, H.gold >= v.price ? 0xFFB9CF8C : UI_RED); }
   else bar(x + 22, 344, "Stan techniczny", o->hp / 100);
   if (!v.fixed) {
