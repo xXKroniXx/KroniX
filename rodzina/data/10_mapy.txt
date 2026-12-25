@@ -2346,7 +2346,7 @@ RX_kooooXkR
 Ro_ooooo_oR
 RRRRRDRRRRR
 endtiles
-npc lombardzista_s 5 2 mickey down s_sklep_lombard
+npc lombardzista_s 5 2 silvio down s_sklep_lombard
 obj sejf_lomb 1 2 safe right -
 warp 5 7 @powrot 0 0
 

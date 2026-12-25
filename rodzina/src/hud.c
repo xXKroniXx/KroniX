@@ -162,7 +162,29 @@ static void cash_block(float *y) { /* gotówka: przy zmianie pokazuje się z ró
   if (diff && g_time - t0 < 4) { snprintf(b, sizeof b, "%s$ %d", diff > 0 ? "+" : "–", abs(diff)); float e = kxu_out((g_time - t0) / 0.4f); d2_text_r(FONT_COND, 20, UI_W - 40, *y + 38 + 10 * (1 - e), b, kxu_a(diff > 0 ? UI_GREEN : UI_RED, a * e)); *y += 24 * a; }
   *y += 44 * a;
 }
+static int newGoal; static float cardT0 = -99;
+void hud_new_goal(void) { newGoal = 1; }
+void hud_goal_seen(void) { newGoal = 0; } /* wstawka już go pokazała */
+/* nowy cel: najpierw duży napis na środku, po czterech sekundach w rogu */
+static int goal_card(void) {
+  static float lastT; if (g_time < lastT) cardT0 = -99;
+  lastT = g_time;
+  if (newGoal && scena_card_on()) return 1; /* najpierw tytuł zadania */
+  if (newGoal) { newGoal = 0; cardT0 = g_time; if (!H.objective[0]) cardT0 = -99; }
+  float t = g_time - cardT0, D = 4.4f;
+  if (t > D || !H.objective[0]) return 0;
+  float a = CLAMP(t / 0.35f, 0, 1) * CLAMP((D - t) / 0.45f, 0, 1), e = kxu_out(CLAMP(t / 0.6f, 0, 1)), up = kxu_out(CLAMP((t - D + 0.45f) / 0.45f, 0, 1));
+  char ln[3][256]; int n = d2_wrap(FONT_SERIF, 34, H.objective, 860, ln, 3);
+  float y = 132 - 40 * up, w = 0;
+  for (int i = 0; i < n; i++) w = fmaxf(w, d2_text_w(FONT_SERIF, 34, ln[i]));
+  kxu_soft(UI_W / 2 - w / 2 - 50, y - 14, w + 100, 58 + n * 42, 0.7f * a);
+  kxu_caps_c(FONT_BOLD, 14, UI_W / 2, y, "Nowy cel", 0.34f, kxu_a(UI_GOLD, a));
+  d2_hgrad(UI_W / 2 - 150 * e, y + 21, 150 * e, 1.4f, 0x00D8B26A, kxu_a(UI_GOLD, a)); d2_hgrad(UI_W / 2, y + 21, 150 * e, 1.4f, kxu_a(UI_GOLD, a), 0x00D8B26A);
+  for (int i = 0; i < n; i++) d2_text_c(FONT_SERIF, 34, UI_W / 2, y + 28 + i * 42, ln[i], kxu_a(0xFFFFF4DC, a));
+  return t < D - 0.35f;
+}
 static void objective_block(void) {
+  if (goal_card()) { kxu_forget(kxu_id("hud-cel", 0)); return; }
   static char last[256]; static float t0 = -99;
   if (strcmp(last, H.objective)) { snprintf(last, sizeof last, "%s", H.objective); t0 = g_time; kxu_forget(kxu_id("hud-cel", 0)); }
   if (t0 > g_time) t0 = g_time;

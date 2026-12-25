@@ -19,7 +19,7 @@ speaker piekarka "Piekarz" piekarz
 speaker sprzedawca "Sprzedawca" pan
 speaker kucharz "Kucharz" kelner
 speaker herbaciarka "Pani Mei" helena
-speaker lombardzista "Lombardzista" mickey
+speaker lombardzista "Lombardzista" silvio
 speaker trafikant "Trafikant" robotnik
 speaker stacyjny "Pracownik stacji" robotnik
 speaker maitre "Kierownik sali" kelner
@@ -29,7 +29,7 @@ speaker menel "Kulawy Józek" menel
 speaker robotnik "Robotnik" robotnik
 speaker piekarz "Pan Wiśniewski" piekarz
 speaker zbir "Zbir Russo" sal
-speaker zbir2 "Drugi zbir" silvio
+speaker zbir2 "Drugi zbir" zbir2
 speaker nico "Nico Marino" nico
 speaker don "Don Salvatore" don
 speaker lucia "Lucia" lucia

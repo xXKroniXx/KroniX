@@ -19,7 +19,7 @@ Hero H;
 int g_mode = MODE_TITLE;
 long g_frame;
 int g_fade;
-int g_autoplay;
+int g_autoplay, g_storyboard;
 int g_testdrv;
 int g_autofade;
 extern int g_forceChoice;
@@ -212,7 +212,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "set") && n >= 3) H.vars[var_find(t[1], 1)] = atoi(t[2]);
   else if (!strcmp(t[0], "give") && n >= 2) { int it = item_find(t[1]); if (it >= 0) H.inv[it] += n > 2 ? atoi(t[2]) : 1; }
   else if (!strcmp(t[0], "weapon") && n >= 2) { int w = atoi(t[1]); if (w >= 0 && w < WPN_COUNT) { H.hasWpn[w] = 1; H.ammo[w] += 100; H.weapon = w; } }
-  else if (!strcmp(t[0], "clip") && n >= 2) H.clip[H.weapon] = atoi(t[1]);
+  else if (!strcmp(t[0], "clip") && n >= 2 && t[1][0] >= '0' && t[1][0] <= '9') H.clip[H.weapon] = atoi(t[1]);
   else if (!strcmp(t[0], "cash") && n >= 2) H.gold += atoi(t[1]);
   else if (!strcmp(t[0], "tofiller")) station_debug_filler();
   else if (!strcmp(t[0], "tostation")) { float x, z; if (town_pump_near(W.px, W.pz, 1e4f, &x, &z)) { W.px = W.ppx = x + (n > 1 ? (float)atof(t[1]) : 0.8f); W.pz = W.ppz = z; W.yaw = -1.5707963f; W.pitch = 0; printf("dystrybutor %.1f %.1f\n", x, z); } } /* twarzą do najbliższego dystrybutora */
@@ -422,6 +422,21 @@ void testdrv_frame(void) {
       if (g_bot && --left > 0) { tdI--; tdWait = 1; return; }
       if (g_bot) printf("[bot] LIMIT: %s\n", H.objective);
       bot_set(0); left = 0;
+      continue;
+    }
+    if (!strcmp(cmd, "scenorys")) { /* scenorys SKRYPT KATALOG [ILE ZRZUTÓW]: cała scena klatka po klatce, każda kwestia i wstawka na osobnym zrzucie */
+      static int on, n, hold, was; char sn[64] = "", dir[200] = ""; int lim = 60, full = 0;
+      sscanf(arg, "%63s %199s %d", sn, dir, &lim);
+      if (!on) { int s = script_find(sn); g_storyboard = 1; if (s >= 0) script_start(s, NULL); on = 1; n = hold = was = 0; tdI--; return; }
+      int v = script_view(&full), st = scena_busy() ? 5 : v; char p[300];
+      hold = st == was ? hold + 1 : 0; was = st;
+      int go = (st == 5 && hold == 70) || (st == 1 && full && hold > 45) || (st == 2 && hold == 40) || (st == 4 && g_fade < 40 && hold == 60);
+      if (go && n < lim) { snprintf(p, sizeof p, "%s/%03d.png", dir, ++n); if (g_render) { kx_game_draw(); r_screenshot(p); } }
+      if (go && st == 1) { g_btn_raw[BTN_A] = 1; tdHold[BTN_A] = 1; hold = 0; }
+      if (st == 1 && !full && hold > 14) { g_btn_raw[BTN_A] = 1; tdHold[BTN_A] = 1; hold = 0; }
+      if (st == 2 && hold >= 40 && hold % 12 == 4) { int c = go ? (g_forceI < g_forceN ? g_forceQ[g_forceI++] : 0) : (hold - 40) / 12 % 4; /* niedostępna opcja: następna */ g_btn_raw[BTN_W1 + c] = 1; tdHold[BTN_W1 + c] = 1; }
+      if (v && n < lim && hold < 3000) { tdI--; return; }
+      on = 0; g_storyboard = 0; printf("[test] scenorys %s: %d ujęć\n", sn, n); if (v) script_stop();
       continue;
     }
     if (!strcmp(cmd, "quit")) { g_quit = 1; return; }

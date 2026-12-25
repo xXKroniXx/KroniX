@@ -20,6 +20,7 @@ typedef struct {
   char name[40];
   unsigned portrait;
   float barT; /* animacja pasów kinowych */
+  int to;     /* do kogo mówi (as KTO DO_KOGO), -1 = reżyser zgaduje */
   int mFirst, mCount, mCur;
   Ent *walkE;
   float walkX, walkZ;
@@ -28,6 +29,7 @@ typedef struct {
 } Vm;
 static Vm V, bg; /* bg: misja zawieszona na czas rozmowy pobocznej */
 static int hasBg;
+static int skipping; static float skipT; /* przewijanie sceny: przytrzymany Esc */
 
 #define DLG_X 150.0f
 #define DLG_W 980.0f
@@ -48,7 +50,17 @@ int script_has_bg(void) { return hasBg; }
 int script_active(void) { return V.state != VS_IDLE || hasBg; }
 Ent *script_self(void) { return V.state != VS_IDLE ? V.self : NULL; }
 int script_blocking(void) {
-  return V.state == VS_SAY || V.state == VS_MENU || V.state == VS_FADE || V.state == VS_WALK || V.state == VS_WAIT || V.state == VS_RUN || V.state == VS_UI;
+  return V.state == VS_SAY || V.state == VS_MENU || V.state == VS_FADE || V.state == VS_WALK || V.state == VS_WAIT || V.state == VS_RUN || V.state == VS_UI || scena_busy();
+}
+/* rozmowy w sklepach zostają w oczach gracza: to szybkie sprawy, nie sceny */
+static int cinematic(int pc) {
+  static int last = -1, ok;
+  int i = 0;
+  if (pc < 0) return 0;
+  while (i < S.nscripts && !(pc >= S.scripts[i].start && pc < S.scripts[i].start + S.scripts[i].len)) i++;
+  if (i >= S.nscripts) return 0;
+  if (i != last) { last = i; ok = 1; for (int k = S.scripts[i].start; k < S.scripts[i].start + S.scripts[i].len; k++) if (S.cmds[k].op == OP_SHOP) ok = 0; }
+  return ok;
 }
 
 void script_stop(void) {
@@ -84,7 +96,7 @@ void script_start(int idx, Ent *self) {
   if (V.state == VS_GOAL) { bg = V; hasBg = 1; }
   memset(&V, 0, sizeof V);
   V.pc = S.scripts[idx].start;
-  V.speaker = -1;
+  V.speaker = V.to = -1;
   V.self = self;
   V.state = VS_RUN;
 }
@@ -167,15 +179,21 @@ static void exec(void) {
     if (V.pc < 0 || V.pc >= S.ncmds) { script_stop(); return; }
     Cmd *c = &S.cmds[V.pc++];
     switch (c->op) {
-      case OP_SAY: say(c->s[0], c->i[0] == -2 ? V.speaker : c->i[0]); break;
-      case OP_AS: V.speaker = c->i[0]; break;
+      case OP_SAY: {
+        int sp = c->i[0] == -2 ? V.speaker : c->i[0];
+        say(c->s[0], sp);
+        if (cinematic(V.pc - 1)) scena_line(sp, c->i[0] == -2 ? V.to : -1, c->s[0], V.pageChars);
+        break;
+      }
+      case OP_AS: V.speaker = c->i[0]; V.to = c->i[1]; break;
       case OP_MENU: {
         V.mFirst = c->i[0];
         V.mCount = c->i[1];
         V.mCur = 0;
         for (int i = 0; i < V.mCount; i++)
           if (cond_check(S.opts[V.mFirst + i].condType, S.opts[V.mFirst + i].condA, S.opts[V.mFirst + i].condB)) { V.mCur = i; break; }
-        V.state = VS_MENU;
+        V.state = VS_MENU; skipping = 0;
+        if (V.hasText) scena_menu();
         break;
       }
       case OP_GOTO: V.pc = c->i[0]; break;
@@ -286,7 +304,7 @@ static void exec(void) {
         world_spawn(c->s[0], c->i[0] + ox, c->i[1] + oy, c->i[2]);
         break;
       }
-      case OP_WAITKILL: V.state = VS_KILL; break;
+      case OP_WAITKILL: V.state = VS_KILL; scena_show_enemies(H.objective); break;
       case OP_KILLALL: world_kill_all(); break;
       case OP_WEAPON:
         if (c->i[0] >= 0) {
@@ -333,7 +351,18 @@ static int opt_enabled(int i) {
   return cond_check(o->condType, o->condA, o->condB);
 }
 
+/* Esc przytrzymany: scena przelatuje do najbliższego wyboru albo do końca */
+static int skip_step(void) {
+  int in_scene = V.pc >= 0 && (V.state == VS_SAY || V.state == VS_WAIT || V.state == VS_WALK || V.state == VS_FADE || scena_busy());
+  if (!skipping) {
+    skipT = in_scene && in.held[BTN_B] ? skipT + 1 / 60.0f : 0;
+    if (skipT > 0.75f) { skipping = 1; skipT = 0; }
+  } else if (!script_blocking() || V.state == VS_MENU || V.state == VS_UI) skipping = 0;
+  return skipping;
+}
 void script_update(void) {
+  if (skip_step()) { scena_finish_walks(); scena_cut_short(); }
+  if (scena_busy()) return; /* trwa wstawka pokazująca cel */
   switch (V.state) {
     case VS_IDLE: return;
     case VS_RUN: break;
@@ -345,7 +374,7 @@ void script_update(void) {
       break;
     }
     case VS_SAY:
-      if (g_autoplay) { V.state = V.pc < 0 && V.mCount ? VS_MENU : VS_RUN; break; }
+      if (g_autoplay || skipping) { V.state = V.pc < 0 && V.mCount ? VS_MENU : VS_RUN; if (skipping) V.hasText = 0; break; }
       if (V.shown < V.pageChars) {
         int before = V.shown;
         V.shown += in.held[BTN_A] ? 3 : 1;
@@ -354,7 +383,7 @@ void script_update(void) {
         return;
       }
       if (in.pressed[BTN_A] || in.pressed[BTN_JUMP] || in.pressed[BTN_B] || in.click) {
-        if ((V.page + 1) * DLG_LINES < V.nlines) { V.page++; page_setup(); sfx_play(SFX_BLIP); return; }
+        if ((V.page + 1) * DLG_LINES < V.nlines) { V.page++; page_setup(); scena_page(V.pageChars); sfx_play(SFX_BLIP); return; }
         if (V.pc < 0 && V.mCount) { V.state = VS_MENU; return; }
         V.state = VS_RUN;
         if (V.pc < 0 || !(V.pc < S.ncmds && S.cmds[V.pc].op == OP_MENU)) V.hasText = 0;
@@ -410,14 +439,14 @@ void script_update(void) {
       else return;
       break;
     case VS_WAIT:
-      if (g_autoplay || --V.wait <= 0) V.state = VS_RUN;
+      if (g_autoplay || skipping || --V.wait <= 0) V.state = VS_RUN;
       else return;
       break;
     case VS_WALK: {
       Ent *e = V.walkE;
       float dx = V.walkX - e->x, dz = V.walkZ - e->z;
       float d = sqrtf(dx * dx + dz * dz);
-      if (d > 0.04f && !g_autoplay) {
+      if (d > 0.04f && !g_autoplay && !skipping) {
         e->ang = atan2f(dx, dz);
         e->x += dx / d * 0.03f * g_spaceK; e->z += dz / d * 0.03f * g_spaceK;
         e->moving = 1;
@@ -437,7 +466,7 @@ void script_update(void) {
       break;
     case VS_KILL:
       if (world_enemies_alive() > 0) {
-        if (g_autoplay) world_kill_all();
+        if (g_autoplay || g_storyboard) world_kill_all();
         return;
       }
       world_mercy_reset();
@@ -446,6 +475,8 @@ void script_update(void) {
   }
   exec();
 }
+
+int script_view(int *full) { *full = V.shown >= V.pageChars; return V.state == VS_IDLE ? 0 : V.state == VS_SAY ? 1 : V.state == VS_MENU ? 2 : V.state == VS_KILL ? 3 : 4; }
 
 /* ---------------------------------------------------------------- rysowanie */
 static void menu_layout(float *x, float *y, float *w, float *rowH) {
@@ -488,13 +519,20 @@ static void draw_dialog(int full) {
 
 void script_draw(void) {
   if (V.state == VS_UI) mission_overlay();
-  int active = V.state == VS_SAY || V.state == VS_MENU;
+  int active = V.state == VS_SAY || V.state == VS_MENU || (scena_on() && g_fade < 200);
   V.barT = kxu_to(kxu_id("kaszeta", 0), active ? 1 : 0, 0, 9);
   if (V.barT > 0) { /* kaszeta filmowa i cień pod napisami */
     float bh = 62 * (1 - (1 - V.barT) * (1 - V.barT));
     d2_rect(-400, -200, UI_W + 800, 200 + bh, 0xFF000000);
     d2_grad(-400, UI_H - 260, UI_W + 800, 261 - bh, 0x00000000, kxu_a(0xE8000000, V.barT));
     d2_rect(-400, UI_H - bh, UI_W + 800, bh + 200, 0xFF000000);
+  }
+  scena_draw_ui();
+  if (V.pc >= 0 && scena_on() && !g_autoplay) { /* przewijanie sceny */
+    float k = kxu_to(kxu_id("pomin", 0), skipT > 0.05f || skipping ? 1 : 0.42f, 0.42f, 8) * V.barT;
+    const char *t = "Przytrzymaj, aby pominąć scenę"; float w = d2_text_w(FONT_SANS, 15, t);
+    kxu_key(UI_W - 46 - w - 44, 20, 22, "Esc", k); d2_text(FONT_SANS, 15, UI_W - 40 - w, 23, t, kxu_a(UI_GREY, k));
+    if (skipT > 0.02f || skipping) d2_rect(UI_W - 40 - w, 46, w * (skipping ? 1 : CLAMP(skipT / 0.75f, 0, 1)), 2, UI_GOLD);
   }
   if (V.state == VS_SAY) draw_dialog(0);
   if (V.state == VS_MENU) {

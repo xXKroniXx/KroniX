@@ -383,6 +383,7 @@ void combat_ent_update(Ent *e) {
   if (e->hitT > 0) e->hitT--;
   if (e->shootT > 0) e->shootT--;
   if (e->cool > 0) e->cool--;
+  if (scena_frozen() && !e->cop) { e->moving = 0; e->shootT = 0; if (e->cool < 25) e->cool = 25; return; } /* scena: nikt nie strzela, dopóki gracz nie odzyska sterowania */
   if (e->cop && law_ent_update(e)) return;
   if (e->enemyDef < 0) return;
   EnemyDef *d = &S.enemies[e->enemyDef];

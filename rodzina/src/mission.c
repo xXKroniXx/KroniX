@@ -4,10 +4,12 @@
 #include "engine.h"
 #include "kx_ui.h"
 #include "kx_prof.h"
+#include "kx_director.h"
 #include <string.h>
 
 const char *MI_NAMES[MI_COUNT] = {"reach", "park", "board", "mcar", "npccar", "tail", "wreck", "losecops", "wanted", "timer", "guard", "stealth", "sub", "waitsub",
-  "checkpoint", "failed", "title", "time", "weather", "ride", "cam", "safe", "setclock", "dismiss", "survive", "crew"};
+  "checkpoint", "failed", "title", "time", "weather", "ride", "cam", "safe", "setclock", "dismiss", "survive", "crew",
+  "shot", "actor", "exit", "go", "waitgo", "act", "turn", "place", "chapter", "passed"};
 
 #define NSUB 24
 static struct {
@@ -35,7 +37,7 @@ static struct { const char *s; int sp; } sub[NSUB];
 static int nsub; static float subT, subLen;
 static char failText[160];
 
-void mission_reset(void) { memset(&Q, 0, sizeof Q); Q.goal = -1; Q.car = Q.npc = -1; nsub = 0; subT = 0; failText[0] = 0; }
+void mission_reset(void) { scena_passenger(-1); memset(&Q, 0, sizeof Q); Q.goal = -1; Q.car = Q.npc = -1; nsub = 0; subT = 0; failText[0] = 0; }
 const char *mission_fail_text(void) { return failText[0] ? failText : NULL; }
 void mission_fail_clear(void) { failText[0] = 0; }
 int mission_jump(void) { return Q.jump; }
@@ -70,11 +72,12 @@ int mission_marker(float *x, float *z) {
   if ((Q.goal == MI_TAIL || Q.goal == MI_WRECK) && npc_info(&c)) { *x = c.x; *z = c.z; return 1; }
   return 0;
 }
-static void objective(const char *t) { snprintf(H.objective, sizeof H.objective, "%s", t ? t : ""); if (t && t[0]) ui_toast("Nowy cel"); }
+static void objective(const char *t) { snprintf(H.objective, sizeof H.objective, "%s", t ? t : ""); if (t && t[0]) hud_new_goal(); }
 static void goto_goal(void) { /* autoplay: od razu na miejscu */
   if (Q.map < 0) return;
   if (W.map != Q.map) world_load_map(Q.map, (int)Q.gx, (int)Q.gz, DIR_DOWN);
   else { W.px = W.ppx = Q.gx; W.pz = W.ppz = Q.gz; W.gy = world_ground(W.px, W.pz); W.region = region_at(W.map, W.px, W.pz); }
+  if (g_storyboard && Q.npcGoal) { for (int k = 0; k < 8; k++) { float a = k * 0.785f, qx = Q.gx + sinf(a) * 1.7f, qz = Q.gz + cosf(a) * 1.7f; if (!world_solid_at(qx, qz)) { W.px = W.ppx = qx; W.pz = W.ppz = qz; W.yaw = a + PI_F; break; } } }
 }
 static void say_next(void) {
   if (!nsub) return;
@@ -90,7 +93,8 @@ static Ent *guard_ent(const char *type, int x, int y, int dir, int wander) {
   e->d->wander = wander;
   return e;
 }
-static int in_auto(void) { return g_autoplay > 0; }
+static int in_auto(void) { return g_autoplay > 0 || g_storyboard; } /* cele same się wypełniają */
+static int no_scene(void) { return g_autoplay > 0; }                 /* bez scen: szybkie testy i bot */
 
 /* ---------------------------------------------------------------- polecenia */
 int mission_exec(Cmd *k) {
@@ -108,10 +112,23 @@ int mission_exec(Cmd *k) {
         Q.map = m; Q.gx = x + 0.5f; Q.gz = y + 0.5f;
       }
       if (in_auto()) { goto_goal(); return 0; }
+      if (Q.map == W.map && car_player() < 0) { /* cel w zasięgu wzroku: kamera go pokazuje */
+        float d = d2p(Q.gx, Q.gz);
+        Ent *who = k->i[3] ? world_find_ent(k->s[1]) : NULL;
+        if (who && who->vis && d > 3 && d < 30) scena_show_ents(&who, 1, k->s[0], 2.2f, 0);
+        else if (!k->i[3] && d > 5 && d < (in_city() ? 34 : 18)) scena_show_place(Q.gx, Q.gz, in_city() ? 2.2f : 1.3f * g_spaceK, KXD_OBJ_HIGH, KXD_PUSH, k->s[0], 2.3f);
+      }
       return 1;
     case MI_BOARD:
-      if (in_auto()) return 0;
+      if (no_scene()) return 0;
       Q.goal = MI_BOARD; Q.label = -1; Q.t = 0; objective(k->s[0]);
+      /* kto jedzie z nami: pierwszy obcy, który odezwie się w drodze */
+      scena_passenger(-1);
+      for (Cmd *n = k + 1; n < S.cmds + S.ncmds && n < k + 30; n++) {
+        if (n->op == OP_FADE || n->op == OP_END || n->op == OP_SAY || (n->op == OP_MISSION && (n->n == MI_BOARD || n->n == MI_MCAR))) break;
+        if (n->op == OP_MISSION && n->n == MI_SUB && strcmp(S.speakers[n->i[0]].id, "vincenzo") && strcmp(S.speakers[n->i[0]].sprite, "-")) { scena_passenger(n->i[0]); break; }
+      }
+      if (Q.cUsed && car_player() != Q.car) scena_show_car(Q.car, k->s[0], 2.4f);
       return Q.cUsed ? 1 : 0;
     case MI_MCAR:
       if (Q.car >= 0 && Q.car == car_player()) return 0; /* już nim jedziesz (powrót do punktu kontrolnego) */
@@ -141,17 +158,18 @@ int mission_exec(Cmd *k) {
       int x2 = k->i[4], y2 = k->i[5];
       x = k->i[2]; y = k->i[3]; m = map_resolve(k->s[1], &x, &y); map_resolve(k->s[2], &x2, &y2);
       npc_drop();
-      if (W.map != m || in_auto()) return 0;
+      if (W.map != m || no_scene()) return 0;
       Q.npc = cars_mission(k->i[0], k->i[1], x + 0.5f, y + 0.5f, x2 + 0.5f, y2 + 0.5f, k->i[7], k->i[6] / 100.0f);
       Q.roam = k->i[7] == 2;
       if (Q.cUsed && (Q.car < 0 || car_player() != Q.car)) cars_mission_hold(Q.npc, 1); /* ruszy, gdy zacznie się pogoń */
       return 0;
     }
     case MI_TAIL: case MI_WRECK:
-      if (in_auto()) return 0;
+      if (no_scene()) return 0;
       cars_mission_hold(Q.npc, 0);
       Q.goal = k->n; Q.label = k->i[9]; Q.t = 0; Q.farT = Q.nearT = 0; Q.shotT = 1; Q.maxD = (float)k->i[0]; objective(k->s[0]);
       { CarInfo c; Q.hp0 = npc_info(&c) ? c.hp : 0; Q.px = c.x; Q.pz = c.z; }
+      scena_show_car(Q.npc, k->s[0], 2.2f);
       return 1;
     case MI_LOSECOPS:
       if (in_auto()) { law_clear(); return 0; }
@@ -184,7 +202,7 @@ int mission_exec(Cmd *k) {
       if (g_testdrv) printf("misja nieudana: %s\n", failText);
       if (!in_auto()) game_set_mode(MODE_GAMEOVER);
       return 0;
-    case MI_TITLE: if (in_auto()) return 0; Q.goal = MI_TITLE; Q.label = -1; Q.t = 0; Q.t1 = k->s[0]; Q.t2 = k->s[1]; sfx_play(SFX_BELL); return 2;
+    case MI_TITLE: if (no_scene()) return 0; Q.goal = MI_TITLE; Q.label = -1; Q.t = 0; Q.t1 = k->s[0]; Q.t2 = k->s[1]; sfx_play(SFX_BELL); return 2;
     case MI_TIME: H.clock = (k->i[0] * 60 + k->i[1]) % 1440; clock_update_env(); return 0;
     case MI_WEATHER: clock_weather(k->i[0], g_fade > 160 || k->i[1]); return 0;
     case MI_RIDE: {
@@ -207,6 +225,33 @@ int mission_exec(Cmd *k) {
       return 2;
     case MI_DISMISS: for (int i = 0; i < W.n; i++) { Ent *e = &W.ents[i]; if (e->d->type == ENT_MOB && !e->cop && (e->ally || e->hostile) && !e->dead) { e->dead = 1; e->vis = 0; e->deadT = 0; } } return 0;
     case MI_SURVIVE: if (in_auto()) return 0; Q.goal = MI_SURVIVE; Q.label = -1; Q.t = 0; Q.survive = (float)k->i[0]; objective(k->s[0]); return 1;
+    case MI_SHOT: {
+      if (no_scene()) return 0;
+      float x = 0, z = 0; int xi = k->i[0], yi = k->i[1];
+      if (k->s[1]) { if (map_resolve(k->s[1], &xi, &yi) != W.map) return 0; x = xi + 0.5f; z = yi + 0.5f; }
+      if (!scena_shot(k->s[0], k->i[3], k->i[4], k->i[5] / 10.0f, k->s[2], x, z, k->i[2])) return 0;
+      Q.goal = MI_SHOT; Q.label = -1; Q.t = 0;
+      return 1;
+    }
+    case MI_ACTOR: case MI_PLACE: case MI_GO: {
+      if (no_scene() && k->n != MI_PLACE) return 0;
+      if (k->n == MI_GO && k->s[2]) { scena_goto(k->s[0], k->s[2], k->i[4]); return 0; }
+      int ox = 0, oz = 0;
+      if (k->s[1]) { if (map_resolve(k->s[1], &ox, &oz) != W.map) return 0; }
+      else if (W.region >= 0) { ox = S.regions[W.region].x; oz = S.regions[W.region].y; }
+      float x = k->i[0] / 100.0f + ox + 0.5f, z = k->i[1] / 100.0f + oz + 0.5f;
+      static const float A[4] = {0, -PI_F / 2, PI_F / 2, PI_F};
+      if (k->n == MI_ACTOR) scena_actor(k->s[0], k->i[9], x, z, A[k->i[2] & 3], k->s[2], k->i[3]);
+      else if (k->n == MI_PLACE) scena_place(k->s[0], x, z, A[k->i[2] & 3]);
+      else scena_go(k->s[0], x, z, k->i[4]);
+      return 0;
+    }
+    case MI_EXIT: if (!no_scene()) scena_exit(k->s[0]); return 0;
+    case MI_WAITGO: if (no_scene() || !scena_walking()) return 0; Q.goal = MI_WAITGO; Q.label = -1; Q.t = 0; return 2;
+    case MI_ACT: if (!no_scene()) scena_act(k->s[0], k->s[2], k->i[0], k->i[1]); return 0;
+    case MI_TURN: { static const float A[4] = {0, -PI_F / 2, PI_F / 2, PI_F}; if (!no_scene()) scena_turn(k->s[0], k->s[2], A[k->i[2] & 3]); return 0; }
+    case MI_CHAPTER: scena_card(k->s[0], k->s[2], 0); return 0;
+    case MI_PASSED: scena_card(k->s[0], k->s[2], 1); return 0;
     case MI_CREW: { /* załoga wysiada z auta fabularnego */
       CarInfo c;
       int ok = npc_info(&c) && d2p(c.x, c.z) < 40;
@@ -271,6 +316,7 @@ static int poll_clock(void) {
 }
 
 int mission_poll(void) {
+  if (g_storyboard && Q.goal != MI_TITLE && Q.goal != MI_WAITGO && Q.goal != MI_SHOT) return done();
   CarInfo c;
   Q.t++;
   if (Q.cUsed && Q.car >= 0 && cars_info(Q.car, &c) && c.hp <= 0) { /* auto z misji rozbite: dokończ dowolnym innym */
@@ -278,7 +324,7 @@ int mission_poll(void) {
     Q.cUsed = 0; Q.car = -1;
   }
   if (Q.skip) { Q.skip = 0; world_marker_set(-1, 0, 0, NULL); return done(); }
-  if (Q.goal != MI_TITLE && Q.goal != MI_SAFE && Q.goal != MI_SETCLOCK) {
+  if (Q.goal != MI_TITLE && Q.goal != MI_WAITGO && Q.goal != MI_SAFE && Q.goal != MI_SETCLOCK) {
     if (Q.timerOn) {
       float t0 = Q.timer;
       Q.timer -= 1.0f / 60;
@@ -337,6 +383,8 @@ int mission_poll(void) {
     case MI_RIDE: return !W.ride && !W.trans ? done() : 0;
     case MI_SURVIVE: Q.survive -= 1.0f / 60; return Q.survive <= 0 ? done() : 0;
     case MI_TITLE: return Q.t > 270 || (Q.t > 50 && (in.pressed[BTN_A] || in.click || in.pressed[BTN_JUMP])) ? (g_fade = 255, done()) : 0;
+    case MI_SHOT: return done();
+    case MI_WAITGO: if (Q.t > 60 * 9) { scena_finish_walks(); return done(); } return scena_walking() ? 0 : done();
     case MI_SAFE: return poll_dial();
     case MI_SETCLOCK: return poll_clock();
   }
@@ -353,7 +401,8 @@ void mission_skip(void) { if (Q.goal == MI_WRECK && Q.npc >= 0) cars_damage(Q.np
 
 /* co klatkę świata, także gdy cel nie jest aktywny */
 void mission_tick(void) {
-  if (nsub && !script_blocking()) {
+  if (nsub && scena_busy()) { /* wstawka: rozmowa w tle poczeka */ }
+  else if (nsub && !script_blocking()) {
     subT -= 1.0f / 60;
     if (subT <= 0) { memmove(sub, sub + 1, sizeof sub[0] * --nsub); say_next(); }
   } else if (nsub && script_blocking() && Q.goal != MI_RIDE) { nsub = 0; } /* zaczęła się właściwa rozmowa */
@@ -394,16 +443,7 @@ int mission_cam(RCam *cam) {
   cam->pos = p; cam->yaw = atan2f(dx, dz); cam->pitch = atan2f(dy, sqrtf(dx * dx + dz * dz)); cam->fov = 52;
   return 1;
 }
-/* w ujęciach z zewnątrz widać bohatera */
-void mission_world_draw(void) {
-  if (!Q.cam || !script_blocking() || car_player() >= 0 || W.ride) return;
-  static int ht = -2;
-  if (ht == -2) ht = human_find("vincenzo");
-  HumanPose p;
-  memset(&p, 0, sizeof p);
-  p.t = g_time; p.anim = W.seated ? AN_SIT : AN_IDLE;
-  if (ht >= 0) human_draw(ht, W.px, world_ground_at(W.px, W.gy, W.pz), W.pz, W.yaw, &p, 0);
-}
+int mission_cam_on(void) { return Q.cam != 0; }
 
 /* ---------------------------------------------------------------- HUD */
 void mission_blips(float cx, float cy, float ts, float ca, float sa, float lim) {
@@ -481,7 +521,7 @@ int mission_title_draw(void) {
   return 1;
 }
 void mission_overlay(void) {
-  if (Q.goal == MI_TITLE) return;
+  if (Q.goal == MI_TITLE || Q.goal == MI_WAITGO) return;
   float cx = UI_W / 2, cy = UI_H / 2 - 10;
   if (Q.goal == MI_SAFE) {
     d2_rect(-200, -200, UI_W + 400, UI_H + 400, 0xC8060407);

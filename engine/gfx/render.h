@@ -212,6 +212,7 @@ unsigned r_backdrop(void);
 int r_project(float x, float y, float z, float *sx, float *sy); /* do UI (współrzędne 1280x720) */
 int r_screenshot(const char *path);
 void r_adapt_snap(void); /* oko od razu przyzwyczajone: po zmianie mapy, wczytaniu, cięciu kamery */
+void r_dof(float focus, float strength); /* głębia ostrości w tej klatce (sceny, menu): ostro na odległości focus od kamery, siła 0..1.2 */
 void r_grade(float sat, float warm, float vignette, float flash); /* korekcja koloru klatki */
 
 /* tekstury: tablica warstw 512x512 + osobne */

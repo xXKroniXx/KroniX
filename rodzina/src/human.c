@@ -48,7 +48,7 @@ static const CharParam CP[] = {
   {"fabrizio",SK3, C(0x9a,0x98,0x9c), HAT_NONE, 0,0, TOP_SUIT, C(0x26,0x24,0x2a), C(0x18,0x16,0x1c), C(0x4a,0x4a,0x56), C(0xf0,0xf0,0xf0), C(0x26,0x24,0x2a), BLK, 1,0,1,0,0},
   {"bosman",  SK2, C(0xa8,0xa4,0x9c), HAT_CAP, C(0x1a,0x22,0x3a), C(0x10,0x14,0x22), TOP_COAT, C(0x22,0x2a,0x40), C(0x14,0x18,0x28), 0, C(0xc8,0xc0,0xb0), C(0x1a,0x1a,0x22), BLK, 0,1,2,0,0},
   {"sedzia",  SK, C(0xd0,0xd0,0xd4), HAT_NONE, 0,0, TOP_VEST, C(0x2a,0x2a,0x32), C(0x1c,0x1a,0x22), C(0x6a,0x1e,0x28), C(0xf0,0xf0,0xf0), C(0x2a,0x2a,0x32), BLK, 1,0,1,0,0},
-  {"mickey",  SK, C(0xb0,0xb0,0xb8), HAT_CAP,    C(0x8a,0x1e,0x28), C(0x5a,0x14,0x1a), TOP_SHIRT, C(0x8a,0x8a,0x92), C(0x6a,0x6a,0x72), 0, 0, C(0x3a,0x3a,0x44), BLK, 1,0,1,0,0},
+  {"mickey",  SK, C(0xb8,0x62,0x30), HAT_CAP,    C(0x4a,0x52,0x46), C(0x2e,0x34,0x2c), TOP_SHIRT, C(0x9a,0x92,0x84), C(0x74,0x6c,0x60), 0, 0, C(0x3a,0x38,0x3c), BLK, 0,0,1,0,0},
   {"kelner",  SK3, C(0x1a,0x16,0x14), HAT_NONE, 0,0, TOP_VEST, C(0xf0,0xf0,0xf0), C(0x1c,0x1a,0x22), C(0x1c,0x1a,0x22), C(0xf0,0xf0,0xf0), C(0x1c,0x1a,0x22), BLK, 0,0,0,0,0},
   {"helena",  SK, C(0xd8,0xd8,0xe0), HAT_SCARF,  C(0x6a,0x2a,0x6a), C(0x4a,0x1a,0x4a), TOP_DRESS, C(0x4a,0x3a,0x5a), C(0x36,0x28,0x44), 0, 0, C(0x4a,0x3a,0x5a), BLK, 0,0,0,0,0},
   {"pan",     SK, C(0x5a,0x3a,0x28), HAT_FEDORA, C(0x6a,0x4a,0x30), C(0x3a,0x28,0x18), TOP_SUIT, C(0x7a,0x5a,0x3a), C(0x5a,0x42,0x2a), C(0x8a,0x1e,0x28), C(0xe8,0xe4,0xda), C(0x5a,0x42,0x2a), BLK, 0,0,1,0,0},
@@ -566,11 +566,13 @@ static void reach(M4 *bones, const V3 *piv, int arm, int fore, int hand, V3 T, V
 
 /* Siedzący w pojeździe: root = układ siedziska (początek w biodrach, +z do przodu), wheel = środek kierownicy w tym układzie.
  * r > 0: dłonie trzymają wieniec o promieniu r obrócony o steer i pochylony o tilt; noHead: widok z oczu (bez głowy i kapelusza). */
+static float dfTalk, dfHead;
+void human_drive_face(float talk, float head) { dfTalk = talk; dfHead = head; }
 void human_drive(int type, const M4 *root, V3 wheel, float r, float tilt, float steer, float t, int lod, int noHead) {
   if (type < 0 || type >= NTYPES || !HT[type].lod[0].vao) return;
   HType *h = &HT[type];
   HumanPose ps; memset(&ps, 0, sizeof ps);
-  ps.anim = AN_DRIVE; ps.t = t; ps.seed = h->blink; ps.aimPitch = r > 0 ? 1 : 0;
+  ps.anim = AN_DRIVE; ps.t = t; ps.seed = h->blink; ps.aimPitch = r > 0 ? 1 : 0; ps.talk = dfTalk;
   M4 bones[NBONES];
   compute_bones(type, &ps, 0, 0, 0, bones);
   float s = h->scale * 0.92f, hy = (h->piv[B_LEG_L].y + h->piv[B_LEG_R].y) * 0.5f;
@@ -599,6 +601,13 @@ void human_drive(int type, const M4 *root, V3 wheel, float r, float tilt, float 
     static const int HB[] = {B_NECK, B_HEAD, B_HAIR, B_JAW, B_LID};
     for (unsigned i = 0; i < sizeof HB / sizeof HB[0]; i++) bones[HB[i]] = m4_mul(bones[B_CHEST], z);
   }
+  if (!noHead && fabsf(dfHead) > 0.01f) { /* rozmowa w aucie: głowa obraca się do rozmówcy */
+    V3 q = h->piv[B_HEAD]; float a = dfHead < -1.1f ? -1.1f : dfHead > 1.1f ? 1.1f : dfHead;
+    M4 z = m4_mul(m4_translate(q.x, q.y, q.z), m4_mul(m4_roty(a), m4_translate(-q.x, -q.y, -q.z)));
+    static const int HB[] = {B_HEAD, B_HAIR, B_JAW, B_LID};
+    for (unsigned i = 0; i < sizeof HB / sizeof HB[0]; i++) bones[HB[i]] = m4_mul(bones[HB[i]], z);
+  }
+  dfTalk = dfHead = 0;
   M4 model = m4_mul(*root, m4_mul(m4_scale(s, s, s), m4_translate(0, -hy, 0)));
   if (r > 0 && lod < 2) for (int k = 0; k < 2; k++) { /* rozluźniona dłoń znika w mankiecie, wieniec trzyma pięść */
     if (!h->fist[k].vao) {

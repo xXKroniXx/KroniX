@@ -384,6 +384,7 @@ static const char *FS_FINAL =
   "#version 330 core\n"
   "in vec2 vUV; uniform sampler2D uSrc; uniform sampler2D uB1; uniform sampler2D uB2; uniform sampler2D uB3; uniform sampler2D uAd;\n"
   "uniform float uExp, uBloom, uTime, uSat, uWarm, uVig, uFlash, uFxaa, uSharp; uniform vec2 uRes;\n"
+  "uniform sampler2D uDofT; uniform vec4 uDof;\n"
   "out vec4 frag;\n"
   "/* AgX: krzywa kliszy filmowej w przestrzeni logarytmicznej; światła bledną jak na taśmie, zamiast się przesycać */\n"
   "vec3 agx(vec3 v){\n"
@@ -411,7 +412,10 @@ static const char *FS_FINAL =
   "  float lb = lum(b); return (lb < mn || lb > mx) ? a : b;\n"
   "}\n"
   "void main(){\n"
-  "  vec3 c = srcAA(vUV) * uExp * texelFetch(uAd, ivec2(0), 0).r;\n"
+  "  vec3 c = srcAA(vUV);\n"
+  "  if (uDof.y > 0.0) { /* głębia ostrości: rozmyty kadr z r_dof tam, gdzie krążek rozproszenia jest większy od piksela */\n"
+  "    vec4 b = texture(uDofT, vUV); c = mix(c, b.rgb, smoothstep(0.05, 0.38, b.a)); }\n"
+  "  c *= uExp * texelFetch(uAd, ivec2(0), 0).r;\n"
   "  vec3 b = texture(uB1, vUV).rgb*0.5 + texture(uB2, vUV).rgb*0.35 + texture(uB3, vUV).rgb*0.3;\n"
   "  c += b * uBloom;\n"
   "  c = agx(c*2.05);\n"
@@ -426,6 +430,23 @@ static const char *FS_FINAL =
   "  frag = vec4(c, 1.0);\n"
   "}\n";
 
+
+/* ---- głębia ostrości: krążki rozproszenia w połowie rozdzielczości; ostry pierwszy plan nie rozlewa się na tło */
+static const char *FS_DOF =
+  "#version 330 core\n"
+  "in vec2 vUV; uniform sampler2D uSrc, uDepth; uniform vec4 uDof; uniform vec2 uRes; uniform float uLim; out vec4 frag;\n"
+  "float zv(vec2 uv){ return uDof.w / (texture(uDepth, uv).r*2.0 - 1.0 + uDof.z); }\n"
+  "float coc(float z){ float k = (z - uDof.x)/max(z, 0.05); return clamp((k > 0.0 ? k : -k*0.8) * uDof.y - 0.05, 0.0, 1.0); }\n"
+  "void main(){\n"
+  "  float z0 = zv(vUV), c0 = coc(z0); vec3 s = min(texture(uSrc, vUV).rgb, vec3(uLim)); float w = 1.0, cm = c0;\n"
+  "  float rad = 0.017, asp = uRes.y/uRes.x;\n"
+  "  for (int i = 0; i < 22; i++) {\n"
+  "    float r = sqrt((float(i) + 0.5)/22.0), a = float(i)*2.39996; vec2 uv = vUV + vec2(cos(a)*asp, sin(a))*r*rad;\n"
+  "    float z = zv(uv), c = coc(z); if (z > z0) c = min(c, c0*1.6 + 0.02);\n"
+  "    float k = smoothstep(r - 0.12, r + 0.12, c); s += min(texture(uSrc, uv).rgb, vec3(uLim))*k; w += k; if (z < uDof.x) cm = max(cm, c*k*0.9);\n"
+  "  }\n"
+  "  frag = vec4(s/w, cm);\n"
+  "}\n";
 
 /* ---- post: odbicia ekranowe (SSR) na mokrych powierzchniach + cienie kontaktowe (SSAO) */
 static const char *FS_POST =
@@ -500,7 +521,7 @@ static const char *VS_CONE =
   "layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec4 aCol;\n"
   "uniform mat4 uVP; uniform vec3 uCam; out vec4 vCol; out float vF;\n"
   "void main(){ vec3 V = normalize(uCam - aPos); vF = pow(abs(dot(normalize(aNrm), V)), 1.6); vCol = aCol;\n"
-  "  float dc = length(uCam - aPos); vF *= smoothstep(0.4, 2.5, dc) * exp(-dc*0.02); gl_Position = uVP*vec4(aPos,1.0); }\n";
+  "  float dc = length(uCam - aPos); vF *= smoothstep(1.6, 4.5, dc) * exp(-dc*0.02); gl_Position = uVP*vec4(aPos,1.0); }\n";
 static const char *FS_CONE =
   "#version 330 core\n"
   "in vec4 vCol; in float vF; out vec4 frag;\n"
@@ -557,7 +578,7 @@ static unsigned compile(const char *vs, const char *fs, const char *name) {
 }
 
 static struct {
-  unsigned world, sky, glow, rain, bright, blur, down, final, post, cone, puff, shadow;
+  unsigned world, sky, glow, rain, bright, blur, down, final, post, cone, puff, shadow, dof;
   /* uniformy świata */
   float nsK; /* ostatnio ustawione uNS */
   int wVP, wModel, wNS, wBones, wTime, wTex, wCam, wNL, wLPos, wLCol, wLDir, wAmbSky, wAmbGround, wSunDir, wSunCol, wFogCol, wFogDens, wWet, wExp, wTint, wVM, wGlass, wND, wDP, wDV;
@@ -567,6 +588,7 @@ static struct {
   unsigned msFbo, msColor, msDepth;
   unsigned hdrFbo, hdrTex, hdrDepth; /* hdrDepth: tekstura głębi (SSR, SSAO) */
   unsigned postFbo, postTex;
+  unsigned dofFbo, dofTex; int dw, dh; float dofZ, dofK; /* r_dof: odległość ostrości i siła w tej klatce */
   unsigned bFbo[6], bTex[6];
   unsigned adapt, aFbo[2], aTex[2]; int aCur, aSnap; float aTime, aWas; /* adaptacja oka */
   int rw, rh, bw[3], bh[3];
@@ -617,6 +639,7 @@ static void destroy_targets(void) {
   if (R.msFbo) { glDeleteFramebuffers(1, &R.msFbo); glDeleteRenderbuffers(1, &R.msColor); glDeleteRenderbuffers(1, &R.msDepth); R.msFbo = 0; }
   if (R.hdrFbo) { glDeleteFramebuffers(1, &R.hdrFbo); glDeleteTextures(1, &R.hdrTex); glDeleteTextures(1, &R.hdrDepth); R.hdrFbo = 0; }
   if (R.postFbo) { glDeleteFramebuffers(1, &R.postFbo); glDeleteTextures(1, &R.postTex); R.postFbo = 0; }
+  if (R.dofFbo) { glDeleteFramebuffers(1, &R.dofFbo); glDeleteTextures(1, &R.dofTex); R.dofFbo = 0; }
   for (int i = 0; i < 6; i++) if (R.bFbo[i]) { glDeleteFramebuffers(1, &R.bFbo[i]); glDeleteTextures(1, &R.bTex[i]); R.bFbo[i] = 0; }
 }
 
@@ -736,6 +759,7 @@ int r_init(void) {
   R.down = compile(VS_FULL, FS_DOWN, "down");
   R.final = compile(VS_FULL, FS_FINAL, "final");
   R.post = compile(VS_FULL, FS_POST, "post");
+  R.dof = compile(VS_FULL, FS_DOF, "dof");
   R.cone = compile(VS_CONE, FS_CONE, "cone");
   R.puff = compile(VS_PUFF, FS_PUFF, "puff");
   R.shadow = compile(VS_SHADOW, FS_SHADOW, "shadow");
@@ -1590,6 +1614,26 @@ static void fullscreen(void) {
   glDrawArrays(GL_TRIANGLES, 0, 3);
 }
 
+/* ostrość na odległości focus (w układzie kamery), strength 0..1.2; działa na najbliższą klatkę, 0 = wyłączone i bez kosztu */
+void r_dof(float focus, float strength) { R.dofZ = focus; R.dofK = g_cfg.tier > 0 ? strength : 0; }
+static void dof_pass(unsigned src) {
+  if (!R.dofFbo) {
+    R.dw = R.rw / 2; R.dh = R.rh / 2;
+    glGenFramebuffers(1, &R.dofFbo); glBindFramebuffer(GL_FRAMEBUFFER, R.dofFbo);
+    R.dofTex = make_tex(R.dw, R.dh, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, R.dofTex, 0);
+  }
+  glBindFramebuffer(GL_FRAMEBUFFER, R.dofFbo);
+  glViewport(0, 0, R.dw, R.dh);
+  glUseProgram(R.dof);
+  glUniform1i(uloc(R.dof, "uSrc"), 0); glUniform1i(uloc(R.dof, "uDepth"), 1);
+  glUniform4f(uloc(R.dof, "uDof"), R.dofZ, R.dofK, g_proj.m[10], g_proj.m[14]);
+  glUniform2f(uloc(R.dof, "uRes"), (float)R.dw, (float)R.dh); glUniform1f(uloc(R.dof, "uLim"), 5.0f / fmaxf(R.env.exposure, 0.1f));
+  glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, R.hdrDepth);
+  glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, src);
+  fullscreen();
+}
+
 void r_adapt_snap(void) { R.aSnap = 1; }
 void r_grade(float sat, float warm, float vignette, float flash) {
   R.grade[0] = sat; R.grade[1] = warm; R.grade[2] = vignette; R.grade[3] = flash;
@@ -1630,6 +1674,7 @@ void r_frame_end(void) {
     fullscreen();
     src = R.postTex;
   }
+  if (R.dofK > 0.01f) dof_pass(src);
   gmark(GM_POST);
   { /* adaptacja oka: cel z tego kadru, przejście płynne; po zmianie miejsca (r_adapt_snap) od razu */
     float dt = g_time - R.aTime; R.aTime = g_time;
@@ -1704,6 +1749,9 @@ void r_frame_end(void) {
     glActiveTexture(GL_TEXTURE0 + i);
     glBindTexture(GL_TEXTURE_2D, R.bTex[(i - 1) * 2]);
   }
+  glUniform4f(uloc(R.final, "uDof"), R.dofZ, R.dofK > 0.01f ? R.dofK : 0.0f, 0, 0); glUniform1i(uloc(R.final, "uDofT"), 5);
+  if (R.dofK > 0.01f) { glActiveTexture(GL_TEXTURE0 + 5); glBindTexture(GL_TEXTURE_2D, R.dofTex); }
+  R.dofK = 0;
   glActiveTexture(GL_TEXTURE0);
   fullscreen(); gmark(GM_FINAL);
   gpu_query_end();

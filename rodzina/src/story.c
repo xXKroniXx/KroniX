@@ -3,6 +3,8 @@
  * linia zaczynająca się od cudzysłowu = kwestia aktualnego mówcy, ":etykieta" = etykieta. */
 #include "engine.h"
 #include "kx_weather.h"
+#include "kx_director.h"
+#include <ctype.h>
 
 Story S;
 
@@ -290,6 +292,49 @@ static int parse_mission(const char *c) {
       for (int i = 0; i < 9; i++) k->i[i] = cval(2 + i);
       break;
     }
+    case MI_SHOT: { /* shot CEL [bliski|sredni|szeroki|plecy|gora] [low|eye|high] [push|pull|orbit|crane|hold] [sekundy] ["podpis"]; CEL: hero, postać, car, target, enemies, @miejsce X Y */
+      int a = 2; k->s[0] = sval(1) ? sval(1) : "hero"; k->i[2] = 2; k->i[3] = 1; k->i[4] = KXD_PUSH; k->i[5] = 25;
+      if (k->s[0][0] == '@') { k->s[1] = k->s[0] + 1; k->i[0] = ival(2, 0); k->i[1] = ival(3, 0); a = 4; }
+      for (; a < ntok; a++) {
+        static const char *const SZ[] = {"-", "bliski", "sredni", "szeroki", "plecy", "gora"}, *const LV[] = {"low", "eye", "high"}, *const MV[] = {"hold", "push", "pull", "orbit", "crane"};
+        int hit = 0;
+        for (int i = 1; i < 6; i++) if (!strcmp(tok[a], SZ[i])) { k->i[2] = i; hit = 1; }
+        for (int i = 0; i < 3; i++) if (!strcmp(tok[a], LV[i])) { k->i[3] = i; hit = 1; }
+        for (int i = 0; i < 5; i++) if (!strcmp(tok[a], MV[i])) { k->i[4] = i; hit = 1; }
+        if (!hit && isdigit((unsigned char)tok[a][0])) { k->i[5] = (int)lround(atof(tok[a]) * 10); hit = 1; }
+        if (!hit) k->s[2] = tok[a];
+      }
+      break;
+    }
+    case MI_ACTOR: /* actor ID MÓWCA [@miejsce] X Y KIERUNEK [klip] [door]: postać tylko na czas sceny */
+    case MI_PLACE: /* place ID|hero [@miejsce] X Y KIERUNEK */
+    case MI_GO: { /* go ID [@miejsce] X Y [run] | go ID to ID2 [run]; ruch w tle, waitgo czeka na dojście */
+      int a = t == MI_ACTOR ? 3 : 2;
+      k->s[0] = sval(1) ? sval(1) : "";
+      if (t == MI_ACTOR) { k->i[9] = speaker_find(sval(2) ? sval(2) : ""); if (k->i[9] < 0) err("nieznany mówca '%s'", sval(2)); }
+      if (t == MI_GO && sval(2) && !strcmp(sval(2), "to")) { k->s[2] = sval(3) ? sval(3) : ""; k->i[4] = sval(4) != NULL; break; }
+      if (sval(a) && sval(a)[0] == '@') k->s[1] = sval(a++) + 1;
+      k->i[0] = cval(a); k->i[1] = cval(a + 1);
+      if (t == MI_GO) { k->i[4] = sval(a + 2) && !strcmp(sval(a + 2), "run"); break; }
+      k->i[2] = dir_parse(sval(a + 2));
+      if (t == MI_ACTOR) for (int q = a + 3; q < ntok; q++) { if (!strcmp(tok[q], "door")) k->i[3] = 1; else k->s[2] = tok[q]; }
+      break;
+    }
+    case MI_EXIT: k->s[0] = sval(1) ? sval(1) : ""; break;
+    case MI_ACT: /* act ID KLIP|off [once] [rzecz w dłoni: papers cig cane cup bottle case] */
+      k->s[0] = sval(1) ? sval(1) : ""; k->s[2] = sval(2) ? sval(2) : "off";
+      for (int a = 3; a < ntok; a++) {
+        static const struct { const char *n; int p; } PR[] = {{"paper", PR_PAPER}, {"cig", PR_CIG}, {"umbrella", PR_UMBRELLA}, {"case", PR_CASE}, {"papers", PR_PAPERS}, {"bottle", PR_BOTTLE}, {"cup", PR_CUP}, {"cane", PR_CANE}, {"bag", PR_BAG}, {"clipboard", PR_CLIPBOARD}, {"crate", PR_CRATE}, {"handbag", PR_HANDBAG}};
+        int hit = !strcmp(tok[a], "once"); if (hit) k->i[0] = 1;
+        for (unsigned i = 0; i < sizeof PR / sizeof PR[0]; i++) if (!strcmp(tok[a], PR[i].n)) { k->i[1] = PR[i].p; hit = 1; }
+        if (!hit) err("act: nieznane '%s'", tok[a]);
+      }
+      break;
+    case MI_TURN: /* turn ID ID2 | turn ID left|right|up|down */
+      k->s[0] = sval(1) ? sval(1) : ""; k->s[2] = sval(2);
+      if (sval(2) && (!strcmp(sval(2), "left") || !strcmp(sval(2), "right") || !strcmp(sval(2), "up") || !strcmp(sval(2), "down"))) { k->i[2] = dir_parse(sval(2)); k->s[2] = NULL; }
+      break;
+    case MI_CHAPTER: case MI_PASSED: k->s[0] = sval(1) ? sval(1) : ""; k->s[2] = sval(2) ? sval(2) : ""; break;
     case MI_SAFE: k->i[0] = ival(1, 3); need_label(sval(2), &k->i[9]); break;
     case MI_SETCLOCK: k->i[0] = ival(1, 12); k->i[1] = ival(2, 0); k->s[0] = sval(3); break;
     case MI_SURVIVE: k->i[0] = ival(1, 30); k->s[0] = sval(2); break;
@@ -349,6 +394,8 @@ static void parse_script_line(char *line) {
       k->i[0] = speaker_find(sval(1));
       if (k->i[0] < 0) err("nieznany mówca '%s'", sval(1));
     }
+    k->i[1] = sval(2) ? !strcmp(sval(2), "phone") ? -2 : speaker_find(sval(2)) : -1; /* as KTO DO_KOGO | as KTO phone: sam głos w słuchawce */
+    if (sval(2) && k->i[1] == -1) err("nieznany mówca '%s'", sval(2));
   } else if (!strcmp(c, "menu")) {
     Cmd *k = emit(OP_MENU);
     k->i[0] = S.nopts;
@@ -882,10 +929,12 @@ int story_load(const char *text) {
         for (int m = 0; m < S.nmaps && !ok; m++) for (int q = 0; q < S.maps[m].nents; q++) if (!strcmp(S.maps[m].ents[q].id, c->s[1])) { ok = 1; break; }
         if (!ok) err("reach: brak postaci '%s'", c->s[1]);
       } else {
-        int x = c->n == MI_MCAR || c->n == MI_NPCCAR ? c->i[2] : c->i[0], y = c->n == MI_MCAR || c->n == MI_NPCCAR ? c->i[3] : c->i[1], m = map_resolve(c->s[1], &x, &y);
+        int x = c->n == MI_MCAR || c->n == MI_NPCCAR ? c->i[2] : c->i[0], y = c->n == MI_MCAR || c->n == MI_NPCCAR ? c->i[3] : c->i[1];
+        if (c->n == MI_ACTOR || c->n == MI_PLACE || c->n == MI_GO) { x /= 100; y /= 100; } /* sceny: położenie z ułamkiem kafla */
+        int m = map_resolve(c->s[1], &x, &y);
         if (m < 0) err("nieznane miejsce '%s'", c->s[1]);
         else if (x < 0 || y < 0 || x >= S.maps[m].w || y >= S.maps[m].h) err("miejsce poza mapą '%s'", c->s[1]);
-        else if (c->n == MI_REACH && tile_solid(S.maps[m].tiles[y][x])) warn("cel misji na ścianie: %s", c->s[1]);
+        else if ((c->n == MI_REACH || c->n == MI_ACTOR || c->n == MI_PLACE || c->n == MI_GO) && tile_solid(S.maps[m].tiles[y][x])) warn("cel misji albo aktor na ścianie: %s", c->s[1]);
         if (c->s[2] && c->n == MI_NPCCAR) { x = c->i[4]; y = c->i[5]; if (map_resolve(c->s[2], &x, &y) < 0) err("nieznane miejsce '%s'", c->s[2]); }
       }
     }

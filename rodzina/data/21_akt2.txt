@@ -1,6 +1,7 @@
 # ====================================================================== AKT II — RODZINA
 @script m_po_szczurze
 clear M_PO_SZCZURZE
+chapter "Miejsce przy stole" "Gabinet Dona"
 as don
 if SANTO_ZABITY zabity
 if WALSH podwojny
@@ -17,10 +18,14 @@ add ZAUFANIE 10
 as vincenzo
 "Santo nie powiedział policji o łodzi. Walsh wiedział wcześniej. „Od dżentelmena z dobrą pamięcią.”"
 say - "Capo Fabrizio przestaje mieszać kawę."
-as fabrizio
+act fabrizio chin_think
+as fabrizio don
 "Kapuś przed śmiercią powie wszystko. Zwłaszcza coś takiego."
-as don
+as don fabrizio
 "Być może. Zostawcie nas, Fabrizio."
+act fabrizio off
+exit fabrizio
+shot fabrizio plecy 2.4
 say - "Kiedy drzwi się zamykają, Don Salvatore wygląda nagle na bardzo starego człowieka."
 as don
 "Od dziś jesz przy moim stole. Kto je przy moim stole, tego nazwiska nikt na tej ulicy nie wymawia szeptem."
@@ -55,6 +60,7 @@ time 20 30
 warp miasto 139 113 left
 fade in
 checkpoint
+chapter "Blue Moon" "Zabierz Lucię na jazz"
 mcar limo 0 @miasto 137 114
 quest glowne "Zabierz Lucię do klubu Blue Moon na North Side."
 board "Wsiądź do limuzyny Dona"
@@ -70,7 +76,11 @@ fade out
 warp klub 10 12 up
 music bar
 set _SC_BM 1
+actor lucia lucia 11 10 up
+place hero 10 11 up
+act hero hat_fix once
 fade in
+shot @klub 10 3 szeroki high crane 3.4
 as kierownik
 "Panna Marino! Stolik pod sceną. Szampan z prawdziwej Francji, etykieta z prawdziwej drukarni."
 as lucia
@@ -82,8 +92,13 @@ endmenu
 :taniec
 add LUCIA_ZAUFANIE 1
 set LUCIA_TANIEC 1
+act lucia dance1
+act hero dance2
+shot lucia szeroki orbit 4
 say - "Trąbka zaczyna wolny numer. Lucia tańczy lepiej, niż powinna umieć dziewczyna, której dyplom wisi w spiżarni."
 as lucia
+act lucia off
+act hero off
 "Nie depczesz po palcach. Ojciec cię nauczył?"
 as vincenzo
 "Metronom."
@@ -91,7 +106,11 @@ goto kane
 :tamci
 "Wiem. Ludzie Russo. Siedzieli tu, zanim weszliśmy. Dlatego wybrałam stolik pod sceną, a nie przy oknie."
 :kane
+actor kane kane 14 9 left
+go kane to hero
+shot kane sredni 2.6
 say - "Do stolika podchodzi mężczyzna w cylindrze i białym garniturze. W dłoni ma laskę ze srebrną gałką. Kłania się tak, jakby kłanianie się było jego wynalazkiem."
+act kane tip_hat once
 as kane
 "Panna Marino. Zachwycająca, jak zawsze. A to musi być młody Vitale."
 "Victor Kane. Nieruchomości, polityka, dobre uczynki. Pański ojciec naprawiał mi repetier. Genialny człowiek. Wielka szkoda. Naprawdę — wielka szkoda."
@@ -113,12 +132,17 @@ goto dalej
 :wych
 "Oczywiście. Młodość. Proszę mnie kiedyś odwiedzić w ratuszu, panie Vitale. Lubię ludzi, którzy znają się na mechanizmach."
 :dalej
+exit kane
+actor zbir zbir 16 9 left
+go zbir to lucia
+shot zbir sredni 2.2
 say - "Kane odchodzi. Trzej mężczyźni przy barze wstają, jakby ktoś zgasił im światło."
-as zbir
+as zbir lucia
 "Panienko Marino. Pan Russo pyta, czy już się pani znudziły zegarki. Syn pana Russo wciąż jest kawalerem."
-as lucia
+as lucia zbir
 "Proszę powiedzieć panu Russo, że wolę zakon."
 music walka
+exit all
 spawn rus_bandzior 13 10
 spawn rus_bandzior 16 9
 spawn rus_bandzior 12 9
@@ -148,7 +172,7 @@ set _SC_FONTANNA 1
 fade out
 warp miasto 290 136 up
 fade in
-cam orbit 13 47.5 9 3 4 150
+shot @miasto 290 129 szeroki high crane 4
 as lucia
 "Latem puszczają tu kolorowe światła. Teraz jest tylko woda. Wolę samą wodę."
 "To ja przynosiłam koperty twojej matce."
@@ -179,7 +203,7 @@ clear _SC_FONTANNA
 set WIE_KOPERTY 1
 set LUCIA_PRAWDA 1
 add LUCIA_ZAUFANIE 1
-cam off
+passed "Blue Moon" "Lucia zna połowę prawdy"
 fade out
 time 10 0
 warp miasto 134 112 down
@@ -192,6 +216,7 @@ quest glowne "Ojciec powiedział Donowi, że złodziej siedzi z nimi przy stole.
 # ---------------------------------------------------------------------- Chinatown
 @script m_triada
 clear M_TRIADA
+chapter "Złoty Smok" "Rozmowa z Lee Wongiem"
 as don
 "Lucia mówi, że lustro w Blue Moon było stare. Gratuluję. Powiedz mi teraz o Russo."
 "On się zbroi. Kupuje Thompsony i ludzi z pustym żołądkiem. Potrzebuję przyjaciela po drugiej stronie miasta."
@@ -243,6 +268,7 @@ set OBIETNICA_TRI 1
 "Szczerość. Pański ojciec też nigdy nie obiecywał, że zegar będzie chodził. Mówił: „zobaczę, co stuka”."
 :koniec
 set TRIADA_OK 1
+passed "Złoty Smok" "Lee Wong czeka na wieści o browarze"
 clear MISJA_TRIADA
 set M_KANE 1
 objective "Wróć do Dona" @don
@@ -251,6 +277,7 @@ quest glowne "Lee Wong ma coś, co zostawił u niego twój ojciec. Odda to, kied
 # ---------------------------------------------------------------------- przesyłka dla pana Kane'a
 @script m_kane
 clear M_KANE
+chapter "Prezent imieninowy" "Przysługa dla Victora Kane'a"
 as don
 if TRIADA_WROG zle
 "Lee Wong chce browaru. Dobrze. Ja też. Ale na browar potrzebuję, żeby policja z Levee patrzyła tej nocy w inną stronę."
@@ -261,7 +288,7 @@ add ZAUFANIE -5
 "Lee i tak chce browaru. Ja też. Ale na browar potrzebuję, żeby policja patrzyła tej nocy w inną stronę."
 :dalej
 "To potrafi jeden człowiek. Victor Kane. Za przysługę chce przysługi: kierowcy, który zna się na zegarach. Zapytał o ciebie po nazwisku."
-as fabrizio
+as fabrizio vincenzo
 "Mały wydatek. Jedna przesyłka. Nie każ panu Kane'owi czekać, Vitale. On nie lubi spóźnialskich."
 quest glowne "Zgłoś się do Victora Kane'a przed ratuszem (Loop, Jackson Boulevard)."
 set _SC_KANE_RATUSZ 1
@@ -293,10 +320,12 @@ menu
 endmenu
 :rozbroj
 say - "Drugi mechanizm staje tylko wtedy, gdy obie wskazówki spotkają się na dwunastej. Ojciec nazywał takie zegary „uparciuchami”."
+act hero shine_shoes
 setclock 12 0 "Ustaw obie wskazówki na dwunastą"
 say - "Klik. Jedno serce przestaje bić. Drugie tyka dalej, spokojnie, jak na porządny zegar przystało."
 set SEDZIA_ZYJE 1
 set SEDZIA_WIE 1
+act hero off
 set _SC_SEDZIA 1
 reach "Zanieś sędziemu zegar" @miasto 281 206 2
 as sedzia
@@ -329,9 +358,11 @@ set SEDZIA_ZGINAL 1
 add REL_KAN 20
 add GORACZKA 12
 :powrot
+sfx phone
+act hero off
 checkpoint
 clear MISJA_KANE
-as kane
+as kane phone
 if SEDZIA_ZGINAL zadowolony
 "Słyszałem, że sędzia Hale dożył deseru. Mechanizm zawiódł? Cóż. Nawet najlepsze zegary się psują. Ludzie również."
 "Dotrzymam słowa. Policja z Levee będzie miała w piątek bardzo ważne ćwiczenia. Na drugim końcu miasta."
@@ -343,6 +374,7 @@ goto browar
 :browar
 say vincenzo "{s}To był telefon. Kane nigdy nie mówił takich rzeczy twarzą w twarz. Odłożyłem słuchawkę i umyłem ręce. Dwa razy.{-}"
 fade out
+passed "Prezent imieninowy" "W piątek policja z Levee patrzy w inną stronę"
 time 21 30
 warp miasto 137 113 up
 fade in
@@ -389,6 +421,7 @@ time 23 40
 warp miasto 139 113 down
 fade in
 checkpoint
+chapter "Browar Russo" "Dziś w nocy, z Thompsonem"
 weapon tommy 100
 armor 50
 mcar sedan 0 @miasto 137 114
@@ -477,6 +510,7 @@ park "Odwieź Nico na Taylor Street" @miasto 137 114 5
 waitsub
 as nico
 "Nie mówmy tego wujowi. Jeszcze nie. Najpierw znajdźmy tego, kto ma tak dobrą pamięć do godzin."
+passed "Browar Russo" "Ktoś znów powiedział policji co do minuty"
 add ZAUFANIE 10
 cash 200
 fade out
@@ -491,6 +525,7 @@ quest glowne "Lee Wong obiecał oddać ci rzecz, którą zostawił u niego twój
 # ---------------------------------------------------------------------- skrytka 114
 @script m_klucz
 clear M_KLUCZ
+chapter "Klucz nr 114" "Herbaciarnia Złoty Smok"
 music chiny
 as lee
 if BROWAR_SPALONY spalony
@@ -500,8 +535,12 @@ goto klucz
 "Widziałem łunę z dachu. Zawołałem wdowy po moich kuzynach. Patrzyliśmy razem, bez słowa, do rana."
 add REL_TRI 5
 :klucz
+turn lee right
+act lee pick_box once
 say - "Lee Wong otwiera drzwiczki starego zegara. Za wahadłem, na haczyku, wisi mały płaski klucz."
 "Trzy lata patrzyłem na niego co wieczór, nakręcając zegar. Nie zapytałem, co otwiera. W moim zawodzie to jest najwyższa uprzejmość."
+act lee off
+turn lee hero
 give klucz114
 "Numer sto czternaście. Pański ojciec pił wtedy herbatę bardzo powoli. Jak ktoś, kto wie, że następnej nie będzie."
 "I jeszcze jedno. Nie jest pan pierwszy, który o niego pyta. Miesiąc po pogrzebie był tu mężczyzna. Utykał. Powiedziałem, że zegar stoi."
@@ -515,8 +554,12 @@ next m_skrytka
 @script m_skrytka
 music noc
 take klucz114
+chapter "Skrytka 114" "Dworzec Dearborn"
+turn hero up
+act hero pick_box once
 say - "Skrytka 114. Zamek chodzi lekko, jakby ktoś go naoliwił na zapas."
 say - "W środku: zeschnięty bukiet białych goździków. Pod nim koperta zaadresowana znajomym, równym pismem: „Enzino”."
+act hero read_paper papers
 as vincenzo
 "{s}„Synu. Jeśli to czytasz, to znaczy, że spóźniłem się pierwszy raz w życiu.”{-}"
 "{s}„Znalazłem w rachunkach Salvatore dziurę. Nie jedenaście centów. Osiemdziesiąt tysięcy. Wyjmował je człowiek, który siada z nami do stołu, a oddawał komuś, kto nigdy do stołu nie siada.”{-}"
@@ -525,9 +568,16 @@ give kartka
 say - "Kartka z zeszytu. Daty, kwoty. Przy każdej wypłacie — „F.” Przy każdej wpłacie — „V.K.” Ostatni wiersz: 80 000."
 as vincenzo
 "V.K. Ten sam, który płaci Russo za broń. Victor Kane. A F..."
+act hero off
 sfx bell
 as bagazowy
 "Proszę pana? Dworzec zamknięty. Właśnie... właśnie teraz go zamykają."
+actor o1 obcy 9 6 left hands_back
+actor o2 obcy 14 8 up hands_back
+actor o3 obcy 7 11 up hands_back
+actor o4 obcy 12 9 up arms_cross
+actor o5 obcy 10 9 up hands_back
+shot @dworzec 10 8 szeroki eye push 3.2
 say - "Odwracasz się. Podróżnych nie ma. Jest pięciu mężczyzn w jednakowych płaszczach i cisza jak przed gongiem."
 as obcy
 "Dziękujemy, panie Vitale. Trzy lata szukaliśmy tej skrytki. Proszę położyć kopertę na podłodze."
@@ -539,6 +589,7 @@ endmenu
 "Dla kogoś, kto ceni punktualność. Czas minął."
 :strzal
 music boss
+exit all
 set _DWORZEC_PUSTY 1
 sfx tommy
 shake 6
@@ -564,6 +615,7 @@ as obcy
 say - "Koniec. W jego portfelu — dziesięć nowych studolarówek, numer po numerze. Takich samych, jakimi płacił Santo. Takich samych, jakie widziałeś w dłoni capo Fabrizia."
 set WIE_LASKI 1
 set SKRYTKA_OK 1
+passed "Skrytka 114" "F. to Fabrizio. V.K. to Victor Kane."
 clear _DWORZEC_PUSTY
 checkpoint
 as vincenzo
@@ -584,6 +636,8 @@ warp trattoria 6 8 up
 music italia
 fade in
 checkpoint
+chapter "Sześćdziesiąte urodziny" "Trattoria Bella Napoli, 14 listopada"
+shot @trattoria 7 4 szeroki high crane 4
 say - "14 listopada 1932. Trattoria pęka w szwach. Girlandy, akordeon, tort na trzy piętra. Don Salvatore stoi w gabinecie i ściska dłonie jak prezydent."
 as nico
 "Spóźniłeś się na antipasto. Co ci się stało w rękaw? ...Nieważne. Pogadaj z ludźmi, uśmiechaj się. Wuj zawoła cię, kiedy skończą się wujkowie."
@@ -630,9 +684,15 @@ spawn obcy 11 8
 objective "Druga fala! Nie wpuść ich do gabinetu"
 waitkill
 music pogrzeb
+fade out
+exit all
+actor don don 16 3 left sit_ground
+place hero 15 3 right
+act hero shine_shoes
 dismiss
 set DON_NIE_ZYJE 1
 clear MISJA_URODZINY
+fade in
 say - "Cisza. Dym. Akordeon leży na podłodze i sam wypuszcza powietrze, długo, jednym dźwiękiem."
 say - "Don Salvatore siedzi oparty o biurko. Biała koszula robi się czerwona."
 as don
@@ -674,6 +734,11 @@ set PIERSCIEN 1
 "Napraw... to..."
 :smierc
 say - "Don Salvatore Marino umiera o dziewiątej jedenaście wieczorem, w swoje sześćdziesiąte urodziny. Tort jest nietknięty."
+act don sit_ground
+actor lucia lucia 15 6 up
+go lucia 15 4 run
+waitgo
+act lucia cower
 as lucia
 "Papà... PAPÀ!"
 fade out

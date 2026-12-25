@@ -63,7 +63,7 @@ CAST = {
     'fabrizio': P('m1', S(three=True), M4, 0.80, 'old', must='pencil', cane=1, iris=SZA, detail={'head/head-rectangular': .6, 'cheek/lr-cheek-inner-decr': .5, 'nose/nose-hump-incr': .6}),
     'bosman': P('m2', (T.peacoat, {}), M4, 0.70, 'old', hat='navy', beard=1, must='walrus', iris=NIE),
     'sedzia': P('m1', V(watch=True), M4, 0.75, 'old', must='walrus', glasses=1, iris=SZA),
-    'mickey': P('m1', R(kerchief=True), M4, 0.65, hat='cap', must='chevron', iris=NIE, tilt=(.07, 0)),
+    'mickey': P('m0', R(kerchief=True), M1, 0.0, hat='cap', iris=NIE, tilt=(-.05, .03), detail={'chin/chin-width-decr': .5, 'head/head-oval': .4, 'nose/nose-point-up': .4}),
     'kelner': P('m0', V(bow=True, watch=False), M1, 0.20, 'men', part=1, must=None, detail={'nose/nose-hump-incr': .5}),
     'helena': P('f2', D(sleeves='long'), K3, 0.90, None, hat='scarf', sex=0, iris=NIE),
     'pan': P('m1', S(), M3, 0.40, 'men', hat='fedora', iris=ORZ),

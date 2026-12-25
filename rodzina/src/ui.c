@@ -107,6 +107,7 @@ void ui_toast_draw(void) {
   static int lastF;
   int df = g_frame - lastF;
   lastF = g_frame;
+  if (scena_on()) return; /* w scenie nic nie wyskakuje: poczekają */
   if (df < 0 || df > 12) df = 12;
   float y = g_mode == MODE_WORLD ? 128 : 92;
   for (int i = 0; i < toastN; i++) {

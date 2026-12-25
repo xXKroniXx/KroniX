@@ -164,6 +164,7 @@ void world_load_map(int map, int tx, int ty, int dir) {
   if (map < 0 || map >= S.nmaps) return;
   garage_map_leaving();
   mission_map_leaving();
+  scena_reset();
   for (int i = 0; i < W.n; i++) if (W.ents[i].variant > 0) human_variant_free(W.ents[i].variant);
   if (domy_slot(map) >= 0) domy_commit(&tx, &ty, &dir);
   W.map = map;
@@ -319,7 +320,7 @@ void world_retry(int pct) { /* powrót do zapisu: nie wstajemy z 3 punktami życ
   combat_min_ammo();
 }
 void world_hurt_player(int dmg) {
-  if (W.grace > 0 || g_autoplay > 1) return;
+  if (W.grace > 0 || g_autoplay > 1 || scena_frozen()) return;
   dmg = (dmg * (100 - 15 * mercy) + 50) / 100;
   if (H.armor > 0) {
     int a = dmg / 2 < H.armor ? dmg / 2 : H.armor;
@@ -718,7 +719,7 @@ static void update_npcs(void) {
     Ent *e = &W.ents[i];
     if (!e->vis) continue;
     if (e->d->type == ENT_MOB) { combat_ent_update(e); continue; }
-    if (e->d->type != ENT_NPC) continue;
+    if (e->d->type != ENT_NPC || scena_directs(e)) continue;
     float dx = W.px - e->x, dz = W.pz - e->z;
     float d = sqrtf(dx * dx + dz * dz);
     if (e->d->lie || e->atTable) { e->moving = 0; continue; }
@@ -788,6 +789,7 @@ void world_update(void) {
     }
   }
   mission_tick();
+  scena_tick();
   if (g_mode != MODE_WORLD) return;
   if (!script_blocking()) {
     update_player();
@@ -887,7 +889,7 @@ static int dbgCamOn;
 void world_debug_cam(const float *c) { dbgCamOn = c != NULL; if (c) memcpy(dbgCam, c, sizeof dbgCam); }
 static void draw_ent(Ent *e) {
   if (e->spawnT > 0) return;
-  float dx = e->x - W.px, dz = e->z - W.pz;
+  float dx = e->x - g_camPos.x, dz = e->z - g_camPos.z;
   if (dx * dx + dz * dz > 40 * 40) return;
   float eg = world_ground(e->x, e->z);
   if (!r_visible_sphere(e->x, eg + 0.9f, e->z, 1.2f)) return;
@@ -925,6 +927,7 @@ static void draw_ent(Ent *e) {
     else if (e->talkT > 0) { p.anim = AN_TALK; p.prop = 0; }
     if (e->talkT > 0 && !e->d->lie) { p.look = 1; p.lx = W.px; p.lz = W.pz; p.ly = -0.04f; }
   }
+  scena_pose(e, &p);
   if (p.anim == AN_AIM || p.anim == AN_SHOOT) {
     float d = sqrtf(dx * dx + dz * dz);
     p.aimPitch = atan2f(0.0f, d > 0.1f ? d : 0.1f);
@@ -961,7 +964,7 @@ static void draw_scene(int what) {
   r_tag("ulica"); streetlife_draw();
   r_tag("działki"); if (S.maps[W.map].city) { lots_draw(); station_draw(); }
   r_tag("postacie");
-  mission_world_draw();
+  scena_hero_draw();
   domy_draw();
   if (nlineup) draw_lineup();
   if (dbgMan.type >= 0) {
@@ -1000,7 +1003,7 @@ void world_draw(void) {
   camY += (target - camY) * (1 - powf(0.75f, dt * 60)); /* wygładzanie krawężników niezależne od FPS */
   float jump = W.jumpY - (W.landT > 0 ? sinf(W.landT * PI_F) * 0.035f : 0); /* skok bez wygładzania (krawężniki wygładzamy) */
   RCam cam = {v3(cx, camY + cb + jump, cz), W.yaw, W.pitch, (float)g_cfg.fov * (1 - 0.24f * combat_aim())};
-  int scene = mission_cam(&cam) || garage_cam(&cam), driving = scene || cars_camera(&cam, a) || streetlife_ride_cam(&cam, a);
+  int scene = scena_cam(&cam) || garage_cam(&cam), driving = scene || cars_camera(&cam, a) || streetlife_ride_cam(&cam, a);
   if (!scene && akcja_cam(&cam)) driving = 1;
   if (dbgCamOn) { cam.pos = v3(dbgCam[0], dbgCam[1], dbgCam[2]); cam.yaw = dbgCam[3]; cam.pitch = dbgCam[4]; driving = 1; }
   if (KX_ENV("KX_CAM")) fprintf(stderr, "cam %.4f %.4f %.4f fov %.1f dt %.4f\n", cam.pos.x, cam.pos.y, cam.pos.z, cam.fov, dt);
@@ -1013,12 +1016,13 @@ void world_draw(void) {
   streetlife_lights(m->interior ? m->night : g_nightK > 0.45f);
   domy_lights();
   wyrok_lights();
+  scena_lights();
   r_lights_commit();
   draw_scene(3);
   /* słup światła nad celem misji */
   {
     float mx, mz;
-    if (world_marker_pos(&mx, &mz) && !M()->interior) {
+    if (world_marker_pos(&mx, &mz) && !M()->interior && !scena_on()) {
       float p = 0.75f + 0.25f * sinf(g_time * 3.0f);
       /* miękki słup światła (od ziemi w górę, wygasa z wysokością) + poświata u podstawy */
       float mg = world_ground(mx, mz) + 0.05f;
@@ -1032,7 +1036,7 @@ void world_draw(void) {
   city_steam(g_time);
   if (!m->interior) town_dynamic_draw(); /* światła sygnalizacji, dym, fontanna, latarnia morska */
   r_glow_flush();
-  if (!m->interior && !W.ride) r_precip(env.rain, env.snowfall, driving ? 1.2f : 0);
+  if (!m->interior && !W.ride) r_precip(env.rain, env.snowfall, scena_on() ? 1.7f : driving ? 1.2f : 0);
   if (!script_blocking() && g_mode == MODE_WORLD && !driving && !W.seated && !W.ride && !g_hudOff) combat_draw_view();
   float hurt = W.hurtT / 18.0f;
   { float dn = env.interior ? 0 : 1 - g_nightK; r_grade(0.96f + 0.06f * dn, 0.8f - 0.45f * dn, 0.80f - 0.35f * dn + hurt * 0.8f, 0); }

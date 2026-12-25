@@ -132,6 +132,7 @@ const char *human_name(int i);
 void humans_build(void);
 void human_draw(int type, float x, float y, float z, float yaw, const HumanPose *pose, uint32_t tint);
 void human_drive(int type, const M4 *root, V3 wheel, float r, float tilt, float steer, float t, int lod, int noHead);
+void human_drive_face(float talk, float head); /* najbliższe human_drive: ruch ust 0..1 i skręt głowy (dodatni w lewo) */
 void human_studio(int on); /* wokół human_draw w r_portrait_*: zawsze najdokładniejsza siatka */
 unsigned human_portrait(int type); /* tekstura 256x256 z głową postaci */
 void humans_portraits_build(void);

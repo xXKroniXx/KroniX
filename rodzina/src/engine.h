@@ -415,6 +415,7 @@ void akcja_trunk_draw(void);
 const GMesh *item_gmesh(int item, float *radius); /* ekwipunek.c */
 void streetlife_blast(float x, float z, float r);
 int cars_info(int i, CarInfo *o);
+int cars_seat(int i, int seat, V3 *head, float *yaw);    /* położenie oczu: 0 kierowca, 1 pasażer z przodu */
 int cars_spec(int type, VehInfo *o);
 u32 cars_color(int k);
 void cars_set(int i, int own, float hp, int show);
@@ -525,7 +526,8 @@ void wyrok_debug(const char *a, const char *b);
 void mandat_open(int kind, int mph, int lim, int stolen, void (*done)(int res)); /* res: 1 załatwione, 0 auto z listy skradzionych */
 /* mission.c: cele misji, liczniki, śledzenie i pościgi, sejf, punkty kontrolne, karty tytułowe, kamera scen */
 enum { MI_REACH, MI_PARK, MI_BOARD, MI_MCAR, MI_NPCCAR, MI_TAIL, MI_WRECK, MI_LOSECOPS, MI_WANTED, MI_TIMER, MI_GUARD, MI_STEALTH, MI_SUB, MI_WAITSUB,
-       MI_CHECKPOINT, MI_FAILED, MI_TITLE, MI_TIME, MI_WEATHER, MI_RIDE, MI_CAM, MI_SAFE, MI_SETCLOCK, MI_DISMISS, MI_SURVIVE, MI_CREW, MI_COUNT };
+       MI_CHECKPOINT, MI_FAILED, MI_TITLE, MI_TIME, MI_WEATHER, MI_RIDE, MI_CAM, MI_SAFE, MI_SETCLOCK, MI_DISMISS, MI_SURVIVE, MI_CREW,
+       MI_SHOT, MI_ACTOR, MI_EXIT, MI_GO, MI_WAITGO, MI_ACT, MI_TURN, MI_PLACE, MI_CHAPTER, MI_PASSED, MI_COUNT };
 extern const char *MI_NAMES[MI_COUNT];
 void mission_reset(void);
 int mission_exec(Cmd *c);                /* polecenie skryptu: 0 = dalej, 1 = skrypt czeka na cel, 2 = czeka i blokuje gracza */
@@ -535,9 +537,46 @@ void mission_tick(void);
 void mission_hud(void);                  /* licznik, paski, napisy rozmów w tle */
 void mission_overlay(void);              /* karta tytułowa, sejf, zegar */
 int mission_title_draw(void);
-void mission_world_draw(void);
 int mission_marker(float *x, float *z);
 int mission_cam(RCam *cam);
+void hud_new_goal(void);                 /* następny cel wjedzie na środek ekranu, zanim schowa się w rogu */
+void hud_goal_seen(void);
+int mission_cam_on(void);                /* trwa ujęcie z polecenia cam */
+/* scena.c: reżyser rozmów, obsada scen, wstawki pokazujące cel, karty misji */
+int scena_on(void);                      /* kamera sceny działa (rozmowa albo wstawka) */
+int scena_busy(void);                    /* trwa wstawka: gracz i cele misji czekają */
+int scena_frozen(void);                  /* świat walki stoi: nikt nie strzela do bohatera w trakcie sceny */
+void scena_reset(void);
+void scena_tick(void);
+int scena_cam(RCam *cam);
+void scena_lights(void);
+void scena_hero_draw(void);
+int scena_directs(const Ent *e);         /* postać prowadzi scena, nie jej zwykłe zachowanie */
+void scena_line(int sp, int to, const char *text, int chars);
+void scena_page(int chars);
+void scena_menu(void);
+void scena_cut_short(void);              /* przewijanie: skończ bieżącą wstawkę */
+int scena_walking(void);
+void scena_finish_walks(void);
+void scena_draw_ui(void);
+int scena_card_on(void);
+void scena_card(const char *t1, const char *t2, int done);
+int scena_show_car(int car, const char *cap, float dur);
+int scena_show_place(float x, float z, float r, int level, int move, const char *cap, float dur);
+int scena_show_ents(Ent **e, int n, const char *cap, float dur, int kind);
+int scena_show_enemies(const char *cap);
+int scena_shot(const char *what, int level, int move, float dur, const char *cap, float x, float z, int size);
+void scena_actor(const char *id, int sp, float x, float z, float ang, const char *clip, int door);
+void scena_exit(const char *id);
+void scena_go(const char *id, float x, float z, int run);
+void scena_goto(const char *id, const char *id2, int run);
+void scena_place(const char *id, float x, float z, float ang);
+void scena_act(const char *id, const char *clip, int once, int prop);
+void scena_turn(const char *id, const char *to, float ang);
+void scena_passenger(int sp);            /* mówca, który siedzi obok bohatera w aucie (-1 = nikt) */
+int scena_passenger_type(void);          /* typ postaci pasażera albo -1 */
+float scena_seat_talk(int seat);
+void scena_pose(const Ent *e, HumanPose *p); /* mowa, spojrzenie i klip narzucony przez scenę */
 void mission_map_leaving(void);
 void mission_map_loaded(void);
 void mission_blips(float cx, float cy, float ts, float ca, float sa, float lim);
@@ -792,7 +831,8 @@ int tycoon_debug_mission(int type, int target);
 void testdrv_load(const char *path);
 void testdrv_frame(void);
 extern int g_testdrv;
-extern int g_autoplay;
+extern int g_autoplay, g_storyboard; /* g_storyboard: scenorys — sceny lecą normalnie, cele same się wypełniają */
+int script_view(int *full); /* stan dla scenorysu: 0 nic, 1 kwestia (full = cała widoczna), 2 menu, 3 walka, 4 inne */
 extern int g_fuzz; /* walidacja: każdy skrypt osobno */
 void game_debug(const char *cmd);
 int story_fuzz(int rounds);
