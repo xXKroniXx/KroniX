@@ -77,6 +77,7 @@ typedef struct {
   int clip;         /* AN_CLIP: human_clip(nazwa) */
   float rate;       /* tempo klipu (0 = 1) */
   int look; float lx, ly, lz; /* patrzy na punkt świata */
+  int mirror;       /* AN_CLIP w odbiciu lustrzanym */
   int prop;         /* rzecz w dłoniach: PR_* (reka.c) */
   float seed;       /* wypełnia human_draw: przesunięcie mrugania */
   float hairX, hairZ; /* wychylenie włosów (bezwładność, human_hair_step) */
@@ -131,5 +132,11 @@ typedef struct {
   float aim;    /* celowanie przez przyrządy */
 } WeaponView;
 void weapon_draw_fpp(const WeaponView *v);
+
+/* karoserie z auta.bin. part: 1 lakier, 2 reszta, 4 szyby; mask: które części ruchome (bit CP_*); 0 = nieruchome nadwozie */
+enum { CP_BODY, CP_HOODL, CP_HOODR, CP_DOORL, CP_DOORR, CP_LID, CP_ENGINE, CP_BAY, CP_BUMPF, CP_BUMPR, CP_GLF, CP_GLL, CP_GLR, CP_GLB, CP_LID2, CP_N };
+#define CP_ALL 0xFFFFu
+#define CP_CLOSED (CP_ALL & ~(1u << CP_ENGINE | 1u << CP_BAY)) /* zamknięte auto: wnętrza maski i bagażnika nie widać */
+int car_part(const char *name, int part, uint32_t paint, unsigned mask, MB *out);
 
 #endif

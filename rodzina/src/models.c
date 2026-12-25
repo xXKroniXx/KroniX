@@ -650,10 +650,12 @@ static int scan_model(const char *name, MB *out) {
 /* Karoserie (tools/props/auta.py): jedna siatka na model, barwę i materiał części nadaje tabela.
  * part: 1 = sam lakier (biały, barwa z r_draw), 2 = reszta bez szyb, 4 = szyby (r_draw_glass); 3 = lakier w kolorze paint i reszta. */
 static unsigned char *carB; static int carBn;
-int car_part(const char *name, int part, uint32_t paint, MB *out) {
-  static const struct { uint32_t col; int layer; float emis; } SL[16] = {
+int car_part(const char *name, int part, uint32_t paint, unsigned mask, MB *out) {
+  static const struct { uint32_t col; int layer; float emis; } SL[32] = {
     {0xFFFFFFFF, L_CARPAINT, 0}, {0xFF121214, L_CARPAINT, 0}, {0xFFE8ECF2, L_CHROME, 0}, {0xFF141A20, L_CARPAINT, 0}, {0xFF262523, L_WHITE, 0}, {0xFF121212, L_WHITE, 0}, {0xFFFFFFFF, L_LEATHER, 0},
-    {0xFFFFF6DC, L_CARPAINT, 0.03f}, {0xFF9A1210, L_CARPAINT, 0.03f}, {0xFFFFFFFF, L_WOOD_LIGHT, 0}, {0xFFE6E0D0, L_CARPAINT, 0}, {0xFF26262A, L_CLOTH, 0}, {0xFFF0C468, L_CARPAINT, 0.10f}, {0xFFB01410, L_CARPAINT, 0.05f}, {0xFFA89878, L_CLOTH, 0}, {0xFFE8DCB8, L_WHITE, 0.03f}};
+    {0xFFFFF6DC, L_CARPAINT, 0.03f}, {0xFF9A1210, L_CARPAINT, 0.03f}, {0xFFFFFFFF, L_WOOD_LIGHT, 0}, {0xFFE6E0D0, L_CARPAINT, 0}, {0xFF26262A, L_CLOTH, 0}, {0xFFF0C468, L_CARPAINT, 0.10f}, {0xFFB01410, L_CARPAINT, 0.05f}, {0xFFA89878, L_CLOTH, 0}, {0xFFE8DCB8, L_WHITE, 0.03f},
+    [16 + 1] = {0xFF1E1D1C, L_METAL, 0}, {0xFFE8ECF2, L_CHROME, 0}, {0xFF242424, L_METAL, 0}, {0xFF1C1B1A, L_WHITE, 0}, {0xFFC09A4C, L_BRASS, 0}, {0xFFB8BABC, L_METAL, 0}, {0xFF8E2418, L_CLOTH, 0},
+    {0xFF7A5038, L_METAL, 0}, {0xFF2A2521, L_WHITE, 0}, {0xFF565A5C, L_METAL, 0}, {0xFF3E5348, L_CARPAINT, 0}};
   if (!carB) {
     int len = 0; const unsigned char *d = kx_asset("auta.bin", &len);
     carB = d && len > 4 ? kx_inflate(d + 4, len - 4, (int)le32(d) + 64, &carBn) : NULL;
@@ -665,7 +667,8 @@ int car_part(const char *name, int part, uint32_t paint, MB *out) {
     if (nv < 0 || ni < 0 || nx > end) return 0;
     if (strncmp((const char *)p, name, 16)) { p = nx; continue; }
     for (int k = 0; k < ni; k += 3) {
-      int s = M[I[k * 2] | I[k * 2 + 1] << 8]; if (s > 15 || !(part & (s == 0 ? 1 : s == 3 ? 4 : 2))) continue;
+      int s = M[I[k * 2] | I[k * 2 + 1] << 8], pn = s >> 4; s &= 15; if (!(mask >> pn & 1) || !(part & (pn == CP_ENGINE ? 2 : s == 0 ? 1 : s == 3 ? 4 : 2))) continue;
+      if (pn == CP_ENGINE) s += 16;
       Vert *v = mb_push(out, 3); uint32_t c = s == 0 ? paint : SL[s].col;
       int ax = 0; { float n[3] = {0}; for (int j = 0; j < 3; j++) { int i = I[(k + j) * 2] | I[(k + j) * 2 + 1] << 8; for (int e = 0; e < 3; e++) n[e] += (int8_t)N[i * 3 + e]; } for (int e = 1; e < 3; e++) if (fabsf(n[e]) > fabsf(n[ax])) ax = e; }
       for (int j = 0; j < 3; j++) {
@@ -682,8 +685,8 @@ int car_part(const char *name, int part, uint32_t paint, MB *out) {
 }
 /* całe auto stojące (wystawy, place budowy): karoseria i cztery koła */
 static int car_static(const char *name, const char *wheel, float W, float wr, float xf, float xr) {
-  if (!car_part(name, 3, 0xFFFFFFFF, M_)) return 0;
-  MB w; mb_init(&w); car_part(wheel, 3, 0, &w);
+  if (!car_part(name, 3, 0xFFFFFFFF, CP_CLOSED, M_)) return 0;
+  MB w; mb_init(&w); car_part(wheel, 3, 0, CP_ALL, &w);
   for (int i = 0; i < 4; i++) mb_append_tf(M_, &w, m4_mul(m4_translate(i & 1 ? xf : xr, wr, i & 2 ? W - 0.04f : 0.04f - W), m4_mul(m4_rotz(i * 0.7f), m4_scale(wr / 0.17f, wr / 0.17f, 1))));
   mb_free(&w); return 1;
 }

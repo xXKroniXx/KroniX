@@ -514,6 +514,7 @@ int world_reachable_spot(float *x, float *z, float min) {
   return 1;
 }
 static void update_player(void) {
+  if (akcja_active()) { W.bob = 0; W.ppx = W.px; W.ppz = W.pz; return; } /* scena przy aucie */
   if (car_player() >= 0) {
     /* za kierownicą: auto prowadzi vehicle.c, tu tylko zdarzenia i menu */
     W.bob = 0;
@@ -625,7 +626,7 @@ static void update_player(void) {
       if (shop_enter(sg, sx, sz, atan2f(nx, nz))) return;
     }
     if (world_enemies_alive() == 0 && streetlife_station() >= 0) { ui_open_stations(streetlife_station()); return; }
-    if (world_enemies_alive() == 0 && cars_enter()) return;
+    if (world_enemies_alive() == 0 && auta_use()) return;
     if (world_enemies_alive() == 0 && people_talk()) return;
     int seat = world_enemies_alive() == 0 ? city_seat_at(W.px, W.pz, fx, fz) : -1;
     if (seat >= 0) {
@@ -734,7 +735,7 @@ void world_update(void) {
   if (!script_blocking()) {
     update_player();
     if (g_mode != MODE_WORLD) return;
-    if (!W.seated && !W.ride) combat_update();
+    if (!W.seated && !W.ride && !akcja_active()) combat_update();
   }
   cars_update();
   if (!M()->interior) { city_stream(W.px, W.pz, 0); }
@@ -887,6 +888,7 @@ static void draw_scene(int dyn) {
   if (!dyn) return;
   city_draw_props();
   cars_draw();
+  akcja_draw(); akcja_trunk_draw();
   streetlife_draw();
   mission_world_draw();
   if (nlineup) draw_lineup();
@@ -925,7 +927,8 @@ void world_draw(void) {
   camY += (target - camY) * (1 - powf(0.75f, dt * 60)); /* wygładzanie krawężników niezależne od FPS */
   float jump = W.jumpY - (W.landT > 0 ? sinf(W.landT * PI_F) * 0.035f : 0); /* skok bez wygładzania (krawężniki wygładzamy) */
   RCam cam = {v3(cx, camY + cb + jump, cz), W.yaw, W.pitch, (float)g_cfg.fov * (1 - 0.24f * combat_aim())};
-  int driving = mission_cam(&cam) || garage_cam(&cam) || cars_camera(&cam, a) || streetlife_ride_cam(&cam, a);
+  int scene = mission_cam(&cam) || garage_cam(&cam), driving = scene || cars_camera(&cam, a) || streetlife_ride_cam(&cam, a);
+  if (!scene && akcja_cam(&cam)) driving = 1;
   if (dbgCamOn) { cam.pos = v3(dbgCam[0], dbgCam[1], dbgCam[2]); cam.yaw = dbgCam[3]; cam.pitch = dbgCam[4]; driving = 1; }
   if (KX_ENV("KX_CAM")) fprintf(stderr, "cam %.4f %.4f %.4f fov %.1f dt %.4f\n", cam.pos.x, cam.pos.y, cam.pos.z, cam.fov, dt);
   for (int k = 0; k < 2; k++) if (r_shadow_begin(&cam, &env, k)) { draw_scene(k == 0); r_shadow_end(); }
@@ -965,7 +968,7 @@ void world_draw(void) {
 int g_hudOff; /* debug: kadry bez HUD-u i broni */
 void world_draw_ui(void) {
   if (g_hudOff) return;
-  if (!script_blocking()) { hud_draw(); if (g_mode == MODE_WORLD) mission_hud(); }
+  if (!script_blocking()) { if (!akcja_active()) hud_draw(); if (g_mode == MODE_WORLD) { mission_hud(); akcja_hud(); } } /* scena przy aucie ma własny interfejs */
   if (!script_blocking() && !W.trans && g_mode == MODE_WORLD) {
     Ent *t = look_target(NULL);
     char b[128] = "";
@@ -992,12 +995,12 @@ void world_draw_ui(void) {
           else snprintf(b, sizeof b, "%s  \xe2\x80\x94  zamknięte (%d:00–%d:00)", shop_name(sg), o, c % 24);
         }
         else if (car_player() < 0 && world_enemies_alive() == 0 && streetlife_station() >= 0) snprintf(b, sizeof b, "Kolejka „L”  \xe2\x80\x94  stacja %s", town_station_name(streetlife_station()));
-        else if (car_player() < 0 && cars_near() >= 0 && world_enemies_alive() == 0) snprintf(b, sizeof b, "Wsiądź do auta");
+        else if (car_player() < 0 && world_enemies_alive() == 0 && auta_prompt()) snprintf(b, sizeof b, "%s", auta_prompt());
         else if (car_player() < 0 && world_enemies_alive() == 0 && people_talk_near()) snprintf(b, sizeof b, "Zagadnij");
         else if (!W.seated && world_enemies_alive() == 0 && city_seat_at(W.px, W.pz, sinf(W.yaw), cosf(W.yaw)) >= 0) snprintf(b, sizeof b, "Usiądź");
       }
     }
-    if (car_player() >= 0) b[0] = 0;
+    if (car_player() >= 0 || akcja_active()) b[0] = 0;
     if (W.ride) snprintf(b, sizeof b, "Przewiń przejazd");
     hud_prompt(b);
   } else hud_prompt(NULL);
@@ -1015,5 +1018,5 @@ void world_draw_ui(void) {
     }
     kxu_caps(FONT_BOLD, 12, x + 20, y - 8, "Zapisywanie", 0.16f, kxu_a(UI_CREAM, a));
   }
-  hud_banner(W.banner, W.bannerT, 170);
+  if (!akcja_active()) hud_banner(W.banner, W.bannerT, 170);
 }

@@ -11,18 +11,31 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', '..', 'assets', 'props', 'auta.bin')
 LAK, BLO, CHR, SZY, GUM, CIE, WNE, REF, TYL, DRE, BIA, DAC, KLO, CZE, TAP, ZEG = range(16)
+# ruchome części (górne 4 bity numeru materiału): gra rysuje je osobno, gdy coś jest otwarte, urwane albo stłuczone
+MLE, MPR, DLE, DPR, KLA, SIL, SCH, ZPR, ZTY, GPR, GLE, GPB, GTY, KL2 = range(1, 15)
+# maska lewa/prawa, drzwi lewe/prawe, klapa bagażnika, silnik, schowek, zderzak przód/tył, szyba przednia, boczne lewe/prawe, tylna, drugie skrzydło tylnych drzwi
+EB, ECH, EG, EM, EA, ER, EX, ED, EI, EZ = 1, 2, 4, 5, 6, 7, 8, 9, 10, 11  # materiały silnika: czerń, chrom, guma, mosiądz, aluminium, czerwień, rdza, brud, żeliwo, emalia
 # lakier, błotniki, chrom, szyby, guma, cień (podwozie), wnętrze (skóra), reflektor, światło tylne, drewno, biel, dach, klosz taxi, czerwona lampa, sukno wnętrza, tarcze zegarów
 
 
 class Car:
     def __init__(self, q):
-        self.q, self.P, self.N, self.F, self.S, self.n = q, [], [], [], [], 0
+        self.q, self.P, self.N, self.F, self.S, self.n, self.part = q, [], [], [], [], 0, 0
+
+    def on(self, part):
+        """with c.on(DLE): ... — wszystko w środku należy do tej części"""
+        c = self
+
+        class Ctx:
+            def __enter__(s): s.o, c.part = c.part, part
+            def __exit__(s, *a): c.part = s.o
+        return Ctx()
 
     def add(self, P, N, F, slot):
         P, N, F = np.asarray(P, float).reshape(-1, 3), np.asarray(N, float).reshape(-1, 3), np.asarray(F)
-        self.P.append(P); self.N.append(N); self.F.append(F + self.n); self.S.append(np.full(len(P), slot)); self.n += len(P)
+        self.P.append(P); self.N.append(N); self.F.append(F + self.n); self.S.append(np.full(len(P), slot + 16 * self.part)); self.n += len(P)
 
-    def surf(self, G, slot, flip=False, wrap=False, N=None):
+    def surf(self, G, slot, flip=False, wrap=False, N=None, parts=None):
         """płat z siatki punktów (n, m, 3) z gładkimi normalnymi"""
         G = np.asarray(G, float); n, m = G.shape[:2]
         if N is None:
@@ -39,7 +52,10 @@ class Car:
         if flip:
             N, F = -N, F[:, ::-1]
         a = G.reshape(-1, 3)[F]; ok = np.linalg.norm(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]), axis=1) > 1e-9
-        self.add(G, N, F[ok], slot)
+        if parts is None: self.add(G, N, F[ok], slot); return
+        w = np.tile(np.asarray(parts).ravel(), 2)  # numer części dla każdego pola siatki
+        for k in np.unique(w):
+            with self.on(int(k)): self.add(G, N, F[ok & (w == k)], slot)
 
     def both(self, G, slot):
         G = np.asarray(G, float); self.surf(G, slot); self.surf(G, slot, flip=True)
@@ -78,7 +94,7 @@ def mirror(c, fn):
 
 class Cab:
     """nadbudowa: obrys w planie (zaokrąglony prostokąt) wsuwany do środka na kolejnych wysokościach; okna = całe pola siatki"""
-    def __init__(s, x0, x1, hw, ybot, belt, sh, top, wins, rr=0.13, rf=0.05, tuck=0.035, lean=0.6, cap=0.14, wind=0.26, rear=0.17):
+    def __init__(s, x0, x1, hw, ybot, belt, sh, top, wins, rr=0.13, rf=0.05, tuck=0.035, lean=0.6, cap=0.14, wind=0.26, rear=0.17, door=None, back=None):
         s.__dict__.update(locals()); s.hp = lambda y: np.interp(y, [ybot, ybot + (belt - ybot) * 0.65, belt, sh], [tuck, 0.004, 0.0, 0.026])
 
     def outline(s, d, U):
@@ -94,12 +110,12 @@ class Cab:
 
     def build(s, c, slot=LAK, roof=None, inner=True):
         q = c.q; nc = 5 if q else 2; hw = s.hw; wf, wr = s.wind / (hw - s.rf), s.rear / (hw - s.rr)
-        U = [('f', 0), ('f', wf * 0.5), ('f', wf), ('f', 1)] + [('cf', k / nc) for k in range(1, nc)]; xs = [s.x1 - s.rf]
-        for a, b in s.wins: xs += [b, a]
-        xs.append(s.x0 + s.rr); fine = []
+        U = [('f', 0), ('f', wf * 0.5), ('f', wf), ('f', 1)] + [('cf', k / nc) for k in range(1, nc)]; xs = [s.x1 - s.rf]; dr = s.door if q else None; bk = s.back if q else None
+        for a, b in list(s.wins) + ([dr[:2]] if dr else []): xs += [b, a]
+        xs = sorted(xs + [s.x0 + s.rr], reverse=True); fine = []; assert len(set(xs)) == len(xs)
         for a, b in zip(xs[:-1], xs[1:]): m = max(1, int(np.ceil(abs(a - b) / 0.16))) if q else 1; fine += list(np.linspace(a, b, m + 1)[:-1])
         fine.append(xs[-1]); U += [('s', v) for v in fine] + [('cr', k / nc) for k in range(1, nc)] + [('r', 1), ('r', wr)] + [('r', wr * 0.5), ('r', 0)]
-        ys = list(np.linspace(s.ybot, s.belt, 6 if q else 3)) + [s.belt + 0.012, s.sh - 0.012, s.sh]; ds = [float(s.hp(y)) for y in ys]; T = np.linspace(0, 1, 9 if q else 4)[1:]
+        ys = (([s.ybot] + list(np.linspace((dr or [0, 0, bk])[2], s.belt, 5))) if dr or bk else list(np.linspace(s.ybot, s.belt, 6 if q else 3))) + [s.belt + 0.012, s.sh - 0.012, s.sh]; ds = [float(s.hp(y)) for y in ys]; T = np.linspace(0, 1, 9 if q else 4)[1:]
         for t in T: ds.append(0.026 + t ** 1.35 * (hw - 0.027)); ys.append(s.sh + (s.top - s.sh) * (1 - (1 - min(1, (ds[-1] - 0.026) / s.cap)) ** 2.4) ** 0.5 * 0.94 + (s.top - s.sh) * 0.06 * t)
         G = np.stack([np.c_[o[:, 0], np.full(len(o), y), o[:, 1]] for y, o in ((y, s.outline(d, U)) for y, d in zip(ys, ds))]); nv0 = 6 if q else 3; v0, v1 = nv0, nv0 + 1  # wiersze okna
         kinds = [k for k, _ in U]; sp = [(i, i + 1) for i in range(len(U) - 1)]; isw = np.zeros(len(sp), int)
@@ -110,28 +126,42 @@ class Cab:
                 m = (U[a][1] + U[b][1]) / 2
                 for k, (l, r) in enumerate(s.wins):
                     if l < m < r: isw[i] = 3 + k
+        dcol = np.array([bool(dr) and kinds[a] == 's' and kinds[b] == 's' and dr[0] < (U[a][1] + U[b][1]) / 2 < dr[1] for a, b in sp]); bcol = np.array([bool(bk) and kinds[a] == 'r' and kinds[b] == 'r' for a, b in sp])
         for sd in (1, -1):
             H = G * [1, 1, sd]; du, dv = np.gradient(H, axis=0), np.gradient(H, axis=1); N = np.cross(du, dv) * sd; N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-12); N[-1] = [0, 1, 0]
             N[:, 0, 2] = 0; N[:, -1, 2] = 0; N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-12)  # szew na osi symetrii
             if (N[2, len(U) // 2] * [0, 0, sd]).sum() < 0: N = -N
-            n, m = H.shape[:2]; F = {slot: [], (roof if roof is not None else slot): []}
+            n, m = H.shape[:2]; F = {}; pt = lambda i, j: 0 if not 1 <= i <= v1 else (DPR if sd > 0 else DLE) if dcol[j] else (KL2 if sd > 0 else KLA) if bcol[j] else 0
             for i in range(n - 1):
                 for j in range(m - 1):
                     if i == v0 and isw[j]: continue
-                    k = i * m + j; F[roof if roof is not None and i > v1 + (3 if q else 1) else slot] += [[k, k + m, k + m + 1], [k, k + m + 1, k + 1]]
-            for sl, f in F.items():
-                if not f: continue
-                f = np.array(f); A = H.reshape(-1, 3)[f]; g = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]); keep = np.linalg.norm(g, axis=1) > 1e-10; w = (g * N.reshape(-1, 3)[f].mean(1)).sum(1) < 0; f[w] = f[w][:, ::-1]; c.add(H, N, f[keep], sl)
+                    k = i * m + j; F.setdefault((pt(i, j), roof if roof is not None and i > v1 + (3 if q else 1) else slot), []).extend([[k, k + m, k + m + 1], [k, k + m + 1, k + 1]])
+            for (pn, sl), f in F.items():
+                f = np.array(f); A = H.reshape(-1, 3)[f]; g = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]); keep = np.linalg.norm(g, axis=1) > 1e-10; w = (g * N.reshape(-1, 3)[f].mean(1)).sum(1) < 0; f[w] = f[w][:, ::-1]; 
+                with c.on(pn): c.add(H, N, f[keep], sl)
             if inner:  # druga strona ścian: sukno od progu po podsufitkę, z otworami na okna
-                I = H - N * 0.013; f = np.array([t for i in range(n - 1) for j in range(m - 1) if not (i == v0 and isw[j]) for t in ([i * m + j, i * m + j + m, i * m + j + m + 1], [i * m + j, i * m + j + m + 1, i * m + j + 1])]); A = I.reshape(-1, 3)[f]; g = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]); keep = np.linalg.norm(g, axis=1) > 1e-10; w = (g * N.reshape(-1, 3)[f].mean(1)).sum(1) > 0; f[w] = f[w][:, ::-1]; c.add(I, -N, f[keep], TAP)
+                I = H - N * 0.013
+                for pn in sorted({pt(i, j) for i in range(n - 1) for j in range(m - 1)}):
+                    f = np.array([t for i in range(n - 1) for j in range(m - 1) if not (i == v0 and isw[j]) and pt(i, j) == pn for t in ([i * m + j, i * m + j + m, i * m + j + m + 1], [i * m + j, i * m + j + m + 1, i * m + j + 1])]); A = I.reshape(-1, 3)[f]; g = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]); keep = np.linalg.norm(g, axis=1) > 1e-10; w = (g * N.reshape(-1, 3)[f].mean(1)).sum(1) > 0; f[w] = f[w][:, ::-1]
+                    with c.on(pn): c.add(I, -N, f[keep], TAP)
+                for cols, pn in ((dcol, DPR if sd > 0 else DLE), (bcol, KL2 if sd > 0 else KLA)):  # grubość drzwi i framugi
+                    js = np.flatnonzero(cols)
+                    if not len(js): continue
+                    a, b = js[0], js[-1] + 1; lp = [(1, j) for j in range(a, b + 1)] + [(i, b) for i in range(2, v1 + 2)] + [(v1 + 1, j) for j in range(b - 1, a - 1, -1)] + [(i, a) for i in range(v1, 0, -1)]
+                    for pw in (0, pn):
+                        with c.on(pw):
+                            for q0, q1 in zip(lp[:-1], lp[1:]):
+                                if np.linalg.norm(H[q0] - H[q1]) > 1e-6: c.quad(H[q0], H[q1], I[q1], I[q0], CIE); c.quad(I[q0], I[q1], H[q1], H[q0], CIE)
             for w in sorted(set(isw) - {0}):  # szyby cofnięte za ramkę
                 js = np.flatnonzero(isw == w); a, b = js[0], js[-1] + 1; R = H[v0:v1 + 1, a:b + 1]; M = N[v0:v1 + 1, a:b + 1]; I = R - M * 0.011; f = []; k = b - a + 1
                 for j in range(k - 1): f += [[j, j + k, j + k + 1], [j, j + k + 1, j + 1]]
-                f = np.array(f); A = I.reshape(-1, 3)[f]; g = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]); w2 = (g * M.reshape(-1, 3)[f].mean(1)).sum(1) < 0; f[w2] = f[w2][:, ::-1]; c.add(I, M, f, SZY)
+                f = np.array(f); A = I.reshape(-1, 3)[f]; g = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]); w2 = (g * M.reshape(-1, 3)[f].mean(1)).sum(1) < 0; f[w2] = f[w2][:, ::-1]; dp = pt(v0, a)
+                with c.on(GPR if w == 1 else GTY if w == 2 else dp or (GPB if sd > 0 else GLE)): c.add(I, M, f, SZY)
                 loop = [(0, j) for j in range(k)] + ([(1, k - 1)] if not (w == 2) else []); loop2 = [(1, j) for j in range(k - 1, -1, -1)] + ([(0, 0)] if not (w == 1) else [])
-                for lp in (loop, loop2):
-                    for p, r in zip(lp[:-1], lp[1:]):
-                        a_, b_, c_, d_ = R[p], R[r], I[r], I[p]; ctr = I.reshape(-1, 3).mean(0); n_ = np.cross(b_ - a_, d_ - a_); c.quad(*((a_, b_, c_, d_) if (n_ * (ctr - a_)).sum() > 0 else (d_, c_, b_, a_)), CHR if w == 1 else CIE)
+                with c.on(dp):
+                    for lp in (loop, loop2):
+                        for p, r in zip(lp[:-1], lp[1:]):
+                            a_, b_, c_, d_ = R[p], R[r], I[r], I[p]; ctr = I.reshape(-1, 3).mean(0); n_ = np.cross(b_ - a_, d_ - a_); c.quad(*((a_, b_, c_, d_) if (n_ * (ctr - a_)).sum() > 0 else (d_, c_, b_, a_)), CHR if w == 1 else CIE)
         return s
 
     def z(s, y): return s.hw - float(s.hp(y))
@@ -144,10 +174,15 @@ class Cab:
                 G = np.stack([np.stack([x + e * dx, y + e * dy, sd * (np.array([s.z(v) for v in y + e * dy]) + off)], -1) for e in (-1, 1)]); g = np.cross(G[1, 0] - G[0, 0], G[0, 1] - G[0, 0]); c.surf(G, slot, flip=g[2] * sd < 0)
 
     def band(s, c, y0, y1, slot, off=0.005, d=0.0):
-        """listwa dookoła nadwozia"""
-        nc = 5 if c.q else 2; U = [('f', 0), ('f', 1)] + [('cf', k / nc) for k in range(1, nc)] + [('s', s.x1 - s.rf), ('s', s.x0 + s.rr)] + [('cr', k / nc) for k in range(1, nc)] + [('r', 1), ('r', 0)]
+        """listwa dookoła nadwozia (na drzwiach należy do drzwi)"""
+        nc = 5 if c.q else 2; dr = s.door if c.q and s.door and s.door[2] < y0 < s.sh else None; bk = c.q and s.back and s.back < y0 < s.sh; sx = [s.x1 - s.rf] + ([dr[1], dr[0]] if dr else []) + [s.x0 + s.rr]
+        U = [('f', 0), ('f', 1)] + [('cf', k / nc) for k in range(1, nc)] + [('s', v) for v in sx] + [('cr', k / nc) for k in range(1, nc)] + [('r', 1), ('r', 0)]; m = len(U) - 1; jd = nc + 2
         rows = [(y0, 0.0), (y0 + 0.002, -off), (y1 - 0.002, -off), (y1, 0.0)]; G = np.stack([np.c_[o[:, 0], np.full(len(o), y), o[:, 1]] for y, o in ((y, s.outline(float(s.hp(y)) + e, U)) for y, e in rows)])
-        for sd in (1, -1): c.surf(G * [1, 1, sd], slot, flip=sd < 0)
+        for sd in (1, -1):
+            pt = np.zeros((3, m), int)
+            if dr: pt[:, jd] = DPR if sd > 0 else DLE
+            if bk: pt[:, -1] = KL2 if sd > 0 else KLA
+            c.surf(G * [1, 1, sd], slot, flip=sd < 0, parts=pt)
 
 
 def hood(c, xa, xb, ha, hb, ya, yb, y0=0.20, louvers=True):
@@ -158,7 +193,10 @@ def hood(c, xa, xb, ha, hb, ya, yb, y0=0.20, louvers=True):
         for a in S[1:]: th = a * np.pi / 2; row.append((h * np.cos(th) ** 0.75 if a < 1 else 0, yt - r + r * np.sin(th) ** 0.9))
         rows.append([(xa + (xb - xa) * t, y, z) for z, y in row])
     G = np.array(rows)
-    for sd in (1, -1): c.surf(G * [1, 1, sd], LAK, flip=sd < 0)
+    for sd in (1, -1):
+        with c.on(MPR if sd > 0 else MLE):
+            c.surf(G * [1, 1, sd], LAK, flip=sd < 0)
+            if c.q: I = G.copy(); I[..., 2] = np.maximum(I[..., 2] - 0.006, 0); I[..., 1] -= 0.006 * (np.linspace(0, 1, G.shape[1]) ** 2); c.surf(I * [1, 1, sd], CIE, flip=sd > 0)
     e = np.r_[G[0], G[0][::-1] * [1, 1, -1]] + [0.001, 0, 0]; m = np.tile([xa + 0.001, y0, 0.0], (len(e), 1)); c.both(np.stack([m, e]), LAK)  # gródź: zza szyby nie widać wnętrza maski
     if not c.q: return
     c.tube([(xa, ya + 0.001, 0), (xb, yb + 0.001, 0)], 0.0035, CHR, 6)
@@ -167,10 +205,11 @@ def hood(c, xa, xb, ha, hb, ya, yb, y0=0.20, louvers=True):
         for k in range(15):
             t = 0.16 + 0.70 * k / 14; x = xa + L * t; h = ha + (hb - ha) * t ** 0.9; s = (hb - ha) / L; yt = ya + (yb - ya) * t
             for sd in (1, -1):
-                y0_, y1_ = y0 + 0.09, yt - 0.115; p = lambda dx, y, o: (x + dx, y, sd * (h + s * dx + o)); a, b, d, e = p(-0.008, y0_, 0.0005), p(0.006, y0_, 0.0075), p(0.006, y1_, 0.0075), p(-0.008, y1_, 0.0005)
+                c.part = MPR if sd > 0 else MLE; y0_, y1_ = y0 + 0.09, yt - 0.115; p = lambda dx, y, o: (x + dx, y, sd * (h + s * dx + o)); a, b, d, e = p(-0.008, y0_, 0.0005), p(0.006, y0_, 0.0075), p(0.006, y1_, 0.0075), p(-0.008, y1_, 0.0005)
                 c.quad(*((a, b, d, e) if sd > 0 else (b, a, e, d)), LAK); a, b, d, e = p(0.006, y0_, 0.0075), p(0.0065, y0_, 0.0), p(0.0065, y1_, 0.0), p(0.006, y1_, 0.0075); c.quad(*((a, b, d, e) if sd > 0 else (b, a, e, d)), CIE)
+    c.part = 0
     for x, w in ((xa + 0.004, 0.004),):
-        t = (x - xa) / (xb - xa); c.both(np.stack([(G[0] + (G[1] - G[0]) * t * (n - 1)) * [1, 1, 1] + [e, 0.0012, 0.0012] for e in (-w, w)]), CIE); c.both(np.stack([(G[0] + (G[1] - G[0]) * t * (n - 1)) * [1, 1, -1] + [e, 0.0012, -0.0012] for e in (-w, w)]), CIE)
+        t = (x - xa) / (xb - xa); c.part = MPR; c.both(np.stack([(G[0] + (G[1] - G[0]) * t * (n - 1)) * [1, 1, 1] + [e, 0.0012, 0.0012] for e in (-w, w)]), CIE); c.part = MLE; c.both(np.stack([(G[0] + (G[1] - G[0]) * t * (n - 1)) * [1, 1, -1] + [e, 0.0012, -0.0012] for e in (-w, w)]), CIE); c.part = 0
 
 
 def radiator(c, x, hw, y0, y1, arch=0.03, bars=15, orn=True):
@@ -269,26 +308,27 @@ def tyre(c, o, r, ax='z', w=0.05, wire=True, white=True, spokes=26):
 
 def base(c, L, W, wr, wf, wrx, cab, hoodx, xr, hr, yh=0.575, yr=0.555, rear=True, side_spare=False):
     """wspólny przód i spód: maska, chłodnica, błotniki, stopnie, lampy, zderzaki"""
-    hood(c, cab.x1 - 0.004, xr, cab.hw - 0.012, hr, yh, yr); radiator(c, xr, hr + 0.012, 0.175, yr + 0.008)
+    hood(c, cab.x1 - 0.004, xr, cab.hw - 0.012, hr, yh, yr); silnik(c, cab.x1 - 0.004, xr, cab.hw - 0.012, hr, yh, yr, 8 if L > 1.3 else 6); c.maska = (cab.x1 - 0.004, yh, xr, yr); radiator(c, xr, hr + 0.012, 0.175, yr + 0.008)
     b = cab.hw - 0.02; w = wf; r = wr / 0.17
     fender(c, [(w + 0.300, 0.185), (w + 0.292, 0.270), (w + 0.235, 0.365 * r), (w + 0.10, 0.425 * r), (w - 0.05, 0.425 * r), (w - 0.19, 0.350 * r), (w - 0.30, 0.245), (w - 0.40, 0.172), (w - 0.50, 0.153)], [hr + 0.03, hr - 0.01, hr - 0.01, hr + 0.02, hr + 0.06, b, b], [W - 0.07, W - 0.005, W + 0.012, W + 0.014, W + 0.014, W + 0.012, W + 0.010])
     w = wrx; fender(c, [(w + 0.46, 0.153), (w + 0.37, 0.172), (w + 0.28, 0.245), (w + 0.18, 0.345 * r), (w + 0.04, 0.418 * r), (w - 0.11, 0.405 * r), (w - 0.23, 0.330 * r), (w - 0.300, 0.235), (w - 0.325, 0.170)], [b, b, b, b - 0.02, b - 0.05, b - 0.08], [W + 0.010, W + 0.012, W + 0.014, W + 0.014, W + 0.006, W - 0.03])
     board(c, wrx + 0.44, wf - 0.48, b - 0.01, W + 0.008); under(c, -L * 0.86, xr - 0.03, hr); under(c, wrx + 0.30, wf - 0.34, cab.hw - 0.03, 0.12, 0.24)
     c.surf(np.array([[(x, y, z) for z in np.linspace(-hr, hr, 5)] for x, y in ((xr + 0.02, 0.20), (xr + 0.05, 0.165), (L * 0.96, 0.150))]), BLO, flip=True)  # osłona pod chłodnicą
-    lamps(c, xr + 0.035, 0.455, W - 0.135); bumper(c, L + 0.045, W + 0.005, 1)
-    if rear: bumper(c, -L - 0.035, W + 0.005, -1); tails(c, wrx - 0.33, 0.335, W - 0.08)
+    lamps(c, xr + 0.035, 0.455, W - 0.135); c.part = ZPR; bumper(c, L + 0.045, W + 0.005, 1); c.part = 0
+    if rear: c.part = ZTY; bumper(c, -L - 0.035, W + 0.005, -1); c.part = 0; tails(c, wrx - 0.33, 0.335, W - 0.08)
     if side_spare:
         for sd in (1, -1): tyre(c, (wf - 0.255, 0.37, sd * (W - 0.045)), wr * 0.96, 'z', 0.045, spokes=20)
-    c.box(L + 0.045, 0.255, -0.055, L + 0.050, 0.300, 0.055, BIA)
+    c.part = ZPR; c.box(L + 0.045, 0.255, -0.055, L + 0.050, 0.300, 0.055, BIA); c.part = 0
 
 
 def doors(c, cab, xs, y0=0.225, handle=0.085):
     """szczeliny drzwi i klamki; xs = lista (tył, przód, strona klamki)"""
     if not c.q: return
-    for a, b, h in xs:
+    for nr, (a, b, h) in enumerate(xs):
         cab.line(c, [(a, y0), (a, cab.sh + 0.005)]); cab.line(c, [(b, y0), (b, cab.sh + 0.005)]); cab.line(c, [(a, y0), (b, y0)]); x = a + 0.035 if h < 0 else b - 0.035; y = cab.belt - 0.045
         for sd in (1, -1):
-            z = sd * (cab.z(y) + 0.012); c.tube([(x - 0.028, y, z), (x, y + 0.002, z + sd * 0.002), (x + 0.028, y, z)], 0.0045, CHR, 8); c.tube([(x + 0.02 * h * -1, y, sd * cab.z(y)), (x + 0.02 * h * -1, y, z)], 0.006, CHR, 8)
+            c.part = 0 if nr else DPR if sd > 0 else DLE; z = sd * (cab.z(y) + 0.012); c.tube([(x - 0.028, y, z), (x, y + 0.002, z + sd * 0.002), (x + 0.028, y, z)], 0.0045, CHR, 8); c.tube([(x + 0.02 * h * -1, y, sd * cab.z(y)), (x + 0.02 * h * -1, y, z)], 0.006, CHR, 8)
+        c.part = 0
         for y in (y0 + 0.05, cab.belt - 0.03, cab.sh - 0.05):  # zawiasy
             xh = b if h < 0 else a
             for sd in (1, -1): c.tube([(xh, y - 0.012, sd * (cab.z(y) + 0.003)), (xh, y + 0.012, sd * (cab.z(y) + 0.003))], 0.004, LAK, 6)
@@ -306,12 +346,74 @@ def deck(c, cab, xe, y1, y0=0.20, hw1=0.24):
         for a in np.linspace(0, 1, m)[1:]: th = a * np.pi / 2; row.append((h * np.cos(th) ** 0.62 if a < 1 else 0, yt - r + r * np.sin(th) ** 0.85))
         rows.append([(x, y, z) for z, y in row])
     G = np.array(rows)
-    for sd in (1, -1): c.surf(G * [1, 1, sd], LAK, flip=sd > 0)
-    if c.q:  # klapa
-        for f in (0.62,):
-            for sd in (1, -1):
-                k = int((G.shape[1] - 3) * f) + 3; l = G[1:-2, k] * [1, 1, sd]; o = np.array([0, 0.0015, 0]); c.surf(np.stack([l + o - [0, 0, 0.002], l + o + [0, 0, 0.002]]), CIE, flip=True)
-        c.tube([(G[-5, -1, 0], G[-5, -1, 1] + 0.012, z) for z in np.linspace(-0.035, 0.035, 4)], 0.005, CHR)
+    if not c.q:
+        for sd in (1, -1): c.surf(G * [1, 1, sd], LAK, flip=sd > 0)
+        return
+    r0, r1, k0 = 1, n - 4, 6; pt = np.zeros((n - 1, G.shape[1] - 1), int); pt[r0:r1, k0:] = KLA; H = G[r0:r1 + 1, k0:]
+    for sd in (1, -1):
+        c.surf(G * [1, 1, sd], LAK, flip=sd > 0, parts=pt); I = H - [0, 0.008, 0]
+        with c.on(KLA): c.surf(I * [1, 1, sd], TAP, flip=sd < 0)
+        lp = np.concatenate([H[0, ::-1], H[1:, 0], H[-1, 1:]]) * [1, 1, sd]; dn = np.array([0, 0.012, 0])
+        with c.on(KLA): c.both(np.stack([lp, lp - dn * 0.7]), CIE)
+        fl = lp.copy(); fl[:, 1] = 0.235; fl[:, 2] *= 0.97; c.both(np.stack([lp + [0, 0.0012, 0], lp - dn]), CIE)
+        with c.on(SCH): c.both(np.stack([lp - dn, fl]), TAP); mi = fl.copy(); mi[:, 2] = 0; c.both(np.stack([fl, mi]), GUM)
+    with c.on(KLA): c.tube([(H[-2, -1, 0], H[-2, -1, 1] + 0.012, z) for z in np.linspace(-0.035, 0.035, 4)], 0.005, CHR)
+    c.klapa = (float(H[0, -1, 0]), float(H[0, -1, 1]), float(H[-1, -1, 0]), float(H[0, 0, 2]))
+
+
+def kufer(c, x0, x1, y0, y1, hw):
+    """kufer podróżny na bagażniku: skóra pod lakier, okute rogi, wieko na zawiasach od strony kabiny"""
+    ys, t = y1 - 0.060, 0.008
+    if not c.q: c.box(x0, y0, -hw, x1, y1, hw, LAK); return
+    c.box(x0, y0, -hw, x1, y0 + t, hw, LAK); c.box(x0, y0, -hw, x0 + t, ys, hw, LAK); c.box(x1 - t, y0, -hw, x1, ys, hw, LAK); c.box(x0 + t, y0, -hw, x1 - t, ys, -hw + t, LAK); c.box(x0 + t, y0, hw - t, x1 - t, ys, hw, LAK)
+    with c.on(SCH):
+        e = t + 0.001; c.box(x0 + e, y0 + e, -hw + e, x1 - e, y0 + e + 0.004, hw - e, TAP)
+        for a, b in (((x0 + e, -hw + e), (x0 + e, hw - e)), ((x1 - e, -hw + e), (x1 - e, hw - e)), ((x0 + e, -hw + e), (x1 - e, -hw + e)), ((x0 + e, hw - e), (x1 - e, hw - e))): c.both(np.array([[(a[0], y, a[1]), (b[0], y, b[1])] for y in (y0 + e, ys - 0.001)]), TAP)
+    with c.on(KLA):
+        o, r = 0.004, 0.016; a = np.linspace(0, np.pi / 2, 5); pr = [(x0 - o, ys)] + [(x0 - o + r - r * np.cos(v), y1 - r + r * np.sin(v)) for v in a] + [(x1 + o - r + r * np.sin(v), y1 - r + r * np.cos(v)) for v in a] + [(x1 + o, ys)]
+        c.surf(np.array([[(x, y, z) for x, y in pr] for z in (-hw - o, hw + o)]), LAK, flip=True)
+        for sd in (1, -1): m = np.tile([(x0 + x1) / 2, ys, sd * (hw + o)], (len(pr), 1)); c.both(np.stack([m, np.array([(x, y, sd * (hw + o)) for x, y in pr])]), LAK)
+        c.quad((x0, ys + 0.001, -hw), (x1, ys + 0.001, -hw), (x1, ys + 0.001, hw), (x0, ys + 0.001, hw), TAP)
+        for z in (-hw * 0.6, hw * 0.6): c.box(x0 - 0.009, ys - 0.004, z - 0.014, x1 + 0.006, y1 + 0.003, z + 0.014, WNE); c.box(x0 - 0.013, ys + 0.004, z - 0.010, x0 - 0.008, ys + 0.024, z + 0.010, CHR)
+        c.box(x0 - 0.010, ys - 0.010, -0.018, x0 - 0.003, ys + 0.020, 0.018, CHR)
+    for z in (-hw * 0.6, hw * 0.6): c.box(x0 - 0.005, y0 - 0.002, z - 0.014, x1 + 0.003, ys - 0.005, z + 0.014, WNE)
+    c.klapa = (x1 + 0.004, y1, x0, hw)
+
+
+def silnik(c, xa, xb, ha, hb, ya, yb, cyl=6):
+    """komora silnika: rzędówka z dolnymi zaworami, osprzęt, chłodnica od środka, ściana grodziowa"""
+    if not c.q: return
+    L = xb - xa; x0, x1 = xa + 0.10, xb - 0.150; hw, m = 0.060, x1 - x0; yh = min(ya, yb) - 0.185; top = lambda x: ya + (yb - ya) * (x - xa) / L
+    with c.on(SIL):
+        c.box(xa + 0.002, 0.205, -hb + 0.004, xb - 0.045, 0.210, hb - 0.004, ED)
+        c.box(x0, 0.215, -hw, x1, yh, hw, EZ); c.box(x0 - 0.008, 0.212, -hw - 0.012, x1 + 0.008, 0.245, hw + 0.012, EZ); c.box(x0 + 0.004, yh, -hw + 0.004, x1 - 0.004, yh + 0.028, hw - 0.004, EI)  # blok i głowica
+        c.box(x0 - 0.045, 0.225, -hw * 0.75, x0, yh - 0.04, hw * 0.75, EI)  # dzwon sprzęgła
+        for k in range(cyl):
+            x = x0 + m * (k + 0.5) / cyl; c.lathe([(0, 0.0085), (0.008, 0.0085), (0.009, 0.005), (0.026, 0.0045), (0.027, 0.0025), (0.034, 0.002)], BIA if False else EA, (x, yh + 0.028, 0.012), 'y', 10)
+            dx = x0 + m * 0.38; p = [(x, yh + 0.058, 0.012), (x + (dx - x) * 0.15, yh + 0.085, 0.004), (x + (dx - x) * 0.7, yh + 0.090, -0.036), (dx + 0.004 * (k - 2.5), yh + 0.066, -0.052)]; c.tube(spline(p, 9), 0.0026, EG, 6)  # przewody zapłonowe
+            for sd in (1, -1): c.lathe([(0, 0.0055), (0.005, 0.0055), (0.0055, 0.001)], EA, (x + 0.014 * sd, yh + 0.028, -0.030 * sd), 'y', 6)
+            c.tube(spline([(x, yh - 0.030, hw), (x, yh - 0.030, hw + 0.020), (x, yh - 0.050, hw + 0.034)], 6), 0.0105, EX, 9)  # króćce wydechu
+        c.tube([(x0 + 0.01, yh - 0.054, hw + 0.036), (x1 - 0.01, yh - 0.054, hw + 0.036)], 0.0135, EX, 10); c.tube(spline([(x0 + 0.02, yh - 0.054, hw + 0.036), (x0 - 0.02, yh - 0.075, hw + 0.038), (x0 - 0.035, 0.24, hw + 0.030), (x0 - 0.06, 0.205, hw + 0.02)], 12), 0.0125, EX, 9)
+        c.tube([(x0 + 0.03, yh - 0.018, hw + 0.040), (x1 - 0.03, yh - 0.018, hw + 0.040)], 0.0110, EA, 10)  # kolektor ssący, gaźnik, filtr
+        xc = x0 + m * 0.5; c.lathe([(0, 0.018), (0.030, 0.018), (0.034, 0.012), (0.050, 0.012)], EM, (xc, yh - 0.012, hw + 0.062), 'y', 14); c.lathe([(0.0, 0.010), (0.002, 0.034), (0.008, 0.040), (0.040, 0.040), (0.047, 0.034), (0.049, 0.001)], EB, (xc, yh + 0.036, hw + 0.062), 'y', 24); c.lathe([(0.018, 0.0405), (0.028, 0.0405)], ECH, (xc, yh + 0.036, hw + 0.062), 'y', 24)
+        dx = x0 + m * 0.38; c.lathe([(0, 0.010), (0.040, 0.012), (0.045, 0.020), (0.062, 0.020), (0.074, 0.012), (0.076, 0.001)], EG, (dx, yh - 0.012, -0.052), 'y', 14)  # rozdzielacz
+        c.lathe([(-0.055, 0.001), (-0.054, 0.024), (-0.045, 0.028), (0.045, 0.028), (0.054, 0.024), (0.055, 0.001)], EB, (x1 - 0.075, yh - 0.075, -hw - 0.030), 'x', 18)  # prądnica
+        c.lathe([(0.055, 0.020), (0.057, 0.024), (0.064, 0.018), (0.070, 0.024), (0.072, 0.020), (0.073, 0.001)], EI, (x1 - 0.075, yh - 0.075, -hw - 0.030), 'x', 18)
+        c.lathe([(0, 0.009), (0.060, 0.009), (0.061, 0.016), (0.074, 0.016), (0.075, 0.001)], EB, (x0 + m * 0.72, yh - 0.020, -hw - 0.014), 'y', 14); c.tube([(x0 + m * 0.18, yh - 0.09, -hw - 0.006), (x0 + m * 0.18, yh + 0.004, -hw - 0.012)], 0.0022, EA, 5)  # wlew oleju, bagnet
+        c.lathe([(0, 0.022), (0.050, 0.022), (0.056, 0.016), (0.057, 0.001)], EM, (x0 + m * 0.10, yh - 0.075, -hw - 0.028), 'y', 14)  # osadnik paliwa
+        yf = yh - 0.045; c.lathe([(0, 0.030), (0.020, 0.030), (0.021, 0.014), (0.048, 0.012), (0.049, 0.001)], EI, (x1, yf, 0), 'x', 18)  # pompa i wiatrak
+        for k in range(4):
+            a = k * np.pi / 2 + 0.4; d, n = np.array([0, np.cos(a), np.sin(a)]), np.array([0, -np.sin(a), np.cos(a)]); o = np.array([x1 + 0.044, yf, 0]); c.both(np.array([[o + d * r + n * w * v + np.array([0.012 * v, 0, 0]) for v in (-1, 0, 1)] for r, w in ((0.012, 0.010), (0.055, 0.022), (0.090, 0.024), (0.098, 0.016))]), EB)
+        for y, r in ((yf, 0.030), (0.245, 0.034)): c.lathe([(0.024, r * 0.4), (0.0245, r), (0.028, r * 0.86), (0.0315, r), (0.032, r * 0.4)], EI, (x1, y, 0), 'x', 20)
+        t = np.linspace(0, 2 * np.pi, 30); lp = np.array([(x1 + 0.028, (yf if np.cos(v) > 0 else 0.245) + (0.030 if np.cos(v) > 0 else 0.034) * np.cos(v), (0.030 if np.cos(v) > 0 else 0.034) * np.sin(v)) for v in t]); c.tube(lp, 0.0040, EG, 6)  # pasek
+        c.tube(spline([(x1 - 0.02, yh + 0.030, 0.0), (x1 + 0.03, yh + 0.062, 0.004), (xb - 0.085, yh + 0.075, 0.008), (xb - 0.045, yh + 0.080, 0.008)], 12), 0.0165, EG, 12)  # wąż chłodnicy
+        for q_ in (x1 + 0.012, xb - 0.062): c.tube([(q_, yh + 0.050 + (0.026 if q_ > x1 + 0.02 else 0), 0.004), (q_ + 0.008, yh + 0.054 + (0.026 if q_ > x1 + 0.02 else 0), 0.005)], 0.0185, ECH, 12)
+        c.box(xb - 0.050, 0.215, -hb + 0.010, xb - 0.040, min(ya, yb) - 0.050, hb - 0.010, EB); [c.box(xb - 0.052, 0.225, z - 0.0015, xb - 0.0495, min(ya, yb) - 0.060, z + 0.0015, EM) for z in np.linspace(-hb + 0.02, hb - 0.02, 15)]
+        c.box(xa + 0.003, 0.36, -ha * 0.72, xa + 0.045, 0.445, -ha * 0.30, EG); [c.lathe([(0, 0.006), (0.010, 0.0055), (0.011, 0.001)], EM, (xa + 0.024, 0.445, -ha * f), 'y', 8) for f in (0.38, 0.64)]; c.tube(spline([(xa + 0.024, 0.457, -ha * 0.64), (xa + 0.05, 0.47, -ha * 0.6), (x0 - 0.01, yh, -0.05), (x0 + 0.02, yh - 0.04, -hw - 0.004)], 9), 0.0036, ER, 6)  # akumulator
+        c.lathe([(0, 0.016), (0.060, 0.016), (0.062, 0.008), (0.066, 0.001)], EB, (xa + 0.022, ya - 0.150, ha * 0.18), 'y', 12); c.tube(spline([(xa + 0.022, ya - 0.082, ha * 0.18), (xa + 0.07, ya - 0.070, ha * 0.05), (dx, yh + 0.085, -0.04), (dx, yh + 0.068, -0.052)], 9), 0.0028, EG, 6)  # cewka
+        c.box(xa + 0.003, ya - 0.150, -ha * 0.55, xa + 0.018, ya - 0.090, -ha * 0.15, EA)
+        for sd in (1, -1): c.tube([(xa + 0.004, top(xa) - 0.035, sd * ha * 0.62), (xb - 0.045, top(xb) - 0.050, sd * hb * 0.55)], 0.0045, EB, 6)  # rozpórki
+        c.tube([(xa + 0.002, 0.40, -0.15), (xa + 0.10, 0.33, -hb + 0.03), (xb - 0.20, 0.215, -hb + 0.02)], 0.0080, EB, 8)
 
 
 def pad(c, prof, zc, h, slot, n=15, r=0.022, tuft=0.004, pl=0):
@@ -350,8 +452,9 @@ def inside(c, cab, benches, xw, slot=WNE, zd=-0.15, crank=()):
     if cab.wind: c.box(x1 - 0.034, cab.sh - 0.040, -0.052, x1 - 0.026, cab.sh - 0.014, 0.052, BLO); c.quad((x1 - 0.0345, cab.sh - 0.038, -0.050), (x1 - 0.0345, cab.sh - 0.038, 0.050), (x1 - 0.0345, cab.sh - 0.016, 0.050), (x1 - 0.0345, cab.sh - 0.016, -0.050), CHR); c.tube([(x1 - 0.026, cab.sh - 0.024, 0), (x1 - 0.004, cab.sh - 0.004, 0)], 0.0035, CHR, 6)
     for x in crank:  # korbki szyb, podłokietniki
         for sd in (1, -1):
-            z = sd * (cab.z(bl - 0.06) - 0.014); c.lathe([(0, 0.009), (sd * -0.005, 0.009), (sd * -0.007, 0.004)], CHR, (x, bl - 0.055, z), 'z', 12, out=-sd); c.tube([(x, bl - 0.055, z - sd * 0.006), (x - 0.030, bl - 0.070, z - sd * 0.010)], 0.0028, CHR, 6); c.tube([(x - 0.030, bl - 0.070, z - sd * 0.008), (x - 0.030, bl - 0.070, z - sd * 0.024)], 0.004, BLO, 8)
+            c.part = (DPR if sd > 0 else DLE) if cab.door and cab.door[0] < x < cab.door[1] else 0; z = sd * (cab.z(bl - 0.06) - 0.014); c.lathe([(0, 0.009), (sd * -0.005, 0.009), (sd * -0.007, 0.004)], CHR, (x, bl - 0.055, z), 'z', 12, out=-sd); c.tube([(x, bl - 0.055, z - sd * 0.006), (x - 0.030, bl - 0.070, z - sd * 0.010)], 0.0028, CHR, 6); c.tube([(x - 0.030, bl - 0.070, z - sd * 0.008), (x - 0.030, bl - 0.070, z - sd * 0.024)], 0.004, BLO, 8)
             c.box(x - 0.17, bl - 0.115, min(z, z - sd * 0.030), x - 0.02, bl - 0.098, max(z, z - sd * 0.030), slot)
+    c.part = 0
 
 
 def s_wheel(cab): return cab.belt - 0.005
@@ -365,42 +468,52 @@ def steering(c):
 
 
 def sedan(c, kind='sedan'):
-    L, W = 1.05, 0.42; cab = Cab(-0.84, 0.30, 0.345, 0.19, 0.535, 0.735, 0.835, [(-0.02, 0.215), (-0.36, -0.075), (-0.63, -0.42)]).build(c, LAK, DAC if kind != 'police' else None); base(c, L, W, 0.17, 0.62, -0.62, cab, 0.30, 0.90, 0.175)
-    cab.band(c, 0.520, 0.533, BLO); cab.band(c, 0.745, 0.752, LAK, 0.006); doors(c, cab, [(-0.045, 0.245, -1), (-0.39, -0.055, -1)]); tank(c, -0.97, -0.70, 0.30, 0.16, 0.24); tyre(c, (-0.93, 0.40, 0), 0.155, 'x', 0.045)
+    L, W = 1.05, 0.42; cab = Cab(-0.84, 0.30, 0.345, 0.19, 0.535, 0.735, 0.835, [(-0.02, 0.215), (-0.36, -0.075), (-0.63, -0.42)], door=(-0.045, 0.245, 0.225)).build(c, LAK, DAC if kind != 'police' else None); base(c, L, W, 0.17, 0.62, -0.62, cab, 0.30, 0.90, 0.175)
+    cab.band(c, 0.520, 0.533, BLO); cab.band(c, 0.745, 0.752, LAK, 0.006); doors(c, cab, [(-0.045, 0.245, -1), (-0.39, -0.055, -1)]); tank(c, -0.97, -0.70, 0.30, 0.16, 0.24); kufer(c, -1.030, -0.846, 0.255, 0.512, 0.285); tyre(c, (0.62 - 0.245, 0.345, 0.385), 0.158, 'z', 0.042, spokes=20)
     inside(c, cab, [-0.12, -0.70], 0.20, crank=(0.13, -0.20))
     if c.q: c.tube([(0.315, 0.80, 0.05), (0.32, 0.60, 0.16)], 0.0018, CIE, 5); c.box(0.30, 0.745, -0.30, 0.345, 0.760, 0.30, DAC)
     if kind == 'taxi':
         if c.q: c.box(0.225, 0.545, 0.05, 0.262, 0.600, 0.115, CHR); c.quad((0.2245, 0.560, 0.057), (0.2245, 0.560, 0.108), (0.2245, 0.592, 0.108), (0.2245, 0.592, 0.057), ZEG)  # taksometr
         n = 26
         for r in range(2):
-            for k in range(n):
-                xa, xb = -0.72 + 0.985 * k / n, -0.72 + 0.985 * (k + 1) / n; y0, y1 = 0.448 + r * 0.030, 0.478 + r * 0.030
+            for k, xa, xb in [(k, a, b) for k in range(n) for g in (sorted({-0.72 + 0.985 * k / n, -0.72 + 0.985 * (k + 1) / n} | {v for v in (-0.045, 0.245) if -0.72 + 0.985 * k / n < v < -0.72 + 0.985 * (k + 1) / n}),) for a, b in zip(g[:-1], g[1:])]:
+                y0, y1 = 0.448 + r * 0.030, 0.478 + r * 0.030
                 for sd in (1, -1):
-                    z0, z1 = sd * (cab.z(y0) + 0.002), sd * (cab.z(y1) + 0.002); q = [(xa, y0, z0), (xb, y0, z0), (xb, y1, z1), (xa, y1, z1)]; c.quad(*(q if sd > 0 else q[::-1]), CIE if (k + r) & 1 else BIA)
+                    c.part = (DPR if sd > 0 else DLE) if c.q and -0.045 < (xa + xb) / 2 < 0.245 else 0; z0, z1 = sd * (cab.z(y0) + 0.002), sd * (cab.z(y1) + 0.002); q = [(xa, y0, z0), (xb, y0, z0), (xb, y1, z1), (xa, y1, z1)]; c.quad(*(q if sd > 0 else q[::-1]), CIE if (k + r) & 1 else BIA)
+        c.part = 0
         c.surf(np.array([[(-0.16 + 0.085 * a, 0.826 + 0.075 * h, 0.17 * z) for a, h in ((-1, 0), (-0.96, 0.85), (-0.7, 1), (0.7, 1), (0.96, 0.85), (1, 0))] for z in (-1, -0.97, 0.97, 1)]), KLO, flip=False)
         for z in (-0.17, 0.17): p = [(-0.245, 0.826, z), (-0.075, 0.826, z), (-0.0784, 0.8898, z), (-0.1005, 0.901, z)]; q = [(-0.245, 0.826, z), (-0.1005, 0.901, z), (-0.2195, 0.901, z), (-0.2416, 0.8898, z)]; c.quad(*(p if z > 0 else p[::-1]), KLO); c.quad(*(q if z > 0 else q[::-1]), KLO)
     if kind == 'police':
         for xa, xb in ((-0.040, 0.240), (-0.385, -0.060)):  # białe drzwi
             ys = np.linspace(0.23, 0.515, 6)
-            for sd in (1, -1): c.surf(np.array([[(x, y, sd * (cab.z(y) + 0.0022)) for x in (xa, xb)] for y in ys]), BIA, flip=sd > 0)
+            for sd in (1, -1): c.part = (DPR if sd > 0 else DLE) if xa > -0.1 else 0; c.surf(np.array([[(x, y, sd * (cab.z(y) + 0.0022)) for x in (xa, xb)] for y in ys]), BIA, flip=sd > 0); c.part = 0
         a = np.arange(11) * np.pi / 5 + np.pi / 2; r = np.where(np.arange(11) % 2, 0.022, 0.052)
-        for sd in (1, -1): e = np.stack([0.10 + np.cos(a) * r, 0.385 + np.sin(a) * r, np.full(11, sd * (cab.z(0.385) + 0.006))], -1); m = np.tile([0.10, 0.385, sd * (cab.z(0.385) + 0.012)], (11, 1)); c.surf(np.stack([m, e]), CHR, flip=sd < 0)
+        for sd in (1, -1): c.part = DPR if sd > 0 else DLE; e = np.stack([0.10 + np.cos(a) * r, 0.385 + np.sin(a) * r, np.full(11, sd * (cab.z(0.385) + 0.006))], -1); m = np.tile([0.10, 0.385, sd * (cab.z(0.385) + 0.012)], (11, 1)); c.surf(np.stack([m, e]), CHR, flip=sd < 0); c.part = 0
         c.lathe([(0.0, 0.045), (0.012, 0.045), (0.014, 0.036)], CHR, (-0.10, 0.830, 0), 'y', 18); c.lathe([(0.012, 0.036), (0.05, 0.034), (0.072, 0.024), (0.082, 0.001)], CZE, (-0.10, 0.830, 0), 'y', 18)
         c.lathe([(-0.09, 0.001), (-0.085, 0.022), (-0.02, 0.030), (0.03, 0.036), (0.034, 0.030), (0.02, 0.012), (0.022, 0.001)], CHR, (0.70, 0.475, 0.335), 'x', 16)
 
 
 def coupe(c):
-    cab = Cab(-0.36, 0.27, 0.335, 0.19, 0.525, 0.715, 0.800, [(-0.075, 0.185)], rr=0.12, cap=0.15).build(c, LAK, DAC); base(c, 0.98, 0.41, 0.17, 0.58, -0.58, cab, 0.27, 0.85, 0.170, 0.565, 0.548); deck(c, cab, -0.93, 0.535); inside(c, cab, [-0.19], 0.13, crank=(0.10,))
+    cab = Cab(-0.36, 0.27, 0.335, 0.19, 0.525, 0.715, 0.800, [(-0.075, 0.185)], rr=0.12, cap=0.15, door=(-0.11, 0.215, 0.225)).build(c, LAK, DAC); base(c, 0.98, 0.41, 0.17, 0.58, -0.58, cab, 0.27, 0.85, 0.170, 0.565, 0.548); deck(c, cab, -0.93, 0.535); inside(c, cab, [-0.19], 0.13, crank=(0.10,))
     cab.band(c, 0.510, 0.523, BLO); doors(c, cab, [(-0.11, 0.215, -1)]); c.box(0.27, 0.722, -0.29, 0.31, 0.736, 0.29, DAC) if c.q else None
     if c.q: [c.tube([(-0.20, 0.555, sd * 0.336), (-0.30, 0.665, sd * 0.330)], 0.006, CHR, 6) for sd in (1, -1)]; tyre(c, (0.58 - 0.245, 0.345, 0.375), 0.158, 'z', 0.042, spokes=20)
 
 
 def roadster(c):
-    cab = Cab(-0.40, 0.24, 0.325, 0.19, 0.500, 0.515, 0.520, [], rr=0.13, wind=0, rear=0); base(c, 0.95, 0.40, 0.18, 0.57, -0.57, cab, 0.24, 0.83, 0.165, 0.555, 0.545); q = c.q
-    nc = 5 if q else 2; U = [('f', 0), ('f', 1)] + [('cf', k / nc) for k in range(1, nc)] + [('s', v) for v in (0.19, 0.05, -0.1, -0.26)] + [('cr', k / nc) for k in range(1, nc)] + [('r', 1), ('r', 0)]
-    ys = [0.19, 0.27, 0.36, 0.44, 0.50, 0.512, 0.505, 0.40, 0.28]; ds = [0.030, 0.010, 0.0, 0.0, 0.004, 0.016, 0.030, 0.034, 0.036]; dip = lambda x, y: y - (0.045 * np.exp(-((x + 0.02) / 0.14) ** 4) if y > 0.45 else 0)
+    cab = Cab(-0.40, 0.24, 0.325, 0.19, 0.500, 0.515, 0.520, [], rr=0.13, wind=0, rear=0, door=(-0.10, 0.17, 0.225)); base(c, 0.95, 0.40, 0.18, 0.57, -0.57, cab, 0.24, 0.83, 0.165, 0.555, 0.545); q = c.q
+    nc = 5 if q else 2; U = [('f', 0), ('f', 1)] + [('cf', k / nc) for k in range(1, nc)] + [('s', v) for v in (0.19, 0.17, 0.05, -0.10, -0.26)] + [('cr', k / nc) for k in range(1, nc)] + [('r', 1), ('r', 0)]
+    ys = [0.19, 0.225, 0.36, 0.44, 0.50, 0.512, 0.505, 0.40, 0.28]; ds = [0.030, 0.010, 0.0, 0.0, 0.004, 0.016, 0.030, 0.034, 0.036]; dip = lambda x, y: y - (0.045 * np.exp(-((x + 0.02) / 0.14) ** 4) if y > 0.45 else 0)
     G = np.stack([np.array([(x, dip(x, y), z) for x, z in cab.outline(d, U)]) for y, d in zip(ys, ds)])
-    for sd in (1, -1): c.surf(G[:6] * [1, 1, sd], LAK, flip=sd < 0); c.surf(G[5:] * [1, 1, sd], WNE, flip=sd < 0)
+    j0 = nc + 2
+    for sd in (1, -1):
+        pt = np.zeros((8, G.shape[1] - 1), int)
+        if q: pt[1:, j0:j0 + 2] = DPR if sd > 0 else DLE
+        assert not q or np.allclose(G[2, [j0, j0 + 2], 0], [0.17, -0.10]); c.surf(G[:6] * [1, 1, sd], LAK, flip=sd < 0, parts=pt[:5]); c.surf(G[5:] * [1, 1, sd], WNE, flip=sd < 0, parts=pt[5:])
+        if q:  # framuga
+            for pw in (0, DPR if sd > 0 else DLE):
+                with c.on(pw):
+                    for j in (j0, j0 + 2): c.both(np.stack([G[1:6, j], G[[8, 7, 7, 6, 5], j]]) * [1, 1, sd], CIE)
+                    c.both(np.stack([G[1, j0:j0 + 3], G[8, j0:j0 + 3]]) * [1, 1, sd], CIE)
     c.box(-0.40, 0.24, -0.29, 0.22, 0.27, 0.29, WNE); deck(c, cab, -0.90, 0.505)
     inside(c, cab, [-0.225], 0.095)
     # szyba w chromie, złożony dach
@@ -412,37 +525,38 @@ def roadster(c):
 
 
 def limo(c):
-    cab = Cab(-1.12, 0.42, 0.370, 0.19, 0.555, 0.765, 0.875, [(0.09, 0.33), (-0.35, -0.03), (-0.66, -0.41), (-0.92, -0.72)], rr=0.15, wind=0.28, rear=0.15).build(c, LAK, DAC); base(c, 1.36, 0.45, 0.18, 0.88, -0.82, cab, 0.42, 1.20, 0.190, 0.60, 0.585, side_spare=True)
+    cab = Cab(-1.12, 0.42, 0.370, 0.19, 0.555, 0.765, 0.875, [(0.09, 0.33), (-0.35, -0.03), (-0.66, -0.41), (-0.92, -0.72)], rr=0.15, wind=0.28, rear=0.15, door=(0.04, 0.36, 0.225)).build(c, LAK, DAC); base(c, 1.36, 0.45, 0.18, 0.88, -0.82, cab, 0.42, 1.20, 0.190, 0.60, 0.585, side_spare=True)
     cab.band(c, 0.540, 0.553, CHR); cab.band(c, 0.775, 0.782, LAK, 0.006); doors(c, cab, [(0.04, 0.36, -1), (-0.38, -0.01, 1)]); tank(c, -1.29, -0.95, 0.32, 0.16, 0.24)
-    inside(c, cab, [0.0, -0.95], 0.32, crank=(0.24, -0.16)); c.box(-1.30, 0.26, -0.27, -1.135, 0.50, 0.27, LAK)  # kufer
+    inside(c, cab, [0.0, -0.95], 0.32, crank=(0.24, -0.16)); kufer(c, -1.325, -1.130, 0.255, 0.530, 0.300)
     if c.q:
-        for z in (-0.16, 0.16): c.box(-1.304, 0.255, z - 0.014, -1.13, 0.506, z + 0.014, WNE)
-        c.box(-1.308, 0.40, -0.02, -1.298, 0.43, 0.02, CHR); c.box(0.42, 0.778, -0.32, 0.465, 0.792, 0.32, DAC)
+        c.box(0.42, 0.778, -0.32, 0.465, 0.792, 0.32, DAC)
         for sd in (1, -1): c.lathe([(-0.02, 0.001), (-0.015, 0.02), (0.02, 0.026), (0.024, 0.02), (0.022, 0.001)], CHR, (0.36, 0.60, sd * 0.395), 'x', 14)
 
 
 def van(c):
-    cab = Cab(-0.10, 0.36, 0.375, 0.19, 0.560, 0.800, 0.900, [(0.04, 0.275)], rr=0.02, wind=0.29, rear=0).build(c, LAK); base(c, 1.15, 0.47, 0.19, 0.72, -0.68, cab, 0.36, 1.00, 0.185, 0.60, 0.575)
+    cab = Cab(-0.10, 0.36, 0.375, 0.19, 0.560, 0.800, 0.900, [(0.04, 0.275)], rr=0.02, wind=0.29, rear=0, door=(0.00, 0.305, 0.225)).build(c, LAK); base(c, 1.15, 0.47, 0.19, 0.72, -0.68, cab, 0.36, 1.00, 0.185, 0.60, 0.575)
     inside(c, cab, [-0.030], 0.27, crank=(0.20,))
-    b = Cab(-1.10, 0.02, 0.425, 0.20, 0.50, 0.900, 1.010, [], rr=0.05, rf=0.05, tuck=0.0, lean=0.9, cap=0.10, wind=0, rear=0).build(c, LAK, DAC, inner=False); b.band(c, 0.445, 0.455, BLO); b.band(c, 0.905, 0.917, BLO); doors(c, cab, [(0.00, 0.31, -1)])
+    b = Cab(-1.10, 0.02, 0.425, 0.20, 0.50, 0.900, 1.010, [], rr=0.05, rf=0.05, tuck=0.0, lean=0.9, cap=0.10, wind=0, rear=0, back=0.24).build(c, LAK, DAC); b.band(c, 0.445, 0.455, BLO); b.band(c, 0.905, 0.917, BLO); doors(c, cab, [(0.00, 0.305, -1)])
     for sd in (1, -1):  # jasne pole na szyld
         z = lambda y: sd * (b.z(y) + 0.003); c.surf(np.array([[(x, y, z(y)) for x in (-0.98, -0.10)] for y in (0.53, 0.67, 0.82)]), BIA, flip=sd > 0)
         if c.q: [c.tube([(x0, y0_, z(y0_)), (x1, y1_, z(y1_))], 0.004, BLO, 6) for x0, y0_, x1, y1_ in ((-0.98, 0.53, -0.10, 0.53), (-0.98, 0.82, -0.10, 0.82), (-0.98, 0.53, -0.98, 0.82), (-0.10, 0.53, -0.10, 0.82))]
     x = -1.10 - 0.002
     if c.q:
-        c.box(x - 0.002, 0.24, -0.003, x, 0.90, 0.003, CIE); c.box(x - 0.012, 0.50, 0.02, x, 0.52, 0.09, CHR)
-        for sd in (1, -1): c.box(x - 0.004, 0.62, min(sd * 0.09, sd * 0.27), x + 0.004, 0.82, max(sd * 0.09, sd * 0.27), BLO); [c.box(x - 0.010, y, sd * 0.36 - 0.02, x, y + 0.02, sd * 0.36 + 0.04, CIE) for y in (0.32, 0.58, 0.84)]
+        with c.on(SCH): c.box(-1.08, 0.236, -0.405, -0.01, 0.243, 0.405, DRE)
+        c.klapa = (-1.10, 0.24, -1.10, 0.36); c.part = KL2; c.box(x - 0.012, 0.50, 0.02, x, 0.52, 0.09, CHR)
+        for sd in (1, -1): c.part = KL2 if sd > 0 else KLA; c.box(x - 0.004, 0.62, min(sd * 0.09, sd * 0.27), x + 0.004, 0.82, max(sd * 0.09, sd * 0.27), BLO); c.part = 0; [c.box(x - 0.010, y, sd * 0.36 - 0.02, x, y + 0.02, sd * 0.36 + 0.04, CIE) for y in (0.32, 0.58, 0.84)]
 
 
 def pickup(c):
-    cab = Cab(-0.20, 0.30, 0.355, 0.19, 0.545, 0.755, 0.850, [(0.0, 0.215)], rr=0.06, wind=0.27, rear=0.20).build(c, LAK, DAC); base(c, 1.12, 0.44, 0.18, 0.70, -0.66, cab, 0.30, 0.97, 0.180, 0.585, 0.565); cab.band(c, 0.530, 0.543, BLO); doors(c, cab, [(-0.035, 0.245, -1)])
+    cab = Cab(-0.20, 0.30, 0.355, 0.19, 0.545, 0.755, 0.850, [(0.0, 0.215)], rr=0.06, wind=0.27, rear=0.20, door=(-0.035, 0.245, 0.225)).build(c, LAK, DAC); base(c, 1.12, 0.44, 0.18, 0.70, -0.66, cab, 0.30, 0.97, 0.180, 0.585, 0.565); cab.band(c, 0.530, 0.543, BLO); doors(c, cab, [(-0.035, 0.245, -1)])
     inside(c, cab, [-0.115], 0.205, crank=(0.14,)); x0, x1, h = -1.10, -0.215, 0.385
     for k in range(9 if c.q else 1): w = 2 * h / (9 if c.q else 1); c.box(x0, 0.415, -h + w * k + 0.0015, x1, 0.432, -h + w * (k + 1) - 0.0015, DRE)
     c.box(x0, 0.36, -h, x1, 0.413, h, CIE)
     for sd in (1, -1):
         c.box(x0, 0.40, min(sd * h, sd * (h + 0.014)), x1, 0.585, max(sd * h, sd * (h + 0.014)), LAK); c.tube([(x0, 0.590, sd * (h + 0.007)), (x1, 0.590, sd * (h + 0.007))], 0.013, LAK, 8)
         for x in np.linspace(x0 + 0.06, x1 - 0.06, 5): c.box(x - 0.012, 0.40, min(sd * (h + 0.014), sd * (h + 0.024)), x + 0.012, 0.58, max(sd * (h + 0.014), sd * (h + 0.024)), LAK)
-    c.box(x0 - 0.014, 0.40, -h, x0, 0.585, h, LAK); c.box(x1, 0.40, -h, x1 + 0.014, 0.60, h, LAK)
+    with c.on(KLA): c.box(x0 - 0.014, 0.40, -h, x0, 0.585, h, LAK)
+    c.klapa = (x0 - 0.007, 0.40, x0 - 0.007, h); c.box(x1, 0.40, -h, x1 + 0.014, 0.60, h, LAK)
     for x, z, s, hh in ((-0.88, -0.20, 0.13, 0.21), (-0.88, 0.12, 0.12, 0.17), (-0.52, 0.16, 0.14, 0.23)):  # skrzynki
         for k in range(4): c.box(x - s, 0.432 + hh * k / 4 + 0.003, z - s, x + s, 0.432 + hh * (k + 1) / 4 - 0.003, z + s, DRE)
         for a in (-1, 1): c.box(x + a * s * 0.72 - 0.012, 0.432, z - s - 0.005, x + a * s * 0.72 + 0.012, 0.432 + hh, z + s + 0.005, DRE)
@@ -451,15 +565,17 @@ def pickup(c):
 
 
 MODELS = {'SEDAN': sedan, 'COUPE': coupe, 'ROADSTER': roadster, 'LIMO': limo, 'TAXI': lambda c: sedan(c, 'taxi'), 'POLICE': lambda c: sedan(c, 'police'), 'VAN': van, 'PICKUP': pickup, 'KIER': steering, 'KOLO': lambda c: tyre(c, (0, 0, 0), 0.17), 'KOLO2': lambda c: tyre(c, (0, 0, 0), 0.17, wire=False, white=False)}
+DOORS = {'SEDAN': (-0.045, 0.245, 0.225, 0.345), 'COUPE': (-0.11, 0.215, 0.225, 0.335), 'ROADSTER': (-0.10, 0.17, 0.225, 0.325), 'LIMO': (0.04, 0.36, 0.225, 0.370), 'VAN': (0.0, 0.305, 0.225, 0.375), 'PICKUP': (-0.035, 0.245, 0.225, 0.355)}; DOORS['TAXI'] = DOORS['POLICE'] = DOORS['SEDAN']  # tył, przód (zawias), dół, bok
 DIM = {'SEDAN': (0.42, 0.17, 0.62, -0.62), 'COUPE': (0.41, 0.17, 0.58, -0.58), 'ROADSTER': (0.40, 0.18, 0.57, -0.57), 'LIMO': (0.45, 0.18, 0.88, -0.82), 'TAXI': (0.42, 0.17, 0.62, -0.62), 'POLICE': (0.42, 0.17, 0.62, -0.62), 'VAN': (0.47, 0.19, 0.72, -0.68), 'PICKUP': (0.44, 0.18, 0.70, -0.66)}
 
 
-def ao(P, N, F, wheels, rays=56, far=0.55):
+def ao(P, N, F, wheels, rays=56, far=0.55, at=None):
     """zacienienie otoczenia w wierzchołkach (z ziemią i kołami)"""
     import trimesh
     V, T = [P], [F]; n = len(P)
     for w in wheels: V.append(w[0]); T.append(w[1] + n); n += len(w[0])
     V.append(np.array([[-4, 0, -4], [4, 0, -4], [4, 0, 4], [-4, 0, 4]], float)); T.append(np.array([[0, 1, 2], [0, 2, 3]]) + n); m = trimesh.Trimesh(np.concatenate(V), np.concatenate(T), process=False)
+    if at is not None: P, N = P[at], N[at]
     i = np.arange(rays) + 0.5; ph, ct = i * 2.399963, np.sqrt(1 - i / rays); st = np.sqrt(1 - ct ** 2); a = np.where(np.abs(N[:, :1]) > 0.7, [[0, 1.0, 0]], [[1.0, 0, 0]]); t = np.cross(N, a); t /= np.linalg.norm(t, axis=1, keepdims=True); b = np.cross(N, t); o = np.zeros(len(P))
     for k in range(rays):
         d = t * st[k] * np.cos(ph[k]) + b * st[k] * np.sin(ph[k]) + N * ct[k]; l, r, _ = m.ray.intersects_location(P + N * 0.0025, d, multiple_hits=False); h = np.full(len(P), 9.0); h[r] = np.linalg.norm(l - P[r], axis=1); o += np.clip(h / far, 0, 1)
@@ -467,17 +583,22 @@ def ao(P, N, F, wheels, rays=56, far=0.55):
 
 
 def make(name, q):
-    c = Car(q); MODELS[name](c); P, N, F, S = c.done(); wh = []; b = ~(np.linalg.norm(N, axis=1) > 0.5)
+    c = Car(q); MODELS[name](c); P, N, F, S = c.done(); PT, S = S // 16, S % 16; wh = []; b = ~(np.linalg.norm(N, axis=1) > 0.5)
     if b.any():  # środki wachlarzy: normalna z przyległej ścianki
         g = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); g /= np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-12); M = np.zeros_like(P); [np.add.at(M, F[:, k], g) for k in range(3)]; M /= np.maximum(np.linalg.norm(M, axis=1, keepdims=True), 1e-9); N[b] = np.where(np.linalg.norm(M[b], axis=1, keepdims=True) > 0.5, M[b], [0, 1.0, 0])
     if name in DIM:
         W, wr, wf, wrx = DIM[name]; t = np.linspace(0, 2 * np.pi, 17); g = [(np.cos(a) * wr, np.sin(a) * wr) for a in t]; Q = np.array([(x, y, z) for z in (-0.05, 0.05) for x, y in g]); f = np.array([[k, k + 1, k + 18] for k in range(16)] + [[k, k + 18, k + 17] for k in range(16)])
         wh = [(Q + [x, wr, z], f) for x in (wf, wrx) for z in (W - 0.04, 0.04 - W)]
-        A = ao(P, N, F[S[F[:, 0]] != SZY], wh)
+        ok, fp = S[F[:, 0]] != SZY, PT[F[:, 0]]; ok |= fp == SIL; A = ao(P, N, F[ok & (fp != SIL)], wh)
+        for grp, bez in ((SIL, (MLE, MPR)), (SCH, (KLA, KL2))):  # wnętrze maski i bagażnika widać tylko po otwarciu
+            w = PT == grp
+            if w.any(): A[w] = ao(P, N, F[ok & ~np.isin(fp, bez)], wh, at=w)
     else: A = np.ones(len(P)) if name == 'KIER' else ao(P, N, F, []) * 0.5 + 0.5
     A = np.where(S == BIA, np.maximum(A, 0.7), A)  # pola na szyldy: narożniki leżą pod listwą
-    K = np.round(np.c_[P * 8192, N * 100, S, A * 60]).astype(int); _, i, inv = np.unique(K, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); F = inv[F]; F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
-    return name + ('' if q else '_L'), P[i], N[i], F, S[i], A[i]
+    K = np.round(np.c_[P * 8192, N * 100, S + 16 * PT, A * 60]).astype(int); _, i, inv = np.unique(K, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); F = inv[F]; F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
+    if q and name in DIM and PT.any():  # zawiasy dla gry
+        d = DOORS[name]; print('ZAW %s {%.3ff, %.3ff, %.3ff, %.3ff}, {%.3ff, %.3ff, %.3ff, %.3ff}, {%.3ff, %.3ff, %.3ff, %.3ff}' % ((name,) + tuple(d) + tuple(c.maska) + tuple(c.klapa)), flush=True)
+    return name + ('' if q else '_L'), P[i], N[i], F, S[i] + 16 * PT[i], A[i]
 
 
 def job(a): return make(*a)
@@ -493,7 +614,7 @@ def preview(ms, out):
     import trimesh
     w, h = 760, 430; sheet = Image.new('RGB', (w * 2, h * -(-len(ms) // 1)))
     for r, (nm, P, N, F, S, A) in enumerate(ms):
-        F = F[S[F[:, 0]] != SZY]; P = P.copy(); V, T, NN, SS, AA = [P], [F], [N], [S], [A]; n = len(P)
+        PT, S = S // 16, S % 16; F = F[(S[F[:, 0]] != SZY) & ~np.isin(PT[F[:, 0]], [int(v) for v in os.environ.get('BEZ', '').split(',') if v])]; P = P.copy(); V, T, NN, SS, AA = [P], [F], [N], [S], [A]; n = len(P)
         if nm.split('_')[0] in DIM:
             W, wr, wf, wrx = DIM[nm.split('_')[0]]; _, p2, n2, f2, s2, a2 = make('KOLO2' if nm[:3] in ('VAN', 'PIC') else 'KOLO', True)
             for x in (wf, wrx):

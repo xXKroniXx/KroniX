@@ -1,0 +1,107 @@
+/* Samochody od środka: vehicle.c (jazda, ruch uliczny), auta.c (części, zniszczenia, ogień, paliwo), auta_akcje.c (wsiadanie, kradzież,
+ * napad na kierowcę, maska, bagażnik, tankowanie). Układ auta: +x przód, +y góra, lewa strona (kierowca) = −z. */
+#ifndef AUTA_INT_H
+#define AUTA_INT_H
+#include "engine.h"
+#include "assets.h"
+#include "kx_phys.h"
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define MAXCARS 56
+#define NCOL 8
+enum { DR_HOOD, DR_L, DR_R, DR_TRUNK, DR_N };           /* co się otwiera */
+enum { GB_LAMPL = 1u << 20, GB_LAMPR = 1u << 21, GB_WINL = 1u << 22, GB_WINR = 1u << 23 }; /* Car.gone powyżej bitów części: reflektory, szyby w drzwiach */
+typedef struct {
+  float x, y, z, ang, speed, steer, /* y: wysokość kół (wiadukt, wzgórza) */
+        wheelT, lean, pitch, prevSpeed;
+  int type, col, alive, ai;
+  /* ruch uliczny (AI): odcinek grafu ulic i kierunek, następny odcinek, pas, droga wzdłuż odcinka, postęp łuku */
+  int e, dir, ne, nd, lane, nlane, turn;
+  float s, q;
+  int park, keep;     /* zaparkowane: indeks miejsca + 1; keep = nie usuwaj (auto gracza) */
+  int stuckT, hornT;
+  float crashT, avoidT, stallT; float creepT;
+  int misHold;                   /* auto fabularne czeka, aż gracz ruszy */
+  int wedgeT;                    /* klatki bez ruchu mimo gazu */
+  int veh;            /* pojazd w fizyce (kx_phys) */
+  float hp, smokeT;   /* stan techniczny 0..100 (zderzenia), dym z silnika */
+  int own, show;      /* 0 cudze, 1 własne, 2 kradzione; show = eksponat w salonie (nie wsiadasz) */
+  int cop, relocT, idleT, tryN; float tryT;    /* radiowóz: 1 pościg, 2 stoi (policjanci na zewnątrz); po zgubieniu trasy szuka ulicy */
+  float yield;        /* zjazd na bok przed syreną / wyprzedzanie: przesunięcie toru w prawo */
+  int mis, misDone;   /* auto z misji: 1 jedzie spokojnie do celu, 2 ucieka; misDone = dojechało */
+  float misV;         /* mnożnik prędkości */
+  /* auta.c */
+  float open[DR_N], openTo[DR_N], openV[DR_N]; /* wychylenie 0..1, cel, prędkość (sprężyna) */
+  unsigned gone, loose;          /* urwane i stłuczone (bity CP_* i GB_*); wiszące luzem (bity DR_*) */
+  RDent dent[R_MAXDENT]; int ndent;
+  float fuel;                    /* 0..100 % baku */
+  float fireT; int burnt;        /* pali się od tylu sekund; wrak */
+  int locked, keys;              /* zamek; 1 = silnik da się odpalić bez zabawy z przewodami */
+  int flat; float eng;           /* przebite opony (bity kół); 0..1 rozruch silnika */
+  CarTrunk tr; int trInit;       /* bagażnik; zawartość cudzych aut losuje się przy pierwszym otwarciu */
+  /* napad na kierowcę */
+  float aimT, panicT; int rolled, chance;
+} Car;
+extern Car cars[MAXCARS];
+extern int ncars, drive;
+
+typedef struct {
+  const char *name;
+  float L, W;          /* połowa długości i szerokości nadwozia */
+  float wr, wfx, wrx;  /* promień koła, oś przednia i tylna (x) */
+  float vmax, accel, grip; /* prędkość max (kafle/s), przyspieszenie, przyczepność skrętu */
+  int fixedCol;        /* 0 = kolor z palety */
+  uint32_t col;
+  float lx;            /* reflektory (x) */
+} VSpec;
+extern const VSpec VS[VT_N];
+extern const float VMASS[VT_N];
+extern float rideH[VT_N];
+typedef struct { float b, y, wx, wy; } CabSpec; /* oparcie (x), wysokość bioder, kierownica */
+extern const CabSpec CAB[VT_N];
+#define DRIVER_Z (-0.15f)
+#define WHEEL_TILT 0.68f
+/* zawiasy z tools/props/auta.py (ZAW): drzwi (tył, przód = zawias, dół, bok), maska (x i y od kabiny, x i y od chłodnicy), klapa (x, y zawiasu, x końca, pół szerokości) */
+typedef struct { float door[4], hood[4], lid[4]; } HingeSpec;
+extern const HingeSpec HINGE[VT_N];
+
+static inline float fwdx(float a) { return cosf(a); }
+static inline float fwdz(float a) { return -sinf(a); }
+static inline float wrap_pi(float a) { while (a > PI_F) a -= 2 * PI_F; while (a < -PI_F) a += 2 * PI_F; return a; }
+/* punkt z układu auta (y od podłoża pod kołami) do świata i z powrotem */
+V3 car_to_world(const Car *c, V3 p);
+V3 car_to_local(const Car *c, V3 p);
+
+/* vehicle.c */
+Car *car_new(void);
+void car_drop(int i);
+int car_start(Car *c, float v);
+u32 car_tint(const Car *c);
+int cabin_man(const Car *c, int i);
+void cars_take(int i);           /* gracz siada za kierownicą (bez animacji) */
+int cars_out_spot(int i, float *x, float *z); /* wolne miejsce obok auta do wysiadania */
+/* auta.c */
+void auto_init(Car *c);
+void auto_hit(int i, V3 p, float dv);       /* zderzenie: punkt świata, zmiana prędkości */
+int auto_split(const Car *c);               /* 1 = coś otwarte, urwane albo stłuczone: rysuj częściami */
+void auto_draw(Car *c, const M4 *body, u32 tint);
+void auto_fx(int i, float d2);
+void auto_update(void);
+void auto_debris_draw(void);
+void auto_reset(void);
+void auto_fix(Car *c, int body);            /* naprawa w warsztacie: silnik i opony, body = także blacha */
+void auto_part_off(int i, int part, V3 push);
+void auto_open(Car *c, int dr, float to);
+M4 auto_part_tf(const Car *c, int part);
+float auto_power(const Car *c);             /* 0..1: ile z gazu dociera na koła */
+/* auta_akcje.c */
+int akcja_active(void);
+void akcja_update(void);
+void akcja_draw(void);                      /* bohater w scenie wsiadania itd. */
+int akcja_cam(RCam *cam);
+void akcja_hud(void);
+void akcja_map(void);
+int akcja_driver_hidden(int i);             /* kierowca właśnie wysiada: nie rysuj go w kabinie */
+#endif

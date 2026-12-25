@@ -124,7 +124,7 @@ int load_game(void) {
   save_path(p, sizeof p);
   FILE *f = fopen(p, "r");
   if (!f) return 0;
-  static char line[1024];
+  static char line[1400];
   if (!fgets(line, sizeof line, f) || strncmp(line, "KRONIX3D", 8)) { fclose(f); return 0; }
   hero_new();
   combat_init();
@@ -222,6 +222,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "beat") && n >= 2) { printf("beat %s (tryb %d)\n", t[1], g_mode); tycoon_debug_beat(atoi(t[1])); }
   else if (!strcmp(t[0], "ledger")) tycoon_open();
   else if (!strcmp(t[0], "carshow")) cars_showcase();
+  else if (!strcmp(t[0], "auto")) auta_debug(n > 1 ? t[1] : "", n > 2 ? (float)atof(t[2]) : 0);
   else if (!strcmp(t[0], "drive")) printf("drive: %d\n", cars_enter());
   else if (!strcmp(t[0], "car")) cars_debug();
   else if (!strcmp(t[0], "man") && n >= 3) world_debug_man(human_find(t[1]), (float)atof(t[2]));
@@ -306,7 +307,7 @@ static int btn_parse(const char *s) {
 void testdrv_load(const char *path) {
   FILE *f = fopen(path, "r");
   if (!f) { fprintf(stderr, "brak skryptu testowego %s\n", path); return; }
-  char line[512];
+  char line[1400];
   while (fgets(line, sizeof line, f) && tdN < 4096) {
     line[strcspn(line, "\r\n")] = 0;
     if (!line[0] || line[0] == '#') continue;

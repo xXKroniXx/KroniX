@@ -1,0 +1,363 @@
+/* Części i zniszczenia aut: drzwi, maska i bagażnik na zawiasach, blacha gięta w miejscu uderzenia (r_deform), zderzaki i drzwi, które
+ * odpadają jako osobne bryły, stłuczone szyby i reflektory, przebite opony, para, dym, ogień i wybuch, paliwo w baku. */
+#include "auta_int.h"
+#include "kx_ui.h"
+#include "town_int.h"
+#include "kx_weather.h"
+extern KxWeather g_wx;
+
+const HingeSpec HINGE[VT_N] = {
+  {{-0.045f, 0.245f, 0.225f, 0.345f}, {0.296f, 0.575f, 0.900f, 0.555f}, {-0.842f, 0.512f, -1.030f, 0.285f}},
+  {{-0.110f, 0.215f, 0.225f, 0.335f}, {0.266f, 0.565f, 0.850f, 0.548f}, {-0.343f, 0.534f, -0.888f, 0.302f}},
+  {{-0.100f, 0.170f, 0.225f, 0.325f}, {0.236f, 0.555f, 0.830f, 0.545f}, {-0.366f, 0.504f, -0.862f, 0.293f}},
+  {{0.040f, 0.360f, 0.225f, 0.370f}, {0.416f, 0.600f, 1.200f, 0.585f}, {-1.126f, 0.530f, -1.325f, 0.300f}},
+  {{-0.045f, 0.245f, 0.225f, 0.345f}, {0.296f, 0.575f, 0.900f, 0.555f}, {-0.842f, 0.512f, -1.030f, 0.285f}},
+  {{-0.045f, 0.245f, 0.225f, 0.345f}, {0.296f, 0.575f, 0.900f, 0.555f}, {-0.842f, 0.512f, -1.030f, 0.285f}},
+  {{0.000f, 0.305f, 0.225f, 0.375f}, {0.356f, 0.600f, 1.000f, 0.575f}, {-1.100f, 0.240f, -1.100f, 0.360f}},
+  {{-0.035f, 0.245f, 0.225f, 0.355f}, {0.296f, 0.585f, 0.970f, 0.565f}, {-1.107f, 0.400f, -1.107f, 0.385f}}};
+
+typedef struct { GMesh paint, rest, glass; V3 lo, hi; int has; } PartM;
+static PartM PM[VT_N][CP_N];
+typedef struct { int used, body, type, part, burnt; u32 tint; V3 c; float t; } Debris;
+#define NDEBRIS 24
+static Debris deb[NDEBRIS];
+static struct { float x, y, z, t; } boom[6];
+static float rnd01(void) { return (rand() % 1000) / 1000.0f; }
+
+/* ---------------------------------------------------------------- układ auta */
+V3 car_to_world(const Car *c, V3 p) {
+  KxVehicle *v = kxv(c->veh);
+  if (!v) return v3(c->x + fwdx(c->ang) * p.x - fwdz(c->ang) * p.z, c->y + p.y, c->z + fwdz(c->ang) * p.x + fwdx(c->ang) * p.z);
+  return kxp_to_world(v->body, v3(p.x, p.y - rideH[c->type], p.z));
+}
+V3 car_to_local(const Car *c, V3 w) {
+  KxVehicle *v = kxv(c->veh);
+  if (!v) return v3(0, 0, 0);
+  M4 m = kxp_matrix(v->body); V3 d = v3(w.x - m.m[12], w.y - m.m[13], w.z - m.m[14]);
+  return v3(d.x * m.m[0] + d.y * m.m[1] + d.z * m.m[2], d.x * m.m[4] + d.y * m.m[5] + d.z * m.m[6] + rideH[c->type], d.x * m.m[8] + d.y * m.m[9] + d.z * m.m[10]);
+}
+
+/* ---------------------------------------------------------------- siatki części */
+void auta_build(void) {
+  static const char *const N[VT_N] = {"SEDAN", "COUPE", "ROADSTER", "LIMO", "TAXI", "POLICE", "VAN", "PICKUP"};
+  for (int t = 0; t < VT_N; t++)
+    for (int p = 0; p < CP_N; p++) {
+      PartM *q = &PM[t][p]; GMesh *g[3] = {&q->paint, &q->rest, &q->glass};
+      q->lo = v3(9, 9, 9); q->hi = v3(-9, -9, -9);
+      for (int k = 0; k < 3; k++) {
+        MB b; mb_init(&b); car_part(N[t], 1 << k, 0xFFFFFFFF, 1u << p, &b);
+        for (int i = 0; i < b.n; i++) {
+          const float *a = b.v[i].p; q->has = 1;
+          q->lo = v3(fminf(q->lo.x, a[0]), fminf(q->lo.y, a[1]), fminf(q->lo.z, a[2])); q->hi = v3(fmaxf(q->hi.x, a[0]), fmaxf(q->hi.y, a[1]), fmaxf(q->hi.z, a[2]));
+        }
+        *g[k] = gm_upload(&b); mb_free(&b);
+      }
+    }
+}
+static M4 about(V3 h, M4 r) { return m4_mul(m4_translate(h.x, h.y, h.z), m4_mul(r, m4_translate(-h.x, -h.y, -h.z))); }
+M4 auto_part_tf(const Car *c, int part) {
+  const HingeSpec *h = &HINGE[c->type];
+  switch (part) {
+    case CP_HOODL: case CP_HOODR: { /* skrzydła maski: zawias wzdłuż grzbietu */
+      float a = c->open[DR_HOOD] * 2.95f * (part == CP_HOODL ? 1 : -1), sl = atan2f(h->hood[3] - h->hood[1], h->hood[2] - h->hood[0]);
+      return about(v3(h->hood[0], h->hood[1], 0), m4_mul(m4_rotz(sl), m4_mul(m4_rotx(a), m4_rotz(-sl))));
+    }
+    case CP_DOORL: return about(v3(h->door[1], 0, -h->door[3]), m4_roty(-c->open[DR_L] * 1.15f));
+    case CP_DOORR: return about(v3(h->door[1], 0, h->door[3]), m4_roty(c->open[DR_R] * 1.15f));
+    case CP_LID:
+      if (c->type == VT_VAN) return about(v3(h->lid[0], 0, -h->lid[3]), m4_roty(-c->open[DR_TRUNK] * 1.95f));
+      if (c->type == VT_PICKUP) return about(v3(h->lid[0], h->lid[1], 0), m4_rotz(c->open[DR_TRUNK] * 1.60f));
+      return about(v3(h->lid[0], h->lid[1], 0), m4_rotz(-c->open[DR_TRUNK] * 1.25f));
+    case CP_LID2: return about(v3(h->lid[0], 0, h->lid[3]), m4_roty(c->open[DR_TRUNK] * 1.95f));
+  }
+  return m4_identity();
+}
+int auto_split(const Car *c) {
+  if (c->gone & (CP_ALL | GB_WINL | GB_WINR)) return 1;
+  for (int k = 0; k < DR_N; k++) if (c->open[k] > 0.004f) return 1;
+  return 0;
+}
+static void part_draw(const Car *c, int p, const M4 *m, u32 tint) {
+  const PartM *q = &PM[c->type][p];
+  if (!q->has) return;
+  r_draw(&q->paint, m, tint);
+  r_draw(&q->rest, m, c->burnt ? 0xFF4A4440 : 0);
+  if (!c->burnt && !(p == CP_DOORL && (c->gone & GB_WINL)) && !(p == CP_DOORR && (c->gone & GB_WINR))) r_draw_glass(&q->glass, m, 0x24FFFFFF);
+}
+void auto_draw(Car *c, const M4 *body, u32 tint) {
+  r_deform(c->dent, c->ndent);
+  for (int p = 0; p < CP_N; p++) {
+    if (c->gone >> p & 1) continue;
+    if (p == CP_ENGINE && c->open[DR_HOOD] < 0.02f && !(c->gone & (1u << CP_HOODL | 1u << CP_HOODR))) continue;
+    if (p == CP_BAY && c->open[DR_TRUNK] < 0.02f && !(c->gone & (1u << CP_LID | 1u << CP_LID2))) continue;
+    M4 m = m4_mul(*body, auto_part_tf(c, p));
+    if (p == CP_ENGINE || p == CP_BAY) r_deform(NULL, 0);
+    part_draw(c, p, &m, tint);
+    if (p == CP_ENGINE || p == CP_BAY) r_deform(c->dent, c->ndent);
+  }
+  r_deform(NULL, 0);
+}
+
+/* ---------------------------------------------------------------- urwane części: osobne bryły */
+void auto_reset(void) { memset(deb, 0, sizeof deb); memset(boom, 0, sizeof boom); }
+static void deb_free(Debris *d) { if (d->used) kxp_remove(d->body); d->used = 0; }
+void auto_part_off(int i, int part, V3 push) {
+  Car *c = &cars[i]; KxVehicle *v = kxv(c->veh); const PartM *q = &PM[c->type][part];
+  if (c->gone >> part & 1 || !v || !q->has) return;
+  M4 tf = auto_part_tf(c, part);
+  V3 mid = v3((q->lo.x + q->hi.x) / 2, (q->lo.y + q->hi.y) / 2, (q->lo.z + q->hi.z) / 2), he = v3((q->hi.x - q->lo.x) / 2, (q->hi.y - q->lo.y) / 2, (q->hi.z - q->lo.z) / 2), w = car_to_world(c, m4_point(tf, mid));
+  c->gone |= 1u << part;
+  Debris *d = &deb[0]; float old = -1;
+  for (int k = 0; k < NDEBRIS; k++) { if (!deb[k].used) { d = &deb[k]; break; } if (deb[k].t > old) { old = deb[k].t; d = &deb[k]; } }
+  deb_free(d);
+  int b = kxp_box(w, v3(fmaxf(he.x, 0.03f), fmaxf(he.y, 0.03f), fmaxf(he.z, 0.03f)), part == CP_BUMPF || part == CP_BUMPR ? 14 : 24, 0);
+  if (b < 0) return;
+  KxBody *B = kxp_body(b), *C = kxp_body(v->body); V3 pv = kxp_point_vel(v->body, w);
+  memcpy(B->q, C->q, sizeof B->q); B->noCollide = C->noCollide; B->fric = 0.7f;
+  B->v = v3add(pv, v3(push.x + (rnd01() - 0.5f) * 0.8f, push.y + 0.7f + rnd01(), push.z + (rnd01() - 0.5f) * 0.8f));
+  B->w = v3((rnd01() - 0.5f) * 7, (rnd01() - 0.5f) * 7, (rnd01() - 0.5f) * 7);
+  *d = (Debris){1, b, c->type, part, c->burnt, car_tint(c), mid, 0};
+}
+static void debris_update(float dt) {
+  for (int k = 0; k < NDEBRIS; k++) {
+    Debris *d = &deb[k];
+    if (!d->used) continue;
+    KxBody *b = kxp_body(d->body);
+    if (!b) { d->used = 0; continue; }
+    d->t += dt;
+    float dx = b->p.x - W.px, dz = b->p.z - W.pz, d2 = dx * dx + dz * dz;
+    if (b->p.y < -5 || d2 > 60 * 60 || (d->t > 25 && d2 > 14 * 14 && !r_visible_sphere(b->p.x, b->p.y, b->p.z, 0.6f)) || d->t > 240) deb_free(d);
+  }
+}
+void auto_debris_draw(void) {
+  for (int k = 0; k < NDEBRIS; k++) {
+    Debris *d = &deb[k];
+    KxBody *b = d->used ? kxp_body(d->body) : NULL;
+    if (!b || !r_visible_sphere(b->p.x, b->p.y, b->p.z, 0.8f)) continue;
+    M4 m = m4_mul(kxp_matrix(d->body), m4_translate(-d->c.x, -d->c.y, -d->c.z)); const PartM *q = &PM[d->type][d->part];
+    r_draw(&q->paint, &m, d->tint); r_draw(&q->rest, &m, d->burnt ? 0xFF4A4440 : 0);
+  }
+  if (r_shadow_active()) return;
+  for (int k = 0; k < 6; k++) { /* wybuch: błysk, kula ognia, pióropusz dymu, iskry */
+    float t = boom[k].t;
+    if (t <= 0 || t > 5) continue;
+    float x = boom[k].x, y = boom[k].y, z = boom[k].z;
+    if (t < 0.25f) r_glow(x, y + 0.6f, z, 7 - t * 12, 5 * (1 - t * 4), 3.6f * (1 - t * 4), 1.9f * (1 - t * 4));
+    for (int i = 0; i < 16; i++) {
+      float a = i * 2.399f, u = i / 16.0f, r = (0.25f + 1.25f * u) * fminf(1, t * 4.5f), h = 0.35f + u * 0.9f + t * (0.9f + 0.8f * u);
+      if (t < 0.9f) { float f = (1 - t / 0.9f) * (0.6f + 0.4f * sinf(i * 7.0f + t * 30)); r_glow(x + cosf(a) * r, y + h * 0.8f, z + sinf(a) * r, 1.0f + 0.9f * t, 2.6f * f, 1.0f * f, 0.22f * f); }
+      float s = 0.10f + 0.03f * (i % 3), al = 0.62f * fminf(1, t * 5) * CLAMP(1 - (t - 1.2f) / 3.6f, 0, 1);
+      r_puff(x + cosf(a) * r * 1.2f, y + h * 1.25f, z + sinf(a) * r * 1.2f, 0.7f + t * 0.42f, s, s * 0.94f, s * 0.88f, al);
+      if (t < 1.1f) { float vy = 3.5f + 2.5f * sinf(i * 3.1f), py = vy * t - 2.6f * t * t; if (py > -0.5f) r_glow(x + cosf(a * 1.7f) * t * (2.5f + 2 * u), y + 0.5f + py, z + sinf(a * 1.7f) * t * (2.5f + 2 * u), 0.10f, 2.4f, 1.3f, 0.4f); }
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- uszkodzenia */
+void auto_init(Car *c) {
+  unsigned h = (unsigned)((int)(c->x * 7) * 73856093 ^ (int)(c->z * 5) * 19349663 ^ c->type * 83492791 ^ c->col * 977);
+  h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15;
+  c->fuel = 28 + h % 68; c->eng = c->ai ? 1 : 0;
+  c->locked = !c->ai && !c->keep && (h >> 8) % 100 < (c->type == VT_POLICE || c->type == VT_LIMO ? 100 : c->type == VT_PICKUP ? 35 : 60);
+  c->keys = c->ai || c->keep || (!c->locked && (h >> 16) % 100 < 22);
+}
+void auto_fix(Car *c, int body) {
+  c->hp = 100; c->fireT = 0; c->burnt = 0; c->flat = 0;
+  if (body) { c->gone = c->loose = 0; c->ndent = 0; for (int k = 0; k < DR_N; k++) c->openTo[k] = 0; }
+}
+void auto_open(Car *c, int dr, float to) { c->openTo[dr] = to; if (to > 0) c->loose &= ~(1u << dr); }
+float auto_power(const Car *c) {
+  if (c->hp <= 0 || c->burnt || c->fuel <= 0.01f || c->eng < 1) return 0;
+  float k = c->hp >= 55 ? 1 : 0.55f + 0.45f * c->hp / 55;
+  if (c->hp < 32 && fmodf(g_time * 1.7f + c->hp, 1.0f) < 0.16f) k *= 0.15f; /* gubi zapłon */
+  if (c->fuel < 3 && fmodf(g_time * 1.1f, 1.0f) < 0.3f) k *= 0.2f;          /* dławi się resztką paliwa */
+  return k;
+}
+static void dent_add(Car *c, V3 p, V3 d, float r, float rough) {
+  float bd = 1e9f; int b = -1;
+  for (int k = 0; k < c->ndent; k++) { float dx = c->dent[k].x - p.x, dy = c->dent[k].y - p.y, dz = c->dent[k].z - p.z, q = dx * dx + dy * dy + dz * dz; if (q < bd) { bd = q; b = k; } }
+  if (b >= 0 && (bd < 0.16f * 0.16f || c->ndent >= R_MAXDENT)) { /* to samo miejsce: głębiej */
+    RDent *q = &c->dent[b]; float l;
+    q->dx += d.x * 0.6f; q->dy += d.y * 0.6f; q->dz += d.z * 0.6f; q->r = fminf(0.62f, fmaxf(q->r, r) + 0.02f); q->rough = fminf(0.8f, q->rough + rough * 0.4f);
+    l = sqrtf(q->dx * q->dx + q->dy * q->dy + q->dz * q->dz);
+    if (l > 0.26f) { q->dx *= 0.26f / l; q->dy *= 0.26f / l; q->dz *= 0.26f / l; }
+    return;
+  }
+  c->dent[c->ndent++] = (RDent){p.x, p.y, p.z, r, d.x, d.y, d.z, rough};
+}
+static void crack(Car *c, unsigned bit) { if (!(c->gone & bit)) { c->gone |= bit; float d = sqrtf((c->x - W.px) * (c->x - W.px) + (c->z - W.pz) * (c->z - W.pz)); if (d < 40) sfx_play_at(SFX_GLASS, d); } }
+static int chance(float k) { return rnd01() < k; }
+void auto_hit(int i, V3 wp, float dv) {
+  Car *c = &cars[i];
+  float L = VS[c->type].L, Wd = VS[c->type].W;
+  V3 p = car_to_local(c, wp);
+  int end = fabsf(p.x) / L > fabsf(p.z) / Wd, front = p.x > 0, left = p.z < 0;
+  float depth = CLAMP((dv - 1.6f) * 0.030f, 0.012f, 0.20f);
+  p.x = CLAMP(p.x, -L, L); p.z = CLAMP(p.z, -Wd, Wd); p.y = CLAMP(p.y + 0.12f, 0.30f, 0.52f);
+  if (end) dent_add(c, v3((front ? 1 : -1) * (L - 0.04f), p.y, p.z * 0.8f), v3((front ? -1 : 1) * depth, -depth * 0.12f, -p.z * depth * 0.4f), 0.34f + depth, CLAMP(dv * 0.05f, 0.08f, 0.45f));
+  else dent_add(c, v3(p.x, p.y + 0.04f, (left ? -1 : 1) * (Wd - 0.05f)), v3(0, 0, (left ? 1 : -1) * depth * 0.8f), 0.30f + depth, CLAMP(dv * 0.045f, 0.08f, 0.4f));
+  c->hp = fmaxf(0, c->hp - dv * (end ? front ? 3.0f : 1.1f : 1.6f));
+  V3 out = v3(0, 0, 0);
+  { float s = end ? (front ? 1 : -1) : 0, q = end ? 0 : (left ? -1 : 1); out = v3((fwdx(c->ang) * s - fwdz(c->ang) * q) * 1.4f, 0.4f, (fwdz(c->ang) * s + fwdx(c->ang) * q) * 1.4f); }
+  if (end && front) {
+    if (dv > 2.6f) c->gone |= p.z < 0.12f && chance(0.7f) ? GB_LAMPL : 0;
+    if (dv > 2.6f) c->gone |= p.z > -0.12f && chance(0.7f) ? GB_LAMPR : 0;
+    if (dv > 3.8f && chance((dv - 3.0f) * 0.22f)) auto_part_off(i, CP_BUMPF, out);
+    if (dv > 4.6f) { if (chance(0.7f)) c->loose |= 1u << DR_HOOD; if (dv > 6.5f && chance(0.35f)) { auto_part_off(i, chance(0.5f) ? CP_HOODL : CP_HOODR, v3(-out.x, 2.2f, -out.z)); } }
+    if (dv > 5.2f && chance(0.6f)) crack(c, 1u << CP_GLF);
+  } else if (end) {
+    if (dv > 3.4f && chance((dv - 2.6f) * 0.24f)) auto_part_off(i, CP_BUMPR, out);
+    if (dv > 4.2f && chance(0.7f)) c->loose |= 1u << DR_TRUNK;
+    if (dv > 4.0f && chance(0.6f)) crack(c, 1u << CP_GLB);
+    if (dv > 7.0f && chance(0.4f)) auto_part_off(i, CP_LID, out);
+  } else {
+    int dr = left ? DR_L : DR_R, dp = left ? CP_DOORL : CP_DOORR;
+    if (dv > 3.0f && chance(0.6f)) crack(c, left ? GB_WINL : GB_WINR);
+    if (dv > 3.6f && chance(0.6f)) crack(c, 1u << (left ? CP_GLL : CP_GLR));
+    if (dv > 4.4f && !(c->gone >> dp & 1)) { if (dv > 7.2f && chance(0.6f)) auto_part_off(i, dp, out); else if (chance(0.7f)) c->loose |= 1u << dr; }
+  }
+  if (dv > 9.5f && c->hp < 40 && end && front && chance(0.35f) && !c->fireT && !c->burnt) c->fireT = 0.01f;
+}
+/* cios łomem, łokciem albo kulą: pojedyncza szyba */
+void cars_glass(int i, int which) { static const unsigned B[6] = {1u << CP_GLF, GB_WINL, GB_WINR, 1u << CP_GLL, 1u << CP_GLR, 1u << CP_GLB}; if (i >= 0 && i < ncars) crack(&cars[i], B[CLAMP(which, 0, 5)]); }
+
+void cars_explode(int i) {
+  Car *c = &cars[i];
+  KxVehicle *v = kxv(c->veh);
+  if (c->burnt || !v) return;
+  float pd = sqrtf((c->x - W.px) * (c->x - W.px) + (c->z - W.pz) * (c->z - W.pz));
+  c->burnt = 1; c->hp = 0; c->fireT = 0.01f; c->fuel = 0; c->gone |= 1u << CP_GLF | 1u << CP_GLL | 1u << CP_GLR | 1u << CP_GLB | GB_WINL | GB_WINR | GB_LAMPL | GB_LAMPR;
+  sfx_play_at(SFX_EXPLOSION, pd * 0.4f);
+  if (pd < 26) gfx_shake((int)(20 - pd * 0.6f));
+  int k = 0; while (k < 5 && boom[k].t > 0 && boom[k].t < 5) k++;
+  boom[k].x = c->x; boom[k].y = c->y; boom[k].z = c->z; boom[k].t = 0.001f;
+  KxBody *b = kxp_body(v->body); b->sleeping = 0;
+  b->v.y += 2.6f; b->w.z += (rnd01() - 0.5f) * 3; b->w.x += (rnd01() - 0.5f) * 3;
+  static const int P[] = {CP_HOODL, CP_HOODR, CP_DOORL, CP_DOORR, CP_LID, CP_LID2, CP_BUMPF, CP_BUMPR};
+  for (int q = 0; q < 8; q++) if (chance(0.72f)) auto_part_off(i, P[q], v3((rnd01() - 0.5f) * 6, 2.0f + rnd01() * 3, (rnd01() - 0.5f) * 6));
+  for (int q = 0; q < 4; q++) dent_add(c, v3((rnd01() * 2 - 1) * 0.8f, 0.5f + rnd01() * 0.25f, (rnd01() * 2 - 1) * 0.35f), v3(0, -0.04f - rnd01() * 0.07f, 0), 0.4f, 0.5f);
+  for (int j = 0; j < ncars; j++) { /* fala uderzeniowa: sąsiednie auta */
+    Car *o = &cars[j]; float dx = o->x - c->x, dz = o->z - c->z, d = sqrtf(dx * dx + dz * dz) + 0.01f;
+    KxVehicle *ov = o->alive ? kxv(o->veh) : NULL;
+    if (j == i || !ov || d > 4.5f) continue;
+    float f = 1 - d / 4.5f;
+    kxp_wake(ov->body); kxp_impulse(ov->body, kxp_body(ov->body)->p, v3(dx / d * f * VMASS[o->type] * 2.6f, f * VMASS[o->type] * 1.1f, dz / d * f * VMASS[o->type] * 2.6f));
+    o->hp = fmaxf(0, o->hp - 70 * f); crack(o, 1u << CP_GLF); if (f > 0.5f && !o->mis && j != drive && !o->fireT && !o->burnt && chance(0.4f)) o->fireT = 4;
+  }
+  for (int e = 0; e < W.n; e++) { Ent *q = &W.ents[e]; float dx = q->x - c->x, dz = q->z - c->z, d = sqrtf(dx * dx + dz * dz); if (q->vis && !q->dead && q->d->type == ENT_MOB && d < 3.6f) combat_damage_ent(q, (int)(130 * (1 - d / 3.6f)) + 10); }
+  streetlife_blast(c->x, c->z, 3.4f);
+  if (pd < 4.2f && !g_autoplay) world_hurt_player(i == drive ? 75 : (int)(85 * (1 - pd / 4.2f)));
+  if (i == drive) cars_force_out();
+}
+
+/* kula z broni gracza: karoseria, szyba, opona, bak, kierowca. Zwraca 1, gdy trafiła w auto */
+int cars_bullet(float x, float y, float z, int dmg) {
+  for (int i = 0; i < ncars; i++) {
+    Car *c = &cars[i];
+    if (!c->alive || i == drive || fabsf(c->x - x) > 2.2f || fabsf(c->z - z) > 2.2f) continue;
+    V3 p = car_to_local(c, v3(x, y, z)); float L = VS[c->type].L, Wd = VS[c->type].W;
+    if (fabsf(p.x) > L + 0.12f || fabsf(p.z) > Wd + 0.12f || p.y < 0 || p.y > 0.98f) continue;
+    const HingeSpec *h = &HINGE[c->type]; KxVehicle *v = kxv(c->veh); if (v) kxp_wake(v->body);
+    if (p.y < 0.36f) for (int w = 0; w < 4; w++) { float wx = w < 2 ? VS[c->type].wfx : VS[c->type].wrx; if (fabsf(p.x - wx) < 0.19f && ((w & 1) ? p.z > 0.2f : p.z < -0.2f) && !(c->flat >> w & 1)) { c->flat |= 1 << w; sfx_play_at(SFX_TICK, 1); return 1; } }
+    if (p.x > h->hood[0] && p.y < h->hood[1] + 0.03f) { c->hp = fmaxf(0, c->hp - dmg * 0.16f); if (c->hp <= 0 && !c->fireT && !c->burnt && chance(0.12f)) c->fireT = 0.01f; }
+    if (p.y > 0.55f) {
+      if (fabsf(p.x - h->hood[0]) < 0.10f) crack(c, 1u << CP_GLF);
+      else if (p.x < h->lid[0] + 0.12f) crack(c, 1u << CP_GLB);
+      else crack(c, p.x > h->door[0] && p.x < h->door[1] + 0.05f ? (p.z < 0 ? GB_WINL : GB_WINR) : 1u << (p.z < 0 ? CP_GLL : CP_GLR));
+    } else {
+      dent_add(c, v3(p.x, p.y, p.z), v3(-p.x * 0.012f, 0, (p.z > 0 ? -1 : 1) * 0.012f), 0.07f, 0.5f);
+      if (p.x < -L * 0.72f && p.y < 0.38f) { c->fuel = fmaxf(0, c->fuel - 9); if (c->fuel > 0 && !c->fireT && !c->burnt && chance(0.05f)) c->fireT = 0.01f; }
+    }
+    return 1;
+  }
+  return 0;
+}
+
+/* ---------------------------------------------------------------- krok logiki */
+void auto_update(void) {
+  const float dt = 1.0f / 60;
+  for (int k = 0; k < 6; k++) if (boom[k].t > 0) { boom[k].t += dt; if (boom[k].t > 5) boom[k].t = 0; }
+  debris_update(dt);
+  for (int i = 0; i < ncars; i++) {
+    Car *c = &cars[i];
+    if (!c->alive) continue;
+    KxVehicle *v = kxv(c->veh);
+    float sp = fabsf(c->speed), acc = (c->speed - c->prevSpeed) * 60;
+    for (int k = 0; k < DR_N; k++) { /* skrzydła na sprężynie; luźne klapią od pędu i hamowania */
+      float to = c->openTo[k];
+      if (c->loose >> k & 1) {
+        float w = sinf(g_time * (7 + k * 1.3f) + i) * 0.5f + 0.5f;
+        to = k == DR_HOOD ? CLAMP(sp * 0.028f, 0.03f, 0.42f) * (0.7f + 0.3f * w) : k == DR_TRUNK ? 0.12f + CLAMP(sp * 0.02f, 0, 0.2f) * w : CLAMP(0.10f + acc * 0.06f + w * sp * 0.012f, 0.02f, 0.75f);
+        if (sp > 9 && k != DR_TRUNK && rand() % 900 == 0) { static const int P[DR_N] = {CP_HOODL, CP_DOORL, CP_DOORR, CP_LID}; auto_part_off(i, P[k], v3(0, 1.5f, 0)); if (k == DR_HOOD) auto_part_off(i, CP_HOODR, v3(0, 1.2f, 0)); c->loose &= ~(1u << k); }
+      } else if (k != DR_HOOD && k != DR_TRUNK && to > 0 && sp > 2.5f && c->ai) c->openTo[k] = 0; /* ruszył: drzwi się zatrzaskują */
+      if (to == c->open[k] && c->openV[k] == 0) continue;
+      c->openV[k] += ((to - c->open[k]) * 70 - c->openV[k] * 13.5f) * dt; c->open[k] += c->openV[k] * dt;
+      if (c->open[k] < 0) { c->open[k] = 0; c->openV[k] = 0; } if (c->open[k] > 1.04f) { c->open[k] = 1.04f; c->openV[k] = 0; }
+      if (fabsf(to - c->open[k]) < 0.002f && fabsf(c->openV[k]) < 0.01f) { c->open[k] = to; c->openV[k] = 0; }
+    }
+    if (v && c->flat) { /* kapcie: gorsza przyczepność, ściąga w bok, opór */
+      int n = 0, l = 0; for (int w = 0; w < 4; w++) if (c->flat >> w & 1) { n++; l += w & 1 ? -1 : 1; }
+      v->gripScale *= 1 - 0.10f * n; v->steerIn = CLAMP(v->steerIn + l * 0.07f * fminf(1, sp * 0.3f), -1, 1); v->throttle *= 1 - 0.13f * n;
+    }
+    if (i == drive && !g_autoplay && v) {
+      float was = c->fuel;
+      if (auto_power(c) > 0) c->fuel = fmaxf(0, c->fuel - (0.012f + 0.085f * fabsf(v->throttle)) * dt * (0.55f + VMASS[c->type] / 3100));
+      if (was > 12 && c->fuel <= 12) ui_toast("Resztka paliwa. Szukaj stacji benzynowej");
+      if (was > 0.01f && c->fuel <= 0.01f) { ui_toast("Bak jest pusty"); sfx_play(SFX_EMPTY); }
+    }
+    if (c->fireT > 0 && !c->burnt) {
+      float was = c->fireT;
+      c->fireT += dt; c->hp = fmaxf(0, c->hp - 9 * dt);
+      if (i == drive && was < 0.03f) ui_toast("Silnik się pali! Uciekaj z auta!");
+      if (((int)(c->fireT * 2)) % 3 == 0 && (int)(was * 2) != (int)(c->fireT * 2)) streetlife_scare(c->x, c->z, 6);
+      if (g_wx.now.rain > 0.5f && c->fireT > 5 && c->fireT < 5.1f && chance(0.5f)) c->fireT = 0; /* ulewa gasi */
+      if (c->fireT > 9.0f) { if (c->mis || c->show || S.maps[W.map].interior) { c->burnt = 1; c->fireT = 0.01f; } else cars_explode(i); }
+    } else if (c->burnt && c->fireT > 0) { c->fireT += dt; if (c->fireT > 26) c->fireT = 0; }
+  }
+}
+
+/* ---------------------------------------------------------------- para, dym, ogień */
+void auto_fx(int i, float d2) {
+  Car *c = &cars[i];
+  if (r_shadow_active() || d2 > 60 * 60) return;
+  const HingeSpec *h = &HINGE[c->type]; float ex = (h->hood[0] + h->hood[2]) * 0.5f, ey = h->hood[1];
+  if (c->fireT > 0) {
+    float f = c->burnt ? CLAMP(1.15f - c->fireT / 26, 0, 1) : CLAMP(c->fireT * 0.35f, 0.15f, 1), sx = c->burnt ? 1.5f : 0.5f; int n = d2 < 25 * 25 ? 18 : 9;
+    for (int k = 0; k < n; k++) {
+      float ph = fmodf(g_time * (1.1f + 0.13f * (k % 5)) + k * 0.381f, 1.0f), a = k * 2.4f + floorf(g_time * 1.3f + k * 0.381f) * 1.7f, r = 0.24f * (1 - ph * 0.6f), hot = (1 - ph) * f;
+      V3 p = car_to_world(c, v3(ex * (c->burnt ? 0.3f : 1) + cosf(a) * r * 1.6f * sx, ey * 0.85f, sinf(a) * r));
+      r_glow(p.x + sinf(g_time * 5 + k) * 0.04f * ph, p.y + ph * 0.75f * (0.5f + 0.5f * f), p.z, 0.34f * (1 - ph * 0.55f) * (0.6f + 0.4f * f), 2.3f * hot, (0.95f - 0.5f * ph) * hot, 0.16f * hot * (1 - ph));
+      if (k % 3 == 0) { float s = 0.05f; r_puff(p.x + g_wx.now.wind * ph * 0.2f, p.y + 0.45f + ph * 1.7f, p.z, 0.25f + ph * 0.75f, s, s, s, 0.55f * f * (1 - ph) * fminf(1, ph * 5)); }
+    }
+    return;
+  }
+  if (c->hp < 45 || c->burnt) { /* para z chłodnicy, a gdy silnik dogorywa — ciemny dym */
+    int dark = c->hp < 20, n = c->burnt ? 2 : c->hp < 20 ? 4 : 3; float g = c->burnt ? 0.16f : dark ? 0.13f : 0.72f;
+    if (c->ai || i == drive || c->hp < 20 || c->eng > 0) for (int k = 0; k < n; k++) {
+      float ph = fmodf(g_time * 0.7f + i * 0.37f + (float)k / n, 1.0f);
+      V3 p = car_to_world(c, v3(c->burnt ? 0 : h->hood[2] - 0.05f - ph * 0.15f, ey + 0.02f, (k % 2 ? 0.12f : -0.10f)));
+      r_puff(p.x + ph * ph * 0.35f, p.y + ph * 0.75f, p.z, 0.10f + ph * 0.42f, g, g, g * 0.98f, (dark ? 0.42f : 0.30f) * (1 - ph) * fminf(1, ph * 6) * (c->burnt ? 0.6f : CLAMP((50 - c->hp) / 25, 0.3f, 1)));
+    }
+  }
+}
+void auta_lights(void) { /* łuna ognia */
+  for (int i = 0; i < ncars; i++) {
+    Car *c = &cars[i];
+    if (!c->alive || c->fireT <= 0 || fabsf(c->x - W.px) + fabsf(c->z - W.pz) > 40) continue;
+    float f = (c->burnt ? CLAMP(1 - c->fireT / 26, 0, 1) : 1) * (0.8f + 0.2f * sinf(g_time * 17 + i) * sinf(g_time * 11));
+    r_light(c->x, c->y + 0.9f, c->z, 2.6f * f, 1.25f * f, 0.35f * f, 5.5f);
+  }
+  for (int k = 0; k < 6; k++) if (boom[k].t > 0 && boom[k].t < 0.8f) { float f = 1 - boom[k].t / 0.8f; r_light(boom[k].x, boom[k].y + 1.2f, boom[k].z, 9 * f, 5.5f * f, 2 * f, 11); }
+}
+
+/* ---------------------------------------------------------------- stan auta w zapisie gry (garage.c) */
+void cars_extra_get(int i, CarExtra *o) {
+  if (i < 0 || i >= ncars || !cars[i].alive) return;
+  Car *c = &cars[i];
+  o->fuel = c->fuel; o->gone = c->gone; o->loose = c->loose; o->flat = c->flat; o->nd = c->ndent; o->burnt = c->burnt; memcpy(o->dent, c->dent, sizeof o->dent); o->tr = c->tr; o->used = 1;
+}
+void cars_extra_set(int i, const CarExtra *o) {
+  if (i < 0 || i >= ncars || !cars[i].alive || !o->used) return;
+  Car *c = &cars[i];
+  c->fuel = o->fuel; c->gone = o->gone; c->loose = o->loose; c->flat = o->flat; c->ndent = CLAMP(o->nd, 0, R_MAXDENT); c->burnt = o->burnt; memcpy(c->dent, o->dent, sizeof c->dent); c->tr = o->tr; c->trInit = 1; c->locked = 0; c->keys = 1;
+}

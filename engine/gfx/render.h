@@ -161,6 +161,12 @@ void r_draw(const GMesh *m, const M4 *model, uint32_t tint);
 /* Przezroczyste szkło: rysowane po całej scenie (r_glow_flush), od najdalszego; tint = barwa, alfa = krycie samej szyby.
  * Odbicie ulicy i słońca jest osobno i nie słabnie z przezroczystością; w deszczu na szybie stoją krople. Nie rzuca cienia. */
 void r_draw_glass(const GMesh *m, const M4 *model, uint32_t tint);
+/* Wgniecenia: następne r_draw i r_draw_glass mają pogiętą blachę (w układzie modelu, normalne przeliczane w shaderze).
+ * (x,y,z) środek, r promień, (dx,dy,dz) przesunięcie w środku, rough 0..1 pogniecenie i otarcie. n = 0 wyłącza.
+ * Tablica d musi żyć do końca klatki (szyby rysują się później). */
+typedef struct { float x, y, z, r, dx, dy, dz, rough; } RDent;
+#define R_MAXDENT 12
+void r_deform(const RDent *d, int n);
 void r_draw_bones(const GMesh *m, const M4 *model, const M4 *bones, int nbones, uint32_t tint);
 void r_glow(float x, float y, float z, float size, float r, float g, float b); /* addytywna poświata */
 void r_glow_flush(void);

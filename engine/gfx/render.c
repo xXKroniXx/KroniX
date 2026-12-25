@@ -22,6 +22,7 @@ static const char *VS_WORLD =
   "layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec3 aUV;\n"
   "layout(location=3) in vec4 aCol; layout(location=4) in vec4 aBF;\n"
   "uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uBones[24]; uniform float uTime, uWind;\n"
+  "uniform int uND; uniform vec4 uDP[12]; uniform vec4 uDV[12]; /* wgniecenia (r_deform): środek i promień, przesunięcie i pogniecenie */\n"
   "out vec3 vPos; out vec3 vNrm; out vec3 vUV; out vec4 vCol; flat out int vFlags;\n"
   "void main(){\n"
   "  /* miękki skinning: druga kość z wagą aBF.w (0 = sztywno) */\n"
@@ -29,9 +30,16 @@ static const char *VS_WORLD =
   "  M = uModel * M;\n"
   "  vec3 p = aPos; int fl = int(aBF.y);\n"
   "  if ((fl & 16) != 0) p.xz += (sin(uTime*1.3 + aPos.y*2.0 + aPos.z)*0.02 + sin(uTime*3.7 + aPos.x*3.0 + aPos.y)*0.012*uWind)*aPos.y*vec2(1.0, 0.4)*(0.6 + uWind*1.6);\n"
+  "  vec3 nr = aNrm; float worn = 1.0;\n"
+  "  for (int i = 0; i < uND; i++) {\n"
+  "    vec3 q = aPos - uDP[i].xyz, v = uDV[i].xyz; float i2 = 1.0/(uDP[i].w*uDP[i].w), k = 1.0 - dot(q, q)*i2; if (k <= 0.0) continue;\n"
+  "    vec3 w1 = vec3(23.0, 41.0, 17.0), w2 = vec3(-37.0, 19.0, 53.0); float a = dot(aPos, w1) + float(i)*1.7, b = dot(aPos, w2), ru = uDV[i].w;\n"
+  "    float cr = 1.0 + ru*(0.6*sin(a) + 0.4*sin(b)), f = k*k; vec3 g = -4.0*k*i2*cr*q + f*ru*(0.6*cos(a)*w1 + 0.4*cos(b)*w2);\n"
+  "    p += v*f*cr; nr -= g*dot(v, nr)/max(0.35, 1.0 + dot(v, g)); worn *= 1.0 - 0.45*f*min(1.0, ru*2.0);\n"
+  "  }\n"
   "  vec4 wp = M * vec4(p, 1.0);\n"
-  "  vPos = wp.xyz; vNrm = mat3(M) * aNrm; vUV = aUV;\n"
-  "  vCol = vec4(pow(aCol.rgb, vec3(2.2)), aCol.a); vFlags = fl;\n"
+  "  vPos = wp.xyz; vNrm = mat3(M) * (uND > 0 ? normalize(nr) : nr); vUV = aUV;\n"
+  "  vCol = vec4(pow(aCol.rgb, vec3(2.2))*worn, aCol.a); vFlags = fl;\n"
   "  gl_Position = uVP * wp;\n"
   "}\n";
 
@@ -524,7 +532,7 @@ static unsigned compile(const char *vs, const char *fs, const char *name) {
 static struct {
   unsigned world, sky, glow, rain, bright, blur, down, final, post, cone, puff, shadow;
   /* uniformy świata */
-  int wVP, wModel, wBones, wTime, wTex, wCam, wNL, wLPos, wLCol, wLDir, wAmbSky, wAmbGround, wSunDir, wSunCol, wFogCol, wFogDens, wWet, wExp, wTint, wVM, wGlass;
+  int wVP, wModel, wBones, wTime, wTex, wCam, wNL, wLPos, wLCol, wLDir, wAmbSky, wAmbGround, wSunDir, wSunCol, wFogCol, wFogDens, wWet, wExp, wTint, wVM, wGlass, wND, wDP, wDV;
   unsigned worldTex, worldNrm;
   float mat[R_MAXMAT][4];           /* tabela materiałów (r_set_materials) */
   /* bufory */
@@ -707,7 +715,7 @@ int r_init(void) {
   R.wTex = uloc(w, "uTex"); R.wCam = uloc(w, "uCam"); R.wNL = uloc(w, "uNL"); R.wLPos = uloc(w, "uLPos"); R.wLCol = uloc(w, "uLCol"); R.wLDir = uloc(w, "uLDir");
   R.wAmbSky = uloc(w, "uAmbSky"); R.wAmbGround = uloc(w, "uAmbGround"); R.wSunDir = uloc(w, "uSunDir"); R.wSunCol = uloc(w, "uSunCol");
   R.wFogCol = uloc(w, "uFogCol"); R.wFogDens = uloc(w, "uFogDens"); R.wWet = uloc(w, "uWet"); R.wExp = uloc(w, "uExposure");
-  R.wTint = uloc(w, "uTint"); R.wVM = uloc(w, "uViewModel"); R.wGlass = uloc(w, "uGlass");
+  R.wTint = uloc(w, "uTint"); R.wVM = uloc(w, "uViewModel"); R.wGlass = uloc(w, "uGlass"); R.wND = uloc(w, "uND"); R.wDP = uloc(w, "uDP"); R.wDV = uloc(w, "uDV");
   glGenVertexArrays(1, &R.emptyVao);
   /* poświaty */
   glGenVertexArrays(1, &R.glowVao);
@@ -1219,7 +1227,19 @@ void r_draw(const GMesh *m, const M4 *model, uint32_t tint) {
 }
 
 enum { GLASSMAX = 96 };
-static struct { const GMesh *m; M4 tf; uint32_t tint; float d; } glassQ[GLASSMAX];
+static struct { const GMesh *m; M4 tf; uint32_t tint; float d; const RDent *dn; int nd; } glassQ[GLASSMAX];
+static const RDent *dentP; static int dentN;
+static void dents_set(const RDent *d, int n) { /* program świata musi być aktywny */
+  float a[R_MAXDENT * 4], b[R_MAXDENT * 4];
+  for (int i = 0; i < n; i++) { memcpy(a + i * 4, &d[i].x, 16); memcpy(b + i * 4, &d[i].dx, 16); }
+  if (n) { glUniform4fv(R.wDP, n, a); glUniform4fv(R.wDV, n, b); }
+  glUniform1i(R.wND, n);
+}
+void r_deform(const RDent *d, int n) {
+  if (R.smCasc || (!n && !dentN)) return;
+  dentP = d; dentN = n > R_MAXDENT ? R_MAXDENT : n;
+  dents_set(dentP, dentN);
+}
 static int nGlass;
 void r_draw_glass(const GMesh *m, const M4 *model, uint32_t tint) {
   if (!m || !m->n || R.smCasc || nGlass >= GLASSMAX) return;
@@ -1227,7 +1247,7 @@ void r_draw_glass(const GMesh *m, const M4 *model, uint32_t tint) {
   float dx = tf.m[12] - g_camPos.x, dy = tf.m[13] - g_camPos.y, dz = tf.m[14] - g_camPos.z, d = dx * dx + dy * dy + dz * dz;
   int i = nGlass++; /* sortowanie przez wstawianie: najdalsze najpierw */
   for (; i > 0 && glassQ[i - 1].d < d; i--) glassQ[i] = glassQ[i - 1];
-  glassQ[i].m = m; glassQ[i].tf = tf; glassQ[i].tint = tint; glassQ[i].d = d;
+  glassQ[i].m = m; glassQ[i].tf = tf; glassQ[i].tint = tint; glassQ[i].d = d; glassQ[i].dn = dentP; glassQ[i].nd = dentN;
 }
 static void glass_flush(void) {
   if (!nGlass) return;
@@ -1238,8 +1258,10 @@ static void glass_flush(void) {
     glUniform1f(R.wGlass, fmaxf(0.02f, (glassQ[i].tint >> 24) / 255.0f));
     glUniformMatrix4fv(R.wModel, 1, GL_FALSE, glassQ[i].tf.m);
     set_tint(glassQ[i].tint | 0xFF000000u);
+    if (glassQ[i].nd || (i && glassQ[i - 1].nd)) dents_set(glassQ[i].dn, glassQ[i].nd);
     draw_mesh(glassQ[i].m);
   }
+  if (glassQ[nGlass - 1].nd) dents_set(NULL, 0);
   glUniform1f(R.wGlass, 0);
   glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE); glDepthMask(GL_TRUE); glDisable(GL_BLEND);
   nGlass = 0;

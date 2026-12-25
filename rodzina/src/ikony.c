@@ -73,6 +73,20 @@ void item_mesh(const char *id, MB *out) {
     pt(0xFFECE6DA, L_CARPAINT); bx(-0.42f, 0, -0.27f, 0.42f, 0.30f, 0.27f, 0.03f); bx(-0.43f, 0.29f, -0.28f, 0.43f, 0.40f, 0.28f, 0.03f);
     cross(0, 0.40f, 0, 0.15f, 1); cross(0, 0.155f, 0.271f, 0.095f, 0);
     pt(0xFFB8BCC0, L_CHROME); bx(-0.27f, 0.23f, 0.27f, -0.20f, 0.34f, 0.295f, 0.006f); bx(0.20f, 0.23f, 0.27f, 0.27f, 0.34f, 0.295f, 0.006f);
+  } else if (IS("narzedzia")) {
+    pt(0xFFA83A28, L_CARPAINT); bx(-0.44f, 0, -0.17f, 0.44f, 0.24f, 0.17f, 0.015f); bx(-0.45f, 0.24f, -0.18f, 0.45f, 0.31f, 0.18f, 0.02f);
+    pt(0xFF3A3E42, L_CHROME); mb_cyl_x(B, v3(0, 0.40f, 0), 0.022f, 0.36f, 14, 3); bx(-0.19f, 0.30f, -0.015f, -0.165f, 0.41f, 0.015f, 0.004f); bx(0.165f, 0.30f, -0.015f, 0.19f, 0.41f, 0.015f, 0.004f);
+    pt(0xFFC8CCD0, L_CHROME); for (int s = -1; s <= 1; s += 2) bx(s * 0.28f - 0.035f, 0.17f, 0.168f, s * 0.28f + 0.035f, 0.29f, 0.19f, 0.006f);
+    pt(0xFFB9C2C8, L_CHROME); mb_cyl_x(B, v3(0.02f, 0.325f, 0.10f), 0.020f, 0.55f, 12, 3); mb_arch_z(B, v3(0.34f, 0.325f, 0.10f), 0.045f, 0.022f, 0.02f, 0.9f, 2 * PI_F - 0.9f + 0.9f, 18);
+  } else if (IS("kanister")) {
+    pt(0xFF9A2A20, L_CARPAINT); bx(-0.27f, 0, -0.12f, 0.27f, 0.62f, 0.12f, 0.035f);
+    pt(0xFF84221A, L_CARPAINT); bx(-0.20f, 0.10f, 0.10f, 0.20f, 0.50f, 0.135f, 0.015f); bx(-0.20f, 0.10f, -0.135f, 0.20f, 0.50f, -0.10f, 0.015f);
+    pt(0xFFF0E4C8, L_LINEN); bx(-0.13f, 0.24f, 0.12f, 0.13f, 0.36f, 0.140f, 0.004f);
+    pt(0xFF84221A, L_CARPAINT); mb_cyl_x(B, v3(-0.03f, 0.72f, 0), 0.026f, 0.30f, 12, 3); bx(-0.19f, 0.61f, -0.022f, -0.145f, 0.735f, 0.022f, 0.006f); bx(0.085f, 0.61f, -0.022f, 0.13f, 0.735f, 0.022f, 0.006f);
+    pt(0xFFC9A050, L_BRASS); cy(0.20f, 0.60f, 0, 0.055f, 0.055f, 0.09f, 3);
+  } else if (IS("wytrychy")) {
+    pt(0xFF5A3A22, L_LEATHER); bx(-0.42f, 0, -0.24f, 0.42f, 0.035f, 0.24f, 0.012f); pt(0xFF7A5232, L_LEATHER); bx(-0.42f, 0.03f, -0.02f, 0.42f, 0.055f, 0.10f, 0.010f);
+    for (int k = 0; k < 6; k++) { float x = -0.33f + k * 0.13f; pt(0xFFC4CACE, L_CHROME); mb_cyl_z(B, v3(x, 0.060f, 0.0f), 0.013f, 0.40f, 10, 3); bx(x - 0.02f, 0.05f, -0.215f + 0.01f * (k % 3), x + 0.013f, 0.072f, -0.190f + 0.01f * (k % 3), 0.003f); pt(0xFF2A2420, L_LEATHER); bx(x - 0.022f, 0.045f, 0.10f, x + 0.022f, 0.078f, 0.215f, 0.008f); }
   } else if (IS("bandaz")) {
     pt(0xFFF1EBDD, L_LINEN); mb_cyl_z(B, v3(-0.17f, 0.17f, 0), 0.17f, 0.34f, 32, 3); mb_box(B, v3(-0.17f, 0, -0.17f), v3(0.14f, 0.012f, 0.17f));
     pt(0xFFD8CDB8, L_LINEN); mb_cyl_z(B, v3(-0.17f, 0.17f, 0.005f), 0.05f, 0.345f, 16, 3);

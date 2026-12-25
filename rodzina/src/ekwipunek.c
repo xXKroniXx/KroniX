@@ -128,6 +128,8 @@ static const GMesh *item_gm(int it) {
   return &itemG[it];
 }
 
+const GMesh *item_gmesh(int it, float *r) { const GMesh *g = item_gm(it); *r = itemR[it]; return g; }
+
 /* ---------------------------------------------------------------- stan */
 static void collect(void) {
   static const int ORDER[] = {IT_HEAL, IT_ELIXIR, IT_AMMO, IT_ARMOR, IT_CHARM, IT_WEAPON, IT_MANA, IT_KEY};

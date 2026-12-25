@@ -261,6 +261,24 @@ type weapon
 power 3
 price 1200
 
+@item narzedzia
+name "Skrzynka narzędziowa"
+desc "Klucze, młotek i szczypce. Pod maską naprawisz silnik prawie do pełna."
+type key
+price 90
+
+@item kanister
+name "Kanister benzyny"
+desc "Pięć galonów. Podnieś maskę i dolej do baku."
+type key
+price 12
+
+@item wytrychy
+name "Komplet wytrychów"
+desc "Hartowana stal, skórzane etui. Zapadki w zamku chodzą wolniej."
+type key
+price 140
+
 @item koperta
 name "Koperta z haraczem"
 desc "Pieniądze z Małej Italii dla Dona."

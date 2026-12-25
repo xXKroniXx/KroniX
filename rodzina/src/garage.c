@@ -9,6 +9,7 @@ typedef struct {
   int used, type, col, out;     /* out: 0 w garażu, 1 stoi w mieście, 2 do podstawienia przed drzwiami */
   float hp, x, z, ang;
   int idx;                      /* auto w vehicle.c na bieżącej mapie albo -1 */
+  CarExtra ex;                  /* paliwo, zniszczenia, bagażnik */
 } Own;
 static Own own[MAXOWN], hot;    /* hot: ostatnie kradzione auto zostawione w mieście */
 static int stage = -1, stageKind;  /* auto na podeście: indeks w vehicle.c; 1 salon, 2 warsztat */
@@ -27,7 +28,7 @@ void garage_reset(void) {
 static void own_sync(Own *o) {
   CarInfo c;
   if (!o->used || o->idx < 0 || !in_city()) return;
-  if (cars_info(o->idx, &c)) { o->x = c.x; o->z = c.z; o->ang = c.ang; o->hp = c.hp; o->col = c.col; }
+  if (cars_info(o->idx, &c)) { o->x = c.x; o->z = c.z; o->ang = c.ang; o->hp = c.hp; o->col = c.col; cars_extra_get(o->idx, &o->ex); }
 }
 /* kradzione auto, którym gracz jeździł: zapamiętaj to najbliższe */
 static void hot_sync(void) {
@@ -43,7 +44,8 @@ static void hot_sync(void) {
   }
   if (b < 0) { hot.used = 0; return; }
   cars_info(b, &c);
-  hot = (Own){1, c.type, c.col, 1, c.hp, c.x, c.z, c.ang, b};
+  hot = (Own){1, c.type, c.col, 1, c.hp, c.x, c.z, c.ang, b, {0}};
+  cars_extra_get(b, &hot.ex);
 }
 void garage_map_leaving(void) {
   for (int i = 0; i < MAXOWN; i++) { own_sync(&own[i]); }
@@ -55,7 +57,7 @@ static void put_out(Own *o, int own_) {
   if (o->out == 2 && !cars_curb_spot(W.px, W.pz, &o->x, &o->z, &o->ang)) { o->x = W.px + 1.6f; o->z = W.pz + 1.6f; }
   o->out = 1;
   o->idx = cars_place(o->type, o->col, o->x, o->z, o->ang, 1);
-  if (o->idx >= 0) cars_set(o->idx, own_, o->hp, 0);
+  if (o->idx >= 0) { cars_set(o->idx, own_, o->hp, 0); cars_extra_set(o->idx, &o->ex); }
 }
 static int place_show(int type, int col, float x, float z, float ang) {
   int i = cars_place(type, col, x, z, ang, 1);
@@ -80,14 +82,42 @@ void garage_map_loaded(void) {
     stage = k < MAXOWN ? place_show(own[k].type, own[k].col, stX, stZ, stAng) : place_show(VT_SEDAN, 3, stX, stZ, stAng);
   }
 }
+static void save_ex(FILE *f, const Own *o) { /* drugi wiersz auta: paliwo, zniszczenia, wgniecenia, bagażnik */
+  const CarExtra *e = &o->ex;
+  if (!e->used) return;
+  fprintf(f, "autox %d %.1f %u %u %d %d %d", o == &hot, e->fuel, e->gone, e->loose, e->flat, e->burnt, e->tr.cash);
+  for (int w = 1; w < WPN_COUNT; w++) fprintf(f, " %d %d", e->tr.wpn[w], e->tr.ammo[w]);
+  for (int k = 0; k < e->nd; k++) { const RDent *d = &e->dent[k]; fprintf(f, " d %.2f %.2f %.2f %.2f %.3f %.3f %.3f %.2f", d->x, d->y, d->z, d->r, d->dx, d->dy, d->dz, d->rough); }
+  for (int k = 0; k < TRUNK_N; k++) if (e->tr.it[k].n > 0) fprintf(f, " i %s %d", S.items[e->tr.it[k].id].id, e->tr.it[k].n);
+  fputc('\n', f);
+}
+static void load_ex(const char *s) {
+  char b[1400], *t[200], *q = b; int n = 0, i = 9;
+  snprintf(b, sizeof b, "%s", s);
+  while (n < 200 && (t[n] = strtok(q, " \r\n"))) { q = NULL; n++; }
+  if (n < 7 + 2 * (WPN_COUNT - 1)) return;
+  Own *o = NULL;
+  if (atoi(t[0])) o = &hot; else for (int k = 0; k < MAXOWN; k++) if (own[k].used) o = &own[k];
+  if (!o || !o->used) return;
+  CarExtra *e = &o->ex; memset(e, 0, sizeof *e);
+  e->used = 1; e->fuel = CLAMP((float)atof(t[1]), 0, 100); e->gone = (unsigned)strtoul(t[2], 0, 10); e->loose = (unsigned)strtoul(t[3], 0, 10); e->flat = atoi(t[4]) & 15; e->burnt = atoi(t[5]) != 0; e->tr.cash = atoi(t[6]);
+  i = 7;
+  for (int w = 1; w < WPN_COUNT; w++, i += 2) { e->tr.wpn[w] = (u8)(atoi(t[i]) != 0); e->tr.ammo[w] = (short)atoi(t[i + 1]); }
+  for (int m = 0; i < n;) {
+    if (t[i][0] == 'd' && !t[i][1] && i + 8 < n) { if (e->nd < R_MAXDENT) { float v[8]; for (int k = 0; k < 8; k++) v[k] = CLAMP((float)atof(t[i + 1 + k]), -2, 2); e->dent[e->nd++] = (RDent){v[0], v[1], v[2], fmaxf(0.02f, v[3]), v[4], v[5], v[6], v[7]}; } i += 9; }
+    else if (t[i][0] == 'i' && !t[i][1] && i + 2 < n) { int it = item_find(t[i + 1]), c = atoi(t[i + 2]); if (it >= 0 && c > 0 && m < TRUNK_N) { e->tr.it[m].id = (short)it; e->tr.it[m++].n = (short)c; } i += 3; }
+    else i++;
+  }
+}
 void garage_save(FILE *f) {
   for (int i = 0; i < MAXOWN; i++) {
     Own *o = &own[i];
     own_sync(o);
     if (o->used) fprintf(f, "auto %d %d %d %.1f %.2f %.2f %.3f\n", o->type, o->col, o->out, o->hp, o->x, o->z, o->ang);
+    if (o->used) save_ex(f, o);
   }
   if (in_city()) hot_sync();
-  if (hot.used) fprintf(f, "autok %d %d %.1f %.2f %.2f %.3f\n", hot.type, hot.col, hot.hp, hot.x, hot.z, hot.ang);
+  if (hot.used) { fprintf(f, "autok %d %d %.1f %.2f %.2f %.3f\n", hot.type, hot.col, hot.hp, hot.x, hot.z, hot.ang); save_ex(f, &hot); }
 }
 int garage_load_line(const char *line) {
   Own o = {.used = 1, .idx = -1, .out = 1};
@@ -97,6 +127,7 @@ int garage_load_line(const char *line) {
       for (int i = 0; i < MAXOWN; i++) if (!own[i].used) { own[i] = o; break; }
     return 1;
   }
+  if (!strncmp(line, "autox ", 6)) { load_ex(line + 6); return 1; }
   if (!strncmp(line, "autok ", 6)) {
     if (sscanf(line + 6, "%d %d %f %f %f %f", &o.type, &o.col, &o.hp, &o.x, &o.z, &o.ang) == 6 && cars_spec(o.type, &v)) hot = o;
     return 1;
@@ -134,7 +165,12 @@ static Own *list(int k, int *n) { /* auta w warsztacie: własne, na końcu kradz
   return r;
 }
 static int value_of(const Own *o) { VehInfo v; cars_spec(o->type, &v); return (int)((v.price ? v.price : 500) * (0.25f + 0.0035f * o->hp)); }
-static int fix_cost(const Own *o) { return o->hp > 99 ? 0 : 5 + (int)((100 - o->hp) * 0.7f); }
+static int fix_cost(const Own *o) { /* silnik, blacha, szyby, opony; w cenie pełny bak */
+  int d = o->ex.nd * 3 + (o->ex.burnt ? 140 : 0);
+  for (int k = 0; k < 24; k++) d += (o->ex.gone >> k & 1) * 4;
+  for (int k = 0; k < 4; k++) d += (o->ex.flat >> k & 1) * 3 + (o->ex.loose >> k & 1) * 2;
+  return o->hp > 99 && !d ? 0 : 5 + (int)((100 - o->hp) * 0.7f) + d;
+}
 static void stage_set(int type, int col) {
   if (stage >= 0) cars_remove(stage);
   stage = place_show(type, col, stX, stZ, stAng);
@@ -143,7 +179,7 @@ static void refresh(void) {
   if (salon) { VehInfo v; cars_spec(OFFER[sel], &v); stage_set(OFFER[sel], colr); return; }
   int n;
   Own *o = list(sel, &n);
-  if (o) { colr = o->col; stage_set(o->type, o->col); }
+  if (o) { colr = o->col; stage_set(o->type, o->col); cars_extra_set(stage, &o->ex); cars_set(stage, 0, o->hp, 1); }
 }
 void garage_open(int isSalon) {
   int n;
@@ -169,7 +205,8 @@ static void act(int a) {
     cars_spec(OFFER[sel], &v);
     if (k >= MAXOWN) { ui_toast("Masz już sześć aut. Sprzedaj któreś w warsztacie"); sfx_play(SFX_CANCEL); return; }
     if (!pay(v.price)) return;
-    own[k] = (Own){1, OFFER[sel], colr, 2, 100, 0, 0, 0, -1};
+    own[k] = (Own){1, OFFER[sel], colr, 2, 100, 0, 0, 0, -1, {0}};
+    own[k].ex.used = 1; own[k].ex.fuel = 100;
     snprintf(b, sizeof b, "%s jest twój. Czeka przed salonem", v.name);
     ui_toast(b);
     game_set_mode(MODE_WORLD);
@@ -188,7 +225,8 @@ static void act(int a) {
     ui_toast("Auto będzie stało przed warsztatem"); sfx_play(SFX_CAR);
   } else if (a == A_FIX && fix_cost(o)) {
     if (!pay(fix_cost(o))) return;
-    o->hp = 100; sfx_play(SFX_RELOAD); ui_toast("Silnik chodzi jak zegarek");
+    o->hp = 100; { CarTrunk t = o->ex.tr; memset(&o->ex, 0, sizeof o->ex); o->ex.tr = t; o->ex.used = 1; o->ex.fuel = 100; }
+    refresh(); sfx_play(SFX_RELOAD); ui_toast("Blacha prosta, silnik chodzi jak zegarek");
   } else if (a == A_PAINT && colr != o->col && !v.fixed) {
     if (!pay(30)) return;
     o->col = colr; refresh();
@@ -261,7 +299,7 @@ void garage_update(void) {
   if (sel != os || colr != oc) {
     sfx_play(SFX_BLIP);
     if (salon) refresh();
-    else if (sel != os) stage_set(o->type, o->col);
+    else if (sel != os) refresh();
     else if (stage >= 0) cars_paint(stage, colr);
   }
   if (bcur >= nb) bcur = nb - 1;

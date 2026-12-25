@@ -333,6 +333,10 @@ typedef struct {
 extern World W;
 
 void world_audio(void);
+/* bagażnik i stan auta zapamiętywany w garażu */
+#define TRUNK_N 10
+typedef struct { int cash; u8 wpn[WPN_COUNT]; short ammo[WPN_COUNT]; struct { short id, n; } it[TRUNK_N]; } CarTrunk; /* id -1/0 z n = 0: puste */
+typedef struct { int used; float fuel; unsigned gone, loose; int flat, nd, burnt; RDent dent[R_MAXDENT]; CarTrunk tr; } CarExtra;
 /* samochody (vehicle.c) */
 void cars_build(void);
 void cars_init_map(void);
@@ -348,6 +352,30 @@ typedef struct { float x, y, z, ang, speed, hp; int type, col, own, cop, ai, pol
 enum { VT_SEDAN, VT_COUPE, VT_ROADSTER, VT_LIMO, VT_TAXI, VT_POLICE, VT_VAN, VT_PICKUP, VT_N };
 typedef struct { const char *name; float vmax, accel, grip, mass; int price, fixed; float L; } VehInfo; /* fixed: stały lakier */
 int cars_count(void);
+void cars_extra_get(int i, CarExtra *o);
+void cars_extra_set(int i, const CarExtra *o);
+void cars_fix(int i, int body);                          /* warsztat: body = także blacha i szyby */
+/* auta.c, auta_akcje.c: części, zniszczenia, wsiadanie, kradzież, maska, bagażnik, paliwo */
+void auta_build(void);
+void auta_lights(void);
+int cars_bullet(float x, float y, float z, int dmg);
+void cars_glass(int i, int which);
+void cars_explode(int i);
+int auta_use(void);                                      /* E przy aucie; 1 = obsłużone */
+const char *auta_prompt(void);                           /* podpowiedź interakcji albo NULL */
+int akcja_active(void);
+void akcja_update(void);
+int akcja_cam(RCam *cam);
+void akcja_draw(void);
+void akcja_hud(void);
+void auta_debug(const char *what, float a);
+/* ludzie.c: kierowca wysiada z rękami w górze (type: typ postaci); wybuch przewraca ludzi */
+int streetlife_surrender(float x, float z, float ang, int type, int thrown);
+void cars_scare(float x, float z);
+void akcja_exit(void);
+void akcja_trunk_draw(void);
+const GMesh *item_gmesh(int item, float *radius); /* ekwipunek.c */
+void streetlife_blast(float x, float z, float r);
 int cars_info(int i, CarInfo *o);
 int cars_spec(int type, VehInfo *o);
 u32 cars_color(int k);
@@ -599,6 +627,8 @@ void tycoon_save(FILE *f);
 int tycoon_load_line(const char *line);
 int tycoon_active(void);
 int tycoon_day(void);
+int tycoon_fame(void);         /* 0..~110: sława i siła rodziny (szacunek, ludzie, dzielnice) */
+int tycoon_strength(void);     /* siła zbrojna rodziny: żołnierze i zaufani ludzie na wolności */
 void tycoon_travel_open(void);
 void tycoon_travel_update(void);
 void tycoon_travel_draw(void);

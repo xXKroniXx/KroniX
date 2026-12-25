@@ -66,7 +66,7 @@ static float bullet_block_t(float ox, float oy, float oz, float dx, float dy, fl
     if (k % 6 == 0) g = world_ground_at(x, ya, z);
     float y = ya - g;
     if (y < 0.0f) return t;
-    if (k % 3 == 0 && t > 0.4f && y < 0.72f && cars_block(x, z, -0.05f)) return t; /* karoseria osłania */
+    if (k % 3 == 0 && t > 0.4f && y < 0.84f && cars_block(x, z, -0.05f)) return t; /* karoseria osłania */
     int tx = (int)floorf(x), tz = (int)floorf(z);
     if (world_solid_at(x, z)) {
       MapDef *m = &S.maps[W.map];
@@ -169,7 +169,7 @@ static float player_shot(float spreadYaw, float spreadPitch, int dmg, float rang
     C.hitMark = head ? 14 : 8;
     spark(W.px + dx * ht, oy + dy * ht, W.pz + dz * ht, 0xFFB13E53);
   } else if (wt < range) {
-    if (H.weapon != WPN_FISTS) spark(W.px + dx * wt, oy + dy * wt, W.pz + dz * wt, 0xFFFFCD75);
+    if (H.weapon != WPN_FISTS) { float qx = W.px + dx * wt, qy = oy + dy * wt, qz = W.pz + dz * wt; spark(qx, qy, qz, 0xFFFFCD75); if (cars_bullet(qx + dx * 0.04f, qy + dy * 0.04f, qz + dz * 0.04f, dmg)) sfx_play_at(SFX_HIT, wt); }
   }
   return e ? ht : wt;
 }
@@ -203,7 +203,7 @@ static void fire(void) {
     C.flashT = 4;
 
     alert_noise(W.px, W.pz, 16.0f);
-    if (!S.maps[W.map].interior) { streetlife_scare(W.px, W.pz, 15); law_crime(CR_SHOT, W.px, W.pz); }
+    if (!S.maps[W.map].interior) { streetlife_scare(W.px, W.pz, 15); cars_scare(W.px, W.pz); law_crime(CR_SHOT, W.px, W.pz); }
   } else { /* cios: lewy, prawy, a co trzeci to sierpowy; trafia dopiero po wyproście ręki */
     if (C.comboT <= 0) C.combo = 0;
     C.hand = C.combo % 3 == 1 ? 0 : C.combo % 3 == 0;

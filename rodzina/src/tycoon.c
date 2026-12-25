@@ -1109,6 +1109,8 @@ void tycoon_init(void) {
 }
 
 int tycoon_active(void) { return T.active; }
+int tycoon_strength(void) { if (!T.active) return 0; int p = T.soldiers * 2; for (int i = 0; i < T.nmen; i++) if (T.men[i].status == MS_OK) p += T.men[i].fight * 3 + T.men[i].lvl * 2 + (T.men[i].capo ? 5 : 0); return p; }
+int tycoon_fame(void) { if (!T.active) return 0; int p = T.respect / 3 + tycoon_strength() / 4 + dist_count(0) * 5; return CLAMP(p, 0, 110); }
 int tycoon_day(void) { return T.day; }
 
 static int var_or(const char *n, int def) { int v = var_find(n, 0); return v >= 0 ? H.vars[v] : def; }
