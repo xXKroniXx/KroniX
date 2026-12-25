@@ -21,6 +21,7 @@ typedef struct {
   float lastD; int stuck; /* wykrywanie zablokowania o przeszkodę */
   HairState hair; float prevAng;
   float kvx, kvz, knockT, knockMax, panicT; /* potrącenie: lot, leżenie, wstawanie, ucieczka */
+  HumanAnim an; HumanStyle style;
 } Ped;
 static Ped peds[MAXPED];
 static int pedTypes[16], npedTypes, active, nped;
@@ -46,6 +47,8 @@ static int spawn_ped(Ped *p, float cx, float cz, float rmin, float rmax) {
     p->lane = (rnd(100) - 50) / 250.0f;
     p->speed = 0.85f + rnd(100) / 250.0f;
     p->type = pedTypes[rnd(npedTypes)];
+    human_style(p->type, (unsigned)rnd(30000) + 1, &p->style);
+    p->speed = human_walk_speed(p->type, &p->style, 0) * (0.95f + rnd(100) / 500.0f);
     p->animT = rnd(1000) / 100.0f;
     p->ang = atan2f((float)p->dx, (float)p->dz);
     p->alive = 1;
@@ -549,6 +552,7 @@ void streetlife_draw(void) {
       human_hair_step(&p->hair, p->pause > 0 || p->cross == 1 ? 0 : p->speed, da / (dt > 0 ? dt : 1.0f / 60), dt);
       hp.hairX = p->hair.ax; hp.hairZ = p->hair.az;
     }
+    hp.st = &p->an; hp.style = &p->style;
     human_draw(p->type, p->x, gy, p->z, p->ang, &hp, 0);
   }
   if (!trainBuilt) return;

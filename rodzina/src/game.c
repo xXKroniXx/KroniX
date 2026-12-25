@@ -183,9 +183,9 @@ void game_set_mode(int m) {
 void game_debug(const char *cmdline) {
   char buf[256];
   snprintf(buf, sizeof buf, "%s", cmdline);
-  char *t[8];
+  char *t[14];
   int n = 0;
-  for (char *s = strtok(buf, " "); s && n < 8; s = strtok(NULL, " ")) t[n++] = s;
+  for (char *s = strtok(buf, " "); s && n < 14; s = strtok(NULL, " ")) t[n++] = s;
   if (!n) return;
   if (!strcmp(t[0], "newgame")) {
     script_abort();
@@ -222,6 +222,11 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "carshow")) cars_showcase();
   else if (!strcmp(t[0], "drive")) printf("drive: %d\n", cars_enter());
   else if (!strcmp(t[0], "car")) cars_debug();
+  else if (!strcmp(t[0], "man") && n >= 3) world_debug_man(human_find(t[1]), (float)atof(t[2]));
+  else if (!strcmp(t[0], "drop") && n >= 4) world_debug_drop((float)atof(t[1]), (float)atof(t[2]), (float)atof(t[3])); /* siła, kierunek, wysokość */
+  else if (!strcmp(t[0], "raise")) world_debug_raise();
+  else if (!strcmp(t[0], "go") && n >= 5) world_debug_go((float)atof(t[1]), (float)atof(t[2]), (float)atof(t[3]), atoi(t[4])); /* obrót, przód, bok, animacja */
+  else if (!strcmp(t[0], "clip") && n >= 2) world_debug_clip(human_clip(t[1]), n > 2 ? (float)atof(t[2]) : -1); /* clip NAZWA [0..1]: poza ustawionych postaci */
   else if (!strcmp(t[0], "lineup") && n >= 4) { /* lineup ANIM YAW typ1 typ2 ... */
     int ty[8], k = 0;
     for (int i = 3; i < n && k < 8; i++) { int h = human_find(t[i]); if (h >= 0) ty[k++] = h; }

@@ -289,6 +289,7 @@ typedef struct {
   int patrol, patT; float patX, patZ; /* patrol między homeX/Z a patX/Z: 1 tam, 2 z powrotem; patT = postój z rozglądaniem */
   int atTable;        /* siedzi na krześle przy stoliku z mapy (nie rysuj własnego) */
   float goalX, goalZ; /* wbieganie z drzwi na pozycję (state 3) */
+  HumanAnim an;       /* przejścia animacji, spojrzenie, szmaciana lalka */
 } Ent;
 
 typedef struct {
@@ -433,6 +434,11 @@ int streetlife_ride_cam(RCam *cam, float alpha); /* kamera pasażera; 1 = w poci
 void streetlife_draw(void);
 void world_debug_cam(const float *c); /* x y z yaw pitch; NULL = wyłącz */
 float world_draw_dt(void); /* czas od poprzedniej klatki rysowania [s] */
+void world_debug_clip(int clip, float t);
+void world_debug_man(int type, float yaw);
+void world_debug_drop(float push, float ang, float h);
+void world_debug_raise(void);
+void world_debug_go(float yaw, float fwd, float side, int anim);
 void world_debug_lineup(const int *types, int n, int anim, float yaw);
 void combat_damage_ent(Ent *e, int dmg);
 void combat_min_ammo(void); /* co najmniej dwa magazynki do posiadanej broni */
@@ -453,6 +459,7 @@ void world_retry(int pct);
 void world_mercy_reset(void);
 void world_kill_all(void);
 void move_circle(float *x, float *z, float dx, float dz, float r, Ent *self);
+int world_push_out(float *x, float y, float *z, float r);
 void world_draw_ui(void);
 
 /* walka */

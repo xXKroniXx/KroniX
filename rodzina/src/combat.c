@@ -82,9 +82,17 @@ static float bullet_block_t(float ox, float oy, float oz, float dx, float dy, fl
   return range;
 }
 
+/* ostatnie trafienie: miejsce i pęd (szmaciana lalka upada zgodnie z nim) */
+static V3 hitP, hitD;
+static void set_hit(V3 at, float dx, float dy, float dz, float k) { hitP = at; hitD = v3(dx * k, dy * k, dz * k); }
+static const float HIT_PUSH[WPN_COUNT] = {1.5f, 1.3f, 3.4f, 1.0f};
 static void kill_ent(Ent *e, int byPlayer) {
   e->dead = 1;
   e->deadT = 24;
+  { float sp = e->an.a.spd * (e->moving ? 1 : 0), gy = world_ground_at(e->x, W.gy, e->z);
+    if (hitD.x == 0 && hitD.y == 0 && hitD.z == 0) { hitP = v3(e->x, gy + 0.6f, e->z); hitD = v3(-sinf(e->ang) * 0.8f, 0, -cosf(e->ang) * 0.8f); }
+    human_drop(&e->an, e->htype, e->x, gy, e->z, e->ang, v3(sinf(e->ang) * sp, 0, cosf(e->ang) * sp), hitP, hitD);
+    hitD = v3(0, 0, 0); }
   e->state = 0;
   sfx_play(SFX_DIE);
   if (byPlayer && e->cop) law_crime(CR_COPKILL, e->x, e->z);
@@ -155,6 +163,7 @@ static float player_shot(float spreadYaw, float spreadPitch, int dmg, float rang
   }
   if (e) {
     int head = hy > 0.74f;
+    set_hit(v3(W.px + dx * ht, oy + dy * ht, W.pz + dz * ht), dx, dy + (H.weapon == WPN_FISTS ? 0.25f : 0.05f), dz, HIT_PUSH[H.weapon]);
     if (H.weapon == WPN_FISTS && e->state == 0 && !e->cop) { dmg = e->hp; ui_toast("Ogłuszony po cichu"); }
     damage_ent(e, head ? dmg * 2 : dmg, 1);
     C.hitMark = head ? 14 : 8;
@@ -341,7 +350,7 @@ int combat_sight(float dist, int run) {
   return run || W.time % 3 == 0;
 }
 void combat_ent_update(Ent *e) {
-  if (e->dead) { if (e->deadT > 0) e->deadT--; return; }
+  if (e->dead) { if (e->deadT > 0) e->deadT--; human_dropped(&e->an, &e->x, NULL, &e->z, NULL, NULL); return; }
   if (e->spawnT > 0) { /* za drzwiami: za chwilę wejdzie (trzask drzwi) */
     if (--e->spawnT == 0) { float pd = sqrtf((W.px - e->x) * (W.px - e->x) + (W.pz - e->z) * (W.pz - e->z)); sfx_play_at(SFX_DOOR, pd); }
     return;
@@ -431,11 +440,16 @@ void combat_ent_update(Ent *e) {
     float sx = cosf(e->ang), sz = -sinf(e->ang);
     float s = ((e->d->y + W.time / 90) % 2) ? 1.0f : -1.0f;
     move_circle(&e->x, &e->z, sx * speed * 0.6f * s, sz * speed * 0.6f * s, 0.2f, e);
-    e->moving = 1;
+    e->moving = 2;
+  }
+  if (wpn != WPN_FISTS && dist < 1.7f) { /* za blisko: cofa się, dalej celując */
+    move_circle(&e->x, &e->z, -sinf(e->ang) * speed * 0.55f, -cosf(e->ang) * speed * 0.55f, 0.2f, e);
+    e->moving = 2;
   }
   if (e->cool > 0) return;
   e->cool = EN_DELAY[wpn] + rand() % 25;
   e->shootT = 6;
+  if (wpn == WPN_FISTS) { static const char *const P[3] = {"punch_a", "punch_b", "punch_c"}; human_gesture(&e->an, human_clip(P[rand() % 3]), 0); }
   int sfx = wpn == WPN_FISTS ? SFX_PUNCH : wpn == WPN_TOMMY ? SFX_TOMMY : wpn == WPN_SHOTGUN ? SFX_SHOTGUN : SFX_PISTOL;
   float pd = sqrtf((W.px - e->x) * (W.px - e->x) + (W.pz - e->z) * (W.pz - e->z));
   sfx_play_at(sfx, pd);
@@ -446,8 +460,11 @@ void combat_ent_update(Ent *e) {
     if (wpn == WPN_SHOTGUN && dist < 4) chance += 0.2f;
     if ((rand() % 1000) / 1000.0f < chance) {
       int dmg = d->dmg * (85 + rand() % 31) / 100;
-      if (e->ally) { if (target) damage_ent(target, dmg, 0); }
-      else if (target) damage_ent(target, dmg, 0);
+      if (target) {
+        float dx = target->x - e->x, dz = target->z - e->z, l = sqrtf(dx * dx + dz * dz) + 1e-4f;
+        set_hit(v3(target->x, world_ground_at(target->x, W.gy, target->z) + 0.62f, target->z), dx / l, 0.05f, dz / l, HIT_PUSH[wpn]);
+        damage_ent(target, dmg, 0);
+      }
       else if (wpn == WPN_FISTS) melee_hit_player(e, dmg);
       else world_hurt_player(dmg);
     }

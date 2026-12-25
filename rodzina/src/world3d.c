@@ -158,6 +158,7 @@ void world_audio(void) {
 }
 
 void world_load_map(int map, int tx, int ty, int dir) {
+  humans_physics_reset();
   if (map < 0 || map >= S.nmaps) return;
   garage_map_leaving();
   mission_map_leaving();
@@ -365,6 +366,26 @@ void move_circle(float *x, float *z, float dx, float dz, float r, Ent *self) {
       if (!blocked_circle(px, pz, r)) { *x = px; *z = pz; }
     }
   }
+}
+
+/* wypchnięcie punktu ze ścian i rekwizytów (szmaciana lalka); 1 = dotknął */
+int world_push_out(float *x, float y, float *z, float r) {
+  float x0 = *x, z0 = *z;
+  if (y > world_ground_at(*x, y, *z) + 1.6f || town_level(*x, y, *z)) return 0;
+  int cx = (int)floorf(*x), cz = (int)floorf(*z);
+  if (tile_move_solid(tile_at(cx, cz))) { /* w ścianie: na najbliższą wolną stronę */
+    float fx = *x - cx, fz = *z - cz, best = 9; int k = -1;
+    float d[4] = {fx, 1 - fx, fz, 1 - fz}; static const int D[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+    for (int i = 0; i < 4; i++) if (d[i] < best && !tile_move_solid(tile_at(cx + D[i][0], cz + D[i][1]))) { best = d[i]; k = i; }
+    if (k == 0) *x = cx - r; else if (k == 1) *x = cx + 1 + r; else if (k == 2) *z = cz - r; else if (k == 3) *z = cz + 1 + r;
+  } else {
+    if (*x - cx < r && tile_move_solid(tile_at(cx - 1, cz))) *x = cx + r;
+    if (cx + 1 - *x < r && tile_move_solid(tile_at(cx + 1, cz))) *x = cx + 1 - r;
+    if (*z - cz < r && tile_move_solid(tile_at(cx, cz - 1))) *z = cz + r;
+    if (cz + 1 - *z < r && tile_move_solid(tile_at(cx, cz + 1))) *z = cz + 1 - r;
+  }
+  if (y < world_ground_at(*x, y, *z) + 0.45f) kxc_resolve(city_coll(), x, z, r, KXC_SOLID);
+  return *x != x0 || *z != z0;
 }
 
 static Ent *look_target(float *outDist) {
@@ -716,6 +737,7 @@ void world_update(void) {
   if (!M()->interior) { city_stream(W.px, W.pz, 0); }
   city_props_sounds();
   streetlife_update();
+  humans_physics(1.0f / 60);
   /* pogoda się zmienia: odśwież szum deszczu, gdy zmiana jest wyraźna */
   {
     static float lastRain = -1;
@@ -756,8 +778,28 @@ static REnv env_for_map(const MapDef *m) {
 
 static float drawDt = 1.0f / 60;
 /* debug: rząd postaci przed kamerą (sprawdzanie modeli i animacji) */
-static int lineup[8], nlineup, lineupAnim;
-static float lineupYaw;
+static int lineup[8], nlineup, lineupAnim, lineupClip = -1;
+static float lineupYaw, lineupT = -1;
+void world_debug_clip(int clip, float t) { lineupClip = clip; lineupT = t; }
+/* debug: postać do prób upadku (drop TYP siła) i wstawania (raise) */
+static struct { int type, clip; float x, z, yaw, t, vx, vz; int anim; HumanAnim an; } dbgMan = {-1, -1, 0, 0, 0, 0, 0, 0, 0, {{0}}};
+void world_debug_go(float yaw, float fwd, float side, int anim) { /* obrót (względem kamery) i prędkość w układzie postaci */
+  dbgMan.yaw = W.yaw + PI_F + yaw; dbgMan.anim = anim;
+  dbgMan.vx = sinf(dbgMan.yaw) * fwd + cosf(dbgMan.yaw) * side; dbgMan.vz = cosf(dbgMan.yaw) * fwd - sinf(dbgMan.yaw) * side;
+}
+void world_debug_man(int type, float yaw) {
+  memset(&dbgMan, 0, sizeof dbgMan); dbgMan.type = type; dbgMan.clip = -1; dbgMan.yaw = W.yaw + PI_F + yaw;
+  dbgMan.x = W.px + sinf(W.yaw) * 1.7f; dbgMan.z = W.pz + cosf(W.yaw) * 1.7f;
+}
+void world_debug_drop(float push, float ang, float h) {
+  float a = W.yaw + ang, gy = world_ground_at(dbgMan.x, W.gy, dbgMan.z);
+  human_drop(&dbgMan.an, dbgMan.type, dbgMan.x, gy, dbgMan.z, dbgMan.yaw, v3(0, 0, 0), v3(dbgMan.x, gy + h, dbgMan.z), v3(sinf(a) * push, push * 0.15f, cosf(a) * push));
+}
+void world_debug_raise(void) {
+  int st = human_dropped(&dbgMan.an, NULL, NULL, NULL, NULL, NULL);
+  dbgMan.clip = human_rise(&dbgMan.an, dbgMan.type, &dbgMan.x, &dbgMan.z, &dbgMan.yaw); dbgMan.t = g_time;
+  fprintf(stderr, "wstaje: stan %d klip %d dl %.2f poz %.2f %.2f yaw %.2f\n", st, dbgMan.clip, human_clip_dur(dbgMan.clip), dbgMan.x, dbgMan.z, dbgMan.yaw);
+}
 void world_debug_lineup(const int *types, int n, int anim, float yaw) {
   nlineup = n > 8 ? 8 : n; for (int i = 0; i < nlineup; i++) lineup[i] = types[i];
   lineupAnim = anim; lineupYaw = yaw;
@@ -766,10 +808,11 @@ static void draw_lineup(void) {
   float fx = sinf(W.yaw), fz = cosf(W.yaw), rx = cosf(W.yaw), rz = -sinf(W.yaw);
   for (int i = 0; i < nlineup; i++) {
     float o = (i - (nlineup - 1) * 0.5f) * 0.42f;
-    float dd = nlineup == 1 ? 0.55f : nlineup <= 3 ? 0.85f : 1.5f;
+    float dd = nlineup == 1 ? 0.55f : nlineup <= 3 ? 0.85f : nlineup > 5 ? 3.1f : 1.5f;
     float x = W.px + fx * dd + rx * o, z = W.pz + fz * dd + rz * o;
     HumanPose hp; memset(&hp, 0, sizeof hp);
     hp.anim = lineupAnim; hp.t = g_time + i * 0.37f; if (lineupAnim == AN_AIM) hp.weapon = i % 3 + 1;
+    if (lineupClip >= 0) { hp.anim = AN_CLIP; hp.clip = lineupClip; hp.t = lineupT >= 0 ? human_clip_dur(lineupClip) * (nlineup > 1 ? (float)i / nlineup : lineupT) : g_time; }
     human_draw(lineup[i], x, world_ground_at(x, W.gy, z), z, W.yaw + PI_F + lineupYaw, &hp, 0);
   }
 }
@@ -805,7 +848,7 @@ static void draw_ent(Ent *e) {
   p.hitT = e->hitT / 8.0f;
   if (e->dead) { p.anim = AN_DEAD; p.deadT = 1.0f - e->deadT / 24.0f; }
   else if (e->shootT > 0) p.anim = AN_SHOOT;
-  else if ((e->hostile || e->ally) && e->state >= 2) p.anim = e->moving ? AN_RUN : AN_AIM;
+  else if ((e->hostile || e->ally) && e->state >= 2) p.anim = e->moving == 1 ? AN_RUN : AN_AIM; /* 2: krok w bok albo w tył z bronią na celu */
   else if (e->moving) p.anim = AN_WALK;
   else if (script_self() == e && script_blocking() && !e->atTable) p.anim = AN_TALK;
   else p.anim = e->d->pose ? e->d->pose : AN_IDLE;
@@ -831,6 +874,7 @@ static void draw_ent(Ent *e) {
     e->hairAx = hs.ax; e->hairVx = hs.vx; e->hairAz = hs.az; e->hairVz = hs.vz;
     p.hairX = hs.ax; p.hairZ = hs.az;
   }
+  p.st = &e->an;
   human_draw(e->htype, e->x, gy, e->z, e->ang, &p, 0);
 }
 
@@ -843,6 +887,12 @@ static void draw_scene(int dyn) {
   streetlife_draw();
   mission_world_draw();
   if (nlineup) draw_lineup();
+  if (dbgMan.type >= 0) {
+    HumanPose hp; memset(&hp, 0, sizeof hp); hp.t = g_time; hp.st = &dbgMan.an; hp.anim = dbgMan.anim; hp.weapon = dbgMan.anim == AN_AIM;
+    if (!r_shadow_active()) { dbgMan.x += dbgMan.vx * drawDt; dbgMan.z += dbgMan.vz * drawDt; }
+    if (dbgMan.clip >= 0 && g_time - dbgMan.t < human_clip_dur(dbgMan.clip)) { hp.anim = AN_CLIP; hp.clip = dbgMan.clip; }
+    human_draw(dbgMan.type, dbgMan.x, world_ground_at(dbgMan.x, W.gy, dbgMan.z), dbgMan.z, dbgMan.yaw, &hp, 0);
+  }
   for (int i = 0; i < W.n; i++) {
     Ent *e = &W.ents[i];
     if (!e->vis && !(e->dead && e->d->type == ENT_MOB)) continue;

@@ -1,6 +1,7 @@
 /* Postacie 3D: anatomiczne siatki z pliku (głowy, stroje z lat 30., fryzury, kapelusze), 24 kości z miękkim skinningiem,
  * animacje proceduralne (chód wg krzywych biomechanicznych, mruganie, mowa), portrety renderowane do tekstur. */
 #include "assets.h"
+#include "ruch.h"
 #include "kx_pak.h"
 #include "kx_img.h"
 #include <stdio.h>
@@ -299,14 +300,18 @@ static void build_gun(int t, int w) {
   }
 }
 
-static int PARENT[NBONES] = {[B_ROOT] = -1, [B_PELVIS] = B_ROOT, [B_SPINE] = B_PELVIS, [B_CHEST] = B_SPINE, [B_NECK] = B_CHEST, [B_HEAD] = B_NECK,
-  [B_JAW] = B_HEAD, [B_LID] = B_HEAD, [B_HAIR] = B_HEAD, [B_ARM_L] = B_CHEST, [B_FORE_L] = B_ARM_L, [B_HAND_L] = B_FORE_L, [B_ARM_R] = B_CHEST, [B_FORE_R] = B_ARM_R,
-  [B_HAND_R] = B_FORE_R, [B_GUN] = B_FORE_R, [B_LEG_L] = B_PELVIS, [B_SHIN_L] = B_LEG_L, [B_FOOT_L] = B_SHIN_L, [B_LEG_R] = B_PELVIS, [B_SHIN_R] = B_LEG_R, [B_FOOT_R] = B_SHIN_R,
-  [B_SKIRT_L] = B_PELVIS, [B_SKIRT_R] = B_PELVIS};
-static const uint8_t ORDER[NBONES] = {B_ROOT, B_PELVIS, B_SPINE, B_CHEST, B_NECK, B_HEAD, B_JAW, B_LID, B_HAIR, B_ARM_L, B_FORE_L, B_HAND_L, B_ARM_R, B_FORE_R, B_HAND_R, B_GUN,
-  B_LEG_L, B_SHIN_L, B_FOOT_L, B_LEG_R, B_SHIN_R, B_FOOT_R, B_SKIRT_L, B_SKIRT_R};
+/* grupa ruchu: z niej losowany jest chód, postawa i gesty */
+int human_group(int t) {
+  static const char *const G[HG_COUNT] = {"", " zbir zbir2 mafioso ochroniarz triada dokowiec bokser bokser2 marynarz bosman gino sean ", " don kane lucky sal russo silvio walsh kessler ", " feliks fabrizio sedzia mickey bronek ",
+    " lucia pani pani2 pani3 dolores flapper zoska ", " helena mama ", " gazeciarz ", "", " doyle gliniarz agent ", " robotnik robotnik2 piekarz kelner barman santo janek paddy ", " menel "};
+  char k[32]; snprintf(k, sizeof k, " %s ", CP[t].name);
+  for (int g = 1; g < HG_COUNT; g++) if (strstr(G[g], k)) return g;
+  return CP[t].child ? HG_KID : CP[t].top == TOP_DRESS ? HG_LADY : CP[t].build >= 2 ? HG_FAT : HG_MAN;
+}
+const V3 *human_pivots(int type, float *scale) { if (scale) *scale = HT[type].scale; return HT[type].piv; }
 
 void humans_build(void) {
+  ruch_init();
   int len = 0, raw = 0;
   const unsigned char *d = kx_asset("ludzie.bin", &len);
   if (!d) return;
@@ -350,168 +355,6 @@ void humans_build(void) {
   }
 }
 
-/* ---------------------------------------------------------------- animacja */
-typedef struct { float rx[NBONES], ry[NBONES], rz[NBONES]; float lift, lean, fall; } Rot;
-
-/* chód: kąty stawów w cyklu (dane kliniczne, stopnie co 10% cyklu; 0% = kontakt pięty) */
-static float gait(const float *k, float ph) {
-  ph -= floorf(ph);
-  float x = ph * 10;
-  int i = (int)x;
-  float f = x - i, a = k[(i + 9) % 10], b = k[i % 10], c = k[(i + 1) % 10], d = k[(i + 2) % 10];
-  return (b + 0.5f * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)))) * 0.0174533f; /* Catmull-Rom */
-}
-static const float W_HIP[10] = {28, 24, 15, 5, -5, -11, -4, 14, 27, 31}, W_KNEE[10] = {5, 17, 15, 8, 5, 12, 38, 62, 50, 18}, W_ANK[10] = {0, -6, 3, 7, 10, 5, -14, -8, 0, 2};
-static const float R_HIP[10] = {36, 32, 18, 2, -12, -14, 2, 30, 48, 46}, R_KNEE[10] = {18, 38, 36, 24, 20, 50, 88, 104, 78, 34}, R_ANK[10] = {4, 14, 20, 10, -18, -20, -6, 2, 6, 6};
-
-static void pose_rot(const HumanPose *p, Rot *r) {
-  memset(r, 0, sizeof *r);
-  float t = p->t;
-  float armOut = 0.0f;
-  r->rz[B_ARM_L] = armOut; r->rz[B_ARM_R] = -armOut;
-  r->rx[B_SPINE] = 0.022f * sinf(t * 1.7f);
-  switch (p->anim) {
-    case AN_WALK: case AN_RUN: {
-      float run = p->anim == AN_RUN;
-      /* faza z przebytej drogi (stopy nie ślizgają się po chodniku); bez niej z czasu */
-      float cyc = p->dist != 0 ? p->dist / (run ? 1.25f : 0.80f) : t * (run ? 1.45f : 0.95f);
-      const float *hip = run ? R_HIP : W_HIP, *kn = run ? R_KNEE : W_KNEE, *an = run ? R_ANK : W_ANK;
-      float ph = cyc * 6.2831853f, c = cosf(ph), s = sinf(ph);
-      for (int k = 0; k < 2; k++) {
-        float q = cyc + k * 0.5f, h = gait(hip, q), n = gait(kn, q);
-        r->rx[k ? B_LEG_R : B_LEG_L] = -h;
-        r->rx[k ? B_SHIN_R : B_SHIN_L] = n;
-        r->rx[k ? B_FOOT_R : B_FOOT_L] = -gait(an, q) + 0.02f;
-      }
-      float am = run ? 0.62f : 0.40f, aL = -c * am, aR = c * am; /* ręka idzie z przeciwną nogą */
-      r->rx[B_ARM_L] = -aL + 0.04f; r->rx[B_ARM_R] = -aR + 0.04f;
-      r->rx[B_FORE_L] = -(run ? 1.25f : 0.20f) - fmaxf(0, aL) * (run ? 0.5f : 0.75f);
-      r->rx[B_FORE_R] = -(run ? 1.25f : 0.20f) - fmaxf(0, aR) * (run ? 0.5f : 0.75f);
-      r->rz[B_ARM_L] = 0.02f + run * 0.10f; r->rz[B_ARM_R] = -r->rz[B_ARM_L];
-      if (run) { r->rz[B_FORE_L] = -0.35f; r->rz[B_FORE_R] = 0.35f; }
-      r->lift = run ? -0.018f + 0.022f * sinf(2 * ph - 1.2f) : -0.0085f - 0.0085f * cosf(2 * ph - 0.35f); /* najwyżej, gdy noga jest prosta */
-      r->ry[B_PELVIS] = -c * (run ? 0.12f : 0.085f);
-      r->rz[B_PELVIS] = s * (run ? 0.05f : 0.055f);
-      r->ry[B_SPINE] = c * (run ? 0.16f : 0.11f); r->ry[B_CHEST] = c * (run ? 0.18f : 0.10f);
-      r->rz[B_SPINE] = -s * 0.045f;
-      r->rx[B_SPINE] = run ? 0.13f : 0.025f; r->rx[B_CHEST] = run ? 0.06f : 0.015f;
-      r->ry[B_HEAD] = -c * 0.07f; r->ry[B_NECK] = -c * 0.05f;
-      r->rx[B_HEAD] = run ? -0.12f : -0.02f + 0.012f * sinf(2 * ph);
-      r->rx[B_HAND_L] = -0.10f; r->rx[B_HAND_R] = -0.10f;
-      r->rx[B_HAIR] = -0.04f * fabsf(s) * (1 + run);
-      break;
-    }
-    case AN_IDLE: {
-      /* oddech, przenoszenie ciężaru, rozglądanie się */
-      float w = sinf(t * 0.45f);
-      r->rz[B_PELVIS] = w * 0.025f;
-      r->rz[B_SPINE] = -w * 0.02f;
-      r->rx[B_LEG_L] = w > 0 ? -0.03f : 0.02f; r->rx[B_SHIN_L] = w > 0 ? 0.08f : 0.0f;
-      r->ry[B_HEAD] = sinf(t * 0.31f) * 0.22f * (0.5f + 0.5f * sinf(t * 0.13f));
-      r->rx[B_HEAD] = sinf(t * 0.23f) * 0.05f;
-      r->rx[B_FORE_L] = -0.12f + sinf(t * 0.7f) * 0.03f; r->rx[B_FORE_R] = -0.12f;
-      r->rx[B_FOOT_L] = -(r->rx[B_LEG_L] + r->rx[B_SHIN_L]);
-      r->rx[B_FOOT_R] = -(r->rx[B_LEG_R] + r->rx[B_SHIN_R]);
-      break;
-    }
-    case AN_AIM: case AN_SHOOT: {
-      float kick = p->anim == AN_SHOOT ? 0.18f : 0;
-      float ap = p->aimPitch;
-      if (p->weapon <= 1) {
-        r->rx[B_ARM_R] = -1.5f - ap - kick; r->rz[B_ARM_R] = 0.15f;
-        r->rx[B_ARM_L] = -1.3f - ap; r->rz[B_ARM_L] = -0.45f; r->rx[B_FORE_L] = -0.25f;
-        if (p->weapon == 0) { r->rx[B_FORE_R] = -1.2f; r->rx[B_FORE_L] = -1.2f; r->rx[B_ARM_R] = -0.6f; r->rx[B_ARM_L] = -0.7f; r->rz[B_ARM_L] = 0.1f; }
-      } else {
-        r->rx[B_ARM_R] = -0.55f - ap * 0.4f - kick * 0.3f; r->rz[B_ARM_R] = -0.25f; r->rx[B_FORE_R] = -1.02f - ap * 0.6f - kick * 0.2f; r->rz[B_FORE_R] = 0.30f;
-        r->ry[B_SPINE] = -0.25f; r->ry[B_HEAD] = 0.22f;
-      }
-      r->rx[B_HEAD] = -ap * 0.5f;
-      r->rx[B_SPINE] += kick * -0.2f;
-      r->rx[B_LEG_L] = -0.16f; r->rx[B_LEG_R] = 0.10f; r->rx[B_SHIN_L] = 0.18f; r->rx[B_SHIN_R] = 0.06f; r->rx[B_FOOT_L] = -0.02f; r->rx[B_FOOT_R] = -0.16f;
-      r->rz[B_LEG_L] = 0.05f; r->rz[B_LEG_R] = -0.05f; r->lift = -0.004f;
-      break;
-    }
-    case AN_TALK: {
-      r->rx[B_FORE_R] = -0.9f + sinf(t * 3.1f) * 0.35f; r->rx[B_ARM_R] = -0.2f + sinf(t * 2.3f) * 0.12f;
-      r->rx[B_FORE_L] = -0.5f + sinf(t * 2.6f + 1) * 0.25f;
-      r->rx[B_HEAD] = sinf(t * 2.0f) * 0.06f; r->ry[B_HEAD] = sinf(t * 1.3f) * 0.12f;
-      break;
-    }
-    case AN_SIT: {
-      r->rx[B_LEG_L] = r->rx[B_LEG_R] = -1.5f;
-      r->rx[B_SHIN_L] = r->rx[B_SHIN_R] = 1.5f;
-      r->lift = -0.215f;
-      r->rx[B_ARM_L] = r->rx[B_ARM_R] = -0.35f;
-      r->rx[B_FORE_L] = r->rx[B_FORE_R] = -0.9f;
-      r->rx[B_HEAD] = sinf(t * 0.7f) * 0.05f;
-      break;
-    }
-    case AN_DRIVE: { /* nogi wyciągnięte do pedałów, plecy oparte */
-      r->rx[B_LEG_L] = -1.62f; r->rx[B_LEG_R] = -1.70f; r->rx[B_SHIN_L] = 0.80f; r->rx[B_SHIN_R] = 0.72f;
-      r->rz[B_LEG_L] = 0.10f; r->rz[B_LEG_R] = -0.08f;
-      r->rx[B_SPINE] = -0.14f + 0.012f * sinf(t * 1.6f);
-      r->rx[B_HEAD] = 0.12f + sinf(t * 0.7f) * 0.03f; r->ry[B_HEAD] = sinf(t * 0.43f) * 0.10f;
-      if (p->aimPitch <= 0) { r->rx[B_ARM_L] = r->rx[B_ARM_R] = -0.42f; r->rx[B_FORE_L] = r->rx[B_FORE_R] = -0.85f; r->ry[B_HEAD] = sinf(t * 0.31f) * 0.5f; }
-      break;
-    }
-    case AN_DANCE: {
-      float s = sinf(t * 7.0f);
-      r->rz[B_PELVIS] = s * 0.12f;
-      r->rx[B_LEG_L] = -fmaxf(0, s) * 0.6f; r->rx[B_SHIN_L] = fmaxf(0, s) * 0.9f;
-      r->rx[B_LEG_R] = -fmaxf(0, -s) * 0.6f; r->rx[B_SHIN_R] = fmaxf(0, -s) * 0.9f;
-      float c = cosf(t * 3.5f);
-      r->rx[B_ARM_L] = -0.5f + c * 0.35f; r->rx[B_ARM_R] = -0.5f - c * 0.35f;
-      r->rz[B_ARM_L] = 0.25f; r->rz[B_ARM_R] = -0.25f;
-      r->rx[B_FORE_L] = -1.3f; r->rx[B_FORE_R] = -1.3f;
-      r->ry[B_SPINE] = c * 0.25f;
-      r->rx[B_HEAD] = s * 0.06f;
-      r->lift = fabsf(s) * 0.02f;
-      break;
-    }
-    case AN_PLAY: {
-      r->rx[B_ARM_L] = -0.9f; r->rx[B_ARM_R] = -0.9f;
-      r->rx[B_FORE_L] = -0.6f + sinf(t * 8) * 0.08f; r->rx[B_FORE_R] = -0.6f + sinf(t * 8 + 2) * 0.08f;
-      r->rz[B_ARM_L] = -0.3f; r->rz[B_ARM_R] = 0.3f;
-      r->rx[B_HEAD] = 0.15f + sinf(t * 4) * 0.05f;
-      break;
-    }
-    case AN_HIT: {
-      r->rx[B_SPINE] = -0.35f; r->rx[B_HEAD] = -0.3f;
-      r->rx[B_ARM_L] = -0.6f; r->rx[B_ARM_R] = -0.4f;
-      break;
-    }
-    case AN_DEAD: {
-      float d = p->deadT < 0 ? 0 : p->deadT > 1 ? 1 : p->deadT;
-      float e = 1 - (1 - d) * (1 - d);
-      r->fall = e;
-      r->rx[B_SHIN_L] = 0.5f * e; r->rx[B_LEG_L] = -0.3f * e;
-      r->rz[B_ARM_L] = 1.2f * e; r->rz[B_ARM_R] = -1.0f * e;
-      r->rx[B_HEAD] = -0.4f * e; r->ry[B_HEAD] = 0.6f * e;
-      break;
-    }
-    default: break;
-  }
-  /* twarz: mruganie (0,15 s co kilka sekund) i ruch żuchwy w trakcie mowy */
-  if (p->anim != AN_DEAD) {
-    float bt = fmodf(t + p->seed, 4.3f), bd = fmodf(t + p->seed, 11.7f), bk = bt < 0.16f ? sinf(bt / 0.16f * 3.1416f) : bd < 0.14f ? sinf(bd / 0.14f * 3.1416f) : 0;
-    r->rx[B_LID] = -0.085f + 0.58f * bk;
-    if (p->anim == AN_TALK || p->talk > 0) { float a = p->talk > 0 ? p->talk : 1; r->rx[B_JAW] = a * 0.13f * fabsf(sinf(t * 7.3f) * sinf(t * 2.9f + 0.7f)) - 0.012f; }
-    else r->rx[B_JAW] = -0.016f; /* usta domknięte */
-  } else { r->rx[B_LID] = 0.62f * fmaxf(0, fminf(1, p->deadT * 2 - 0.6f)); r->rx[B_JAW] = 0.08f; }
-  if (p->hitT > 0 && p->anim != AN_DEAD) { r->rx[B_SPINE] -= p->hitT * 0.4f; r->rx[B_HEAD] -= p->hitT * 0.3f; }
-  /* włosy: bezwładność podana przez wywołującego (sprężyna), plus ruch głowy */
-  r->rx[B_HAIR] += p->hairX - r->rx[B_HEAD] * 0.5f;
-  r->rz[B_HAIR] += p->hairZ;
-  /* spódnica i poły idą za udami, ale spokojniej; na siedząco leżą na kolanach */
-  /* skręt kręgosłupa i głowy rozkłada się na kręgi piersiowe i szyję */
-  if (p->anim != AN_WALK && p->anim != AN_RUN) {
-    r->rx[B_CHEST] = r->rx[B_SPINE] * 0.45f; r->rx[B_SPINE] *= 0.55f; r->ry[B_CHEST] = r->ry[B_SPINE] * 0.5f; r->ry[B_SPINE] *= 0.5f; r->rz[B_CHEST] = r->rz[B_SPINE] * 0.4f; r->rz[B_SPINE] *= 0.6f;
-    r->rx[B_NECK] = r->rx[B_HEAD] * 0.4f; r->rx[B_HEAD] *= 0.6f; r->ry[B_NECK] = r->ry[B_HEAD] * 0.45f; r->ry[B_HEAD] *= 0.55f;
-  }
-  float sf = p->anim == AN_SIT || p->anim == AN_DRIVE ? 0.96f : 0.72f;
-  r->rx[B_SKIRT_L] = r->rx[B_LEG_L] * sf; r->rx[B_SKIRT_R] = r->rx[B_LEG_R] * sf;
-}
-
 void human_hair_step(HairState *h, float speed, float turn, float dt) {
   if (dt <= 0 || dt > 0.1f) dt = 1.0f / 60;
   /* przy szybkim ruchu włosy odchylają się do tyłu, przy skręcie na bok; sprężyna z tłumieniem daje bujanie */
@@ -523,25 +366,7 @@ void human_hair_step(HairState *h, float speed, float turn, float dt) {
   h->az += h->vz * dt;
 }
 
-static void compute_bones(const HumanPose *p, const V3 *piv, M4 *out) {
-  Rot r;
-  pose_rot(p, &r);
-  for (int o = 0; o < NBONES; o++) {
-    int b = ORDER[o];
-    M4 l;
-    if (b == B_ROOT) { /* podskok i upadek na plecy (obrót wokół stóp) */
-      l = m4_translate(0, r.lift, 0);
-      if (r.fall > 0) l = m4_mul(m4_translate(0, 0.055f * r.fall, -0.05f * r.fall), m4_rotx(-1.5f * r.fall));
-      out[b] = l;
-      continue;
-    }
-    if (r.rx[b] == 0 && r.ry[b] == 0 && r.rz[b] == 0) { out[b] = out[PARENT[b]]; continue; }
-    V3 pv = piv[b];
-    M4 R = m4_mul(m4_roty(r.ry[b]), m4_mul(m4_rotx(r.rx[b]), m4_rotz(r.rz[b])));
-    l = m4_mul(m4_translate(pv.x, pv.y, pv.z), m4_mul(R, m4_translate(-pv.x, -pv.y, -pv.z)));
-    out[b] = m4_mul(out[PARENT[b]], l);
-  }
-}
+static void compute_bones(int type, const HumanPose *p, float x, float z, float yaw, M4 *out) { ruch_bones(type, p, HT[type].piv, HT[type].scale, x, z, yaw, out); }
 
 /* najkrótszy obrót a -> b wokół punktu, który z p przenosi do q */
 static M4 aim_bone(V3 a, V3 b, V3 p, V3 q) {
@@ -576,7 +401,7 @@ void human_drive(int type, const M4 *root, V3 wheel, float r, float tilt, float 
   HumanPose ps; memset(&ps, 0, sizeof ps);
   ps.anim = AN_DRIVE; ps.t = t; ps.seed = h->blink; ps.aimPitch = r > 0 ? 1 : 0;
   M4 bones[NBONES];
-  compute_bones(&ps, h->piv, bones);
+  compute_bones(type, &ps, 0, 0, 0, bones);
   float s = h->scale * 0.92f, hy = (h->piv[B_LEG_L].y + h->piv[B_LEG_R].y) * 0.5f;
   M4 fm[2];
   if (r > 0) {
@@ -621,15 +446,18 @@ static int portraitPass;
 void human_draw(int type, float x, float y, float z, float yaw, const HumanPose *pose, uint32_t tint) {
   if (type < 0 || type >= NCP || !HT[type].lod[0].vao) return;
   HType *h = &HT[type];
-  M4 bones[NBONES];
+  M4 bones[NBONES], model;
   HumanPose ps = *pose;
   ps.seed = h->blink;
-  compute_bones(&ps, h->piv, bones);
   float s = h->scale;
-  M4 model = m4_mul(m4_translate(x, y, z), m4_mul(m4_roty(yaw), m4_scale(s, s, s)));
+  int rag = pose->st && ruch_rag_bones(pose->st, type, h->piv, &ps, &model, bones);
+  if (!rag) {
+    compute_bones(type, &ps, x, z, yaw, bones);
+    model = m4_mul(m4_translate(x, y, z), m4_mul(m4_roty(yaw), m4_scale(s, s, s)));
+  }
   float dx = x - g_camPos.x, dy = y + 0.5f - g_camPos.y, dz = z - g_camPos.z, d2 = dx * dx + dy * dy + dz * dz;
   int lod = portraitPass ? 0 : r_shadow_active() ? (d2 < 64 ? 1 : 2) : d2 < 4.2f * 4.2f ? 0 : d2 < 15 * 15 ? 1 : 2;
-  int w = pose->weapon, armed = w > 0 && w < 4 && (pose->anim == AN_AIM || pose->anim == AN_SHOOT || pose->anim == AN_WALK || pose->anim == AN_RUN || pose->anim == AN_IDLE);
+  int w = pose->weapon, armed = !rag && w > 0 && w < 4 && (pose->anim == AN_AIM || pose->anim == AN_SHOOT || pose->anim == AN_WALK || pose->anim == AN_RUN || pose->anim == AN_IDLE);
   if (armed) {
     if (!h->guns[w][0].vao) build_gun(type, w);
     /* broń ma własne położenie (lufa dokładnie w stronę celu), a ręce sięgają do niej */

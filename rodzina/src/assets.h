@@ -2,6 +2,7 @@
 #ifndef ASSETS_H
 #define ASSETS_H
 #include "render.h"
+#include "kx_anim.h"
 
 enum {
   L_WHITE, L_CLOTH, L_SKIN, L_ASPHALT, L_SIDEWALK, L_COBBLE, L_BRICK, L_BRICK_DARK, L_STONE, L_PLASTER,
@@ -57,7 +58,11 @@ void goods_counter(MB *dst, int kind, uint32_t seed, M4 tf); /* pod szkłem lady
 #define NBONES 24 /* limit shadera (uBones) */
 enum { B_ROOT, B_PELVIS, B_SPINE, B_HEAD, B_ARM_L, B_FORE_L, B_ARM_R, B_FORE_R, B_LEG_L, B_SHIN_L, B_LEG_R, B_SHIN_R, B_GUN, B_HAIR, B_SKIRT_L, B_SKIRT_R,
   B_HAND_L, B_HAND_R, B_FOOT_L, B_FOOT_R, B_JAW, B_LID, B_CHEST, B_NECK };
-enum { AN_IDLE, AN_WALK, AN_RUN, AN_AIM, AN_SHOOT, AN_HIT, AN_DEAD, AN_TALK, AN_SIT, AN_DANCE, AN_PLAY, AN_DRIVE /* patrz human_drive */ };
+enum { AN_IDLE, AN_WALK, AN_RUN, AN_AIM, AN_SHOOT, AN_HIT, AN_DEAD, AN_TALK, AN_SIT, AN_DANCE, AN_PLAY, AN_DRIVE /* patrz human_drive */, AN_CLIP /* dowolny klip z bazy: pole clip */ };
+/* styl ruchu postaci: numery klipów z bazy (assets/people/ruch.bin), dobrane do wieku, budowy i zawodu */
+typedef struct { short walk, run, idle[2], talk[2], sit; float rate; uint8_t mirror, group; } HumanStyle;
+/* pamięć animacji jednej postaci (wystarczy wyzerować): przejścia między klipami, faza kroku z drogi, spojrzenie, szmaciana lalka */
+typedef struct { KxAnimator a; float ly, lp, lw, stopT, wph, lean; short rag; } HumanAnim;
 typedef struct {
   int anim;
   float t;          /* czas animacji */
@@ -66,13 +71,29 @@ typedef struct {
   float deadT;      /* 0..1 upadek */
   float hitT;
   float talk;       /* 0..1 poruszanie ustami (AN_TALK robi to sam) */
-  float dist;       /* przebyta droga [jednostki]: faza kroku bez ślizgania stóp; 0 = z czasu */
+  HumanAnim *st;    /* NULL = sama poza, bez przejść */
+  const HumanStyle *style; /* NULL = styl typu postaci */
+  int clip;         /* AN_CLIP: human_clip(nazwa) */
+  float rate;       /* tempo klipu (0 = 1) */
+  int look; float lx, ly, lz; /* patrzy na punkt świata */
   float seed;       /* wypełnia human_draw: przesunięcie mrugania */
   float hairX, hairZ; /* wychylenie włosów (bezwładność, human_hair_step) */
 } HumanPose;
 /* bezwładność włosów: sprężyna z tłumieniem; speed = prędkość postaci, turn = prędkość obrotu [rad/s] */
 typedef struct { float ax, vx, az, vz; } HairState;
 void human_hair_step(HairState *h, float speed, float turn, float dt);
+int human_clip(const char *name);                          /* -1, gdy brak */
+float human_clip_dur(int clip);
+void human_style(int type, unsigned seed, HumanStyle *o);  /* styl dla typu; seed wybiera wariant (0 = stały styl postaci) */
+float human_walk_speed(int type, const HumanStyle *s, int run); /* naturalna prędkość klipu [jedn./s] */
+/* gest na górę ciała (np. "wave", "shrug", "hat_fix"); pętla trwa do human_gesture(st, -1, 0) */
+void human_gesture(HumanAnim *st, int clip, int armsOnly);
+/* śmierć albo potrącenie: ciało przejmuje fizyka; vel = prędkość postaci, hit = punkt trafienia, push = pęd uderzenia [jedn./s] */
+void human_drop(HumanAnim *st, int type, float x, float y, float z, float yaw, V3 vel, V3 hit, V3 push);
+int human_dropped(const HumanAnim *st, float *x, float *y, float *z, int *faceUp, float *yaw); /* 0 = nie leży, 1 = w ruchu, 2 = znieruchomiała */
+int human_rise(HumanAnim *st, int type, float *x, float *z, float *yaw); /* koniec lalki: nowe położenie postaci i klip wstawania dla AN_CLIP (-1 = nie leżała) */
+void humans_physics(float dt);
+void humans_physics_reset(void);                           /* nowa mapa */
 int human_find(const char *name);
 int human_count(void);
 const char *human_name(int i);
