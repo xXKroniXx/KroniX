@@ -328,7 +328,7 @@ static void interior_face(const Face *f, int c, int tx, int tz) {
   mb_paint(0xFF3A2414, L_WOOD);
   fbox(f, -0.04f * e0, 1 + 0.04f * e1, 0.42f, 0.46f, 0, 0.04f);
   fbox(f, -0.03f * e0, 1 + 0.03f * e1, 0, 0.06f, 0, 0.03f);
-  mb_paint(0xFFFFFFFF, wl); P_.uvs = 1.8f;
+  mb_paint(0xFFFFFFFF, wl); P_.uvs = wl == L_BRICK || wl == L_BRICK_DARK || wl == L_STONE ? 0.62f : 1.8f; /* cegła ma mieć rozmiar cegły */
   fquad(f, 0, 1, 0.46f, ch, 0);
   mb_paint(0xFFD8CCB0, L_PLASTER);
   fbox(f, -0.06f * e0, 1 + 0.06f * e1, ch - 0.06f, ch, 0, 0.06f);

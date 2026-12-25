@@ -9,10 +9,18 @@ typedef struct { float r, g, b, a; } KxC4; /* a = połysk albo wycięcie */
 extern KxC4 *kxp_img;  /* bieżące płótno KXP_N x KXP_N */
 extern float *kxp_hgt; /* mapa wysokości do reliefu */
 
+/* skąd brać skany: gra z paczką zasobów ustawia kxp_asset = kx_asset */
+extern const unsigned char *(*kxp_asset)(const char *name, int *len);
 void kxp_begin(void);              /* przydziela płótno i dekoduje atlas czcionek */
 void kxp_end(void);
 void kxp_layers_begin(int n);      /* tablica warstw dla GPU */
 void kxp_layer_store(int layer);   /* kopiuje płótno do warstwy */
+void kxp_normal(float strength);   /* siła normalnych liczonych z kxp_hgt przy zapisie warstwy (0 = płasko) */
+/* skan materiału (NAZWA_c.jpg, NAZWA_n.jpg z paczki zasobów) na bieżące płótno.
+ * mean: docelowa średnia barwa (0 = barwa skanu); detail < 0: podmień płótno, 0..1: domieszaj strukturę
+ * skanu do tego, co już narysowano; rep: ile razy powtórzyć skan w warstwie. Zwraca 0, gdy skanu nie ma. */
+int kxp_scan(const char *name, uint32_t mean, float detail, int rep, float nstr);
+unsigned kxp_normals(void);        /* tablica normalnych (RG8) utworzona razem z warstwami */
 unsigned kxp_layers_finish(const char *dumpPpm); /* wysyła na GPU (0 bez kontekstu GL) */
 
 /* szum zawijany: u,v w [0,1), per = liczba komórek */

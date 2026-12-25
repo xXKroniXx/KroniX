@@ -50,7 +50,7 @@ static void make_textures(void) {
   kxp_grain(0.15f, 8, 2);
   kxp_text_center(1, 64, KXP_N / 2, KXP_N / 2 + 20, "KRONIX", kxp_rgb(0xF0E6D0), 6, 0.05f);
   kxp_layer_store(1);
-  r_set_world_textures(kxp_layers_finish(NULL));
+  { unsigned a = kxp_layers_finish(NULL); r_set_world_textures(a, kxp_normals()); for (int i = 0; i < 8; i++) r_set_material(i, 1, 1, MK_PLAIN, 0); }
   kxp_end();
 }
 

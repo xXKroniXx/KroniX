@@ -2,6 +2,7 @@
  * proceduralne (szum, relief, napisy) są w silniku: engine/gfx/kx_proc.h. */
 #define KXP_SHORT_NAMES
 #include "kx_proc.h"
+#include "kx_pak.h"
 #include "assets.h"
 #include "font_data.h"
 #include <stdio.h>
@@ -1396,10 +1397,72 @@ static void t_far(int kind) {
 }
 
 /* ---------------------------------------------------------------- generacja */
+/* ---------------------------------------------------------------- materiały
+ * Skany z assets/scans (Poly Haven, CC0). detail < 0: skan zastępuje wzór i dostaje średnią barwę `mean`
+ * (dzięki temu odcienie nadawane w modelach dalej pasują); detail 0..1: wzór zostaje (płyty chodnika,
+ * stolarka, tapeta), a skan dokłada mu fakturę. mul: ile razy zagęścić uv, żeby 1 m był metrem. */
+typedef struct { int layer; const char *scan; uint32_t mean; float detail; int rep; float nscan, mul, nrm; int kind; float macro; } Mat;
+static const Mat MT[] = {
+  {L_ASPHALT, "asphalt_01", 0x4A4A4B, -1, 1, 1.2f, 2, 1, MK_PLAIN, 0.34f},
+  {L_SIDEWALK, "concrete_floor_02", 0, 0.75f, 2, 0.9f, 1, 1, MK_PLAIN, 0.26f},
+  {L_COBBLE, "cobblestone_01", 0x5C5752, -1, 1, 1.2f, 1, 1, MK_PLAIN, 0.22f},
+  {L_BRICK, "red_brick_03", 0x7E5244, -1, 1, 1.1f, 3, 1, MK_PLAIN, 0.30f},
+  {L_BRICK_DARK, "brick_wall_001", 0x5C463C, -1, 1, 1.1f, 2, 1, MK_PLAIN, 0.30f},
+  {L_STONE, "marble_01", 0xB4AA96, -1, 1, 1.1f, 2, 1, MK_PLAIN, 0.24f},
+  {L_GRANITE, "concrete_floor_02", 0x98958F, -1, 1, 0.5f, 1, 1, MK_PLAIN, 0.14f},
+  {L_PLASTER, "plastered_wall", 0xD2C8B4, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0.14f},
+  {L_TERRACOTTA, "plastered_wall", 0, 0.8f, 1, 0.8f, 1, 1, MK_PLAIN, 0.20f},
+  {L_CONCRETE, "concrete_floor_02", 0x7A7772, -1, 1, 0.9f, 2, 1, MK_PLAIN, 0.26f},
+  {L_ROOF, "gravel_concrete_03", 0x343230, -1, 1, 1.0f, 2, 1, MK_PLAIN, 0.30f},
+  {L_SHINGLE, "roof_slates_03", 0x56483E, -1, 1, 1.2f, 1, 1, MK_PLAIN, 0.20f},
+  {L_CORRUGATED, "corrugated_iron_02", 0x656669, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0.30f},
+  {L_WOODFLOOR, "wood_floor", 0x7A5636, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0.14f},
+  {L_PARQUET, "herringbone_parquet", 0x70492C, -1, 1, 1.0f, 0.5f, 1, MK_PLAIN, 0.12f},
+  {L_WOOD, "oak_veneer_01", 0xAA7C54, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0},
+  {L_WOOD_LIGHT, "oak_veneer_01", 0x8F6840, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0},
+  {L_WAINSCOT, "wood_table_001", 0, 0.8f, 1, 0.7f, 1, 1, MK_PLAIN, 0},
+  {L_DOOR, "wood_table_001", 0, 0.55f, 1, 0.4f, 1, 1, MK_PLAIN, 0},
+  {L_CRATE, "wood_planks_grey", 0, 0.6f, 1, 0.5f, 1, 1, MK_PLAIN, 0},
+  {L_BARREL, "wood_planks_grey", 0, 0.5f, 1, 0.4f, 1, 1, MK_PLAIN, 0},
+  {L_SIDING, "wood_planks_grey", 0, 0.35f, 1, 0.3f, 1, 1, MK_PLAIN, 0.22f},
+  {L_LEATHER, "brown_leather", 0x4A2A1A, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0},
+  {L_VELVET, "velour_velvet", 0, 0.7f, 1, 0.6f, 1, 1, MK_CLOTH, 0},
+  {L_CARPET, "dirty_carpet", 0, 0.45f, 1, 0.7f, 1, 1, MK_CLOTH, 0.10f},
+  {L_CLOTH, "caban", 0xC7C7C7, -1, 1, 0.9f, 2, 1, MK_CLOTH, 0},
+  {L_TWEED, "poly_wool_herringbone", 0xAFAFAF, -1, 1, 1.0f, 2, 1, MK_CLOTH, 0},
+  {L_HERRINGBONE, "poly_wool_herringbone", 0xAFAFAF, -1, 1, 1.0f, 2, 1, MK_CLOTH, 0},
+  {L_PINSTRIPE, "caban", 0, 0.7f, 1, 0.7f, 1, 1, MK_CLOTH, 0},
+  {L_TABLECLOTH, "rough_linen", 0, 0.8f, 1, 0.8f, 1, 1, MK_CLOTH, 0},
+  {L_AWNING, "rough_linen", 0, 0.8f, 1, 0.8f, 1, 1, MK_CLOTH, 0.12f},
+  {L_WALLPAPER_RED, "plastered_wall", 0, 0.5f, 1, 0.3f, 1, 1, MK_PLAIN, 0.12f},
+  {L_WALLPAPER_GREEN, "plastered_wall", 0, 0.5f, 1, 0.3f, 1, 1, MK_PLAIN, 0.12f},
+  {L_TILE_WHITE, "white_stucco", 0, 0.4f, 1, 0.15f, 1, 1, MK_PLAIN, 0.06f},
+  {L_CHECKER, "concrete_floor_02", 0, 0.22f, 2, 0.08f, 1, 1, MK_PLAIN, 0.08f},
+  {L_GRASS, "leafy_grass", 0x5A6638, -1, 1, 1.2f, 2, 1, MK_PLAIN, 0.36f},
+  {L_WILDGRASS, "forrest_ground_01", 0x5E6A38, -1, 1, 1.2f, 2, 1, MK_PLAIN, 0.40f},
+  {L_SAND, "sand_01", 0xB49E76, -1, 1, 1.0f, 4, 1, MK_PLAIN, 0.24f},
+  {L_DIRT, "brown_mud_leaves_01", 0x5E4E3A, -1, 1, 1.2f, 3, 1, MK_PLAIN, 0.30f},
+  {L_ROCK, "rock_face_03", 0x6B665A, -1, 1, 1.3f, 1, 1, MK_PLAIN, 0.30f},
+  {L_GRAVEL, "rocky_trail", 0x5C544A, -1, 1, 1.3f, 1, 1, MK_PLAIN, 0.24f},
+  {L_BARK, "bark_brown_02", 0x5C5044, -1, 1, 1.4f, 1, 1, MK_PLAIN, 0},
+  {L_RIVET, "blue_metal_plate", 0, 0.5f, 1, 0.6f, 1, 1, MK_PLAIN, 0.22f},
+  {L_METAL, "blue_metal_plate", 0, 0.6f, 1, 0.5f, 1, 1, MK_PLAIN, 0},
+  {L_GHOST, "red_brick_03", 0, 0.5f, 1, 0.9f, 1, 1, MK_PLAIN, 0.2f},
+  {L_BRASS, NULL, 0, 0, 1, 0, 1, 0, MK_METAL, 0},
+  {L_CHROME, NULL, 0, 0, 1, 0, 1, 0, MK_METAL, 0},
+  {L_HAIR, NULL, 0, 0, 1, 0, 1, 1, MK_HAIR, 0},
+  {L_SKIN, NULL, 0, 0, 1, 0, 1, 1, MK_SKIN, 0},
+  {L_FACES, NULL, 0, 0, 1, 0, 1, 0, MK_SKIN, 0},
+};
+static const Mat *mat_of(int L) { for (unsigned i = 0; i < sizeof MT / sizeof MT[0]; i++) if (MT[i].layer == L) return &MT[i]; return NULL; }
 void tex_generate(void) {
+  kxp_asset = kx_asset;
   kxp_begin();
   kxp_layers_begin(L_COUNT);
   for (int L = 0; L < L_COUNT; L++) {
+    const Mat *mt = mat_of(L);
+    r_set_material(L, mt ? mt->mul : 1, mt ? mt->nrm : 1, mt ? mt->kind : MK_PLAIN, mt ? mt->macro : 0);
+    if (mt && mt->scan && mt->detail < 0 && kxp_scan(mt->scan, mt->mean, -1, mt->rep, mt->nscan)) { kxp_layer_store(L); continue; }
     switch (L) {
       case L_WHITE: t_white(); break;
       case L_CLOTH: t_cloth(); break;
@@ -1485,8 +1548,9 @@ void tex_generate(void) {
       case L_FAR_STONE: t_far(1); break;
       case L_FAR_DECO: t_far(2); break;
     }
+    if (mt && mt->scan && mt->detail >= 0) kxp_scan(mt->scan, 0, mt->detail, mt->rep, mt->nscan);
     kxp_layer_store(L);
   }
-  r_set_world_textures(kxp_layers_finish(getenv("KRONIX_DUMP_TEX")));
+  { unsigned arr = kxp_layers_finish(getenv("KRONIX_DUMP_TEX")); r_set_world_textures(arr, kxp_normals()); }
   kxp_end();
 }

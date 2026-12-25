@@ -4,14 +4,18 @@
 #include "kx.h"
 #include "kx_proc.h"
 #include "font_data.h"
+#include "kx_img.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
 
 #define N KXP_N
+#define HX(x, y) kxp_hgt[(((y) & (N - 1)) * N) + ((x) & (N - 1))]
+#define PX(x, y) kxp_img[(((y) & (N - 1)) * N) + ((x) & (N - 1))]
 KxC4 *kxp_img;
 float *kxp_hgt;
+const unsigned char *(*kxp_asset)(const char *name, int *len);
 static uint8_t *atlasA;
 static uint8_t *layers;
 static int nlayers;
@@ -29,13 +33,86 @@ void kxp_end(void) {
   free(kxp_img); free(kxp_hgt); free(atlasA); free(layers);
   kxp_img = NULL; kxp_hgt = NULL; atlasA = NULL; layers = NULL;
 }
-void kxp_layers_begin(int n) { nlayers = n; layers = (uint8_t *)malloc((size_t)N * N * 4 * n); }
+static uint8_t *nrms;     /* RG na warstwę */
+static float *scanN;      /* normalne skanu dla bieżącej warstwy */
+static int scanOn;
+static float nrmK;
+static unsigned nrmTex;
+void kxp_normal(float strength) { nrmK = strength; }
+unsigned kxp_normals(void) { return nrmTex; }
+void kxp_layers_begin(int n) {
+  nlayers = n;
+  layers = (uint8_t *)malloc((size_t)N * N * 4 * n);
+  nrms = (uint8_t *)malloc((size_t)N * N * 2 * n);
+  scanN = (float *)malloc(sizeof(float) * 2 * N * N);
+  scanOn = 0; nrmK = 0;
+  for (int i = 0; i < N * N; i++) kxp_hgt[i] = 1;
+}
+int kxp_scan(const char *name, uint32_t mean, float detail, int rep, float nstr) {
+  char fn[64];
+  int len = 0, w = 0, h = 0, w2 = 0, h2 = 0;
+  snprintf(fn, sizeof fn, "%s_c.jpg", name);
+  const unsigned char *d = kxp_asset ? kxp_asset(fn, &len) : NULL;
+  uint8_t *c = kx_jpg(d, len, &w, &h, 3);
+  snprintf(fn, sizeof fn, "%s_n.jpg", name);
+  d = kxp_asset ? kxp_asset(fn, &len) : NULL;
+  uint8_t *n = kx_jpg(d, len, &w2, &h2, 3);
+  if (!c || !n || w != N || h != N || w2 != N || h2 != N) { kx_jpg_free(c); kx_jpg_free(n); return 0; }
+  double m[3] = {0, 0, 0};
+  for (int i = 0; i < N * N; i++) for (int k = 0; k < 3; k++) m[k] += c[i * 3 + k];
+  float av[3], k3[3], lum;
+  for (int k = 0; k < 3; k++) av[k] = (float)(m[k] / (N * N) / 255) + 1e-4f;
+  lum = av[0] * 0.3f + av[1] * 0.59f + av[2] * 0.11f;
+  KxC4 tgt = kxp_rgb(mean);
+  float t3[3] = {tgt.r, tgt.g, tgt.b};
+  for (int k = 0; k < 3; k++) k3[k] = mean ? t3[k] / av[k] : 1;
+  /* mocno barwny skan (np. pomarańczowe sukno) na szary cel: bierzemy samą jasność, inaczej rośnie szum JPG */
+  float kmx = fmaxf(k3[0], fmaxf(k3[1], k3[2])), kmn = fminf(k3[0], fminf(k3[1], k3[2]));
+  int mono = mean && kmx > kmn * 2.2f;
+  if (rep < 1) rep = 1;
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) {
+      float s[6] = {0, 0, 0, 0, 0, 0};
+      for (int j = 0; j < rep; j++) /* uśrednienie bloku rep x rep zamiast gubienia pikseli */
+        for (int i = 0; i < rep; i++) {
+          int o = ((((y * rep + j) & (N - 1)) * N) + ((x * rep + i) & (N - 1))) * 3;
+          for (int k = 0; k < 3; k++) { s[k] += c[o + k]; s[3 + k] += n[o + k]; }
+        }
+      float q = 1.0f / (rep * rep * 255.0f);
+      for (int k = 0; k < 6; k++) s[k] *= q;
+      KxC4 *p = &PX(x, y);
+      if (detail < 0 && mono) { float l = (s[0] * 0.3f + s[1] * 0.59f + s[2] * 0.11f) / lum; p->r = l * t3[0]; p->g = l * t3[1]; p->b = l * t3[2]; p->a = 1 - s[5]; }
+      else if (detail < 0) { p->r = s[0] * k3[0]; p->g = s[1] * k3[1]; p->b = s[2] * k3[2]; p->a = 1 - s[5]; }
+      else {
+        float l = (s[0] * 0.3f + s[1] * 0.59f + s[2] * 0.11f) / lum, f = 1 + (l - 1) * detail;
+        p->r *= f; p->g *= f; p->b *= f;
+      }
+      scanN[(y * N + x) * 2] = (s[3] * 2 - 1) * nstr; scanN[(y * N + x) * 2 + 1] = (s[4] * 2 - 1) * nstr;
+    }
+  scanOn = 1;
+  kx_jpg_free(c); kx_jpg_free(n);
+  return 1;
+}
 void kxp_layer_store(int L) {
   uint8_t *dst = layers + (size_t)L * N * N * 4;
   for (int i = 0; i < N * N; i++) {
     float c[4] = {kxp_img[i].r, kxp_img[i].g, kxp_img[i].b, kxp_img[i].a};
     for (int k = 0; k < 4; k++) dst[i * 4 + k] = (uint8_t)(c[k] < 0 ? 0 : c[k] > 1 ? 255 : c[k] * 255 + 0.5f);
   }
+  /* normalna = wysokość narysowana proceduralnie + skan (Y w górę obrazu) */
+  uint8_t *q = nrms + (size_t)L * N * N * 2;
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) {
+      int i = y * N + x;
+      float nx = 0, ny = 0;
+      if (nrmK > 0) { nx = (HX(x - 1, y) - HX(x + 1, y)) * nrmK; ny = (HX(x, y + 1) - HX(x, y - 1)) * nrmK; }
+      if (scanOn) { nx += scanN[i * 2]; ny += scanN[i * 2 + 1]; }
+      float l = sqrtf(nx * nx + ny * ny);
+      if (l > 0.95f) { nx *= 0.95f / l; ny *= 0.95f / l; }
+      q[i * 2] = (uint8_t)(nx * 127 + 128); q[i * 2 + 1] = (uint8_t)(ny * 127 + 128);
+    }
+  scanOn = 0; nrmK = 0;
+  for (int i = 0; i < N * N; i++) kxp_hgt[i] = 1;
 }
 unsigned kxp_layers_finish(const char *dumpPpm) {
   if (dumpPpm) { /* podgląd: wszystkie warstwy w siatce 8 kolumn, pomniejszone 4x */
@@ -54,6 +131,8 @@ unsigned kxp_layers_finish(const char *dumpPpm) {
     }
   }
   unsigned t = g_render ? r_texarray(nlayers, layers) : 0;
+  nrmTex = g_render ? r_texarray_rg(nlayers, nrms) : 0;
+  free(nrms); free(scanN); nrms = NULL; scanN = NULL;
   return t;
 }
 
@@ -107,8 +186,6 @@ float kxp_worley(float u, float v, int per, int seed, float *f2, int *cid) {
 KxC4 kxp_rgb(uint32_t c) { KxC4 r = {((c >> 16) & 255) / 255.0f, ((c >> 8) & 255) / 255.0f, (c & 255) / 255.0f, 1}; return r; }
 KxC4 kxp_mix(KxC4 a, KxC4 b, float t) { KxC4 r = {a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t}; return r; }
 KxC4 kxp_mul(KxC4 a, float s) { KxC4 r = {a.r * s, a.g * s, a.b * s, a.a}; return r; }
-#define PX(x, y) kxp_img[(((y) & (N - 1)) * N) + ((x) & (N - 1))]
-#define HX(x, y) kxp_hgt[(((y) & (N - 1)) * N) + ((x) & (N - 1))]
 
 void kxp_fill(KxC4 c, float gloss) {
   for (int i = 0; i < N * N; i++) { kxp_img[i] = c; kxp_img[i].a = gloss; kxp_hgt[i] = 0; }
@@ -140,6 +217,8 @@ void kxp_disc(float cx, float cy, float r, KxC4 c, float t) {
 }
 /* relief: oświetlenie z mapy wysokości (światło z lewej-góry) */
 void kxp_relief(float strength, float ao) {
+  nrmK = strength * 0.42f; /* prawdziwe światło z normalnych; do koloru trafia tylko ślad */
+  strength *= 0.22f;
   for (int y = 0; y < N; y++)
     for (int x = 0; x < N; x++) {
       float dx = HX(x + 1, y) - HX(x - 1, y), dy = HX(x, y + 1) - HX(x, y - 1);

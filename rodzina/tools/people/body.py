@@ -1,0 +1,249 @@
+"""Ciało: siatka bazowa i kształty z zasobów MakeHuman (CC0), poza spoczynkowa gry, wagi 24 kości.
+
+Korzystamy wyłącznie z danych CC0 (3dobjs, targets, rigs, eyes); kod MakeHuman nie jest tu użyty.
+Jednostki gry: 1 = 1,9 m; +x = lewa strona postaci, +y góra, +z przód; stopy na y = 0.
+"""
+import functools
+import json
+import os
+
+import numpy as np
+
+MH = os.environ.get('MH_DATA', '/home/user/makehumancommunity/makehuman/makehuman/data/')
+S = 0.1 / 1.9
+
+ROOT, PELVIS, SPINE, HEAD, ARM_L, FORE_L, ARM_R, FORE_R, LEG_L, SHIN_L, LEG_R, SHIN_R, GUN, HAIR, SKIRT_L, SKIRT_R, \
+    HAND_L, HAND_R, FOOT_L, FOOT_R, JAW, LID, CHEST, NECK = range(24)
+
+
+@functools.lru_cache(None)
+def base():
+    v, vt, faces, fuv, grp, cur = [], [], [], [], [], ''
+    for l in open(MH + '3dobjs/base.obj'):
+        if l.startswith('v '):
+            v.append([float(x) for x in l.split()[1:4]])
+        elif l.startswith('vt '):
+            vt.append([float(x) for x in l.split()[1:3]])
+        elif l.startswith('g '):
+            cur = l.split()[1]
+        elif l.startswith('f '):
+            q = [x.split('/') for x in l.split()[1:]]
+            a = [int(x[0]) - 1 for x in q]
+            t = [int(x[1]) - 1 for x in q]
+            faces.append(a if len(a) == 4 else a + [a[2]])
+            fuv.append(t if len(t) == 4 else t + [t[2]])
+            grp.append(cur)
+    return np.array(v), np.array(vt), np.array(faces), np.array(fuv), np.array(grp)
+
+
+@functools.lru_cache(None)
+def target(name):
+    d = np.zeros((19158, 3))
+    for l in open(MH + 'targets/' + name + '.target'):
+        if l[0] in '#\n':
+            continue
+        a = l.split()
+        d[int(a[0])] = [float(a[1]), float(a[2]), float(a[3])]
+    return d
+
+
+@functools.lru_cache(None)
+def rig():
+    sk = json.load(open(MH + 'rigs/default.mhskel'))
+    w = json.load(open(MH + 'rigs/default_weights.mhw'))['weights']
+    bones = list(sk['bones'])
+    idx = {b: i for i, b in enumerate(bones)}
+    W = np.zeros((19158, len(bones)))
+    for b, l in w.items():
+        for i, x in l:
+            W[i, idx[b]] = x
+    W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
+    kids = {b: [] for b in bones}
+    for b in bones:
+        p = sk['bones'][b]['parent']
+        if p:
+            kids[p].append(b)
+
+    def sub(b):
+        r = [idx[b]]
+        for k in kids[b]:
+            r += sub(k)
+        return r
+    return sk, bones, idx, W, {b: sub(b) for b in bones}
+
+
+def game_bone(n):
+    s = n[-1] if n[-2:] in ('.L', '.R') else ''
+    lr = lambda a, b: a if s == 'L' else b
+    if n.startswith(('jaw', 'special04', 'tongue', 'oris01', 'oris02', 'oris06.', 'oris07')):
+        return JAW
+    if n.startswith('orbicularis03'):
+        return LID
+    if n.startswith(('head', 'special', 'oris', 'levator', 'oculi', 'orbicularis', 'temporalis', 'risorius', 'eye', 'neck03')):
+        return HEAD
+    if n.startswith('neck'):
+        return NECK
+    if n.startswith(('spine01', 'clavicle', 'shoulder', 'breast')):
+        return CHEST
+    if n.startswith(('spine02', 'spine03', 'spine04')):
+        return SPINE
+    if n.startswith('upperarm'):
+        return lr(ARM_L, ARM_R)
+    if n.startswith('lowerarm'):
+        return lr(FORE_L, FORE_R)
+    if n.startswith(('wrist', 'metacarpal', 'finger')):
+        return lr(HAND_L, HAND_R)
+    if n.startswith('upperleg'):
+        return lr(LEG_L, LEG_R)
+    if n.startswith('lowerleg'):
+        return lr(SHIN_L, SHIN_R)
+    if n.startswith(('foot', 'toe')):
+        return lr(FOOT_L, FOOT_R)
+    return PELVIS
+
+
+def rot_between(a, b):
+    a, b = a / np.linalg.norm(a), b / np.linalg.norm(b)
+    v, c = np.cross(a, b), a @ b
+    K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    return np.eye(3) + K + K @ K / (1 + c + 1e-9)
+
+
+def rot_axis(ax, ang):
+    ax = ax / np.linalg.norm(ax)
+    K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]])
+    return np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * K @ K
+
+
+def lerp_macro(sex, old, muscle, weight, race):
+    """wagi plików macro: sex 0 kobieta..1 mężczyzna; old 0 młody, 1 stary, <0 dziecko; muscle, weight 0..1 (0,5 średnio)"""
+    out = {}
+    ages = {'child': -old, 'young': 1 + old} if old < 0 else {'young': 1 - old, 'old': old}
+    tri = lambda x, a: {a[0]: max(0, 1 - 2 * x), a[1]: 1 - abs(2 * x - 1), a[2]: max(0, 2 * x - 1)}
+    for sx, ws in (('female', 1 - sex), ('male', sex)):
+        for ag, wa in ages.items():
+            for r, wr in race.items():
+                out[f'macrodetails/{r}-{sx}-{ag}'] = ws * wa * wr
+            for m, wm in tri(muscle, ('minmuscle', 'averagemuscle', 'maxmuscle')).items():
+                for w, ww in tri(weight, ('minweight', 'averageweight', 'maxweight')).items():
+                    out[f'macrodetails/universal-{sx}-{ag}-{m}-{w}'] = ws * wa * wm * ww
+    return {k: v for k, v in out.items() if v > 1e-4}
+
+
+class Body:
+    """gotowe ciało w pozie spoczynkowej gry: ręce wzdłuż tułowia, stopy pod biodrami"""
+
+    def __init__(self, sex=1, old=0.2, muscle=0.5, weight=0.5, race=None, detail=None, grip=0.0, height=None):
+        V = base()[0].copy()
+        for k, w in lerp_macro(sex, old, muscle, weight, race or {'caucasian': 1}).items():
+            V += w * target(k)
+        for k, w in (detail or {}).items():
+            for s in ('l-', 'r-') if k.split('/')[1].startswith('lr-') else ('',):
+                V += w * target(k.replace('lr-', s))
+        sk, bones, idx, W, sub = rig()
+        J = lambda b, e='head': self.P[sk['joints'][sk['bones'][b][e]]].mean(0)
+        self.P = V
+        M = np.tile(np.eye(4), (len(bones), 1, 1))
+
+        def turn(names, R, p, part=1.0):
+            T = np.eye(4)
+            if part < 1:
+                ang = np.arccos(np.clip((np.trace(R) - 1) / 2, -1, 1)) * part
+                ax = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]])
+                R = rot_axis(ax, ang) if np.linalg.norm(ax) > 1e-9 else np.eye(3)
+            T[:3, :3] = R
+            T[:3, 3] = p - R @ p
+            for i in names:
+                M[i] = T @ M[i]
+
+        def pt(b, e='head'):  # bieżące położenie stawu
+            q = J(b, e)
+            m = M[idx[b]]
+            return m[:3, :3] @ q + m[:3, 3]
+        for s, sg in (('.L', 1), ('.R', -1)):
+            # bark: część obrotu przejmuje obojczyk, żeby pacha się nie zapadła
+            arm = sub['upperarm01' + s]
+            goal = np.array([sg * np.sin(np.radians(9)), -1, 0.02])
+            R = rot_between(pt('lowerarm01' + s) - pt('upperarm01' + s), goal)
+            turn(sub['shoulder01' + s], R, pt('shoulder01' + s), 0.16)
+            R = rot_between(pt('lowerarm01' + s) - pt('upperarm01' + s), goal)
+            half = [idx['upperarm01' + s]]
+            turn(half, R, pt('upperarm01' + s), 0.86)
+            turn([i for i in arm if i not in half], R, pt('upperarm01' + s))
+            R = rot_between(pt('wrist' + s) - pt('lowerarm01' + s), np.array([sg * np.sin(np.radians(3)), -1, 0.20]))
+            turn(sub['lowerarm01' + s], R, pt('lowerarm01' + s))
+            # dłoń w przedłużeniu przedramienia, kciuk do przodu
+            hd = lambda: pt('finger3-1' + s) - pt('wrist' + s)
+            turn(sub['wrist' + s], rot_between(hd(), np.array([-sg * 0.02, -1, 0.16])), pt('wrist' + s))
+            ax = hd() / np.linalg.norm(hd())
+            across = pt('finger2-1' + s) - pt('finger5-1' + s)
+            across -= ax * (across @ ax)
+            want = np.array([-sg * 0.25, 0, 1.0])
+            want -= ax * (want @ ax)
+            tw = rot_between(across, want)
+            turn([idx['lowerarm02' + s]], tw, pt('wrist' + s), 0.5)
+            turn(sub['wrist' + s], tw, pt('wrist' + s))
+            # palce: lekko zgięte albo zaciśnięte na rękojeści
+            ax = hd() / np.linalg.norm(hd())
+            across = pt('finger2-1' + s) - pt('finger5-1' + s)
+            fl = -across / np.linalg.norm(across) * sg
+            relax = {1: (4, 10, 8), 2: (12, 20, 12), 3: (18, 26, 16), 4: (22, 30, 18), 5: (26, 32, 20)}
+            hold = {1: (22, 25, 30), 2: (62, 78, 45), 3: (70, 82, 50), 4: (74, 84, 52), 5: (78, 84, 52)}
+            for f in range(1, 6):
+                for k in range(3):
+                    a = np.radians(relax[f][k] * (1 - grip) + hold[f][k] * grip)
+                    b = f'finger{f}-{k + 1}{s}'
+                    axis = fl if f > 1 else np.cross(pt(b, 'tail') - pt(b), fl) * 0.7 + fl * 0.6 * np.linalg.norm(pt(b, 'tail') - pt(b))
+                    turn(sub[b], rot_axis(axis, a if f > 1 else a), pt(b))
+            # nogi: stopy pod biodrami, palce lekko na zewnątrz
+            hip = pt('upperleg01' + s)
+            R = rot_between(pt('foot' + s) - hip, np.array([sg * -0.012, -1, -0.012]))
+            turn([idx['upperleg01' + s]], R, hip, 0.8)
+            turn([i for i in sub['upperleg01' + s] if i != idx['upperleg01' + s]], R, hip)
+            f = pt('toe2-1' + s) - pt('foot' + s)
+            f0 = J('toe2-1' + s) - J('foot' + s)
+            g = np.array([sg * 0.13 * np.hypot(f0[0], f0[2]), f0[1], np.hypot(f0[0], f0[2])])
+            turn(sub['foot' + s], rot_between(f, g), pt('foot' + s))
+        Vh = np.c_[V, np.ones(len(V))]
+        # pomocnicze siatki (oczy, zęby, rzęsy) mają swoje wagi; jeśli nie, idą za głową
+        w = W.copy()
+        w[w.sum(1) == 0, idx['head']] = 1
+        P = np.einsum('vb,bij,vj->vi', w, M[:, :3, :], Vh, optimize=True)
+        self.jt = {b: M[idx[b]][:3, :3] @ J(b) + M[idx[b]][:3, 3] for b in bones}
+        self.jt.update({b + '>': M[idx[b]][:3, :3] @ J(b, 'tail') + M[idx[b]][:3, 3] for b in bones})
+        nb = 13380
+        off = np.array([0, -P[:nb, 1].min(), -(self.jt['upperleg01.L'][2] + self.jt['upperleg01.R'][2]) / 2])
+        sc = S if height is None else height / (P[:nb, 1].max() + off[1])
+        self.sc = sc
+        self.P = (P + off) * sc
+        self.jt = {k: (v + off) * sc for k, v in self.jt.items()}
+        self.R163 = M[:, :3, :3]
+        gb = np.array([game_bone(b) for b in bones])
+        G = np.zeros((len(P), 24))
+        for i, b in enumerate(gb):
+            G[:, b] += w[:, i]
+        self.G = G  # pełne wagi 24 kości
+        j = self.jt
+        piv = np.zeros((24, 3))
+        mid = lambda a: (j[a + '.L'] + j[a + '.R']) / 2
+        piv[PELVIS] = [0, mid('upperleg01')[1] + 0.01, 0]
+        piv[SPINE], piv[CHEST], piv[NECK], piv[HEAD] = j['spine04'], j['spine01'], j['neck01'], j['head']
+        for s, a in (('.L', 0), ('.R', 1)):
+            piv[(ARM_L, ARM_R)[a]] = j['upperarm01' + s]
+            piv[(FORE_L, FORE_R)[a]] = j['lowerarm01' + s]
+            piv[(HAND_L, HAND_R)[a]] = j['wrist' + s]
+            piv[(LEG_L, LEG_R)[a]] = piv[(SKIRT_L, SKIRT_R)[a]] = j['upperleg01' + s]
+            piv[(SHIN_L, SHIN_R)[a]] = j['lowerleg01' + s]
+            piv[(FOOT_L, FOOT_R)[a]] = j['foot' + s]
+        piv[GUN] = piv[HAND_R]
+        piv[JAW] = j['jaw']
+        piv[LID] = [0, mid('eye')[1], mid('eye')[2]]
+        piv[HAIR] = j['head'] + np.array([0, 0.055, -0.03])
+        self.piv = piv
+
+    def top2(self, idx=None):
+        G = self.G if idx is None else self.G[idx]
+        o = np.argsort(-G, 1)[:, :2]
+        a, b = np.take_along_axis(G, o, 1).T
+        w2 = np.where(a + b > 0, b / np.maximum(a + b, 1e-9), 0)
+        return o[:, 0], o[:, 1], w2

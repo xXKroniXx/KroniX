@@ -36,7 +36,7 @@ enum { VF_ALPHATEST = 1, VF_UNLIT = 2, VF_NOFOG = 4, VF_WATER = 8, VF_FOLIAGE = 
 typedef struct {
   float p[3], n[3], uv[3]; /* uv[2] = warstwa tablicy tekstur */
   uint8_t c[4];            /* kolor (sRGB) + a = emisja */
-  uint8_t bone, flags, pad[2];
+  uint8_t bone, flags, bone2, w2; /* druga kość i jej waga (0..255): miękkie zgięcia */
 } Vert;
 
 typedef struct { Vert *v; int n, cap; } MB; /* budowniczy siatki */
@@ -115,6 +115,9 @@ typedef struct {
   float moon;       /* 0..1 widoczność księżyca */
   float stars;
   float clouds;     /* 0..1 zachmurzenie (niebo proceduralne) */
+  float puddle;     /* 0..1 kałuże */
+  float snow;       /* 0..1 pokrywa śnieżna na wszystkim, co zwrócone do góry */
+  float wind;       /* 0..1 siła wiatru: drzewa, kierunek deszczu i śniegu */
 } REnv;
 
 extern int g_winW, g_winH;
@@ -166,7 +169,12 @@ void r_grade(float sat, float warm, float vignette, float flash); /* korekcja ko
 /* tekstury: tablica warstw 512x512 + osobne */
 #define TEXSZ 512
 unsigned r_texarray(int layers, const uint8_t *rgba); /* RGBA 512x512 x layers */
-void r_set_world_textures(unsigned arr);
+unsigned r_texarray_rg(int layers, const uint8_t *rg); /* normalne: RG 512x512 x layers */
+void r_set_world_textures(unsigned arr, unsigned normals);
+/* materiał warstwy: mnożnik uv, siła normalnych, rodzaj, zmienność w skali metrów (0 = brak) */
+#define R_MAXMAT 112
+enum { MK_PLAIN, MK_METAL, MK_SKIN, MK_CLOTH, MK_HAIR };
+void r_set_material(int layer, float uvMul, float nrmK, int kind, float macro);
 unsigned r_tex2d(int w, int h, const uint8_t *rgba, int filter); /* RGBA8 */
 
 /* render do tekstury (portrety) */

@@ -82,7 +82,7 @@ static void setv(Vert *v, V3 p, V3 n, float u, float vv) {
   v->c[0] = (P_.col >> 16) & 255; v->c[1] = (P_.col >> 8) & 255; v->c[2] = P_.col & 255;
   float e = P_.emis < 0 ? 0 : P_.emis > 1 ? 1 : P_.emis;
   v->c[3] = (uint8_t)(e * 255);
-  v->bone = (uint8_t)P_.bone; v->flags = (uint8_t)P_.flags; v->pad[0] = v->pad[1] = 0;
+  v->bone = (uint8_t)P_.bone; v->flags = (uint8_t)P_.flags; v->bone2 = v->w2 = 0;
 }
 
 void mb_tri(MB *b, V3 a, V3 c, V3 d, const float *uva, const float *uvc, const float *uvd) {
@@ -384,7 +384,7 @@ static void setup_attribs(void) {
   glEnableVertexAttribArray(1); glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vert), (void *)offsetof(Vert, n));
   glEnableVertexAttribArray(2); glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, sizeof(Vert), (void *)offsetof(Vert, uv));
   glEnableVertexAttribArray(3); glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Vert), (void *)offsetof(Vert, c));
-  glEnableVertexAttribArray(4); glVertexAttribPointer(4, 2, GL_UNSIGNED_BYTE, GL_FALSE, sizeof(Vert), (void *)offsetof(Vert, bone));
+  glEnableVertexAttribArray(4); glVertexAttribPointer(4, 4, GL_UNSIGNED_BYTE, GL_FALSE, sizeof(Vert), (void *)offsetof(Vert, bone));
 }
 
 static void bounds(GMesh *g, const MB *b) {
