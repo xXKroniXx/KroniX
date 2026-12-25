@@ -169,12 +169,13 @@ static void pose_extras(const HumanPose *p, KxPose *o, float now, int seated, fl
   if (p->st) p->st->cyaw = yaw;
 }
 
+static HumanStyle def[160]; static char defOk[160];
+void ruch_forget(int type) { if (type >= 0 && type < 160) defOk[type] = 0; }
 void ruch_bones(int type, const HumanPose *p, const V3 *piv, float scale, float x, float z, float yaw, M4 *out) {
-  static HumanStyle def[128]; static char defOk[128];
   KxPose o;
   if (!LIB.nclip) { kxa_identity(&o); pose_mats(&o, piv, 1, out); return; }
   const HumanStyle *s = p->style;
-  if (!s) { if (type < 128 && !defOk[type]) { human_style(type, 0, &def[type]); defOk[type] = 1; } s = &def[type & 127]; }
+  if (!s) { if (type < 160 && !defOk[type]) { human_style(type, 0, &def[type]); defOk[type] = 1; } s = &def[type < 160 ? type : 0]; }
   KxAnimator tmp, *a = p->st ? &p->st->a : &tmp;
   if (!p->st) memset(&tmp, 0, sizeof tmp);
   float k = piv[B_PELVIS].y / LIB.ref, now = p->st ? g_time : p->t, dt = p->st ? kxa_begin(a, now, x, z, yaw) : 0;

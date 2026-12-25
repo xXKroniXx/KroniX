@@ -573,6 +573,49 @@ class Head:
                 an = k * TAU / 5
                 self.ball((a2 * 0.93 + 0.004, yl2 + 0.009 + 0.0068 * np.sin(an), cz2 + b2 * 0.38 + 0.0068 * np.cos(an)), (0.0038, 0.0050, 0.0050), BANDC, F_FINE, 6)
             self.ball((a2 * 0.93 + 0.0075, yl2 + 0.009, cz2 + b2 * 0.38), 0.0036, METAL, F_FINE, 6)
+        elif kind in ('bowler', 'brim'):  # melonik; damski kapelusz z rondem
+            H, wide = (0.050, 0.0185) if kind == 'bowler' else (0.040, 0.0330)
+            rows = []
+            for q in np.linspace(0, 1, 15):
+                e = q * np.pi / 2
+                rows.append(np.stack([S * a * (1.0 + 0.012 * np.sin(q * np.pi)) * (max(0.0, 1 - np.sin(e) ** 5.0) ** 0.42 + 0.004), np.full_like(S, yl + H * np.sin(e) ** 1.15), cz + C * b * (max(0.0, 1 - np.sin(e) ** 5.0) ** 0.42 + 0.004)], 1))
+            P = np.array(rows)
+            if kind == 'brim':
+                P[..., 1] -= 0.0100 * gauss(P[..., 0], 0.016) * smooth(yl + 0.025, yl + 0.040, P[..., 1])
+            self.sheet(P, HATC, F_MAIN, lod=((1, 1), (2, 2), (4, 6)))
+            w = np.r_[-0.03, np.linspace(0, 1, 7), 1.02]
+            if kind == 'bowler':
+                Y = lambda q: yl + 0.0005 + (0.0125 * np.abs(S) ** 2.0 - 0.0040 * np.abs(C) ** 1.5) * np.clip(q, 0, 1) ** 1.8
+            else:
+                Y = lambda q: yl + 0.0005 + (0.0060 * np.clip(-S, 0, 1) - 0.0130 * np.clip(S, 0, 1) - 0.0075 * np.clip(C, 0, 1) + 0.004 * np.clip(-C, 0, 1)) * np.clip(q, 0, 1) ** 1.3
+            up_ = np.array([np.stack([S * (a + wide * q), Y(q) + 0.0011 * (0 if q > 1 else 1), cz + C * (b + wide * q)], 1) for q in w])
+            dn = np.array([np.stack([S * (a + wide * q), Y(q) - 0.0011 * (0 if q > 1 else 1), cz + C * (b + wide * q)], 1) for q in w[::-1]])
+            self.sheet(up_, HATC, F_MAIN, up=(4, 1), lod=((1, 1), (2, 2), (3, 6)))
+            self.sheet(dn, HATC, F_MAIN, up=(4, -1), lod=((1, 1), (2, 2), (3, 6)), sh=0.62)
+            self.sheet(np.array([ring(1.004, yl + y, d, d) for y, d in ((0.0006, 0.0002), (0.0012, 0.0016), (0.0130, 0.0016), (0.0138, 0.0002))]), BANDC, F_FINE, lod=((1, 1), (1, 2), (3, 6)))
+            if kind == 'brim':
+                for d in (1, -1):
+                    self.ball((a * 0.86, yl + 0.010, cz + b * 0.52 + d * 0.0095), (0.0040, 0.0085, 0.0098), BANDC, F_FINE, 8)
+        elif kind == 'boater':  # słomkowy kanotier
+            self.sheet(np.array([ring(k, yl + y) for k, y in ((1.0, 0), (1.0, 0.0285), (0.985, 0.0305), (0.5, 0.0310), (0.02, 0.0312))]), HATC, F_FINE, lod=((1, 1), (1, 2), (2, 6)))
+            w = np.r_[-0.03, np.linspace(0, 1, 5), 1.01]
+            up_ = np.array([np.stack([S * (a + 0.0270 * q), np.full_like(S, yl + 0.0020), cz + C * (b + 0.0270 * q)], 1) for q in w])
+            up_[-1, :, 1] -= 0.0016
+            self.sheet(up_, HATC, F_FINE, up=(3, 1), lod=((1, 1), (2, 2), (3, 6)))
+            dn = up_[::-1].copy(); dn[1:, :, 1] = yl + 0.0002
+            self.sheet(dn, HATC, F_FINE, up=(3, -1), lod=((1, 1), (2, 2), (3, 6)), sh=0.62)
+            self.sheet(np.array([ring(1.0, yl + y, d, d) for y, d in ((0.0024, 0.0002), (0.0030, 0.0014), (0.0170, 0.0014), (0.0176, 0.0002))]), BANDC, F_FINE, lod=((1, 1), (1, 2), (3, 6)))
+        elif kind == 'beret':
+            rows = []
+            for q in np.linspace(0, 1, 13):
+                k, y = (1.0 + 0.26 * (q / 0.3) ** 0.7, 0.010 * q / 0.3) if q < 0.3 else (1.26 * max(0.0, np.cos((q - 0.3) / 0.7 * np.pi / 2)) ** 0.62 + 0.004, 0.010 + 0.0190 * np.sin((q - 0.3) / 0.7 * np.pi / 2))
+                r = np.stack([S * a * k * (1 + 0.012 * np.cos(th * 9)), np.full_like(S, yl + 0.002 + y), cz + C * b * k], 1)
+                lf = smooth(0, 0.35, q)
+                r[:, 0] += 0.0085 * lf; r[:, 2] -= 0.004 * lf
+                r[:, 1] -= (0.17 * np.clip(r[:, 0], 0, 1) - 0.06 * np.clip(-r[:, 0], 0, 1)) * lf
+                rows.append(r)
+            self.sheet(np.array(rows), HATC, F_MAIN, lod=((1, 1), (2, 2), (4, 6)))
+            self.ball((0.0085, yl + 0.0315, cz - 0.004), (0.0016, 0.0050, 0.0016), HATC, F_MAIN, 6)
         elif kind == 'top':
             R = [(1.0, 0), (0.965, 0.045), (0.985, 0.090), (1.025, 0.108), (1.0, 0.1100), (0.5, 0.1105), (0.02, 0.1105)]
             self.sheet(np.array([ring(k, yl + y) for k, y in R]), HATC, F_FINE, lod=((1, 1), (1, 2), (2, 6)))

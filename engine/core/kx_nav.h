@@ -9,6 +9,11 @@ extern "C" {
  * Zwraca 1 i kafel następnego kroku albo 0 (brak drogi, cel poza oknem, już na miejscu). */
 #define KXN_R 24
 int kxn_grid_step(int (*solid)(void *ctx, int x, int z), void *ctx, int sx, int sz, int gx, int gz, int *nx, int *nz);
+/* Cała droga po kaflach z wagami (przechodnie, zwierzęta, pojazdy na parkingu): okno 97×97 wokół startu.
+ * cost(ctx,x,z) = koszt wejścia na kafel 1..15, 0 = zajęty. Cel poza oknem albo nieosiągalny: prowadzi do najbliższego mu
+ * osiągalnego kafla. out = pary x,z kolejnych kafli (bez startu, najwyżej max par); zwraca ich liczbę. */
+#define KXN_P 48
+int kxn_grid_path(int (*cost)(void *ctx, int x, int z), void *ctx, int sx, int sz, int gx, int gz, short *out, int max);
 /* Graf: odległości wszystkich węzłów od punktu leżącego na odcinku `edge` w odległości `s` od jego początku.
  * Odcinki i: (a[i*stride], b[i*stride]) i długość len[i]; indeksy typu short, stride liczony w short-ach. */
 void kxn_graph_dist(int nnode, int nedge, const short *a, const short *b, int stride, const float *len, int edge, float s, float *dist);

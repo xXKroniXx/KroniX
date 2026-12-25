@@ -625,6 +625,7 @@ static void update_player(void) {
     }
     if (world_enemies_alive() == 0 && streetlife_station() >= 0) { ui_open_stations(streetlife_station()); return; }
     if (world_enemies_alive() == 0 && cars_enter()) return;
+    if (world_enemies_alive() == 0 && people_talk()) return;
     int seat = world_enemies_alive() == 0 ? city_seat_at(W.px, W.pz, fx, fz) : -1;
     if (seat >= 0) {
       float sx, sz, sy, sh;
@@ -990,6 +991,7 @@ void world_draw_ui(void) {
         }
         else if (car_player() < 0 && world_enemies_alive() == 0 && streetlife_station() >= 0) snprintf(b, sizeof b, "Kolejka „L”  \xe2\x80\x94  stacja %s", town_station_name(streetlife_station()));
         else if (car_player() < 0 && cars_near() >= 0 && world_enemies_alive() == 0) snprintf(b, sizeof b, "Wsiądź do auta");
+        else if (car_player() < 0 && world_enemies_alive() == 0 && people_talk_near()) snprintf(b, sizeof b, "Zagadnij");
         else if (!W.seated && world_enemies_alive() == 0 && city_seat_at(W.px, W.pz, sinf(W.yaw), cosf(W.yaw)) >= 0) snprintf(b, sizeof b, "Usiądź");
       }
     }
@@ -1004,6 +1006,16 @@ void world_draw_ui(void) {
       d2_rrect(x + 8, y + 7, 26, 26, 6, UI_GOLD);
       d2_text_c(FONT_BOLD, 18, x + 21, y + 9, "E", 0xFF141016);
       d2_text_sh(FONT_BOLD, 20, x + 46, y + 8, b, UI_CREAM);
+    }
+  }
+  {
+    const char *who, *ln; float al;
+    if (people_subtitle(&who, &ln, &al)) { /* słowo od przechodnia */
+      u32 a = (u32)(al * 255) << 24;
+      float w = d2_text_w(FONT_BOLD, 26, ln), y = UI_H - 210;
+      d2_text_c(FONT_BOLD, 18, UI_W / 2 + 1, y - 27, who, a & 0xFF000000); d2_text_c(FONT_BOLD, 18, UI_W / 2, y - 28, who, a | (UI_GOLD & 0xFFFFFF));
+      d2_shadow(UI_W / 2 - w / 2 - 20, y - 2, w + 40, 34, 14, 14, (u32)(al * 110) << 24);
+      d2_text_c(FONT_BOLD, 26, UI_W / 2, y, ln, a | (UI_CREAM & 0xFFFFFF));
     }
   }
   if (autosave_indicator() > 0) {

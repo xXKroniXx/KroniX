@@ -229,7 +229,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "clip") && n >= 2) world_debug_clip(human_clip(t[1]), n > 2 ? (float)atof(t[2]) : -1); /* clip NAZWA [0..1]: poza ustawionych postaci */
   else if (!strcmp(t[0], "lineup") && n >= 4) { /* lineup ANIM YAW typ1 typ2 ... */
     int ty[8], k = 0;
-    for (int i = 3; i < n && k < 8; i++) { int h = human_find(t[i]); if (h >= 0) ty[k++] = h; }
+    for (int i = 3; i < n && k < 8; i++) { int h = t[i][0] == '@' ? human_variant(atoi(t[i] + 1), (unsigned)atoi(strchr(t[i], '.') ? strchr(t[i], '.') + 1 : "1"), t[i][strlen(t[i]) - 1] == 'z') : human_find(t[i]); if (h >= 0) ty[k++] = h; } /* @RODZAJ.ZIARNO[z] = przechodzień (z: ubrany na chłód) */
     world_debug_lineup(ty, k, atoi(t[1]), (float)atof(t[2]));
   }
   else if (!strcmp(t[0], "hud") && n >= 2) { extern int g_hudOff; g_hudOff = !atoi(t[1]); }
@@ -265,6 +265,9 @@ void game_debug(const char *cmdline) {
     world_debug_cam(n > 1 ? c : NULL);
     if (n > 1) { W.px = W.ppx = c[0]; W.pz = W.ppz = c[2]; W.gy = world_ground(c[0], c[2]); city_stream(c[0], c[2], 1); }
   }
+  else if (!strcmp(t[0], "people")) people_debug();
+  else if (!strcmp(t[0], "obst") && n >= 3) people_debug_map((float)atof(t[1]), (float)atof(t[2]));
+  else if (!strcmp(t[0], "spot") && n >= 2) people_debug_spot(t[1]);
   else if (!strcmp(t[0], "ride") && n >= 3) printf("przejazd: %d\n", streetlife_board(atoi(t[1]), atoi(t[2])));
   else if (!strcmp(t[0], "station") && n >= 2) { float x, z, y; if (town_station_spot(atoi(t[1]), 0, &x, &z, &y)) { W.px = W.ppx = x; W.pz = W.ppz = z; W.yaw = y; W.gy = world_ground(x, z); city_stream(x, z, 1); } }
   else if (!strcmp(t[0], "deck")) { W.gy = world_ground_at(W.px, 50, W.pz); } /* na wiadukt nad graczem */
@@ -424,6 +427,7 @@ void kx_game_init(int argc, char **argv) {
     weapons_build();
     cars_build();
     streetlife_build();
+    hand_props_build();
     humans_portraits_build();
   }
   settings_load();

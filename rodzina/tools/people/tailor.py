@@ -784,7 +784,7 @@ def coat(t, seed=0, tied=True, belted=False, collar='lapel', shabby=False):
     kn = t.b.piv[SHIN_L][1]
     y_hem = kn - 0.045 * k
     v = collar == 'lapel'
-    sf, yb = jacket(t, y_hem, ease=0.0165, waist=-0.003, pad=0.016, seed=seed, buttons=3, dbl=True, hem_cut=0, flare=0.022, nrow=52, lap=1.35, y_cuff=t.b.piv[HAND_L][1] - 0.002, v=v)
+    sf, yb = jacket(t, y_hem, ease=0.0165, waist=-0.003, pad=0.016, seed=seed, buttons=3, dbl=True, hem_cut=0, flare=0.013, nrow=52, lap=1.35, y_cuff=t.b.piv[HAND_L][1] - 0.002, v=v)
     top = t.yneck + 0.006 * k
     if v:
         shirt_front(t, sf, top, yb + 0.004, 0.040 * k)
@@ -805,6 +805,30 @@ def coat(t, seed=0, tied=True, belted=False, collar='lapel', shabby=False):
         belt(t, sf, yb2, 0.011 * k, TOP, True, 0.0050)
         del P
     return dict(neck=top, hands=t.b.piv[HAND_L][1] + 0.004)
+
+
+def wcoat(t, seed=0, fur=True, belted=True):
+    """damski płaszcz za kolano, z futrzanym albo wykładanym kołnierzem"""
+    k = t.k
+    t.shoes(low=True)
+    kn = t.b.piv[SHIN_L][1]
+    sf, yb = jacket(t, kn - 0.070 * k, ease=0.0120, waist=-0.008, pad=0.006, seed=seed, buttons=0, hem_cut=0, flare=0.017, nrow=52, v=False, yb=t.yneck - 0.004 * k, y_cuff=t.b.piv[HAND_L][1] + 0.002)
+    top = t.yneck + 0.006 * k
+    if fur:
+        t.neck_ring(top + 0.018 * k, top - 0.024 * k, 0.0080, 0.0230 * k, 0.05, TAU - 0.05, TOP2, F_PLAIN, nu=41, nv=8, roll=0.010, back=0.006 * k, points=0.016 * k, taper=0.35, tip=0.006 * k)
+        for side in (0, 1):
+            t.cuff(side, t.b.piv[HAND_L][1] + 0.030 * k, t.b.piv[HAND_L][1] + 0.001, 0.0135, TOP2, F_PLAIN)
+    else:
+        t.neck_ring(top + 0.012 * k, top - 0.020 * k, 0.0050, 0.0250 * k, 0.05, TAU - 0.05, TOP, F_MAIN, nu=41, nv=6, roll=0.004, back=0.005 * k, points=0.020 * k, taper=0.35, tip=0.007 * k)
+        t.neck_ring(top - 0.002 * k, top + 0.014 * k, 0.0030, 0.0036, 0, TAU, SHIRT, F_FINE, nu=33, nv=4, roll=0.0030, back=0.006 * k)
+    for i in range(4):
+        t.button(sf, 0.016 * k, t.ysh - 0.035 * k - i * 0.052 * k, 0.0052, BLACK, off=0.0050)
+    for sg in (1, -1):
+        pocket(t, sf, sg * 0.058 * k, t.yhip + 0.010 * k, 0.042 * k, 0.017 * k, off=0.0036)
+    if belted:
+        t._ly, t._ll = t._jy, t._jl
+        belt(t, sf, t.yhip + 0.115 * k, 0.009 * k, TOP2 if not fur else TOP, True, 0.0050)
+    return dict(neck=top, hands=t.b.piv[HAND_L][1] + 0.004, legs=True)
 
 
 def peacoat(t, seed=0):

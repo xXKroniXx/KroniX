@@ -423,6 +423,19 @@ void city_draw_props(void);
 void city_props_sounds(void);
 int streetlife_car_hit(float x, float z, float ang, float hl, float hw, float speed); /* auto potrąca przechodniów */  /* kafel blokuje ruch postaci (rekwizyty mają osobne kształty) */
 struct KxColl *city_coll(void); /* siatka kolizji rekwizytów bieżącej mapy (kx_coll.h) */
+/* ludzie.c: mieszkańcy z planem dnia */
+void people_map(void);
+void people_update(float dt);
+void people_spawn_step(int first);
+void people_draw(void);
+int people_count(void);
+int people_talk_near(void);               /* ktoś, z kim można zamienić słowo */
+int people_talk(void);
+int people_subtitle(const char **who, const char **line, float *alpha);
+void people_debug(void);
+void people_debug_map(float x, float z);
+void people_debug_spot(const char *n);
+extern int g_pedBudget;
 void streetlife_build(void);
 void streetlife_map(void);
 void streetlife_update(void);

@@ -102,6 +102,62 @@ CAST = {
 }
 
 
+# ---------------------------------------------------------------- mieszkańcy: głowy i stroje, z których gra składa przechodniów
+W_ = lambda **k: (T.wcoat, k)
+EXTRA_FITS = [('m0', S()), ('m0', C()), ('m0', S(dbl=True)), ('m1', R(overalls=True, sus=False)), ('m1', R(sleeves='long')), ('m2', S()), ('m2', V(watch=True)), ('m2', C(belted=True)),
+              ('f1', W_()), ('f1', W_(fur=False)), ('f1', D(sleeves='long')), ('f1', D(sleeves='long', long=True)), ('f2', D()), ('f2', W_()), ('d', D()), ('d', C(tied=False, shabby=True))]
+
+
+HATL = {None: 'n', 'fedora': 'f', 'cap': 'c', 'bowler': 'b', 'boater': 's', 'cloche': 'l', 'brim': 'r', 'beret': 't'}
+
+
+def residents():
+    """x_<budowa>_<nr><rasa><wiek><kapelusz>[b/g]: losowane raz, stałym ziarnem"""
+    r = np.random.default_rng(1933)
+    out = {}
+    fit = {'m0': V(), 'm1': S(), 'm2': S(dbl=True), 'f1': D(), 'f2': D(sleeves='long'), 'd': R(sleeves='long')}
+    for body, n in (('m1', 17), ('m2', 10), ('m0', 9), ('f1', 16), ('f2', 7), ('d', 6)):
+        man = body[0] == 'm'
+        for i in range(n):
+            girl = body == 'd' and i % 2 == 1
+            old = -0.72 if body == 'd' else float(np.clip((i + 0.5) / n * 0.95 + r.uniform(-0.06, 0.06), 0.02, 0.95)) if body != 'f2' else r.uniform(0.35, 0.95)
+            q = r.random()
+            race, rc = ({'african': 0.75, 'caucasian': 0.25}, 'a') if q < 0.16 else ({'asian': 0.9, 'caucasian': 0.1}, 's') if q < 0.21 else (None, 'w')
+            if man:
+                face = M1 if old < 0.30 else M2 if old < 0.52 else M3 if old < 0.62 else M4
+                hair = str(r.choice(['men', 'men', 'peak'])) if old < 0.45 else 'old'
+                hat = r.choice(['fedora', 'cap', 'bowler', 'boater', ''], p=[0.36, 0.24, 0.12, 0.08, 0.20]) or None
+                if old > 0.5 and r.random() < 0.22:
+                    face, hair = M5, 'bald'
+                a = P(body, fit[body], face, old, hair, hat=hat, race=race)
+                if r.random() < 0.34:
+                    a['must'] = str(r.choice(['chevron', 'pencil', 'handle', 'walrus'], p=[0.4, 0.3, 0.15, 0.15]))
+                if old > 0.35 and r.random() < 0.12:
+                    a['beard'] = 1; a['must'] = 'walrus'
+                if hair in ('men', 'peak') and r.random() < 0.4:
+                    a['part'] = 1
+                if r.random() < 0.05:
+                    a['cigar'] = 1
+            elif body == 'd':
+                a = P('d', fit['d'], KID, old, 'bob' if girl else 'men', hat=('beret' if r.random() < 0.5 else None) if girl else r.choice(['cap', '']) or None, race=race, amp=0.25)
+            else:
+                face = K1 if old < 0.24 else K2 if old < 0.6 else K3
+                hat = r.choice(['cloche', 'brim', 'beret', ''], p=[0.30, 0.24, 0.14, 0.32]) or None
+                hair = str(r.choice(['short', 'bob', 'long', 'bun'])) if old < 0.6 else 'bun'
+                if hat in ('cloche',):
+                    hair = 'short'
+                a = P(body, fit[body], face, old, hair, hat=hat, sex=0, race=race, amp=0.24)
+                if old < 0.6 and r.random() < 0.5:
+                    a['ear'] = 1
+            if body != 'd' and r.random() < (0.30 if old > 0.5 else 0.10):
+                a['glasses'] = 1
+            a['iris'] = PIW if race else int(r.integers(0, 4))
+            a['weight'] = float(np.clip(a['weight'] + r.uniform(-0.14, 0.14), 0.15, 0.95))
+            a['tilt'] = (float(r.uniform(-0.08, 0.10)), float(r.uniform(-0.02, 0.05)))
+            out[f'x_{body}_{i:02d}{rc}{int(max(old, 0) * 99):02d}{HATL[a["hat"]]}{"g" if girl else "b" if body == "d" else ""}'] = a
+    return out
+
+
 def hemi(n, k, rng):
     """k kierunków ważonych cosinusem wokół każdej normalnej"""
     u, a = rng.random((len(n), k)), rng.random((len(n), k)) * 2 * np.pi
@@ -314,9 +370,12 @@ def main(only=None):
     HP = c['P'][idx]
     Hl = [Th, decimate(HP, Th, 1300), decimate(HP, Th, 260)]
     jawtop = c['b'].top2(idx)
-    cast = {n: a for n, a in CAST.items() if not only or n in only}
+    cast = {n: a for n, a in {**CAST, **residents()}.items() if not only or n in only}
     keys = {}
     for a in cast.values():
+        keys.setdefault(fit_key(a), a)
+    for bd, ft in ([] if only else EXTRA_FITS):
+        a = dict(body=bd, fit=ft)
         keys.setdefault(fit_key(a), a)
     kl = list(keys)
     with ProcessPoolExecutor(4) as ex:

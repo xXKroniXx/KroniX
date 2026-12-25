@@ -1,6 +1,5 @@
-/* Życie ulicy w otwartym mieście: przechodnie na chodnikach, w parkach i na przejściach (czekają na światła)
- * oraz kolejka nadziemna („the L”): trzy linie po łamanych torach, przystanki, skrzyżowania torów
- * i przejazd w roli pasażera. Wszystko dynamiczne, tylko w zasięgu gracza. */
+/* Kolejka nadziemna („the L”): trzy linie po łamanych torach, przystanki, skrzyżowania torów i przejazd w roli pasażera.
+ * Przechodnie są w ludzie.c. */
 #include "engine.h"
 #include "assets.h"
 #include "kx_coll.h"
@@ -9,247 +8,7 @@
 
 int city_tile(int x, int z);
 
-/* ---------------------------------------------------------------- przechodnie */
-#define MAXPED 44
-typedef struct {
-  float x, z, ang, speed, animT, pause;
-  int dx, dz;      /* kierunek marszu (oś) */
-  int type, alive, tx, tz; /* kafel docelowy */
-  int cross; float waitT;  /* na przejściu / czeka przed przejściem */
-  float lane;      /* przesunięcie w poprzek chodnika */
-  float waitP; int still; /* przepuszcza gracza */
-  float lastD; int stuck; /* wykrywanie zablokowania o przeszkodę */
-  HairState hair; float prevAng;
-  float kvx, kvz, knockT, knockMax, panicT; /* potrącenie: lot, leżenie, wstawanie, ucieczka */
-  HumanAnim an; HumanStyle style;
-} Ped;
-static Ped peds[MAXPED];
-static int pedTypes[16], npedTypes, active, nped;
-static unsigned rs = 12345;
-static int rnd(int n) { rs = rs * 1103515245u + 12345u; return (int)((rs >> 16) % (unsigned)n); }
-
-static int walkable(int x, int z) { int c = city_tile(x, z); return c == ',' || c == '*' || c == '/'; }
-static int cross_tile(int x, int z) { return city_tile(x, z) == '+'; }
-
-static int spawn_ped(Ped *p, float cx, float cz, float rmin, float rmax) {
-  for (int tries = 0; tries < 40; tries++) {
-    float a = rnd(6283) / 1000.0f, r = rmin + rnd(1000) / 1000.0f * (rmax - rmin);
-    int x = (int)floorf(cx + cosf(a) * r), z = (int)floorf(cz + sinf(a) * r);
-    if (!walkable(x, z)) continue;
-    static const int D[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-    int k = rnd(4), ok = 0;
-    for (int j = 0; j < 4; j++) { int kk = (k + j) % 4; if (walkable(x + D[kk][0], z + D[kk][1])) { k = kk; ok = 1; break; } }
-    if (!ok) continue;
-    memset(p, 0, sizeof *p);
-    p->x = x + 0.5f; p->z = z + 0.5f;
-    p->dx = D[k][0]; p->dz = D[k][1];
-    p->tx = x + p->dx; p->tz = z + p->dz;
-    p->lane = (rnd(100) - 50) / 250.0f;
-    p->speed = 0.85f + rnd(100) / 250.0f;
-    p->type = pedTypes[rnd(npedTypes)];
-    human_style(p->type, (unsigned)rnd(30000) + 1, &p->style);
-    p->speed = human_walk_speed(p->type, &p->style, 0) * (0.95f + rnd(100) / 500.0f);
-    p->animT = rnd(1000) / 100.0f;
-    p->ang = atan2f((float)p->dx, (float)p->dz);
-    p->alive = 1;
-    return 1;
-  }
-  return 0;
-}
-
-/* przechodzień (albo jego najbliższy krok) w promieniu r: kierowcy hamują */
-int streetlife_ped_near(float x, float z, float r) {
-  if (!active) return 0;
-  for (int i = 0; i < MAXPED; i++) {
-    Ped *p = &peds[i];
-    if (!p->alive || p->cross == 1) continue;
-    float dx = p->x - x, dz = p->z - z;
-    if (dx * dx + dz * dz < r * r && (p->cross || p->knockT > 0 || is_road(city_tile((int)floorf(p->x), (int)floorf(p->z))))) return 1;
-  }
-  return 0;
-}
-
-void streetlife_init(void) {
-  MapDef *m = &S.maps[W.map];
-  active = !m->interior && m->w * m->h > 4000 && S.nregions > 0;
-  memset(peds, 0, sizeof peds);
-  if (!active) return;
-  static const char *names[] = {"pan", "pani", "robotnik", "helena", "flapper", "janek", "marynarz", "agent", "pan2", "pan3", "elegant", "pani2", "pani3", "robotnik2"};
-  npedTypes = 0;
-  for (int i = 0; i < (int)(sizeof names / sizeof names[0]); i++) { int t = human_find(names[i]); if (t >= 0) pedTypes[npedTypes++] = t; }
-  if (!npedTypes) { active = 0; return; }
-  rs = (unsigned)(W.map * 977 + 31);
-  int n = m->rain ? MAXPED * 2 / 3 : MAXPED;
-  for (int i = 0; i < n; i++) spawn_ped(&peds[i], W.px, W.pz, 3, 40);
-  nped = n;
-}
-
-/* auto potrąca przechodniów w swoim obrysie: lecą z pędem auta, przewracają się, potem wstają i uciekają */
-int streetlife_car_hit(float x, float z, float ang, float hl, float hw, float speed) {
-  int n = 0;
-  if (!active) return 0;
-  float fx = cosf(ang), fz = -sinf(ang);
-  for (int i = 0; i < MAXPED; i++) {
-    Ped *p = &peds[i];
-    if (!p->alive || p->knockT > 0) continue;
-    float dx = p->x - x, dz = p->z - z;
-    float lx = dx * fx + dz * fz, lz = -dx * fz + dz * fx;
-    if (fabsf(lx) > hl + 0.22f || fabsf(lz) > hw + 0.22f) continue;
-    float side = lz >= 0 ? 1 : -1;
-    p->kvx = fx * speed * 0.75f + -fz * side * fabsf(speed) * 0.25f;
-    p->kvz = fz * speed * 0.75f + fx * side * fabsf(speed) * 0.25f;
-    p->knockMax = p->knockT = 2.6f + fabsf(speed) * 0.12f;
-    p->panicT = 7;
-    p->ang = atan2f(-p->kvx, -p->kvz); /* pada na plecy, twarzą do auta */
-    float pd = sqrtf((p->x - W.px) * (p->x - W.px) + (p->z - W.pz) * (p->z - W.pz));
-    sfx_play_at(SFX_HURT, pd);
-    sfx_play_at(SFX_PUNCH, pd + 1);
-    n++;
-  }
-  return n;
-}
-/* wyrzucony z auta: pojawia się obok i ucieka */
-void streetlife_flee(float x, float z, float ang) {
-  if (!active) return;
-  int k = -1;
-  float bd = 0;
-  for (int i = 0; i < MAXPED; i++) { float d = (peds[i].x - W.px) * (peds[i].x - W.px) + (peds[i].z - W.pz) * (peds[i].z - W.pz); if (!peds[i].alive) { k = i; break; } if (d > bd) { bd = d; k = i; } }
-  Ped *p = &peds[k];
-  int bx = -1, bz = -1;
-  float b = 1e9f;
-  for (int tz = (int)z - 5; tz <= (int)z + 5; tz++)
-    for (int tx = (int)x - 5; tx <= (int)x + 5; tx++) { float d = (tx + 0.5f - x) * (tx + 0.5f - x) + (tz + 0.5f - z) * (tz + 0.5f - z); if (walkable(tx, tz) && d < b) { b = d; bx = tx; bz = tz; } }
-  if (bx < 0) return;
-  int type = pedTypes[rnd(npedTypes)];
-  memset(p, 0, sizeof *p);
-  p->x = x; p->z = z; p->ang = ang; p->tx = bx; p->tz = bz; p->type = type; p->alive = 1; p->speed = 1.2f; p->panicT = 9;
-  if (fabsf(bx + 0.5f - x) > fabsf(bz + 0.5f - z)) p->dx = bx + 0.5f > x ? 1 : -1; else p->dz = bz + 0.5f > z ? 1 : -1;
-  p->lastD = 1e9f;
-}
-void streetlife_scare(float x, float z, float r) {
-  if (!active) return;
-  for (int i = 0; i < MAXPED; i++) {
-    Ped *p = &peds[i];
-    float dx = p->x - x, dz = p->z - z;
-    if (!p->alive || p->knockT > 0 || dx * dx + dz * dz > r * r) continue;
-    if (p->panicT <= 0 && !p->cross && dx * p->dx + dz * p->dz < 0) { p->dx = -p->dx; p->dz = -p->dz; p->tx += p->dx; p->tz += p->dz; if (!walkable(p->tx, p->tz)) { p->tx -= p->dx; p->tz -= p->dz; } }
-    p->panicT = 6 + rnd(40) / 10.0f; p->pause = 0;
-  }
-}
-int streetlife_witness(float x, float z, float r) { /* ktoś na ulicy widział zajście */
-  if (!active) return 0;
-  for (int i = 0; i < MAXPED; i++) {
-    Ped *p = &peds[i];
-    float dx = p->x - x, dz = p->z - z;
-    if (p->alive && p->knockT <= 0 && dx * dx + dz * dz < r * r && world_los(p->x, p->z, x, z)) return 1;
-  }
-  return 0;
-}
-int streetlife_shot(float ox, float oz, float dx, float dz, float maxT, float *hitT) {
-  if (!active) return 0;
-  Ped *best = NULL;
-  float bt = maxT;
-  for (int i = 0; i < MAXPED; i++) {
-    Ped *p = &peds[i];
-    if (!p->alive || p->knockT > 0) continue;
-    float fx = p->x - ox, fz = p->z - oz, t = fx * dx + fz * dz, l = fabsf(-fx * dz + fz * dx);
-    if (t < 0.2f || t > bt || l > 0.24f) continue;
-    bt = t; best = p;
-  }
-  if (!best) return 0;
-  best->kvx = dx * 1.6f; best->kvz = dz * 1.6f; best->knockMax = best->knockT = 6; best->panicT = 9;
-  best->ang = atan2f(-dx, -dz);
-  sfx_play_at(SFX_HURT, bt);
-  *hitT = bt;
-  return 1;
-}
-
-static void ped_update(Ped *p, float dt) {
-  /* daleko od gracza: przenieś w nowe miejsce (poza zasięgiem wzroku) */
-  float ddx = p->x - W.px, ddz = p->z - W.pz;
-  if (ddx * ddx + ddz * ddz > 46 * 46) { p->knockT = p->panicT = 0; spawn_ped(p, W.px, W.pz, 28, 42); return; }
-  p->animT += dt;
-  if (p->knockT > 0) { /* lot i poślizg po potrąceniu (tarcie o bruk), potem leży i wstaje */
-    move_circle(&p->x, &p->z, p->kvx * dt, p->kvz * dt, 0.18f, NULL);
-    float f = fmaxf(0, 1 - 6.0f * dt);
-    p->kvx *= f; p->kvz *= f;
-    p->knockT -= dt;
-    if (p->knockT <= 0) { p->lastD = 1e9f; p->stuck = 0; }
-    return;
-  }
-  if (p->panicT > 0) p->panicT -= dt;
-  if (p->pause > 0) { p->pause -= dt; return; }
-  if (p->cross == 1) { /* przed przejściem: czeka na zielone (albo na lukę w ruchu) */
-    int st, k = town_crossing(p->x, p->z, p->dz != 0, &st);
-    p->waitT += dt;
-    int go = k == 1 ? st == 2 : !cars_coming(p->x + p->dx * 1.5f, p->z + p->dz * 1.5f, 3.2f);
-    if (go) { p->cross = 2; p->waitT = 0; p->lastD = 1e9f; }
-    else if (p->waitT > 14) { p->cross = 0; p->waitT = 0; p->dx = -p->dx; p->dz = -p->dz; p->tx += p->dx * 2; p->tz += p->dz * 2; }
-    return;
-  }
-  /* zatrzymanie przed graczem (uprzejmość) */
-  float fx = sinf(p->ang), fz = cosf(p->ang);
-  p->still = 0;
-  float side = ddx * fz - ddz * fx; /* po której stronie toru gracza stoi przechodzień */
-  if (ddx * ddx + ddz * ddz < 1.1f && -(ddx * fx + ddz * fz) > 0 && fabsf(side) < 0.44f) {
-    p->waitP += dt;
-    if (p->waitP < 0.9f && p->panicT <= 0) { p->still = 1; return; }
-    float sg = side >= 0 ? 1 : -1, st = p->speed * dt; /* gracz nie ustępuje: obchodzi go bokiem */
-    move_circle(&p->x, &p->z, (fz * sg * 0.9f + fx * 0.15f) * st, (-fx * sg * 0.9f + fz * 0.15f) * st, 0.17f, NULL);
-    if (p->waitP > 4) { p->waitP = 0; p->dx = -p->dx; p->dz = -p->dz; p->tx += p->dx; p->tz += p->dz; p->ang = atan2f((float)p->dx, (float)p->dz); }
-    return;
-  }
-  if (p->waitP > 0) p->waitP -= dt;
-  float tx = p->tx + 0.5f + (p->dz ? p->lane : 0), tz = p->tz + 0.5f + (p->dx ? p->lane : 0);
-  float vx = tx - p->x, vz = tz - p->z, d = sqrtf(vx * vx + vz * vz);
-  float step = p->speed * (p->panicT > 0 ? 2.3f : p->cross == 2 ? 1.35f : 1.0f) * dt;
-  /* nie zbliża się do celu (przeszkoda na torze) → po chwili przesuń tor marszu i ewentualnie zawróć */
-  if (d > p->lastD - step * 0.3f) { if (++p->stuck > 45) { p->stuck = 0; p->lane = -p->lane + (p->lane >= 0 ? -0.25f : 0.25f); if (fabsf(p->lane) > 0.35f) { p->dx = -p->dx; p->dz = -p->dz; p->tx += p->dx * 2; p->tz += p->dz * 2; p->lane = 0; } } }
-  else p->stuck = 0;
-  p->lastD = d;
-  if (d <= step) {
-    p->x = tx; p->z = tz;
-    /* wybór dalszej drogi: prosto, czasem skręt, zawracanie tylko w ślepym zaułku */
-    static const int D[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-    int cx = p->tx, cz = p->tz, opts[4], no = 0, straight = -1;
-    if (p->cross == 2) { /* idzie prosto na drugą stronę jezdni */
-      if (cross_tile(cx, cz) || !walkable(cx, cz)) {
-        if (!cross_tile(cx + p->dx, cz + p->dz) && !walkable(cx + p->dx, cz + p->dz)) { p->dx = -p->dx; p->dz = -p->dz; }
-        p->tx = cx + p->dx; p->tz = cz + p->dz;
-        return;
-      }
-      p->cross = 0;
-    }
-    if (p->panicT <= 0 && rnd(100) < 55 && city_tile(cx, cz) == ',')
-      for (int k = 0; k < 4; k++) { /* wejście na pasy */
-        if ((D[k][0] == -p->dx && D[k][1] == -p->dz) || !cross_tile(cx + D[k][0], cz + D[k][1])) continue;
-        p->dx = D[k][0]; p->dz = D[k][1]; p->tx = cx + p->dx; p->tz = cz + p->dz; p->cross = 1; p->waitT = 0;
-        p->ang = atan2f((float)p->dx, (float)p->dz);
-        return;
-      }
-    for (int k = 0; k < 4; k++) {
-      if (D[k][0] == -p->dx && D[k][1] == -p->dz) continue;
-      if (!walkable(cx + D[k][0], cz + D[k][1])) continue;
-      if (D[k][0] == p->dx && D[k][1] == p->dz) straight = k;
-      opts[no++] = k;
-    }
-    int k;
-    if (straight >= 0 && rnd(100) < 88) k = straight;
-    else if (no) k = opts[rnd(no)];
-    else { p->dx = -p->dx; p->dz = -p->dz; p->tx = cx + p->dx; p->tz = cz + p->dz; p->pause = 0.5f; return; }
-    p->dx = D[k][0]; p->dz = D[k][1];
-    p->tx = cx + p->dx; p->tz = cz + p->dz;
-    if (rnd(100) < 3) p->pause = 1.5f + rnd(300) / 100.0f; /* przystanął: witryna, gazeta */
-    return;
-  }
-  p->x += vx / d * step; p->z += vz / d * step;
-  kxc_resolve(city_coll(), &p->x, &p->z, 0.17f, KXC_SOLID); /* omija ławki, kioski */
-  { V3 pu = kxp_push_sphere(v3(p->x, world_ground(p->x, p->z) + 0.45f, p->z), 0.17f, v3(vx / d * p->speed, 0, vz / d * p->speed), 70); p->x += pu.x; p->z += pu.z; }
-  float want = atan2f(vx, vz), da = want - p->ang;
-  while (da > PI_F) da -= 2 * PI_F;
-  while (da < -PI_F) da += 2 * PI_F;
-  p->ang += da * fminf(1, dt * 8);
-}
+static int active;
 
 /* ---------------------------------------------------------------- kolejka nadziemna */
 #define TRAIN_CARS 2
@@ -498,14 +257,16 @@ int streetlife_ride_cam(RCam *cam, float a) {
 
 /* ---------------------------------------------------------------- API */
 void streetlife_map(void) {
-  streetlife_init();
+  MapDef *m = &S.maps[W.map];
+  active = !m->interior && m->city != NULL;
   trains_init();
+  people_map();
 }
 
 void streetlife_update(void) {
-  if (!active) return;
   float dt = 1.0f / 60;
-  for (int i = 0; i < MAXPED; i++) if (peds[i].alive) ped_update(&peds[i], dt);
+  people_update(dt);
+  if (!active) return;
   for (int i = 0; i < ntrain; i++) train_update(&trains[i], i, dt);
   if (W.ride) ride_update();
 }
@@ -525,36 +286,7 @@ void streetlife_lights(int night) {
 void streetlife_draw(void) {
   if (!active) return;
   V3 c = g_camPos;
-  float fx = sinf(W.yaw), fz = cosf(W.yaw);
-  for (int i = 0; i < MAXPED; i++) {
-    Ped *p = &peds[i];
-    if (!p->alive) continue;
-    float dx = p->x - c.x, dz = p->z - c.z, d2 = dx * dx + dz * dz;
-    if (d2 > 42 * 42) continue;
-    if (d2 > 4 && dx * fx + dz * fz < -2) continue; /* za plecami */
-    float gy = world_ground(p->x, p->z);
-    if (!r_visible_sphere(p->x, gy + 0.9f, p->z, 1.0f)) continue;
-    HumanPose hp;
-    memset(&hp, 0, sizeof hp);
-    hp.anim = p->pause > 0 || p->cross == 1 || p->still ? AN_IDLE : p->panicT > 0 ? AN_RUN : AN_WALK;
-    hp.t = p->animT * p->speed * 1.1f;
-    if (p->knockT > 0) { /* przewraca się (0,5 s), leży, wstaje (ostatnie 0,8 s) */
-      float el = p->knockMax - p->knockT;
-      hp.anim = AN_DEAD;
-      hp.deadT = el < 0.5f ? el / 0.5f : p->knockT < 0.8f ? p->knockT / 0.8f : 1.0f;
-    }
-    if (r_shadow_active()) { hp.hairX = p->hair.ax; hp.hairZ = p->hair.az; }
-    else {
-      float da = p->ang - p->prevAng, dt = world_draw_dt();
-      while (da > PI_F) da -= 2 * PI_F;
-      while (da < -PI_F) da += 2 * PI_F;
-      p->prevAng = p->ang;
-      human_hair_step(&p->hair, p->pause > 0 || p->cross == 1 ? 0 : p->speed, da / (dt > 0 ? dt : 1.0f / 60), dt);
-      hp.hairX = p->hair.ax; hp.hairZ = p->hair.az;
-    }
-    hp.st = &p->an; hp.style = &p->style;
-    human_draw(p->type, p->x, gy, p->z, p->ang, &hp, 0);
-  }
+  people_draw();
   if (!trainBuilt) return;
   float al = g_alpha < 0 ? 0 : g_alpha > 1 ? 1 : g_alpha;
   for (int i = 0; i < ntrain; i++) {

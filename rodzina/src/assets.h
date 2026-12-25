@@ -77,16 +77,27 @@ typedef struct {
   int clip;         /* AN_CLIP: human_clip(nazwa) */
   float rate;       /* tempo klipu (0 = 1) */
   int look; float lx, ly, lz; /* patrzy na punkt świata */
+  int prop;         /* rzecz w dłoniach: PR_* (reka.c) */
   float seed;       /* wypełnia human_draw: przesunięcie mrugania */
   float hairX, hairZ; /* wychylenie włosów (bezwładność, human_hair_step) */
 } HumanPose;
 /* bezwładność włosów: sprężyna z tłumieniem; speed = prędkość postaci, turn = prędkość obrotu [rad/s] */
 typedef struct { float ax, vx, az, vz; } HairState;
 void human_hair_step(HairState *h, float speed, float turn, float dt);
+/* przechodzień złożony z części (głowa × strój × barwy); to samo ziarno = ta sama osoba. Zwraca typ dla human_draw;
+ * po odejściu postaci human_variant_free oddaje miejsce. cold: ubranie na chłód */
+enum { VK_GENT, VK_CLERK, VK_RICH, VK_WORKER, VK_THUG, VK_BUM, VK_LADY, VK_LADYRICH, VK_MATRON, VK_BOY, VK_GIRL, VK_N };
+int human_variant(int kind, unsigned seed, int cold);
+void human_variant_free(int type);
+int human_is_variant(int type);
 int human_clip(const char *name);                          /* -1, gdy brak */
 float human_clip_dur(int clip);
 void human_style(int type, unsigned seed, HumanStyle *o);  /* styl dla typu; seed wybiera wariant (0 = stały styl postaci) */
 float human_walk_speed(int type, const HumanStyle *s, int run); /* naturalna prędkość klipu [jedn./s] */
+/* rzeczy trzymane w dłoniach */
+enum { PR_NONE, PR_PAPER, PR_CIG, PR_UMBRELLA, PR_CASE, PR_BROOM, PR_BAG, PR_VIOLIN, PR_PAPERS, PR_BOTTLE, PR_SPONGE, PR_CUP, PR_CANE, PR_HANDBAG, PR_COUNT };
+void hand_props_build(void);
+void hand_prop_draw(int prop, V3 hl, V3 hr, V3 dl, V3 dr, V3 neck, V3 head, float yaw, float gy, float s, uint32_t tint);
 /* gest na górę ciała (np. "wave", "shrug", "hat_fix"); pętla trwa do human_gesture(st, -1, 0) */
 void human_gesture(HumanAnim *st, int clip, int armsOnly);
 /* śmierć albo potrącenie: ciało przejmuje fizyka; vel = prędkość postaci, hit = punkt trafienia, push = pęd uderzenia [jedn./s] */

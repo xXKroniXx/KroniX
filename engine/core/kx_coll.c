@@ -132,3 +132,23 @@ int kxc_resolve(const KxColl *c, float *x, float *z, float r, unsigned mask) {
   }
   return moved;
 }
+
+static int ray_free(const KxColl *c, float x, float z, float vx, float vz, float r, float look, unsigned mask) {
+  return !kxc_overlap(c, x + vx * look, z + vz * look, r, mask) && !kxc_overlap(c, x + vx * look * 0.5f, z + vz * look * 0.5f, r, mask);
+}
+int kxc_steer(const KxColl *c, float x, float z, float *vx, float *vz, float r, float look, int *side, unsigned mask) {
+  static const float A[6][2] = {{0.921f, 0.389f}, {0.717f, 0.717f}, {0.454f, 0.891f}, {0.17f, 0.985f}, {-0.29f, 0.957f}, {-0.70f, 0.71f}}; /* cos, sin */
+  if (ray_free(c, x, z, *vx, *vz, r, look, mask)) { *side = 0; return 1; }
+  int first = *side ? *side : 1;
+  for (int i = 0; i < 6; i++)
+    for (int k = 0; k < 2; k++) {
+      int s = k ? -first : first;
+      if (k && *side && i < 4) continue; /* zaczęte omijanie kończy tą samą stroną */
+      float nx = *vx * A[i][0] + *vz * A[i][1] * s, nz = *vz * A[i][0] - *vx * A[i][1] * s;
+      if (!ray_free(c, x, z, nx, nz, r, look, mask)) continue;
+      *vx = nx; *vz = nz; *side = s;
+      return 1;
+    }
+  *side = -first;
+  return 0;
+}

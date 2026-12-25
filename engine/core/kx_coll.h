@@ -20,6 +20,9 @@ void kxc_circle(KxColl *c, float x, float z, float r, unsigned mask);
 void kxc_box(KxColl *c, float cx, float cz, float hx, float hz, float yaw, unsigned mask);
 int kxc_overlap(const KxColl *c, float x, float z, float r, unsigned mask);    /* czy koło koliduje */
 int kxc_resolve(const KxColl *c, float *x, float *z, float r, unsigned mask);  /* 1 = przesunięto */
+/* sterowanie: kierunek (vx,vz) długości 1 odchylony tak, żeby ominąć przeszkodę przed kołem o promieniu r (look = na jaką odległość
+ * patrzy); *side pamięta stronę omijania między klatkami (0 na początku). 0 = wszędzie zajęte */
+int kxc_steer(const KxColl *c, float x, float z, float *vx, float *vz, float r, float look, int *side, unsigned mask);
 int kxc_count(const KxColl *c);
 
 #endif

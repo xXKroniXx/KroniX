@@ -38,6 +38,9 @@ int town_bld_at(int x, int z);      /* indeks budynku albo -1 */
 float town_terrain(float x, float z);
 const char *town_street_name(float x, float z, int ns); /* nazwa ulicy N–S / E–W w tym punkcie albo NULL */
 float bld_height(const CBld *b);
+int bld_door(int i, float *x, float *z, float *nx, float *nz); /* drzwi od ulicy: punkt na progu i normalna */
+int bld_class(int i); /* BC_*: do czego służy budynek */
+enum { BC_HOME, BC_SHOP, BC_OFFICE, BC_PLANT, BC_FUN, BC_CIVIC, BC_RICHHOME, BC_OTHER };
 static inline int is_road(int c) { return c == '.' || c == '+' || c == 'c' || c == 'C' || c == '-' || c == '|'; }
 static inline int is_walk(int c) { return c == ',' || c == '*' || c == 'L' || c == 'T' || c == 'J'; }
 

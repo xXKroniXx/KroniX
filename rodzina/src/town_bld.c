@@ -987,3 +987,30 @@ void bld_far(int i) {
   if (b->style == S_CIVIC) { mb_paint(0xFF9AC0A8, L_METAL); mb_sphere(O, v3(b->x + b->w * 0.5f, H + 1.1f, b->z + b->d * 0.5f), 2.3f, 2.0f, 2.3f, 8); }
   if (b->style == S_DEPOT) { float tx = b->x + b->w * 0.5f, tz = b->z + 1.6f; mb_paint(l.wc, L_STONE); mb_box_faces(O, v3(tx - 1.2f, H, tz - 1.2f), v3(tx + 1.2f, H + 5, tz + 1.2f), 63 & ~4); }
 }
+
+int bld_door(int i, float *x, float *z, float *nx, float *nz) {
+  if (!G || i < 0 || i >= G->nb) return 0;
+  const CBld *b = &G->b[i];
+  Face f; float n;
+  side_face(b, b->front, &f, &n);
+  float c = door_tile(&f, n);
+  if (c < 0) {
+    if (b->style == S_COMMERCIAL) { Unit u[6]; int k = shop_units(b, &f, n, u); c = u[H32(b->seed, 3, 5) % (unsigned)k].door; }
+    else c = n * 0.5f;
+  }
+  V3 p = fp(&f, c, 0, 0.35f);
+  *x = p.x; *z = p.z; *nx = f.nx; *nz = f.nz;
+  return 1;
+}
+int bld_class(int i) {
+  switch (G->b[i].style) {
+    case S_TENEMENT: case S_TWOFLAT: case S_BUNGALOW: case S_HOTEL: return BC_HOME;
+    case S_HOUSE: return BC_RICHHOME;
+    case S_COMMERCIAL: case S_SHOWROOM: return BC_SHOP;
+    case S_OFFICE: case S_DECO: case S_BANK: return BC_OFFICE;
+    case S_WAREHOUSE: case S_FACTORY: case S_SHED: case S_DEPOT: case S_GARAGE: return BC_PLANT;
+    case S_THEATRE: return BC_FUN;
+    case S_CIVIC: case S_CHURCH: case S_POLICE: case S_HOSPITAL: return BC_CIVIC;
+    default: return BC_OTHER;
+  }
+}
