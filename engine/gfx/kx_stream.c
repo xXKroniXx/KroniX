@@ -88,7 +88,7 @@ int kxs_update(KxStream *s, float x, float z, float r, int maxNew) {
       if (maxNew < 8) return changes; /* tryb płynny: wysłanie do GPU dopiero w następnej klatce */
     }
     double t0 = kx_time_now();
-    if (s->gpu && s->tmp.n) { bounds_of(&s->tmp, c->b0, c->b1); c->hi = gm_upload_raw(&s->tmp); }
+    if (s->gpu && s->tmp.n) { bounds_of(&s->tmp, c->b0, c->b1); c->hi = gm_upload_stream(&s->tmp); if (kxs_dist(s, bx, bz, x, z) < 44) r_shadow_dirty(); }
     s->msUpload = fmaxf(s->msUpload, (float)((kx_time_now() - t0) * 1000));
     s->pend = -1;
     c->loaded = 1;
@@ -119,6 +119,9 @@ void kxs_draw(KxStream *s, float maxDist) {
   }
   for (int i = 0; i < nv; i++) {
     KxsChunk *k = &s->ch[vis[i]];
-    r_draw(k->loaded && k->hi.vao && !(far && k->hasLo) ? &k->hi : &k->lo, NULL, 0);
+    if (k->loaded && k->hi.vao && !(far && k->hasLo)) { /* drobiazgi mniejsze niż parę pikseli: z daleka wcale, w cieniach prawie nigdy */
+      float q = g_cfg.detail > 0 ? g_cfg.detail : 1;
+      r_draw_cut(&k->hi, r_shadow_active() ? (vd[i] > 5 * q ? 2 : 1) : vd[i] > 30 * q ? 2 : vd[i] > 14 * q ? 1 : 0);
+    } else r_draw(&k->lo, NULL, 0);
   }
 }

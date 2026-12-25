@@ -20,6 +20,9 @@ double kx_prof_ms(int id);                /* średni czas sekcji [ms] */
 double kx_prof_peak(int id);              /* najgorsza klatka z ostatniej sekundy [ms] */
 const char *kx_prof_label(int id);
 float kx_prof_fps(void);
+void kx_prof_bench(const char *name, int n); /* zmierz n klatek i wypisz średnie sekcji (stderr) */
+int kx_prof_benching(void);
+extern void (*g_prof_report)(int frames);  /* renderer dopisuje liczniki trójkątów (0 = zeruj) */
 extern int g_prof_show;                   /* nakładka F3 */
 
 /* Zmienna środowiskowa do diagnostyki, czytana raz na miejsce wywołania. getenv() w pętli po autach czy

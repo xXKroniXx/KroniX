@@ -64,6 +64,7 @@ typedef void GLvoid;
 #define GL_TEXTURE_MAG_FILTER 0x2800
 #define GL_TEXTURE_MIN_FILTER 0x2801
 #define GL_TEXTURE_WRAP_S 0x2802
+#define GL_TEXTURE_BASE_LEVEL 0x813C
 #define GL_TEXTURE_WRAP_T 0x2803
 #define GL_REPEAT 0x2901
 #define GL_CLAMP_TO_EDGE 0x812F
@@ -153,6 +154,7 @@ typedef void GLvoid;
   X(void, glGetShaderiv, (GLuint, GLenum, GLint *)) \
   X(void, glGetShaderInfoLog, (GLuint, GLsizei, GLsizei *, GLchar *)) \
   X(GLuint, glCreateProgram, (void)) \
+  X(void, glDeleteProgram, (GLuint p)) \
   X(void, glAttachShader, (GLuint, GLuint)) \
   X(void, glBindAttribLocation, (GLuint, GLuint, const GLchar *)) \
   X(void, glLinkProgram, (GLuint)) \
@@ -207,6 +209,7 @@ GL_FUNCS_OPT(GLFN)
 #undef GLFN
 
 /* zwraca 0 przy powodzeniu, inaczej nazwę brakującej funkcji przez *missing */
+void gl_null_draws(void); /* atrapy rysowania: pomiar czasu CPU bez karty graficznej */
 int gl_load(void *(*getproc)(const char *), const char **missing);
 
 #endif

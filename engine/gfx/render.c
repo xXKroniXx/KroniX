@@ -10,7 +10,7 @@
 static float nightK = 1.0f; /* r_set_night: 0 dzień .. 1 noc */
 
 float g_spaceK = 1;
-RCfg g_cfg = {4, 1, 100, 16, 1, 62, 1, 1, 1, 1, 2};
+RCfg g_cfg = {.msaa = 4, .bloom = 1, .scale = 100, .maxLights = 16, .vsync = 1, .fov = 62, .ssr = 1, .ssao = 1, .dynres = 1, .autoq = 1, .fxaa = 1, .tier = 2, .detail = 1, .shadows = 2};
 int g_winW = 1280, g_winH = 720;
 float g_time;
 float g_viewFar = 450.0f; /* daleka płaszczyzna kamery */
@@ -46,6 +46,7 @@ static const char *VS_WORLD =
 
 static const char *FS_WORLD =
   "#version 330 core\n"
+  "#if TIER == 0\n#define NRS 4.0\n#elif TIER == 1\n#define NRS 7.0\n#else\n#define NRS 12.0\n#endif\n"
   "in vec3 vPos; in vec3 vNrm; in vec3 vUV; in vec4 vCol; flat in int vFlags;\n"
   "uniform sampler2DArray uTex, uNrm; uniform vec3 uCam; uniform int uNL;\n"
   "uniform vec4 uLPos[16]; uniform vec4 uLCol[16]; uniform vec4 uLDir[16];\n"
@@ -57,6 +58,9 @@ static const char *FS_WORLD =
   "vec3 skyc(vec3 d){ return mix(uSkyHor, uSkyTop, pow(max(d.y, 0.0), 0.55)); }\n"
   "/* cień słońca: bliska kaskada, dalej druga; PCF 4 (8) próbek obróconych szumem */\n"
   "float pcf(sampler2DShadow m, vec3 q, float r, float a){\n"
+  "#if TIER == 0\n"
+  "  return texture(m, q);\n"
+  "#endif\n"
   "  vec2 c = vec2(cos(a), sin(a))*r, d = vec2(-c.y, c.x); float s = 0.0;\n"
   "  s += texture(m, vec3(q.xy + c, q.z)) + texture(m, vec3(q.xy - c, q.z)) + texture(m, vec3(q.xy + d, q.z)) + texture(m, vec3(q.xy - d, q.z));\n"
   "  if (uSoft > 0.5) { vec2 e = (c + d)*0.42, f = vec2(-e.y, e.x); s += texture(m, vec3(q.xy + e, q.z)) + texture(m, vec3(q.xy - e, q.z)) + texture(m, vec3(q.xy + f, q.z)) + texture(m, vec3(q.xy - f, q.z)); return s*0.125; }\n"
@@ -78,8 +82,8 @@ static const char *FS_WORLD =
   "  if (uShadow <= 0.0) return 1.0;\n"
   "  vec3 q = (uSM[0]*vec4(P + N*0.02, 1.0)).xyz*0.5 + 0.5; vec2 e = abs(q.xy - 0.5)*2.0; float m = max(e.x, e.y); if (m > 0.98) return 1.0;\n"
   "  float a = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))*6.2831, s = 0.0; q.z -= 0.004;\n"
-  "  for (float i = 0.0; i < 12.0; i += 1.0) { float r = sqrt((i + 0.5)/12.0), t = i*2.39996 + a; s += texture(uSM0, vec3(q.xy + vec2(cos(t), sin(t))*r*r*uSMi.y, q.z)); }\n"
-  "  return mix(1.0, mix(s/12.0, 1.0, smoothstep(0.80, 0.98, m)), uShadow); }\n"
+  "  for (float i = 0.0; i < NRS; i += 1.0) { float r = sqrt((i + 0.5)/NRS), t = i*2.39996 + a; s += texture(uSM0, vec3(q.xy + vec2(cos(t), sin(t))*r*r*uSMi.y, q.z)); }\n"
+  "  return mix(1.0, mix(s/NRS, 1.0, smoothstep(0.80, 0.98, m)), uShadow); }\n"
   "float hash(vec2 p){ p = fract(p*vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.y); }\n"
   "float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);\n"
   "  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }\n"
@@ -109,22 +113,27 @@ static const char *FS_WORLD =
   "  float frm = 0.0;\n"
   "  if (kind == 6) { /* relief wystawy: promień wzroku idzie w głąb, aż trafi na towar */\n"
   "    vec4 fr = okno ? texture(uTex, vec3(uv.xy, mat.x)) : vec4(0.0); if (fr.a > 0.5) { kind = 0; t = vec4(fr.rgb, 0.42); uv.z = mat.x; frm = 1.0; } /* okno: rama z osobnej warstwy bierze zwykłe światło i barwę wierzchołka */\n"
-  "    else if (max(dot(d1, d1), dot(d2, d2)) < 1.6e-4) {\n"
+  "#if TIER > 0\n"
+  "    else if (max(dot(d1, d1), dot(d2, d2)) < (TIER > 1 ? 1.6e-4 : 0.5e-4)) {\n"
   "      vec3 n = normalize(vNrm), W = normalize(vPos - uCam), a = cross(dp2, n), b = cross(n, dp1); float de = dot(dp1, a); de = abs(de) < 1e-14 ? 1e-14 : de;\n"
   "      vec3 gu = (a*d1.x + b*d2.x)/de, gv = (a*d1.y + b*d2.y)/de; vec2 st = vec2(dot(gu, W), dot(gv, W))*mat.y/(max(-dot(W, n), okno ? 0.34 : 0.10)*length(gv)); float th = okno ? 0.34 : 0.13;\n"
   "      const vec2 c = vec2(0.5, 0.389); float z0 = 0.0, z = 0.0; vec2 s = uv.xy;\n"
-  "      float ns = mix(34.0, 14.0, clamp(-dot(W, n), 0.0, 1.0)); for (float i = 0.0; i < ns; i += 1.0) { z = min((i + 0.6)/(ns - 0.6), 1.0); s = c + (uv.xy + st*z - c)*(mat.w/(mat.w + mat.y*z)); float h = textureGrad(uTex, vec3(clamp(s, 0.004, 0.996), uv.z), d1, d2).a;\n"
+  "      float ns = (TIER > 1 ? 1.0 : 0.5)*mix(34.0, 14.0, clamp(-dot(W, n), 0.0, 1.0)); for (float i = 0.0; i < ns; i += 1.0) { z = min((i + 0.6)/(ns - 0.6), 1.0); s = c + (uv.xy + st*z - c)*(mat.w/(mat.w + mat.y*z)); float h = textureGrad(uTex, vec3(clamp(s, 0.004, 0.996), uv.z), d1, d2).a;\n"
   "        if (h <= z && z - h < th) { /* towar ma grubość ok. 8 cm: za nim promień leci dalej */\n"
   "          for (int k = 0; k < 5; k++) { float m = (z0 + z)*0.5; s = c + (uv.xy + st*m - c)*(mat.w/(mat.w + mat.y*m)); if (textureGrad(uTex, vec3(clamp(s, 0.004, 0.996), uv.z), d1, d2).a <= m) z = m; else z0 = m; }\n"
   "          s = c + (uv.xy + st*z - c)*(mat.w/(mat.w + mat.y*z)); break; }\n"
   "        z0 = z; }\n"
   "      if (mat.y > 0.8) s = 1.0 - abs(1.0 - mod(s, 2.0)); /* daleki widok za oknem: poza brzegiem lustro, nie smuga */\n"
   "      t = textureGrad(uTex, vec3(clamp(s, 0.004, 0.996), uv.z), d1, d2); }\n"
+  "#endif\n"
   "    if (frm < 0.5) { t.a = 0.95; mat.yw = vec2(0.0); if (okno) t.rgb = mix(t.rgb, fr.rgb*pow(vCol.rgb, vec3(0.4545)), fr.a); } else mat.yw = vec2(1.0, 0.0); }\n"
   "  if ((vFlags & 1) != 0 && t.a < 0.5) discard;\n"
-  "  float drop = 0.0; if (uGlass > 0.0 && uRain > 0.02) { /* krople na szybie: w układzie siatki, więc jadą z autem */\n"
+  "  float drop = 0.0;\n"
+  "#if TIER > 0\n"
+  "  if (uGlass > 0.0 && uRain > 0.02) { /* krople na szybie: w układzie siatki, więc jadą z autem */\n"
   "    for (int k = 0; k < 2; k++) { vec2 q = vUV.xy*(k == 0 ? 34.0 : 61.0) + float(k)*3.7, c = floor(q); float h = hash(c + 0.5), e = floor(uTime*0.22 + h*9.0), h2 = hash(c + e*1.9); if (h2 > uRain*0.75) continue;\n"
   "      drop = max(drop, 1.0 - smoothstep(0.10, 0.10 + 0.17*h, length(fract(q) - 0.5 - (vec2(h, hash(c + 4.1)) - 0.5)*0.4))); } }\n"
+  "#endif\n"
   "  vec3 alb = pow(t.rgb, vec3(2.2)) * (okno && frm < 0.5 ? vec3((vFlags & 64) != 0 ? mix(0.42, 1.0, uNight) : 1.0) : vCol.rgb) * uTint.rgb;\n"
   "  float gloss = ((vFlags & 1) != 0) ? 0.2 : t.a, glass = 0.0, emv = vCol.a*(1.0 - frm);\n"
   "  if (kind == 2) { /* skóra: alfa = włoski (brwi, zarost, linia włosów) w tonie z vCol.a */\n"
@@ -141,38 +150,43 @@ static const char *FS_WORLD =
   "  if ((vFlags & 32) != 0) { float f = 0.75 + 0.25*sin(uTime*13.0+vPos.x*5.0)*sin(uTime*7.3+vPos.z*3.0); frag = vec4(alb*4.0*f, 1.0); return; }\n"
   "  /* normalna z mapy; styczne z pochodnych ekranowych, więc siatki nie muszą ich przechowywać */\n"
   "  vec3 N = Ng, tb = vec3(0.0);\n"
+  "#if TIER > 0\n"
   "  vec2 nm = (texture(uNrm, uv).rg*2.0 - 1.0039)*mat.y;\n"
   "  { vec3 a = cross(dp2, Ng), b = cross(Ng, dp1), T = a*d1.x + b*d2.x, B = a*d1.y + b*d2.y; if (!gl_FrontFacing) { T = -T; B = -B; }\n"
   "    float im = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-24)); tb = B*im;\n"
   "    if (mat.y > 0.0) N = normalize(Ng*sqrt(max(1.0 - dot(nm, nm), 0.06)) + T*im*nm.x - B*im*nm.y); }\n"
+  "#endif\n"
   "  bool world = uViewModel == 0 && uOut > 0.5, leaf = (vFlags & 16) != 0, water = (vFlags & 8) != 0;\n"
   "  if (mat.w > 0.0) { /* plamy i zabrudzenia w skali metrów rozbijają powtarzalność kafla */\n"
   "    vec2 q = abs(Ng.y) > 0.6 ? vPos.xz : vec2(vPos.x + vPos.z, vPos.y);\n"
-  "    float m = vnoise(q*0.37) *0.6 + vnoise(q*1.7 + 7.0)*0.4; alb *= 1.0 + (m - 0.5)*mat.w; gloss *= 1.0 + (0.5 - m)*mat.w*0.7; }\n"
+  "    float m = TIER > 0 ? vnoise(q*0.37)*0.6 + vnoise(q*1.7 + 7.0)*0.4 : vnoise(q*0.6); alb *= 1.0 + (m - 0.5)*mat.w; gloss *= 1.0 + (0.5 - m)*mat.w*0.7; }\n"
   "  float rough = clamp(1.0 - gloss, 0.04, 1.0), wet = 0.0, pud = 0.0, sn = 0.0, splash = 0.0;\n"
   "  if (world && !water && (uWet > 0.001 || uSnow > 0.001)) {\n"
   "    float up = smoothstep(0.55, 0.92, Ng.y);\n"
-  "    if (uSnow > 0.001 && kind != 2) { vec2 sq = mat2(0.8, 0.6, -0.6, 0.8)*vPos.xz; float n = kind == 7 ? 0.42 : vnoise(sq*2.3)*0.40 + vnoise(vPos.xz*7.1)*0.25 + vnoise(sq*23.0)*0.17 + vnoise(vPos.xz*0.31)*0.45;\n"
+  "    if (uSnow > 0.001 && kind != 2) { vec2 sq = mat2(0.8, 0.6, -0.6, 0.8)*vPos.xz; float n = kind == 7 ? 0.42 : TIER == 0 ? vnoise(sq*3.1)*0.7 + 0.28 : vnoise(sq*2.3)*0.40 + vnoise(vPos.xz*7.1)*0.25 + vnoise(sq*23.0)*0.17 + vnoise(vPos.xz*0.31)*0.45;\n"
   "      sn = smoothstep(0.0, 0.30, uSnow*(kind == 5 ? 1.15 : 1.75) - n + (N.y - 1.0)*2.2 - (1.0 - uSnow)*0.35) * smoothstep(0.35, 0.75, Ng.y); if (leaf) sn = max(sn, uSnow*0.55*smoothstep(-0.2, 0.7, Ng.y)); }\n"
   "    wet = uWet * mix(0.45, 1.0, up) * (1.0 - sn) * (glass > 0.5 ? 0.0 : 1.0);\n"
-  "    if (uPud > 0.001 && Ng.y > 0.9 && kind != 7 && kind != 3) pud = uPud * (1.0 - sn) * smoothstep(0.93, 0.99, Ng.y) * smoothstep(0.51, 0.70, vnoise(vPos.xz*0.45)*0.66 + vnoise(vPos.xz*1.9)*0.27 + (0.5 - dot(t.rgb, vec3(0.33)))*0.12 + uPud*0.08);\n"
+  "    if (uPud > 0.001 && Ng.y > 0.9 && kind != 7 && kind != 3) pud = uPud * (1.0 - sn) * smoothstep(0.93, 0.99, Ng.y) * smoothstep(0.51, 0.70, vnoise(vPos.xz*0.45)*0.66 + (TIER > 0 ? vnoise(vPos.xz*1.9) : 0.5)*0.27 + (0.5 - dot(t.rgb, vec3(0.33)))*0.12 + uPud*0.08);\n"
   "    /* woda w porach: ciemniej i gładziej, w kałuży znika faktura podłoża */\n"
   "    alb *= mix(1.0, mix(0.62, 0.92, float(kind == 1 || kind == 7)), wet) * (1.0 - pud*0.35);\n"
   "    rough = mix(rough, min(rough, kind == 5 || kind == 1 ? 0.28 + 0.25*rough : 0.40 + 0.42*rough), wet); rough = mix(rough, 0.045, pud);\n"
   "    N = normalize(mix(N, Ng, max(pud*0.96, wet*0.25)));\n"
-  "    if (uRain > 0.01 && Ng.y > 0.8 && dist < 22.0) { float nr = 1.0 - smoothstep(12.0, 22.0, dist);\n"
+  "    if (TIER > 0 && uRain > 0.01 && Ng.y > 0.8 && dist < 22.0) { float nr = 1.0 - smoothstep(12.0, 22.0, dist);\n"
   "      if (pud > 0.05) { vec2 g = drops(vPos.xz*5.0)*0.30*pud*nr; N = normalize(N + vec3(g.x, 0.0, g.y)); }\n"
   "      vec2 sc = floor(vPos.xz*11.0); float sh0 = hash(sc), st = uTime*7.0 + sh0*9.0; if (hash(sc + floor(st)*1.7) > 1.0 - 0.10*uRain) { vec2 sf = fract(vPos.xz*11.0) - 0.5; splash = (1.0 - smoothstep(0.02, 0.20, length(sf)))*(1.0 - fract(st))*nr; } }\n"
   "    if (kind == 5 && sn > 0.0) { float sl = vnoise(vPos.xz*vec2(3.1, 3.1) + 9.0)*0.6 + vnoise(vPos.xz*13.0)*0.4; wet = max(wet, sn*0.8); alb = mix(alb, vec3(0.30, 0.30, 0.31), sn*(0.35 + 0.45*sl)); sn *= 0.25 + 0.55*sl*sl; } /* rozjeżdżona breja */\n"
-  "    if (sn > 0.0) { alb = mix(alb, vec3(0.80, 0.84, 0.90)*(0.9 + 0.1*vnoise(vPos.xz*31.0)), sn); rough = mix(rough, 0.72, sn);\n"
-  "      vec2 g = vec2(vnoise(vPos.xz*5.0 + 3.0) - 0.5, vnoise(vPos.xz*5.0 + 31.0) - 0.5); N = normalize(mix(N, normalize(Ng + vec3(g.x, 0.0, g.y)*0.35), sn)); if (kind == 1 || kind == 7) kind = 0; }\n"
+  "    if (sn > 0.0) { alb = mix(alb, vec3(0.80, 0.84, 0.90)*(0.9 + 0.1*(TIER > 0 ? vnoise(vPos.xz*31.0) : 0.5)), sn); rough = mix(rough, 0.72, sn); if (kind == 1 || kind == 7) kind = 0;\n"
+  "#if TIER > 0\n"
+  "      vec2 g = vec2(vnoise(vPos.xz*5.0 + 3.0) - 0.5, vnoise(vPos.xz*5.0 + 31.0) - 0.5); N = normalize(mix(N, normalize(Ng + vec3(g.x, 0.0, g.y)*0.35), sn));\n"
+  "#endif\n"
+  "    }\n"
   "  }\n"
   "  if (water) { rough = 0.06;\n"
   "    float wk = 0.085/(1.0 + dist*0.05); vec2 w = vPos.xz;\n"
   "    vec2 g = vec2(cos(w.x*1.7 + w.y*0.6 + uTime*1.1) + 0.7*cos(w.x*3.9 - w.y*2.3 + uTime*1.9), cos(w.y*1.9 - w.x*0.8 + uTime*0.9) + 0.7*cos(w.y*4.3 + w.x*2.7 - uTime*1.6));\n"
   "    g += (vec2(vnoise(w*2.6 + uTime*0.35), vnoise(w*2.6 + 17.0 - uTime*0.3)) - 0.5)*2.2; N = normalize(vec3(g.x*wk, 1.0, g.y*wk)); }\n"
   "  /* drobna faktura widziana z daleka zamienia się w chropowatość (bez iskrzenia) */\n"
-  "  { vec3 nx = dFdx(N), ny = dFdy(N); float v = min(0.5*(dot(nx, nx) + dot(ny, ny)), 0.18); rough = sqrt(sqrt(clamp(rough*rough*rough*rough + v*v + v*0.12, 0.0, 1.0))); }\n"
+  "  if (TIER > 0) { vec3 nx = dFdx(N), ny = dFdy(N); float v = min(0.5*(dot(nx, nx) + dot(ny, ny)), 0.18); rough = sqrt(sqrt(clamp(rough*rough*rough*rough + v*v + v*0.12, 0.0, 1.0))); }\n"
   "  float a = max(rough*rough, 0.0025), nv = max(dot(N, V), 0.001);\n"
   "  float metal = kind == 1 ? 1.0 : 0.0, por = 1.0 - 0.82*smoothstep(0.50, 0.92, rough)*(1.0 - metal); /* trawa, ziemia, mur: pory gaszą odblask */\n"
   "   vec3 F0 = mix(vec3(kind == 2 ? 0.028 : 0.04), alb, metal), dif = alb*(1.0 - metal);\n"
@@ -183,12 +197,12 @@ static const char *FS_WORLD =
   "  if (kind == 6) dif = vec3(0.0); /* wystawa ma światło wypalone: słońce i lampy dają tylko odblask na szybie */\n"
   "  float ndR = dot(N, uSunDir), nd = max(ndR, 0.0);\n"
   "  float sh = uOut < 0.5 ? 1.0 : uViewModel == 1 ? sunShadow(uCam, vec3(0.0, 1.0, 0.0))*0.62 : uViewModel == 0 ? sunShadow(vPos, leaf ? uSunDir : Ng) : 1.0;\n"
-  "  if (uCSh > 0.0) { vec2 q = (vPos.xz + uSunDir.xz*vPos.y)*0.011 + uTime*vec2(0.010, 0.004)*(0.4 + uWind); sh *= 1.0 - uCSh*smoothstep(0.52, 0.72, vnoise(q)*0.72 + vnoise(q*2.7)*0.28); } /* cienie chmur suną po mieście */\n"
+  "  if (uCSh > 0.0) { vec2 q = (vPos.xz + uSunDir.xz*vPos.y)*0.011 + uTime*vec2(0.010, 0.004)*(0.4 + uWind); sh *= 1.0 - uCSh*smoothstep(0.52, 0.72, vnoise(q)*0.72 + (TIER > 0 ? vnoise(q*2.7) : 0.5)*0.28); } /* cienie chmur suną po mieście */\n"
   "  if (leaf) { float hl = ndR*0.5 + 0.5, bl = max(dot(-V, uSunDir), 0.0); col += uSunCol*sh*dif*(0.12 + 0.80*hl*hl); /* korona jako bryła; pod słońce liście świecą */\n"
   "    col += uSunCol*sh*dif*vec3(1.15, 1.25, 0.55)*pow(bl, 5.0)*0.9; }\n"
   "  else { col += uSunCol*sh*dif*clamp((vec3(ndR) + wrap)/(1.0 + wrap), 0.0, 1.0);\n"
-  "    if (kind == 4) col += uSunCol*sh*hairSpec(tb, N, V, uSunDir, alb, t.r)*smoothstep(-0.2, 0.5, ndR);\n"
-  "    else col += uSunCol*sh*por*spec(N, V, uSunDir, nd, nv, max(a, 0.004), F0); }\n"
+  "    if (kind == 4) { if (TIER > 0) col += uSunCol*sh*hairSpec(tb, N, V, uSunDir, alb, t.r)*smoothstep(-0.2, 0.5, ndR); }\n"
+  "    else if (TIER > 0 || rough < 0.6) col += uSunCol*sh*por*spec(N, V, uSunDir, nd, nv, max(a, 0.004), F0); }\n"
   "  for (int i=0;i<16;i++){ if (i>=uNL) break;\n"
   "    vec3 L = uLPos[i].xyz - vPos; float d = length(L); float r = uLPos[i].w;\n"
   "    if (d >= r) continue;\n"
@@ -196,13 +210,15 @@ static const char *FS_WORLD =
   "    if (uLCol[i].w < 0.999) { float cs = dot(-L, uLDir[i].xyz); at *= smoothstep(uLCol[i].w, mix(uLCol[i].w, 1.0, 0.45), cs); if (at <= 0.0) continue; }\n"
   "    float lr = dot(N, L), ln = max(lr, 0.0);\n"
   "    vec3 c = dif*clamp((vec3(lr) + wrap)/(1.0 + wrap), 0.0, 1.0);\n"
+  "#if TIER > 0\n"
   "    if (kind == 4) c += hairSpec(tb, N, V, L, alb, t.r)*0.8*smoothstep(-0.2, 0.5, lr);\n"
   "    else if (ln > 0.0) c += por*spec(N, V, L, ln, nv, max(a, uOut < 0.5 ? 0.045 : 0.012), F0); /* żarówka ma rozmiar: odblask nie bywa punktem */\n"
+  "#endif\n"
   "    col += uLCol[i].rgb*at*c;\n"
   "  }\n"
   "  if (kind == 3) col += alb*amb*pow(1.0 - nv, 3.0)*0.9; /* meszek tkaniny */\n"
   "  if (!leaf) { vec3 R = reflect(-V, N), ec;\n"
-  "    if (uOut > 0.5) { ec = mix(skyc(vec3(R.x, abs(R.y), R.z)), uAmbGround, smoothstep(0.02, -0.35, R.y)*(water ? 0.0 : 1.0)); ec = mix(ec, amb, rough*rough); ec *= 0.45 + 0.55*sh; if (uViewModel == 0 && (glass > 0.5 || ((kind == 7 || kind == 1) && rough < 0.32))) { ec = street(vPos, R); if (kind != 6 && glass < 0.5) ec = mix(ec, uAmbGround*0.24 + uSunCol*0.025*sh, smoothstep(0.03, -0.10, R.y)); } } /* lakier i chrom: ulica, niebo i jezdnia */\n"
+  "    if (uOut > 0.5) { ec = mix(skyc(vec3(R.x, abs(R.y), R.z)), uAmbGround, smoothstep(0.02, -0.35, R.y)*(water ? 0.0 : 1.0)); ec = mix(ec, amb, rough*rough); ec *= 0.45 + 0.55*sh; if (uViewModel == 0 && (glass > 0.5 || ((kind == 7 || kind == 1) && rough < 0.32))) { ec = TIER > 0 ? street(vPos, R) : ec; if (kind != 6 && glass < 0.5) ec = mix(ec, uAmbGround*0.24 + uSunCol*0.025*sh, smoothstep(0.03, -0.10, R.y)); } } /* lakier i chrom: ulica, niebo i jezdnia */\n"
   "    else { float w = R.y*0.5 + 0.5; ec = mix(uAmbGround, uAmbSky, w)*(0.75 + 1.4*(1.0 - rough)*smoothstep(0.2, 0.9, w))*(0.25 + 0.75*rsh)*vec3(1.02, 0.86, 0.66); } /* odbija się ciepły sufit i ściany */\n"
   "    vec3 E = envF(F0, rough, nv)*por;\n"
   "    if (water) col = col*0.5 + ec*E*1.1 + uSunCol*sh*pow(max(dot(R, uSunDir), 0.0), 220.0)*1.4; else col += ec*E*(kind == 4 ? 0.35 : 1.0); }\n"
@@ -227,6 +243,11 @@ static const char *VS_FULL =
   "#version 330 core\n"
   "out vec2 vUV;\n"
   "void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUV = p; gl_Position = vec4(p*2.0-1.0, 0.0, 1.0); }\n";
+
+static const char *VS_SKY = /* na dalekiej płaszczyźnie: test głębi przepuszcza tylko puste piksele */
+  "#version 330 core\n"
+  "out vec2 vUV;\n"
+  "void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); vUV = p; gl_Position = vec4(p*2.0-1.0, 1.0, 1.0); }\n";
 
 static const char *FS_SKY =
   "#version 330 core\n"
@@ -357,7 +378,7 @@ static const char *FS_ADAPT =
 static const char *FS_FINAL =
   "#version 330 core\n"
   "in vec2 vUV; uniform sampler2D uSrc; uniform sampler2D uB1; uniform sampler2D uB2; uniform sampler2D uB3; uniform sampler2D uAd;\n"
-  "uniform float uExp, uBloom, uTime, uSat, uWarm, uVig, uFlash, uFxaa; uniform vec2 uRes;\n"
+  "uniform float uExp, uBloom, uTime, uSat, uWarm, uVig, uFlash, uFxaa, uSharp; uniform vec2 uRes;\n"
   "out vec4 frag;\n"
   "/* AgX: krzywa kliszy filmowej w przestrzeni logarytmicznej; światła bledną jak na taśmie, zamiast się przesycać */\n"
   "vec3 agx(vec3 v){\n"
@@ -373,10 +394,10 @@ static const char *FS_FINAL =
   "vec3 srcAA(vec2 uv){\n"
   "  vec3 m = texture(uSrc, uv).rgb; if (uFxaa < 0.5) return m;\n"
   "  vec2 tx = 1.0/vec2(textureSize(uSrc, 0));\n"
-  "  float lNW = lum(texture(uSrc, uv+vec2(-1.0,-1.0)*tx).rgb), lNE = lum(texture(uSrc, uv+vec2(1.0,-1.0)*tx).rgb);\n"
-  "  float lSW = lum(texture(uSrc, uv+vec2(-1.0,1.0)*tx).rgb), lSE = lum(texture(uSrc, uv+vec2(1.0,1.0)*tx).rgb), lM = lum(m);\n"
+  "  vec3 cNW = texture(uSrc, uv+vec2(-1.0,-1.0)*tx).rgb, cNE = texture(uSrc, uv+vec2(1.0,-1.0)*tx).rgb, cSW = texture(uSrc, uv+vec2(-1.0,1.0)*tx).rgb, cSE = texture(uSrc, uv+vec2(1.0,1.0)*tx).rgb;\n"
+  "  float lNW = lum(cNW), lNE = lum(cNE), lSW = lum(cSW), lSE = lum(cSE), lM = lum(m);\n"
   "  float mn = min(lM, min(min(lNW,lNE), min(lSW,lSE))), mx = max(lM, max(max(lNW,lNE), max(lSW,lSE)));\n"
-  "  if (mx - mn < max(0.04, mx*0.125)) return m;\n"
+  "  if (mx - mn < max(0.04, mx*0.125)) return max(m + (m - (cNW + cNE + cSW + cSE)*0.25)*uSharp, 0.0); /* obraz powiększony z mniejszej skali odzyskuje fakturę */\n"
   "  vec2 d = vec2(-((lNW+lNE)-(lSW+lSE)), (lNW+lSW)-(lNE+lSE));\n"
   "  float red = max((lNW+lNE+lSW+lSE)*0.03125, 1.0/128.0);\n"
   "  d = clamp(d / (min(abs(d.x), abs(d.y)) + red), -8.0, 8.0) * tx;\n"
@@ -560,7 +581,8 @@ static struct {
   float grade[4];
   int msaaActive;
   /* cienie słońca */
-  unsigned smFbo[2], smTex[2];
+  unsigned smFbo[3], smTex[3]; /* 0 blisko (świat + ruchome), 1 daleko, 2 blisko sam świat (zapamiętany) */
+  int smIn, worldTier; float smFloor;
   int smSize, smCasc;          /* rozmiar mapy; bieżąca kaskada + 1 podczas przebiegu cieni */
   int smModel, smBones;
   M4 smVP[2];
@@ -674,9 +696,27 @@ void r_resize(int w, int h) {
   if (R.ready) create_targets();
 }
 
+/* shader świata w wersji g_cfg.tier: poziom jest stałą kompilacji, więc karta nie liczy tego, czego nie widać */
+static void world_program(void) {
+  int t = g_cfg.tier < 0 ? 0 : g_cfg.tier > 2 ? 2 : g_cfg.tier;
+  if (R.world && R.worldTier == t) return;
+  size_t n = strlen(FS_WORLD) + 64; char *fs = (char *)malloc(n);
+  if (!fs) return;
+  const char *body = strchr(FS_WORLD, '\n') + 1;
+  snprintf(fs, n, "#version 330 core\n#define TIER %d\n%s", t, body);
+  if (R.world) glDeleteProgram(R.world);
+  R.world = compile(VS_WORLD, fs, "world"); R.worldTier = t; R.nsK = 0; free(fs);
+  unsigned w = R.world;
+  R.wVP = uloc(w, "uVP"); R.wModel = uloc(w, "uModel"); R.wNS = uloc(w, "uNS"); R.wBones = uloc(w, "uBones"); R.wTime = uloc(w, "uTime");
+  R.wTex = uloc(w, "uTex"); R.wCam = uloc(w, "uCam"); R.wNL = uloc(w, "uNL"); R.wLPos = uloc(w, "uLPos"); R.wLCol = uloc(w, "uLCol"); R.wLDir = uloc(w, "uLDir");
+  R.wAmbSky = uloc(w, "uAmbSky"); R.wAmbGround = uloc(w, "uAmbGround"); R.wSunDir = uloc(w, "uSunDir"); R.wSunCol = uloc(w, "uSunCol");
+  R.wFogCol = uloc(w, "uFogCol"); R.wFogDens = uloc(w, "uFogDens"); R.wWet = uloc(w, "uWet"); R.wExp = uloc(w, "uExposure");
+  R.wTint = uloc(w, "uTint"); R.wVM = uloc(w, "uViewModel"); R.wGlass = uloc(w, "uGlass"); R.wND = uloc(w, "uND"); R.wDP = uloc(w, "uDP"); R.wDV = uloc(w, "uDV");
+}
+
 int r_init(void) {
-  R.world = compile(VS_WORLD, FS_WORLD, "world");
-  R.sky = compile(VS_FULL, FS_SKY, "sky");
+  world_program();
+  R.sky = compile(VS_SKY, FS_SKY, "sky");
   R.glow = compile(VS_GLOW, FS_GLOW, "glow");
   R.rain = compile(VS_RAIN, FS_RAIN, "rain");
   R.bright = compile(VS_FULL, FS_BRIGHT, "bright");
@@ -712,12 +752,6 @@ int r_init(void) {
   glEnableVertexAttribArray(1); glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 40, (void *)12);
   glEnableVertexAttribArray(2); glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, 40, (void *)20);
   glEnableVertexAttribArray(3); glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, 40, (void *)36);
-  unsigned w = R.world;
-  R.wVP = uloc(w, "uVP"); R.wModel = uloc(w, "uModel"); R.wNS = uloc(w, "uNS"); R.wBones = uloc(w, "uBones"); R.wTime = uloc(w, "uTime");
-  R.wTex = uloc(w, "uTex"); R.wCam = uloc(w, "uCam"); R.wNL = uloc(w, "uNL"); R.wLPos = uloc(w, "uLPos"); R.wLCol = uloc(w, "uLCol"); R.wLDir = uloc(w, "uLDir");
-  R.wAmbSky = uloc(w, "uAmbSky"); R.wAmbGround = uloc(w, "uAmbGround"); R.wSunDir = uloc(w, "uSunDir"); R.wSunCol = uloc(w, "uSunCol");
-  R.wFogCol = uloc(w, "uFogCol"); R.wFogDens = uloc(w, "uFogDens"); R.wWet = uloc(w, "uWet"); R.wExp = uloc(w, "uExposure");
-  R.wTint = uloc(w, "uTint"); R.wVM = uloc(w, "uViewModel"); R.wGlass = uloc(w, "uGlass"); R.wND = uloc(w, "uND"); R.wDP = uloc(w, "uDP"); R.wDV = uloc(w, "uDV");
   glGenVertexArrays(1, &R.emptyVao);
   /* poświaty */
   glGenVertexArrays(1, &R.glowVao);
@@ -752,6 +786,15 @@ int r_init(void) {
   return 0;
 }
 
+static int texHalf; /* tekstury świata wysłane w połowie rozmiaru */
+/* przełączenie w trakcie gry: karta czyta od mniejszego poziomu (pamięć zwolni się po ponownym starcie) */
+static void tex_level(void) {
+  static int was; int b = g_cfg.texLow && !texHalf;
+  if (b == was || !R.worldTex) return;
+  was = b;
+  unsigned t[2] = {R.worldTex, R.worldNrm};
+  for (int i = 0; i < 2; i++) if (t[i]) { glBindTexture(GL_TEXTURE_2D_ARRAY, t[i]); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_BASE_LEVEL, b); }
+}
 void r_set_world_textures(unsigned arr, unsigned nrm) { R.worldTex = arr; R.worldNrm = nrm; }
 void r_set_material(int layer, float uvMul, float nrmK, int kind, float macro) {
   if (layer < 0 || layer >= R_MAXMAT) return;
@@ -763,8 +806,22 @@ static unsigned texarray(int layers, const uint8_t *px, int comp) {
   glGenTextures(1, &t);
   glBindTexture(GL_TEXTURE_2D_ARRAY, t);
   glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-  if (comp == 2) glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RG8, TEXSZ, TEXSZ, layers, 0, GL_RG, GL_UNSIGNED_BYTE, px);
-  else glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_SRGB8_ALPHA8, TEXSZ, TEXSZ, layers, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
+  texHalf = g_cfg.texLow != 0;
+  int N = TEXSZ >> texHalf;
+  if (comp == 2) glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RG8, N, N, layers, 0, GL_RG, GL_UNSIGNED_BYTE, texHalf ? NULL : px);
+  else glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_SRGB8_ALPHA8, N, N, layers, 0, GL_RGBA, GL_UNSIGNED_BYTE, texHalf ? NULL : px);
+  if (texHalf) { /* słaba karta: warstwy pomniejszone od razu, ćwierć pamięci */
+    uint8_t *q = (uint8_t *)malloc((size_t)N * N * comp);
+    for (int l = 0; q && l < layers; l++) {
+      const uint8_t *a = px + (size_t)l * TEXSZ * TEXSZ * comp; size_t st = (size_t)TEXSZ * comp;
+      for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) for (int k = 0; k < comp; k++) {
+        const uint8_t *p = a + (size_t)y * 2 * st + (size_t)x * 2 * comp + k;
+        q[((size_t)y * N + x) * comp + k] = (uint8_t)((p[0] + p[comp] + p[st] + p[st + comp] + 2) >> 2);
+      }
+      glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, l, N, N, 1, comp == 2 ? GL_RG : GL_RGBA, GL_UNSIGNED_BYTE, q);
+    }
+    free(q);
+  }
   glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
   glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
   glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -810,7 +867,7 @@ void r_tex_cutout(unsigned arr, int layer, const uint8_t *px) {
       for (int k = 0; k < 3; k++) t[i * 4 + k] = (uint8_t)(sqrtf(a[i * 4 + k]) * 255 + 0.5f);
       t[i * 4 + 3] = (uint8_t)(fminf(a[i * 4 + 3] * hi, 1) * 255 + 0.5f);
     }
-    glTexSubImage3D(GL_TEXTURE_2D_ARRAY, l, 0, 0, layer, n, n, 1, GL_RGBA, GL_UNSIGNED_BYTE, t);
+    if (l >= texHalf) glTexSubImage3D(GL_TEXTURE_2D_ARRAY, l - texHalf, 0, 0, layer, n, n, 1, GL_RGBA, GL_UNSIGNED_BYTE, t);
     free(t);
   }
   free(a);
@@ -835,7 +892,7 @@ static M4 g_invVP;
 static M4 g_camToWorld;
 M4 r_cam_to_world(void) { return g_camToWorld; }
 static float camRight[3], camUp[3];
-static int vmActive;
+static int vmActive, skyDone = 1;
 
 static M4 m4_inverse(M4 m) {
   float *a = m.m, inv[16];
@@ -924,6 +981,17 @@ void r_stats(int *draws, int *tris, int *scale) {
   if (tris) *tris = lastTris;
   if (scale) *scale = g_cfg.scale;
 }
+/* KX_BENCH=gpu: czekaj na koniec każdego etapu i zmierz go osobno (tylko diagnostyka: zatrzymuje kartę) */
+enum { GM_SHADOW = KXP_USER, GM_SCENE, GM_SKY, GM_FX, GM_POST, GM_BLOOM, GM_FINAL, GM_UI };
+static int gmOn = -1, gmScene; static double gmT;
+static void gmark(int id) {
+  if (gmOn < 0) {
+    const char *b = getenv("KX_BENCH"); gmOn = b && !strcmp(b, "gpu") && glFinish;
+    if (gmOn) { kx_prof_name(GM_SHADOW, "cienie"); kx_prof_name(GM_SCENE, "scena"); kx_prof_name(GM_SKY, "niebo"); kx_prof_name(GM_FX, "szyby, pogoda"); kx_prof_name(GM_POST, "AO/SSR"); kx_prof_name(GM_BLOOM, "poświata"); kx_prof_name(GM_FINAL, "końcowy"); }
+  }
+  if (!gmOn) return;
+  glFinish(); double t = kx_time_now(); if (id >= 0) kx_prof_add(id, (t - gmT) * 1000.0); gmT = t;
+}
 static void gpu_query_begin(void) {
   if (gpuQok < 0) {
     gpuQok = glGenQueries && glBeginQuery && glEndQuery && glGetQueryObjectiv && glGetQueryObjectui64v && !getenv("KX_NOGPUTIMER");
@@ -966,10 +1034,27 @@ static void dynres_update(void) {
   double cost = gpuQok > 0 ? dynGpu : dynFrame; /* bez zapytań GPU: czas klatki */
   double hi = gpuQok > 0 ? 14.0 : 18.5, lo = gpuQok > 0 ? 9.0 : 0.0;
   int sc = g_cfg.scale;
-  if (cost > hi && sc > 55) sc -= 10;
+  if (cost > hi && (gpuQok <= 0 || dynFrame > 17.3 || cost > 16.5) && sc > 55) sc -= 10; /* karta zwalniająca zegar, gdy i tak ma 60 FPS, to nie przeciążenie */
   else if (cost < lo && sc < dynMax) sc += 10;
   if (sc > dynMax) sc = dynMax;
   if (sc != g_cfg.scale) { g_cfg.scale = sc; create_targets(); }
+}
+int r_auto_level(int level, int lo, int hi) {
+  static double last, win; static int cur = -1, slow, idle, fail = 99;
+  double now = kx_time_now(), dt = now - last;
+  last = now;
+  if (level != cur) { cur = level; win = -1.5; slow = idle = 0; dynGpu = dynFrame = 12; } /* po zmianie: chwila na shadery i nowe siatki */
+  if (dt <= 0 || dt > 0.6) return level; /* wczytywanie, okno w tle */
+  win += dt;
+  if (win < 1) return level;
+  win = 0;
+  int gpu = gpuQok > 0, full = !g_cfg.dynres || g_cfg.scale <= dynMax - 20 || g_cfg.scale <= 55;
+  double c = gpu && dynGpu > dynFrame * 0.6 ? dynGpu : dynFrame; /* procesor też bywa wąskim gardłem: liczy się dłuższy z czasów */
+  if (dynFrame > 45) slow += 3; else if (dynFrame > 18.5 && c > 15 && full) slow++; else if (slow) slow--;
+  if (slow >= 3 && level > lo) { fail = level; return dynFrame > 45 && level - 2 >= lo ? level - 2 : level - 1; }
+  if (gpu && dynGpu < 5.5 && dynFrame < 18 && g_cfg.scale >= dynMax) idle++; else idle = 0;
+  if (idle >= 6 && level < hi && level + 1 < fail) return level + 1;
+  return level;
 }
 void r_set_quality_scale(int scale) { dynMax = scale; g_cfg.scale = scale; if (R.ready) create_targets(); }
 
@@ -995,33 +1080,70 @@ void r_env_lerp(const REnv *a, const REnv *b, float t, REnv *out) {
 /* ---------------------------------------------------------------- cienie słońca */
 static void shadow_targets(int size) {
   if (R.smSize == size) return;
-  for (int k = 0; k < 2; k++) {
+  for (int k = 0; k < 3; k++) {
     if (R.smFbo[k]) { glDeleteFramebuffers(1, &R.smFbo[k]); glDeleteTextures(1, &R.smTex[k]); }
     glGenFramebuffers(1, &R.smFbo[k]);
     glBindFramebuffer(GL_FRAMEBUFFER, R.smFbo[k]);
     R.smTex[k] = make_tex(size, size, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+    if (k < 2) {
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+      glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+    }
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, R.smTex[k], 0);
     glDrawBuffer(GL_NONE); glReadBuffer(GL_NONE);
-    R.smOk[k] = 0;
   }
+  R.smOk[0] = R.smOk[1] = 0;
   R.smSize = size;
 }
 int r_shadow_active(void) { return R.smCasc; }
-int r_shadow_begin(const RCam *cam, const REnv *env, int c) {
+void r_shadow_dirty(void) { R.smOk[0] = R.smOk[1] = 0; }
+/* wspólny stan przebiegu cieni; fb: bufor docelowy, clr: czyść (inaczej rysuj na skopiowanej mapie) */
+static void shadow_pass(int c, unsigned fb, int clr, const REnv *env, const RCam *cam) {
+  R.smCasc = c + 1; gmark(-1);
+  R.env = *env;
+  g_camPos = cam->pos;
+  frustum_extract(&R.smVP[c]);
+  glBindFramebuffer(GL_FRAMEBUFFER, fb);
+  glViewport(0, 0, R.smSize, R.smSize);
+  glDisable(GL_SCISSOR_TEST); glDisable(GL_BLEND);
+  glEnable(GL_DEPTH_TEST); glDepthMask(GL_TRUE); glDepthFunc(GL_LEQUAL);
+  if (clr) glClear(GL_DEPTH_BUFFER_BIT);
+  glEnable(GL_CULL_FACE); glCullFace(GL_BACK);
+  glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(1.6f, 3.0f);
+  glUseProgram(R.shadow);
+  glUniformMatrix4fv(uloc(R.shadow, "uVP"), 1, GL_FALSE, R.smVP[c].m);
+  glUniform1f(uloc(R.shadow, "uTime"), clr ? 0 : g_time); /* zapamiętana mapa: liście bez kołysania, więc cień nie skacze przy odświeżeniu */
+  glUniform1i(uloc(R.shadow, "uTex"), 0);
+  M4 id = m4_identity();
+  glUniformMatrix4fv(R.smBones, 1, GL_FALSE, id.m);
+  glActiveTexture(GL_TEXTURE0);
+  glBindTexture(GL_TEXTURE_2D_ARRAY, R.worldTex);
+}
+int r_shadow_begin(const RCam *cam, const REnv *env, int pass) {
+  if (pass == RSH_DYN) { /* kopia zapamiętanej mapy świata, na niej postacie i auta */
+    if (R.smK <= 0 || !R.smOk[0]) return 0;
+    glDisable(GL_SCISSOR_TEST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, R.smFbo[2]);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, R.smFbo[0]);
+    glBlitFramebuffer(0, 0, R.smSize, R.smSize, 0, 0, R.smSize, R.smSize, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+    shadow_pass(0, R.smFbo[0], 0, env, cam);
+    return 1;
+  }
+  int c = pass == RSH_FAR; static int fresh; /* blisko odświeżone w tej klatce: daleka kaskada zaczeka na następną */
   float lum = (env->sunCol[0] + env->sunCol[1] + env->sunCol[2]) / 3;
-  if (c == 0) R.smK = env->interior || !g_cfg.shadows ? 0 : fmaxf(0, fminf(1, (lum - 0.22f) / 0.35f));
+  if (c == 0) { R.smK = env->interior || !g_cfg.shadows ? 0 : fmaxf(0, fminf(1, (lum - 0.22f) / 0.35f)); fresh = 0; }
   if (c == 0 && env->interior && g_cfg.shadows) R.smK = env->roomShadow;
   if (R.smK <= 0 || !R.shadow || (c && env->interior)) { R.smOk[c] = 0; return 0; }
   shadow_targets(g_cfg.shadows > 1 ? 2048 : 1024);
   V3 sd = v3norm(v3(env->sunDir[0], env->sunDir[1], env->sunDir[2]));
-  float r = SM_R[c], fw = c ? 0.45f : 0.55f, cp = cosf(cam->pitch);
+  float r = env->interior ? 11 : SM_R[c], fw = c ? 0.45f : env->interior ? 0.6f : 0.55f, cp = env->interior ? 1 : cosf(cam->pitch);
   V3 ctr = v3(cam->pos.x + sinf(cam->yaw) * cp * r * fw, cam->pos.y, cam->pos.z + cosf(cam->yaw) * cp * r * fw);
   float mv = v3len(v3sub(ctr, R.smC[c]));
   R.smAge[c]++;
-  /* daleka kaskada: tylko świat statyczny, więc wystarczy ją odświeżać co jakiś czas */
-  if (c && R.smOk[c] && mv < 5 && v3dot(sd, R.smDir[c]) > 0.99999f && R.smAge[c] < 45) return 0;
+  if (R.smOk[c] && R.smIn == env->interior && mv < (c ? 5.0f : env->interior ? 1.6f : 3.2f) && R.smAge[c] < (c ? 45 : 120) &&
+      (env->interior ? fabsf(R.smFloor - env->roomFloor) < 0.01f : v3dot(sd, R.smDir[c]) > (c ? 0.99999f : 0.999995f))) return 0;
+  if (c && fresh && R.smOk[1] && mv < 9) return 0;
+  if (!c) { fresh = 1; if (R.smIn != env->interior) R.smOk[1] = 0; R.smIn = env->interior; R.smFloor = env->roomFloor; }
   /* układ światła, środek przyciągnięty do siatki tekseli (cień nie migocze przy ruchu kamery) */
   V3 z = sd, x = v3norm(v3cross(fabsf(z.y) > 0.98f ? v3(1, 0, 0) : v3(0, 1, 0), z)), y = v3cross(z, x);
   float px = 2 * r / R.smSize, cx = floorf(v3dot(ctr, x) / px + 0.5f) * px, cy = floorf(v3dot(ctr, y) / px + 0.5f) * px, cz = v3dot(ctr, z);
@@ -1032,39 +1154,18 @@ int r_shadow_begin(const RCam *cam, const REnv *env, int c) {
   float d = 2 / (zf + zn);
   if (env->interior) { /* pokój: rzut z góry, lekko pochylony; sufit i belki leżą nad płaszczyzną bliską */
     float R0 = 11, kx = 0.16f, kz = 0.10f, top = env->roomFloor + 1.32f, lo = env->roomFloor - 0.6f, h = top - lo;
-    px = 2 * R0 / R.smSize; cx = floorf((cam->pos.x + sinf(cam->yaw) * R0 * 0.6f) / px) * px; cy = floorf((cam->pos.z + cosf(cam->yaw) * R0 * 0.6f) / px) * px;
+    px = 2 * R0 / R.smSize; cx = floorf(ctr.x / px) * px; cy = floorf(ctr.z / px) * px;
     m = m4_identity();
     m.m[0] = 1 / R0; m.m[4] = -kx / R0; m.m[8] = 0; m.m[12] = (-cx + kx * env->roomFloor) / R0;
     m.m[1] = 0; m.m[5] = kz / R0; m.m[9] = -1 / R0; m.m[13] = (cy - kz * env->roomFloor) / R0;
     m.m[2] = 0; m.m[6] = -2 / h; m.m[10] = 0; m.m[14] = (top + lo) / h;
-    R.smVP[c] = m; R.smC[c] = cam->pos; R.smAge[c] = 0; R.smOk[c] = 1;
-  } else {
-  m.m[2] = -z.x * d; m.m[6] = -z.y * d; m.m[10] = -z.z * d; m.m[14] = cz * d + (zf - zn) / (zf + zn);
+  } else { m.m[2] = -z.x * d; m.m[6] = -z.y * d; m.m[10] = -z.z * d; m.m[14] = cz * d + (zf - zn) / (zf + zn); }
   R.smVP[c] = m; R.smC[c] = ctr; R.smDir[c] = sd; R.smAge[c] = 0; R.smOk[c] = 1;
-  }
-  R.smCasc = c + 1;
-  R.env = *env;
-  g_camPos = cam->pos;
-  frustum_extract(&m);
-  glBindFramebuffer(GL_FRAMEBUFFER, R.smFbo[c]);
-  glViewport(0, 0, R.smSize, R.smSize);
-  glDisable(GL_SCISSOR_TEST); glDisable(GL_BLEND);
-  glEnable(GL_DEPTH_TEST); glDepthMask(GL_TRUE); glDepthFunc(GL_LEQUAL);
-  glClear(GL_DEPTH_BUFFER_BIT);
-  glEnable(GL_CULL_FACE); glCullFace(GL_BACK);
-  glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(1.6f, 3.0f);
-  glUseProgram(R.shadow);
-  glUniformMatrix4fv(uloc(R.shadow, "uVP"), 1, GL_FALSE, m.m);
-  glUniform1f(uloc(R.shadow, "uTime"), g_time);
-  glUniform1i(uloc(R.shadow, "uTex"), 0);
-  M4 id = m4_identity();
-  glUniformMatrix4fv(R.smBones, 1, GL_FALSE, id.m);
-  glActiveTexture(GL_TEXTURE0);
-  glBindTexture(GL_TEXTURE_2D_ARRAY, R.worldTex);
+  shadow_pass(c, R.smFbo[c ? 1 : 2], 1, env, cam);
   return 1;
 }
 void r_shadow_end(void) {
-  R.smCasc = 0;
+  R.smCasc = 0; gmark(GM_SHADOW);
   glDisable(GL_POLYGON_OFFSET_FILL);
   nLightsAll = 0; R.nglow = R.ncone = R.npuff = 0;
 }
@@ -1088,6 +1189,7 @@ static void shadow_uniforms(void) {
 void r_frame_begin(const RCam *cam, const REnv *env) {
   lastDraws = stDraws; lastTris = stTris; stDraws = stTris = 0;
   gpu_query_begin();
+  world_program(); tex_level();
   R.env = *env;
   if (R.env.exposure <= 0) R.env.exposure = 1;
   g_camPos = cam->pos;
@@ -1104,41 +1206,18 @@ void r_frame_begin(const RCam *cam, const REnv *env) {
   camUp[0] = rot.m[1] * g_spaceK; camUp[1] = rot.m[5]; camUp[2] = rot.m[9] * g_spaceK;
   nLightsAll = 0;
   R.nglow = 0;
-  vmActive = 0;
+  vmActive = 0; gmScene = 0;
 
   glBindFramebuffer(GL_FRAMEBUFFER, R.msaaActive ? R.msFbo : R.hdrFbo);
   glViewport(0, 0, R.rw, R.rh);
+  gmark(-1);
   glDisable(GL_SCISSOR_TEST);
   glDepthMask(GL_TRUE);
   glClearColor(env->fogCol[0], env->fogCol[1], env->fogCol[2], 0);
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
   R.ncone = R.npuff = 0;
   glDisable(GL_BLEND);
-  if (!env->interior) {
-    /* niebo */
-    glDisable(GL_DEPTH_TEST);
-    glDepthMask(GL_FALSE);
-    glUseProgram(R.sky);
-    glUniformMatrix4fv(uloc(R.sky, "uInvVP"), 1, GL_FALSE, g_invVP.m);
-    glUniform3f(uloc(R.sky, "uTop"), env->skyTop[0], env->skyTop[1], env->skyTop[2]);
-    glUniform3f(uloc(R.sky, "uHor"), env->skyHorizon[0], env->skyHorizon[1], env->skyHorizon[2]);
-    glUniform3f(uloc(R.sky, "uGlow"), env->skyGlow[0], env->skyGlow[1], env->skyGlow[2]);
-    V3 md = v3norm(v3(env->sunDir[0], env->sunDir[1], env->sunDir[2])); /* nocą światło „słońca” to światło księżyca */
-    glUniform3f(uloc(R.sky, "uMoonDir"), md.x, md.y, md.z);
-    glUniform1f(uloc(R.sky, "uMoon"), env->moon);
-    glUniform1f(uloc(R.sky, "uStars"), env->stars);
-    glUniform1f(uloc(R.sky, "uTime"), g_time);
-    V3 sdn = v3norm(v3(env->sunDir[0], env->sunDir[1], env->sunDir[2]));
-    glUniform3f(uloc(R.sky, "uSunDir"), sdn.x, sdn.y, sdn.z);
-    glUniform3f(uloc(R.sky, "uSunCol"), env->sunCol[0], env->sunCol[1], env->sunCol[2]);
-    glUniform1f(uloc(R.sky, "uCloud"), env->clouds);
-    glUniform1f(uloc(R.sky, "uStorm"), env->storm);
-    glUniform1f(uloc(R.sky, "uWind"), env->wind);
-    glUniform3f(uloc(R.sky, "uAmb"), env->ambSky[0], env->ambSky[1], env->ambSky[2]);
-    glBindVertexArray(R.emptyVao);
-    glDrawArrays(GL_TRIANGLES, 0, 3);
-    glDepthMask(GL_TRUE);
-  }
+  skyDone = env->interior; /* niebo rysuje się po scenie: tylko tam, gdzie naprawdę je widać */
   glEnable(GL_DEPTH_TEST);
   glDepthFunc(GL_LEQUAL);
   glEnable(GL_CULL_FACE);
@@ -1209,11 +1288,29 @@ static void set_tint(uint32_t tint) {
   glUniform4f(R.wTint, powf(((tint >> 16) & 255) / 255.0f, 2.2f), powf(((tint >> 8) & 255) / 255.0f, 2.2f), powf((tint & 255) / 255.0f, 2.2f), a); /* barwa w sRGB jak w wierzchołkach */
 }
 
+/* liczniki wg grup obiektów (r_tag): co ile kosztuje w cieniach (2 kaskady) i w scenie; wypisuje je bench */
+enum { NTAG = 12 };
+static struct { const char *n; long d[3], t[3]; } tag[NTAG]; static int tagN, tagCur;
+static void tag_report(int fr) {
+  if (fr) for (int i = 0; i < tagN; i++) fprintf(stderr, "   %-14s cień bliski %4ld / %6.1fk   daleki %4ld / %6.1fk   scena %4ld / %6.1fk\n", tag[i].n, tag[i].d[0] / fr, tag[i].t[0] / 1000.0 / fr, tag[i].d[1] / fr, tag[i].t[1] / 1000.0 / fr, tag[i].d[2] / fr, tag[i].t[2] / 1000.0 / fr);
+  for (int i = 0; i < NTAG; i++) memset(tag[i].d, 0, sizeof tag[i].d + sizeof tag[i].t);
+}
+void r_tag(const char *name) {
+  if (!tagN) { tag[tagN++].n = "inne"; g_prof_report = tag_report; }
+  for (tagCur = 0; tagCur < tagN; tagCur++) if (tag[tagCur].n == name || !strcmp(tag[tagCur].n, name)) return;
+  if (tagN < NTAG) tag[tagN++].n = name; else tagCur = 0;
+}
 static void draw_mesh(const GMesh *m) {
+  { int k = R.smCasc ? R.smCasc - 1 : 2; tag[tagCur].d[k]++; tag[tagCur].t[k] += m->n / 3; }
   glBindVertexArray(m->vao);
   if (m->ni) glDrawElements(GL_TRIANGLES, m->ni, m->wide ? GL_UNSIGNED_INT : GL_UNSIGNED_SHORT, NULL);
   else glDrawArrays(GL_TRIANGLES, 0, m->n);
   stDraws++; stTris += m->n / 3;
+}
+void r_draw_cut(const GMesh *m, int cut) {
+  GMesh q = *m;
+  if (cut > 0 && m->nmid) q.n = q.ni = cut > 1 ? m->nbig : m->nmid;
+  r_draw(&q, NULL, 0);
 }
 void r_draw(const GMesh *m, const M4 *model, uint32_t tint) {
   if (!m || !m->n) return;
@@ -1374,7 +1471,38 @@ void r_puff(float x, float y, float z, float size, float r, float g, float b, fl
   R.npuff++;
 }
 
+static void sky_draw(void) {
+  if (skyDone) return;
+  skyDone = 1;
+  const REnv *env = &R.env;
+  glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDisable(GL_BLEND); glDisable(GL_CULL_FACE);
+  glDepthMask(GL_FALSE);
+  glUseProgram(R.sky);
+  glUniformMatrix4fv(uloc(R.sky, "uInvVP"), 1, GL_FALSE, g_invVP.m);
+  glUniform3f(uloc(R.sky, "uTop"), env->skyTop[0], env->skyTop[1], env->skyTop[2]);
+  glUniform3f(uloc(R.sky, "uHor"), env->skyHorizon[0], env->skyHorizon[1], env->skyHorizon[2]);
+  glUniform3f(uloc(R.sky, "uGlow"), env->skyGlow[0], env->skyGlow[1], env->skyGlow[2]);
+  V3 md = v3norm(v3(env->sunDir[0], env->sunDir[1], env->sunDir[2])); /* nocą światło „słońca” to światło księżyca */
+  glUniform3f(uloc(R.sky, "uMoonDir"), md.x, md.y, md.z);
+  glUniform1f(uloc(R.sky, "uMoon"), env->moon);
+  glUniform1f(uloc(R.sky, "uStars"), env->stars);
+  glUniform1f(uloc(R.sky, "uTime"), g_time);
+  V3 sdn = v3norm(v3(env->sunDir[0], env->sunDir[1], env->sunDir[2]));
+  glUniform3f(uloc(R.sky, "uSunDir"), sdn.x, sdn.y, sdn.z);
+  glUniform3f(uloc(R.sky, "uSunCol"), env->sunCol[0], env->sunCol[1], env->sunCol[2]);
+  glUniform1f(uloc(R.sky, "uCloud"), env->clouds);
+  glUniform1f(uloc(R.sky, "uStorm"), env->storm);
+  glUniform1f(uloc(R.sky, "uWind"), env->wind);
+  glUniform3f(uloc(R.sky, "uAmb"), env->ambSky[0], env->ambSky[1], env->ambSky[2]);
+  glBindVertexArray(R.emptyVao);
+  glDrawArrays(GL_TRIANGLES, 0, 3);
+  glDepthMask(GL_TRUE); gmark(GM_SKY);
+  glEnable(GL_CULL_FACE);
+  glUseProgram(R.world);
+}
 void r_glow_flush(void) {
+  if (!gmScene) { gmScene = 1; gmark(GM_SCENE); }
+  sky_draw();
   glass_flush();
   puff_flush();
   cone_flush();
@@ -1463,7 +1591,7 @@ void r_grade(float sat, float warm, float vignette, float flash) {
 }
 
 void r_frame_end(void) {
-  r_glow_flush();
+  r_glow_flush(); gmark(GM_FX);
   glDisable(GL_DEPTH_TEST);
   glDisable(GL_CULL_FACE);
   glDisable(GL_BLEND);
@@ -1497,6 +1625,7 @@ void r_frame_end(void) {
     fullscreen();
     src = R.postTex;
   }
+  gmark(GM_POST);
   { /* adaptacja oka: cel z tego kadru, przejście płynne; po zmianie miejsca (r_adapt_snap) od razu */
     float dt = g_time - R.aTime; R.aTime = g_time;
     if (dt < 0 || dt > 0.25f) dt = 0.25f;
@@ -1547,6 +1676,7 @@ void r_frame_end(void) {
       }
     }
   }
+  gmark(GM_BLOOM);
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
   glViewport(0, 0, g_winW, g_winH);
   glUseProgram(R.final);
@@ -1563,13 +1693,14 @@ void r_frame_end(void) {
   glUniform1f(uloc(R.final, "uFlash"), R.grade[3]);
   glUniform2f(uloc(R.final, "uRes"), (float)g_winW, (float)g_winH);
   glUniform1f(uloc(R.final, "uFxaa"), g_cfg.fxaa && !R.msaaActive ? 1.0f : 0.0f);
+  glUniform1f(uloc(R.final, "uSharp"), g_cfg.scale >= 100 ? 0.0f : fminf(1.1f, (100 - g_cfg.scale) * 0.03f));
   glBindTexture(GL_TEXTURE_2D, src);
   for (int i = 1; i <= 3; i++) {
     glActiveTexture(GL_TEXTURE0 + i);
     glBindTexture(GL_TEXTURE_2D, R.bTex[(i - 1) * 2]);
   }
   glActiveTexture(GL_TEXTURE0);
-  fullscreen();
+  fullscreen(); gmark(GM_FINAL);
   gpu_query_end();
   dynres_update();
 }

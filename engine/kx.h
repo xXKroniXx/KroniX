@@ -47,6 +47,7 @@ extern float g_mouse_dx, g_mouse_dy; /* ruch myszy od ostatniego odczytu (piksel
 extern int g_mouse_x, g_mouse_y;      /* kursor w przestrzeni UI 1280x720 (-1 poza) */
 extern int g_wheel_raw;               /* kółko myszy: zliczone ząbki (+ w górę) od ostatniego odczytu */
 extern int g_want_mouse_capture;      /* gra prosi o przechwycenie myszy (tryb FPP) */
+extern int g_headless; /* 1 = przebieg bez okna (testy, zrzuty): gra nie czyta i nie zapisuje ustawień użytkownika */
 extern int g_quit;
 extern int g_fullscreen_toggle;
 extern char g_data_dir[512];          /* katalog obok .exe (zapisy, ustawienia) */

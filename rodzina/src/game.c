@@ -1,5 +1,6 @@
 /* Rdzeń: stan bohatera, zapis/wczytanie, tryby gry, pętla klatki, sterownik testów. */
 #include "engine.h"
+#include "kx_prof.h"
 #include "kx_ui.h"
 #include "kx_weather.h"
 #include "kx_coll.h"
@@ -246,6 +247,7 @@ void game_debug(const char *cmdline) {
     if (!strcmp(t[1], "ssr")) g_cfg.ssr = v; else if (!strcmp(t[1], "fov")) g_cfg.fov = v; else if (!strcmp(t[1], "ssao")) g_cfg.ssao = v; else if (!strcmp(t[1], "shadows")) g_cfg.shadows = v;
     else if (!strcmp(t[1], "lights")) g_cfg.maxLights = v; else if (!strcmp(t[1], "msaa")) { g_cfg.msaa = v; r_resize(g_winW, g_winH); }
     else if (!strcmp(t[1], "scale")) r_set_quality_scale(v);
+    else if (!strcmp(t[1], "auto")) g_cfg.autoq = g_cfg.dynres = v;
   }
   else if (!strcmp(t[0], "mark") && n >= 3) world_marker_set(W.map, atoi(t[1]), atoi(t[2]), NULL);
   else if (!strcmp(t[0], "night") && n >= 2) { H.clock = atoi(t[1]) ? 23 * 60 : 12 * 60; clock_weather_rain(n > 2 ? (float)atof(t[2]) : 0.0f); }
@@ -256,6 +258,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "flash")) { extern KxWeather g_wx; g_wx.flash = 1; g_wx.flashT = 0.54f; g_wx.thunderV = 1; }
   else if (!strcmp(t[0], "state")) printf("stan: px=%.4f pz=%.4f yaw=%.4f pitch=%.4f bob=%.4f ppx=%.4f alpha=%.2f shake=%d\n", W.px, W.pz, W.yaw, W.pitch, W.bob, W.ppx, g_alpha, g_shake);
   else if (!strcmp(t[0], "endday")) { int k = n > 1 ? atoi(t[1]) : 1; for (int i = 0; i < k; i++) tycoon_end_day(); }
+  else if (!strcmp(t[0], "options")) ui_open_options();
   else if (!strcmp(t[0], "mode") && n >= 2) game_set_mode(!strcmp(t[1], "world") ? MODE_WORLD : !strcmp(t[1], "menu") ? MODE_MENU : MODE_TITLE);
   else if (!strcmp(t[0], "pause")) ui_open_pause();
   else if (!strcmp(t[0], "plan")) ui_open_plan();
@@ -368,6 +371,7 @@ void testdrv_frame(void) {
       for (char *t = strtok(arg, " "); t && g_forceN < 64; t = strtok(NULL, " ")) g_forceQ[g_forceN++] = atoi(t);
       continue;
     }
+    if (!strcmp(cmd, "bench")) { char nm[40] = ""; int fr = 60; sscanf(arg, "%39s %d", nm, &fr); kx_prof_bench(nm, fr); tdWait = fr + 3; return; } /* bench NAZWA KLATEK */
     if (!strcmp(cmd, "log")) { printf("[test] %s\n", arg); continue; }
     if (!strcmp(cmd, "expect")) {
       char vn[64]; int want = 0;
@@ -443,6 +447,7 @@ static char *read_file(const char *path) {
 
 void kx_game_init(int argc, char **argv) {
   srand((unsigned)time(NULL));
+  settings_load(); /* przed teksturami: niska jakość wysyła je od razu w połowie rozmiaru */
   if (g_render) {
     r_resize(g_winW, g_winH);
     r_init();
@@ -455,7 +460,6 @@ void kx_game_init(int argc, char **argv) {
     hand_props_build();
     humans_portraits_build();
   }
-  settings_load();
   game_audio_setup();
   audio_init();
   combat_init();
@@ -539,6 +543,7 @@ void kx_game_draw(void) {
   if (still && backMode >= 0 && g_uiBackTex && backW == g_winW && backH == g_winH && backQ == g_quality) world = 2;
   if (world == 2) ;
   else if (world || still) {
+    quality_auto(still || g_mode == MODE_TITLE || g_fade > 200);
     world_draw();
     if (still) { g_uiBackTex = r_backdrop(); backMode = g_mode; backW = g_winW; backH = g_winH; backQ = g_quality; }
   } else {

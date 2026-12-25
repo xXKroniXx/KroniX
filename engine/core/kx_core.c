@@ -4,7 +4,7 @@
 int g_btn_raw[BTN_COUNT];
 float g_mouse_dx, g_mouse_dy;
 int g_mouse_x = -1, g_mouse_y = -1, g_want_mouse_capture, g_wheel_raw;
-int g_quit, g_fullscreen_toggle;
+int g_quit, g_fullscreen_toggle, g_headless;
 char g_data_dir[512];
 int g_render;
 float g_alpha = 1.0f;

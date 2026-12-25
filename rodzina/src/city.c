@@ -854,6 +854,7 @@ void city_build(MapDef *m) {
       }
   if (g_render) {
     if (cityMesh.vao) gm_free(&cityMesh);
+    r_shadow_dirty();
     double t0 = kx_time_now();
     cityMesh = gm_upload(&mb);
     if (glassMesh.vao) { gm_free(&glassMesh); memset(&glassMesh, 0, sizeof glassMesh); }

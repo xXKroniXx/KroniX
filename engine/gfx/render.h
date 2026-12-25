@@ -40,7 +40,7 @@ typedef struct {
 } Vert;
 
 typedef struct { Vert *v; int n, cap; } MB; /* budowniczy siatki */
-typedef struct { unsigned vao, vbo, ebo; int n, cap; int ni, wide; float bmin[3], bmax[3]; } GMesh; /* ni > 0: siatka indeksowana (wide: 32 bity) */
+typedef struct { unsigned vao, vbo, ebo; int n, cap; int ni, wide; int nmid, nbig; /* gm_upload_stream: tyle pierwszych indeksów wystarcza z daleka */ float bmin[3], bmax[3]; } GMesh; /* ni > 0: siatka indeksowana (wide: 32 bity) */
 
 void mb_init(MB *b);
 void mb_free(MB *b);
@@ -84,6 +84,7 @@ GMesh gm_upload(const MB *b);              /* statyczna: łączy powtórzone wie
 GMesh gm_upload_raw(const MB *b);          /* bez sklejania: do siatek wysyłanych w trakcie gry (strumieniowanie), gdy liczy się czas klatki */
 /* gotowa siatka z indeksami w kilku poziomach szczegółu na wspólnym buforze wierzchołków (postacie, pojazdy z plików) */
 void gm_upload_lods(GMesh *out, int nlod, const Vert *v, int nv, const uint16_t *const *idx, const int *ni);
+GMesh gm_upload_stream(const MB *b);       /* szybkie sklejanie + trójkąty od największych: r_draw_cut pomija drobiazgi z daleka i w cieniach */
 void gm_update(GMesh *g, const MB *b); /* dynamiczne */
 void gm_free(GMesh *g);
 
@@ -99,6 +100,10 @@ typedef struct {
   int ssao;        /* cienie kontaktowe (ambient occlusion) 0/1 */
   int dynres;      /* dynamiczna rozdzielczość: obniża skalę, gdy GPU nie wyrabia 60 FPS */
   int fxaa;        /* tanie wygładzanie krawędzi w przebiegu końcowym (gdy MSAA wyłączone) */
+  int tier;        /* shader świata: 0 lekki (bez map normalnych, światła tylko rozproszone), 1 średni, 2 pełny */
+  int autoq;       /* 1 = poziom jakości dobiera się sam (r_auto_level), gdy gra o to pyta */
+  int texLow;      /* 1 = tekstury o połowę mniejsze: szybciej na zintegrowanych kartach; pamięć zwalnia się po ponownym starcie */
+  float detail;    /* mnożnik odległości, w których znikają drobiazgi (1 = zwykłe) */
   int shadows;     /* cienie słońca: 0 brak, 1 = mapa 1024, 2 = 2048, 3 = 2048 z miększą krawędzią */
 } RCfg;
 extern RCfg g_cfg;
@@ -139,11 +144,15 @@ int r_init(void);               /* 0 = ok */
 extern char g_glError[1024];    /* pierwszy błąd kompilacji shaderów (pusty = brak) */
 void r_resize(int w, int h);
 void r_frame_begin(const RCam *cam, const REnv *env);
-/* cienie słońca (dwie kaskady). Przed r_frame_begin, dla k = 0 (blisko: wszystko) i 1 (daleko: tylko świat statyczny):
- *   if (r_shadow_begin(&cam, &env, k)) { ...te same funkcje rysujące co w kadrze...; r_shadow_end(); }
+/* cienie słońca (dwie kaskady, trzy przebiegi). Przed r_frame_begin, dla k = 0, 1, 2:
+ *   if (r_shadow_begin(&cam, &env, k)) { k == RSH_DYN ? rysuj_ruchome() : rysuj_świat(); r_shadow_end(); }
+ * RSH_STATIC: nieruchomy świat w pobliżu — mapa jest pamiętana i odświeżana dopiero, gdy kamera odejdzie, słońce się przesunie
+ * albo gra zawoła r_shadow_dirty(); RSH_DYN: postacie i auta dorysowane co klatkę na kopii tej mapy; RSH_FAR: daleki świat.
  * W tym przebiegu r_visible_* odrzuca względem światła, a r_light/r_glow/r_cone/r_puff nic nie robią.
- * Zwraca 0, gdy cienie są wyłączone, słońce za słabe albo mapa kaskady jest jeszcze aktualna. */
-int r_shadow_begin(const RCam *cam, const REnv *env, int cascade);
+ * Zwraca 0, gdy cienie są wyłączone, słońce za słabe albo mapa jest jeszcze aktualna. */
+enum { RSH_STATIC, RSH_DYN, RSH_FAR };
+int r_shadow_begin(const RCam *cam, const REnv *env, int pass);
+void r_shadow_dirty(void); /* nieruchomy świat się zmienił (nowa mapa, przebudowany pokój) */
 void r_shadow_end(void);
 int r_shadow_active(void); /* 1 = trwa przebieg cieni (gra może pominąć animacje zależne od czasu) */
 void r_light(float x, float y, float z, float r, float g, float b, float radius);
@@ -157,8 +166,14 @@ int r_visible_sphere(float x, float y, float z, float r);
 float r_fog_far(void); /* odległość, za którą mgła całkiem zakrywa świat (do skracania zasięgu rysowania) */
 /* statystyki ostatniej klatki: wywołania rysowania, trójkąty, aktywna skala renderu w % */
 void r_stats(int *draws, int *tris, int *scale);
+void r_tag(const char *name);         /* grupa kolejnych rysowań w licznikach pomiaru (bench) */
+/* Automatyczny dobór poziomu jakości: wołaj raz na klatkę, w której rysował się świat; zwraca poziom lo..hi, jaki pasuje do tego sprzętu.
+ * W dół od razu, gdy sama rozdzielczość dynamiczna nie wystarcza; w górę po dłuższym, dużym zapasie i nigdy na poziom, który już raz nie wyrobił.
+ * Zmiana poziomu kompiluje shader, więc podnosić najlepiej w menu albo przy zmianie mapy. */
+int r_auto_level(int level, int lo, int hi);
 void r_set_quality_scale(int scale); /* skala z ustawień jakości = górna granica dynamicznej rozdzielczości */
 void r_draw(const GMesh *m, const M4 *model, uint32_t tint);
+void r_draw_cut(const GMesh *m, int cut); /* siatka świata z gm_upload_stream: cut 0 = wszystko, 1 = bez drobiazgów < 5 cm, 2 = bez < 12 cm */
 /* Przezroczyste szkło: rysowane po całej scenie (r_glow_flush), od najdalszego; tint = barwa, alfa = krycie samej szyby.
  * Odbicie ulicy i słońca jest osobno i nie słabnie z przezroczystością; w deszczu na szybie stoją krople. Nie rzuca cienia. */
 void r_draw_glass(const GMesh *m, const M4 *model, uint32_t tint);

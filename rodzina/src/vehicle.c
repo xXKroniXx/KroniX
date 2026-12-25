@@ -1344,7 +1344,8 @@ void cars_draw(void) {
     M4 bm = kxp_matrix(v->body);
     if (g_spaceK != 1) { V3 o = v3(c->x, c->y, c->z); bm = m4_mul(m4_translate(o.x, o.y, o.z), m4_mul(r_space(), m4_mul(m4_translate(-o.x, -o.y, -o.z), bm))); } /* auto w hali albo salonie */
     M4 body = m4_mul(bm, m4_translate(0, -rideH[c->type], 0));
-    int lod = r_shadow_active() ? 1 : d2 > 13 * 13; float ws = vs->wr / 0.17f;
+    float ld = d2 / (g_cfg.detail * g_cfg.detail); /* jakość przesuwa progi szczegółu */
+    int lod = r_shadow_active() ? 1 : ld > 13 * 13; float ws = vs->wr / 0.17f;
     if (!lod && auto_split(c)) auto_draw(c, &body, car_tint(c));
     else {
       r_deform(c->dent, c->ndent);
@@ -1353,9 +1354,9 @@ void cars_draw(void) {
       if (!c->burnt) r_draw_glass(&carGlass[c->type][lod], &body, 0x24FFFFFF);
       r_deform(NULL, 0);
     }
-    if (!r_shadow_active() && d2 < 26 * 26) cabin_draw(c, i, &body, v->steer, d2);
+    if (!r_shadow_active() && ld < 26 * 26) cabin_draw(c, i, &body, v->steer, d2);
     /* koła: na ugiętym zawieszeniu, obrót z prędkości, przednie skręcają */
-    if (d2 < 45 * 45)
+    if (d2 < (r_shadow_active() ? 12 * 12 : 45 * 45))
       for (int w = 0; w < 4; w++) {
         V3 m = v->mount[w];
         float wy = m.y - (v->rest - v->compress[w]);

@@ -818,7 +818,7 @@ void town_build(MapDef *m, KxColl *coll) {
   }
 }
 void town_stream(float x, float z, int sync) {
-  float R = 46;
+  float R = g_cfg.detail < 0.7f ? 34 : 46; /* zasięg pełnego szczegółu */
   int n = kxs_update(&Ts, x, z, R, sync ? 999 : 1);
   if (sync && KX_ENV("KX_STAT")) {
     int hi = 0;

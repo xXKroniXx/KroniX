@@ -485,6 +485,53 @@ void gm_upload_lods(GMesh *out, int nlod, const Vert *v, int nv, const uint16_t 
 }
 GMesh gm_upload(const MB *b) { return upload(b, 1); }
 GMesh gm_upload_raw(const MB *b) { return upload(b, 0); }
+/* siatka strumieniowana: sklejanie przez małą pamięć podręczną (kilka ms na 100 tys. wierzchołków) i trójkąty ułożone
+ * od największych, więc z daleka albo do mapy cieni rysuje się tylko początek bufora (nmid, nbig) */
+GMesh gm_upload_stream(const MB *b) {
+  enum { SLOTS = 1 << 14 };
+  static uint32_t slot[SLOTS];
+  int nt = b->n / 3, cnt[3] = {0, 0, 0};
+  uint32_t nu = 0, *ix = (uint32_t *)malloc(4 * (size_t)(b->n + 1)), *ox = (uint32_t *)malloc(4 * (size_t)(b->n + 1));
+  Vert *uq = (Vert *)malloc(sizeof(Vert) * (size_t)(b->n + 1));
+  uint8_t *cl = (uint8_t *)malloc((size_t)nt + 1);
+  if (!ix || !ox || !uq || !cl || !nt) { free(ix); free(ox); free(uq); free(cl); return upload(b, 0); }
+  memset(slot, 0, sizeof slot);
+  for (int i = 0; i < nt * 3; i++) {
+    const Vert *v = &b->v[i];
+    uint32_t w[6], h = 2166136261u;
+    memcpy(w, v->p, 12); memcpy(w + 3, v->uv, 8); memcpy(w + 5, &v->n[1], 4);
+    for (int k = 0; k < 6; k++) { h = (h ^ w[k]) * 16777619u; h ^= h >> 15; }
+    uint32_t *s = &slot[h & (SLOTS - 1)];
+    if (*s && !memcmp(&uq[*s - 1], v, sizeof(Vert))) { ix[i] = *s - 1; continue; }
+    uq[nu] = *v; ix[i] = nu++; *s = nu;
+  }
+  for (int t = 0; t < nt; t++) { /* najdłuższa krawędź: < 5 cm znika już w średniej odległości, < 12 cm w dużej (jednostki świata) */
+    float m = 0;
+    for (int k = 0; k < 3; k++) {
+      const float *p = b->v[t * 3 + k].p, *q = b->v[t * 3 + (k + 1) % 3].p;
+      float x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2], d = x * x + y * y + z * z;
+      if (d > m) m = d;
+    }
+    cl[t] = m >= 0.12f * 0.12f ? 0 : m >= 0.05f * 0.05f ? 1 : 2; cnt[cl[t]]++;
+  }
+  int at[3] = {0, cnt[0], cnt[0] + cnt[1]}; /* podział stabilny: naklejki zostają po swoim podłożu */
+  for (int t = 0; t < nt; t++) memcpy(&ox[(size_t)at[cl[t]]++ * 3], &ix[t * 3], 12);
+  GMesh g; memset(&g, 0, sizeof g);
+  glGenVertexArrays(1, &g.vao); glGenBuffers(1, &g.vbo); glGenBuffers(1, &g.ebo);
+  glBindVertexArray(g.vao);
+  glBindBuffer(GL_ARRAY_BUFFER, g.vbo);
+  glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)sizeof(Vert) * nu, uq, GL_STATIC_DRAW);
+  setup_attribs();
+  glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g.ebo);
+  g.wide = nu > 65535;
+  if (!g.wide) { uint16_t *s16 = (uint16_t *)ix; for (int i = 0; i < nt * 3; i++) s16[i] = (uint16_t)ox[i]; } /* bufor roboczy ix nie jest już potrzebny */
+  glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)nt * 3 * (g.wide ? 4 : 2), g.wide ? (void *)ox : (void *)ix, GL_STATIC_DRAW);
+  glBindVertexArray(0);
+  g.n = g.ni = nt * 3; g.nbig = cnt[0] * 3; g.nmid = (cnt[0] + cnt[1]) * 3;
+  bounds(&g, b);
+  free(ix); free(ox); free(uq); free(cl);
+  return g;
+}
 void gm_update(GMesh *g, const MB *b) {
   if (!g->vao) {
     glGenVertexArrays(1, &g->vao);

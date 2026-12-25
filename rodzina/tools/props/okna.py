@@ -149,5 +149,11 @@ if __name__ == '__main__':
     if not pv:
         for i, (im, z) in zip(ids, res):
             nr = np.zeros((512, 512, 3)); nr[..., :2] = 0.5; nr[..., 2] = 1 - z
+            if i % 5 == 3:  # żaluzje: szczeliny między listwami należą do ich płaszczyzny (inaczej z ukosa promień wpada w nie co drugi krok i obraz się rozsypuje)
+                for f in (np.maximum, np.minimum):
+                    q = nr[..., 2].copy()
+                    for d in range(1, 6):
+                        q[d:] = f(q[d:], nr[:-d, :, 2]); q[:-d] = f(q[:-d], nr[d:, :, 2])
+                    nr[..., 2] = q
             Image.fromarray((im * 255 + 0.5).astype(np.uint8)).save(f'{SC}/okno_{i:02d}_c.jpg', quality=90, subsampling=0)
             Image.fromarray((nr * 255 + 0.5).astype(np.uint8)).save(f'{SC}/okno_{i:02d}_n.jpg', quality=92, subsampling=0)

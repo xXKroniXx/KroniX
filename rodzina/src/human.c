@@ -629,7 +629,8 @@ void human_draw(int type, float x, float y, float z, float yaw, const HumanPose 
     if (ps.lie) model = m4_mul(model, m4_mul(m4_translate(0, 0.066f, 0.46f), m4_mul(m4_scale(1, 0.84f, 1), m4_rotx(-1.5707963f)))); /* na wznak, środek ciała w punkcie x,z, głowa za plecami (yaw = od wezgłowia) */
   }
   float dx = x - g_camPos.x, dy = y + 0.5f - g_camPos.y, dz = z - g_camPos.z, d2 = dx * dx + dy * dy + dz * dz;
-  int lod = portraitPass ? 0 : r_shadow_active() ? (d2 < 64 ? 1 : 2) : d2 < 4.2f * 4.2f ? 0 : d2 < 15 * 15 ? 1 : 2;
+  float ld = d2 / (g_cfg.detail * g_cfg.detail); /* jakość przesuwa progi szczegółu */
+  int lod = portraitPass ? 0 : r_shadow_active() ? (ld < 16 ? 1 : 2) : ld < 4.2f * 4.2f ? 0 : ld < 15 * 15 ? 1 : 2;
   int w = pose->weapon, armed = !rag && w > 0 && w < 4 && (pose->anim == AN_AIM || pose->anim == AN_SHOOT || pose->anim == AN_WALK || pose->anim == AN_RUN || pose->anim == AN_IDLE);
   if (armed) {
     if (!h->guns[w][0].vao) build_gun(type, w);

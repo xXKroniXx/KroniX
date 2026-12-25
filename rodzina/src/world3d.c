@@ -947,15 +947,16 @@ static void draw_ent(Ent *e) {
   human_draw(e->htype, e->x, gy, e->z, e->ang, &p, 0);
 }
 
-/* świat i postacie: ten sam zestaw w kadrze i w przebiegu cieni; dyn = 0: tylko świat statyczny */
-static void draw_scene(int dyn) {
-  city_draw();
-  if (!dyn) return;
-  city_draw_props();
-  cars_draw();
+/* świat (1) i ruchome postacie, auta, rekwizyty (2): te same funkcje w kadrze i w przebiegach cieni */
+static void draw_scene(int what) {
+  if (what & 1) { r_tag("miasto"); city_draw(); }
+  if (!(what & 2)) return;
+  r_tag("rekwizyty"); city_draw_props();
+  r_tag("auta"); cars_draw();
   akcja_draw(); akcja_trunk_draw();
-  streetlife_draw();
-  if (S.maps[W.map].city) lots_draw();
+  r_tag("ulica"); streetlife_draw();
+  r_tag("działki"); if (S.maps[W.map].city) lots_draw();
+  r_tag("postacie");
   mission_world_draw();
   domy_draw();
   if (nlineup) draw_lineup();
@@ -971,6 +972,7 @@ static void draw_scene(int dyn) {
     if (e->d->type == ENT_WARP || e->d->type == ENT_EVENT) continue;
     draw_ent(e);
   }
+  r_tag("inne");
 }
 
 void world_draw(void) {
@@ -998,7 +1000,7 @@ void world_draw(void) {
   if (!scene && akcja_cam(&cam)) driving = 1;
   if (dbgCamOn) { cam.pos = v3(dbgCam[0], dbgCam[1], dbgCam[2]); cam.yaw = dbgCam[3]; cam.pitch = dbgCam[4]; driving = 1; }
   if (KX_ENV("KX_CAM")) fprintf(stderr, "cam %.4f %.4f %.4f fov %.1f dt %.4f\n", cam.pos.x, cam.pos.y, cam.pos.z, cam.fov, dt);
-  for (int k = 0; k < 2; k++) if (r_shadow_begin(&cam, &env, k)) { draw_scene(k == 0); r_shadow_end(); }
+  for (int k = RSH_STATIC; k <= RSH_FAR; k++) if (r_shadow_begin(&cam, &env, k)) { draw_scene(k == RSH_DYN ? 2 : 1); r_shadow_end(); }
   r_frame_begin(&cam, &env);
   city_lights(g_time);
   combat_lights();
@@ -1008,7 +1010,7 @@ void world_draw(void) {
   domy_lights();
   wyrok_lights();
   r_lights_commit();
-  draw_scene(1);
+  draw_scene(3);
   /* słup światła nad celem misji */
   {
     float mx, mz;

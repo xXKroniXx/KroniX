@@ -131,35 +131,60 @@ void ui_toast_draw(void) {
 
 /* ---------------------------------------------------------------- ustawienia */
 int g_quality = 2;
-static const char *QNAMES[4] = {"Niska", "Średnia", "Wysoka", "Ultra"};
+static const char *const QNAMES[4] = {"Niska", "Średnia", "Wysoka", "Ultra"};
+static const char *quality_name(void) {
+  static char b[48];
+  if (!g_cfg.autoq) return QNAMES[g_quality];
+  snprintf(b, sizeof b, "Automatyczna (%s)", QNAMES[g_quality]);
+  return b;
+}
+static void quality_step(int d) { /* Automatyczna → Niska → … → Ultra */
+  int q = (g_cfg.autoq ? 0 : g_quality + 1) + d;
+  q = (q + 5) % 5;
+  g_cfg.autoq = q == 0;
+  if (q) quality_apply(q - 1);
+}
+/* raz na klatkę ze światem: w dół natychmiast, w górę dopiero w menu, żeby kompilacja shadera nie szarpnęła w trakcie gry */
+void quality_auto(int calm) {
+  static int up;
+  if (!g_cfg.autoq || !g_render) return;
+  int q = r_auto_level(g_quality, 0, 3);
+  if (KX_ENV("KX_STAT") && q != g_quality) fprintf(stderr, "jakość: %d -> %d\n", g_quality, q);
+  if (q < g_quality) { quality_apply(q); settings_save(); up = 0; }
+  else if (q > g_quality) up = 1;
+  if (up && calm) { up = 0; quality_apply(g_quality + 1); settings_save(); }
+}
 void quality_apply(int q) {
+  /* Niska: zintegrowane karty (lekki shader, bez cieni, mniejsze tekstury); Średnia: 1024 cienie i mapy normalnych;
+   * Wysoka: wszystko poza MSAA; Ultra: MSAA 4x, miękkie cienie, dalsze szczegóły */
+  static const struct { int msaa, bloom, scale, lights, fxaa, shadows, ssr, ssao, tier, texLow, people; float detail; } Q[4] = {
+    {0, 0,  75,  5, 1, 0, 0, 0, 0, 1, 26, 0.55f},
+    {0, 1,  85,  8, 1, 1, 0, 0, 1, 0, 38, 0.80f},
+    {0, 1, 100, 12, 1, 2, 1, 1, 2, 0, 52, 1.00f},
+    {4, 1, 100, 16, 0, 3, 1, 1, 2, 0, 60, 1.40f}};
   g_quality = q < 0 ? 0 : q > 3 ? 3 : q;
-  /* Niska: lekka dla zintegrowanych kart; Średnia/Wysoka: FXAA; Ultra: MSAA 4x i wszystko na maksimum */
-  static const int MS[4] = {0, 0, 0, 4}, BL[4] = {0, 1, 1, 1}, SC[4] = {70, 85, 100, 100}, LI[4] = {6, 10, 12, 16};
-  static const int FX[4] = {0, 1, 1, 0}; /* FXAA zamiast drogiego MSAA (Ultra: MSAA 4x) */
-  g_cfg.fxaa = FX[q < 0 ? 0 : q > 3 ? 3 : q];
-  static const int SH[4] = {0, 1, 2, 3}; /* cienie słońca */
-  g_cfg.shadows = SH[g_quality];
-  static const int SR[4] = {0, 0, 1, 1}, AO[4] = {0, 1, 1, 1};
-  g_cfg.msaa = MS[g_quality]; g_cfg.bloom = BL[g_quality]; g_cfg.scale = SC[g_quality]; g_cfg.maxLights = LI[g_quality];
-  g_cfg.ssr = SR[g_quality]; g_cfg.ssao = AO[g_quality];
+  g_cfg.msaa = Q[g_quality].msaa; g_cfg.bloom = Q[g_quality].bloom; g_cfg.scale = Q[g_quality].scale; g_cfg.maxLights = Q[g_quality].lights;
+  g_cfg.fxaa = Q[g_quality].fxaa; g_cfg.shadows = Q[g_quality].shadows; g_cfg.ssr = Q[g_quality].ssr; g_cfg.ssao = Q[g_quality].ssao;
+  g_cfg.tier = Q[g_quality].tier; g_cfg.texLow = Q[g_quality].texLow; g_cfg.detail = Q[g_quality].detail;
+  g_pedBudget = Q[g_quality].people;
   if (g_render) { r_set_quality_scale(g_cfg.scale); r_resize(g_winW, g_winH); }
 }
 static void settings_path(char *p, int n) { snprintf(p, n, "%skronix_rodzina_ustawienia.txt", g_data_dir); }
 void settings_save(void) {
+  if (g_headless) return;
   char p[600];
   settings_path(p, sizeof p);
   FILE *f = fopen(p, "w");
   if (!f) return;
-  fprintf(f, "glosnosc %d\nmysz %d\njakosc %d\nfovv %d\nkolysanie %d\ndynres %d\n", g_volume, g_mouse_sens, g_quality, g_cfg.fov, g_headbob, g_cfg.dynres);
+  fprintf(f, "glosnosc %d\nmysz %d\njakosc %d\nfovv %d\nkolysanie %d\ndynres %d\nautojakosc %d\n", g_volume, g_mouse_sens, g_quality, g_cfg.fov, g_headbob, g_cfg.dynres, g_cfg.autoq);
   fclose(f);
 }
 void settings_load(void) {
   char p[600], k[32];
   int v;
   settings_path(p, sizeof p);
-  FILE *f = fopen(p, "r");
-  if (!f) return;
+  FILE *f = g_headless ? NULL : fopen(p, "r");
+  if (!f) { if (g_cfg.autoq) g_quality = 1; quality_apply(g_quality); return; } /* pierwsze uruchomienie: od średniej, ekran tytułowy sprawdzi, na co stać komputer */
   while (fscanf(f, "%31s %d", k, &v) == 2) {
     if (!strcmp(k, "glosnosc")) g_volume = CLAMP(v, 0, 10);
     else if (!strcmp(k, "mysz")) g_mouse_sens = CLAMP(v, 1, 10);
@@ -167,6 +192,7 @@ void settings_load(void) {
     else if (!strcmp(k, "fovv")) g_cfg.fov = CLAMP(v, 50, 86);
     else if (!strcmp(k, "kolysanie")) g_headbob = CLAMP(v, 0, 2);
     else if (!strcmp(k, "dynres")) g_cfg.dynres = v ? 1 : 0;
+    else if (!strcmp(k, "autojakosc")) g_cfg.autoq = v ? 1 : 0;
   }
   fclose(f);
   quality_apply(g_quality);
@@ -224,7 +250,7 @@ static void opt_change(int d) {
   switch (pOptCur) {
     case 0: g_volume = CLAMP(g_volume + d, 0, 10); break;
     case 1: g_mouse_sens = CLAMP(g_mouse_sens + d, 1, 10); break;
-    case 2: quality_apply(g_quality + d); break;
+    case 2: quality_step(d); break;
     case 3: g_cfg.fov = CLAMP(g_cfg.fov + d * 3, 50, 86); break;
     case 4: g_headbob = CLAMP(g_headbob + d, 0, 2); break;
     case 5: g_cfg.dynres = !g_cfg.dynres; if (!g_cfg.dynres) quality_apply(g_quality); break;
@@ -355,7 +381,7 @@ static void view_options(void) {
     char v[64] = "";
     if (i == 0) snprintf(v, sizeof v, "%d", g_volume);
     if (i == 1) snprintf(v, sizeof v, "%d", g_mouse_sens);
-    if (i == 2) snprintf(v, sizeof v, "%s", QNAMES[g_quality]);
+    if (i == 2) snprintf(v, sizeof v, "%s", quality_name());
     if (i == 3) snprintf(v, sizeof v, "%d°", (int)(2 * atanf(tanf(g_cfg.fov * PI_F / 360) * 16 / 9) * 180 / PI_F + 0.5f)); /* pokazujemy kąt w poziomie */
     if (i == 4) snprintf(v, sizeof v, "%s", g_headbob == 0 ? "wyłączone" : g_headbob == 1 ? "słabe" : "normalne");
     if (i == 5) snprintf(v, sizeof v, "%s", g_cfg.dynres ? "włączona" : "wyłączona");
@@ -618,7 +644,7 @@ void ui_title_update(void) {
   } else if (r == 1) {
     if (load_game()) { world_retry(40); if (g_mode != MODE_TYCOON) game_set_mode(MODE_WORLD); g_fade = 255; }
     else ui_toast("Nie udało się wczytać zapisu.");
-  } else if (r == 2) { quality_apply((g_quality + 1) % 4); settings_save(); }
+  } else if (r == 2) { quality_step(1); settings_save(); }
   else if (r == 3) g_fullscreen_toggle = 1;
   else if (r == 4) g_quit = 1;
 }
@@ -638,7 +664,7 @@ void ui_title_draw(void) {
   kxu_caps(FONT_BOLD, 13, 82, 298, "Chicago, Illinois  \xe2\x80\xa2  1932", 0.24f, kxu_a(UI_GREY, a));
   menu_draw(&tm, 66, 356, 330);
   char q[64];
-  snprintf(q, sizeof q, "Grafika: %s", QNAMES[g_quality]);
+  snprintf(q, sizeof q, "Grafika: %s", quality_name());
   kxu_caps(FONT_BOLD, 12, 82, UI_H - 46, q, 0.14f, UI_DIM);
   kxu_hints_r(UI_W - 48, UI_H - 38, 15, "W||S|ruch|E|wybierz", a);
 }

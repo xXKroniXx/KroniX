@@ -3,6 +3,7 @@
 #define _POSIX_C_SOURCE 199309L /* clock_gettime w trybie -std=c99 */
 #endif
 #include "kx_prof.h"
+#include <stdio.h>
 #include <string.h>
 #ifdef _WIN32
 #include <windows.h>
@@ -11,15 +12,22 @@
 #endif
 
 int g_prof_show;
+void (*g_prof_report)(int frames);
 
 static struct {
   const char *name;
-  double t0, acc, avg, peak, peakAcc;
+  double t0, acc, avg, peak, peakAcc, sum;
   int open;
 } P[KXP_MAX] = {{"klatka"}, {"logika"}, {"rysowanie CPU"}, {"GPU"}};
 static double lastFrame, fpsT;
 static int fpsN;
 static float fps;
+enum { BENCH_WARM = 3 }; /* pierwsze klatki po zmianie ujęcia (wysyłanie siatek, odświeżanie zapamiętanych cieni) nie wchodzą do średniej */
+static int benchN, benchLeft; static char benchName[40];
+
+/* średnia z najbliższych n klatek na stderr: pomiar jednego ujęcia */
+void kx_prof_bench(const char *name, int n) { snprintf(benchName, sizeof benchName, "%s", name); benchN = n; benchLeft = n + BENCH_WARM; }
+int kx_prof_benching(void) { return benchLeft > 0; }
 
 double kx_time_now(void) {
 #ifdef _WIN32
@@ -52,7 +60,15 @@ void kx_prof_frame(void) {
     /* wygładzanie wykładnicze (~0,5 s) i szczyt z ostatniej sekundy */
     P[i].avg += (P[i].acc - P[i].avg) * 0.05;
     if (P[i].acc > P[i].peakAcc) P[i].peakAcc = P[i].acc;
+    P[i].sum = benchLeft > 0 && benchLeft <= benchN ? P[i].sum + P[i].acc : 0;
     P[i].acc = 0;
+  }
+  if (benchLeft == benchN + 1 && g_prof_report) g_prof_report(0);
+  if (benchLeft > 0 && --benchLeft == 0) {
+    fprintf(stderr, "bench %-18s", benchName);
+    for (int i = KXP_UPDATE; i < KXP_MAX - 1; i++) if (P[i].name && P[i].sum > 0) fprintf(stderr, " | %s %.2f", P[i].name, P[i].sum / benchN);
+    fprintf(stderr, " ms\n");
+    if (g_prof_report) g_prof_report(benchN);
   }
   fpsN++;
   if (now - fpsT >= 1.0) {

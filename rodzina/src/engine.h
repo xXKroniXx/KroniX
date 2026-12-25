@@ -695,6 +695,7 @@ void settings_save(void);
 void settings_load(void);
 void quality_apply(int preset);
 extern int g_quality;
+void quality_auto(int calm); /* automatyczny dobór jakości; calm = menu, wolno podnieść */
 void ui_open_pause(void);
 void ui_pause_update(void);
 void ui_pause_draw(void);
