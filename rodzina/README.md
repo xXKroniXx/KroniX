@@ -87,7 +87,7 @@ zmieniają zaufanie Dona, stosunki z rodzinami i zakończenie.
 **Zdarzenia na ulicy** — między misjami miasto samo cię zaczepia: ktoś woła, dzwoni, ucieka albo prosi o pomoc.
 Możesz podejść albo iść dalej.
 
-## Tycoon: Księga Rodziny (`Tab`)
+## Tycoon: Księga Rodziny (`K`)
 
 Po przejęciu rodziny gra zamienia się w strategię — dzień po dniu (`N` kończy dzień):
 
@@ -163,7 +163,8 @@ a ty kontrolujesz co najmniej 5 dzielnic. Zakończenie zależy od tego, czy zdob
 | M | plan miasta |
 | H | szybkie leczenie |
 | Shift | bieg |
-| Tab | Księga Rodziny (po przejęciu rodziny) |
+| Tab | Ekwipunek (walizka: broń i przedmioty) |
+| K | Księga Rodziny (po przejęciu rodziny) |
 | N | koniec dnia (w Księdze) |
 | Esc / PPM | menu / wstecz |
 | F11 / Alt+Enter | pełny ekran |

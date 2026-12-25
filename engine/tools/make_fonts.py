@@ -1,6 +1,6 @@
 """Generuje atlas czcionek SDF (signed distance field) -> engine/gfx/font_data.c
 
-Czcionki: Liberation Sans (Regular, Bold) i Liberation Serif (Bold) — licencja SIL OFL 1.1,
+Czcionki (tools/fonts/, wszystkie na licencji SIL OFL 1.1): Jost, Limelight, Courier Prime, Caveat, Oswald;
 symbole z DejaVu Sans (licencja Bitstream Vera / public domain).
 Wymaga: Pillow, numpy.  Uruchom: python3 tools/make_fonts.py
 """
@@ -10,17 +10,21 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', 'gfx', 'font_data.c')
-FD = '/usr/share/fonts/truetype/'
+FD = os.path.join(HERE, 'fonts', '')
+# kolejność = FONT_SANS, FONT_BOLD, FONT_SERIF, FONT_TYPE, FONT_HAND, FONT_COND w render.h; skala wyrównuje optyczną wielkość krojów
 FONTS = [
-    ('sans', FD + 'liberation/LiberationSans-Regular.ttf'),
-    ('sans_bold', FD + 'liberation/LiberationSans-Bold.ttf'),
-    ('serif', FD + 'liberation/LiberationSerif-Bold.ttf'),
+    ('sans', 'Jost-400', 1.07),
+    ('sans_bold', 'Jost-600', 1.07),
+    ('serif', 'Limelight', 0.94),
+    ('type', 'CourierPrime', 1.0),
+    ('hand', 'Caveat-600', 1.22),
+    ('cond', 'Oswald-500', 0.92),
 ]
-FALLBACK = FD + 'dejavu/DejaVuSans.ttf'
+FALLBACK = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
 SIZE = 40          # rozmiar bazowy w atlasie (px)
 SPREAD = 5         # zasięg pola odległości (px)
 SS = 4             # nadpróbkowanie przy rasteryzacji
-ATLAS_W, ATLAS_H = 1024, 1024
+ATLAS_W, ATLAS_H = 2048, 1600
 
 chars = [chr(c) for c in range(32, 127)]
 chars += list('ąćęłńóśźżĄĆĘŁŃÓŚŹŻ„”“–—…•·°€éèàòùìáíúüöäßçÉÈÀ’‘«»×')
@@ -95,13 +99,15 @@ def main():
     rowh = 0
     glyphs = []
     metrics = []
+    alive = []  # has_glyph rozpoznaje czcionki po id()
     fb = ImageFont.truetype(FALLBACK, SIZE * SS)
-    for fi, (name, path) in enumerate(FONTS):
-        font = ImageFont.truetype(path, SIZE * SS)
-        asc, desc = font.getmetrics()
-        metrics.append((asc / SS, desc / SS))
+    for fi, (name, path, k) in enumerate(FONTS):
+        font = ImageFont.truetype(FD + path + '.ttf', int(SIZE * SS * k))
+        ext = ImageFont.truetype(FD + path + '-ext.ttf', int(SIZE * SS * k))
+        metrics.append((0.9 * SIZE, 0.22 * SIZE))  # wspólna linia bazowa: kroje można wymieniać bez przesuwania układu
+        alive += [font, ext]
         for ch in chars:
-            f = font if has_glyph(font, ch) else fb
+            f = font if has_glyph(font, ch) else ext if has_glyph(ext, ch) else fb
             if not has_glyph(f, ch):
                 continue
             img, xo, yo, adv = sdf_glyph(f, ch)
@@ -123,7 +129,7 @@ def main():
     print('glifów: %d, atlas %dx%d (użyte %d wierszy)' % (len(glyphs), ATLAS_W, ATLAS_H, used_h))
     with open(OUT, 'w') as f:
         f.write('/* Wygenerowane przez tools/make_fonts.py — nie edytować.\n')
-        f.write(' * Liberation Sans/Serif: SIL Open Font License 1.1. DejaVu Sans: licencja Bitstream Vera. */\n')
+        f.write(' * Jost, Limelight, Courier Prime, Caveat, Oswald: SIL Open Font License 1.1. DejaVu Sans: licencja Bitstream Vera. */\n')
         f.write('#include "font_data.h"\n')
         f.write('const int FONT_ATLAS_W = %d, FONT_ATLAS_H = %d, FONT_BASE = %d, FONT_SPREAD = %d;\n' % (ATLAS_W, used_h, SIZE, SPREAD))
         f.write('const float FONT_METRICS[%d][2] = {%s};\n' % (len(FONTS), ', '.join('{%.2ff, %.2ff}' % m for m in metrics)))

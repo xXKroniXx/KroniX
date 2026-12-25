@@ -326,7 +326,7 @@ as babcia
 "Nie ma czasu... Salvatore zawsze miał czas."
 tycoon respect -3
 :koniec
-objective "Ciesz się festą. Tab — powrót do Księgi."
+objective "Ciesz się festą. K — powrót do Księgi."
 
 # ---------------------------------------------------------------------- 8. Szczur
 @script k_szczur
@@ -476,7 +476,7 @@ tycoon ally tri
 toast "Sojusz z Triadą!"
 :koniec
 say - "Lee nalewa drugą filiżankę. Herbata jest gorzka i doskonała."
-objective "Tab — powrót do Księgi."
+objective "K — powrót do Księgi."
 
 # ---------------------------------------------------------------------- 11. Kessler wraca
 @script k_kessler2
@@ -573,7 +573,7 @@ set LUCIA_ODESZLA 1
 :koniec
 say - "Wychodzicie razem w deszcz. Dzwon na wieży bije siódmą."
 sfx bell
-objective "Tab — powrót do Księgi."
+objective "K — powrót do Księgi."
 
 # ---------------------------------------------------------------------- 13. Nico
 @script k_nico

@@ -1,6 +1,7 @@
 /* Świat 3D: logika mapy (kolizje, encje, ruch gracza FPP, interakcja, drzwi, zdarzenia)
  * oraz rysowanie sceny przez renderer GPU (geometria z city.c, postacie z human.c). */
 #include "engine.h"
+#include "kx_ui.h"
 #include "kx_weather.h"
 #include "kx_prof.h"
 #include "kx_coll.h"
@@ -519,7 +520,7 @@ static void update_player(void) {
     check_tile_events();
     if (W.trans || script_running()) return;
     if (in.pressed[BTN_B]) { ui_open_pause(); return; }
-    if (in.pressed[BTN_TAB] && tycoon_active() && !tycoon_mission_active() && !script_active()) { tycoon_open(); return; }
+    if (in.pressed[BTN_BOOK] && tycoon_active() && !tycoon_mission_active() && !script_active()) { tycoon_open(); return; }
     if (in.pressed[BTN_MAP]) ui_open_plan();
     return;
   }
@@ -646,7 +647,8 @@ static void update_player(void) {
     if (calmT > 600 && H.hp < H.mhp * 35 / 100 && calmT % 90 == 0) H.hp++;
   }
   if (in.pressed[BTN_B]) { ui_open_pause(); return; }
-  if (in.pressed[BTN_TAB] && tycoon_active() && !tycoon_mission_active() && !script_active()) { tycoon_open(); return; }
+  if (in.pressed[BTN_TAB]) { inv_open(0); return; }
+  if (in.pressed[BTN_BOOK]) { if (tycoon_active() && !tycoon_mission_active() && !script_active()) tycoon_open(); else ui_toast(tycoon_active() ? "Księga poczeka, najpierw robota" : "Księgę Rodziny dostaniesz, gdy staniesz na jej czele"); return; }
 }
 
 /* jezdnia: przechodnie nie spacerują po niej, a zepchnięci na nią wracają na chodnik */
@@ -963,7 +965,7 @@ void world_draw(void) {
 int g_hudOff; /* debug: kadry bez HUD-u i broni */
 void world_draw_ui(void) {
   if (g_hudOff) return;
-  if (!script_blocking()) { combat_draw_hud(); if (g_mode == MODE_WORLD) mission_hud(); }
+  if (!script_blocking()) { hud_draw(); if (g_mode == MODE_WORLD) mission_hud(); }
   if (!script_blocking() && !W.trans && g_mode == MODE_WORLD) {
     Ent *t = look_target(NULL);
     char b[128] = "";
@@ -997,48 +999,21 @@ void world_draw_ui(void) {
     }
     if (car_player() >= 0) b[0] = 0;
     if (W.ride) snprintf(b, sizeof b, "Przewiń przejazd");
-    if (b[0]) {
-      float w = d2_text_w(FONT_BOLD, 20, b) + 70;
-      float x = (UI_W - w) / 2, y = UI_H / 2 + 60;
-      d2_shadow(x, y, w, 40, 10, 10, 0x80000000);
-      d2_rrect(x, y, w, 40, 10, 0xC8141016);
-      d2_rrect_line(x, y, w, 40, 10, 1.5f, 0x90E8B84A);
-      d2_rrect(x + 8, y + 7, 26, 26, 6, UI_GOLD);
-      d2_text_c(FONT_BOLD, 18, x + 21, y + 9, "E", 0xFF141016);
-      d2_text_sh(FONT_BOLD, 20, x + 46, y + 8, b, UI_CREAM);
-    }
-  }
+    hud_prompt(b);
+  } else hud_prompt(NULL);
   {
     const char *who, *ln; float al;
-    if (people_subtitle(&who, &ln, &al)) { /* słowo od przechodnia */
-      u32 a = (u32)(al * 255) << 24;
-      float w = d2_text_w(FONT_BOLD, 26, ln), y = UI_H - 210;
-      d2_text_c(FONT_BOLD, 18, UI_W / 2 + 1, y - 27, who, a & 0xFF000000); d2_text_c(FONT_BOLD, 18, UI_W / 2, y - 28, who, a | (UI_GOLD & 0xFFFFFF));
-      d2_shadow(UI_W / 2 - w / 2 - 20, y - 2, w + 40, 34, 14, 14, (u32)(al * 110) << 24);
-      d2_text_c(FONT_BOLD, 26, UI_W / 2, y, ln, a | (UI_CREAM & 0xFFFFFF));
-    }
+    if (people_subtitle(&who, &ln, &al)) hud_subtitle(who, ln, UI_H - 150, al); /* słowo od przechodnia */
   }
   if (autosave_indicator() > 0) {
     int t = autosave_indicator();
     float a = t > 130 ? (150 - t) / 20.0f : t < 30 ? t / 30.0f : 1.0f;
-    int ia = (int)(a * 255);
-    float x = UI_W / 2.0f - 70, y = UI_H - 58;
-    d2_rrect(x, y, 140, 30, 8, WITH_A(0x141016, (int)(ia * 0.8f)));
-    for (int k = 0; k < 8; k++) { /* kręcące się kropki */
-      float ang = k * 0.785f + g_time * 5.0f;
-      int ka = (int)(ia * (0.25f + 0.75f * (k / 7.0f)));
-      d2_rrect(x + 17 + cosf(ang) * 7 - 1.5f, y + 15 + sinf(ang) * 7 - 1.5f, 3, 3, 1.5f, WITH_A(UI_GOLD & 0xFFFFFF, ka));
+    float x = UI_W / 2.0f - 62, y = UI_H - 46;
+    for (int k = 0; k < 8; k++) { /* kręcące się promienie */
+      float ang = k * 0.785f;
+      d2_line(x + cosf(ang) * 5, y + sinf(ang) * 5, x + cosf(ang) * 9, y + sinf(ang) * 9, 1.8f, kxu_a(UI_GOLD, a * (0.2f + 0.8f * fmodf(1 + k / 8.0f - g_time * 1.1f + 1000, 1))));
     }
-    d2_text(FONT_SANS, 15, x + 34, y + 6, "Zapisywanie...", WITH_A(UI_CREAM & 0xFFFFFF, ia));
+    kxu_caps(FONT_BOLD, 12, x + 20, y - 8, "Zapisywanie", 0.16f, kxu_a(UI_CREAM, a));
   }
-  if (W.bannerT > 0 && W.banner[0]) {
-    float a = W.bannerT > 140 ? (170 - W.bannerT) / 30.0f : W.bannerT < 40 ? W.bannerT / 40.0f : 1.0f;
-    int ia = (int)(a * 255);
-    float w = d2_text_w(FONT_SERIF, 46, W.banner);
-    float x = (UI_W - w) / 2;
-    d2_grad(x - 120, 92, w + 240, 76, WITH_A(0x000000, ia * 0), WITH_A(0x000000, ia * 0));
-    d2_rect(UI_W / 2 - (w / 2 + 60) * a, 100, (w + 120) * a, 1.5f, WITH_A(UI_GOLD, ia));
-    d2_rect(UI_W / 2 - (w / 2 + 60) * a, 160, (w + 120) * a, 1.5f, WITH_A(UI_GOLD, ia));
-    d2_text_sh(FONT_SERIF, 46, x, 106, W.banner, WITH_A(UI_CREAM, ia));
-  }
+  hud_banner(W.banner, W.bannerT, 170);
 }

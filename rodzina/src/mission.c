@@ -2,6 +2,7 @@
  * podczas jazdy, punkty kontrolne, karty tytułowe, kamera scen oraz zamki szyfrowe i zegary (rzemiosło bohatera).
  * Polecenia skryptów opisuje MI_NAMES; skrypt czeka, a gracz normalnie chodzi, jeździ i wchodzi do lokali. */
 #include "engine.h"
+#include "kx_ui.h"
 #include "kx_prof.h"
 #include <string.h>
 
@@ -410,7 +411,7 @@ void mission_blips(float cx, float cy, float ts, float ca, float sa, float lim) 
   for (int k = 0; k < 2; k++) {
     int i = k ? Q.npc : Q.car;
     if (i < 0 || i == car_player() || !cars_info(i, &c)) continue;
-    float wx = c.x - W.px, wz = c.z - W.pz, sx = -(wx * ca - wz * sa) * ts, sy = -(wx * sa + wz * ca) * ts, l = fmaxf(fabsf(sx), fabsf(sy));
+    float wx = c.x - W.px, wz = c.z - W.pz, sx = -(wx * ca - wz * sa) * ts, sy = -(wx * sa + wz * ca) * ts, l = sqrtf(sx * sx + sy * sy);
     if (l > lim) { sx *= lim / l; sy *= lim / l; }
     d2_rrect(cx + sx - 6, cy + sy - 6, 12, 12, 4, 0xC0000000);
     d2_rrect(cx + sx - 4.5f, cy + sy - 4.5f, 9, 9, 3, k ? 0xFFF07040 : 0xFFFFD060);
@@ -418,13 +419,12 @@ void mission_blips(float cx, float cy, float ts, float ca, float sa, float lim) 
 }
 static void bar(float y, const char *t, float k, u32 col) {
   float w = 340, x = (UI_W - w) / 2;
-  d2_rrect(x - 14, y - 6, w + 28, 48, 10, 0xC8121016);
-  d2_text_c(FONT_BOLD, 16, UI_W / 2, y, t, UI_CREAM);
-  d2_rrect(x, y + 24, w, 9, 4, 0xFF2A2228);
-  if (k > 0.01f) d2_rrect(x, y + 24, w * fminf(1, k), 9, 4, col);
+  kxu_chip(x - 16, y - 6, w + 32, 46, 1);
+  kxu_caps_c(FONT_BOLD, 14, UI_W / 2, y, t, 0.1f, UI_CREAM);
+  kxu_meter(x, y + 24, w, 7, k, 24, col);
 }
 static void watch_face(float cx, float cy, float r, float mins, u32 face, int marks) {
-  d2_circle(cx, cy, r + 5, 0xFF8A6A2C); d2_circle(cx, cy, r + 2, 0xFFE8B84A); d2_circle(cx, cy, r, face);
+  d2_circle(cx, cy, r + 5, 0xFF8A6A2C); d2_circle(cx, cy, r + 2, 0xFFD8B26A); d2_circle(cx, cy, r, face);
   for (int k = 0; k < 12; k++) { float a = k * PI_F / 6, l = k % 3 ? 0.9f : 0.82f; d2_line(cx + sinf(a) * r * l, cy - cosf(a) * r * l, cx + sinf(a) * r * 0.97f, cy - cosf(a) * r * 0.97f, k % 3 ? 1.5f : 3, 0xFF2A2220); }
   if (marks) { static const char *N[12] = {"XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"}; for (int k = 0; k < 12; k++) { float a = k * PI_F / 6; d2_text_c(FONT_SERIF, r * 0.13f, cx + sinf(a) * r * 0.69f, cy - cosf(a) * r * 0.69f - r * 0.08f, N[k], 0xFF2A2220); } }
   float ah = mins / 720 * 2 * PI_F, am = mins / 60 * 2 * PI_F;
@@ -438,12 +438,11 @@ void mission_hud(void) {
   if (Q.timerOn && (Q.goal >= 0 || world_enemies_alive() > 0)) {
     int s = (int)ceilf(Q.timer), low = Q.timer < 15;
     float x = UI_W / 2 - 84;
-    d2_shadow(x, 22, 168, 52, 14, 12, 0x90000000);
-    d2_rrect(x, 22, 168, 52, 14, 0xD0121016);
-    d2_rrect_line(x, 22, 168, 52, 14, 1.5f, low ? 0xFFE0605A : 0x90E8B84A);
-    watch_face(x + 30, 48, 15, (1 - Q.timer / fmaxf(1, Q.timer0)) * 60, 0xFFF0E6D0, 0);
+    kxu_chip(x, 22, 168, 52, 1);
+    if (low) d2_rrect_line(x, 22, 168, 52, 6, 1.5f, UI_RED);
+    watch_face(x + 30, 48, 15, (1 - Q.timer / fmaxf(1, Q.timer0)) * 60, 0xFFF3EADA, 0);
     snprintf(b, sizeof b, "%d:%02d", s / 60, s % 60);
-    d2_text_sh(FONT_BOLD, 32, x + 62, 29, b, low && ((g_frame / 15) & 1) ? UI_RED : UI_CREAM);
+    d2_text_sh(FONT_COND, 32, x + 62, 28, b, low && ((g_frame / 15) & 1) ? UI_RED : UI_CREAM);
   }
   float y = Q.timerOn ? 92 : 30;
   if (Q.goal == MI_TAIL && npc_info(&c)) {
@@ -457,23 +456,13 @@ void mission_hud(void) {
     float m = 0;
     for (int i = 0; i < W.n; i++) { Ent *e = &W.ents[i]; if (e->vis && e->hostile && !e->dead && !e->cop && e->state == 0) m = fmaxf(m, e->stateT / 60.0f); }
     float x = UI_W / 2, yy = UI_H - 128;
-    d2_rrect(x - 74, yy - 16, 148, 34, 10, 0xB8121016);
-    d2_circle(x - 50, yy + 1, 9, 0xFFE8E0D0); d2_circle(x - 50, yy + 1, 3 + 4 * fminf(1, m), m > 0.6f ? 0xFFE04030 : 0xFF2A2228);
-    d2_rrect(x - 32, yy - 3, 92, 8, 4, 0xFF2A2228); if (m > 0.02f) d2_rrect(x - 32, yy - 3, 92 * fminf(1, m), 8, 4, m > 0.6f ? UI_RED : UI_GOLD);
+    d2_rrect(x - 74, yy - 16, 148, 34, 10, 0xB8120E0B);
+    d2_circle(x - 50, yy + 1, 9, 0xFFE8E0D0); d2_circle(x - 50, yy + 1, 3 + 4 * fminf(1, m), m > 0.6f ? 0xFFE04030 : 0xFF2A211B);
+    d2_rrect(x - 32, yy - 3, 92, 8, 4, 0xFF2A211B); if (m > 0.02f) d2_rrect(x - 32, yy - 3, 92 * fminf(1, m), 8, 4, m > 0.6f ? UI_RED : UI_GOLD);
   }
   if (nsub && !script_blocking()) { /* rozmowa w tle */
-    char ln[3][256];
-    int n = d2_wrap(FONT_SANS, 21, sub[0].s, 660, ln, 3);
     const Speaker *sp = sub[0].sp >= 0 ? &S.speakers[sub[0].sp] : NULL;
-    unsigned por = sp && sp->sprite[0] && strcmp(sp->sprite, "-") ? human_portrait(human_find(sp->sprite)) : 0;
-    float h = 38 + n * 26, w = 780, x = (UI_W - w) / 2, yy = UI_H - 108 - h, a = fminf(1, fminf((subLen - subT) * 5, subT * 5));
-    int ia = (int)(255 * CLAMP(a, 0, 1));
-    d2_rrect(x, yy, w, h, 12, WITH_A(0x100C10, ia * 3 / 4));
-    d2_rect(x + 14, yy, w - 28, 1.5f, WITH_A(0xE8B84A, ia / 2));
-    float tx = x + 24;
-    if (por) { d2_rrect(x + 12, yy + 8, 66, 66, 8, WITH_A(0x4A3A42, ia)); d2_image(por, x + 14, yy + 10, 62, 62, 0, 1, 1, 0, WITH_A(0xFFFFFF, ia)); tx = x + 94; }
-    if (sp && sp->name[0]) d2_text_sh(FONT_SERIF, 19, tx, yy + 6, sp->name, WITH_A(0xE8B84A, ia));
-    for (int i = 0; i < n; i++) d2_text_sh(FONT_SANS, 21, tx, yy + 30 + i * 26, ln[i], WITH_A(0xF0E6D0, ia));
+    hud_subtitle(sp ? sp->name : NULL, sub[0].s, UI_H - 84, CLAMP(fminf((subLen - subT) * 5, subT * 5), 0, 1));
   }
 }
 
@@ -485,10 +474,10 @@ int mission_title_draw(void) {
   float k = CLAMP((Q.t - 30) / 40.0f, 0, 1), o = CLAMP((270 - Q.t) / 30.0f, 0, 1);
   int ia = (int)(255 * k * o);
   float w = 420 * k;
-  d2_text_c(FONT_SANS, 24, UI_W / 2, 258, Q.t1, WITH_A(0xE8B84A, ia));
-  d2_rect(UI_W / 2 - w / 2, 300, w, 1.5f, WITH_A(0xE8B84A, ia));
-  d2_text_c(FONT_SERIF, 66, UI_W / 2, 312, Q.t2, WITH_A(0xF0E6D0, ia));
-  d2_rect(UI_W / 2 - w / 2, 408, w, 1.5f, WITH_A(0xE8B84A, ia));
+  d2_text_c(FONT_SANS, 24, UI_W / 2, 258, Q.t1, WITH_A(0xD8B26A, ia));
+  d2_rect(UI_W / 2 - w / 2, 300, w, 1.5f, WITH_A(0xD8B26A, ia));
+  d2_text_c(FONT_SERIF, 66, UI_W / 2, 312, Q.t2, WITH_A(0xF3EADA, ia));
+  d2_rect(UI_W / 2 - w / 2, 408, w, 1.5f, WITH_A(0xD8B26A, ia));
   return 1;
 }
 void mission_overlay(void) {

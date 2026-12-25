@@ -174,6 +174,8 @@ void r_viewmodel_begin(float fov);
 void r_viewmodel_end(void);
 M4 r_cam_to_world(void); /* lokalny układ kamery: +x prawo, +y góra, -z przód */
 void r_frame_end(void);          /* postprocess na ekran */
+/* rozmyta kopia gotowego kadru (tło menu, matowe szkło): po r_frame_end; zwraca teksturę dla d2_image (v odwrócone: 0,1,1,0) */
+unsigned r_backdrop(void);
 int r_project(float x, float y, float z, float *sx, float *sy); /* do UI (współrzędne 1280x720) */
 int r_screenshot(const char *path);
 void r_adapt_snap(void); /* oko od razu przyzwyczajone: po zmianie mapy, wczytaniu, cięciu kamery */
@@ -200,12 +202,16 @@ RTarget rt_create(int w, int h);
 void rt_begin(RTarget *t, uint32_t clear);
 void rt_end(void);
 void r_portrait_begin(RTarget *t, V3 eye, V3 target, float fov);
+/* po r_portrait_begin: własne światło studia (kierunek DO światła) i rzut punktu na teksturę (u, v od lewego górnego rogu, 0..1) */
+void r_portrait_light(V3 dir, V3 key, V3 ambSky, V3 ambGround);
+void r_portrait_project(V3 p, float *u, float *v);
+void rt_mipmaps(RTarget *t); /* po rt_end: gładkie zmniejszanie ikon */
 void r_portrait_end(void);
 
 /* ------------------------------------------------------------------ UI 2D (wirtualnie 1280x720) */
 #define UI_W 1280
 #define UI_H 720
-enum { FONT_SANS, FONT_BOLD, FONT_SERIF };
+enum { FONT_SANS, FONT_BOLD, FONT_SERIF /* ozdobna, tytułowa */, FONT_TYPE /* maszyna do pisania */, FONT_HAND /* pismo odręczne */, FONT_COND /* wąska: liczby, kapitaliki */ };
 void d2_begin(void);
 void d2_end(void);
 void d2_rect(float x, float y, float w, float h, uint32_t col);
@@ -214,11 +220,20 @@ void d2_hgrad(float x, float y, float w, float h, uint32_t left, uint32_t right)
 void d2_rrect(float x, float y, float w, float h, float r, uint32_t col);
 void d2_rrect_line(float x, float y, float w, float h, float r, float th, uint32_t col);
 void d2_shadow(float x, float y, float w, float h, float r, float soft, uint32_t col);
+void d2_rrect_grad(float x, float y, float w, float h, float r, uint32_t top, uint32_t bot);
+/* kształt narożników następnych d2_rrect / _grad / _line (r = wielkość narożnika); d2_begin przywraca D2_ROUND */
+enum { D2_ROUND, D2_CHAMFER /* ścięte */, D2_TICKET /* wklęsłe */, D2_STEP /* schodek art déco */ };
+void d2_corner(int shape);
+void d2_arc(float cx, float cy, float r, float th, float a0, float sweep, uint32_t col); /* łuk: kąty w radianach od góry, zgodnie z zegarem; sweep >= 2*pi = pierścień */
+void d2_quad(const float *xy, const uint32_t *col); /* dowolny czworokąt: 4 punkty i 4 barwy, bez wygładzania krawędzi */
 void d2_circle(float cx, float cy, float r, uint32_t col);
 void d2_line(float x0, float y0, float x1, float y1, float th, uint32_t col);
 void d2_image(unsigned tex, float x, float y, float w, float h, float u0, float v0, float u1, float v1, uint32_t col);
+void d2_mask(unsigned tex, float x, float y, float w, float h, float u0, float v0, float u1, float v1, uint32_t col); /* sam kształt z alfy tekstury w jednym kolorze (sylwetki, ikony) */
 void d2_clip(float x, float y, float w, float h);
 void d2_noclip(void);
+void d2_clip_circle(float cx, float cy, float r); /* okrągły kadr z gładką krawędzią (do d2_noclip) */
+void d2_track(float k); /* rozstrzelenie liter w częściach rozmiaru (0 = zwykły tekst); działa też na d2_text_w */
 float d2_text(int font, float size, float x, float y, const char *s, uint32_t col); /* y = góra wiersza */
 float d2_text_sh(int font, float size, float x, float y, const char *s, uint32_t col);
 float d2_text_w(int font, float size, const char *s);

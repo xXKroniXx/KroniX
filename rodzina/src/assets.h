@@ -112,6 +112,7 @@ const char *human_name(int i);
 void humans_build(void);
 void human_draw(int type, float x, float y, float z, float yaw, const HumanPose *pose, uint32_t tint);
 void human_drive(int type, const M4 *root, V3 wheel, float r, float tilt, float steer, float t, int lod, int noHead);
+void human_studio(int on); /* wokół human_draw w r_portrait_*: zawsze najdokładniejsza siatka */
 unsigned human_portrait(int type); /* tekstura 256x256 z głową postaci */
 void humans_portraits_build(void);
 void human_hand_mesh(int type, int hand, float scale, MB *out); /* dłoń z rękawem (bity: 1 lewa, 2 zwinięta pięść zamiast chwytu), środek pięści w (0,0,0), palce ku -z, kciuk ku +y */

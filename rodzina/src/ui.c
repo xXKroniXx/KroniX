@@ -1,34 +1,20 @@
-/* Interfejs: menu (mysz + klawiatura), pauza (status/ekwipunek/dziennik/zapis/opcje), sklep,
- * ekran tytułowy z żywą sceną 3D, śmierć, zakończenia, powiadomienia. Styl: art déco. */
+/* Interfejs: menu (mysz + klawiatura), pauza (rodzina/dziennik/zapis/opcje), sklep, ekran tytułowy z żywą
+ * sceną 3D, śmierć, zakończenia, powiadomienia. Klocki i animacje: engine/gfx/kx_ui; ekwipunek: ekwipunek.c. */
 #include "engine.h"
 #include "kx_prof.h"
+#include "kx_ui.h"
 
 /* ---------------------------------------------------------------- elementy */
-void ui_panel(float x, float y, float w, float h) {
-  d2_shadow(x, y, w, h, 14, 26, 0xB0000000);
-  d2_grad(x, y, w, h, 0xF21A161C, 0xF20E0C10);
-  d2_rrect_line(x, y, w, h, 12, 1.5f, 0x90E8B84A);
-  d2_rrect_line(x + 6, y + 6, w - 12, h - 12, 8, 1.0f, 0x30E8B84A);
-  /* narożne ornamenty */
-  float o[4][2] = {{x + 6, y + 6}, {x + w - 6, y + 6}, {x + 6, y + h - 6}, {x + w - 6, y + h - 6}};
-  for (int i = 0; i < 4; i++) {
-    float cx = o[i][0], cy = o[i][1];
-    d2_line(cx - 5, cy, cx, cy - 5, 2, UI_GOLD); d2_line(cx, cy - 5, cx + 5, cy, 2, UI_GOLD);
-    d2_line(cx + 5, cy, cx, cy + 5, 2, UI_GOLD); d2_line(cx, cy + 5, cx - 5, cy, 2, UI_GOLD);
-  }
-}
+void ui_panel(float x, float y, float w, float h) { kxu_panel(x, y, w, h, 1); }
 
 void ui_button(float x, float y, float w, float h, const char *label, int sel, int en) {
-  if (sel) {
-    d2_shadow(x, y, w, h, 10, 12, 0x90000000);
-    d2_grad(x, y, w, h, 0xF0362A1A, 0xF0201810);
-    d2_rrect_line(x, y, w, h, 10, 2, UI_GOLD);
-    d2_text(FONT_SANS, h * 0.42f, x + 16, y + h * 0.22f, "\xe2\x96\xb6", UI_GOLD);
-  } else {
-    d2_rrect(x, y, w, h, 10, 0x90141016);
-    d2_rrect_line(x, y, w, h, 10, 1, 0x40E8B84A);
-  }
-  d2_text_sh(FONT_BOLD, h * 0.42f, x + 44, y + h * 0.24f, label, !en ? UI_DIM : sel ? 0xFFFFE6A8 : UI_CREAM);
+  float k = kxu_to(kxu_id(label, (int)(x * 3 + y * 7)), sel ? 1 : 0, 0, 16);
+  d2_corner(D2_CHAMFER);
+  d2_rrect(x, y, w, h, 7, kxu_mix(0xB0120E0B, 0xE0541722, k));
+  d2_rrect_line(x, y, w, h, 7, 1.2f, kxu_a(UI_GOLD, 0.3f + 0.7f * k));
+  d2_corner(D2_ROUND);
+  float fs = h * 0.4f;
+  d2_text_sh(FONT_BOLD, fs, x + 20 + 8 * k, y + (h - fs) * 0.5f - fs * 0.1f, label, !en ? UI_DIM : kxu_mix(UI_CREAM, 0xFFFBE9BE, k));
 }
 
 /* ---------------------------------------------------------------- menu */
@@ -42,7 +28,7 @@ void menu_add(Menu *m, const char *label, int enabled) {
 static int menu_hit(Menu *m) {
   if (in.mx < 0 || m->rh <= 0) return -1;
   for (int i = 0; i < m->n; i++)
-    if (in.mx >= m->dx && in.mx < m->dx + m->dw && in.my >= m->dy + i * m->rh && in.my < m->dy + i * m->rh + m->rh - 8) return i;
+    if (in.mx >= m->dx && in.mx < m->dx + m->dw && in.my >= m->dy + i * m->rh && in.my < m->dy + (i + 1) * m->rh) return i;
   return -1;
 }
 int menu_input(Menu *m) {
@@ -60,45 +46,86 @@ int menu_input(Menu *m) {
   if (in.pressed[BTN_B]) { sfx_play(SFX_CANCEL); return -2; }
   return -1;
 }
+/* lista bez ramek: pozycje wjeżdżają po kolei, wybrana wysuwa się na winnej wstędze */
 void menu_draw(Menu *m, float x, float y, float w) {
-  m->dx = x; m->dy = y; m->dw = w; m->rh = 54;
-  for (int i = 0; i < m->n; i++) ui_button(x, y + i * m->rh, w, m->rh - 8, m->items[i], i == m->cur, m->enabled[i]);
+  float fs = 21, age = kxu_age(kxu_id("menu", (int)(x * 31 + y * 17) + m->n));
+  m->dx = x; m->dy = y; m->dw = w; m->rh = 46;
+  for (int i = 0; i < m->n; i++) {
+    float e = kxu_out((age - i * 0.045f) / 0.35f), k = kxu_to(kxu_id(m->items[i], (int)(x + y) + i), i == m->cur ? 1 : 0, 0, 15), yy = y + i * m->rh;
+    kxu_select(x, yy + 2, w, m->rh - 4, k * e);
+    if (k > 0.02f) kxu_diamond(x + 17, yy + m->rh * 0.5f, 5 * k, kxu_a(UI_GOLD, k * e), 1);
+    kxu_caps(FONT_BOLD, fs, x + 14 + 20 * k - 26 * (1 - e), yy + m->rh * 0.5f - fs * 0.62f, m->items[i], 0.07f,
+             kxu_a(!m->enabled[i] ? UI_DIM : kxu_mix(0xFFD9CDB8, 0xFFFFF1CC, k), e));
+  }
 }
 
 void ui_cursor(void) {
   if (in.mx < 0 || in.my < 0) return;
   float x = (float)in.mx, y = (float)in.my;
-  d2_line(x, y, x, y + 20, 3.5f, 0xFF101010);
-  d2_line(x, y, x + 14, y + 14, 3.5f, 0xFF101010);
-  d2_line(x + 1, y + 2, x + 1, y + 17, 1.6f, 0xFFF0E6D0);
-  d2_line(x + 1, y + 2, x + 12, y + 13, 1.6f, 0xFFF0E6D0);
+  static const float P[7][2] = {{0, 0}, {0, 19}, {4.6f, 14.8f}, {8.2f, 22.4f}, {11.4f, 21}, {7.9f, 13.6f}, {13.8f, 13.2f}};
+  for (int pass = 0; pass < 2; pass++) /* wypełnienie z czworokątów, potem obrys */
+    if (!pass) {
+      float a[8] = {x, y, x, y + 19, x + 4.6f, y + 14.8f, x + 13.8f, y + 13.2f}, b[8] = {x + 4.6f, y + 14.8f, x + 8.2f, y + 22.4f, x + 11.4f, y + 21, x + 7.9f, y + 13.6f};
+      u32 c[4] = {0xFFFFF4DA, 0xFFE8C986, 0xFFE8C986, 0xFFF0DAA6};
+      d2_quad(a, c); d2_quad(b, c);
+    } else for (int i = 0; i < 7; i++) d2_line(x + P[i][0], y + P[i][1], x + P[(i + 1) % 7][0], y + P[(i + 1) % 7][1], 1.6f, 0xFF1A110A);
 }
 
-/* ---------------------------------------------------------------- powiadomienia */
-static char toastQ[6][120];
-static int toastN, toastT;
+/* tło menu: rozmyty kadr gry (przygotowuje game.c) */
+unsigned g_uiBackTex;
+void ui_back(float dark) { kxu_backdrop(g_uiBackTex, dark, 0xFF0C0807); }
+/* nagłówek ekranu: tytuł ozdobnym krojem, podtytuł rozstrzelonymi kapitalikami */
+void ui_header(float x, float y, const char *title, const char *sub) {
+  float e = kxu_out(kxu_age(kxu_id(title, 77)) / 0.4f);
+  d2_text_sh(FONT_SERIF, 54, x - 18 * (1 - e), y, title, kxu_a(UI_GOLD, e));
+  float w = d2_text_w(FONT_SERIF, 54, title);
+  if (sub && sub[0]) kxu_caps(FONT_BOLD, 12, x + 2, y + 68, sub, 0.12f, kxu_a(UI_GREY, e));
+  d2_hgrad(x, y + 62, (w + 150) * e, 1.4f, kxu_a(UI_GOLD, e), UI_GOLD & 0xFFFFFF);
+}
+/* kartka papieru (dziennik, opisy) */
+void ui_paper(float x, float y, float w, float h, float a) {
+  d2_shadow(x + 4, y + 8, w, h, 2, 22, kxu_a(0xB0000000, a));
+  d2_grad(x, y, w, h, kxu_a(0xFFEDE1C6, a), kxu_a(0xFFD8C6A0, a));
+  d2_hgrad(x, y, 34, h, kxu_a(0x38483018, a), 0x00483018);
+  d2_hgrad(x + w - 26, y, 26, h, 0x00483018, kxu_a(0x24483018, a));
+}
+
+/* ---------------------------------------------------------------- powiadomienia: depesze z prawej strony */
+#define NTOAST 5
+static struct { char s[120]; float x, y; int t; } toast[NTOAST];
+static int toastN;
 void ui_toast(const char *s) {
   if (g_autoplay) return;
-  if (toastN >= 6) return;
-  snprintf(toastQ[toastN++], 120, "%s", s);
-  if (toastN == 1) toastT = 150;
+  if (toastN && !strcmp(toast[toastN - 1].s, s) && toast[toastN - 1].t < 200) { toast[toastN - 1].t = 20; return; }
+  if (toastN == NTOAST) { memmove(toast, toast + 1, sizeof toast[0] * (NTOAST - 1)); toastN--; }
+  snprintf(toast[toastN].s, 120, "%s", s);
+  toast[toastN].x = 0; toast[toastN].y = -1; toast[toastN].t = 0;
+  toastN++;
 }
 void ui_toast_draw(void) {
-  if (!toastN) return;
-  if (--toastT <= 0) {
-    for (int i = 1; i < toastN; i++) memcpy(toastQ[i - 1], toastQ[i], 120);
-    toastN--;
-    toastT = 150;
-    if (!toastN) return;
+  static int lastF;
+  int df = g_frame - lastF;
+  lastF = g_frame;
+  if (df < 0 || df > 12) df = 12;
+  float y = g_mode == MODE_WORLD ? 128 : 92;
+  for (int i = 0; i < toastN; i++) {
+    toast[i].t += df;
+    int t = toast[i].t, life = 190 + (int)strlen(toast[i].s) * 2;
+    if (t > life + 18) { memmove(toast + i, toast + i + 1, sizeof toast[0] * (toastN - i - 1)); toastN--; i--; continue; }
+    float e = t < 18 ? kxu_out(t / 18.0f) : t > life ? 1 - kxu_out((t - life) / 18.0f) : 1;
+    char ln[2][256];
+    int n = d2_wrap(FONT_SANS, 19, toast[i].s, 330, ln, 2);
+    float tw = 0, h = 20 + n * 24;
+    for (int k = 0; k < n; k++) tw = fmaxf(tw, d2_text_w(FONT_SANS, 19, ln[k]));
+    if (toast[i].y < 0) toast[i].y = y;
+    toast[i].y += (y - toast[i].y) * (1 - expf(-0.2f * df));
+    float w = tw + 44, x = UI_W - 28 - w + (1 - e) * (w + 60), yy = toast[i].y;
+    kxu_chip(x, yy, w, h, e);
+    d2_rect(x + w - 4, yy + 6, 2.4f, h - 12, kxu_a(UI_GOLD, e));
+    kxu_diamond(x + 15, yy + h * 0.5f, 4, kxu_a(UI_GOLD, e), 1);
+    for (int k = 0; k < n; k++) d2_text_sh(FONT_SANS, 19, x + 28, yy + 8 + k * 24, ln[k], kxu_a(UI_CREAM, e));
+    y += (h + 8) * e;
   }
-  float in_ = toastT > 135 ? (150 - toastT) / 15.0f : toastT < 15 ? toastT / 15.0f : 1;
-  float w = d2_text_w(FONT_BOLD, 20, toastQ[0]) + 60, x = (UI_W - w) / 2, y = 84 - (1 - in_) * 30;
-  int a = (int)(in_ * 255);
-  d2_shadow(x, y, w, 44, 10, 12, WITH_A(0, a * 3 / 5));
-  d2_rrect(x, y, w, 44, 10, WITH_A(0x16121A, a * 9 / 10));
-  d2_rrect_line(x, y, w, 44, 10, 1.5f, WITH_A(0xE8B84A, a * 3 / 4));
-  d2_text(FONT_SANS, 18, x + 14, y + 11, "\xe2\x97\x8f", WITH_A(0xE8B84A, a));
-  d2_text_sh(FONT_BOLD, 20, x + 38, y + 10, toastQ[0], WITH_A(0xF0E6D0, a));
 }
 
 /* ---------------------------------------------------------------- ustawienia */
@@ -146,50 +173,50 @@ void settings_load(void) {
 
 /* ---------------------------------------------------------------- pauza */
 static Menu pm;
-static int pSub, pItemCur, pOptCur, pQuestScroll;
-static int itemList[MAX_ITEMS], nItemList;
+static int pSub, pOptCur, pQuestScroll;
+enum { PI_BACK, PI_STATUS, PI_INV, PI_JOURNAL, PI_SAVE, PI_OPT, PI_TITLE };
 #define NOPTS 8
+#define OPT_X 440
+#define OPT_Y 142
+#define OPT_W 760
+#define OPT_H 36
 
 void ui_open_pause(void) {
   menu_init(&pm);
-  menu_add(&pm, "Status", 1);
+  menu_add(&pm, "Wróć do gry", 1);
+  menu_add(&pm, "Rodzina", 1);
   menu_add(&pm, "Ekwipunek", 1);
   menu_add(&pm, "Dziennik", 1);
   menu_add(&pm, "Zapisz grę", !tycoon_mission_active() && !script_active()); /* w misji zapisują punkty kontrolne */
   menu_add(&pm, "Opcje", 1);
   menu_add(&pm, "Menu główne", 1);
-  menu_add(&pm, "Wróć do gry", 1);
   pSub = 0;
   game_set_mode(MODE_MENU);
   sfx_play(SFX_OK);
 }
-
-static void build_items(void) {
-  nItemList = 0;
-  for (int i = 0; i < S.nitems; i++) if (H.inv[i] > 0) itemList[nItemList++] = i;
-  if (pItemCur >= nItemList) pItemCur = nItemList ? nItemList - 1 : 0;
-}
+void ui_open_options(void) { ui_open_pause(); pm.cur = PI_OPT; pSub = 3; pOptCur = 0; }
 
 static const int AMMO_PACK[WPN_COUNT] = {0, 14, 8, 50};
-static void use_item(int it) {
+/* użycie przedmiotu z ekwipunku; 1 = zużyty */
+int ui_use_item(int it) {
   ItemDef *d = &S.items[it];
+  if (H.inv[it] <= 0) return 0;
   switch (d->type) {
     case IT_HEAL: case IT_ELIXIR:
-      if (H.hp >= H.mhp) { sfx_play(SFX_CANCEL); return; }
+      if (H.hp >= H.mhp) { sfx_play(SFX_CANCEL); return 0; }
       H.hp = H.hp + d->power > H.mhp ? H.mhp : H.hp + d->power;
       H.inv[it]--;
       sfx_play(SFX_HEAL);
-      break;
+      return 1;
     case IT_AMMO:
-      if (d->power <= 0 || d->power >= WPN_COUNT) return;
+      if (d->power <= 0 || d->power >= WPN_COUNT) return 0;
       H.ammo[d->power] += AMMO_PACK[d->power];
       H.inv[it]--;
       combat_top_up(d->power);
       sfx_play(SFX_RELOAD);
-      break;
-    default: sfx_play(SFX_CANCEL); break;
+      return 1;
+    default: sfx_play(SFX_CANCEL); return 0;
   }
-  build_items();
 }
 
 static void opt_change(int d) {
@@ -210,33 +237,26 @@ static void opt_change(int d) {
 void ui_pause_update(void) {
   if (pSub == 0) {
     int r = menu_input(&pm);
-    if (r == -2 || r == 6) { game_set_mode(MODE_WORLD); return; }
-    if (r == 1) { pSub = 1; pItemCur = 0; build_items(); }
-    if (r == 2) { pSub = 2; pQuestScroll = 0; }
-    if (r == 3) ui_toast(save_game() ? "Gra zapisana" : "Nie udało się zapisać!");
-    if (r == 4) { pSub = 3; pOptCur = 0; }
-    if (r == 5) { pSub = 4; }
-  } else if (pSub == 1) {
-    if (in.pressed[BTN_B]) { pSub = 0; sfx_play(SFX_CANCEL); return; }
-    if (nItemList) {
-      if (in.rep[BTN_UP]) { pItemCur = (pItemCur + nItemList - 1) % nItemList; sfx_play(SFX_BLIP); }
-      if (in.rep[BTN_DOWN]) { pItemCur = (pItemCur + 1) % nItemList; sfx_play(SFX_BLIP); }
-      if (in.pressed[BTN_A]) use_item(itemList[pItemCur]);
-    }
+    if (r == -2 || r == PI_BACK) { game_set_mode(MODE_WORLD); return; }
+    if (r == PI_INV) { inv_open(1); return; }
+    if (r == PI_JOURNAL) { pSub = 2; pQuestScroll = 0; }
+    if (r == PI_SAVE) ui_toast(save_game() ? "Gra zapisana" : "Nie udało się zapisać!");
+    if (r == PI_OPT) { pSub = 3; pOptCur = 0; }
+    if (r == PI_TITLE) { pSub = 4; }
   } else if (pSub == 2) {
-    if (in.pressed[BTN_B] || in.pressed[BTN_A]) { pSub = 0; sfx_play(SFX_CANCEL); }
-    if (in.rep[BTN_DOWN] || in.pressed[BTN_WNEXT]) pQuestScroll++;
-    if (in.rep[BTN_UP] && pQuestScroll > 0) pQuestScroll--;
+    if (in.pressed[BTN_B] || in.pressed[BTN_A]) { pSub = 0; sfx_play(SFX_PAPER); }
+    if (in.rep[BTN_DOWN] || in.pressed[BTN_WNEXT] || in.wheel < 0) pQuestScroll++;
+    if ((in.rep[BTN_UP] || in.wheel > 0) && pQuestScroll > 0) pQuestScroll--;
   } else if (pSub == 3) {
     if (in.pressed[BTN_B]) { pSub = 0; sfx_play(SFX_CANCEL); return; }
     if (in.rep[BTN_UP]) { pOptCur = (pOptCur + NOPTS - 1) % NOPTS; sfx_play(SFX_BLIP); }
     if (in.rep[BTN_DOWN]) { pOptCur = (pOptCur + 1) % NOPTS; sfx_play(SFX_BLIP); }
-    /* mysz: wiersze opcji */
-    for (int i = 0; i < NOPTS; i++) {
-      float y = 168 + i * 46;
-      if (in.mx >= 450 && in.mx < 1140 && in.my >= y && in.my < y + 44) {
+    for (int i = 0; i < NOPTS; i++) { /* mysz: wiersze opcji */
+      float y = OPT_Y + i * OPT_H;
+      if (in.mx >= OPT_X && in.mx < OPT_X + OPT_W && in.my >= y && in.my < y + OPT_H) {
+        if (pOptCur != i) sfx_play(SFX_BLIP);
         pOptCur = i;
-        if (in.click) opt_change(in.mx > 900 ? 1 : -1);
+        if (in.click) opt_change(in.mx > OPT_X + OPT_W * 0.72f ? 1 : -1);
       }
     }
     if (in.rep[BTN_LEFT]) opt_change(-1);
@@ -248,138 +268,133 @@ void ui_pause_update(void) {
   }
 }
 
-static void bar_h(float x, float y, float w, float v, float max, u32 c0, u32 c1) {
-  d2_rrect(x, y, w, 12, 6, 0xFF2A2228);
-  float f = max > 0 ? v / max : 0;
-  if (f > 1) f = 1;
-  if (f > 0) d2_grad(x + 2, y + 2, (w - 4) * f, 8, c0, c1);
+/* portret w ramie */
+void ui_portrait(unsigned tex, float x, float y, float s, float a) {
+  d2_shadow(x, y + 4, s, s, 6, 16, kxu_a(0xA0000000, a));
+  d2_corner(D2_STEP);
+  d2_rrect_grad(x, y, s, s, 8, kxu_a(0xFF5A3A34, a), kxu_a(0xFF1C1210, a));
+  d2_corner(D2_ROUND);
+  if (tex) d2_image(tex, x + 3, y + 3, s - 6, s - 6, 0, 1, 1, 0, kxu_a(0xFFFFFFFF, a));
+  d2_corner(D2_STEP);
+  d2_rrect_line(x, y, s, s, 8, 2, kxu_a(UI_GOLD, a));
+  d2_corner(D2_ROUND);
+}
+static void stat_row(float x, float y, const char *name, const char *val, float v, u32 col) {
+  kxu_caps(FONT_BOLD, 13, x, y, name, 0.14f, UI_GREY);
+  d2_text_r(FONT_COND, 20, x + 420, y - 6, val, UI_CREAM);
+  if (v >= 0) kxu_meter(x, y + 20, 420, 6, kxu_to(kxu_id(name, 5), v, 0, 6), 20, col);
+}
+static void view_status(float x, float y) {
+  char b[200];
+  int chief = var_find("SZEF", 0) >= 0 && H.vars[var_find("SZEF", 0)];
+  ui_portrait(human_portrait(human_find("vincenzo")), x, y, 230, 1);
+  float sx = x + 270;
+  d2_text_sh(FONT_SERIF, 38, sx, y - 6, "Vincenzo Vitale", UI_GOLD);
+  kxu_caps(FONT_BOLD, 13, sx + 2, y + 44, chief ? "Głowa rodziny Marino" : "Syn zegarmistrza z Taylor Street", 0.16f, UI_GREY);
+  snprintf(b, sizeof b, "%d / %d", H.hp, H.mhp);
+  stat_row(sx, y + 82, "Zdrowie", b, H.mhp ? (float)H.hp / H.mhp : 0, H.hp < H.mhp * 3 / 10 ? UI_RED : 0xFFC9A05A);
+  snprintf(b, sizeof b, "%d", H.armor);
+  stat_row(sx, y + 126, "Kamizelka", b, H.armor / 100.0f, UI_BLUE);
+  snprintf(b, sizeof b, "$ %d", H.gold);
+  stat_row(sx, y + 170, "Gotówka", b, -1, 0);
+  snprintf(b, sizeof b, "%ld:%02ld", H.playFrames / 216000, (H.playFrames / 3600) % 60);
+  stat_row(sx, y + 200, "Czas gry", b, -1, 0);
+  kxu_rule(x, y + 262, 690, 1);
+  kxu_caps(FONT_BOLD, 14, x, y + 284, "Jak na ciebie patrzą", 0.18f, UI_GOLD);
+  for (int i = 0; i < S.nstats; i++) {
+    int v = var_find(S.stats[i].var, 0), val = v >= 0 ? H.vars[v] : 0;
+    float ry = y + 318 + (i % 4) * 34, rx = x + (i / 4) * 360, bx = rx + 170, bw = 150, c = bx + bw / 2;
+    d2_text_sh(FONT_SANS, 17, rx, ry, S.stats[i].label, UI_CREAM);
+    float f = kxu_to(kxu_id(S.stats[i].label, 9), CLAMP(val, -100, 100) / 100.0f, 0, 6) * bw / 2;
+    d2_rect(bx, ry + 11, bw, 2, 0x50F3EADA);
+    if (f >= 0) d2_rect(c, ry + 8, f, 8, UI_GREEN); else d2_rect(c + f, ry + 8, -f, 8, UI_RED);
+    kxu_diamond(c + f, ry + 12, 5, UI_GOLD, 1);
+  }
+}
+/* notes: linie, margines i pismo odręczne; sprawy załatwione są przekreślone */
+static void view_journal(float px, float py, float pw, float ph) {
+  float age = kxu_age(kxu_id("dziennik", 0)), e = kxu_out(age / 0.35f), x = px + 74, y = py + 74, lh = 29;
+  py += 22 * (1 - e);
+  ui_paper(px, py, pw, ph, e);
+  for (int i = 0; i < (int)((ph - 80) / lh); i++) d2_rect(px + 20, y + 25 + i * lh, pw - 40, 1, kxu_a(0x3A3A5A80, e));
+  d2_rect(px + 58, py, 1.4f, ph, kxu_a(0x70B04038, e));
+  for (int k = 0; k < 3; k++) { d2_circle(px + 28, py + 60 + k * (ph - 120) / 2, 8, kxu_a(0xFF1A120E, e)); d2_circle(px + 28, py + 61 + k * (ph - 120) / 2, 7, kxu_a(0xFF0C0807, e)); }
+  d2_text(FONT_HAND, 38, x, py + 20, "Dziennik", kxu_a(0xFF6A1C22, e));
+  d2_text(FONT_HAND, 24, px + pw - 40 - d2_text_w(FONT_HAND, 24, clock_date_text()), py + 32, clock_date_text(), kxu_a(0xFF4A4038, e));
+  d2_clip(px + 10, y - 4, pw - 20, ph - 100);
+  int line = 0;
+  float yy = y;
+  for (int pass = 0; pass < 2; pass++)
+    for (int i = H.nq - 1; i >= 0; i--) {
+      if (H.q[i].done != pass) continue;
+      char lines[5][256];
+      int n = d2_wrap(FONT_HAND, 25, H.q[i].text, pw - 130, lines, 5);
+      for (int k = 0; k < n; k++, line++) {
+        if (line < pQuestScroll) continue;
+        u32 ink = kxu_a(pass ? 0x90445068 : 0xFF22304E, e);
+        if (k == 0) d2_text(FONT_HAND, 25, x - 12, yy, pass ? "" : "–", ink);
+        d2_text(FONT_HAND, 25, x + 6, yy, lines[k], ink);
+        if (pass) d2_line(x + 2, yy + 17, x + 10 + d2_text_w(FONT_HAND, 25, lines[k]), yy + 15, 1.6f, kxu_a(0xA0445068, e));
+        yy += lh;
+      }
+    }
+  d2_noclip();
+  if (!H.nq) d2_text(FONT_HAND, 27, x, y, "Na razie pusto. Coś się zaraz wydarzy.", 0xFF44506A);
+}
+static const char *const CONTROLS[][2] = {
+  {"W||A||S||D|ruch|Shift|bieg|Ctrl|kucanie|Spacja|skok", "LPM|cios / strzał|PPM|garda / celowanie|R|przeładuj|KOL|zmiana broni"},
+  {"E|rozmowa, drzwi, auto|H|ulecz się|Tab|ekwipunek|K|Księga Rodziny", "M|plan miasta|N|koniec dnia|C|kamera w aucie|F11|pełny ekran"},
+};
+static void view_options(void) {
+  static const char *const names[NOPTS] = {"Głośność", "Czułość myszy", "Jakość grafiki", "Pole widzenia", "Kołysanie kamery", "Dynamiczna rozdzielczość", "Licznik FPS (F3)", "Pełny ekran (F11)"};
+  for (int i = 0; i < NOPTS; i++) {
+    float ry = OPT_Y + i * OPT_H, k = kxu_to(kxu_id("opcja", i), pSub == 3 && pOptCur == i, 0, 16), cx = OPT_X + OPT_W * 0.72f;
+    kxu_select(OPT_X, ry + 1, OPT_W, OPT_H - 2, k);
+    d2_text_sh(FONT_SANS, 19, OPT_X + 18 + 8 * k, ry + 8, names[i], kxu_mix(UI_CREAM, 0xFFFFF1CC, k));
+    char v[64] = "";
+    if (i == 0) snprintf(v, sizeof v, "%d", g_volume);
+    if (i == 1) snprintf(v, sizeof v, "%d", g_mouse_sens);
+    if (i == 2) snprintf(v, sizeof v, "%s", QNAMES[g_quality]);
+    if (i == 3) snprintf(v, sizeof v, "%d°", g_cfg.fov);
+    if (i == 4) snprintf(v, sizeof v, "%s", g_headbob == 0 ? "wyłączone" : g_headbob == 1 ? "słabe" : "normalne");
+    if (i == 5) snprintf(v, sizeof v, "%s", g_cfg.dynres ? "włączona" : "wyłączona");
+    if (i == 6) snprintf(v, sizeof v, "%s", g_prof_show ? "widoczny" : "ukryty");
+    if (i == 7) snprintf(v, sizeof v, "przełącz");
+    if (i <= 1) { kxu_meter(cx - 100, ry + 16, 200, 7, (i == 0 ? g_volume : g_mouse_sens) / 10.0f, 10, UI_GOLD); d2_text_r(FONT_COND, 19, OPT_X + OPT_W - 46, ry + 7, v, UI_CREAM); }
+    else d2_text_c(FONT_BOLD, 18, cx, ry + 8, v, UI_CREAM);
+    d2_text(FONT_SANS, 20, cx - 128, ry + 7, "\xe2\x86\x90", kxu_a(UI_GOLD, 0.35f + 0.65f * k));
+    d2_text(FONT_SANS, 20, cx + 110, ry + 7, "\xe2\x86\x92", kxu_a(UI_GOLD, 0.35f + 0.65f * k));
+  }
+  float y = OPT_Y + NOPTS * OPT_H + 30;
+  kxu_rule(OPT_X, y, OPT_W, 1);
+  kxu_caps(FONT_BOLD, 14, OPT_X, y + 18, "Sterowanie", 0.18f, UI_GOLD);
+  for (int i = 0; i < 4; i++) kxu_hints(OPT_X, y + 56 + i * 31, 14.5f, CONTROLS[i / 2][i % 2], 1);
 }
 
 void ui_pause_draw(void) {
-  d2_rect(0, 0, UI_W, UI_H, 0x9A08060A);
-  d2_text_sh(FONT_SERIF, 54, 80, 34, "Pauza", UI_GOLD);
-  menu_draw(&pm, 80, 120, 290);
-  char b[200];
-  long sec = H.playFrames / 60;
-  snprintf(b, sizeof b, "Czas gry: %ld:%02ld  \xe2\x80\xa2  $ %d", sec / 3600, (sec / 60) % 60, H.gold);
-  d2_text_sh(FONT_SANS, 18, 84, 520, b, UI_GREY);
-
-  float px = 420, py = 100, pw = 780, ph = 520;
-  ui_panel(px, py, pw, ph);
-  float x = px + 40, y = py + 34;
-  int view = pSub;
-  if (pSub == 0) view = pm.cur == 1 ? 1 : pm.cur == 2 ? 2 : pm.cur == 4 ? 3 : 0;
-  if (pSub == 4) view = 4;
-  if (view == 0) {
-    unsigned por = human_portrait(human_find("vincenzo"));
-    d2_rrect(x, y, 200, 200, 12, 0xFF2A2430);
-    if (por) d2_image(por, x + 4, y + 4, 192, 192, 0, 1, 1, 0, 0xFFFFFFFF);
-    d2_rrect_line(x, y, 200, 200, 12, 2, UI_GOLD);
-    float sx = x + 236;
-    d2_text_sh(FONT_SERIF, 34, sx, y, "Vincenzo Vitale", UI_GOLD);
-    d2_text_sh(FONT_SANS, 18, sx, y + 44, var_find("SZEF", 0) >= 0 && H.vars[var_find("SZEF", 0)] ? "Głowa rodziny Marino" : "Syn zegarmistrza z Taylor Street", UI_GREY);
-    snprintf(b, sizeof b, "Zdrowie  %d / %d", H.hp, H.mhp);
-    d2_text_sh(FONT_SANS, 18, sx, y + 84, b, UI_CREAM);
-    bar_h(sx + 180, y + 89, 260, (float)H.hp, (float)H.mhp, 0xFF8AD07A, 0xFF3A8A4A);
-    snprintf(b, sizeof b, "Kamizelka  %d", H.armor);
-    d2_text_sh(FONT_SANS, 18, sx, y + 114, b, UI_CREAM);
-    bar_h(sx + 180, y + 119, 260, (float)H.armor, 100, 0xFF9AC8F0, 0xFF4A7AB0);
-    snprintf(b, sizeof b, "Gotówka  $ %d", H.gold);
-    d2_text_sh(FONT_SANS, 18, sx, y + 144, b, 0xFF9AE08A);
-    d2_text_sh(FONT_SERIF, 22, x, y + 226, "Broń", UI_GOLD);
-    float wy = y + 260;
-    for (int w = 0; w < WPN_COUNT; w++) {
-      if (!H.hasWpn[w]) continue;
-      if (w == WPN_FISTS) snprintf(b, sizeof b, "%s", WPN_NAMES[w]);
-      else snprintf(b, sizeof b, "%s   %d + %d", WPN_NAMES[w], H.clip[w], H.ammo[w]);
-      d2_text_sh(FONT_SANS, 18, x + 10, wy, b, H.weapon == w ? UI_GOLD : UI_CREAM);
-      wy += 28;
+  ui_back(0.62f);
+  float e = kxu_out(kxu_age(kxu_id("pauza", 0)) / 0.35f);
+  d2_hgrad(-400, -200, 760, UI_H + 400, 0xC0080504, 0x00080504);
+  ui_header(72, 52, "Pauza", clock_date_text());
+  menu_draw(&pm, 58, 168, 290);
+  int view = pSub ? pSub : pm.cur == PI_JOURNAL ? 2 : pm.cur == PI_OPT ? 3 : 0;
+  float px = 400, py = 84, pw = 820, ph = 566;
+  if (view == 2) view_journal(px + 40, py, pw - 80, ph);
+  else {
+    kxu_panel(px, py, pw, ph, e);
+    if (view == 0) view_status(px + 60, py + 48);
+    if (view == 3) { kxu_caps(FONT_BOLD, 15, OPT_X, py + 30, "Opcje", 0.2f, UI_GOLD); view_options(); }
+    if (view == 4) {
+      kxu_fan(px + pw / 2, py + ph + 40, 420, -1.2f, 2.4f, 13, 0x20D8B26A);
+      d2_text_c(FONT_SERIF, 38, px + pw / 2, py + 190, "Wrócić do menu głównego?", UI_GOLD);
+      d2_text_c(FONT_SANS, 20, px + pw / 2, py + 256, "Niezapisany postęp przepadnie.", UI_CREAM);
+      kxu_hints_c(px + pw / 2, py + 330, 18, "E|tak, wracam|Esc|nie, gram dalej", 1);
     }
-    d2_text_sh(FONT_SERIF, 22, x + 360, y + 226, "Reputacja", UI_GOLD);
-    for (int i = 0; i < S.nstats; i++) {
-      int v = var_find(S.stats[i].var, 0);
-      int val = v >= 0 ? H.vars[v] : 0;
-      float ry = y + 262 + i * 40;
-      d2_text_sh(FONT_SANS, 17, x + 360, ry, S.stats[i].label, UI_CREAM);
-      float bx = x + 540, bw = 160;
-      d2_rrect(bx, ry + 4, bw, 12, 6, 0xFF2A2228);
-      float c = bx + bw / 2, f = CLAMP(val, -100, 100) / 100.0f * bw / 2;
-      if (f >= 0) d2_rect(c, ry + 6, f, 8, UI_GREEN); else d2_rect(c + f, ry + 6, -f, 8, UI_RED);
-      d2_rect(c - 1, ry + 2, 2, 16, UI_CREAM);
-    }
-  } else if (view == 1) {
-    d2_text_sh(FONT_SERIF, 30, x, y, "Ekwipunek", UI_GOLD);
-    if (pSub != 1) build_items();
-    if (!nItemList) d2_text_sh(FONT_SANS, 20, x, y + 60, "Pusto w kieszeniach.", UI_GREY);
-    int first = pItemCur > 8 ? pItemCur - 8 : 0;
-    for (int i = first; i < nItemList && i < first + 9; i++) {
-      int it = itemList[i];
-      float ry = y + 56 + (i - first) * 40;
-      int sel = pSub == 1 && i == pItemCur;
-      if (sel) d2_rrect(x - 10, ry - 6, pw - 60, 38, 8, 0xA0362A1A);
-      d2_text_sh(FONT_SANS, 20, x + 6, ry, S.items[it].name, sel ? UI_GOLD : S.items[it].type == IT_KEY ? UI_BLUE : UI_CREAM);
-      snprintf(b, sizeof b, "x%d", H.inv[it]);
-      d2_text_r(FONT_BOLD, 20, px + pw - 50, ry, b, UI_GREY);
-    }
-    if (nItemList) {
-      char lines[3][256];
-      int n = d2_wrap(FONT_SANS, 18, S.items[itemList[pItemCur]].desc, pw - 80, lines, 3);
-      d2_rect(x, py + ph - 96, pw - 80, 1, 0x60E8B84A);
-      for (int k = 0; k < n; k++) d2_text_sh(FONT_SANS, 18, x, py + ph - 84 + k * 24, lines[k], UI_GREY);
-      if (pSub == 1) d2_text_r(FONT_SANS, 15, px + pw - 40, py + ph - 34, "E: użyj   Esc: wróć", UI_DIM);
-    }
-  } else if (view == 2) {
-    d2_text_sh(FONT_SERIF, 30, x, y, "Dziennik", UI_GOLD);
-    int line = 0;
-    float yy = y + 56;
-    d2_clip(px + 10, y + 50, pw - 20, ph - 100);
-    for (int pass = 0; pass < 2; pass++)
-      for (int i = H.nq - 1; i >= 0; i--) {
-        if (H.q[i].done != pass) continue;
-        char lines[5][256];
-        int n = d2_wrap(FONT_SANS, 19, H.q[i].text, pw - 120, lines, 5);
-        for (int k = 0; k < n; k++, line++) {
-          if (line < pQuestScroll) continue;
-          if (k == 0) d2_text(FONT_SANS, 19, x, yy, pass ? "\xe2\x9c\x93" : "\xe2\x80\xa2", pass ? UI_DIM : UI_GOLD);
-          d2_text_sh(FONT_SANS, 19, x + 26, yy, lines[k], pass ? UI_DIM : UI_CREAM);
-          yy += 27;
-        }
-        yy += 10;
-      }
-    d2_noclip();
-    if (!H.nq) d2_text_sh(FONT_SANS, 20, x, y + 60, "Brak wpisów.", UI_GREY);
-  } else if (view == 3) {
-    d2_text_sh(FONT_SERIF, 30, x, y, "Opcje", UI_GOLD);
-    const char *names[NOPTS] = {"Głośność", "Czułość myszy", "Jakość grafiki", "Pole widzenia", "Kołysanie kamery", "Dynamiczna rozdzielczość", "Licznik FPS (F3)", "Pełny ekran (F11)"};
-    for (int i = 0; i < NOPTS; i++) {
-      float ry = 168 + i * 46;
-      int sel = pSub == 3 && pOptCur == i;
-      d2_rrect(450, ry, 690, 44, 10, sel ? 0xC0362A1A : 0x80141016);
-      if (sel) d2_rrect_line(450, ry, 690, 44, 10, 1.5f, UI_GOLD);
-      d2_text_sh(FONT_SANS, 20, 476, ry + 12, names[i], sel ? UI_GOLD : UI_CREAM);
-      char v[64] = "";
-      if (i == 0) snprintf(v, sizeof v, "%d", g_volume);
-      if (i == 1) snprintf(v, sizeof v, "%d", g_mouse_sens);
-      if (i == 2) snprintf(v, sizeof v, "%s", QNAMES[g_quality]);
-      if (i == 3) snprintf(v, sizeof v, "%d°", g_cfg.fov);
-      if (i == 4) snprintf(v, sizeof v, "%s", g_headbob == 0 ? "wyłączone" : g_headbob == 1 ? "słabe" : "normalne");
-      if (i == 5) snprintf(v, sizeof v, "%s", g_cfg.dynres ? "włączona" : "wyłączona");
-      if (i == 6) snprintf(v, sizeof v, "%s", g_prof_show ? "widoczny" : "ukryty");
-      if (i == 7) snprintf(v, sizeof v, "przełącz");
-      if (i <= 1) bar_h(760, ry + 18, 200, (float)(i == 0 ? g_volume : g_mouse_sens), 10, 0xFFE8C860, 0xFFB08A30);
-      d2_text_c(FONT_BOLD, 20, 1060, ry + 12, v, UI_CREAM);
-      d2_text(FONT_SANS, 20, 966, ry + 12, "\xe2\x86\x90", UI_DIM);
-      d2_text(FONT_SANS, 20, 1128, ry + 12, "\xe2\x86\x92", UI_DIM);
-    }
-    d2_text_sh(FONT_SERIF, 20, x, 486, "Sterowanie", UI_GOLD);
-    d2_text_sh(FONT_SANS, 16, x, 514, "WASD — ruch   Mysz — rozglądanie   Shift — bieg   Ctrl — kucanie   E — rozmowa / drzwi", UI_GREY);
-    d2_text_sh(FONT_SANS, 16, x, 536, "LPM — strzał   R — przeładowanie   1-4 / kółko — broń   Esc — menu", UI_GREY);
-    d2_text_sh(FONT_SANS, 16, x, 558, "Tab — Księga Rodziny   M — plan miasta   N — koniec dnia   F11 / Alt+Enter — pełny ekran", UI_GREY);
-  } else if (view == 4) {
-    d2_text_sh(FONT_SERIF, 32, x, y + 40, "Wrócić do menu głównego?", UI_GOLD);
-    d2_text_sh(FONT_SANS, 20, x, y + 100, "Niezapisany postęp przepadnie.", UI_CREAM);
-    d2_text_sh(FONT_SANS, 18, x, y + 150, "Enter / klik — tak      Esc — nie", UI_GREY);
   }
+  char b[64];
+  snprintf(b, sizeof b, "%s   \xe2\x80\xa2   $ %d", clock_text(), H.gold);
+  d2_text_sh(FONT_COND, 18, 76, UI_H - 62, b, UI_GREY);
+  kxu_hints_r(UI_W - 60, UI_H - 38, 15, view == 3 && pSub ? "A||D|zmień|Esc|wróć" : pSub == 2 ? "W||S|przewiń|Esc|wróć" : "E|wybierz|Esc|wróć do gry", 1);
 }
 
 /* ---------------------------------------------------------------- sklep */
@@ -473,47 +488,77 @@ static void shop_buy(void) {
     sfx_play(SFX_CHEST);
   } else sfx_play(SFX_CANCEL);
 }
+#define SH_COLS 5
+#define SH_W 164
+#define SH_H 186
+static float shop_y0(void) { int rows = (shopN + SH_COLS - 1) / SH_COLS; return rows > 1 ? 168 : 216; }
+static void shop_card(int i, float *x, float *y) {
+  int rows = (shopN + SH_COLS - 1) / SH_COLS, r = i / SH_COLS, n = r < rows - 1 ? SH_COLS : shopN - r * SH_COLS;
+  *x = UI_W / 2 - n * SH_W * 0.5f + (i % SH_COLS) * SH_W;
+  *y = shop_y0() + r * SH_H;
+}
 void ui_shop_update(void) {
   if (g_autoplay || in.pressed[BTN_B] || !shopN) { game_set_mode(MODE_WORLD); sfx_play(SFX_CANCEL); return; }
-  if (in.rep[BTN_UP]) { shopCur = (shopCur + shopN - 1) % shopN; sfx_play(SFX_BLIP); }
-  if (in.rep[BTN_DOWN]) { shopCur = (shopCur + 1) % shopN; sfx_play(SFX_BLIP); }
+  int c = shopCur;
+  if (in.rep[BTN_LEFT]) c = (c + shopN - 1) % shopN;
+  if (in.rep[BTN_RIGHT]) c = (c + 1) % shopN;
+  if (in.rep[BTN_UP] && c >= SH_COLS) c -= SH_COLS;
+  if (in.rep[BTN_DOWN] && c + SH_COLS < shopN) c += SH_COLS;
+  if (in.rep[BTN_UP] && shopN <= SH_COLS) c = (c + shopN - 1) % shopN;
+  if (in.rep[BTN_DOWN] && shopN <= SH_COLS) c = (c + 1) % shopN;
+  int hit = 0;
+  static int lx, ly;
   for (int i = 0; i < shopN; i++) {
-    float ry = 186 + i * 44;
-    if (in.mx >= 290 && in.mx < 990 && in.my >= ry - 6 && in.my < ry + 34) {
-      if (shopCur != i && (in.mdx != 0 || in.mdy != 0 || 1)) shopCur = i;
-      if (in.click) shop_buy();
-    }
+    float x, y;
+    shop_card(i, &x, &y);
+    if (in.mx >= x && in.mx < x + SH_W && in.my >= y && in.my < y + SH_H) { hit = 1; if (in.mx != lx || in.my != ly || in.click) c = i; }
   }
-  if (in.pressed[BTN_A]) shop_buy();
+  lx = in.mx; ly = in.my;
+  if (c != shopCur) { shopCur = c; sfx_play(SFX_BLIP); }
+  if (in.pressed[BTN_A] || (in.click && hit)) shop_buy();
 }
 void ui_shop_draw(void) {
-  float x = 270, y = 90, w = 740, h = 140 + shopN * 44 + 70;
-  d2_rect(0, 0, UI_W, UI_H, 0x80000000);
-  ui_panel(x, y, w, h);
-  d2_text_sh(FONT_SERIF, 34, x + 30, y + 26, shopTitle[0] ? shopTitle : "Co podać?", UI_GOLD);
+  ui_back(0.55f);
   char b[96];
+  ui_header(72, 44, shopTitle[0] ? shopTitle : "Co podać?", "Co dla ciebie?");
+  static float gold; /* licznik gotówki dojeżdża do nowej kwoty */
+  gold = kxu_to(kxu_id("kasa", 0), (float)H.gold, (float)H.gold, 9);
+  snprintf(b, sizeof b, "$ %d", (int)(gold + 0.5f));
+  d2_text_r(FONT_COND, 34, UI_W - 72, 52, b, 0xFFF3E2B4);
   snprintf(b, sizeof b, "Zdrowie %d/%d", H.hp, H.mhp);
-  d2_text_r(FONT_SANS, 17, x + w - 30, y + 64, b, H.hp < H.mhp / 2 ? UI_RED : UI_GREY);
-  snprintf(b, sizeof b, "Masz: $ %d", H.gold);
-  d2_text_r(FONT_BOLD, 22, x + w - 30, y + 34, b, 0xFF9AE08A);
+  kxu_caps_r(FONT_BOLD, 13, UI_W - 72, 100, b, 0.12f, H.hp < H.mhp / 2 ? UI_RED : UI_GREY);
   for (int i = 0; i < shopN; i++) {
     ItemDef *d = &S.items[shopIds[i]];
-    float ry = 186 + i * 44;
-    int sel = i == shopCur, can = H.gold >= d->price;
-    if (sel) { d2_rrect(x + 20, ry - 6, w - 40, 40, 8, 0xC0362A1A); d2_rrect_line(x + 20, ry - 6, w - 40, 40, 8, 1.5f, UI_GOLD); }
-    d2_text_sh(FONT_SANS, 20, x + 40, ry, d->name, !can ? UI_DIM : sel ? 0xFFFFE6A8 : UI_CREAM);
-    if (!strncmp(d->id, "usl_", 4)) snprintf(b, sizeof b, "usługa");
-    else if (d->type == IT_WEAPON) snprintf(b, sizeof b, H.hasWpn[d->power] ? "amunicja" : "nowa broń");
-    else if (d->type == IT_ARMOR) snprintf(b, sizeof b, "masz %d", H.armor);
-    else snprintf(b, sizeof b, "masz %d", H.inv[shopIds[i]]);
-    d2_text_sh(FONT_SANS, 16, x + 470, ry + 3, b, UI_GREY);
-    snprintf(b, sizeof b, "$%d", d->price);
-    d2_text_r(FONT_BOLD, 20, x + w - 40, ry, b, can ? 0xFF9AE08A : UI_RED);
+    float x, y, k = kxu_to(kxu_id("towar", i), i == shopCur, 0, 14), e = kxu_out((kxu_age(kxu_id("towar", 100 + i)) - i * 0.04f) / 0.35f);
+    int can = H.gold >= d->price;
+    shop_card(i, &x, &y);
+    x += 7; y += 7 + 24 * (1 - e) - 6 * k;
+    float w = SH_W - 14, h = SH_H - 14;
+    d2_shadow(x, y + 6 + 6 * k, w, h, 6, 14 + 8 * k, kxu_a(0xA0000000, e));
+    d2_corner(D2_CHAMFER);
+    d2_rrect_grad(x, y, w, h, 10, kxu_a(kxu_mix(0xF0241B15, 0xF04A1A20, k), e), kxu_a(kxu_mix(0xF0130E0B, 0xF01E0D0E, k), e));
+    d2_rrect_line(x, y, w, h, 10, 1.4f, kxu_a(UI_GOLD, e * (0.28f + 0.72f * k)));
+    d2_corner(D2_ROUND);
+    float is = 104 + 10 * k;
+    icon_draw_item(shopIds[i], x + w * 0.5f, y + 62, is, e * (can ? 1 : 0.45f));
+    char ln[2][256];
+    int n = d2_wrap(FONT_SANS, 15, d->name, w - 14, ln, 2);
+    for (int q = 0; q < n; q++) d2_text_c(FONT_SANS, 15, x + w * 0.5f, y + (n > 1 ? 109 : 118) + q * 17, ln[q], kxu_a(can ? UI_CREAM : UI_DIM, e));
+    snprintf(b, sizeof b, "$ %d", d->price);
+    d2_text_c(FONT_COND, 19, x + w * 0.5f, y + h - 27, b, kxu_a(can ? 0xFFF0D595 : UI_RED, e));
   }
-  char lines[2][256];
-  int n = d2_wrap(FONT_SANS, 18, S.items[shopIds[shopCur]].desc, w - 80, lines, 2);
-  for (int k = 0; k < n; k++) d2_text_sh(FONT_SANS, 18, x + 40, y + h - 72 + k * 24, lines[k], UI_GREY);
-  d2_text_r(FONT_SANS, 15, x + w - 30, y + h - 30, "E / klik: kup    Esc: wyjdź", UI_DIM);
+  ItemDef *d = &S.items[shopIds[shopCur]];
+  float dy = shop_y0() + ((shopN + SH_COLS - 1) / SH_COLS) * SH_H + 24;
+  char ln[2][256];
+  int n = d2_wrap(FONT_SANS, 19, d->desc, 700, ln, 2);
+  kxu_rule(UI_W / 2 - 260, dy, 520, 1);
+  for (int k = 0; k < n; k++) d2_text_c(FONT_SANS, 19, UI_W / 2, dy + 14 + k * 25, ln[k], UI_CREAM);
+  if (!strncmp(d->id, "usl_", 4)) snprintf(b, sizeof b, "usługa na miejscu");
+  else if (d->type == IT_WEAPON) snprintf(b, sizeof b, H.hasWpn[d->power] ? "masz już tę broń: dostaniesz amunicję" : "nowa broń");
+  else if (d->type == IT_ARMOR) snprintf(b, sizeof b, "stan kamizelki: %d", H.armor);
+  else snprintf(b, sizeof b, "masz przy sobie: %d", H.inv[shopIds[shopCur]]);
+  kxu_caps_c(FONT_BOLD, 13, UI_W / 2, dy + 20 + n * 25, b, 0.14f, UI_GREY);
+  kxu_hints_c(UI_W / 2, UI_H - 36, 16, "E|kup|LPM|kup|Esc|wyjdź", 1);
 }
 
 /* ---------------------------------------------------------------- tytuł */
@@ -576,22 +621,23 @@ void ui_title_update(void) {
 }
 
 void ui_title_draw(void) {
-  float a = titleT < 90 ? titleT / 90.0f : 1;
-  d2_hgrad(-200, 0, 1000, UI_H, 0xD0000000, 0x00000000);
-  d2_grad(0, UI_H - 200, UI_W, 200, 0x00000000, 0xC0000000);
-  int ia = (int)(a * 255);
-  /* logo */
-  d2_text(FONT_SERIF, 112, 84, 64, "KroniX", WITH_A(0x000000, ia / 2));
-  d2_text(FONT_SERIF, 112, 80, 60, "KroniX", WITH_A(0xE8B84A, ia));
-  d2_rect(84, 196, 420 * a, 2, WITH_A(0xE8B84A, ia));
-  char rod[] = "R  O  D  Z  I  N  A";
-  d2_text_sh(FONT_SERIF, 40, 86, 206, rod, WITH_A(0xF0E6D0, ia));
-  d2_text_sh(FONT_SANS, 19, 88, 262, "Chicago, Illinois  \xe2\x80\xa2  1932", WITH_A(0xA9B4C2, ia));
-  menu_draw(&tm, 84, 330, 380);
+  float a = kxu_out(titleT / 80.0f);
+  d2_hgrad(-400, -200, 1200, UI_H + 400, 0xE6070403, 0x00070403);
+  d2_grad(-400, UI_H - 260, UI_W + 800, 460, 0x00000000, 0xD0000000);
+  kxu_fan(300, 246, 620 * a, -1.45f, 2.9f, 19, kxu_a(0x26D8B26A, a));
+  d2_arc(300, 246, 250 * a, 1.2f, -PI_F / 2, PI_F, kxu_a(0x50D8B26A, a));
+  d2_arc(300, 246, 262 * a, 2.4f, -PI_F / 2, PI_F, kxu_a(0x38D8B26A, a));
+  d2_rect(-100, 246, 800, 90, 0x00000000);
+  d2_text(FONT_SERIF, 124, 80, 92, "KroniX", kxu_a(0xC0000000, a));
+  d2_text(FONT_SERIF, 124, 76, 86, "KroniX", kxu_a(0xFFE4BE74, a));
+  d2_hgrad(78, 236, 470 * a, 2, kxu_a(UI_GOLD, a), 0x00D8B26A);
+  kxu_caps(FONT_BOLD, 34, 80, 248, "Rodzina", 0.62f, kxu_a(0xFFF3EADA, a));
+  kxu_caps(FONT_BOLD, 13, 82, 298, "Chicago, Illinois  \xe2\x80\xa2  1932", 0.24f, kxu_a(UI_GREY, a));
+  menu_draw(&tm, 66, 356, 330);
   char q[64];
   snprintf(q, sizeof q, "Grafika: %s", QNAMES[g_quality]);
-  d2_text_sh(FONT_SANS, 15, 88, 620, q, UI_DIM);
-  d2_text_r(FONT_SANS, 15, UI_W - 40, UI_H - 36, "Enter / klik — wybierz     Strzałki — ruch", UI_DIM);
+  kxu_caps(FONT_BOLD, 12, 82, UI_H - 46, q, 0.14f, UI_DIM);
+  kxu_hints_r(UI_W - 48, UI_H - 38, 15, "W||S|ruch|E|wybierz", a);
 }
 
 /* ---------------------------------------------------------------- śmierć */
@@ -613,14 +659,18 @@ void ui_gameover_update(void) {
   else if (r == 1) { goT = 0; ui_title_enter(); }
 }
 void ui_gameover_draw(void) {
-  int a = goT * 4 > 200 ? 200 : goT * 4;
-  d2_rect(0, 0, UI_W, UI_H, WITH_A(0x2A0408, a));
+  float a = goT / 60.0f, t = kxu_out((goT - 20) / 50.0f);
+  ui_back(0.35f + 0.5f * CLAMP(a, 0, 1));
+  d2_rect(-400, -200, UI_W + 800, UI_H + 400, kxu_a(0xFF3A060A, 0.45f * CLAMP(a, 0, 1)));
   if (goT > 20) {
-    int ta = (goT - 20) * 8 > 255 ? 255 : (goT - 20) * 8;
-    d2_text_c(FONT_SERIF, 96, UI_W / 2, 170, mission_fail_text() ? "Misja nieudana" : "Nie żyjesz", WITH_A(0xE0605A, ta));
-    d2_text_c(FONT_SANS, 22, UI_W / 2, 300, mission_fail_text() ? mission_fail_text() : "W tym mieście drugiej szansy nie ma. Prawie.", WITH_A(0xF0E6D0, ta));
+    const char *h = mission_fail_text() ? "Misja nieudana" : "Nie żyjesz";
+    d2_track(0.05f * (1 - t));
+    d2_text_c(FONT_SERIF, 92, UI_W / 2, 168, h, kxu_a(0xFFE9D7B4, t));
+    d2_track(0);
+    kxu_rule(UI_W / 2 - 300 * t, 290, 600 * t, t);
+    d2_text_c(FONT_SANS, 22, UI_W / 2, 312, mission_fail_text() ? mission_fail_text() : "W tym mieście drugiej szansy nie ma. Prawie.", kxu_a(UI_CREAM, t));
   }
-  if (goT >= 60) menu_draw(&gm, UI_W / 2 - 170, 390, 340);
+  if (goT >= 60) menu_draw(&gm, UI_W / 2 - 190, 410, 380);
 }
 
 /* ---------------------------------------------------------------- zakończenie */
@@ -647,21 +697,21 @@ void ui_ending_update(void) {
   if (endT > total && (in.pressed[BTN_A] || in.click)) ui_title_enter();
 }
 void ui_ending_draw(void) {
-  d2_rect(0, 0, UI_W, UI_H, 0xFF06050A);
-  int a = endT * 4 > 255 ? 255 : endT * 4;
-  d2_text_c(FONT_SERIF, 64, UI_W / 2, 50, endTitle, WITH_A(0xE8B84A, a));
-  d2_rect(UI_W / 2 - 200, 140, 400, 2, WITH_A(0xE8B84A, a));
+  d2_rect(-400, -200, UI_W + 800, UI_H + 400, 0xFF080504);
+  float a = kxu_out(endT / 70.0f);
+  kxu_fan(UI_W / 2, UI_H + 60, 760 * a, -1.3f, 2.6f, 21, kxu_a(0x16D8B26A, a));
+  d2_text_c(FONT_SERIF, 60, UI_W / 2, 48, endTitle, kxu_a(UI_GOLD, a));
+  kxu_rule(UI_W / 2 - 320 * a, 142, 640 * a, a);
   int shown = (endT - 60) / 50;
   if (shown >= endN) shown = endN - 1;
   float y0 = 180, maxY = UI_H - 120;
   if (y0 + shown * 34 > maxY) y0 -= y0 + shown * 34 - maxY;
   for (int i = 0; i < endN && i <= shown; i++) {
     float y = y0 + i * 34;
-    if (y < 150) continue;
-    int la = i == shown ? ((endT - 60) % 50) * 6 : 255;
-    if (la > 255) la = 255;
-    d2_text_sh(FONT_SANS, 24, 230, y, endLines[i], WITH_A(0xF0E6D0, la));
+    if (y < 158) continue;
+    float la = i == shown ? kxu_out(((endT - 60) % 50) / 42.0f) : 1;
+    d2_text_sh(FONT_SANS, 24, 230, y, endLines[i], kxu_a(UI_CREAM, la * (y < 190 ? (y - 158) / 32 : 1)));
   }
   int total = 90 + endN * 50;
-  if (endT > total + 200) d2_text_c(FONT_SANS, 18, UI_W / 2, UI_H - 50, "Enter — menu główne", UI_GREY);
+  if (endT > total + 200) kxu_hints_c(UI_W / 2, UI_H - 44, 16, "E|menu główne", 1);
 }

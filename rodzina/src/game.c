@@ -1,5 +1,6 @@
 /* Rdzeń: stan bohatera, zapis/wczytanie, tryby gry, pętla klatki, sterownik testów. */
 #include "engine.h"
+#include "kx_ui.h"
 #include "kx_weather.h"
 #include "kx_coll.h"
 #include "kx_prof.h"
@@ -208,6 +209,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "weapon") && n >= 2) { int w = atoi(t[1]); if (w >= 0 && w < WPN_COUNT) { H.hasWpn[w] = 1; H.ammo[w] += 100; H.weapon = w; } }
   else if (!strcmp(t[0], "cash") && n >= 2) H.gold += atoi(t[1]);
   else if (!strcmp(t[0], "script") && n >= 2) { int s = script_find(t[1]); if (s >= 0) script_start(s, NULL); else fprintf(stderr, "debug: brak skryptu %s\n", t[1]); }
+  else if (!strcmp(t[0], "shop") && n >= 2) ui_open_shop((const char **)t + 1, n - 1);
   else if (!strcmp(t[0], "spawn") && n >= 4) world_spawn(t[1], atoi(t[2]), atoi(t[3]), n > 4);
   else if (!strcmp(t[0], "heal")) { H.hp = H.mhp; }
   else if (!strcmp(t[0], "quality") && n >= 2) quality_apply(atoi(t[1]));
@@ -393,7 +395,7 @@ int story_fuzz(int rounds) { /* cele misji w trybie automatycznym spełniają si
       int f;
       for (f = 0; f < 20000; f++) {
         kx_game_frame();
-        if (g_mode == MODE_TYCOON || g_mode == MODE_TRAVEL || g_mode == MODE_PLAN || g_mode == MODE_GARAGE || g_mode == MODE_SHOP || g_mode == MODE_ENDING) game_set_mode(MODE_WORLD);
+        if (g_mode == MODE_TYCOON || g_mode == MODE_TRAVEL || g_mode == MODE_PLAN || g_mode == MODE_GARAGE || g_mode == MODE_SHOP || g_mode == MODE_INV || g_mode == MODE_ENDING) game_set_mode(MODE_WORLD);
         if (!script_running()) break;
       }
       if (f >= 20000) { fprintf(stderr, "fuzz: skrypt '%s' się nie kończy\n", S.scripts[i].name); stuck++; script_stop(); }
@@ -473,7 +475,7 @@ int art_exists(const char *name) { return human_find(name) >= 0 || objmodel_find
 
 /* logika jednej klatki (60 Hz) */
 void kx_game_frame(void) {
-  if (g_testdrv) testdrv_frame();
+  if (g_testdrv) { g_kxu_snap = 1; testdrv_frame(); } /* zrzuty: interfejs od razu w stanie końcowym */
   input_update();
   if (g_bot) bot_frame();
   switch (g_mode) {
@@ -487,13 +489,14 @@ void kx_game_frame(void) {
     case MODE_TRAVEL: tycoon_travel_update(); break;
     case MODE_PLAN: plan_update(); break;
     case MODE_GARAGE: garage_update(); break;
+    case MODE_INV: inv_update(); break;
   }
   g_want_mouse_capture = g_mode == MODE_WORLD && !script_blocking();
   if (g_autofade && g_mode == MODE_WORLD) {
     g_fade -= 12;
     if (g_fade <= 0) { g_fade = 0; g_autofade = 0; }
   }
-  if (g_autoplay && g_mode == MODE_MENU) game_set_mode(MODE_WORLD);
+  if (g_autoplay && (g_mode == MODE_MENU || g_mode == MODE_INV)) game_set_mode(MODE_WORLD);
   if (g_shake > 0) g_shake--;
   g_frame++;
 }
@@ -505,8 +508,16 @@ void kx_game_draw(void) {
   int world = g_mode == MODE_WORLD || g_mode == MODE_MENU || g_mode == MODE_SHOP || g_mode == MODE_GAMEOVER || g_mode == MODE_TITLE || g_mode == MODE_GARAGE;
   float sy = 0, sp = 0;
   if (g_shake > 0) { sy = ((rand() % 200) - 100) / 100.0f * 0.004f * g_shake; sp = ((rand() % 200) - 100) / 100.0f * 0.003f * g_shake; W.yaw += sy; W.pitch += sp; }
-  if (world) world_draw();
-  else {
+  /* menu nad światem: świat stoi, więc wystarcza jeden kadr i jego rozmyta kopia; potem rysujemy już tylko interfejs */
+  static int backW, backH, backQ, backMode = -1;
+  int still = g_mode == MODE_MENU || g_mode == MODE_SHOP || g_mode == MODE_INV || g_mode == MODE_GAMEOVER || g_mode == MODE_TYCOON || g_mode == MODE_PLAN;
+  if (!still) backMode = -1;
+  if (still && backMode >= 0 && g_uiBackTex && backW == g_winW && backH == g_winH && backQ == g_quality) world = 2;
+  if (world == 2) ;
+  else if (world || still) {
+    world_draw();
+    if (still) { g_uiBackTex = r_backdrop(); backMode = g_mode; backW = g_winW; backH = g_winH; backQ = g_quality; }
+  } else {
     /* tło 2D (księga, zakończenie) — czysty ekran */
     REnv e;
     memset(&e, 0, sizeof e);
@@ -517,7 +528,10 @@ void kx_game_draw(void) {
     r_frame_end();
   }
   if (g_shake > 0) { W.yaw -= sy; W.pitch -= sp; }
+  if (g_mode == MODE_INV) inv_prerender();
+  icons_flush();
   d2_begin();
+  kxu_begin();
   switch (g_mode) {
     case MODE_TITLE: ui_title_draw(); break;
     case MODE_WORLD: world_draw_ui(); script_draw(); break;
@@ -529,6 +543,7 @@ void kx_game_draw(void) {
     case MODE_TRAVEL: tycoon_travel_draw(); break;
     case MODE_PLAN: plan_draw(); break;
     case MODE_GARAGE: garage_draw(); break;
+    case MODE_INV: inv_draw(); break;
   }
   if (g_fade > 0) d2_rect(-400, -400, UI_W + 800, UI_H + 800, WITH_A(0x000000, g_fade));
   if (g_mode != MODE_WORLD || !mission_title_draw()) ui_toast_draw();

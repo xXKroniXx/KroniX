@@ -1,6 +1,7 @@
 /* Własne auta: salon (wybór modelu i lakieru przy obrotowej kamerze), warsztat (naprawa, lakierowanie,
  * lewe papiery dla kradzionych, sprzedaż) i pamięć o tym, gdzie auta stoją w mieście. */
 #include "engine.h"
+#include "kx_ui.h"
 #include <string.h>
 
 #define MAXOWN 6
@@ -281,7 +282,7 @@ int garage_cam(RCam *cam) {
 }
 static void bar(float x, float y, const char *name, float k) {
   d2_text_sh(FONT_SANS, 17, x, y, name, UI_GREY);
-  d2_rrect(x + 150, y + 7, 236, 8, 4, 0xFF2A2228);
+  d2_rrect(x + 150, y + 7, 236, 8, 4, 0xFF2A211B);
   d2_rrect(x + 150, y + 7, 236 * CLAMP(k, 0.03f, 1), 8, 4, UI_GOLD);
 }
 void garage_draw(void) {
@@ -315,7 +316,7 @@ void garage_draw(void) {
   bar(x + 22, 260, "Przyspieszenie", v.accel / 9.0f);
   bar(x + 22, 288, "Przyczepność", v.grip / 3.4f);
   bar(x + 22, 316, "Masa", v.mass / 2400);
-  if (salon) { snprintf(s, sizeof s, "$%d", v.price); d2_text_sh(FONT_SANS, 17, x + 22, 344, "Cena", UI_GREY); d2_text_sh(FONT_BOLD, 20, x + 172, 342, s, H.gold >= v.price ? 0xFF9AE08A : UI_RED); }
+  if (salon) { snprintf(s, sizeof s, "$%d", v.price); d2_text_sh(FONT_SANS, 17, x + 22, 344, "Cena", UI_GREY); d2_text_sh(FONT_BOLD, 20, x + 172, 342, s, H.gold >= v.price ? 0xFFB9CF8C : UI_RED); }
   else bar(x + 22, 344, "Stan techniczny", o->hp / 100);
   if (!v.fixed) {
     d2_text_sh(FONT_SANS, 15, x + 22, 370, "Lakier", UI_DIM);
@@ -328,11 +329,11 @@ void garage_draw(void) {
   } else d2_text_sh(FONT_SANS, 16, x + 22, 398, "Barwy służbowe, bez wyboru lakieru", UI_DIM);
   for (int k = 0; k < nb; k++) {
     float by = BY(k);
-    d2_rrect(x + 16, by, PW - 32, 38, 8, k == bcur ? 0xE0362A1A : 0x80201A20);
+    d2_rrect(x + 16, by, PW - 32, 38, 8, k == bcur ? 0xE04A1A20 : 0x80201A20);
     if (k == bcur) d2_rrect_line(x + 16, by, PW - 32, 38, 8, 1.5f, UI_GOLD);
     d2_text_sh(FONT_SANS, 19, x + 32, by + 7, b[k].text, !b[k].on ? UI_DIM : k == bcur ? 0xFFFFE6A8 : UI_CREAM);
   }
   snprintf(s, sizeof s, "$ %d", H.gold);
-  d2_text_r(FONT_BOLD, 26, UI_W - 40, 36, s, 0xFF9AE08A);
-  d2_text_r(FONT_SANS, 16, UI_W - 40, UI_H - 40, "A/D: model    Spacja: lakier    W/S: wybór    E: zatwierdź    Esc: wyjdź", UI_GREY);
+  d2_text_r(FONT_BOLD, 26, UI_W - 40, 36, s, 0xFFB9CF8C);
+  kxu_hints_r(UI_W - 40, UI_H - 44, 16, "A||D|model|Spacja|lakier|W||S|wybór|E|zatwierdź|Esc|wyjdź", 1);
 }

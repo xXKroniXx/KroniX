@@ -14,19 +14,37 @@
 #include "assets.h"
 #define LINE_H 22
 /* paleta UI (ARGB) */
-#define UI_GOLD 0xFFE8B84Au
-#define UI_GOLD_D 0xFF9A7A34u
-#define UI_CREAM 0xFFF0E6D0u
-#define UI_GREY 0xFFA9B4C2u
-#define UI_DIM 0xFF6A7080u
-#define UI_RED 0xFFE0605Au
-#define UI_GREEN 0xFF7CC97Au
-#define UI_BLUE 0xFF7FB2F0u
-#define UI_PANEL 0xE8141016u
-#define UI_PANEL2 0xF01C1820u
+#define UI_GOLD 0xFFD8B26Au
+#define UI_GOLD_D 0xFF8A6B38u
+#define UI_CREAM 0xFFF3EADAu
+#define UI_GREY 0xFFBCAF9Au
+#define UI_DIM 0xFF7A7062u
+#define UI_RED 0xFFE0564Au
+#define UI_GREEN 0xFF9DBF7Eu
+#define UI_BLUE 0xFF8FB4CCu
+#define UI_PANEL 0xE8120E0Bu
+#define UI_PANEL2 0xF01E1712u
 void ui_panel(float x, float y, float w, float h);        /* panel art-deco z cieniem */
 void ui_button(float x, float y, float w, float h, const char *label, int selected, int enabled);
 void ui_cursor(void);
+extern unsigned g_uiBackTex;                              /* rozmyty kadr gry pod ekranami menu */
+void ui_back(float dark);
+void ui_header(float x, float y, const char *title, const char *sub);
+void ui_paper(float x, float y, float w, float h, float a);
+void ui_portrait(unsigned tex, float x, float y, float s, float a);
+void ui_open_options(void);
+int ui_use_item(int item);
+/* ikony 3D przedmiotów i broni (ikony.c): powstają przy pierwszym użyciu */
+void item_mesh(const char *id, MB *out);                  /* model: środek podstawy w (0,0,0), mieści się w kuli ~0.5 */
+void icon_draw_item(int item, float cx, float cy, float size, float a);
+void icon_draw_weapon(int weapon, float cx, float cy, float w, float a, uint32_t tint);
+void icons_flush(void);                                   /* przed d2_begin: dorysowuje zamówione ikony */
+/* ekwipunek (ekwipunek.c): otwarta walizka w 3D */
+void inv_open(int fromPause);
+void inv_update(void);
+void inv_draw(void);
+void inv_prerender(void);
+const char *clock_date_text(void);                        /* "poniedziałek, 10 października 1932" */
 void gfx_shake(int amount);
 extern int g_shake;
 
@@ -263,7 +281,7 @@ int autosave_indicator(void); /* >0: pokaż ikonę zapisu */
 int load_game(void);
 void hero_new(void);
 
-enum { MODE_TITLE, MODE_WORLD, MODE_BATTLE, MODE_MENU, MODE_SHOP, MODE_GAMEOVER, MODE_ENDING, MODE_TYCOON, MODE_TRAVEL, MODE_PLAN, MODE_GARAGE };
+enum { MODE_TITLE, MODE_WORLD, MODE_BATTLE, MODE_MENU, MODE_SHOP, MODE_GAMEOVER, MODE_ENDING, MODE_TYCOON, MODE_TRAVEL, MODE_PLAN, MODE_GARAGE, MODE_INV };
 extern int g_mode;
 extern long g_frame;
 void game_set_mode(int m);
@@ -361,7 +379,7 @@ int law_hidden(void);                                    /* policja straciła gr
 void law_clear(void);
 void law_debug(void);
 void law_face(void);
-void law_draw_hud(void);
+void law_draw_hud(float y);
 void law_blips(float cx, float cy, float ts, float ca, float sa, float lim);
 void combat_move(Ent *e, float tx, float tz, float speed);
 int law_ent_update(Ent *e);                              /* policjant: 1 = ruch obsłużony (aresztowanie), 0 = walczy */
@@ -485,7 +503,14 @@ void combat_ent_update(Ent *e);
 int combat_sight(float dist, int run);
 int world_reachable_spot(float *x, float *z, float min);
 int world_los_low(float x0, float z0, float x1, float z1); /* jak world_los, ale zasłaniają też niskie meble (gracz kuca) */
-void combat_draw_hud(void);
+typedef struct { float aim, kick, reload /* 0 = nie, 0..1 postęp */; int hitMark, aimEnemy; } CombatHud;
+void combat_hud_state(CombatHud *o);
+u32 minimap_city_col(int c, int x, int z);
+/* hud.c */
+void hud_draw(void);
+void hud_prompt(const char *s);                             /* co klatkę; NULL albo "" = znika */
+void hud_banner(const char *name, int t, int len);
+void hud_subtitle(const char *who, const char *text, float bottom, float a);
 void combat_lights(void);
 void combat_draw_world(void);
 void combat_top_up(int w);

@@ -661,11 +661,14 @@ void humans_portraits_build(void) {
     HumanPose p;
     memset(&p, 0, sizeof p);
     p.anim = AN_IDLE;
-    r_portrait_begin(&rt, v3(0.07f, 0.86f, 0.5f), v3(0, 0.825f, 0), 26.0f);
+    r_portrait_begin(&rt, v3(0.07f, 0.88f, 0.54f), v3(0, 0.845f, 0), 27.0f);
+    r_portrait_light(v3(-0.6f, 0.55f, 0.75f), v3(1.45f, 1.22f, 0.98f), v3(0.27f, 0.26f, 0.29f), v3(0.14f, 0.10f, 0.09f));
     human_draw(t, 0, 0, 0, 0.18f, &p, 0);
     r_portrait_end();
+    rt_mipmaps(&rt);
     HT[t].portrait = rt.tex;
   }
   portraitPass = 0;
 }
+void human_studio(int on) { portraitPass = on; } /* rysowanie do tekstury: zawsze najdokładniejsza siatka */
 unsigned human_portrait(int type) { return type >= 0 && type < NTYPES ? HT[type].portrait : 0; }

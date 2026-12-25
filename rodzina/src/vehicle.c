@@ -6,6 +6,7 @@
 #include "kx_weather.h"
 extern KxWeather g_wx;
 #include "engine.h"
+#include "kx_ui.h"
 #include "kx_prof.h"
 #include "kx_coll.h"
 #include "kx_phys.h"
@@ -1323,20 +1324,27 @@ void cars_debug(void) {
     if (i != drive && !KX_ENV("KX_ALLCARS")) break;
   }
 }
+/* zegar na desce: prędkość w milach, wskazówka, nazwa auta */
 void cars_hud(void) {
   if (drive < 0) return;
   Car *c = &cars[drive];
-  float mph = fabsf(c->speed) * 1.9f * 2.237f;
-  float x = UI_W - 270, y = UI_H - 110, w = 240, h = 80;
-  d2_shadow(x, y, w, h, 12, 12, 0x80000000);
-  d2_rrect(x, y, w, h, 12, 0xD0121016);
-  d2_rrect_line(x, y, w, h, 12, 1.5f, 0xA0E8B84A);
+  float mph = fabsf(c->speed) * 1.9f * 2.237f, cx = UI_W - 122, cy = UI_H - 112, R = 78, a0 = -2.25f, sw = 4.5f;
+  float v = kxu_to(kxu_id("mph", 0), mph, mph, 14), k = fminf(1, v / 80);
   char b[32];
+  d2_shadow(cx - R, cy - R, R * 2, R * 2, R, 16, 0xA0000000);
+  d2_circle(cx, cy, R, 0xE8140E0B);
+  d2_arc(cx, cy, R, 2.4f, 0, 7, UI_GOLD); d2_arc(cx, cy, R - 5, 0.9f, 0, 7, 0x60D8B26A);
+  d2_arc(cx, cy, R - 12, 4, a0, sw, 0x503A2E22); if (k > 0.004f) d2_arc(cx, cy, R - 12, 4, a0, sw * k, k > 0.8f ? UI_RED : 0xFFE2A94C);
+  for (int i = 0; i <= 16; i++) {
+    float a = a0 + sw * i / 16, l = i & 1 ? 5 : 10;
+    d2_line(cx + sinf(a) * (R - 16), cy - cosf(a) * (R - 16), cx + sinf(a) * (R - 16 - l), cy - cosf(a) * (R - 16 - l), i & 1 ? 1.1f : 2, 0xFFF0E7D4);
+    if (i % 4 == 0) { snprintf(b, sizeof b, "%d", i * 5); d2_text(FONT_COND, 13, cx + sinf(a) * (R - 35) - d2_text_w(FONT_COND, 13, b) / 2, cy - cosf(a) * (R - 35) - 9, b, 0xFFBCAF9A); }
+  }
+  float an = a0 + sw * k;
+  d2_line(cx - sinf(an) * 12, cy + cosf(an) * 12, cx + sinf(an) * (R - 20), cy - cosf(an) * (R - 20), 3, 0xFFD8402E);
+  d2_circle(cx, cy, 7, UI_GOLD); d2_circle(cx, cy, 4, 0xFF2A1C12);
   snprintf(b, sizeof b, "%d", (int)(mph + 0.5f));
-  d2_text_sh(FONT_SERIF, 46, x + 22, y + 12, b, UI_CREAM);
-  d2_text(FONT_BOLD, 16, x + 120, y + 22, "MPH", UI_GOLD);
-  d2_text(FONT_SANS, 14, x + 120, y + 46, c->speed < -0.3f ? "wsteczny" : VS[c->type].name, UI_GREY);
-  /* pasek */
-  d2_rrect(x + 16, y + h - 12, w - 32, 4, 2, 0x50FFFFFF);
-  d2_rrect(x + 16, y + h - 12, (w - 32) * fminf(1, mph / 60), 4, 2, UI_GOLD);
+  d2_text_c(FONT_COND, 24, cx, cy + 24, b, 0xFFFFF4DA);
+  kxu_caps_c(FONT_BOLD, 10, cx, cy + 52, "mph", 0.2f, UI_GREY);
+  kxu_caps_r(FONT_BOLD, 12, cx - R - 14, UI_H - 50, c->speed < -0.3f ? "wsteczny" : VS[c->type].name, 0.14f, UI_GREY);
 }

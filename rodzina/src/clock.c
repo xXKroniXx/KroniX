@@ -53,6 +53,17 @@ void clock_tick(void) {
   if (++H.clock >= 1440) { H.clock = 0; H.day++; }
 }
 
+/* data z kalendarza gry (10 października 1932 był poniedziałkiem) */
+const char *clock_date_text(void) {
+  static char b[64];
+  static const char *const D[7] = {"poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"};
+  static const char *const M[12] = {"stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"};
+  static const int L[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  int n = (tycoon_active() ? 365 + 152 + tycoon_day() : 282 + H.day) - 1, y = 1932 + n / 365, d = n % 365, m = 0;
+  while (d >= L[m]) d -= L[m++];
+  snprintf(b, sizeof b, "%s, %d %s %d", D[((n - 282) % 7 + 7) % 7], d + 1, M[m], y);
+  return b;
+}
 int clock_hour(void) { return H.clock / 60; }
 const char *clock_text(void) {
   static char b[16];

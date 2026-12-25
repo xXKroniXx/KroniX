@@ -1,6 +1,7 @@
 /* Plan miasta (klawisz M): mapa w stylu drukowanego planu z lat 30. — ulice, budynki, tory, stacje kolejki „L”,
  * cel misji i własny znacznik. Ten sam ekran służy do wyboru stacji docelowej przy wejściu na peron. */
 #include "engine.h"
+#include "kx_ui.h"
 #include <string.h>
 
 #define PX 4 /* piksele tekstury na kafel */
@@ -167,17 +168,35 @@ void plan_update(void) {
   }
 }
 
-static void label_c(int font, float size, float x, float y, const char *s, u32 col) { /* napis na jasnym pasku, jak na drukowanym planie */
-  float w = d2_text_w(font, size, s);
-  d2_rrect(x - w / 2 - 4, y + 1, w + 8, size + 3, 3, 0xB0F4EAD0);
-  d2_text_c(font, size, x, y, s, col);
+/* napisy na planie: zbierane, układane od najważniejszych; kolejny nie wchodzi na poprzedni */
+#define NLAB 160
+static struct { char s[48]; float x, y, w, h, size; int font, prio; u32 col; } lab[NLAB];
+static int nlab;
+static void label_c(int prio, int font, float size, float x, float y, const char *s, u32 col) {
+  if (nlab >= NLAB) return;
+  float w = d2_text_w(font, size, s) + 8;
+  snprintf(lab[nlab].s, sizeof lab[0].s, "%s", s);
+  lab[nlab].x = x; lab[nlab].y = y; lab[nlab].w = w; lab[nlab].h = size + 3; lab[nlab].size = size; lab[nlab].font = font; lab[nlab].prio = prio; lab[nlab].col = col;
+  nlab++;
+}
+static void labels_flush(void) {
+  static int done[NLAB]; int nd = 0;
+  for (int p = 0; p < 4; p++) for (int i = 0; i < nlab; i++) if (lab[i].prio == p) {
+    int hit = 0;
+    for (int k = 0; k < nd && !hit; k++) { int j = done[k]; hit = fabsf(lab[i].x - lab[j].x) < (lab[i].w + lab[j].w) * 0.5f + 4 && fabsf(lab[i].y + lab[i].h * 0.5f - lab[j].y - lab[j].h * 0.5f) < (lab[i].h + lab[j].h) * 0.5f + 2; }
+    if (hit) continue;
+    done[nd++] = i;
+    d2_rrect(lab[i].x - lab[i].w / 2, lab[i].y + 1, lab[i].w, lab[i].h, 3, 0xB8F4EAD0);
+    d2_text_c(lab[i].font, lab[i].size, lab[i].x, lab[i].y, lab[i].s, lab[i].col);
+  }
+  nlab = 0;
 }
 void plan_draw(void) {
   const MapDef *m = &S.maps[cityMap];
   const CityDef *G = m->city;
   view_calc();
   float x0 = station >= 0 ? 380 : 40, w = UI_W - x0 - 40, h = UI_H - 130;
-  d2_rect(-400, -400, UI_W + 800, UI_H + 800, 0xFF1A1410);
+  ui_back(0.62f);
   d2_text_sh(FONT_SERIF, 40, 40, 22, station >= 0 ? "Kolejka „L”" : "Plan miasta Chicago, 1932", UI_GOLD);
   d2_shadow(x0, 84, w, h, 4, 18, 0xC0000000);
   d2_rect(x0, 84, w, h, 0xFFE4D6B4);
@@ -191,7 +210,7 @@ void plan_draw(void) {
     for (float t = s->a + 14; t < s->b - 6; t += 44) {
       float X = vx + (s->ns ? c : t) * vs, Y = vy + (s->ns ? t : c) * vs;
       if (X < x0 || X > x0 + w || Y < 84 || Y > 84 + h) continue;
-      label_c(FONT_SANS, 12, X, Y - 8, s->name, 0xFF6A4A30);
+      label_c(3, FONT_SANS, 12, X, Y - 8, s->name, 0xFF6A4A30);
     }
   }
   for (int i = 0; i < S.nregions; i++) {
@@ -203,13 +222,13 @@ void plan_draw(void) {
     if (d) *d = 0;
     float X = vx + (r->x + r->w * 0.5f) * vs, Y = vy + (r->y + r->h * 0.5f) * vs;
     if (r->w * vs < 60 && zoom < 1.5f) continue;
-    label_c(FONT_SERIF, zoom > 1.5f ? 22 : 16, X, Y - 12, b, 0xFF5A2A20);
+    label_c(1, FONT_SERIF, zoom > 1.5f ? 22 : 16, X, Y - 12, b, 0xFF5A2A20);
   }
   for (int i = 0; i < G->nsta; i++) {
     float X = vx + G->sta[i].x * vs, Y = vy + G->sta[i].z * vs;
     int hot = station >= 0 && (i == sel || i == station);
-    d2_circle(X, Y, hot ? 9 : 6.5f, 0xFF2A1C18); d2_circle(X, Y, hot ? 6.5f : 4.2f, i == station ? 0xFF3A8A4A : hot ? 0xFFE8B84A : 0xFFF4E8D0);
-    if (station >= 0 || zoom > 1.5f) label_c(FONT_BOLD, 14, X, Y - 26, G->sta[i].name, 0xFF2A1C18);
+    d2_circle(X, Y, hot ? 9 : 6.5f, 0xFF2A1C18); d2_circle(X, Y, hot ? 6.5f : 4.2f, i == station ? 0xFF3A8A4A : hot ? 0xFFD8B26A : 0xFFF4E8D0);
+    if (station >= 0 || zoom > 1.5f) label_c(2, FONT_BOLD, 14, X, Y - 26, G->sta[i].name, 0xFF2A1C18);
   }
   { /* ważne adresy i własne auta */
     static const struct { const char *map, *txt; u32 c; } POI[] = {
@@ -220,7 +239,7 @@ void plan_draw(void) {
       for (int k = 0; k < 4; k++) if (!strcmp(S.maps[d->toMap].id, POI[k].map)) {
         float X = vx + (d->x + 0.5f) * vs, Y = vy + (d->y + 0.5f) * vs;
         d2_rrect(X - 7, Y - 7, 14, 14, 3, 0xFF2A1C18); d2_rrect(X - 5, Y - 5, 10, 10, 2, POI[k].c);
-        if (zoom > 1.5f) label_c(FONT_BOLD, 14, X, Y + 8, POI[k].txt, POI[k].c);
+        if (zoom > 1.5f) label_c(0, FONT_BOLD, 14, X, Y + 8, POI[k].txt, POI[k].c);
       }
     }
     float ox, oz;
@@ -230,6 +249,7 @@ void plan_draw(void) {
       d2_rrect(X - 9, Y - 6, 18, 12, 4, 0xFF2A1C18); d2_rrect(X - 7, Y - 4, 14, 8, 3, 0xFF3AA060);
     }
   }
+  labels_flush();
   float p = 0.7f + 0.3f * sinf(g_time * 5), gx, gz;
   if (world_marker_pos(&gx, &gz)) { float X = vx + gx * vs, Y = vy + gz * vs; d2_circle(X, Y, 11, 0xFF2A1C18); d2_circle(X, Y, 8.5f, WITH_A(0xE8A020, (int)(155 + 100 * p))); d2_text_c(FONT_BOLD, 15, X, Y - 9, "!", 0xFF2A1C18); }
   if (W.way) { float X = vx + W.wayX * vs, Y = vy + W.wayZ * vs; d2_circle(X, Y, 8, 0xFF2A1C18); d2_circle(X, Y, 5.5f, 0xFF3A78B8); }
@@ -239,14 +259,16 @@ void plan_draw(void) {
     d2_line(X - fx * 5, Y - fy * 5, X + fx * 14, Y + fy * 14, 3.5f, 0xFF2A1C18); d2_line(X - fx * 4, Y - fy * 4, X + fx * 12, Y + fy * 12, 2, 0xFFFFF0D0);
   }
   d2_noclip();
-  d2_rrect_line(x0 - 3, 81, w + 6, h + 6, 2, 3, 0xFF8A6A3A);
+  d2_hgrad(x0, 84, 40, h, 0x38301808, 0x00301808); d2_hgrad(x0 + w - 40, 84, 40, h, 0x00301808, 0x38301808); d2_grad(x0, 84, w, 26, 0x30301808, 0x00301808); d2_grad(x0, 84 + h - 40, w, 40, 0x00301808, 0x40301808);
+  for (int k = 1; k < 4; k++) { float X = x0 + w * k / 4; d2_hgrad(X - 9, 84, 9, h, 0x00301808, 0x20301808); d2_hgrad(X, 84, 7, h, 0x28FFFFFF, 0x00FFFFFF); } /* zagięcia składanego planu */
+  d2_rrect_line(x0 - 3, 81, w + 6, h + 6, 2, 2, 0xFF8A6A3A); d2_rrect_line(x0 - 8, 76, w + 16, h + 16, 2, 1, 0x80D8B26A);
   if (station >= 0) {
     char b[80];
     snprintf(b, sizeof b, "Stacja %s  •  bilet 1 $", town_station_name(station));
     d2_text_sh(FONT_SANS, 17, 40, 76, b, UI_GREY);
     menu_draw(&sm, 40, 112, 300);
   } else {
-    d2_text_sh(FONT_SANS, 16, 40, UI_H - 32, "Kółko / Spacja: przybliżenie    WASD: przesuń    Klik: własny znacznik    M / Esc: zamknij", UI_GREY);
+    kxu_hints(40, UI_H - 34, 15, "KOL|przybliżenie|W||A||S||D|przesuń|LPM|własny znacznik|M|zamknij", 1);
     if (in.mx >= x0 && in.my >= 84 && in.my < 84 + h) { /* co jest pod kursorem */
       float x = (in.mx - vx) / vs, z = (in.my - vy) / vs;
       const char *ns = town_street_name(x, z, 1), *ew = town_street_name(x, z, 0);

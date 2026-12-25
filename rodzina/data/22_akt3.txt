@@ -580,10 +580,10 @@ time 10 0
 fade in
 as lucia
 "To Księga Papà. Wszystko, co mamy, i wszystko, co możemy mieć."
-"{y}Tab{-} albo Księga na biurku — zarządzanie Rodziną. Kupuj biznesy, werbuj ludzi, wysyłaj ich na akcje."
+"{y}K{-} albo Księga na biurku — zarządzanie Rodziną. Kupuj biznesy, werbuj ludzi, wysyłaj ich na akcje."
 "Z innymi rodzinami możesz walczyć albo się dogadać. Każda, którą odetniesz od Kane'a, to jedna śrubka mniej."
 "I uważaj na gorączkę. Gdy policja się zagrzeje, federalni zaczną liczyć twoje pieniądze."
-objective "Zarządzaj Rodziną (Tab). Przejmij miasto, zanim zrobi to Kane."
+objective "Zarządzaj Rodziną (K). Przejmij miasto, zanim zrobi to Kane."
 quest glowne "Odetnij Victora Kane'a od miasta: pokonaj albo przyłącz pozostałe rodziny i kontroluj co najmniej 5 dzielnic."
 tycoon start
 

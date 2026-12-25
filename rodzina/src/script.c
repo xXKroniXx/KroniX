@@ -1,6 +1,7 @@
 /* Maszyna wirtualna skryptów fabularnych + okno dialogowe i menu wyborów.
  * Dialogi i wybory zatrzymują gracza; "waitkill" pozwala walczyć, a skrypt czeka. */
 #include "engine.h"
+#include "kx_ui.h"
 
 enum { VS_IDLE, VS_RUN, VS_SAY, VS_MENU, VS_FADE, VS_WAIT, VS_WALK, VS_SHOP, VS_KILL, VS_TYCOON, VS_GOAL, VS_UI };
 /* VS_GOAL: misja czeka na cel, a gracz działa swobodnie (rozmowa z kimś innym zawiesza misję na chwilę);
@@ -30,10 +31,10 @@ static int hasBg;
 
 #define DLG_X 150.0f
 #define DLG_W 980.0f
-#define DLG_Y 528.0f
+#define DLG_Y 556.0f
 #define DLG_H 162.0f
 #define DLG_LINES 3
-#define DLG_FS 23.0f
+#define DLG_FS 25.0f
 
 int script_running(void) { return V.state != VS_IDLE && V.state != VS_GOAL; }
 float script_reading(void) { /* ~14 znaków na sekundę i chwila na decyzję */
@@ -114,7 +115,7 @@ static void say(const char *text, int sp) {
     snprintf(V.name, sizeof V.name, "%s", S.speakers[sp].name);
     if (S.speakers[sp].sprite[0] && strcmp(S.speakers[sp].sprite, "-")) V.portrait = human_portrait(human_find(S.speakers[sp].sprite));
   }
-  float width = V.portrait ? DLG_W - 230 : DLG_W - 70;
+  float width = DLG_W - 70;
   V.nlines = g_render ? d2_wrap(FONT_SANS, DLG_FS, text, width, V.lines, 32) : 1;
   if (!g_render) snprintf(V.lines[0], 256, "%s", text);
   if (V.nlines == 0) { V.nlines = 1; V.lines[0][0] = 0; }
@@ -430,7 +431,7 @@ static void menu_layout(float *x, float *y, float *w, float *rowH) {
   *w = 620;
   *x = (UI_W - *w) / 2;
   float h = V.mCount * *rowH;
-  *y = (V.hasText ? DLG_Y - 24 : UI_H - 80) - h;
+  *y = (V.hasText ? DLG_Y - 34 : UI_H - 90) - h;
 }
 static int menu_hit(int mx, int my) {
   if (V.state != VS_MENU || mx < 0) return -1;
@@ -441,48 +442,37 @@ static int menu_hit(int mx, int my) {
   return -1;
 }
 
+/* napisy filmowe: nazwisko kapitalikami, tekst wyśrodkowany na miękkim cieniu; litery pojawiają się w tempie mowy */
 static void draw_dialog(int full) {
-  float x = DLG_X, y = DLG_Y, w = DLG_W, h = DLG_H;
-  d2_shadow(x, y, w, h, 14, 24, 0xB0000000);
-  d2_grad(x, y, w, h, 0xF0181419, 0xF00E0B0E);
-  d2_rrect_line(x, y, w, h, 14, 1.5f, 0x80E8B84A);
-  d2_rect(x + 30, y, w - 60, 2, UI_GOLD);
-  float tx = x + 34, ty = y + 22;
-  if (V.portrait) {
-    float px = x + 22, py = y - 46, ps = 186;
-    d2_shadow(px, py, ps, ps, 12, 16, 0xA0000000);
-    d2_rrect(px, py, ps, ps, 12, 0xFF2A2430);
-    d2_grad(px + 4, py + 4, ps - 8, ps - 8, 0xFF4A3A42, 0xFF1A1418);
-    d2_image(V.portrait, px + 4, py + 4, ps - 8, ps - 8, 0, 1, 1, 0, 0xFFFFFFFF);
-    d2_rrect_line(px, py, ps, ps, 12, 2, UI_GOLD);
-    tx = x + 230;
-  }
+  int i0 = V.page * DLG_LINES, n = V.nlines - i0 < DLG_LINES ? V.nlines - i0 : DLG_LINES, remain = full ? 99999 : V.shown;
+  float y = DLG_Y + (DLG_LINES - n) * 10.0f, a = kxu_out(V.barT * 1.2f);
   if (V.name[0]) {
-    d2_text_sh(FONT_SERIF, 27, tx, ty - 6, V.name, UI_GOLD);
-    ty += 30;
+    float w = kxu_caps_w(FONT_BOLD, 16, V.name, 0.22f);
+    kxu_caps_c(FONT_BOLD, 16, UI_W / 2, y - 6, V.name, 0.22f, kxu_a(UI_GOLD, a));
+    d2_hgrad(UI_W / 2 - w / 2 - 110, y + 5, 92, 1.3f, 0x00D8B26A, kxu_a(UI_GOLD, a)); d2_hgrad(UI_W / 2 + w / 2 + 18, y + 5, 92, 1.3f, kxu_a(UI_GOLD, a), 0x00D8B26A);
   }
-  int remain = full ? 99999 : V.shown;
-  for (int i = V.page * DLG_LINES; i < V.nlines && i < (V.page + 1) * DLG_LINES; i++) {
+  y += 22;
+  for (int i = i0; i < i0 + n && remain > 0; i++) {
     int L = vis_len(V.lines[i]);
-    d2_text_n(FONT_SANS, DLG_FS, tx, ty, V.lines[i], UI_CREAM, remain);
+    d2_text_n(FONT_SANS, DLG_FS, UI_W / 2 - d2_text_w(FONT_SANS, DLG_FS, V.lines[i]) / 2, y, V.lines[i], kxu_a(0xFFFFF8EA, a), remain);
     remain -= L;
-    if (remain <= 0) break;
-    ty += 32;
+    y += 33;
   }
-  if (!full && V.shown >= V.pageChars && (g_frame / 20) % 2)
-    d2_text(FONT_SANS, 22, x + w - 44, y + h - 40, (V.page + 1) * DLG_LINES < V.nlines ? "\xe2\x96\xbc" : "\xe2\x96\xb6", UI_GOLD);
+  if (V.state == VS_SAY && V.shown >= V.pageChars) {
+    float p = 0.5f + 0.5f * sinf(g_time * 4);
+    kxu_diamond(UI_W / 2, UI_H - 20 + 2 * p, 5, kxu_a(UI_GOLD, 0.5f + 0.5f * p), 1);
+  }
 }
 
 void script_draw(void) {
   if (V.state == VS_UI) mission_overlay();
   int active = V.state == VS_SAY || V.state == VS_MENU;
-  V.barT += active ? 0.08f : -0.08f;
-  if (V.barT < 0) V.barT = 0;
-  if (V.barT > 1) V.barT = 1;
-  if (V.barT > 0) {
-    float bh = 70 * (1 - (1 - V.barT) * (1 - V.barT));
-    d2_rect(-200, 0, UI_W + 400, bh, 0xFF000000);
-    d2_rect(-200, UI_H - bh, UI_W + 400, bh + 200, 0xFF000000);
+  V.barT = kxu_to(kxu_id("kaszeta", 0), active ? 1 : 0, 0, 9);
+  if (V.barT > 0) { /* kaszeta filmowa i cień pod napisami */
+    float bh = 62 * (1 - (1 - V.barT) * (1 - V.barT));
+    d2_rect(-400, -200, UI_W + 800, 200 + bh, 0xFF000000);
+    d2_grad(-400, UI_H - 260, UI_W + 800, 261 - bh, 0x00000000, kxu_a(0xE8000000, V.barT));
+    d2_rect(-400, UI_H - bh, UI_W + 800, bh + 200, 0xFF000000);
   }
   if (V.state == VS_SAY) draw_dialog(0);
   if (V.state == VS_MENU) {
@@ -490,17 +480,14 @@ void script_draw(void) {
     float x, y, w, rh;
     menu_layout(&x, &y, &w, &rh);
     for (int i = 0; i < V.mCount; i++) {
-      int en = opt_enabled(i), sel = i == V.mCur;
-      float yy = y + i * rh;
-      d2_shadow(x, yy, w, rh - 6, 10, 10, 0x90000000);
-      d2_rrect(x, yy, w, rh - 6, 10, sel ? 0xF02A2218 : 0xE0141016);
-      d2_rrect_line(x, yy, w, rh - 6, 10, sel ? 2.0f : 1.0f, sel ? UI_GOLD : 0x50E8B84A);
+      int en = opt_enabled(i);
+      float yy = y + i * rh, k = kxu_to(kxu_id("opcja-d", i + V.mFirst * 16), i == V.mCur, 0, 15), e = kxu_out((kxu_age(kxu_id("opcja-w", i + V.mFirst * 16)) - i * 0.05f) / 0.3f);
       char num[8];
       snprintf(num, sizeof num, "%d", i + 1);
-      d2_circle(x + 24, yy + (rh - 6) / 2, 13, sel ? UI_GOLD : 0xFF3A3238);
-      d2_text_c(FONT_BOLD, 16, x + 24, yy + (rh - 6) / 2 - 10, num, sel ? 0xFF141016 : UI_GREY);
-      u32 col = !en ? UI_DIM : sel ? 0xFFFFE6A8 : UI_CREAM;
-      d2_text_sh(FONT_SANS, 20, x + 48, yy + 8, S.opts[V.mFirst + i].text, col);
+      kxu_chip(x - 20 * (1 - e), yy, w, rh - 6, e);
+      kxu_select(x - 20 * (1 - e), yy, w, rh - 6, k * e);
+      kxu_key(x + 12 + 6 * k, yy + 8, 24, num, e * (en ? 1 : 0.4f));
+      d2_text_sh(FONT_SANS, 20, x + 52 + 8 * k, yy + 8, S.opts[V.mFirst + i].text, kxu_a(!en ? UI_DIM : kxu_mix(UI_CREAM, 0xFFFFF1CC, k), e));
     }
   }
 }

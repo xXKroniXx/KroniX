@@ -3,6 +3,7 @@
  * cztery rywalizujące organizacje, biznesy, ludzie, akcje (także prowadzone osobiście w 3D),
  * dyplomacja, policja i federalne śledztwo podatkowe. */
 #include "engine.h"
+#include "kx_ui.h"
 #include <stdarg.h>
 #include <ctype.h>
 
@@ -1358,18 +1359,20 @@ int tycoon_debug_mission(int type, int target) {
 
 /* ================================================================ UI: warstwa zgodności (układ 480x270 -> wektorowe UI 1280x720) */
 #define KS (1280.0f / 480.0f)
-#define TFS 19.0f /* rozmiar tekstu */
+#define TFS 23.5f /* rozmiar pisma */
+#define TFN FONT_HAND
+#define PAPER 0xFFEDE1C6
 #define TSCREEN_W 480
 #define TSCREEN_H 270
+/* barwy atramentu na kremowym papierze księgi */
 static u32 pal(char c) {
   switch (c) {
-    case 'k': return 0xFF1A1C2C; case 'p': return 0xFF5D275D; case 'r': return 0xFFE0605A; case 'o': return 0xFFEF8D57;
-    case 'y': return 0xFFF2C46B; case 'l': return 0xFF9AE08A; case 'g': return 0xFF5AC07A; case 't': return 0xFF2E8A94;
-    case 'n': return 0xFF29366F; case 'b': return 0xFF3B5DC9; case 'c': return 0xFF6AB6F6; case 'a': return 0xFF8AEFF7;
-    case 'w': return 0xFFF0E6D0; case 's': return 0xFFA9B4C2; case 'd': return 0xFF6A7488; case 'e': return 0xFF333C57;
-    case 'f': return 0xFFF0C8A0; case 'u': return 0xFF8B5A3C; case 'v': return 0xFF5A3A28; case 'x': return 0xFF1F4D33;
-    case 'm': return 0xFFC0CAD6; case 'z': return 0xFFE8B84A; case 'j': return 0xFF7A2A3A; case 'q': return 0xFF3A2A4A;
-    case 'i': return 0xFF141016; default: return 0xFFFFFFFF;
+    case 'w': return 0xFF241B14; case 'm': return 0xFF3B2F24; case 's': return 0xFF5C4C3A; case 'd': return 0xFF927F66; /* atrament: ciemny, zwykły, jasny, wyblakły */
+    case 'z': return 0xFF7A1E24; case 'y': return 0xFF8E3A10; case 'r': return 0xFFB4281E; case 'o': return 0xFFA6561A;
+    case 'l': return 0xFF3C6A2A; case 'g': return 0xFF2F7A48; case 'c': return 0xFF2A5A86; case 'a': return 0xFF1D6572; case 't': return 0xFF1F6E78;
+    case 'b': return 0xFFD69A2E; case 'n': return 0xFF29366F; case 'p': return 0xFF5D275D; case 'k': return 0xFF1A1C2C; case 'e': return 0xFF333C57;
+    case 'f': return 0xFFB07A48; case 'u': return 0xFF8B5A3C; case 'v': return 0xFF5A3A28; case 'x': return 0xFF1F4D33;
+    case 'j': return 0xFF7A2A3A; case 'q': return 0xFF3A2A4A; case 'i': return 0xFF14100D; default: return 0xFF241B14;
   }
 }
 static u32 blend(u32 a, u32 b, int t) {
@@ -1381,17 +1384,22 @@ static u32 blend(u32 a, u32 b, int t) {
 static void gfx_rect(int x, int y, int w, int h, u32 c) { d2_rect(x * KS, y * KS, w * KS, h * KS, c); }
 static void gfx_rect_a(int x, int y, int w, int h, u32 c, int a) { d2_rect(x * KS, y * KS, w * KS, h * KS, WITH_A(c, a < 0 ? 0 : a > 255 ? 255 : a)); }
 static void gfx_vgrad(int x, int y, int w, int h, u32 t, u32 b) { d2_grad(x * KS, y * KS, w * KS, h * KS, t, b); }
-static void gfx_window(int x, int y, int w, int h) { ui_panel(x * KS, y * KS, w * KS, h * KS); }
-static int text_width(const char *s) { return (int)(d2_text_w(FONT_SANS, TFS, s) / KS + 0.5f); }
-static int text_draw(int x, int y, const char *s, u32 c) { return (int)(d2_text(FONT_SANS, TFS, x * KS, y * KS - 3, s, c) / KS); }
-static int text_draw_sh(int x, int y, const char *s, u32 c) { return (int)(d2_text_sh(FONT_SANS, TFS, x * KS, y * KS - 3, s, c) / KS); }
-static void text_draw_n(int x, int y, const char *s, u32 c, int n) { d2_text_n(FONT_SANS, TFS, x * KS, y * KS - 3, s, c, n); }
-static int text_wrap(const char *s, int maxw, char out[][256], int maxl) { return d2_wrap(FONT_SANS, TFS, s, maxw * KS, out, maxl); }
-static void portrait(const char *sprite, int x, int y, int sz) {
+static int text_width(const char *s) { return (int)(d2_text_w(TFN, TFS, s) / KS + 0.5f); }
+static int text_draw(int x, int y, const char *s, u32 c) { return (int)(d2_text(TFN, TFS, x * KS, y * KS - 5, s, c) / KS); }
+static int text_draw_sh(int x, int y, const char *s, u32 c) { return text_draw(x, y, s, c); } /* pismo na papierze nie rzuca cienia */
+static void text_draw_n(int x, int y, const char *s, u32 c, int n) { /* najwyżej n znaków */
+  char b[256]; int k = 0;
+  for (; s[k] && k < 255; k++) { if ((s[k] & 0xC0) != 0x80 && n-- <= 0) break; b[k] = s[k]; }
+  b[k] = 0;
+  text_draw(x, y, b, c);
+}
+static int text_wrap(const char *s, int maxw, char out[][256], int maxl) { return d2_wrap(TFN, TFS, s, maxw * KS, out, maxl); }
+static void portrait(const char *sprite, int x, int y, int sz) { /* odbitka z białą ramką */
   unsigned t = human_portrait(human_find(sprite));
-  d2_rrect(x * KS, y * KS, sz * KS, sz * KS, 8, 0xFF2A2430);
-  if (t) d2_image(t, x * KS + 3, y * KS + 3, sz * KS - 6, sz * KS - 6, 0, 1, 1, 0, 0xFFFFFFFF);
-  d2_rrect_line(x * KS, y * KS, sz * KS, sz * KS, 8, 1.5f, 0xA0E8B84A);
+  float X = x * KS, Y = y * KS, q = sz * KS;
+  d2_shadow(X + 2, Y + 3, q, q, 2, 9, 0x80301C08);
+  d2_rect(X, Y, q, q, 0xFFF8F2E2); d2_rect(X + 5, Y + 5, q - 10, q - 10, 0xFF3A3028);
+  if (t) d2_image(t, X + 5, Y + 5, q - 10, q - 10, 0, 1, 1, 0, 0xFFF6E4C4);
 }
 
 /* ================================================================ UI: narzędzia */
@@ -1413,16 +1421,34 @@ static Zone *zone_at(void) {
 
 static void text_r(int xr, int y, const char *s, u32 c) { text_draw_sh(xr - text_width(s), y, s, c); }
 static void text_c(int xc, int y, const char *s, u32 c) { text_draw_sh(xc - text_width(s) / 2, y, s, c); }
-static void bar(int x, int y, int w, int h, int v, int max, u32 c) {
-  float r = h * KS * 0.5f;
-  d2_rrect(x * KS, y * KS, w * KS, h * KS, r, 0xFF221C24);
-  float f = max > 0 ? (w * KS - 4) * CLAMP(v, 0, max) / max : 0;
-  if (f > 1) d2_rrect(x * KS + 2, y * KS + 2, f, h * KS - 4, r - 2, c);
+static void bar(int x, int y, int w, int h, int v, int max, u32 c) { /* słupek kreskowany atramentem */
+  float X = x * KS, Y = y * KS, w1 = w * KS, h1 = h * KS;
+  float f = max > 0 ? w1 * CLAMP(v, 0, max) / max : 0;
+  d2_rect(X, Y, w1, h1, 0x18301C08);
+  if (f > 1) {
+    d2_rect(X, Y, f, h1, WITH_A(c, 150));
+    d2_clip(X, Y, f, h1);
+    for (float q = X - h1; q < X + f; q += 7) d2_line(q, Y + h1, q + h1, Y, 1.6f, WITH_A(c, 190));
+    d2_noclip();
+  }
+  d2_rrect_line(X, Y, w1, h1, 1, 1.3f, 0xA0382818);
 }
-static void panel(int x, int y, int w, int h) {
-  d2_shadow(x * KS, y * KS, w * KS, h * KS, 12, 14, 0x80000000);
-  d2_grad(x * KS, y * KS, w * KS, h * KS, 0xE81A161C, 0xE8100D12);
-  d2_rrect_line(x * KS, y * KS, w * KS, h * KS, 10, 1.2f, 0x60E8B84A);
+static void paper(float x, float y, float w, float h) {
+  d2_shadow(x + 2, y + 5, w, h, 3, 16, 0xA0000000);
+  d2_grad(x, y, w, h, PAPER, 0xFFDCCBA6);
+  d2_hgrad(x, y, 26, h, 0x30483018, 0x00483018); d2_hgrad(x + w - 26, y, 26, h, 0x00483018, 0x30483018);
+}
+static void panel(int x, int y, int w, int h) { /* strona księgi: papier w linie, przy marginesie czerwona kreska */
+  float X = x * KS, Y = y * KS, W1 = w * KS, H1 = h * KS;
+  paper(X, Y, W1, H1);
+  for (int k = 0; k * 12 + 30 < h - 8; k++) d2_rect(X + 10, Y + (k * 12 + 30) * KS + 1, W1 - 20, 1, 0x2C4A6A8A);
+}
+/* okienko: osobna kartka wsunięta do księgi */
+static void gfx_window(int x, int y, int w, int h) {
+  float X = x * KS, Y = y * KS;
+  d2_shadow(X, Y, w * KS, h * KS, 3, 40, 0xD0000000);
+  paper(X, Y, w * KS, h * KS);
+  d2_rrect_line(X + 7, Y + 7, w * KS - 14, h * KS - 14, 1, 1, 0x50382818);
 }
 static void fmt_money(char *b, int n, int v) {
   int a = v < 0 ? -v : v;
@@ -1717,7 +1743,7 @@ enum { MK_INFO = 1, MK_EVENT, MK_DIST, MK_BUILD, MK_BIZ, MK_MANAGER, MK_MAN, MK_
 typedef struct {
   int kind, a, b;
   char title[64];
-  char text[8][100]; int ntext;
+  char text[8][200]; int ntext;
   char opt[MOPT][72]; char desc[MOPT][100]; int en[MOPT], val[MOPT]; int nopt, cur, scroll;
   int pick[MAXMEN]; int soldiers;
 } Modal;
@@ -1737,7 +1763,7 @@ static Modal *mopen(int kind, const char *title) {
 }
 static void mtext(Modal *m, const char *fmt, ...) {
   if (m->ntext >= 8) return;
-  va_list ap; va_start(ap, fmt); vsnprintf(m->text[m->ntext++], 100, fmt, ap); va_end(ap);
+  va_list ap; va_start(ap, fmt); vsnprintf(m->text[m->ntext++], 200, fmt, ap); va_end(ap);
 }
 static void mopt(Modal *m, int en, int val, const char *desc, const char *fmt, ...) {
   if (m->nopt >= MOPT) return;
@@ -2153,7 +2179,7 @@ void tycoon_update(void) {
   }
   if (in.pressed[BTN_A]) { tab_activate(); return; }
   if (in.pressed[BTN_N]) { tycoon_end_day(); if (g_mode == MODE_TYCOON && !T.ended) after_day(); return; }
-  if (in.pressed[BTN_B] || in.pressed[BTN_TAB]) { close_ledger(); sfx_play(SFX_CANCEL); }
+  if (in.pressed[BTN_B] || in.pressed[BTN_TAB] || in.pressed[BTN_BOOK]) { close_ledger(); sfx_play(SFX_CANCEL); }
 }
 
 /* ---------------------------------------------------------------- rysowanie zakładek */
@@ -2161,8 +2187,8 @@ void tycoon_update(void) {
 #define CH 214
 
 static void draw_row_bg(int x, int y, int w, int h, int selected, int idx) {
-  if (selected) { gfx_rect_a(x, y, w, h, pal('b'), 90); gfx_rect(x, y, 2, h, pal('y')); }
-  else if (idx % 2) gfx_rect_a(x, y, w, h, RGB(0x30, 0x28, 0x38), 60);
+  float k = kxu_to(kxu_id("ks-wiersz", tab * 64 + idx), selected ? 1 : 0, 0, 16);
+  if (k > 0.01f) { d2_hgrad(x * KS, y * KS, w * KS * k, h * KS, WITH_A(0xE2A93C, 150), WITH_A(0xE2A93C, 50)); d2_rect(x * KS, y * KS, 4, h * KS, 0xFF7A1E24); }
   zone(x, y, w, h, Z_ROW, idx);
 }
 
@@ -2193,10 +2219,10 @@ static void draw_over(void) {
 #undef LINE
   /* przycisk końca dnia */
   int bx = 16, by = CY + CH - 26, bw = 210, bh = 18;
-  int sel = 1;
-  gfx_rect(bx, by, bw, bh, sel ? RGB(0x6a, 0x4a, 0x18) : RGB(0x30, 0x24, 0x14));
-  gfx_rect(bx, by + bh - 2, bw, 2, pal('z'));
-  text_c(bx + bw / 2, by + 4, "Zakończ dzień  ▶", pal('y'));
+  d2_corner(D2_CHAMFER);
+  d2_rrect(bx * KS, by * KS, bw * KS, bh * KS, 7, 0xFF651A20); d2_rrect_line(bx * KS + 4, by * KS + 4, bw * KS - 8, bh * KS - 8, 5, 1.2f, 0xC0D8B26A);
+  d2_corner(D2_ROUND);
+  kxu_caps_c(FONT_BOLD, 17, (bx + bw / 2) * KS, by * KS + 12, "Zakończ dzień", 0.2f, 0xFFF7E3B4);
   zone(bx, by, bw, bh, Z_NEXT, 0);
 
   panel(240, CY, 232, CH);
@@ -2215,15 +2241,15 @@ static void draw_map(void) {
   panel(8, CY, 288, CH);
   int ox = 0, oy = CY - 40;
   /* jezioro */
-  gfx_vgrad(254, CY + 4, 38, CH - 8, RGB(0x1a, 0x30, 0x58), RGB(0x10, 0x20, 0x40));
-  for (int i = 0; i < 14; i++) gfx_rect(258 + (i * 13) % 30, CY + 12 + i * 15, 6, 1, RGB(0x40, 0x60, 0x90));
-  text_draw(258, CY + CH - 16, "Jez.", RGB(0x60, 0x80, 0xb0));
+  gfx_vgrad(254, CY + 4, 38, CH - 8, 0xFFB4CBD0, 0xFF8FB0BC);
+  for (int i = 0; i < 14; i++) gfx_rect(258 + (i * 13) % 30, CY + 12 + i * 15, 6, 1, 0xFF6E95A5);
+  text_draw(258, CY + CH - 16, "Jez.", 0xFF2F5C70);
   for (int d = 0; d < ND; d++) {
     const DistTpl *t = &DT[d];
     int x = t->x + ox, y = t->y + oy, w = t->w, h = t->h;
     int own = T.d[d].owner;
     u32 c = fcol(own);
-    gfx_rect(x, y, w, h, blend(RGB(0x18, 0x14, 0x20), c, own < 0 ? 40 : 110));
+    gfx_rect(x, y, w, h, blend(0xFFE2D2AC, c, own < 0 ? 26 : 104));
     /* paski wpływów */
     int bx = x + 3;
     for (int f = 0; f < NF; f++) {
@@ -2231,10 +2257,10 @@ static void draw_map(void) {
       if (bw > 0) { gfx_rect(bx, y + h - 6, bw, 3, fcol(f)); bx += bw; }
     }
     int sel = tsel[TAB_MAP] == d;
-    u32 bc = sel ? pal('y') : RGB(0x08, 0x06, 0x0c);
+    u32 bc = sel ? 0xFF7A1E24 : 0xFF6A5236;
     gfx_rect(x, y, w, 1, bc); gfx_rect(x, y + h - 1, w, 1, bc); gfx_rect(x, y, 1, h, bc); gfx_rect(x + w - 1, y, 1, h, bc);
     if (sel) { gfx_rect(x + 1, y + 1, w - 2, 1, bc); gfx_rect(x + 1, y + h - 2, w - 2, 1, bc); }
-    text_c(x + w / 2, y + 4, t->name, sel ? pal('y') : pal('w'));
+    text_c(x + w / 2, y + 4, t->name, pal('w'));
     int nb = biz_in(d);
     char b[16];
     if (nb) { snprintf(b, sizeof b, "$ x%d", nb); text_c(x + w / 2, y + 15, b, pal('l')); }
@@ -2420,7 +2446,7 @@ static void draw_fam(void) {
     int h = 52;
     panel(8, y, 464, h);
     zone(8, y, 464, h, Z_ROW, r);
-    if (tsel[TAB_FAM] == r) { gfx_rect(8, y, 3, h, pal('y')); gfx_rect_a(11, y + 1, 461, h - 2, pal('b'), 50); }
+    if (tsel[TAB_FAM] == r) { d2_hgrad(8 * KS, y * KS, 464 * KS, h * KS, 0x70E2A93C, 0x18E2A93C); gfx_rect(8, y, 2, h, 0xFF7A1E24); }
     portrait(FT[f].sprite, 16, y + 5, 42);
     if (!fam_alive(f)) gfx_rect_a(16, y + 5, 42, 42, RGB(0, 0, 0), 150);
     text_draw_sh(66, y + 5, FT[f].name, pal(FT[f].col));
@@ -2433,7 +2459,7 @@ static void draw_fam(void) {
     text_draw_sh(66, y + 31, s, sc);
     if (fam_alive(f)) {
       text_draw(220, y + 6, "Stosunki", pal('s'));
-      gfx_rect(290, y + 7, 120, 7, RGB(0x10, 0x0c, 0x14));
+      gfx_rect(290, y + 7, 120, 7, 0x20301C08);
       int c = 290 + 60, v = F->rel * 60 / 100;
       if (v >= 0) gfx_rect(c, y + 8, v, 5, pal('l')); else gfx_rect(c + v, y + 8, -v, 5, pal('r'));
       gfx_rect(c, y + 6, 1, 9, pal('w'));
@@ -2472,7 +2498,7 @@ static void ctext(int font, float size, float cx, float y, const char *s, u32 co
 static void draw_news(Modal *m) {
   float W = 780, Hh = 560, x = (UI_W - W) / 2, y = (UI_H - Hh) / 2;
   u32 ink = 0xFF1C1814, ink2 = 0xFF3A342C;
-  d2_rect(0, 0, UI_W, UI_H, 0x9A000000);
+  d2_rect(-400, -200, UI_W + 800, UI_H + 400, 0x9A000000);
   d2_shadow(x, y, W, Hh, 4, 22, 0xC0000000);
   d2_grad(x, y, W, Hh, 0xFFEDE5CF, 0xFFDCD0B2);
   d2_rrect_line(x + 10, y + 10, W - 20, Hh - 20, 2, 1.0f, 0x60302820);
@@ -2511,7 +2537,7 @@ static void draw_news(Modal *m) {
   /* przycisk */
   float bw = 260, bh = 44, bx = cx - bw / 2, by = y + Hh - 72;
   d2_rrect(bx, by, bw, bh, 6, m->cur == 0 ? 0xFF2A221A : 0xFF4A3E30);
-  ctext(FONT_BOLD, 21, cx, by + 10, m->opt[0], 0xFFF0E6D0);
+  ctext(FONT_BOLD, 21, cx, by + 10, m->opt[0], 0xFFF3EADA);
   zone((int)(bx / KS), (int)(by / KS), (int)(bw / KS), (int)(bh / KS), Z_MOPT, 0);
 }
 
@@ -2523,10 +2549,10 @@ static void draw_modal(Modal *m) {
   int h = 30 + lines * 11 + (lines ? 6 : 0) + vis * 12 + 30;
   int x = (TSCREEN_W - w) / 2, y = (TSCREEN_H - h) / 2;
   if (y < 4) y = 4;
-  gfx_rect_a(0, 0, TSCREEN_W, TSCREEN_H, RGB(0, 0, 0), 110);
+  d2_rect(-400, -200, UI_W + 800, UI_H + 400, 0x8C000000);
   gfx_window(x, y, w, h);
   text_draw_sh(x + 10, y + 7, m->title, pal('z'));
-  gfx_rect(x + 8, y + 19, w - 16, 1, RGB(0x6a, 0x52, 0x2a));
+  gfx_rect(x + 8, y + 20, w - 16, 1, 0x807A1E24);
   int yy = y + 25;
   for (int i = 0; i < lines; i++) { text_draw(x + 10, yy, m->text[i], pal('m')); yy += 11; }
   if (lines) yy += 6;
@@ -2534,7 +2560,7 @@ static void draw_modal(Modal *m) {
   if (m->cur >= m->scroll + vis) m->scroll = m->cur - vis + 1;
   for (int i = m->scroll; i < m->nopt && i < m->scroll + vis; i++) {
     int sel = i == m->cur;
-    if (sel) gfx_rect_a(x + 5, yy - 1, w - 10, 12, pal('b'), 90);
+    if (sel) d2_hgrad((x + 5) * KS, (yy - 1) * KS, (w - 10) * KS, 12 * KS, 0xA0E2A93C, 0x30E2A93C);
     if (sel) text_draw(x + 8, yy, "▶", pal('y'));
     u32 oc = !m->en[i] ? pal('d') : sel ? pal('y') : pal('w');
     char *tabc = strchr(m->opt[i], '\t');
@@ -2553,36 +2579,37 @@ static void draw_modal(Modal *m) {
   if (m->desc[m->cur][0]) {
     char dl[3][256];
     int n = text_wrap(m->desc[m->cur], w - 20, dl, 2);
-    gfx_rect(x + 8, y + h - 27, w - 16, 1, RGB(0x3a, 0x2c, 0x1a));
+    gfx_rect(x + 8, y + h - 27, w - 16, 1, 0x40382818);
     for (int i = 0; i < n; i++) text_draw(x + 10, y + h - 24 + i * 10, dl[i], pal('s'));
   }
 }
 
 void tycoon_draw(void) {
   nz = 0;
-  /* tło: skórzana okładka */
-  d2_grad(0, 0, UI_W, UI_H, 0xFF2A1C16, 0xFF0E0A0A);
-  d2_grad(0, 0, UI_W, 120, 0x50000000, 0x00000000);
-  /* nagłówek */
-  d2_grad(0, 0, UI_W, 50, 0xFF100C0E, 0xFF1A1418);
-  d2_rect(0, 50, UI_W, 2, UI_GOLD);
-  d2_text_sh(FONT_SERIF, 30, 22, 8, "Księga Rodziny", UI_GOLD);
+  ui_back(0.55f);
+  /* nagłówek nad księgą */
   char ds[40], b[64], mm[32];
+  d2_text_sh(FONT_SERIF, 34, 24, 6, "Księga Rodziny", UI_GOLD);
   date_str(T.day, ds, sizeof ds);
   snprintf(b, sizeof b, "Dzień %d  \xe2\x80\xa2  %s", T.day + 1, ds);
-  d2_text_c(FONT_SANS, 20, UI_W / 2 + 20, 13, b, UI_CREAM);
+  kxu_caps_c(FONT_BOLD, 14, UI_W / 2 + 20, 20, b, 0.16f, UI_CREAM);
   fmt_money(mm, sizeof mm, H.gold);
-  d2_text_r(FONT_BOLD, 24, UI_W - 22, 11, mm, H.gold < 0 ? UI_RED : 0xFF9AE08A);
-  /* zakładki */
+  d2_text_r(FONT_COND, 30, UI_W - 24, 7, mm, H.gold < 0 ? UI_RED : 0xFFFFF1CC);
+  /* skórzana okładka z okuciami wystaje spod stron */
+  float bx = 6, by = 35 * KS, bw = UI_W - 12, bh = 220 * KS;
+  d2_shadow(bx, by, bw, bh, 10, 30, 0xE0000000);
+  d2_rrect_grad(bx, by, bw, bh, 9, 0xFF4A1A1C, 0xFF2A0E10);
+  d2_rrect_line(bx + 4, by + 4, bw - 8, bh - 8, 7, 1.4f, 0x90D8B26A);
+  for (int c = 0; c < 4; c++) { float X = c & 1 ? bx + bw : bx, Y = c & 2 ? by + bh : by, sx = c & 1 ? -1 : 1, sy = c & 2 ? -1 : 1, q[8] = {X, Y, X + sx * 30, Y, X, Y + sy * 30, X, Y + sy * 30}; u32 g[4] = {0xFFE8C986, 0xFFB08A48, 0xFFB08A48, 0xFFB08A48}; d2_quad(q, g); }
+  /* zakładki: karteczki wystające ponad strony */
   int tw = 66, tx = 9;
   for (int i = 0; i < TAB_N; i++) {
     int x = tx + i * tw;
-    int sel = i == tab;
-    float X = x * KS, Y = 22 * KS, Wd = (tw - 3) * KS, Hd = 13 * KS;
-    if (sel) { d2_rrect(X, Y, Wd, Hd, 8, 0xFF4A3618); d2_rrect_line(X, Y, Wd, Hd, 8, 1.5f, UI_GOLD); }
-    else d2_rrect(X, Y, Wd, Hd, 8, 0xFF1C1618);
-    d2_text_c(sel ? FONT_BOLD : FONT_SANS, 18, X + Wd / 2, Y + 7, TABN[i], sel ? 0xFFFFE6A8 : UI_GREY);
-    zone(x, 22, tw - 2, 13, Z_TAB, i);
+    float k = kxu_to(kxu_id("ks-tab", i), i == tab ? 1 : 0, 0, 14), X = x * KS, Wd = (tw - 3) * KS, Y = 22 * KS - 3 * k, Hd = 38 * KS - Y + 2;
+    d2_shadow(X, Y, Wd, Hd - 6, 6, 8, 0x80000000);
+    d2_rrect_grad(X, Y, Wd, Hd + 6, 7, kxu_mix(0xFF9C8660, PAPER, k), kxu_mix(0xFF7E6A48, PAPER, k));
+    kxu_caps_c(FONT_BOLD, 14, X + Wd / 2, Y + 11, TABN[i], 0.1f, kxu_mix(0xFF2E2216, 0xFF7A1E24, k));
+    zone(x, 22, tw - 2, 15, Z_TAB, i);
   }
   switch (tab) {
     case TAB_OVER: draw_over(); break;
@@ -2594,13 +2621,11 @@ void tycoon_draw(void) {
     case TAB_LOG: draw_log(); break;
   }
   /* stopka */
-  gfx_rect(0, 255, TSCREEN_W, 15, RGB(0x0c, 0x08, 0x0a));
-  gfx_rect(0, 255, TSCREEN_W, 1, RGB(0x6a, 0x52, 0x2a));
-  text_draw(8, 258, "←→ zakładki  ↑↓ wybór  E wybierz", pal('d'));
-  text_draw_sh(206, 258, "N: koniec dnia", pal('y'));
-  zone(204, 256, 80, 14, Z_NEXT, 0);
-  text_r(TSCREEN_W - 8, 258, "Esc/Tab: do miasta", pal('s'));
-  zone(TSCREEN_W - 110, 256, 110, 14, Z_BACK, 0);
+  kxu_hints(24, UI_H - 32, 15, "A||D|zakładki|W||S|wybór|E|wybierz", 1);
+  kxu_hints_c(UI_W / 2 + 60, UI_H - 32, 15, "N|koniec dnia", 1);
+  zone(210, 256, 80, 14, Z_NEXT, 0);
+  kxu_hints_r(UI_W - 24, UI_H - 32, 15, "K|do miasta", 1);
+  zone(TSCREEN_W - 80, 256, 80, 14, Z_BACK, 0);
   if (md) draw_modal(&MD[md - 1]);
 }
 

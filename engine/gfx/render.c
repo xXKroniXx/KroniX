@@ -1589,6 +1589,7 @@ void rt_begin(RTarget *t, uint32_t clear) {
   M4 id = m4_identity();
   glUniformMatrix4fv(R.wBones, 1, GL_FALSE, id.m);
 }
+static M4 portraitVP;
 /* portret: kamera patrzy z eye na target, oświetlenie studyjne (klucz + kontra), bez mgły */
 void r_portrait_begin(RTarget *t, V3 eye, V3 target, float fov) {
   rt_begin(t, 0x00000000);
@@ -1598,6 +1599,7 @@ void r_portrait_begin(RTarget *t, V3 eye, V3 target, float fov) {
   M4 rot = m4_mul(m4_rotx(-pitch), m4_roty(3.14159265f - yaw));
   M4 view = m4_mul(rot, m4_translate(-eye.x, -eye.y, -eye.z));
   M4 vp = m4_mul(proj, view);
+  portraitVP = vp;
   glUniformMatrix4fv(R.wVP, 1, GL_FALSE, vp.m);
   glUniform3f(R.wCam, eye.x, eye.y, eye.z);
   glUniform1f(uloc(R.world, "uOut"), 0); glUniform1f(uloc(R.world, "uShadow"), 0);
@@ -1621,6 +1623,24 @@ void r_portrait_begin(RTarget *t, V3 eye, V3 target, float fov) {
   glUniform4fv(R.wLCol, 1, col);
   glUniform1i(R.wNL, 1);
 }
+void r_portrait_light(V3 d, V3 key, V3 sky, V3 gnd) {
+  d = v3norm(d);
+  glUniform3f(R.wSunDir, d.x, d.y, d.z);
+  glUniform3f(R.wSunCol, key.x, key.y, key.z);
+  glUniform3f(R.wAmbSky, sky.x, sky.y, sky.z);
+  glUniform3f(R.wAmbGround, gnd.x, gnd.y, gnd.z);
+}
+void r_portrait_project(V3 p, float *u, float *v) {
+  const float *m = portraitVP.m;
+  float x = m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12], y = m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13], w = m[3] * p.x + m[7] * p.y + m[11] * p.z + m[15];
+  if (w < 1e-4f) w = 1e-4f;
+  *u = 0.5f + 0.5f * x / w; *v = 0.5f - 0.5f * y / w;
+}
+void rt_mipmaps(RTarget *t) {
+  glBindTexture(GL_TEXTURE_2D, t->tex);
+  glGenerateMipmap(GL_TEXTURE_2D);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+}
 void r_portrait_end(void) {
   glUniform1i(R.wVM, 0);
   rt_end();
@@ -1629,6 +1649,37 @@ void r_portrait_end(void) {
 void rt_end(void) {
   glBindFramebuffer(GL_FRAMEBUFFER, R.msaaActive ? R.msFbo : R.hdrFbo);
   glViewport(0, 0, R.rw, R.rh);
+}
+
+/* rozmyta kopia kadru: korzysta z buforów poświaty (po r_frame_end są wolne) */
+unsigned r_backdrop(void) {
+  if (!R.bFbo[4]) return 0;
+  glDisable(GL_BLEND);
+  glDisable(GL_DEPTH_TEST);
+  glDisable(GL_SCISSOR_TEST);
+  glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+  glBindFramebuffer(GL_DRAW_FRAMEBUFFER, R.bFbo[0]);
+  glBlitFramebuffer(0, 0, g_winW, g_winH, 0, 0, R.bw[0], R.bh[0], GL_COLOR_BUFFER_BIT, GL_LINEAR);
+  glActiveTexture(GL_TEXTURE0);
+  glUseProgram(R.down);
+  glUniform1i(uloc(R.down, "uSrc"), 0);
+  for (int l = 1; l < 3; l++) {
+    glBindFramebuffer(GL_FRAMEBUFFER, R.bFbo[l * 2]);
+    glViewport(0, 0, R.bw[l], R.bh[l]);
+    glBindTexture(GL_TEXTURE_2D, R.bTex[(l - 1) * 2]);
+    fullscreen();
+  }
+  glUseProgram(R.blur);
+  glUniform1i(uloc(R.blur, "uSrc"), 0);
+  for (int it = 0; it < 4; it++) {
+    glBindFramebuffer(GL_FRAMEBUFFER, R.bFbo[5 - (it & 1)]);
+    glUniform2f(uloc(R.blur, "uDir"), it & 1 ? 0 : 1, it & 1 ? 1 : 0);
+    glBindTexture(GL_TEXTURE_2D, R.bTex[4 + (it & 1)]);
+    fullscreen();
+  }
+  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  glViewport(0, 0, g_winW, g_winH);
+  return R.bTex[4];
 }
 
 /* ---------------------------------------------------------------- zrzut ekranu (BMP 24-bit) */

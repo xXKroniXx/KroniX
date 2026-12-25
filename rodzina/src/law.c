@@ -3,6 +3,7 @@
  * Punkty P sumują przewinienia; progi zamieniają je na odznaki. Dopóki nikt nie widzi gracza, biegnie czas
  * poszukiwań — po nim pościg się kończy. */
 #include "engine.h"
+#include "kx_ui.h"
 #include "town_int.h"
 
 static const float PTS[CR_COUNT] = {14, 20, 32, 16, 9, 12, 34, 45};
@@ -287,27 +288,24 @@ void law_update(void) {
 }
 
 /* ---------------------------------------------------------------- HUD */
-void law_draw_hud(void) {
-  if (!L.stars) return;
-  float x = UI_W - 196, y = 282;
+void law_draw_hud(float y) {
+  float a = kxu_to(kxu_id("hud-gwiazdy", 0), L.stars ? 1 : 0, 0, 8);
+  if (a < 0.02f) return;
   int hid = law_hidden(), blink = hid && ((g_frame / 18) & 1);
-  d2_rrect(x, y, 168, 34, 9, 0xC8121016);
-  for (int k = 0; k < 5; k++) {
-    u32 c = k < L.stars ? (blink ? 0xFF6A5A30 : 0xFFFFC840) : 0xFF34323A;
-    d2_text(FONT_SANS, 25, x + 9 + k * 31, y + 1, "\xe2\x98\x85", c);
+  float xr = UI_W - 40;
+  for (int k = 0; k < 5; k++) { /* odznaki: zapalają się po kolei z lekkim odbiciem */
+    float on = kxu_to(kxu_id("hud-gwiazdy", 1 + k), k < L.stars ? 1 : 0, 0, 9), sz = 25 + 9 * on * (1 - on) * 4, x = xr - (4 - k) * 30 - 14;
+    u32 c = kxu_mix(0x5A1A130E, blink ? 0xFF8A743C : 0xFFFFCB4E, on);
+    d2_text_c(FONT_SANS, sz, x, y + 14 - sz * 0.62f, "\xe2\x98\x85", kxu_a(c, a));
   }
   if (hid) {
-    float k = 1 - L.searchT / fmaxf(1, L.limit);
-    d2_rrect(x, y + 38, 168, 5, 2, 0x90101018);
-    d2_rrect(x, y + 38, 168 * CLAMP(k, 0, 1), 5, 2, 0xFF7FB2F0);
-    d2_text_r(FONT_SANS, 14, x + 168, y + 46, "Szukają cię. Nie daj się zobaczyć", UI_BLUE);
+    kxu_meter(xr - 148, y + 36, 148, 4, 1 - L.searchT / fmaxf(1, L.limit), 0, kxu_a(UI_BLUE, a));
+    d2_text_r(FONT_SANS, 15, xr, y + 42, "Szukają cię. Nie daj się zobaczyć", kxu_a(UI_BLUE, a));
   }
   if (L.cuff > 0.02f) {
-    float w = 300, bx = (UI_W - w) / 2, by = UI_H * 0.62f;
-    d2_rrect(bx - 14, by - 32, w + 28, 58, 10, 0xD0121016);
-    d2_text_c(FONT_BOLD, 18, UI_W / 2, by - 26, car_player() >= 0 ? "Zatrzymują cię! Gaz do dechy!" : "Zatrzymują cię! Uciekaj!", UI_RED);
-    d2_rrect(bx, by + 4, w, 10, 5, 0xFF2A2228);
-    d2_rrect(bx, by + 4, w * L.cuff, 10, 5, 0xFFE05040);
+    float by = UI_H * 0.64f;
+    kxu_caps_c(FONT_BOLD, 17, UI_W / 2, by - 26, car_player() >= 0 ? "Zatrzymują cię! Gaz do dechy!" : "Zatrzymują cię! Uciekaj!", 0.1f, UI_RED);
+    kxu_meter(UI_W / 2 - 150, by + 4, 300, 8, L.cuff, 15, UI_RED);
   }
 }
 /* radiowozy i obszar poszukiwań na minimapie */
@@ -315,7 +313,7 @@ void law_blips(float cx, float cy, float ts, float ca, float sa, float lim) {
   float ox, oz;
   for (int k = 0, r; (r = garage_marker(k, &ox, &oz)) != 0; k++) { /* własne auta */
     if (r < 0) continue;
-    float wx = ox - W.px, wz = oz - W.pz, sx = -(wx * ca - wz * sa) * ts, sy = -(wx * sa + wz * ca) * ts, l = fmaxf(fabsf(sx), fabsf(sy));
+    float wx = ox - W.px, wz = oz - W.pz, sx = -(wx * ca - wz * sa) * ts, sy = -(wx * sa + wz * ca) * ts, l = sqrtf(sx * sx + sy * sy);
     if (l > lim) { sx *= lim / l; sy *= lim / l; }
     d2_rrect(cx + sx - 6, cy + sy - 4.5f, 12, 9, 3, 0xC0000000);
     d2_rrect(cx + sx - 4.5f, cy + sy - 3, 9, 6, 2, 0xFF6AD08A);
@@ -324,7 +322,7 @@ void law_blips(float cx, float cy, float ts, float ca, float sa, float lim) {
   for (int i = 0; i < cars_count(); i++) {
     CarInfo c;
     if (i == car_player() || !cars_info(i, &c) || !c.cop || c.hp <= 0) continue;
-    float wx = c.x - W.px, wz = c.z - W.pz, sx = -(wx * ca - wz * sa) * ts, sy = -(wx * sa + wz * ca) * ts, l = fmaxf(fabsf(sx), fabsf(sy));
+    float wx = c.x - W.px, wz = c.z - W.pz, sx = -(wx * ca - wz * sa) * ts, sy = -(wx * sa + wz * ca) * ts, l = sqrtf(sx * sx + sy * sy);
     if (l > lim) { sx *= lim / l; sy *= lim / l; }
     int on = (g_frame / 12 + i) & 1;
     d2_circle(cx + sx, cy + sy, 6.5f, 0xC0000000);
