@@ -10,12 +10,13 @@ enum {
   L_CORRUGATED, L_WATER, L_POSTER1, L_POSTER2, L_POSTER3, L_SIGNS, L_NEON, L_TABLECLOTH, L_LEATHER,
   L_VELVET, L_BOOKS, L_STAINED, L_GRASS, L_TIN_CEILING, L_WAINSCOT, L_TILE_WHITE, L_FOLIAGE,
   L_FENCE, L_GRATE, L_SKYLINE, L_NEWSPAPER, L_MAPWALL, L_MARBLE, L_BOTTLES, L_PAINTING, L_FIRE, L_GRAVEL,
-  L_PAINT, L_CHROME, L_TIRE,
+  L_PAINT, L_CHROME, L_TIRE, L_CARPAINT /* lakier samochodowy (MK_COAT) */,
   /* duże miasto */
   L_GRANITE, L_SAND, L_DIRT, L_ROCK, L_WILDGRASS, L_SIDING, L_SHINGLE, L_TERRACOTTA, L_RIVET, L_MULLION, L_GARAGE,
   L_SIGNS2, L_HAIR, L_PINSTRIPE, L_HERRINGBONE, L_EYES, L_GHOST, L_STREETS, L_FAR_BRICK, L_FAR_STONE, L_FAR_DECO,
   L_BARK, L_TWEED, L_LINEN, L_LEAF, L_FIR, L_PRISM, L_VIEW_DAY, L_VIEW_NIGHT,
   L_SHOPWIN, L_SHOPWIN_LAST = L_SHOPWIN + 15, /* 16 wystaw sklepowych (MK_DISPLAY), po jednej na branżę */
+  L_RAMA, L_RAMA_LAST = L_RAMA + 2, /* ramy okien: 1, 2 i 3x2 szyby w skrzydle */
   L_OKNO, L_OKNO_LAST = L_OKNO + 9, /* okna z pokojem w głębi: 5 po ciemku, 5 z lampą */
   L_PROP0, L_PROP_LAST = L_PROP0 + 13, /* wypalone tekstury mebli i rekwizytów ze skanów (tools/props/bake.py) */
   L_FACE0, L_FACE_LAST = L_FACE0 + 8, /* twarze: 5 męskich, 3 kobiece, dziecko */

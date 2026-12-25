@@ -37,7 +37,7 @@ typedef struct {
 
 static Car cars[MAXCARS];
 static int ncars, drive = -1, enterT;
-static GMesh carMesh[8][NCOL], wheelMesh[8];
+static GMesh carPaint[8][2], carRest[8][2], wheelMesh[2][2]; /* [..][1] = wersja uproszczona na dal i do cieni */
 static float camYaw, camOff, camDist = 3.6f, camT;
 static int camInit;
 
@@ -51,171 +51,19 @@ typedef struct {
   float vmax, accel, grip; /* prędkość max (kafle/s), przyspieszenie, przyczepność skrętu */
   int fixedCol;        /* 0 = kolor z palety */
   uint32_t col;
+  float lx;            /* reflektory (x) */
 } VSpec;
 const int VPRICE[VT_N] = {450, 620, 1400, 2600, 380, 0, 700, 520};
 static const VSpec VS[VT_N] = {
-  {"Bolt Model B", 1.05f, 0.42f, 0.17f, 0.62f, -0.62f, 13.0f, 7.5f, 1.9f, 0, 0},
-  {"Falcon Coupé", 0.98f, 0.41f, 0.17f, 0.58f, -0.58f, 14.5f, 8.5f, 2.0f, 0, 0},
-  {"Celeste Roadster", 0.95f, 0.40f, 0.18f, 0.57f, -0.57f, 16.5f, 9.5f, 2.2f, 0, 0},
-  {"Lassiter V16", 1.36f, 0.45f, 0.18f, 0.88f, -0.82f, 14.0f, 6.5f, 1.6f, 1, 0xFF15161A},
-  {"City Cab", 1.05f, 0.42f, 0.17f, 0.62f, -0.62f, 12.5f, 7.0f, 1.9f, 1, 0xFFE0B020},
-  {"Police Interceptor", 1.05f, 0.42f, 0.17f, 0.62f, -0.62f, 15.5f, 9.0f, 2.0f, 1, 0xFF15161A},
-  {"Hartman Van", 1.15f, 0.47f, 0.19f, 0.72f, -0.68f, 10.5f, 5.5f, 1.5f, 0, 0},
-  {"Hartman Pickup", 1.12f, 0.44f, 0.18f, 0.7f, -0.66f, 12.0f, 6.5f, 1.7f, 0, 0},
+  {"Bolt Model B", 1.05f, 0.42f, 0.17f, 0.62f, -0.62f, 13.0f, 7.5f, 1.9f, 0, 0, 0.97f},
+  {"Falcon Coupé", 0.98f, 0.41f, 0.17f, 0.58f, -0.58f, 14.5f, 8.5f, 2.0f, 0, 0, 0.92f},
+  {"Celeste Roadster", 0.95f, 0.40f, 0.18f, 0.57f, -0.57f, 16.5f, 9.5f, 2.2f, 0, 0, 0.90f},
+  {"Lassiter V16", 1.36f, 0.45f, 0.18f, 0.88f, -0.82f, 14.0f, 6.5f, 1.6f, 1, 0xFF15161A, 1.27f},
+  {"City Cab", 1.05f, 0.42f, 0.17f, 0.62f, -0.62f, 12.5f, 7.0f, 1.9f, 1, 0xFFE0B020, 0.97f},
+  {"Police Interceptor", 1.05f, 0.42f, 0.17f, 0.62f, -0.62f, 15.5f, 9.0f, 2.0f, 1, 0xFF15161A, 0.97f},
+  {"Hartman Van", 1.15f, 0.47f, 0.19f, 0.72f, -0.68f, 10.5f, 5.5f, 1.5f, 0, 0, 1.07f},
+  {"Hartman Pickup", 1.12f, 0.44f, 0.18f, 0.7f, -0.66f, 12.0f, 6.5f, 1.7f, 0, 0, 1.04f},
 };
-#define WHEEL_COL 0xFFB0B0B0
-
-static MB *VB;
-static void vbox(float x0, float y0, float z0, float x1, float y1, float z1) { mb_box(VB, v3(x0, y0, z0), v3(x1, y1, z1)); }
-static void vrbx(float x0, float y0, float z0, float x1, float y1, float z1, float e) { mb_rbox(VB, v3(x0, y0, z0), v3(x1, y1, z1), e); }
-static void vwin(float x0, float x1, float y0, float y1, float z, int side) { /* szyba boczna */
-  if (side > 0) mb_quad(VB, v3(x1, y0, z), v3(x0, y0, z), v3(x0, y1, z), v3(x1, y1, z), 0, 0, 2, 1);
-  else mb_quad(VB, v3(x0, y0, z), v3(x1, y0, z), v3(x1, y1, z), v3(x0, y1, z), 0, 0, 2, 1);
-}
-
-/* nadwozie bez kół; przód w +x */
-static void build_body(MB *b, int t, uint32_t paint) {
-  VB = b;
-  const VSpec *s = &VS[t];
-  float L = s->L, W = s->W;
-  uint32_t trim = 0xFFC8CCD2, dark = 0xFF1E1C1A, glass = 0xFF1A2430;
-  int open = t == VT_ROADSTER;
-  /* dolna część i maska */
-  mb_paint(paint, L_PAINT);
-  if (t == VT_VAN) {
-    vrbx(-L, 0.16f, -W, L * 0.95f, 0.42f, W, 0.05f);
-    vrbx(L * 0.3f, 0.4f, -W * 0.62f, L * 0.95f, 0.55f, W * 0.62f, 0.05f);   /* maska */
-    vrbx(-L, 0.4f, -W, L * 0.32f, 1.02f, W, 0.06f);                          /* skrzynia */
-    mb_paint(0xFFE8E0C8, L_PAINT);
-    vbox(-L * 0.9f, 0.62f, W + 0.002f, L * 0.1f, 0.84f, W + 0.008f);
-    vbox(-L * 0.9f, 0.62f, -W - 0.008f, L * 0.1f, 0.84f, -W - 0.002f);
-    mb_paint(glass, L_WINDOW);
-    mb_quad(VB, v3(L * 0.33f, 0.58f, -W * 0.85f), v3(L * 0.33f, 0.58f, W * 0.85f), v3(L * 0.33f, 0.9f, W * 0.85f), v3(L * 0.33f, 0.9f, -W * 0.85f), 0, 0, 1, 1);
-    vwin(L * 0.05f, L * 0.3f, 0.6f, 0.88f, W + 0.003f, 1);
-    vwin(L * 0.05f, L * 0.3f, 0.6f, 0.88f, -W - 0.003f, -1);
-  } else {
-    vrbx(-L, 0.16f, -W, L * 0.92f, 0.46f, W, 0.06f);
-    vrbx(L * 0.22f, 0.42f, -W * 0.62f, L * 0.92f, 0.54f, W * 0.62f, 0.05f); /* długa maska */
-    if (t == VT_PICKUP) {
-      vrbx(-0.15f, 0.44f, -W * 0.95f, L * 0.26f, 0.84f, W * 0.95f, 0.06f); /* kabina */
-      mb_paint(0xFF5A3A22, L_WOOD_LIGHT);
-      vbox(-L, 0.44f, -W * 0.92f, -0.17f, 0.47f, W * 0.92f);              /* paka */
-      mb_paint(paint, L_PAINT);
-      for (int sd = -1; sd <= 1; sd += 2) vbox(-L, 0.44f, sd * W * 0.92f - 0.02f, -0.17f, 0.62f, sd * W * 0.92f + 0.02f);
-      vbox(-L - 0.01f, 0.44f, -W * 0.92f, -L + 0.03f, 0.62f, W * 0.92f);
-      mb_paint(0xFFFFFFFF, L_CRATE);
-      vbox(-L * 0.85f, 0.47f, -0.3f, -L * 0.45f, 0.72f, 0.05f);
-      vbox(-L * 0.5f, 0.47f, 0.05f, -0.25f, 0.68f, 0.32f);
-      mb_paint(glass, L_WINDOW);
-      mb_quad(VB, v3(L * 0.27f, 0.52f, -W * 0.82f), v3(L * 0.27f, 0.52f, W * 0.82f), v3(L * 0.27f, 0.78f, W * 0.82f), v3(L * 0.27f, 0.78f, -W * 0.82f), 0, 0, 1, 1);
-      vwin(-0.1f, L * 0.22f, 0.52f, 0.78f, W * 0.96f, 1);
-      vwin(-0.1f, L * 0.22f, 0.52f, 0.78f, -W * 0.96f, -1);
-    } else if (open) {
-      /* kabriolet: niska przednia szyba, siedzenia, złożony dach */
-      mb_paint(0xFF3A2416, L_LEATHER);
-      vbox(-L * 0.55f, 0.44f, -W * 0.85f, L * 0.05f, 0.62f, W * 0.85f);
-      vbox(-L * 0.6f, 0.44f, -W * 0.85f, -L * 0.48f, 0.78f, W * 0.85f);
-      mb_paint(0xFF2A2420, L_CLOTH);
-      vrbx(-L * 0.95f, 0.44f, -W * 0.8f, -L * 0.62f, 0.62f, W * 0.8f, 0.05f);
-      mb_paint(trim, L_CHROME);
-      vbox(L * 0.18f, 0.46f, -W * 0.8f, L * 0.2f, 0.72f, W * 0.8f);
-      mb_paint(0xFF6A8090, L_WINDOW);
-      mb_quad(VB, v3(L * 0.2f, 0.5f, -W * 0.78f), v3(L * 0.2f, 0.5f, W * 0.78f), v3(L * 0.2f, 0.7f, W * 0.78f), v3(L * 0.2f, 0.7f, -W * 0.78f), 0, 0, 1, 1);
-      mb_paint(paint, L_PAINT);
-      vrbx(-L, 0.4f, -W, -L * 0.6f, 0.52f, W, 0.05f); /* tylny bagażnik */
-    } else {
-      /* kabina: limuzyna dłuższa, coupé krótsza i opadająca */
-      float c0 = t == VT_COUPE ? -0.55f : t == VT_LIMO ? -1.05f : -0.75f, c1 = t == VT_LIMO ? 0.42f : 0.28f;
-      float top = t == VT_COUPE ? 0.78f : t == VT_LIMO ? 0.86f : 0.82f;
-      vrbx(c0, 0.44f, -W * 0.95f, c1, top, W * 0.95f, 0.07f);
-      if (t == VT_COUPE) vrbx(-L * 0.98f, 0.42f, -W * 0.8f, c0 + 0.05f, 0.6f, W * 0.8f, 0.08f); /* opadający tył */
-      if (t == VT_LIMO) { mb_paint(0xFF2A2C30, L_LEATHER); vrbx(c0 + 0.02f, top - 0.02f, -W * 0.9f, c0 + 0.6f, top + 0.02f, W * 0.9f, 0.02f); }
-      mb_paint(glass, L_WINDOW);
-      mb_quad(VB, v3(c1 + 0.01f, 0.5f, -W * 0.85f), v3(c1 + 0.01f, 0.5f, W * 0.85f), v3(c1 + 0.01f, top - 0.04f, W * 0.85f), v3(c1 + 0.01f, top - 0.04f, -W * 0.85f), 0, 0, 1, 1);
-      if (t == VT_LIMO) {
-        vwin(c0 + 0.08f, -0.42f, 0.52f, top - 0.04f, W * 0.96f, 1); vwin(-0.36f, c1 - 0.05f, 0.52f, top - 0.04f, W * 0.96f, 1);
-        vwin(c0 + 0.08f, -0.42f, 0.52f, top - 0.04f, -W * 0.96f, -1); vwin(-0.36f, c1 - 0.05f, 0.52f, top - 0.04f, -W * 0.96f, -1);
-      } else {
-        vwin(c0 + 0.05f, c1 - 0.05f, 0.52f, top - 0.04f, W * 0.96f, 1);
-        vwin(c0 + 0.05f, c1 - 0.05f, 0.52f, top - 0.04f, -W * 0.96f, -1);
-      }
-      mb_quad(VB, v3(c0 - 0.01f, 0.52f, W * 0.8f), v3(c0 - 0.01f, 0.52f, -W * 0.8f), v3(c0 - 0.01f, top - 0.06f, -W * 0.8f), v3(c0 - 0.01f, top - 0.06f, W * 0.8f), 0, 0, 1, 1);
-      if (t == VT_TAXI) {
-        /* pas szachownicy i lampa na dachu */
-        for (int k = 0; k < 14; k++) {
-          mb_paint(k & 1 ? 0xFF141414 : 0xFFC8C8C0, L_PAINT);
-          float x0 = -L + k * (L * 1.9f / 14), x1 = x0 + L * 1.9f / 14;
-          vbox(x0, 0.3f, W + 0.001f, x1, 0.36f, W + 0.008f);
-          vbox(x0, 0.3f, -W - 0.008f, x1, 0.36f, -W - 0.001f);
-        }
-        mb_paint(0xFFFFE8A0, L_WHITE); P_.emis = 0.2f;
-        vrbx(-0.3f, top, -0.16f, -0.02f, top + 0.09f, 0.16f, 0.02f);
-      }
-      if (t == VT_POLICE) {
-        mb_paint(0xFFC8C8C8, L_PAINT); /* białe drzwi */
-        vbox(c0 + 0.1f, 0.2f, W + 0.002f, c1 - 0.05f, 0.44f, W + 0.008f);
-        vbox(c0 + 0.1f, 0.2f, -W - 0.008f, c1 - 0.05f, 0.44f, -W - 0.002f);
-        mb_paint(0xFFE8B84A, L_BRASS); /* gwiazda */
-        mb_cyl_z(VB, v3((c0 + c1) * 0.5f, 0.33f, W + 0.012f), 0.06f, 0.004f, 5, 3);
-        mb_cyl_z(VB, v3((c0 + c1) * 0.5f, 0.33f, -W - 0.016f), 0.06f, 0.004f, 5, 3);
-        mb_paint(0xFF2A2C30, L_METAL);
-        vbox(-0.15f, top, -0.05f, -0.05f, top + 0.05f, 0.05f);
-        mb_paint(0xFFFF3020, L_WHITE); P_.emis = 0.6f;
-        mb_sphere(VB, v3(-0.1f, top + 0.09f, 0), 0.05f, 0.05f, 0.05f, 8); /* syrena */
-      }
-    }
-  }
-  /* błotniki nad kołami */
-  mb_paint(t == VT_POLICE ? 0xFF15161A : paint, L_PAINT);
-  for (int i = 0; i < 4; i++) {
-    float x = (i & 1) ? s->wfx : s->wrx, z = (i & 2) ? W + 0.02f : -W - 0.02f;
-    float hw = (t == VT_VAN || t == VT_PICKUP) ? 0.1f : 0.085f;
-    mb_arch_z(VB, v3(x, s->wr, z), s->wr + 0.07f, 0.03f, hw, 0.12f, PI_F - 0.08f, 10);
-  }
-  mb_paint(dark, L_METAL);
-  vbox(s->wrx + 0.17f, 0.12f, -W - 0.12f, s->wfx - 0.17f, 0.15f, W + 0.12f); /* stopnie */
-  /* grill, zderzaki, reflektory, światła tylne */
-  mb_paint(trim, L_CHROME);
-  vrbx(L * 0.9f, 0.2f, -0.2f, L * 0.95f, 0.5f, 0.2f, 0.02f);
-  vbox(L * 0.95f, 0.14f, -W - 0.05f, L + 0.04f, 0.19f, W + 0.05f);
-  vbox(-L - 0.06f, 0.14f, -W - 0.05f, -L - 0.01f, 0.19f, W + 0.05f);
-  for (int sd = -1; sd <= 1; sd += 2) {
-    mb_paint(trim, L_CHROME);
-    mb_cyl_x(VB, v3(L * 0.95f, 0.5f, sd * 0.3f), 0.07f, 0.06f, 10, 3);
-    mb_paint(0xFFE8E0C0, L_WHITE); P_.emis = 0.08f;
-    mb_cyl_x(VB, v3(L * 0.985f, 0.5f, sd * 0.3f), 0.055f, 0.01f, 10, 3);
-    mb_paint(0xFF8A1A1A, L_WHITE); P_.emis = 0.1f;
-    vbox(-L - 0.02f, 0.4f, sd * 0.32f - 0.03f, -L, 0.45f, sd * 0.32f + 0.03f);
-  }
-  /* zapasowe koło na tyle (sedan, limuzyna, taxi) */
-  if (t == VT_SEDAN || t == VT_LIMO || t == VT_TAXI || t == VT_POLICE) {
-    mb_paint(WHEEL_COL, L_TIRE);
-    mb_cyl_x(VB, v3(-L - 0.1f, 0.42f, 0), 0.16f, 0.09f, 14, 3);
-  }
-}
-
-/* koło: oś w z, środek w (0,0,0) */
-static void build_wheel(MB *b, float r) {
-  mb_paint(WHEEL_COL, L_TIRE);
-  mb_cyl_z(b, v3(0, 0, 0), r, 0.11f, 14, 3);
-  mb_paint(0xFFE8E4DA, L_WHITE);
-  mb_cyl_z(b, v3(0, 0, 0.056f), r * 0.6f, 0.004f, 14, 3);
-  mb_cyl_z(b, v3(0, 0, -0.056f), r * 0.6f, 0.004f, 14, 3);
-  mb_paint(0xFFB8BCC2, L_CHROME);
-  mb_cyl_z(b, v3(0, 0, 0.06f), r * 0.3f, 0.008f, 8, 3);
-  mb_cyl_z(b, v3(0, 0, -0.06f), r * 0.3f, 0.008f, 8, 3);
-  /* szprychy — widać obrót */
-  mb_paint(0xFF8A8E94, L_CHROME);
-  for (int k = 0; k < 3; k++) {
-    float a = k * 1.0472f, c = cosf(a), s = sinf(a);
-    for (int sd = -1; sd <= 1; sd += 2) {
-      V3 p0 = v3(-c * r * 0.55f, -s * r * 0.55f, sd * 0.059f), p1 = v3(c * r * 0.55f, s * r * 0.55f, sd * 0.059f);
-      V3 n = v3(-s * 0.02f, c * 0.02f, 0);
-      if (sd > 0) mb_quad(b, v3add(p0, n), v3sub(p0, n), v3sub(p1, n), v3add(p1, n), 0, 0, 1, 1);
-      else mb_quad(b, v3sub(p0, n), v3add(p0, n), v3add(p1, n), v3sub(p1, n), 0, 0, 1, 1);
-    }
-  }
-}
 
 /* ---------------------------------------------------------------- pomocnicze */
 static float fwdx(float a) { return cosf(a); }
@@ -727,21 +575,16 @@ static void cars_spawn_all(void) {
   }
 }
 
+int car_part(const char *name, int part, uint32_t paint, MB *out); /* models.c */
+static void car_up(GMesh *g, const char *base, int lod, int part) {
+  char nm[24]; snprintf(nm, sizeof nm, "%s%s", base, lod ? "_L" : "");
+  MB b; mb_init(&b); car_part(nm, part, 0xFFFFFFFF, &b); *g = gm_upload(&b); mb_free(&b);
+}
 void cars_build(void) {
-  for (int t = 0; t < VT_N; t++) {
-    for (int i = 0; i < NCOL; i++) {
-      if (VS[t].fixedCol && i > 0) { carMesh[t][i] = carMesh[t][0]; continue; }
-      MB b;
-      mb_init(&b);
-      build_body(&b, t, VS[t].fixedCol ? VS[t].col : COLS[i]);
-      carMesh[t][i] = gm_upload(&b);
-      mb_free(&b);
-    }
-    MB w;
-    mb_init(&w);
-    build_wheel(&w, VS[t].wr);
-    wheelMesh[t] = gm_upload(&w);
-    mb_free(&w);
+  static const char *const N[VT_N] = {"SEDAN", "COUPE", "ROADSTER", "LIMO", "TAXI", "POLICE", "VAN", "PICKUP"};
+  for (int l = 0; l < 2; l++) {
+    for (int t = 0; t < VT_N; t++) { car_up(&carPaint[t][l], N[t], l, 1); car_up(&carRest[t][l], N[t], l, 2); }
+    car_up(&wheelMesh[0][l], "KOLO", l, 3); car_up(&wheelMesh[1][l], "KOLO2", l, 3);
   }
 }
 
@@ -1362,7 +1205,9 @@ void cars_draw(void) {
     /* nadwozie: pełna orientacja bryły (przechył, nurkowanie, dachowanie wynikają z fizyki) */
     M4 bm = kxp_matrix(v->body);
     M4 body = m4_mul(bm, m4_translate(0, -rideH[c->type], 0));
-    r_draw(&carMesh[c->type][c->col], &body, 0);
+    int lod = r_shadow_active() ? 1 : d2 > 13 * 13; float ws = vs->wr / 0.17f;
+    r_draw(&carPaint[c->type][lod], &body, vs->fixedCol ? vs->col : COLS[c->col]);
+    r_draw(&carRest[c->type][lod], &body, 0);
     /* koła: na ugiętym zawieszeniu, obrót z prędkości, przednie skręcają */
     if (d2 < 45 * 45)
       for (int w = 0; w < 4; w++) {
@@ -1370,8 +1215,8 @@ void cars_draw(void) {
         float wy = m.y - (v->rest - v->compress[w]);
         if (!v->ground[w]) wy = m.y - v->rest;
         float st = w < 2 ? v->steer : 0;
-        M4 wm = m4_mul(bm, m4_mul(m4_translate(m.x, wy, m.z + (m.z > 0 ? 0.02f : -0.02f)), m4_mul(m4_roty(st), m4_rotz(-v->spin[w]))));
-        r_draw(&wheelMesh[c->type], &wm, 0);
+        M4 wm = m4_mul(bm, m4_mul(m4_translate(m.x, wy, m.z + (m.z > 0 ? 0.02f : -0.02f)), m4_mul(m4_roty(st), m4_mul(m4_rotz(-v->spin[w]), m4_scale(ws, ws, 1)))));
+        r_draw(&wheelMesh[c->type >= VT_VAN][lod], &wm, 0);
       }
     /* uszkodzony silnik dymi */
     if (c->hp < 45 && d2 < 40 * 40) {
@@ -1384,14 +1229,14 @@ void cars_draw(void) {
       float on = S.maps[W.map].interior ? 1 : fmaxf(CLAMP((g_nightK - 0.3f) * 4, 0, 1), g_rainK > 0.25f ? 0.7f : 0); /* pozycyjne po zmroku i w deszczu */
       float rear = on * 0.45f + (v->brakeIn > 0.1f ? 0.55f : 0);                                                   /* stop przy hamowaniu */
       for (int s = -1; s <= 1; s += 2) {
-        if (on > 0.02f) r_glow(c->x + fx * (vs->L + 0.12f) + lx * 0.3f * s, c->y + 0.5f, c->z + fz * (vs->L + 0.12f) + lz * 0.3f * s, 0.2f, 0.75f * on, 0.68f * on, 0.5f * on);
-        if (rear > 0.02f) r_glow(c->x - fx * (vs->L + 0.1f) + lx * 0.32f * s, c->y + 0.42f, c->z - fz * (vs->L + 0.1f) + lz * 0.32f * s, 0.12f, 1.1f * rear, 0.09f * rear, 0.05f * rear);
+        if (on > 0.02f) r_glow(c->x + fx * vs->lx + lx * (vs->W - 0.135f) * s, c->y + 0.455f, c->z + fz * vs->lx + lz * (vs->W - 0.135f) * s, 0.2f, 0.75f * on, 0.68f * on, 0.5f * on);
+        if (rear > 0.02f) r_glow(c->x - fx * (0.38f - vs->wrx) + lx * (vs->W - 0.08f) * s, c->y + 0.335f, c->z - fz * (0.38f - vs->wrx) + lz * (vs->W - 0.08f) * s, 0.12f, 1.1f * rear, 0.09f * rear, 0.05f * rear);
       }
       if (c->cop) { /* koguty: czerwono-niebieskie błyski */
         float ph = fmodf(g_time * 3 + i, 1.0f);
-        r_glow(c->x - fx * 0.1f, c->y + 0.96f, c->z - fz * 0.1f, 0.5f, ph < 0.5f ? 1.6f : 0.1f, 0.1f, ph < 0.5f ? 0.1f : 1.8f);
+        r_glow(c->x - fx * 0.1f, c->y + 0.88f, c->z - fz * 0.1f, 0.5f, ph < 0.5f ? 1.6f : 0.1f, 0.1f, ph < 0.5f ? 0.1f : 1.8f);
       }
-      if (c->type == VT_TAXI && on > 0.02f) r_glow(c->x - fx * 0.16f, c->y + 0.92f, c->z - fz * 0.16f, 0.3f, 0.8f, 0.6f, 0.2f);
+      if (c->type == VT_TAXI && on > 0.02f) r_glow(c->x - fx * 0.16f, c->y + 0.865f, c->z - fz * 0.16f, 0.3f, 0.8f, 0.6f, 0.2f);
       /* spaliny przy ruszaniu i na zimno */
       if (fabsf(c->speed) > 0.3f && d2 < 30 * 30) {
         float ph = fmodf(g_time * 1.6f + i * 0.3f, 1.0f);

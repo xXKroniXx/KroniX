@@ -185,8 +185,9 @@ void r_set_world_textures(unsigned arr, unsigned normals);
 /* materiał warstwy: mnożnik uv, siła normalnych, rodzaj, zmienność w skali metrów (0 = brak) */
 #define R_MAXMAT 160
 enum { MK_PLAIN, MK_METAL, MK_SKIN, MK_CLOTH, MK_HAIR, MK_ROAD /* jezdnia: śnieg zamienia się w breję */,
-       MK_DISPLAY /* wystawa za szybą: gotowy obraz z głębią w alfie (0 szyba, 1 tło), silnik liczy paralaksę; nrmK = głębokość / szerokość kafla,
-                     macro = odległość oka wypalania / szerokość kafla (oko 0.111 kafla nad środkiem). Kafel musi mieć uv 0..1 */ }; /* MK_SKIN: alfa tekstury = pokrycie włosem (brwi, zarost), emisja wierzchołka = ton włosów: 0 czarne, 0.5 blond/rude, 1 siwe */
+       MK_COAT = 7 /* lakier: barwa pod gładką, bezbarwną warstwą, w której odbija się ulica i niebo (karoserie, porcelana) */,
+       MK_DISPLAY = 6 /* wystawa za szybą: gotowy obraz z głębią w alfie (0 szyba, 1 tło), silnik liczy paralaksę; nrmK = głębokość / szerokość kafla,
+                     macro = odległość oka wypalania / szerokość kafla (oko 0.111 kafla nad środkiem). Kafel musi mieć uv 0..1. uvMul > 1 = numer warstwy z ramą okna (alfa = pokrycie) rysowaną przed szybą */ }; /* MK_SKIN: alfa tekstury = pokrycie włosem (brwi, zarost), emisja wierzchołka = ton włosów: 0 czarne, 0.5 blond/rude, 1 siwe */
 void r_set_material(int layer, float uvMul, float nrmK, int kind, float macro);
 unsigned r_tex2d(int w, int h, const uint8_t *rgba, int filter); /* RGBA8 */
 

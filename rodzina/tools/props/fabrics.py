@@ -52,7 +52,7 @@ def main():
     g = load('dirty_carpet', 'Diffuse') if os.path.exists(f'{SRC}/dirty_carpet.Diffuse.jpg') else np.ones((1024, 1024, 3)) * 0.5
     d = g.mean(2); d = np.clip(d / blur(d, 20), 0.6, 1.4); b = blur(m, 2.2); ed = np.hypot(np.gradient(b, axis=0), np.gradient(b, axis=1)); ed = np.clip(ed / np.percentile(ed, 93), 0, 1) ** 1.6
     big = np.clip(noise(1024, 26, 7) * 0.5 + 0.5, 0, 1)
-    c = rgb(0x6E1E20) * (1 - m[..., None]) + (rgb(0x27304A) * (1 - big[..., None]) + rgb(0x3E3A34) * big[..., None]) * m[..., None]; c = c * (1 - 0.55 * ed[..., None]) + rgb(0xA08A60) * 0.55 * ed[..., None]
+    c = rgb(0x6E1E20) * (1 - m[..., None]) + (rgb(0x3A2434) * (1 - big[..., None]) + rgb(0x4A2E24) * big[..., None]) * m[..., None]; c = c * (1 - 0.34 * ed[..., None]) + rgb(0xA08A60) * 0.34 * ed[..., None]
     knot = 1 + 0.16 * np.sign(np.sin(np.arange(1024) * np.pi / 4))[None] * np.sign(np.sin(np.arange(1024) * np.pi / 4))[:, None] * 0.5
     save('dywan', c * (d * knot * (1 + 0.10 * noise(1024, 1.2, 9)) * age)[..., None], blur(d, 1) + 0.15 * m, 2.2, 0.95)
     # boazeria: wysokie płyciny (skan obrócony), pięć na szerokość kafla

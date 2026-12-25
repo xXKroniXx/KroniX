@@ -305,71 +305,9 @@ static void m_plant(void) {
   }
 }
 /* auto z lat 30. — elementy w kolorze 0xFFFFFF są przemalowywane (tint) */
-static void m_car(void) {
-  float L = 1.05f, Wd = 0.42f;
-  PNT(0xFFFFFFFF, L_METAL);
-  rbx(-L, 0.16f, -Wd, L * 0.92f, 0.46f, Wd, 0.06f);
-  rbx(0.25f, 0.42f, -Wd * 0.62f, L * 0.92f, 0.54f, Wd * 0.62f, 0.05f);          /* maska */
-  rbx(-0.75f, 0.44f, -Wd * 0.95f, 0.28f, 0.82f, Wd * 0.95f, 0.07f);             /* kabina */
-  /* błotniki */
-  for (int i = 0; i < 4; i++) {
-    float x = (i & 1) ? 0.62f : -0.62f, z = (i & 2) ? Wd + 0.02f : -Wd - 0.02f;
-    mb_cyl_z(M_, v3(x, 0.26f, z), 0.22f, 0.16f, 12, 3);
-  }
-  PNT(0xFF1E1C1A, L_METAL);
-  box(-0.45f, 0.12f, -Wd - 0.12f, 0.45f, 0.15f, Wd + 0.12f);                       /* stopnie */
-  /* szyby */
-  PNT(0xFF1A2430, L_WINDOW);
-  mb_quad(M_, v3(0.29f, 0.5f, -Wd * 0.85f), v3(0.29f, 0.5f, Wd * 0.85f), v3(0.29f, 0.78f, Wd * 0.85f), v3(0.29f, 0.78f, -Wd * 0.85f), 0, 0, 1, 1);
-  mb_quad(M_, v3(-0.7f, 0.52f, -Wd * 0.96f), v3(0.24f, 0.52f, -Wd * 0.96f), v3(0.24f, 0.78f, -Wd * 0.96f), v3(-0.7f, 0.78f, -Wd * 0.96f), 0, 0, 2, 1);
-  mb_quad(M_, v3(0.24f, 0.52f, Wd * 0.96f), v3(-0.7f, 0.52f, Wd * 0.96f), v3(-0.7f, 0.78f, Wd * 0.96f), v3(0.24f, 0.78f, Wd * 0.96f), 0, 0, 2, 1);
-  /* koła */
-  for (int i = 0; i < 4; i++) {
-    float x = (i & 1) ? 0.62f : -0.62f, z = (i & 2) ? Wd - 0.02f : -Wd + 0.02f;
-    PNT(0xFF141414, L_WHITE);
-    mb_cyl_z(M_, v3(x, 0.17f, z), 0.17f, 0.11f, 14, 3);
-    PNT(0xFFE8E4DA, L_WHITE);
-    mb_cyl_z(M_, v3(x, 0.17f, z + ((i & 2) ? 0.056f : -0.056f)), 0.1f, 0.004f, 14, 3);
-    PNT(0xFFB8BCC2, L_METAL);
-    mb_cyl_z(M_, v3(x, 0.17f, z + ((i & 2) ? 0.06f : -0.06f)), 0.05f, 0.006f, 10, 3);
-  }
-  /* grill, zderzaki, reflektory */
-  PNT(0xFFC8CCD2, L_METAL);
-  rbx(L * 0.9f, 0.2f, -0.2f, L * 0.95f, 0.5f, 0.2f, 0.02f);
-  box(L * 0.95f, 0.14f, -Wd - 0.05f, L + 0.04f, 0.19f, Wd + 0.05f);
-  box(-L - 0.06f, 0.14f, -Wd - 0.05f, -L - 0.01f, 0.19f, Wd + 0.05f);
-  for (int s = -1; s <= 1; s += 2) {
-    PNT(0xFFC8CCD2, L_METAL);
-    mb_cyl_x(M_, v3(L * 0.95f, 0.5f, s * 0.3f), 0.07f, 0.06f, 10, 3);
-    PNT(0xFFE8E0C0, L_WHITE); P_.emis = 0.05f;
-    mb_cyl_x(M_, v3(L * 0.985f, 0.5f, s * 0.3f), 0.055f, 0.01f, 10, 3);
-    PNT(0xFF8A1A1A, L_WHITE); P_.emis = 0.05f;
-    box(-L - 0.02f, 0.4f, s * 0.32f - 0.03f, -L, 0.45f, s * 0.32f + 0.03f);
-  }
-  /* koło zapasowe */
-  PNT(0xFF141414, L_WHITE);
-  mb_cyl_x(M_, v3(-L - 0.06f, 0.42f, 0), 0.16f, 0.1f, 14, 3);
-}
-static void m_truck(void) {
-  PNT(0xFFFFFFFF, L_METAL);
-  rbx(0.45f, 0.18f, -0.45f, 1.25f, 0.55f, 0.45f, 0.05f);
-  rbx(0.45f, 0.5f, -0.44f, 0.85f, 0.95f, 0.44f, 0.05f);
-  PNT(0xFF1A2430, L_WINDOW);
-  mb_quad(M_, v3(0.86f, 0.62f, -0.36f), v3(0.86f, 0.62f, 0.36f), v3(0.86f, 0.9f, 0.36f), v3(0.86f, 0.9f, -0.36f), 0, 0, 1, 1);
-  PNT(0xFF5A3A22, L_WOOD_LIGHT);
-  box(-1.25f, 0.3f, -0.5f, 0.42f, 0.36f, 0.5f);
-  for (int s = -1; s <= 1; s += 2) box(-1.25f, 0.36f, s * 0.5f - 0.02f, 0.42f, 0.6f, s * 0.5f + 0.02f);
-  box(-1.27f, 0.36f, -0.5f, -1.23f, 0.6f, 0.5f);
-  for (int i = 0; i < 6; i++) {
-    float x = i < 2 ? 1.0f : i < 4 ? -0.4f : -0.95f, z = (i & 1) ? 0.42f : -0.42f;
-    PNT(0xFF141414, L_WHITE);
-    mb_cyl_z(M_, v3(x, 0.17f, z), 0.17f, 0.12f, 14, 3);
-  }
-  PNT(0xFFFFFFFF, L_BARREL);
-  for (int k = 0; k < 3; k++) cyl(-1.0f + k * 0.45f, 0.36f, 0.18f, 0.16f, 0.17f, 0.4f, 12, 2);
-  PNT(0xFFFFFFFF, L_CRATE);
-  for (int k = 0; k < 3; k++) box(-1.15f + k * 0.45f, 0.36f, -0.42f, -0.8f + k * 0.45f, 0.7f, -0.05f);
-}
+static int car_static(const char *name, const char *wheel, float W, float wr, float xf, float xr);
+static void m_car(void) { car_static("SEDAN_L", "KOLO_L", 0.42f, 0.17f, 0.62f, -0.62f); }
+static void m_truck(void) { car_static("PICKUP_L", "KOLO2_L", 0.44f, 0.18f, 0.70f, -0.66f); }
 static void m_chandelier(void) {
   PNT(0xFFC8A040, L_BRASS);
   cyl(0, -0.25f, 0, 0.008f, 0.008f, 0.25f, 6, 0);
@@ -709,6 +647,45 @@ static int scan_model(const char *name, MB *out) {
   }
   return 0;
 }
+/* Karoserie (tools/props/auta.py): jedna siatka na model, barwę i materiał części nadaje tabela.
+ * part: 1 = sam lakier (biały, barwa z r_draw), 2 = cała reszta, 3 = wszystko w kolorze paint. */
+static unsigned char *carB; static int carBn;
+int car_part(const char *name, int part, uint32_t paint, MB *out) {
+  static const struct { uint32_t col; int layer; float emis; } SL[14] = {
+    {0xFFFFFFFF, L_CARPAINT, 0}, {0xFF121214, L_CARPAINT, 0}, {0xFFE8ECF2, L_CHROME, 0}, {0xFF141A20, L_CARPAINT, 0}, {0xFF262523, L_WHITE, 0}, {0xFF121212, L_WHITE, 0}, {0xFFFFFFFF, L_LEATHER, 0},
+    {0xFFFFF6DC, L_CARPAINT, 0.03f}, {0xFF9A1210, L_CARPAINT, 0.03f}, {0xFFFFFFFF, L_WOOD_LIGHT, 0}, {0xFFE6E0D0, L_CARPAINT, 0}, {0xFF26262A, L_CLOTH, 0}, {0xFFF0C468, L_CARPAINT, 0.10f}, {0xFFB01410, L_CARPAINT, 0.05f}};
+  if (!carB) {
+    int len = 0; const unsigned char *d = kx_asset("auta.bin", &len);
+    carB = d && len > 4 ? kx_inflate(d + 4, len - 4, (int)le32(d) + 64, &carBn) : NULL;
+    if (!carB || carBn != (int)le32(d) || memcmp(carB, "AUT1", 4)) return 0;
+  }
+  for (const unsigned char *p = carB + 8, *end = carB + carBn; p + 32 <= end;) {
+    int nv = (int)le32(p + 24), ni = (int)le32(p + 28);
+    const unsigned char *P = p + 32, *N = P + nv * 6, *A = N + nv * 3, *M = A + nv, *I = M + nv, *nx = I + ni * 2;
+    if (nv < 0 || ni < 0 || nx > end) return 0;
+    if (strncmp((const char *)p, name, 16)) { p = nx; continue; }
+    for (int k = 0; k < ni; k += 3) {
+      int s = M[I[k * 2] | I[k * 2 + 1] << 8]; if (s > 13 || !(part & (s == 0 ? 1 : 2))) continue;
+      Vert *v = mb_push(out, 3); uint32_t c = s == 0 ? paint : SL[s].col;
+      for (int j = 0; j < 3; j++) {
+        int i = I[(k + j) * 2] | I[(k + j) * 2 + 1] << 8; Vert *q = &v[j]; memset(q, 0, sizeof *q);
+        for (int e = 0; e < 3; e++) { q->p[e] = (int16_t)(P[i * 6 + e * 2] | P[i * 6 + e * 2 + 1] << 8) / 8192.0f; q->n[e] = (int8_t)N[i * 3 + e] / 127.0f; }
+        float ao = sqrtf(A[i] / 255.0f); ao = 0.12f + 0.88f * ao;
+        if (SL[s].layer == L_CHROME) { q->uv[0] = 0.1f; q->uv[1] = 0.02f; } else { q->uv[0] = q->p[0] * 2.5f + q->p[1] * 0.4f; q->uv[1] = (q->p[2] + q->p[1]) * 2.5f; }
+        q->uv[2] = (float)SL[s].layer; for (int e = 0; e < 3; e++) q->c[e] = (uint8_t)(((c >> (16 - 8 * e)) & 255) * ao); q->c[3] = (uint8_t)(SL[s].emis * 255);
+      }
+    }
+    return 1;
+  }
+  return 0;
+}
+/* całe auto stojące (wystawy, place budowy): karoseria i cztery koła */
+static int car_static(const char *name, const char *wheel, float W, float wr, float xf, float xr) {
+  if (!car_part(name, 3, 0xFFFFFFFF, M_)) return 0;
+  MB w; mb_init(&w); car_part(wheel, 3, 0, &w);
+  for (int i = 0; i < 4; i++) mb_append_tf(M_, &w, m4_mul(m4_translate(i & 1 ? xf : xr, wr, i & 2 ? W - 0.04f : 0.04f - W), m4_mul(m4_rotz(i * 0.7f), m4_scale(wr / 0.17f, wr / 0.17f, 1))));
+  mb_free(&w); return 1;
+}
 static const char *const SCAN_OF[MD_COUNT] = {
   [MD_CHAIR] = "CHAIR", [MD_STOOL] = "STOOL", [MD_TABLE] = "TABLE", [MD_ARMCHAIR] = "ARMCHAIR", [MD_COUCH] = "COUCH", [MD_SOFA] = "SOFA", [MD_BED] = "BED",
   [MD_DRESSER] = "DRESSER", [MD_WARDROBE] = "WARDROBE", [MD_CRATE] = "CRATE", [MD_BARREL] = "BARREL", [MD_CHANDELIER] = "CHANDELIER", [MD_CEILLAMP] = "CEILLAMP",
@@ -745,6 +722,7 @@ void model_add(MB *dst, int model, float x, float y, float z, float yaw, float s
     for (int i = start; i < dst->n; i++) {
       Vert *v = &dst->v[i];
       if (v->c[0] == 255 && v->c[1] == 255 && v->c[2] == 255 && v->uv[2] == (float)L_METAL) { v->c[0] = tr; v->c[1] = tg; v->c[2] = tb; }
+      else if (model == MD_CAR && v->uv[2] == (float)L_CARPAINT && v->c[0] == v->c[1] && v->c[1] == v->c[2] && v->c[0] > 28) { v->c[0] = v->c[0] * tr / 255; v->c[1] = v->c[1] * tg / 255; v->c[2] = v->c[2] * tb / 255; }
     }
   }
 }

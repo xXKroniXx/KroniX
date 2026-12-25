@@ -1,5 +1,5 @@
-"""Okna mieszkań i biur: rama z podziałem, zasłony, rolety i pokój w głębi, wypalone śledzeniem promieni (światło dzienne albo lampa w środku).
-python3 -I okna.py KATALOG_MODELI [podglad] [numery...] -> ../../assets/scans/okno_NN_{c,n}.jpg (0..4 dzień, 5..9 te same okna z zapaloną lampą)"""
+"""Okna mieszkań i biur: zasłony, rolety i pokój w głębi, wypalone śledzeniem promieni (światło dzienne albo lampa w środku); osobno 3 ramy ze szprosami.
+python3 -I okna.py KATALOG_MODELI [podglad] [numery...] -> ../../assets/scans/okno_NN_{c,n}.jpg (0..4 dzień, 5..9 te same okna z zapaloną lampą), rama_N_{c,n}.jpg"""
 import os
 import sys
 
@@ -14,7 +14,6 @@ import rt
 from windows import SC, SRC, Win, ball, box, lathe, mat, rgb
 
 W, H, DEP = 0.92, 1.50, 1.12  # okno w metrach; DEP = zakres głębi zapisany w mapie (dalej ruch jest już niezauważalny)
-FR = 0.055                    # wszystko bliżej niż FR za szybą to rama: silnik oświetla ją jak zwykłą ścianę
 
 
 def sheet(x0, x1, y0, y1, z, amp, folds, m, seed=0, pinch=None, hem=0.0):
@@ -84,12 +83,8 @@ def okno(i, lit):
     else:  # rozsunięte zasłony, widać pokój
         w.put('Sofa_01', -0.2, -2.3, -0.75, 0, s=1.0); w.put('fancy_picture_frame_02', 0.0, -2.96, 0.45, h=0.75); w.put('vintage_grandfather_clock_01', 1.2, -2.75, -0.75, h=2.0); w.put('ceramic_vase_01', 0.26, -0.15, 0.0, h=0.27)
         cl = [(sheet(-0.52, -0.16, 0.0, 1.50, -0.17, 0.022, 6, mat(rgb(0x4A5E48), 0.9), 6, (0.62, 0.40, -1)), 1, 0.25), (sheet(0.16, 0.52, 0.0, 1.50, -0.17, 0.022, 6, mat(rgb(0x4A5E48), 0.9), 7, (0.62, 0.40, 1)), 1, 0.25)]
-    frame(w.sc_add(), *[(1, 1, brown), (1, 1, dark), (3, 2, white), (1, 1, dark), (2, 1, white)][k])
     w.lights = [(tuple(L + [0, -0.16, 0]), 0.10, np.array([1.0, 0.72, 0.42]) * 7.5)] if lit else [((0, 1.0, -0.7), 0.4, np.array([0.8, 0.9, 1.0]) * 2.6)]
     return w, cl, L
-
-
-Win.sc_add = lambda self: self
 
 
 def trace(sc, lights, n, passes, seed, amb):
@@ -111,27 +106,39 @@ def job(a):
     i, n, ps = a
     try:
         lit = i >= 5; w, cl, L = okno(i, lit); w.sc.room = 1; amb = np.array([0.92, 0.96, 1.0]) * (0.10 if lit else 1.05)
-        c, al, z = trace(w.sc.done(), w.lights, n, ps, i, amb); c0 = c; fr = z < FR; g = np.clip(np.array([1.0, 0.86, 0.66]), 0, 1)
+        c, al, z = trace(w.sc.done(), w.lights, n, ps, i, amb); g = np.clip(np.array([1.0, 0.86, 0.66]), 0, 1)
         if lit:  # klosz świeci
             pl = np.array([0, H * 0.611, 2 * H]); t = pl[2] / (pl[2] - L[2]); px, py = L[0] * t, pl[1] + (L[1] - pl[1]) * t
             X, Y = np.meshgrid((np.arange(n) + 0.5) / n * W - W / 2, H - (np.arange(n) + 0.5) / n * H); r = np.hypot(X - px, Y - py); k = np.clip((0.15 * t - r) / 0.012, 0, 1) * (np.abs(z + L[2]) < 0.2)
-            c = c * (1 - k[..., None]) + g * 2.6 * k[..., None]; c = c + g * 0.10 * np.exp(-(r / 0.16) ** 2)[..., None] * ~fr[..., None]
+            c = c * (1 - k[..., None]) + g * 2.6 * k[..., None]; c = c + g * 0.10 * np.exp(-(r / 0.16) ** 2)[..., None]
         for ms, op, tr in reversed(cl):  # od najdalszej tkaniny do szyby
             v = Win.__new__(Win); v.sc = rt.Scene(); v.add(ms); v.add(box(-3, -2, -3.2, 3, 3, -3.1, mat((0.2, 0.2, 0.2), 0.9))); cc, ca, cz = trace(v.sc.done(), [] if not lit else [((0, 0.7, 1.5), 0.3, np.array([1, 0.8, 0.6]) * 0.02)], n, max(ps // 2, 3), i + 50, amb)
             if lit:
                 X, Y = np.meshgrid((np.arange(n) + 0.5) / n * W - W / 2, H - (np.arange(n) + 0.5) / n * H); gl = 0.38 + 0.95 * np.exp(-((X - px) ** 2 + (Y - py) ** 2) / 0.30); den = 1 + 0.25 * (cc.mean(2) / max(np.percentile(cc.mean(2)[cz < 1], 70), 1e-4) - 1)
                 cc = cc + ca * g * (tr * gl * den)[..., None]
-            m = (cz < 1.0) & (cz < z) & ~fr; o = m * op; o = o + (1 - o) * m * 0.0; o = o[..., None]; c = c * (1 - o) + cc * o; z = np.where(m, cz, z)
+            m = (cz < 1.0) & (cz < z); o = (m * op)[..., None]; c = c * (1 - o) + cc * o; z = np.where(m, cz, z)
         im = rt.tone(c, 0.95); l = im @ [0.3, 0.59, 0.11]; im = l[..., None] + (im - l[..., None]) * 0.9
-        sh = c0 @ [0.3, 0.59, 0.11] / np.maximum(al @ [0.3, 0.59, 0.11], 1e-3); sh = np.clip(sh / np.median(sh[fr]), 0.35, 1.12)[..., None]
-        im[fr] = np.clip(al * sh, 0, 1)[fr] ** (1 / 2.2)  # rama: barwa farby z cieniem we wrębach
-        return im, np.where(fr, 0, np.clip(z / DEP, 0.06, 1))
+        return im, np.clip(z / DEP, 0.02, 1)
     except Exception:
         import traceback
         print(i, traceback.format_exc()[-500:], flush=True); return np.zeros((n, n, 3)), np.zeros((n, n))
 
 
+def ramy(n=512, ss=3):
+    """ramy na wprost: barwa z cieniem we wrębach, normalne i krycie (B = 1 - krycie)"""
+    for k, (c, r) in enumerate(((1, 1), (2, 1), (3, 2))):
+        w = Win.__new__(Win); w.sc = rt.Scene(); frame(w, c, r, (0.80, 0.80, 0.80)); sc = w.sc.done(); N = n * ss; x, y = np.meshgrid((np.arange(N) + 0.5) / N, (np.arange(N) + 0.5) / N)
+        o = np.stack([(x - 0.5) * W, (1 - y) * H, np.full_like(x, 1.0)], -1).reshape(-1, 3); aux = {}; im, _ = rt.shade(sc, o, np.tile([0.0, 0, -1], (len(o), 1)), [], lambda d: np.ones((len(d), 3)) * (d[:, 2:3] > 0), 3, np.random.default_rng(k), 0, 0.0, aux)
+        g = lambda a: a.reshape(n, ss, n, ss, -1).mean((1, 3)); hit = g((np.linalg.norm(aux['n'], axis=1) > 0.5) * 1.0); im, nr = g(im) / np.maximum(hit, 1e-3), g(aux['n']) / np.maximum(hit, 1e-3)
+        z = -aux['p'][:, 2].reshape(N, N); gx, gy = np.gradient(z, axis=1) * N / W, -np.gradient(z, axis=0) * N / H; e = np.stack([np.clip(gx, -0.7, 0.7), np.clip(gy, -0.7, 0.7)], -1); e = g(e)  # fazowane krawędzie listew
+        im = np.where(hit > 0.02, im, 0.7); G = np.random.default_rng(9 + k).normal(size=(n, n)); G = np.real(np.fft.ifft2(np.fft.fft2(G) * np.exp(-(np.fft.fftfreq(n)[None] * 60) ** 2 - (np.fft.fftfreq(n)[:, None] * 6) ** 2))); im = im * (1 + 0.05 * G / G.std())[..., None]
+        q = np.concatenate([e * 0.5 + 0.5, 1 - hit], -1)
+        Image.fromarray((np.clip(im, 0, 1) ** (1 / 2.2) * 255 + 0.5).astype(np.uint8)).save(f'{SC}/rama_{k}_c.jpg', quality=90, subsampling=0); Image.fromarray((np.clip(q, 0, 1) * 255 + 0.5).astype(np.uint8)).save(f'{SC}/rama_{k}_n.jpg', quality=93, subsampling=0)
+
+
 if __name__ == '__main__':
+    if 'ramy' in sys.argv:
+        ramy(); sys.exit()
     pv = 'podglad' in sys.argv; ids = [int(x) for x in sys.argv[2:] if x.isdigit()] or range(10)
     with Pool(4) as p:
         res = p.map(job, [(i, 224 if pv else 512, 4 if pv else 12) for i in ids], 1)

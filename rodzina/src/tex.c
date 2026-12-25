@@ -1125,7 +1125,7 @@ static void t_far(int kind) {
  * stolarka, tapeta), a skan dokłada mu fakturę. mul: ile razy zagęścić uv, żeby 1 m był metrem. */
 typedef struct { int layer; const char *scan; uint32_t mean; float detail; int rep; float nscan, mul, nrm; int kind; float macro; } Mat;
 static const Mat MT[] = {
-  {L_ASPHALT, "asphalt_01", 0x4A4A4B, -1, 1, 1.2f, 2, 1, MK_ROAD, 0.34f},
+  {L_ASPHALT, "asphalt_01", 0x55524D, -1, 1, 1.2f, 2, 1, MK_ROAD, 0.34f},
   {L_SIDEWALK, "concrete_floor_worn_001", 0, 0.45f, 2, 0.9f, 1, 1, MK_PLAIN, 0.26f},
   {L_COBBLE, "cobblestone_01", 0x5C5752, -1, 1, 1.2f, 1, 1, MK_ROAD, 0.22f},
   {L_BRICK, "red_brick_03", 0x7E5244, -1, 1, 1.1f, 3, 1, MK_PLAIN, 0.30f},
@@ -1173,6 +1173,7 @@ static const Mat MT[] = {
   {L_GHOST, "red_brick_03", 0, 0.5f, 1, 0.9f, 1, 1, MK_PLAIN, 0.2f},
   {L_LEAF, "lisc", 0, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0}, {L_FIR, "jodla", 0, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0}, {L_FOLIAGE, "zielen", 0, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0},
   {L_BRASS, NULL, 0, 0, 1, 0, 1, 0, MK_METAL, 0},
+  {L_CARPAINT, NULL, 0, 0, 1, 0, 1, 0, MK_COAT, 0},
   {L_CHROME, NULL, 0, 0, 1, 0, 1, 0, MK_METAL, 0},
   {L_SHOPWIN + 0, "wit_00", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 1, "wit_01", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 2, "wit_02", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 3, "wit_03", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f},
   {L_SHOPWIN + 4, "wit_04", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 5, "wit_05", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 6, "wit_06", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 7, "wit_07", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f},
@@ -1182,10 +1183,11 @@ static const Mat MT[] = {
   {L_PROP0 + 4, "mebel_04", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_PROP0 + 5, "mebel_05", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_PROP0 + 6, "mebel_06", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_PROP0 + 7, "mebel_07", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0},
   {L_PROP0 + 8, "mebel_08", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_PROP0 + 9, "mebel_09", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_PROP0 + 10, "mebel_10", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_PROP0 + 11, "mebel_11", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0},
   {L_PROP0 + 12, "mebel_12", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_PROP0 + 13, "mebel_13", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0},
-  {L_OKNO + 0, "okno_00", 0, -1, 1, 0, 1, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 1, "okno_01", 0, -1, 1, 0, 1, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 2, "okno_02", 0, -1, 1, 0, 1, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 3, "okno_03", 0, -1, 1, 0, 1, 0.747f, MK_DISPLAY, 2.0f},
-  {L_OKNO + 4, "okno_04", 0, -1, 1, 0, 1, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 5, "okno_05", 0, -1, 1, 0, 1, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 6, "okno_06", 0, -1, 1, 0, 1, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 7, "okno_07", 0, -1, 1, 0, 1, 0.747f, MK_DISPLAY, 2.0f},
-  {L_OKNO + 8, "okno_08", 0, -1, 1, 0, 1, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 9, "okno_09", 0, -1, 1, 0, 1, 0.747f, MK_DISPLAY, 2.0f},
+  {L_OKNO + 0, "okno_00", 0, -1, 1, 0, L_RAMA + 0, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 1, "okno_01", 0, -1, 1, 0, L_RAMA + 0, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 2, "okno_02", 0, -1, 1, 0, L_RAMA + 2, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 3, "okno_03", 0, -1, 1, 0, L_RAMA + 0, 0.747f, MK_DISPLAY, 2.0f},
+  {L_OKNO + 4, "okno_04", 0, -1, 1, 0, L_RAMA + 1, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 5, "okno_05", 0, -1, 1, 0, L_RAMA + 0, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 6, "okno_06", 0, -1, 1, 0, L_RAMA + 0, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 7, "okno_07", 0, -1, 1, 0, L_RAMA + 2, 0.747f, MK_DISPLAY, 2.0f},
+  {L_OKNO + 8, "okno_08", 0, -1, 1, 0, L_RAMA + 0, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 9, "okno_09", 0, -1, 1, 0, L_RAMA + 1, 0.747f, MK_DISPLAY, 2.0f},
   {L_PAINTING, "obrazy", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0},
+  {L_RAMA + 0, "rama_0", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_RAMA + 1, "rama_1", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_RAMA + 2, "rama_2", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0},
   {L_VIEW_DAY, "widok_d", 0, -1, 1, 0, 1, 1.3f, MK_DISPLAY, 1.2f}, {L_VIEW_NIGHT, "widok_n", 0, -1, 1, 0, 1, 1.3f, MK_DISPLAY, 1.2f}, /* ulica za oknem wnętrza */
   {L_HAIR, "wlosy", 0, -1, 1, 1.0f, 1, 1, MK_HAIR, 0},
   {L_SKIN, "skora", 0, -1, 1, 1.0f, 1, 1, MK_SKIN, 0},
@@ -1199,7 +1201,7 @@ void tex_generate(void) {
   kxp_asset = kx_asset;
   kxp_begin();
   kxp_layers_begin(L_COUNT);
-  kxp_layer_cutout(L_LEAF); kxp_layer_cutout(L_FIR); kxp_layer_cutout(L_FOLIAGE); kxp_layer_cutout(L_FENCE); kxp_layer_cutout(L_GRATE); kxp_layer_cutout(L_PROP0 + 12);
+  kxp_layer_cutout(L_LEAF); kxp_layer_cutout(L_FIR); kxp_layer_cutout(L_FOLIAGE); kxp_layer_cutout(L_FENCE); kxp_layer_cutout(L_GRATE); kxp_layer_cutout(L_PROP0 + 12); for (int k = 0; k < 3; k++) kxp_layer_cutout(L_RAMA + k);
   for (int L = 0; L < L_COUNT; L++) {
     const Mat *mt = mat_of(L);
     r_set_material(L, mt ? mt->mul : 1, mt ? mt->nrm : 1, mt ? mt->kind : MK_PLAIN, mt ? mt->macro : 0);
@@ -1266,6 +1268,7 @@ void tex_generate(void) {
       case L_FIRE: t_fire(); break;
       case L_GRAVEL: t_gravel(); break;
       case L_PAINT: t_paint(); break;
+      case L_CARPAINT: fill(rgb(0xF6F6F6), 0.91f); break;
       case L_CHROME: t_chrome(); break;
       case L_TIRE: t_tire(); break;
       case L_GRANITE: t_granite(); break;
