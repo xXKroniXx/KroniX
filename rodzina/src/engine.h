@@ -90,6 +90,11 @@ typedef struct {
   int once;
   int ally; /* mob sojuszniczy */
   int pose; /* stała animacja NPC: AN_SIT / AN_DANCE / AN_PLAY (0 = zwykła) */
+  /* mieszkańcy i pracownicy wnętrz z generatora (domy.c) */
+  int vk; unsigned vseed;       /* wygląd: VK_* + 1 i ziarno (human_variant) */
+  int athome;                  /* u siebie: bez kapelusza i płaszcza */
+  short clip, prop, seat, lie;  /* zajęcie: klip + 1, rzecz w dłoniach, 1 = na najbliższym siedzeniu, 1 = leży w łóżku */
+  int person;                   /* domy.c: numer osoby + 1 */
 } EntDef;
 
 /* region dużej mapy (dawne osobne mapy ulic) */
@@ -102,7 +107,8 @@ typedef struct { char typ; short p0, n; } CPath;           /* H autostrada, R dr
 typedef struct { float x, z, hx, hz; u8 light; } CNode;    /* skrzyżowanie: środek, połowy jezdni, sygnalizacja */
 typedef struct { short a, b, path; char typ; } CEdge;      /* odcinek między skrzyżowaniami */
 typedef struct { short x, z, w, d, seed; u8 floors, style, front; signed char sign; } CBld;
-enum { BS_POLICE = 17, BS_HOSPITAL = 18 }; /* style budynków potrzebne poza rysowaniem (kolejność w town_bld.c) */
+enum { BS_TENEMENT, BS_TWOFLAT, BS_BUNGALOW, BS_COMMERCIAL, BS_OFFICE, BS_DECO, BS_WAREHOUSE, BS_FACTORY, BS_SHED, BS_CIVIC, BS_THEATRE, BS_CHURCH, BS_GAS, BS_HOUSE, BS_HOTEL, BS_DEPOT,
+       BS_SHOWROOM, BS_POLICE, BS_HOSPITAL, BS_GARAGE, BS_BANK }; /* style budynków (ta sama kolejność co S_* w town_bld.c) */
 typedef struct { short p0, n; } CRail;
 typedef struct { float x, z; u8 rail; char name[24]; } CStation;
 typedef struct { u8 kind; float x, z, yaw, s; } CDeco;
@@ -144,6 +150,7 @@ typedef struct {
   float ceil;
   int ceilStyle, lampStyle;  /* wnętrza: sufit (0 auto, 1 blacha, 2 tynk, 3 belki, 4 ciemne drewno), lampy (0 żyrandol, 1 przemysłowa, 2 lampiony, 3 kule) */
   float tint[3];             /* barwa światła wnętrza (0,0,0 = domyślna) */
+  int goods;                 /* towar na regałach: GD_* + 1 (0 = według nazwy) */
   int theme, seed, dressed;  /* urządzanie wnętrz (wnetrze.c): rodzaj TH_* (0 = według nazwy), ziarno, już urządzone */
   int ex, ey, edir; /* punkt wejścia przy podróży (-1 = brak) */
   u8 tiles[MAX_MAP_H][MAX_MAP_W];
@@ -172,6 +179,7 @@ typedef struct { char var[32]; char label[40]; } StatDef;
 #define MAX_EVENTS 48
 typedef struct { char id[24], sprite[3][24], call[96]; int script, h0, h1, region, weight, once, doneVar, condVar[3], condNeg[3]; char scriptName[40], regionName[24]; int line; } EventDef;
 #define MAX_OPTS 3000
+#define ASK_MAX 10
 #define MAX_STATS 8
 
 typedef struct {
@@ -185,7 +193,7 @@ typedef struct {
   Cmd cmds[MAX_CMDS]; int ncmds;
   char varnames[MAX_VARS][32]; int nvars;
   int varWrites[MAX_VARS], varReads[MAX_VARS];
-  MenuOpt opts[MAX_OPTS]; int nopts;
+  MenuOpt opts[MAX_OPTS + ASK_MAX]; int nopts; /* na końcu: wybory układane w locie (script_ask) */
   StatDef stats[MAX_STATS]; int nstats;
   EventDef events[MAX_EVENTS]; int nevents;
   char startMap[24]; int startX, startY, startDir; char startScript[40];
@@ -200,7 +208,7 @@ enum { CND_NONE, CND_IF, CND_IFNOT, CND_GE, CND_LT, CND_GOLD, CND_HAS };
 enum { OP_END, OP_SAY, OP_AS, OP_MENU, OP_GOTO, OP_IF, OP_SET, OP_ADD, OP_GIVE, OP_TAKE, OP_CASH, OP_HEAL,
        OP_BATTLE, OP_WARP, OP_FADE, OP_WAIT, OP_SFX, OP_MUSIC, OP_SHAKE, OP_QUEST, OP_DONE, OP_SHOP,
        OP_SAVE, OP_ENDING, OP_LEARN, OP_FACE, OP_WALK, OP_CALL, OP_TOAST, OP_CHANCE, OP_HURT, OP_EQUIP, OP_XP,
-       OP_SPAWN, OP_WAITKILL, OP_WEAPON, OP_TYCOON, OP_OBJECTIVE, OP_KILLALL, OP_TRUST, OP_SLEEP, OP_LAW, OP_MISSION, OP_NOP };
+       OP_SPAWN, OP_WAITKILL, OP_WEAPON, OP_TYCOON, OP_OBJECTIVE, OP_KILLALL, OP_TRUST, OP_SLEEP, OP_LAW, OP_MISSION, OP_DOM, OP_NOP };
 int map_find(const char *id);
 int map_resolve(const char *id, int *x, int *y); /* mapa albo region: dodaje przesunięcie regionu */
 int region_at(int map, float x, float z);          /* -1 = brak */
@@ -323,6 +331,7 @@ typedef struct {
   int atTable;        /* siedzi na krześle przy stoliku z mapy (nie rysuj własnego) */
   float goalX, goalZ; /* wbieganie z drzwi na pozycję (state 3) */
   HumanAnim an;       /* przejścia animacji, spojrzenie, szmaciana lalka */
+  int variant; float lift; /* wygląd z human_variant (do zwolnienia); wysokość siedzenia */
 } Ent;
 
 typedef struct {
@@ -412,9 +421,39 @@ int cars_push_out(float *x, float *z, float gy, float r);
 int cars_route(float x, float y, float z, float tx, float tz, float (*pt)[2], int max); /* trasa po ulicach */
 void cars_autopilot(int on);                              /* test: ucieczka po ulicach bez gracza */
 void cars_force_out(void);                               /* wysadź gracza z auta (aresztowanie) */
+/* domy.c: wnętrze każdego budynku, mieszkańcy, włamania, własne mieszkania */
+void domy_init(void);                                    /* po wczytaniu danych: dwie wolne mapy na wnętrza */
+int domy_slot(int map);                                  /* 0/1 = mapa z generatora, -1 = zwykła */
+void domy_warp(EntDef *d);                               /* przejście WARP_DOM */
+void domy_commit(int *tx, int *ty, int *dir);                                  /* tuż przed world_load_map: ułóż zamówione wnętrze */
+void domy_loaded(void);                                  /* tuż po world_load_map */
+int domy_use(Ent *t, Ent *door);                         /* E: postać, rzecz albo drzwi; 1 = obsłużone */
+int domy_keys(Ent *door);                                /* R przy drzwiach: wytrych */
+const char *domy_prompt(Ent *t, Ent *door);
+void domy_update(void);
+void domy_draw(void);
+void domy_lights(void);
+void domy_hud(void);
+int domy_busy(void);                                     /* minigra z zamkiem: gracz stoi */
+void domy_script(const char *what);
+void domy_new(void);
+void domy_save(FILE *f);
+int domy_load_line(const char *line);
+int domy_flats(int i, float *x, float *z, const char **label); /* własne mieszkania na planie miasta; 0 = koniec */
+void domy_debug(const char *a, const char *b, const char *c);
+/* script.c: rozmowa i wybór układane w locie */
+void script_ask(const char *name, int type, const char *text, const char *const *opt, unsigned on, int n, void (*cb)(int));
+/* zamek.c: minigra z zapadkami */
+typedef struct { int pins, set; float ph[5], sp, err, okT, t; const char *title; } LockGame;
+enum { LOCK_WAIT, LOCK_OPEN, LOCK_SLIP, LOCK_QUIT };
+void lock_begin(LockGame *g, int pins, int tools, const char *title);
+int lock_step(LockGame *g, float dt);                    /* co krok logiki: LOCK_* */
+void lock_hud(const LockGame *g, const char *hints);
+void stash_open(CarTrunk *t, const char *title);         /* przekładanie rzeczy między bohaterem a schowkiem (auta_akcje.c) */
 /* law.c: przestępstwa, poziom poszukiwania, policjanci, aresztowanie */
-enum { CR_THEFT, CR_CARJACK, CR_COPCAR, CR_HIT, CR_SHOT, CR_RAM, CR_COPHIT, CR_COPKILL, CR_COUNT };
+enum { CR_THEFT, CR_CARJACK, CR_COPCAR, CR_HIT, CR_SHOT, CR_RAM, CR_COPHIT, CR_COPKILL, CR_BURGLARY, CR_COUNT };
 void law_crime(int kind, float x, float z);
+void law_report(int kind, float delay);                   /* ktoś już zadzwonił: patrol za tyle sekund */
 void law_update(void);
 void law_map_changed(void);
 int law_stars(void);
@@ -485,6 +524,19 @@ void city_props_sounds(void);
 int streetlife_car_hit(float x, float z, float ang, float hl, float hw, float speed); /* auto potrąca przechodniów */  /* kafel blokuje ruch postaci (rekwizyty mają osobne kształty) */
 struct KxColl *city_coll(void); /* siatka kolizji rekwizytów bieżącej mapy (kx_coll.h) */
 /* ludzie.c: mieszkańcy z planem dnia */
+/* mieszkaniec oglądany z bliska (domy.c): prawdziwy z ulicy (res >= 0) albo dorobiony z ziarna */
+enum { J_CLERK, J_BOSS, J_WORKER, J_SHOP, J_HOUSEWIFE, J_PENSIONER, J_KID, J_THUG, J_BUM, J_NIGHT, J_ARTIST, J_N };
+typedef struct { unsigned seed, sur; u8 kind, job, sex; short res; } Osoba; /* sur: ziarno nazwiska rodziny (0 = własne) */
+int people_home(int bld, Osoba *o, int max);             /* mieszkańcy budynku */
+int people_work(int bld, Osoba *o, int max);             /* pracownicy budynku */
+void people_make(unsigned seed, int job, int sex, Osoba *o); /* job, sex: -1 = losowo */
+enum { AT_HOME, AT_WORK, AT_OUT };
+int people_at(const Osoba *o);                           /* gdzie jest teraz według planu dnia */
+int people_asleep(const Osoba *o);
+void people_names(const Osoba *o, const char **first, const char **last);
+const char *people_job(const Osoba *o);
+const char *people_line(const Osoba *o, unsigned h);
+void people_say(const char *who, const char *line);
 void people_map(void);
 void people_update(float dt);
 void people_spawn_step(int first);
@@ -605,6 +657,7 @@ extern int g_quality;
 void ui_open_pause(void);
 void ui_pause_update(void);
 void ui_pause_draw(void);
+void ui_shop_title(const char *t);
 void ui_open_shop(const char **ids, int n);
 const char *shop_name(int sign);  /* NULL: witryna bez sklepu (fryzjer, pralnia...) */
 int shop_open_sign(int sign);
@@ -614,7 +667,10 @@ int city_shop_at(float px, float pz, float fx, float fz, int *sign);
 int city_shop_find(int sign, float *x, float *z, float *yaw);
 int city_shop_spot(int i, float *x, float *z, float *nx, float *nz);
 int city_seat_at(float px, float pz, float fx, float fz);
+int city_bed_near(float x, float z, float *bx, float *bz, float *yaw, float *h);
+int city_seat_near(float x, float z, float r);
 int city_seat(int i, float *x, float *z, float *yaw, float *h);
+#define WARP_DOM (-3)  /* przejście obsługiwane przez domy.c: toX = czynność, toY = numer */
 #define WARP_BACK (-2) /* cel przejścia „@powrot”: tam, skąd gracz wszedł */
 int shop_enter(int sign, float x, float z, float yaw); /* wejście do wnętrza lokalu danego rodzaju */
 const char *shop_interior(int sign);

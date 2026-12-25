@@ -25,6 +25,7 @@ static const DressDef DD[DR_COUNT - DR_FIRST] = {
   D_(DR_VITRINE, MD_VITRINE, 1.10f, 0.335f, PW | PT, 0), D_(DR_SCALE, MD_SCALE, 1.05f, 0.385f, PW | PT, 0), D_(DR_BREAD, MD_BREADRACK, 1.10f, 0.335f, PW | PT, 0),
   D_(DR_CANDLES, MD_CANDLESTAND, 0.55f, 0.36f, PW, 0), D_(DR_CONFESS, MD_CONFESSIONAL, 1.30f, 0.285f, PW | PT, 0), D_(DR_CABINET, MD_CABINET, 1.00f, 0.28f, PW | PT, 0),
   D_(DR_LOCKERS, MD_LOCKERS, 1.15f, 0.29f, PW | PT, 0), D_(DR_NEWSSTAND, MD_NEWSSTAND, 1.30f, 0.05f, PF | PT, 0), D_(DR_RADIO, MD_GRAMOPHONE, 0.90f, 0.20f, PW, 0),
+  D_(DR_STUP, MD_CRATE, 1.45f, 0, 0, 0), D_(DR_STDN, MD_CRATE, 0.45f, 0, 0, 0), D_(DR_LIFT, MD_CRATE, 9, 0, 0, 0), D_(DR_BEDROLL, MD_BED, 0.30f, 0, 0, 0),
 #undef D_
 };
 const DressDef *dress_def(int c) { return c >= DR_FIRST && c < DR_COUNT ? &DD[c - DR_FIRST] : NULL; }
@@ -73,6 +74,7 @@ const RoomStyle *room_style(const MapDef *m) {
     case TH_SHOP: case TH_TOBACCO: case TH_HARDWARE: case TH_PAWN: case TH_GASSHOP: { static const uint32_t C[4] = {0xFFD8D8B4, 0xFFE8CC9C, 0xFFBCCEC8, 0xFFE0C0A8}; s.wall = k & 1 ? L_WP_STRIPE : L_PLASTER; s.wallC = C[k]; break; }
     case TH_STATION: s.wall = L_PLASTER; s.wallC = 0xFFEADCC0; s.wain = 3; s.wainC = 0xFFD0B898; s.railC = 0xFF6A5438; break;
     case TH_SALON: s.wall = L_PLASTER; s.wallC = 0xFFE8DCC4; s.wain = 3; s.wainC = 0xFFC8C4B8; s.railC = 0xFFB08A3A; break;
+    case TH_STAIRS: { static const uint32_t C[4] = {0xFFE4D8BC, 0xFFD0D8C8, 0xFFE0CCB0, 0xFFCCD2D8}, W[4] = {0xFF6E4A30, 0xFF4E6A58, 0xFF7A3E34, 0xFF4A5A70}; s.wall = L_PLASTER; s.wallC = C[k]; s.wain = 2; s.wainC = W[(k + q) & 3]; s.railC = 0xFF4A3020; s.tile = q & 1 ? L_HEXTILE : 0; break; }
     case TH_CINEMA: s.wall = L_WP_DAMASK; s.wallC = 0xFF7A2428; s.railC = 0xFFB08A3A; break;
   }
   return &s;
@@ -113,6 +115,7 @@ static const Dress DRESS[TH_COUNT] = {
   [TH_ATELIER] = {{{DR_WORKBENCH, 12, 1}, {DR_CLOCK, 18, 3}, {DR_SHOWCASE, 8, 1}, {DR_VITRINE, 6, 1}, {DR_NIGHT, 14, 1}, {DR_IRONSTOVE, 6, 1}, {DR_SAFE, 3, 1}, {'5', 4, 1}}, 72, 34},
   [TH_LOBBY] = {{{DR_MAILBOX, 14, 1}, {DR_BOOTH, 10, 1}, {'4', 9, 1}, {'5', 9, 2}, {DR_COFFEE, 14, 1}, {'p', 10, 2}, {DR_CIG, 6, 1}, {DR_CLOCK, 7, 1}, {'7', 5, 1}, {DR_TYPEDESK, 6, 1}, {DR_CABINET, 5, 1}, {DR_ROPE, 3, 1}, {'e', 5, 1}}, 68, 27},
   [TH_HOTEL] = {{{DR_LUGGAGE, 14, 2}, {'4', 12, 2}, {'5', 11, 2}, {DR_COFFEE, 18, 2}, {'p', 9, 2}, {DR_BOOTH, 8, 1}, {DR_CIG, 6, 1}, {DR_CLOCK, 7, 1}, {DR_PHONO, 4, 1}, {'7', 6, 2}, {DR_SIDEBOARD, 4, 1}, {DR_HANDTRUCK, 3, 1}, {'P', 2, 1}}, 71, 30},
+  [TH_STAIRS] = {{{DR_MAILBOX, 12, 1}, {'e', 10, 1}, {DR_IRONSTOVE, 5, 1}, {'p', 8, 1}, {'8', 6, 1}, {DR_BOOTH, 4, 1}, {'6', 3, 1}, {DR_LUGGAGE, 3, 1}}, 26, 0},
   [TH_CINEMA] = {{{DR_SEATS, 10, 2}, {DR_CIG, 6, 1}, {DR_ROPE, 14, 2}, {'p', 8, 2}, {DR_BOOTH, 6, 1}, {DR_SCALE, 5, 1}, {DR_SHOWCASE, 7, 1}, {'5', 5, 1}}, 61, 27},
 };
 /* rzeczy na ścianach: model, waga, najwięcej na wnętrze */
@@ -148,6 +151,7 @@ static const Hang HANG[TH_COUNT][11] = {
   [TH_ATELIER] = {{MD_WCLOCK, 24, 5}, {MD_WTOOLS, 9, 1}, {MD_WPHOTOS, 8, 1}, {MD_WSHELF, 9, 1}, {MD_WCALENDAR, 6, 1}, {MD_WHOOKS, 6, 1}},
   [TH_LOBBY] = {{MD_WNOTICE, 9, 1}, {MD_WMIRROR, 9, 1}, {MD_WPHOTOS, 8, 2}, {MD_WCLOCK, 8, 1}, {MD_WPHONE, 7, 1}, {MD_WMAP, 5, 1}, {MD_WEXT, 5, 1}, {MD_WHOOKS, 4, 1}},
   [TH_HOTEL] = {{MD_WMIRROR, 10, 2}, {MD_WPHOTOS, 10, 3}, {MD_WCLOCK, 8, 1}, {MD_WMAP, 5, 1}, {MD_WPHONE, 6, 1}, {MD_WPOSTER3, 5, 1}, {MD_WPLATES, 5, 1}},
+  [TH_STAIRS] = {{MD_WNOTICE, 9, 1}, {MD_WHOOKS, 6, 1}, {MD_WFUSE, 7, 1}, {MD_WPIPES, 7, 1}, {MD_WPHONE, 6, 1}, {MD_WEXT, 5, 1}, {MD_WCROSS, 5, 1}, {MD_WPHOTOS, 4, 1}, {MD_WMIRROR, 4, 1}},
   [TH_CINEMA] = {{MD_WPOSTER1, 12, 3}, {MD_WPOSTER3, 10, 2}, {MD_WPHOTOS, 9, 3}, {MD_WMIRROR, 7, 1}, {MD_WMENU, 7, 1}, {MD_WCLOCK, 5, 1}},
 };
 /* drobiazgi w kątach i pod ścianami */
@@ -160,7 +164,7 @@ static const short SMALL[TH_COUNT][7] = {
   [TH_HARDWARE] = {MD_BOXES, MD_BUCKET, MD_BOXES}, [TH_BAKERY] = {MD_BUCKET, MD_BOXES, MD_PLANTSTAND}, [TH_PAWN] = {MD_BOXES, MD_BOOKPILE, MD_UMBRELLAS, MD_TOYS}, [TH_STATION] = {MD_NEWSBUNDLE, MD_SPITTOON, MD_BOXES, MD_BUCKET},
   [TH_GASSHOP] = {MD_BOXES, MD_BUCKET, MD_BOTTLECRATE}, [TH_BREWERY] = {MD_BOTTLECRATE, MD_BUCKET, MD_BOTTLECRATE, MD_BOXES}, [TH_WAREHOUSE] = {MD_BOXES, MD_BUCKET, MD_NEWSBUNDLE}, [TH_FOUNDRY] = {MD_BUCKET, MD_BOXES}, [TH_GARAGE] = {MD_BUCKET, MD_BOXES, MD_BOTTLECRATE},
   [TH_SALON] = {MD_PLANTSTAND, MD_UMBRELLAS, MD_BOOKPILE}, [TH_GYM] = {MD_BUCKET, MD_SPITTOON, MD_BOXES}, [TH_CHURCH] = {MD_PLANTSTAND, MD_BOOKPILE}, [TH_BOOKIE] = {MD_NEWSBUNDLE, MD_SPITTOON, MD_BOXES, MD_UMBRELLAS}, [TH_ATELIER] = {MD_BOXES, MD_BOOKPILE, MD_UMBRELLAS},
-  [TH_LOBBY] = {MD_UMBRELLAS, MD_PLANTSTAND, MD_BUCKET, MD_NEWSBUNDLE}, [TH_HOTEL] = {MD_PLANTSTAND, MD_UMBRELLAS, MD_NEWSBUNDLE}, [TH_CINEMA] = {MD_PLANTSTAND, MD_SPITTOON},
+  [TH_LOBBY] = {MD_UMBRELLAS, MD_PLANTSTAND, MD_BUCKET, MD_NEWSBUNDLE}, [TH_HOTEL] = {MD_PLANTSTAND, MD_UMBRELLAS, MD_NEWSBUNDLE}, [TH_CINEMA] = {MD_PLANTSTAND, MD_SPITTOON}, [TH_STAIRS] = {MD_BICYCLE, MD_PRAM, MD_MILK, MD_UMBRELLAS, MD_BUCKET, MD_TOYS, MD_BOXES},
 };
 
 /* ---------------------------------------------------------------- miejsca zajęte: 1 = zostaw wolną podłogę, 2 = także bez drobiazgów */
@@ -246,6 +250,12 @@ static int near_tile(int x, int z, int code, int r) {
   return 0;
 }
 static int place_of(int code) { const DressDef *d = dress_def(code); if (d) return d->place; return code == 'X' || code == 'k' || code == 'V' || code == 'm' ? PW | PF : code == '3' || code == 'S' || code == 'u' || code == 'f' ? PW | PT : PW; }
+/* w mieszkaniach z kafelkami w kuchni i łazience ('q') rzeczy trzymają się swoich pomieszczeń */
+static int wet_ok(int th, int code, int fl, int hasTile) {
+  if (!hasTile || (th != TH_HOME && th != TH_RICH)) return 1;
+  int wet = code == DR_TUB || code == DR_WC || code == DR_BASIN || code == DR_ICEBOX, both = code == DR_SIDEBOARD || code == DR_VITRINE || code == 'p';
+  return fl == 'q' ? wet || both : !wet;
+}
 /* dekoracja jednego wnętrza */
 void room_dress(MapDef *m, int mi) {
   int th = room_theme(m);
@@ -255,7 +265,8 @@ void room_dress(MapDef *m, int mi) {
   reserve(m);
   if (mi >= 0) reserve_scripts(m, mi);
   uint32_t seed = seed_of(m); int area = 0, wallN = 0, midN = 0, wins = room_windows(m);
-  static struct { short x, z, wall; uint32_t k; } cand[RM * RM]; int nc = 0, cnt[256] = {0};
+  static struct { short x, z, wall; uint32_t k; } cand[RM * RM]; int nc = 0, cnt[256] = {0}, hasTile = 0;
+  for (int z = 0; z < m->h; z++) for (int x = 0; x < m->w; x++) { int c = m->tiles[z][x]; if (c == 'q') hasTile = 1; if (c >= DR_FIRST) cnt[c]++; } /* co mapa już ma, liczy się do limitu */
   for (int z = 1; z < m->h - 1; z++) for (int x = 1; x < m->w - 1; x++) {
     if (knd(x, z) != K_FLOOR) continue;
     area++;
@@ -275,7 +286,7 @@ void room_dress(MapDef *m, int mi) {
     int tot = 0, w[18]; uint32_t h = H32(x, z, (int)(seed >> 3) + pass * 77);
     for (int k = 0; k < 18; k++) {
       int c = D->p[k].code, pl = c ? place_of(c) : 0; w[k] = 0;
-      if (!c || !(pl & (wall ? PW : PF)) || cnt[c] >= D->p[k].max * sc + (D->p[k].max > 1 ? sc : 0) || (win && (pl & PT))) continue;
+      if (!c || !(pl & (wall ? PW : PF)) || cnt[c] >= D->p[k].max * sc + (D->p[k].max > 1 ? sc : 0) || (win && (pl & PT)) || !wet_ok(th, c, tl(x, z), hasTile)) continue;
       const DressDef *d = dress_def(c);
       if ((pl & PN) && !near_tile(x, z, d->near_, d->near_ == 'B' ? 1 : 2)) continue;
       if (c == DR_POOL && !(knd(x + 1, z) == K_FLOOR && knd(x + 2, z) == K_FLOOR && !res[z][x + 1] && knd(x + 1, z + 1) == K_FLOOR && knd(x + 1, z - 1) == K_FLOOR)) continue;
@@ -301,7 +312,7 @@ void room_decor_begin(MapDef *m) { memset(hung, 0, sizeof hung); lastHang = -1; 
 void room_face_decor(MB *mb, const Face *f, int tx, int tz) {
   int th = room_theme(M_), ix = tx + (int)f->nx, iz = tz + (int)f->nz, c = tl(ix, iz); float hp = tile_prop_height(c);
   uint32_t h = H32(tx * 3 + (int)f->nx, tz * 5 + (int)f->nz, (int)seed_of(M_));
-  if (th == TH_NONE || hp > 0.52f || h % 100 >= 72) return;
+  if (th == TH_NONE || hp > 0.52f || h % 100 >= 72 || M_->lampStyle == 5) return;
   if (c == 'b' || c == 'K') return;
   int tot = 0, w[11]; float ch = M_->ceil;
   for (int k = 0; k < 11; k++) { const Hang *g = &HANG[th][k]; int low = g->md == MD_WPIPES || g->md == MD_WEXT || g->md == MD_WHOOKS || g->md == MD_WPHONE; w[k] = g->md && hung[g->md] < g->max && g->md != lastHang && !(low && hp > 0.05f) ? g->w : 0; tot += w[k]; }
@@ -328,9 +339,17 @@ void room_clutter(MB *mb, KxColl *co) {
     if (!dx && !dz) continue;
     int corner = dx && dz;
     if (h % 100 >= (corner ? 70u : 14u) || (corner && knd(x - dx, z - dz) != K_FLOOR)) continue;
-    int md = SMALL[th][(h >> 9) % (uint32_t)n]; float ex = 0; for (int i = 0; i < MODEL_MB[md].n; i++) { const float *q = MODEL_MB[md].v[i].p; ex = fmaxf(ex, fmaxf(fabsf(q[0]), fabsf(q[2]))); }
-    float K = g_spaceK, off = fmaxf(0.10f, 0.485f - ex * K); /* o ile od środka kafla: aż do ściany */
-    float X = x + 0.5f + dx * off, Z = z + 0.5f + dz * off, yaw = atan2f((float)dx, (float)dz) + ((h >> 14) % 7 - 3) * 0.06f;
+    int md = SMALL[th][(h >> 9) % (uint32_t)n]; float ex = 0, ez = 0; for (int i = 0; i < MODEL_MB[md].n; i++) { const float *q = MODEL_MB[md].v[i].p; ex = fmaxf(ex, fabsf(q[0])); ez = fmaxf(ez, fabsf(q[2])); }
+    float K = g_spaceK, X = x + 0.5f, Z = z + 0.5f, yaw = atan2f((float)dx, (float)dz) + ((h >> 14) % 7 - 3) * 0.06f;
+    if (ex * K > 0.42f) { /* długie (rower, wózek): wzdłuż ściany, wchodzi na sąsiedni wolny kafel */
+      int ax = dx ? 0 : 1, sx = ax ? (corner ? -dx : 1) : 0, sz = ax ? 0 : (corner ? -dz : 1); /* oś wzdłuż ściany */
+      if (knd(x + sx, z + sz) != K_FLOOR || res[z + sz][x + sx] >= 2 || !is_wall(x + sx + (ax ? 0 : dx), z + sz + (ax ? dz : 0)) || tl(x + sx + (ax ? 0 : dx), z + sz + (ax ? dz : 0)) == 'D') continue;
+      yaw = atan2f(ax ? 0 : (float)dx, ax ? (float)dz : 0) + ((h >> 14) & 1) * 3.14159f; float o = 0.47f - ez * K; X += (ax ? 0 : dx) * o + sx * 0.5f; Z += (ax ? dz : 0) * o + sz * 0.5f;
+      for (int q = -1; q <= 1; q++) kxc_circle(co, X + (ax ? q * ex * K * 0.7f : 0), Z + (ax ? 0 : q * ex * K * 0.7f), 0.10f * K, KXC_SOLID);
+      mb_append_tf(mb, &MODEL_MB[md], m4_mul(m4_translate(X, 0, Z), m4_mul(m4_roty(yaw), r_space()))); res[z + sz][x + sx] = 2; continue;
+    }
+    ex = fmaxf(ex, ez); float off = fmaxf(0.10f, 0.485f - ex * K); /* o ile od środka kafla: aż do ściany */
+    X += dx * off; Z += dz * off;
     if (corner) yaw = atan2f((float)dx, 0) + ((h >> 14) % 7 - 3) * 0.05f; else { float s = ((h >> 17) % 5 - 2) * 0.09f; X += dz ? s : 0; Z += dx ? s : 0; }
     mb_append_tf(mb, &MODEL_MB[md], m4_mul(m4_translate(X, 0, Z), m4_mul(m4_roty(yaw), r_space())));
     kxc_circle(co, X, Z, (md == MD_BOXES || md == MD_BOTTLECRATE ? 0.15f : 0.08f) * K, KXC_SOLID);

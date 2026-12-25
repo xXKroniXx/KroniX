@@ -220,6 +220,74 @@ static float tobacco(float x, float y, float z) {
   return 0.13f;
 }
 
+static float hat(float x, float y, float z) {
+  static const uint32_t C[] = {0xFF3A3632, 0xFF6A5240, 0xFF24242A, 0xFF7A7468, 0xFF3C4650, 0xFF8A6A48, 0xFF5A2A30};
+  uint32_t c = C[gi(7)]; int bowler = gi(4) == 0, lady = gi(4) == 0;
+  pt(0xFF5A3A22, L_WOOD); cy(x, y, z, 0.030f, 0.026f, 0.008f, 2); cy(x, y, z, 0.007f, 0.007f, 0.06f, 0); y += 0.055f;
+  pt(lady ? 0xFF8A3A5A : c, L_CLOTH); cy(x, y, z, 0.092f, 0.088f, 0.007f, 3);
+  if (bowler || lady) mb_sphere(G_, v3(x, y + 0.012f, z), 0.056f, 0.056f, 0.062f, 12); else { cy(x, y + 0.006f, z, 0.058f, 0.050f, 0.060f, 2); pt(0xFF1A1614, L_CLOTH); bx(x, y + 0.060f, z, 0.018f, 0.008f, 0.080f); }
+  pt(lady ? 0xFFE8D8C0 : 0xFF161214, L_CLOTH); cy(x, y + 0.008f, z, 0.0595f, 0.0585f, 0.018f, 0);
+  return 0.195f;
+}
+static float shoes(float x, float y, float z) {
+  static const uint32_t C[] = {0xFF1C1A20, 0xFF4A2A1A, 0xFF6A3A20, 0xFF2A1A16, 0xFF7A5A3A, 0xFF5A1E22};
+  if (gi(5) == 0) { int n = 2 + gi(3); for (int k = 0; k < n; k++) { pt(gi(2) ? 0xFFD8CCB0 : 0xFFB89A6A, L_CLOTH); bx(x, y + k * 0.062f, z, 0.17f, 0.060f, 0.12f); pt(0xFF7A2A22, L_PAINT); bx(x, y + k * 0.062f + 0.018f, z - 0.0605f, 0.07f, 0.024f, 0.002f); } return 0.18f; }
+  uint32_t c = C[gi(6)]; int hi = gi(3) == 0;
+  for (int k = -1; k <= 1; k += 2) { float q = x + k * 0.032f; pt(0xFF1A120C, L_LEATHER); mb_rbox(G_, v3(q - 0.024f, y, z - 0.085f), v3(q + 0.024f, y + 0.010f, z + 0.065f), 0.004f); if (hi) bx(q, y - 0.0f, z + 0.045f, 0.03f, 0.02f, 0.03f);
+    pt(c, L_LEATHER); mb_sphere(G_, v3(q, y + 0.022f, z - 0.045f), 0.024f, 0.020f, 0.042f, 9); mb_rbox(G_, v3(q - 0.021f, y + 0.008f, z - 0.03f), v3(q + 0.021f, y + (gi(2) ? 0.075f : 0.052f), z + 0.06f), 0.010f); }
+  return 0.135f;
+}
+static float toy(float x, float y, float z) {
+  static const uint32_t C[] = {0xFFC83A2A, 0xFF2A5A9A, 0xFFE0B038, 0xFF3A8A4A, 0xFFE8E0D0, 0xFF7A3A8A};
+  switch (gi(6)) {
+    case 0: { float r = 0.035f + gr() * 0.025f; pt(C[gi(6)], L_PAINT); mb_sphere(G_, v3(x, y + r, z), r, r, r, 12); pt(0xFFF0E8D8, L_PAINT); cy(x, y + r - 0.004f, z, r * 1.005f, r * 1.005f, 0.008f, 0); return r * 2.1f; }
+    case 1: for (int k = 0; k < 6; k++) { int r = k < 3 ? 0 : k < 5 ? 1 : 2; pt(C[gi(6)], L_PAINT); bx(x + (k < 3 ? (k - 1) * 0.046f : k < 5 ? (k - 3.5f) * 0.046f : 0), y + r * 0.044f, z + (gr() - 0.5f) * 0.008f, 0.042f, 0.042f, 0.042f); } return 0.15f;
+    case 2: /* miś */ pt(0xFFA8743E, L_CLOTH); mb_sphere(G_, v3(x, y + 0.045f, z), 0.040f, 0.045f, 0.036f, 10); mb_sphere(G_, v3(x, y + 0.108f, z), 0.030f, 0.028f, 0.028f, 10); for (int k = -1; k <= 1; k += 2) { mb_sphere(G_, v3(x + k * 0.022f, y + 0.132f, z), 0.011f, 0.011f, 0.007f, 7); mb_sphere(G_, v3(x + k * 0.030f, y + 0.014f, z - 0.034f), 0.015f, 0.014f, 0.026f, 8); mb_sphere(G_, v3(x + k * 0.043f, y + 0.060f, z - 0.012f), 0.012f, 0.012f, 0.026f, 8); }
+      pt(0xFF1A1210, L_CHROME); for (int k = -1; k <= 1; k += 2) mb_sphere(G_, v3(x + k * 0.011f, y + 0.113f, z - 0.026f), 0.004f, 0.004f, 0.003f, 6); return 0.115f;
+    case 3: /* autko */ pt(C[gi(3)], L_CARPAINT); mb_rbox(G_, v3(x - 0.065f, y + 0.014f, z - 0.026f), v3(x + 0.065f, y + 0.040f, z + 0.026f), 0.007f); mb_rbox(G_, v3(x - 0.045f, y + 0.038f, z - 0.022f), v3(x + 0.012f, y + 0.068f, z + 0.022f), 0.007f); pt(0xFF141214, L_PAINT); for (int k = 0; k < 4; k++) mb_cyl_z(G_, v3(x + (k & 1 ? 0.040f : -0.040f), y + 0.015f, z + (k & 2 ? 0.026f : -0.030f)), 0.015f, 0.006f, 10, 3); return 0.14f;
+    case 4: /* bębenek */ pt(C[gi(3)], L_PAINT); cy(x, y, z, 0.044f, 0.044f, 0.062f, 0); pt(0xFFF0E8D8, L_PAINT); cy(x, y + 0.062f, z, 0.045f, 0.045f, 0.005f, 3); pt(0xFFD8B050, L_BRASS); cy(x, y, z, 0.046f, 0.046f, 0.008f, 0); return 0.10f;
+    default: return carton(x, y, z, 0.16f);
+  }
+}
+static float fabric(float x, float y, float z) {
+  static const uint32_t C[] = {0xFF34363C, 0xFF2A3246, 0xFF4E4136, 0xFF7A2A30, 0xFF33463C, 0xFFB8A488, 0xFF8A8A92, 0xFFE8E0D0, 0xFF48566A};
+  if (gi(3)) { /* bele w stosie, czołem do klienta */
+    float r = 0.030f; for (int k = 0; k < 5; k++) { uint32_t c = C[gi(9)]; float q = x + (k < 3 ? (k - 1) * 2.05f * r : (k - 3.5f) * 2.05f * r), yy = y + (k < 3 ? r : r * 2.75f); pt(c, L_TWEED); mb_cyl_z(G_, v3(q, yy, z - 0.08f), r, 0.16f, 12, 3); pt(0xFFB89A6A, L_CLOTH); mb_cyl_z(G_, v3(q, yy, z - 0.083f), r * 0.32f, 0.004f, 8, 3); }
+    return r * 6.3f;
+  }
+  int n = 3 + gi(4); for (int k = 0; k < n; k++) { pt(C[gi(9)], gi(2) ? L_LINEN : L_TWEED); mb_rbox(G_, v3(x - 0.075f, y + k * 0.024f, z - 0.065f), v3(x + 0.075f, y + k * 0.024f + 0.022f, z + 0.065f), 0.008f); }
+  return 0.16f;
+}
+static float flower(float x, float y, float z) {
+  static const uint32_t C[] = {0xFFC83A3A, 0xFFE8B8C8, 0xFFF0E8D8, 0xFFE8B83A, 0xFF8A5AB0, 0xFFE07A3A};
+  uint32_t c = C[gi(6)]; int pot = gi(2); float r = 0.036f + gr() * 0.012f;
+  pt(pot ? 0xFFA85A38 : 0xFF8A9298, pot ? L_PLASTER : L_METAL); cy(x, y, z, r * 0.72f, r, 0.075f, 1); cy(x, y + 0.070f, z, r * 1.08f, r * 1.08f, 0.010f, 0);
+  int n = 7 + gi(4); for (int k = 0; k < n; k++) { float a = k * 2.4f, q = 0.010f + r * 1.1f * sqrtf((float)k / n), h = 0.13f + gr() * 0.045f; V3 t = v3(x + cosf(a) * q, y + h, z + sinf(a) * q); pt(0xFF3E6A34, L_LEATHER); mb_beam(G_, v3(x + cosf(a) * q * 0.4f, y + 0.07f, z + sinf(a) * q * 0.4f), t, 0.0024f); if (k & 1) mb_sphere(G_, v3((x + t.x) / 2, y + 0.105f, (z + t.z) / 2), 0.016f, 0.005f, 0.010f, 6); pt(c, L_CLOTH); mb_sphere(G_, t, 0.015f, 0.012f, 0.015f, 7); pt(0xFFE8C850, L_CLOTH); mb_sphere(G_, v3(t.x, t.y + 0.009f, t.z), 0.005f, 0.005f, 0.005f, 5); }
+  return r * 2.9f;
+}
+static float radioset(float x, float y, float z) {
+  if (gi(3)) { model_add(G_, MD_RADIO, x, y, z, 0, 0.80f + gr() * 0.12f, 0); return 0.24f; }
+  int n = 6 + gi(6); for (int k = 0; k < n; k++) { static const uint32_t C[] = {0xFFB89A6A, 0xFF8A3A2A, 0xFF2A4A6A, 0xFFE0D8C0}; pt(C[gi(4)], L_NEWSPAPER); bx(x - 0.045f + k * 0.0085f, y, z, 0.007f, 0.150f, 0.150f); } /* płyty w kopertach */
+  return 0.115f;
+}
+static float jewel(float x, float y, float z) {
+  int t = gi(4);
+  if (t == 0) { pt(0xFFD0A848, L_BRASS); MbRing r[3] = {{y, x, z, 0.030f, 0.030f}, {y + 0.012f, x, z, 0.014f, 0.014f}, {y + 0.07f, x, z, 0.010f, 0.010f}}; for (int k = 0; k < 2; k++) mb_cyl(G_, v3(x, r[k].y, z), r[k].rx, r[k + 1].rx, r[k + 1].y - r[k].y, 12, 1); mb_cyl_z(G_, v3(x, y + 0.09f, z - 0.006f), 0.030f, 0.012f, 16, 3); pt(0xFFF4ECD8, L_WHITE); mb_cyl_z(G_, v3(x, y + 0.09f, z - 0.008f), 0.025f, 0.004f, 16, 3); return 0.075f; }
+  uint32_t v = gi(2) ? 0xFF3A1A2A : 0xFF1A2A3A; pt(v, L_VELVET);
+  if (t < 3) { mb_rbox(G_, v3(x - 0.055f, y, z - 0.045f), v3(x + 0.055f, y + 0.022f, z + 0.045f), 0.005f); for (int k = 0; k < 8; k++) { float a = k * 0.7854f; pt(gi(3) ? 0xFFE6C468 : 0xFFE8ECF2, gi(2) ? L_BRASS : L_CHROME); mb_sphere(G_, v3(x + cosf(a) * 0.034f, y + 0.026f, z + sinf(a) * 0.026f), 0.007f, 0.007f, 0.007f, 7); } pt(gi(2) ? 0xFFB01E2A : 0xFF1E5AA0, L_CHROME); mb_sphere(G_, v3(x, y + 0.028f, z - 0.028f), 0.009f, 0.009f, 0.009f, 7); return 0.125f; }
+  mb_sphere(G_, v3(x, y + 0.055f, z), 0.034f, 0.055f, 0.026f, 12); cy(x, y + 0.095f, z, 0.017f, 0.014f, 0.045f, 2); pt(0xFFF2EEE6, L_CHROME); for (int k = 0; k < 15; k++) { float a = 3.14159f * (0.08f + 0.84f * k / 14); mb_sphere(G_, v3(x + cosf(a) * 0.031f, y + 0.092f - sinf(a) * 0.036f, z - 0.018f - sinf(a) * 0.010f), 0.0052f, 0.0052f, 0.0052f, 6); } return 0.085f; /* popiersie z perłami */
+}
+static float meat(float x, float y, float z) {
+  pt(0xFFE8E4DC, L_CHROME); mb_rbox(G_, v3(x - 0.075f, y, z - 0.055f), v3(x + 0.075f, y + 0.010f, z + 0.055f), 0.004f);
+  switch (gi(3)) {
+    case 0: for (int k = 0; k < 4; k++) { pt(k & 1 ? 0xFF8A3A2A : 0xFFA04A34, L_CARPAINT); mb_sphere(G_, v3(x, y + 0.022f + (k / 2) * 0.020f, z - 0.028f + (k & 1) * 0.036f), 0.066f, 0.013f, 0.014f, 9); } break;
+    case 1: pt(0xFFB04A44, L_CARPAINT); mb_sphere(G_, v3(x - 0.01f, y + 0.040f, z), 0.056f, 0.034f, 0.042f, 12); pt(0xFFF0DCCC, L_PLASTER); mb_sphere(G_, v3(x - 0.01f, y + 0.050f, z), 0.050f, 0.030f, 0.037f, 12); pt(0xFFF2EBDD, L_PLASTER); mb_beam(G_, v3(x + 0.03f, y + 0.040f, z), v3(x + 0.078f, y + 0.044f, z), 0.008f); break;
+    default: for (int k = 0; k < 3; k++) { pt(0xFF8AA0AC, L_CHROME); mb_sphere(G_, v3(x - 0.008f, y + 0.020f, z - 0.034f + k * 0.034f), 0.056f, 0.012f, 0.015f, 10); pt(0xFF6A808C, L_CHROME); mb_beam(G_, v3(x + 0.042f, y + 0.020f, z - 0.034f + k * 0.034f), v3(x + 0.066f, y + 0.020f, z - 0.042f + k * 0.034f), 0.006f); }
+  }
+  return 0.16f;
+}
+static float tonic(float x, float y, float z) { return gi(4) ? bottle(x, y, z, 0.72f + gr() * 0.25f) : gi(2) ? jar(x, y, z, 1.1f, 1) : carton(x, y, z, 0.11f); }
+
 static float place(int kind, float x, float y, float z, float hmax) { /* x = lewy brzeg wolnego miejsca; rzecz staje na środku swojej szerokości */
   /* szerokość znamy dopiero po narysowaniu, więc rysujemy w zerze i przesuwamy */
   int i0 = G_->n;
@@ -236,6 +304,15 @@ static float place(int kind, float x, float y, float z, float hmax) { /* x = lew
     case GD_LOMBARD: w = pawn(0, y, z); break;
     case GD_TYTON: w = tobacco(0, y, z); break;
     case GD_ALKOHOL: w = bottle(0, y, z, 1.15f); break;
+    case GD_KAPELUSZE: w = hat(0, y, z); break;
+    case GD_BUTY: w = shoes(0, y, z); break;
+    case GD_ZABAWKI: w = toy(0, y, z); break;
+    case GD_TKANINY: w = fabric(0, y, z); break;
+    case GD_KWIATY: w = flower(0, y, z); break;
+    case GD_RADIA: w = radioset(0, y, z); break;
+    case GD_BIZUTERIA: w = jewel(0, y, z); break;
+    case GD_MIESO: w = meat(0, y, z); break;
+    case GD_KOSMETYKI: w = tonic(0, y, z); break;
     default: { int t = gi(5); w = t < 2 ? can(0, y, z, 1.05f) : t < 4 ? carton(0, y, z, hmax) : jar(0, y, z, 1.4f, 0); }
   }
   for (int i = i0; i < G_->n; i++) G_->v[i].p[0] += x + w * 0.5f;
@@ -281,7 +358,7 @@ void goods_bar(MB *dst, int kind, uint32_t seed, M4 tf) {
   mb_free(&m);
 }
 int goods_bookcase(const char *map, int kind) { /* sklep trzyma w szafie towar, dom i biuro — książki */
-  return !strncmp(map, "s_", 2) || !strcmp(map, "sklep") || !strcmp(map, "warsztat") ? kind : GD_KSIAZKI;
+  return kind >= GD_KAPELUSZE || !strncmp(map, "s_", 2) || !strcmp(map, "sklep") || !strcmp(map, "warsztat") ? kind : GD_KSIAZKI;
 }
 void goods_counter(MB *dst, int kind, uint32_t seed, M4 tf) {
   MB m;

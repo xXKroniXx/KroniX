@@ -102,8 +102,8 @@ typedef struct { char key[9]; V3 piv[NBONES], c; Part p; } Grip;
 typedef struct { GMesh lod[3]; GMesh guns[4][2], fist[2]; V3 piv[NBONES]; int outfit, face, grip; float scale, blink; unsigned portrait; Part acc; int16_t *hpos; int8_t *hnrm; uint8_t *hsh; } HType;
 static HType HT[sizeof(CP) / sizeof(CP[0]) + NVAR];
 /* głowy mieszkańców (x_<budowa>_<nr><rasa><wiek><kapelusz>): nie są postaciami, tylko materiałem dla human_variant */
-#define NXH 96
-typedef struct { HType b; char body[3], race, hat, girl; int age; } XHead;
+#define NXH 128
+typedef struct { HType b; char body[3], race, hat, girl, home; int nr, age; } XHead; /* home: wersja bez kapelusza, do mieszkań */
 static XHead XH[NXH];
 static int nXH;
 static Outfit *OUTF;
@@ -355,7 +355,7 @@ void humans_build(void) {
       XHead *x = &XH[nXH++];
       const char *q = strchr(nm + 2, '_');
       memcpy(x->body, nm + 2, (size_t)(q - nm - 2) > 2 ? 2 : (size_t)(q - nm - 2));
-      x->race = q[3]; x->age = (q[4] - '0') * 10 + q[5] - '0'; x->hat = q[6]; x->girl = q[7] == 'g';
+      x->race = q[3]; x->age = (q[4] - '0') * 10 + q[5] - '0'; x->hat = q[6]; x->girl = q[7] == 'g'; x->home = q[7] == 'h'; x->nr = (q[1] - '0') * 10 + q[2] - '0';
       h = &x->b;
     }
     h->outfit = of; h->face = face;
@@ -428,7 +428,7 @@ static int outfit_find(const char *key) { for (int i = 0; i < nOutf; i++) if (!s
 int human_variant(int kind, unsigned seed, int cold) {
   static const char *const FB[VK_N] = {"pan", "pan3", "elegant", "robotnik", "zbir", "menel", "pani", "pani2", "mama", "gazeciarz", "gazeciarz"};
   if (kind < 0 || kind >= VK_N) kind = 0;
-  cold = cold > 0;
+  int home = cold < 0; cold = home ? 2 : cold > 0; /* < 0: po domowemu, bez kapelusza i płaszcza */
   int k = -1, old = -1;
   for (int i = 0; i < NVAR; i++) {
     if (VS[i].used && VS[i].seed == seed && VS[i].kind == kind && VS[i].cold == cold) { VS[i].ref++; VS[i].used = ++vclock; return NCP + i; }
@@ -439,9 +439,15 @@ int human_variant(int kind, unsigned seed, int cold) {
   if (k < 0 || !nXH) return human_find(FB[kind]);
   unsigned h = seed * 2654435761u + (unsigned)kind * 977u;
   int c[NXH > NVO ? NXH : NVO], n = 0;
-  for (int i = 0; i < nXH; i++) if (head_fits(&XH[i], kind)) c[n++] = i;
+  for (int i = 0; i < nXH; i++) if (!XH[i].home && head_fits(&XH[i], kind)) c[n++] = i;
   if (!n) return human_find(FB[kind]);
   const XHead *x = &XH[c[vh(&h) % (unsigned)n]];
+  if (home && x->hat != 'n') { /* ta sama twarz bez nakrycia, a jak jej nie ma, to najbardziej podobna */
+    const XHead *bx = NULL; int bs = 1 << 20;
+    for (int i = 0; i < nXH; i++) { const XHead *y = &XH[i]; if (y->hat != 'n' || strcmp(y->body, x->body) || y->girl != x->girl) continue; int sc = (y->home && y->nr == x->nr ? 0 : 1000) + (y->race != x->race) * 400 + abs(y->age - x->age) * 5 + (int)(vh(&h) % 60); if (sc < bs) { bs = sc; bx = y; } }
+    if (bx) x = bx;
+  }
+  if (home) cold = 0;
   n = 0;
   for (int pass = 0; pass < 2 && !n; pass++)
     for (int i = 0; i < NVO; i++) {
@@ -512,7 +518,7 @@ int human_variant(int kind, unsigned seed, int cold) {
   if (x->body[0] == 'm' && x->age > 66) p->group = HG_OLD;
   else if (p->group == HG_MAN && p->build == 2 && (vh(&h) & 1)) p->group = HG_FAT;
   if (kind == VK_MATRON && x->age < 50) p->group = HG_LADY;
-  VS[k].seed = seed; VS[k].kind = kind; VS[k].cold = cold; VS[k].ref = 1; VS[k].used = ++vclock;
+  VS[k].seed = seed; VS[k].kind = kind; VS[k].cold = home ? 2 : cold; VS[k].ref = 1; VS[k].used = ++vclock;
   build_type(NCP + k);
   ruch_forget(NCP + k);
   return NCP + k;
@@ -620,6 +626,7 @@ void human_draw(int type, float x, float y, float z, float yaw, const HumanPose 
     float sk = portraitPass ? 1 : g_spaceK;
     compute_bones(type, &ps, x / sk, z / sk, yaw, bones);
     model = m4_mul(m4_translate(x, y, z), m4_mul(m4_scale(sk, 1, sk), m4_mul(m4_roty(yaw), m4_scale(s, s, s))));
+    if (ps.lie) model = m4_mul(model, m4_mul(m4_translate(0, 0.066f, 0.46f), m4_mul(m4_scale(1, 0.84f, 1), m4_rotx(-1.5707963f)))); /* na wznak, środek ciała w punkcie x,z, głowa za plecami (yaw = od wezgłowia) */
   }
   float dx = x - g_camPos.x, dy = y + 0.5f - g_camPos.y, dz = z - g_camPos.z, d2 = dx * dx + dy * dy + dz * dz;
   int lod = portraitPass ? 0 : r_shadow_active() ? (d2 < 64 ? 1 : 2) : d2 < 4.2f * 4.2f ? 0 : d2 < 15 * 15 ? 1 : 2;

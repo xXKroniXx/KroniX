@@ -33,7 +33,7 @@ void hero_new(void) {
   H.clock = 17 * 60 + 40; /* początek gry: późne popołudnie, zaraz zmierzch */
   H.day = 1;
   W.retMap = -1;
-  law_clear(); garage_reset(); mission_reset(); events_reset();
+  law_clear(); garage_reset(); mission_reset(); events_reset(); domy_new();
   H.hasWpn[WPN_FISTS] = 1;
   H.weapon = WPN_FISTS;
 }
@@ -83,8 +83,9 @@ int save_game(void) {
   FILE *f = fopen(p, "w");
   if (!f) return 0;
   fprintf(f, "KRONIX3D 1\n");
-  fprintf(f, "map %s %d %d %d\n", S.maps[W.map].id, (int)floorf(W.px), (int)floorf(W.pz), 0);
-  fprintf(f, "yaw %f\n", W.yaw);
+  int gen = domy_slot(W.map) >= 0 && W.retMap >= 0; /* wnętrze z generatora: po wczytaniu stoimy przed drzwiami */
+  fprintf(f, "map %s %d %d %d\n", S.maps[gen ? W.retMap : W.map].id, (int)floorf(gen ? W.retX : W.px), (int)floorf(gen ? W.retZ : W.pz), 0);
+  fprintf(f, "yaw %f\n", gen ? W.retYaw : W.yaw);
   fprintf(f, "clock %d %d\n", H.clock, H.day);
   if (W.retMap >= 0 && W.retMap < S.nmaps) fprintf(f, "ret %s %f %f %f\n", S.maps[W.retMap].id, W.retX, W.retZ, W.retYaw);
   fprintf(f, "hero %d %d %d %d %ld %d\n", H.hp, H.mhp, H.armor, H.gold, H.playFrames, H.weapon);
@@ -95,6 +96,7 @@ int save_game(void) {
   for (int i = 0; i < H.nq; i++) fprintf(f, "quest %s %d %s\n", H.q[i].id, H.q[i].done, H.q[i].text);
   { char nm[40]; int off; if (script_pos(nm, sizeof nm, &off)) fprintf(f, "resume %s %d\n", nm, off); }
   garage_save(f);
+  domy_save(f);
   tycoon_save(f);
   fclose(f);
   return 1;
@@ -157,7 +159,7 @@ int load_game(void) {
         q->done = done;
         snprintf(q->text, sizeof q->text, "%s", line + 6 + off);
       }
-    } else if (!garage_load_line(line)) tycoon_load_line(line);
+    } else if (!garage_load_line(line) && !domy_load_line(line)) tycoon_load_line(line);
   }
   fclose(f);
   int m = map_resolve(mapId, &mx, &my);
@@ -258,6 +260,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "plan")) ui_open_plan();
   else if (!strcmp(t[0], "crime") && n >= 2) law_crime(atoi(t[1]), W.px, W.pz);
   else if (!strcmp(t[0], "law")) law_debug();
+  else if (!strcmp(t[0], "dom")) domy_debug(n > 1 ? t[1] : "", n > 2 ? t[2] : "0", n > 3 ? t[3] : "0"); /* dom KTÓRE NUMER [piętro|mieszkanie], dom test */
   else if (!strcmp(t[0], "event") && n >= 2) printf("event %s: %d\n", t[1], events_force(t[1]));
   else if (!strcmp(t[0], "facecop")) law_face();
   else if (!strcmp(t[0], "pilot") && n >= 2) cars_autopilot(atoi(t[1]));

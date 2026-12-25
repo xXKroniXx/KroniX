@@ -21,7 +21,6 @@ extern KxWeather g_wx;
 #define FAR_R 44.0f
 
 /* ---------------------------------------------------------------- mieszkaniec i jego plan */
-enum { J_CLERK, J_BOSS, J_WORKER, J_SHOP, J_HOUSEWIFE, J_PENSIONER, J_KID, J_THUG, J_BUM, J_NIGHT, J_ARTIST, J_N };
 typedef struct { unsigned seed; uint8_t kind, job, sex, dead, met; short home, work, fun; } Res;
 static Res *res;
 static int nres;
@@ -99,10 +98,25 @@ static int near_bld(int c, unsigned h, float x, float z, float rmin, float rmax)
   return best;
 }
 
-static void make_residents(void) {
-  static const uint8_t JOBS[100] = { /* rozkład zajęć w mieście */
+static const uint8_t JOBS[100] = { /* rozkład zajęć w mieście */
     0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0, 1,1,1,1,1, 2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2, 3,3,3,3,3,3,3,3,
     4,4,4,4,4,4,4,4,4,4,4,4,4, 5,5,5,5,5,5,5,5, 6,6,6,6,6,6,6,6,6, 7,7,7,7,7, 8,8,8, 9,9,9,9,9,9, 10,10};
+static void res_look(Res *r, unsigned h, int rich) { /* wygląd i płeć z zajęcia */
+  switch (r->job) {
+    case J_CLERK: r->kind = r->sex ? VK_LADY : hsh(h, 9) & 1 ? VK_CLERK : VK_GENT; break;
+    case J_BOSS: r->kind = r->sex ? VK_LADYRICH : VK_RICH; break;
+    case J_WORKER: r->kind = VK_WORKER; r->sex = 0; break;
+    case J_SHOP: r->kind = r->sex ? VK_LADY : VK_CLERK; break;
+    case J_HOUSEWIFE: r->sex = 1; r->kind = hsh(h, 9) % 3 ? VK_LADY : VK_MATRON; break;
+    case J_PENSIONER: r->kind = r->sex ? VK_MATRON : VK_GENT; break;
+    case J_KID: r->kind = r->sex ? VK_GIRL : VK_BOY; break;
+    case J_THUG: r->kind = VK_THUG; r->sex = 0; break;
+    case J_BUM: r->kind = VK_BUM; r->sex = 0; break;
+    case J_NIGHT: r->kind = r->sex ? VK_LADYRICH : rich ? VK_RICH : VK_GENT; break;
+    default: r->kind = r->sex ? VK_LADY : VK_GENT; break;
+  }
+}
+static void make_residents(void) {
   nres = 0;
   if (!ncls[BC_HOME]) return;
   for (int i = 0; i < NRES; i++) {
@@ -118,19 +132,7 @@ static void make_residents(void) {
     r->work = (short)near_bld(wc, hsh(h, 6), x, z, 12, 75);
     r->fun = (short)near_bld(hsh(h, 7) % 3 ? BC_SHOP : BC_FUN, hsh(h, 8), x, z, 10, 70);
     if (r->work < 0 || r->fun < 0) { r->work = r->fun = r->home; }
-    switch (r->job) {
-      case J_CLERK: r->kind = r->sex ? VK_LADY : hsh(h, 9) & 1 ? VK_CLERK : VK_GENT; break;
-      case J_BOSS: r->kind = r->sex ? VK_LADYRICH : VK_RICH; break;
-      case J_WORKER: r->kind = VK_WORKER; r->sex = 0; break;
-      case J_SHOP: r->kind = r->sex ? VK_LADY : VK_CLERK; break;
-      case J_HOUSEWIFE: r->sex = 1; r->kind = hsh(h, 9) % 3 ? VK_LADY : VK_MATRON; break;
-      case J_PENSIONER: r->kind = r->sex ? VK_MATRON : VK_GENT; break;
-      case J_KID: r->kind = r->sex ? VK_GIRL : VK_BOY; break;
-      case J_THUG: r->kind = VK_THUG; r->sex = 0; break;
-      case J_BUM: r->kind = VK_BUM; r->sex = 0; break;
-      case J_NIGHT: r->kind = r->sex ? VK_LADYRICH : rich ? VK_RICH : VK_GENT; break;
-      default: r->kind = r->sex ? VK_LADY : VK_GENT; break;
-    }
+    res_look(r, h, rich);
     nres++;
   }
 }
@@ -783,6 +785,46 @@ int people_subtitle(const char **who, const char **line, float *alpha) {
   *who = Say.who; *line = Say.line; *alpha = CLAMP(fminf(Say.t * 3, (4.2f - Say.t) * 6), 0, 1);
   return 1;
 }
+
+/* ---------------------------------------------------------------- mieszkańcy we wnętrzach (domy.c) */
+static void osoba_of(int i, Osoba *o) { const Res *r = &res[i]; *o = (Osoba){r->seed, 0, r->kind, r->job, r->sex, (short)i}; }
+int people_home(int bld, Osoba *o, int max) { int n = 0; for (int i = 0; res && i < nres && n < max; i++) if (!res[i].dead && res[i].home == bld) osoba_of(i, &o[n++]); return n; }
+int people_work(int bld, Osoba *o, int max) { int n = 0; for (int i = 0; res && i < nres && n < max; i++) if (!res[i].dead && res[i].work == bld && res[i].home != bld) osoba_of(i, &o[n++]); return n; }
+void people_make(unsigned seed, int job, int sex, Osoba *o) {
+  Res r; memset(&r, 0, sizeof r); unsigned h = hsh(seed, 0x51);
+  r.seed = h | 1; r.job = (uint8_t)(job >= 0 ? job : JOBS[hsh(h, 1) % 100]); r.sex = (uint8_t)(sex >= 0 ? sex : (int)(hsh(h, 2) & 1));
+  res_look(&r, h, r.job == J_BOSS);
+  if (sex >= 0 && r.sex != sex) r.sex = (uint8_t)sex, r.kind = sex ? VK_LADY : VK_GENT;
+  *o = (Osoba){r.seed, 0, r.kind, r.job, r.sex, -1};
+}
+int people_at(const Osoba *o) {
+  Res r; Item c, f; float x, z, fr;
+  if (o->res >= 0 && res && o->res < nres) { int in_ = locate(&res[o->res], H.day, (float)H.clock, &x, &z, &c, &f, &fr); return in_ ? AT_OUT : c.what == G_HOME ? AT_HOME : c.what == G_WORK ? AT_WORK : AT_OUT; }
+  memset(&r, 0, sizeof r); r.seed = o->seed; r.job = o->job; r.sex = o->sex;
+  Item a[8]; int n = agenda(&r, H.day, a), k = n - 1;
+  for (int i = 0; i < n; i++) if (a[i].t <= H.clock) k = i;
+  return a[k].what == G_HOME ? AT_HOME : a[k].what == G_WORK ? AT_WORK : AT_OUT;
+}
+int people_asleep(const Osoba *o) { /* kto śpi o tej porze */
+  int j = (int)(hsh(o->seed, 88) % 70), from = 1340 + j, to = 350 + j, t = H.clock;
+  if (o->job == J_KID) from = 1240 + j / 2, to = 410;
+  else if (o->job == J_PENSIONER) from = 1280 + j, to = 320 + j;
+  else if (o->job == J_NIGHT || o->job == J_THUG) from = 200 + j, to = 690 + j;
+  else if (o->job == J_WORKER && hsh(o->seed, 78) % 5 == 4) from = 420 + j, to = 850 + j; /* po nocnej zmianie */
+  if (from >= 1440) from -= 1440;
+  return from < to ? t >= from && t < to : t >= from || t < to;
+}
+void people_names(const Osoba *o, const char **first, const char **last) {
+  unsigned h = hsh(o->seed, 40), s = o->sur ? hsh(o->sur, 40) : h;
+  if (first) *first = (o->sex ? FN_F : FN_M)[h % 24];
+  if (last) *last = SN[(s >> 8) % 30];
+}
+const char *people_job(const Osoba *o) { return JN[o->job][o->sex]; }
+const char *people_line(const Osoba *o, unsigned h) {
+  Ped p; memset(&p, 0, sizeof p); p.spot = -1; p.res = o->res; p.seed = o->seed; p.job = o->job; p.sex = o->sex; p.kind = o->kind;
+  return line_for(&p, hsh(o->seed, h));
+}
+void people_say(const char *who, const char *line) { snprintf(Say.who, sizeof Say.who, "%s", who); Say.line = line; Say.t = 4.2f; }
 
 /* ---------------------------------------------------------------- reszta gry pyta o przechodniów */
 int streetlife_ped_near(float x, float z, float r) {

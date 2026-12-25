@@ -46,7 +46,7 @@ enum {
   MD_SIDEBOARD, MD_CLOCKTALL, MD_PHONOCAB, MD_SLOTM, MD_CIGM, MD_WORKBENCH, MD_IRONSTOVE, MD_BATHTUB, MD_WC, MD_BASIN, MD_ICEBOX, MD_SEWING, MD_NIGHTSTAND,
   MD_BARRELRACK, MD_TOOLCHEST, MD_MAILBOXES, MD_PHONEBOOTH, MD_BIGSAFE, MD_VITRINE, MD_RADIATOR, MD_SCALE, MD_BREADRACK, MD_CANDLESTAND, MD_CONFESSIONAL,
   /* drobiazgi w kątach */
-  MD_SPITTOON, MD_UMBRELLAS, MD_BUCKET, MD_BOXES, MD_NEWSBUNDLE, MD_BOTTLECRATE, MD_BOOKPILE, MD_TOYS, MD_PLANTSTAND,
+  MD_SPITTOON, MD_UMBRELLAS, MD_BUCKET, MD_BOXES, MD_NEWSBUNDLE, MD_BOTTLECRATE, MD_BOOKPILE, MD_TOYS, MD_PLANTSTAND, MD_BICYCLE, MD_PRAM, MD_MILK,
   /* na ścianę: ściana w z = 0, rzecz wystaje ku -z */
   MD_WPHOTOS, MD_WCLOCK, MD_WMIRROR, MD_WCALENDAR, MD_WSHELF, MD_WHOOKS, MD_WPOSTER1, MD_WPOSTER2, MD_WPOSTER3, MD_WNOTICE, MD_WPIPES, MD_WFUSE,
   MD_WDART, MD_WBEER, MD_WMENU, MD_WCROSS, MD_WPHONE, MD_WTOOLS, MD_WEXT, MD_WPLATES, MD_WMAP, MD_WPENNANTS, MD_WMEDCAB, MD_COUNT
@@ -62,7 +62,7 @@ void furniture_build(int md, MB *out); /* furniture.c: meble mieszkań (MD_STOVE
 void cash_register(MB *out, M4 tf); /* kasa na ladę (meble.c) */
 void meble_build(int md, MB *out);     /* meble.c: wyposażenie lokali i drobiazgi (MD_COFFEETABLE..MD_WMEDCAB) */
 /* towar na regałach i ladach (goods.c) */
-enum { GD_SPOZYWCZE, GD_ALKOHOL, GD_AKTA, GD_APTEKA, GD_PIEKARNIA, GD_NARZEDZIA, GD_ZEGARY, GD_HERBATA, GD_LOMBARD, GD_TYTON, GD_KSIAZKI, GD_BAR };
+enum { GD_SPOZYWCZE, GD_ALKOHOL, GD_AKTA, GD_APTEKA, GD_PIEKARNIA, GD_NARZEDZIA, GD_ZEGARY, GD_HERBATA, GD_LOMBARD, GD_TYTON, GD_KSIAZKI, GD_BAR, GD_KAPELUSZE, GD_BUTY, GD_ZABAWKI, GD_TKANINY, GD_KWIATY, GD_RADIA, GD_BIZUTERIA, GD_MIESO, GD_KOSMETYKI, GD_COUNT };
 int goods_kind(const char *map);
 void goods_shelf(MB *dst, int kind, uint32_t seed, M4 tf);   /* regał MD_SHELF: front w stronę -z */
 void goods_bar(MB *dst, int kind, uint32_t seed, M4 tf);     /* na barze, y = 0 na blacie */
@@ -93,6 +93,7 @@ typedef struct {
   int look; float lx, ly, lz; /* patrzy na punkt świata */
   int mirror;       /* AN_CLIP w odbiciu lustrzanym */
   int prop;         /* rzecz w dłoniach: PR_* (reka.c) */
+  int lie;          /* leży na wznak z głową przeciwnie do yaw */
   float seed;       /* wypełnia human_draw: przesunięcie mrugania */
   float hairX, hairZ; /* wychylenie włosów (bezwładność, human_hair_step) */
 } HumanPose;

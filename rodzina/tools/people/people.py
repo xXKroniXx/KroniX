@@ -155,6 +155,12 @@ def residents():
             a['weight'] = float(np.clip(a['weight'] + r.uniform(-0.14, 0.14), 0.15, 0.95))
             a['tilt'] = (float(r.uniform(-0.08, 0.10)), float(r.uniform(-0.02, 0.05)))
             out[f'x_{body}_{i:02d}{rc}{int(max(old, 0) * 99):02d}{HATL[a["hat"]]}{"g" if girl else "b" if body == "d" else ""}'] = a
+    # te same twarze bez nakrycia głowy (w mieszkaniu, w łóżku): litera h na końcu nazwy
+    twin = {'m1': (0, 2, 3, 4, 5, 7, 8, 9, 10, 12, 14), 'm2': (0, 1, 4, 6, 7, 9), 'm0': (1, 2, 4, 5, 7, 8), 'f1': (2, 5, 6, 8, 10, 13), 'f2': (1, 2, 5)}
+    for k, a in list(out.items()):
+        _, body, x = k.split('_')
+        if a['hat'] and int(x[:2]) in twin.get(body, ()):
+            out[f'x_{body}_{x[:5]}nh'] = {**a, 'hat': None}
     return out
 
 

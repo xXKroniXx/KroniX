@@ -117,3 +117,11 @@ end
 "Sejf w ścianie. Pięć stalowych bolców, zamek szyfrowy."
 "Tu nikt nie znajdzie twoich papierów."
 end
+
+@script s_wlam_sejf
+say - "Ciężkie drzwiczki, mosiężna tarcza. Trzy cyfry dzielą cię od środka."
+safe 3 zostaw
+sfx door
+dom sejf
+:zostaw
+end

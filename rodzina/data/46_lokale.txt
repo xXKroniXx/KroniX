@@ -60,9 +60,19 @@ end
 @script s_sklep_lombard
 as lombardzista
 "Kupuję, sprzedaję, nie pytam. Broń? Amunicja? Kamizelka, która zatrzyma kulę?"
+menu
+ opt "Pokaż towar" towar
+ opt "Mam coś na sprzedaż" sprzedaz
+ opt "Innym razem" koniec
+endmenu
+:sprzedaz
+dom sprzedaj
+goto koniec
+:towar
 shop naboje_p naboje_s naboje_t kamizelka pistolet strzelba
 as lombardzista
 "Jeśli ktoś pyta — nigdy mnie nie widziałeś."
+:koniec
 end
 
 @script s_sklep_stacja

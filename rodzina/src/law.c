@@ -6,8 +6,8 @@
 #include "kx_ui.h"
 #include "town_int.h"
 
-static const float PTS[CR_COUNT] = {14, 20, 32, 16, 9, 12, 34, 45};
-static const char *CNAME[CR_COUNT] = {"kradzież auta", "napad na kierowcę", "kradzież radiowozu", "potrącenie", "strzały", "staranowany radiowóz", "atak na policjanta", "zabójstwo policjanta"};
+static const float PTS[CR_COUNT] = {14, 20, 32, 16, 9, 12, 34, 45, 18};
+static const char *CNAME[CR_COUNT] = {"kradzież auta", "napad na kierowcę", "kradzież radiowozu", "potrącenie", "strzały", "staranowany radiowóz", "atak na policjanta", "zabójstwo policjanta", "włamanie"};
 static const float LIMIT[5] = {10, 34, 68, 110, 170};
 static struct {
   float pts, pend, pendT;   /* punkty; zgłoszenie świadka w drodze */
@@ -88,6 +88,7 @@ void law_crime(int kind, float x, float z) {
   }
 }
 
+void law_report(int kind, float delay) { if (!law_on() || L.held) return; if (L.pendT <= 0) L.pendT = delay; L.pend += PTS[kind]; L.kind = kind; }
 void law_wanted(int stars) { if (stars > 0) { L.held = 0; add_pts(LIMIT[CLAMP(stars, 1, 5) - 1] + 1 - L.pts, CR_SHOT); } }
 
 /* ---------------------------------------------------------------- policjanci pieszo */

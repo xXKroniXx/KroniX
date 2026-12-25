@@ -268,6 +268,36 @@ desc "Klucze, młotek i szczypce. Pod maską naprawisz silnik prawie do pełna."
 type key
 price 90
 
+@item lup_bizuteria
+name "Biżuteria"
+desc "Pierścionek, kolczyki, łańcuszek. Jubiler i lombard kupują bez pytania."
+type key
+price 38
+
+@item lup_zegarek
+name "Złoty zegarek"
+desc "Dewizka i czyjeś inicjały. Do sprzedania w lombardzie albo u jubilera."
+type key
+price 26
+
+@item lup_srebra
+name "Srebrne sztućce"
+desc "Komplet na sześć osób, owinięty w obrus. Lombard weźmie od ręki."
+type key
+price 18
+
+@item lup_futro
+name "Futro z norek"
+desc "Ciężkie, ciepłe i nie twoje. Kuśnierz da za nie dobrą cenę."
+type key
+price 65
+
+@item kwiaty
+name "Bukiet"
+desc "Róże w gazecie. Otwierają drzwi, których nie otworzy wytrych."
+type key
+price 2
+
 @item kanister
 name "Kanister benzyny"
 desc "Pięć galonów. Podnieś maskę i dolej do baku."

@@ -89,6 +89,25 @@ void script_start(int idx, Ent *self) {
   V.state = VS_RUN;
 }
 
+/* rozmowa ułożona w locie (domy.c): tekst, potem wybór z listy; wynik dostaje cb. on: bity dostępnych odpowiedzi */
+static struct { void (*cb)(int); int n; char text[ASK_MAX][96]; } Ask;
+static void say(const char *text, int sp);
+void script_ask(const char *name, int type, const char *text, const char *const *opt, unsigned on, int n, void (*cb)(int)) {
+  if (V.state == VS_GOAL) { bg = V; hasBg = 1; }
+  float bar = V.barT;
+  memset(&V, 0, sizeof V);
+  V.barT = bar; V.pc = -1; V.speaker = -1;
+  n = CLAMP(n, 0, ASK_MAX);
+  Ask.cb = cb; Ask.n = n;
+  for (int i = 0; i < n; i++) {
+    snprintf(Ask.text[i], sizeof Ask.text[i], "%s", opt[i]);
+    S.opts[MAX_OPTS + i] = (MenuOpt){Ask.text[i], -1, on >> i & 1 ? CND_NONE : CND_GOLD, 1 << 30, 0};
+  }
+  V.mFirst = MAX_OPTS; V.mCount = n;
+  say(text, -1);
+  if (name) snprintf(V.name, sizeof V.name, "%s", name);
+  V.portrait = human_portrait(type);
+}
 static int menu_hit(int mx, int my);
 static int opt_enabled(int i);
 static int vis_len(const char *s) {
@@ -199,6 +218,7 @@ static void exec(void) {
         break;
       }
       case OP_HEAL: H.hp = H.mhp; sfx_play(SFX_HEAL); break;
+      case OP_DOM: domy_script(c->s[0]); break;
       case OP_LAW:
         if (c->i[0] >= 3) { garage_open(c->i[0] == 3); if (g_mode == MODE_GARAGE) V.state = VS_SHOP; }
         else if (c->s[0]) law_script(c->s[0]);
@@ -325,7 +345,7 @@ void script_update(void) {
       break;
     }
     case VS_SAY:
-      if (g_autoplay) { V.state = VS_RUN; break; }
+      if (g_autoplay) { V.state = V.pc < 0 && V.mCount ? VS_MENU : VS_RUN; break; }
       if (V.shown < V.pageChars) {
         int before = V.shown;
         V.shown += in.held[BTN_A] ? 3 : 1;
@@ -335,8 +355,9 @@ void script_update(void) {
       }
       if (in.pressed[BTN_A] || in.pressed[BTN_JUMP] || in.pressed[BTN_B] || in.click) {
         if ((V.page + 1) * DLG_LINES < V.nlines) { V.page++; page_setup(); sfx_play(SFX_BLIP); return; }
+        if (V.pc < 0 && V.mCount) { V.state = VS_MENU; return; }
         V.state = VS_RUN;
-        if (!(V.pc < S.ncmds && S.cmds[V.pc].op == OP_MENU)) V.hasText = 0;
+        if (V.pc < 0 || !(V.pc < S.ncmds && S.cmds[V.pc].op == OP_MENU)) V.hasText = 0;
         break;
       }
       return;
@@ -346,7 +367,7 @@ void script_update(void) {
         if (g_forceI < g_forceN) {
           g_forceChoice = g_forceQ[g_forceI++];
           if (g_forceChoice >= V.mCount || !opt_enabled(g_forceChoice))
-            printf("[test] UWAGA: wybór %d niedostępny w menu (linia %d)\n", g_forceChoice, S.cmds[V.pc - 1].line);
+            printf("[test] UWAGA: wybór %d niedostępny w menu (linia %d)\n", g_forceChoice, V.pc > 0 ? S.cmds[V.pc - 1].line : 0);
         }
         if (g_forceChoice >= 0 && g_forceChoice < V.mCount && opt_enabled(g_forceChoice)) chosen = g_forceChoice;
         else {
@@ -373,6 +394,7 @@ void script_update(void) {
           else sfx_play(SFX_CANCEL);
         }
       }
+      if (chosen >= 0 && V.mFirst == MAX_OPTS) { void (*cb)(int) = Ask.cb; script_stop(); if (cb) cb(chosen); return; }
       if (chosen >= 0) {
         V.pc = S.opts[V.mFirst + chosen].target;
         V.hasText = 0;

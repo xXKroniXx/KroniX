@@ -1,0 +1,98 @@
+wait 10
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+debug warp miasto 60 60 1
+wait 30
+debug dom klatka 1 0
+wait 40
+debug dom klatka 3 2
+wait 40
+debug dom mieszk 3 1
+wait 40
+debug dom mieszk 7 0
+wait 40
+debug dom dom 0 0
+wait 40
+debug dom willa 0 0
+wait 40
+debug dom hol 0 0
+wait 40
+debug dom biuro 0 3
+wait 40
+debug dom hala 0 0
+wait 40
+debug dom fabryka 0 0
+wait 40
+debug dom szopa 0 0
+wait 40
+debug dom hotel 0 0
+wait 40
+debug dom hpietro 0 2
+wait 40
+debug dom pokoj 0 9
+wait 40
+debug dom kino 0 0
+wait 40
+debug dom sala 0 0
+wait 40
+debug dom kosciol 0 0
+wait 40
+debug dom bank 0 0
+wait 40
+debug dom sklep 2 0
+wait 30
+debug dom sklep 4 0
+wait 30
+debug dom sklep 5 0
+wait 30
+debug dom sklep 8 0
+wait 30
+debug dom sklep 11 0
+wait 30
+debug dom sklep 20 0
+wait 30
+debug dom sklep 21 0
+wait 30
+debug dom sklep 22 0
+wait 30
+debug dom sklep 23 0
+wait 30
+debug dom sklep 24 0
+wait 30
+debug dom sklep 25 0
+wait 30
+debug dom sklep 31 0
+wait 30
+debug dom sklep 38 0
+wait 30
+debug dom sklep 39 0
+wait 30
+debug dom sklep 40 0
+wait 30
+debug dom sklep 41 0
+wait 30
+debug dom sklep 42 0
+wait 30
+debug dom sklep 43 0
+wait 30
+debug dom sklep 44 0
+wait 30
+debug dom sklep 45 0
+wait 30
+debug dom mieszk 6 1
+wait 40
+debug dom own 0
+debug dom stan
+expect TEST_DOMY 102
+debug save
+debug newgame
+wait 5
+debug load
+wait 60
+debug dom stan
+expect TEST_DOMY 100
+debug dom test
+expect TEST_DOMY 1
+quit

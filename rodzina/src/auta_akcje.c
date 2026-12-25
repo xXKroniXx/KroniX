@@ -3,7 +3,7 @@
 #include "auta_int.h"
 #include "kx_ui.h"
 
-enum { AK_NONE, AK_OPEN, AK_SIT, AK_OUT, AK_PICK, AK_SMASH, AK_DRAG, AK_WIRE, AK_HOOD, AK_TRUNK, AK_BACK };
+enum { AK_NONE, AK_OPEN, AK_SIT, AK_OUT, AK_PICK, AK_SMASH, AK_DRAG, AK_WIRE, AK_HOOD, AK_TRUNK, AK_BACK, AK_STASH };
 static struct {
   int st, car, side, crime, next; float t, rate;
   float hx, hz;                /* bohater w układzie auta */
@@ -11,12 +11,12 @@ static struct {
   float k; V3 cp, ca;          /* wejście kamery 0..1; położenie i cel w układzie auta */
   RCam last; int lastOk;
   /* minigry */
-  int pins, set, lid; float ph[5], sp, err, okT, sus, susT;
+  LockGame lk; int lid; float ph0, sus, susT;
   float needle, band, prog, spark;
   /* maska */
   float ring, zone, zw, msgT; const char *msg; int combo;
   /* bagażnik */
-  int cur, col, top[2];
+  int cur, col, top[2]; CarTrunk *box; const char *boxName;
 } A;
 static struct { int used, type, car, mode; float t; HumanAnim an; } drv[4]; /* kierowcy wysiadający pod lufą (mode 0) albo wyrzucani (1) */
 static struct { int car; float t; } hold = {-1, 0};
@@ -151,13 +151,10 @@ void akcja_exit(void) { /* gracz wysiada (vehicle.c sprawdził prędkość) */
 }
 static void pick_begin(int lid) {
   Car *c = C_();
-  A.st = AK_PICK; A.t = 0; A.lid = lid; A.set = 0; A.err = A.okT = 0;
-  A.pins = c->type == VT_LIMO || c->type == VT_POLICE ? 5 : c->type == VT_ROADSTER || c->type == VT_COUPE ? 4 : 3;
-  A.sp = 2.5f + 0.4f * A.pins; if (have(2) >= 0) A.sp *= 0.72f; /* porządne wytrychy */
-  for (int k = 0; k < 5; k++) A.ph[k] = rnd01() * 6;
+  A.st = AK_PICK; A.t = 0; A.lid = lid;
+  lock_begin(&A.lk, c->type == VT_LIMO || c->type == VT_POLICE ? 5 : c->type == VT_ROADSTER || c->type == VT_COUPE ? 4 : 3, have(2) >= 0, lid ? "Zamek bagażnika" : "Zamek w drzwiach");
   if (lid) { const HingeSpec *h = &HINGE[c->type]; A.cp = v3(-VS[c->type].L - 0.75f, 0.92f, 0.55f); A.ca = v3(h->lid[2] + 0.05f, 0.46f, 0); }
   else { clip_set("car_pick"); hero_stand(); cam_side(1); }
-  static int hint; if (!hint++) ui_toast("Ustaw zapadki w linii: wciśnij E, gdy złota kreska mija środek");
 }
 
 /* E przy aucie */
@@ -272,7 +269,7 @@ static int rows(int side, const CarTrunk *t, Row *r) {
   if (side ? t->cash > 0 : H.gold > 0) r[n++] = (Row){0, 0, side ? t->cash : H.gold};
   for (int k = 0; k < 3; k++) if (side ? t->wpn[TITEMS[k]] : H.hasWpn[TITEMS[k]]) r[n++] = (Row){1, TITEMS[k], side ? t->ammo[TITEMS[k]] : H.ammo[TITEMS[k]] + H.clip[TITEMS[k]]};
   if (side) { for (int k = 0; k < TRUNK_N; k++) if (t->it[k].n > 0) r[n++] = (Row){2, t->it[k].id, t->it[k].n}; }
-  else for (int i = 0; i < S.nitems && n < 40; i++) if (H.inv[i] > 0 && (S.items[i].type != IT_KEY || !strcmp(S.items[i].id, "narzedzia") || !strcmp(S.items[i].id, "kanister"))) r[n++] = (Row){2, i, H.inv[i]};
+  else for (int i = 0; i < S.nitems && n < 40; i++) if (H.inv[i] > 0 && (S.items[i].type != IT_KEY || !strcmp(S.items[i].id, "narzedzia") || !strcmp(S.items[i].id, "kanister") || !strncmp(S.items[i].id, "lup_", 4))) r[n++] = (Row){2, i, H.inv[i]};
   return n;
 }
 static void loot(Car *c) { /* co cudzy kierowca wozi w kufrze */
@@ -285,8 +282,7 @@ static void loot(Car *c) { /* co cudzy kierowca wozi w kufrze */
   if (c->type == VT_VAN || c->type == VT_PICKUP) n++;
   for (; k < n; k++) { int it = item_find(T[rand() % 12]); if (it >= 0 && tr_count(&c->tr, it) < 0) { c->tr.it[k].id = (short)it; c->tr.it[k].n = (short)(1 + rand() % 2); } }
 }
-static void move_row(Car *c, int side, Row r, int all) {
-  CarTrunk *t = &c->tr;
+static void move_row(CarTrunk *t, int side, Row r, int all) {
   if (r.kind == 0) { int d = all || r.n < 50 ? r.n : 50; if (side) { t->cash -= d; H.gold += d; } else { H.gold -= d; t->cash += d; } sfx_play(SFX_CHEST); return; }
   if (r.kind == 1) {
     int w = r.id;
@@ -298,7 +294,7 @@ static void move_row(Car *c, int side, Row r, int all) {
   if (side) { t->it[k].n -= d; H.inv[r.id] += d; }
   else {
     if (k < 0) for (k = 0; k < TRUNK_N && t->it[k].n > 0; k++) {}
-    if (k >= TRUNK_N) { ui_toast("Bagażnik pełny"); sfx_play(SFX_CANCEL); return; }
+    if (k >= TRUNK_N) { ui_toast("Nie zmieści się nic więcej"); sfx_play(SFX_CANCEL); return; }
     t->it[k].id = (short)r.id; t->it[k].n += d; H.inv[r.id] -= d;
   }
   sfx_play(SFX_OK);
@@ -314,11 +310,10 @@ static void trunk_cam(Car *c) {
 #define TW 270
 #define TROW 46
 #define TVIS 9
-static void trunk_update(Car *c) {
+static int box_update(CarTrunk *tr) { /* dwie kolumny: przy tobie i w schowku; 1 = coś przełożono, -1 = zamknięto; strona w A.col */
   Row r[2][48]; int n[2];
-  if (A.lid == 0) { A.lid = 1; A.t = 0; loot(c); auto_open(c, DR_TRUNK, 1); sfx_play(SFX_CARDOOR); trunk_cam(c); A.col = 1; A.cur = 0; A.top[0] = A.top[1] = 0; }
-  for (int k = 0; k < 2; k++) n[k] = rows(k, &c->tr, r[k]);
-  if (in.pressed[BTN_B] || in.pressed[BTN_TAB]) { auto_open(c, DR_TRUNK, 0); sfx_play(SFX_CARDOOR2); stop(); return; }
+  for (int k = 0; k < 2; k++) n[k] = rows(k, tr, r[k]);
+  if (in.pressed[BTN_B] || in.pressed[BTN_TAB]) return -1;
   if (in.rep[BTN_LEFT] || in.rep[BTN_SL]) { A.col = 0; sfx_play(SFX_TICK); }
   if (in.rep[BTN_RIGHT] || in.rep[BTN_SR]) { A.col = 1; sfx_play(SFX_TICK); }
   if (in.rep[BTN_UP]) { A.cur--; sfx_play(SFX_TICK); }
@@ -333,10 +328,19 @@ static void trunk_update(Car *c) {
   A.cur = n[A.col] ? (A.cur + n[A.col]) % n[A.col] : 0;
   if (A.cur < A.top[A.col]) A.top[A.col] = A.cur; if (A.cur >= A.top[A.col] + TVIS) A.top[A.col] = A.cur - TVIS + 1;
   if (go && n[A.col] && A.t > 0.25f) {
-    move_row(c, A.col, r[A.col][A.cur], all);
-    if (!c->own && A.col) law_crime(CR_THEFT, c->x, c->z);
+    move_row(tr, A.col, r[A.col][A.cur], all);
+    return 1;
   }
+  return 0;
 }
+static void trunk_update(Car *c) {
+  if (A.lid == 0) { A.lid = 1; A.t = 0; loot(c); auto_open(c, DR_TRUNK, 1); sfx_play(SFX_CARDOOR); trunk_cam(c); A.col = 1; A.cur = 0; A.top[0] = A.top[1] = 0; }
+  int r = box_update(&c->tr);
+  if (r < 0) { auto_open(c, DR_TRUNK, 0); sfx_play(SFX_CARDOOR2); stop(); return; }
+  if (r && !c->own && A.col) law_crime(CR_THEFT, c->x, c->z);
+}
+/* skrytka w mieszkaniu: ten sam schowek bez auta */
+void stash_open(CarTrunk *t, const char *title) { stop(); A.st = AK_STASH; A.box = t; A.boxName = title; A.car = -1; A.t = 0; A.col = 1; A.cur = 0; A.top[0] = A.top[1] = 0; sfx_play(SFX_CHEST); }
 
 /* ---------------------------------------------------------------- silnik: naprawa w rytmie klucza */
 static int fix_max(void) { return have(0) >= 0 ? 92 : 58; }
@@ -382,6 +386,7 @@ void akcja_update(void) {
   for (int i = 0; i < ncars; i++) { if (cars[i].aimT > 0) cars[i].aimT -= dt; if (cars[i].panicT > 0) cars[i].panicT -= dt; }
   if (!g_autoplay) holdup_update(dt);
   if (!A.st) return;
+  if (A.st == AK_STASH) { A.t += dt; if (W.trans || script_blocking() || g_autoplay || box_update(A.box) < 0) { sfx_play(SFX_DOOR); stop(); } return; }
   Car *c = C_();
   if (!c || c->burnt || W.trans || script_blocking() || g_autoplay) { if (c) { auto_open(c, DR_L, 0); auto_open(c, DR_R, 0); } stop(); return; }
   A.t += dt; A.clipT += dt * A.rate;
@@ -413,20 +418,16 @@ void akcja_update(void) {
       break;
     case AK_PICK: {
       if (A.clip >= 0 && A.clipT > dur) A.clipT -= dur;
-      if (A.err > 0) A.err -= dt;
-      if (A.okT > 0) { if ((A.okT += dt) > 0.45f) { if (A.lid) { A.st = AK_TRUNK; A.lid = 0; A.t = 0; c->keys = c->keys; } else { c->locked = 0; go_open(); } } break; }
-      suspicion(dt, 0);
-      if (in.pressed[BTN_B]) { stop(); break; }
-      if (!A.lid && in.pressed[BTN_RELOAD]) { A.st = AK_SMASH; A.t = 0; A.next = 0; clip_set("car_smash"); break; }
-      if (in.pressed[BTN_A] || in.pressed[BTN_FIRE] || in.pressed[BTN_JUMP]) {
-        float y = sinf(A.t * A.sp * (1 + 0.14f * A.set) + A.ph[A.set]);
-        if (fabsf(y) < 0.30f) { sfx_play(SFX_LOCK); if (++A.set >= A.pins) { A.okT = 0.01f; sfx_play(SFX_LOCKOK); } }
-        else { A.err = 0.4f; sfx_play(SFX_TICK); if (A.set > 0) A.set--; suspicion(0, 0.07f); }
+      if (A.lk.okT <= 0) { suspicion(dt, 0); if (!A.lid && in.pressed[BTN_RELOAD]) { A.st = AK_SMASH; A.t = 0; A.next = 0; clip_set("car_smash"); break; } }
+      switch (lock_step(&A.lk, dt)) {
+        case LOCK_OPEN: if (A.lid) { A.st = AK_TRUNK; A.lid = 0; A.t = 0; } else { c->locked = 0; go_open(); } break;
+        case LOCK_QUIT: stop(); break;
+        case LOCK_SLIP: suspicion(0, 0.07f); break;
       }
       break;
     }
     case AK_WIRE: {
-      A.band = 0.58f + 0.20f * sinf(A.t * 1.1f + A.ph[0]) + 0.05f * sinf(A.t * 2.7f);
+      A.band = 0.58f + 0.20f * sinf(A.t * 1.1f + A.ph0) + 0.05f * sinf(A.t * 2.7f);
       A.needle = fmaxf(0, A.needle - dt * (0.20f + 0.42f * A.needle)); if (A.spark > 0) A.spark -= dt * 3;
       suspicion(dt, 0);
       if (in.pressed[BTN_A] || in.pressed[BTN_FIRE] || in.pressed[BTN_UP] || in.pressed[BTN_JUMP]) { A.needle = fminf(1.05f, A.needle + 0.135f); A.spark = 1; static float last; if (g_time - last > 0.55f || g_time < last) { sfx_play(SFX_LOCK); last = g_time; } }
@@ -447,30 +448,7 @@ static void sus_bar(float cx, float y) {
   kxu_caps_c(FONT_BOLD, 12, cx, y, A.sus > 0.65f ? "Zaraz ktoś zawoła policję" : "Ktoś się przygląda", 0.12f, kxu_mix(UI_GREY, UI_RED, A.sus));
   kxu_meter(cx - 110, y + 20, 220, 5, A.sus, 0, kxu_mix(UI_GOLD, UI_RED, A.sus));
 }
-static void pick_hud(void) { /* przekrój zamka: sprężyny, kołki i linia obrotu */
-  float w = 74 + A.pins * 74, h = 186, x = UI_W / 2 - w / 2, y = UI_H - h - 70, sh = y + 92, e = kxu_out(A.t / 0.3f), sk = A.err > 0 ? sinf(A.err * 60) * 5 * A.err : 0;
-  y += 30 * (1 - e); sh += 30 * (1 - e); x += sk;
-  d2_shadow(x, y, w, h, 14, 26, kxu_a(0xC0000000, e));
-  d2_rrect_grad(x, y, w, h, 14, kxu_a(0xFFC79C4C, e), kxu_a(0xFF7A5822, e)); d2_rrect_line(x + 3, y + 3, w - 6, h - 6, 12, 1.5f, kxu_a(0x60FFF0C0, e));
-  d2_rrect_grad(x + 18, y + 12, w - 36, h - 24, 8, kxu_a(0xFF2A1D10, e), kxu_a(0xFF120C07, e));
-  float turn = A.okT > 0 ? ease(A.okT / 0.35f) : 0;
-  for (int k = 0; k < A.pins; k++) {
-    float cx = x + 74 + k * 74, off = k < A.set ? 0 : sinf(A.t * A.sp * (1 + 0.14f * k) + A.ph[k]) * 40; int cur = k == A.set && A.okT <= 0;
-    float ty = y + 18, jy = sh + off;
-    d2_rrect(cx - 15, ty, 30, h - 36, 5, kxu_a(0xFF0A0604, e));
-    for (int s = 0; s < 6; s++) { float a = ty + (jy - 44 - ty) * s / 6, b = ty + (jy - 44 - ty) * (s + 1) / 6; d2_line(cx + (s & 1 ? 9 : -9), a, cx + (s & 1 ? -9 : 9), b, 2, kxu_a(0xFF9AA0A6, e)); }
-    d2_rrect_grad(cx - 12, jy - 44, 24, 42, 4, kxu_a(0xFFC8CED4, e), kxu_a(0xFF7C858C, e));      /* kołek zabieraka */
-    d2_rrect_grad(cx - 12, jy + 2, 24, y + h - 26 - jy, 4, kxu_a(0xFFE8BE62, e), kxu_a(0xFF9A7028, e)); /* kołek klucza */
-    d2_rect(cx - 12, jy - 2, 24, 4, kxu_a(cur && fabsf(off) < 12 ? 0xFFFFF2B0 : 0xFFE2A94C, e));
-    if (k < A.set) d2_rrect_line(cx - 16, sh - 14, 32, 28, 6, 2, kxu_a(UI_GOLD, e));
-    if (cur) { float py = y + h - 22; d2_line(x - 60, py + 18, cx, py + 12, 4, kxu_a(0xFFB9C2C8, e)); d2_line(cx, py + 12, cx, py - 4, 4, kxu_a(0xFFB9C2C8, e)); }
-  }
-  d2_rect(x + 22, sh - 1, w - 44, 2, kxu_a(kxu_mix(0xB0FFE6A0, 0xFFFFFFFF, turn), e));
-  if (turn > 0) d2_rrect(x + 18, sh, w - 36, y + h - 12 - sh, 8, kxu_a(0x50FFE8A0, turn * (1 - turn) * 4));
-  kxu_caps_c(FONT_BOLD, 14, UI_W / 2, y - 30, A.lid ? "Zamek bagażnika" : "Zamek w drzwiach", 0.16f, kxu_a(UI_CREAM, e));
-  sus_bar(UI_W / 2, y - 80);
-  kxu_hints_c(UI_W / 2, UI_H - 46, 17, A.lid ? "E|zablokuj zapadkę|Esc|odejdź" : "E|zablokuj zapadkę|R|wybij szybę|Esc|odejdź", e);
-}
+static void pick_hud(void) { sus_bar(UI_W / 2, UI_H - 336); lock_hud(&A.lk, A.lid ? "E|zablokuj zapadkę|Esc|odejdź" : "E|zablokuj zapadkę|R|wybij szybę|Esc|odejdź"); }
 static void wire_hud(void) {
   float cx = UI_W / 2, cy = UI_H - 178, R = 104, a0 = -1.9f, sw = 3.8f, e = kxu_out(A.t / 0.3f); int ok = fabsf(A.needle - A.band) < 0.125f;
   d2_shadow(cx - R, cy - R, R * 2, R * 2, R, 22, kxu_a(0xC0000000, e));
@@ -514,13 +492,13 @@ static void hood_hud(const Car *c) {
   char hs[160]; snprintf(hs, sizeof hs, "%s%sEsc|zamknij maskę", can ? "E|dokręć w złotym polu|" : "", have(1) >= 0 && c->fuel < 95 ? "R|dolej z kanistra|" : "");
   kxu_hints_c(UI_W / 2, UI_H - 46, 17, hs, e);
 }
-static void trunk_hud(const Car *c) {
+static void trunk_hud(const CarTrunk *tr, const char *title) {
   float e = kxu_out((A.t - 0.15f) / 0.35f); char b[64];
   for (int s = 0; s < 2; s++) {
-    Row r[48]; int n = rows(s, &c->tr, r); float x = TX + s * (TW + 14) + 30 * (1 - e), y = TY0, h = 66 + TVIS * TROW;
+    Row r[48]; int n = rows(s, tr, r); float x = TX + s * (TW + 14) + 30 * (1 - e), y = TY0, h = 66 + TVIS * TROW;
     kxu_panel(x, y, TW, h, e);
-    kxu_caps(FONT_BOLD, 15, x + 18, y + 18, s ? "Bagażnik" : "Przy tobie", 0.14f, kxu_a(A.col == s ? UI_GOLD : UI_GREY, e));
-    if (s) { int u = 0; for (int k = 0; k < TRUNK_N; k++) u += c->tr.it[k].n > 0; snprintf(b, sizeof b, "%d / %d", u, TRUNK_N); d2_text_r(FONT_COND, 17, x + TW - 18, y + 15, b, kxu_a(UI_GREY, e)); }
+    kxu_caps(FONT_BOLD, 15, x + 18, y + 18, s ? title : "Przy tobie", 0.14f, kxu_a(A.col == s ? UI_GOLD : UI_GREY, e));
+    if (s) { int u = 0; for (int k = 0; k < TRUNK_N; k++) u += tr->it[k].n > 0; snprintf(b, sizeof b, "%d / %d", u, TRUNK_N); d2_text_r(FONT_COND, 17, x + TW - 18, y + 15, b, kxu_a(UI_GREY, e)); }
     if (!n) d2_text_c(FONT_SANS, 17, x + TW / 2, y + 180, s ? "Pusto" : "Nic nie masz", kxu_a(UI_DIM, e));
     for (int q = 0; q < TVIS && A.top[s] + q < n; q++) {
       int k = A.top[s] + q, sel = A.col == s && A.cur == k; float yy = y + 52 + q * TROW;
@@ -542,8 +520,9 @@ void akcja_hud(void) {
     kxu_soft(cx + 40, cy - 30, 190, 60, a); kxu_caps(FONT_BOLD, 12, cx + 54, cy - 24, "Podda się", 0.12f, kxu_a(UI_CREAM, a));
     snprintf(b, sizeof b, "%d%%", k); d2_text_sh(FONT_COND, 30, cx + 54, cy - 10, b, kxu_a(col, a));
   }
+  if (A.st == AK_STASH) { trunk_hud(A.box, A.boxName); return; }
   if (!c) return;
-  if (A.st == AK_PICK) pick_hud(); else if (A.st == AK_WIRE) wire_hud(); else if (A.st == AK_HOOD) hood_hud(c); else if (A.st == AK_TRUNK && A.lid) trunk_hud(c);
+  if (A.st == AK_PICK) pick_hud(); else if (A.st == AK_WIRE) wire_hud(); else if (A.st == AK_HOOD) hood_hud(c); else if (A.st == AK_TRUNK && A.lid) trunk_hud(&c->tr, "Bagażnik");
 }
 /* rzeczy leżące w otwartym bagażniku */
 void akcja_trunk_draw(void) {
@@ -580,5 +559,5 @@ void auta_debug(const char *w, float a) {
   else if (!strcmp(w, "hit")) { static int n; float L = VS[c->type].L; V3 P[4] = {{L, 0.4f, -0.2f}, {0.1f, 0.4f, -0.42f}, {-L, 0.4f, 0.1f}, {L, 0.4f, 0.25f}}; auto_hit(i, car_to_world(c, P[n++ & 3]), a); }
   else if (!strcmp(w, "own")) { c->own = (int)a; c->trInit = 1; c->tr.cash = 340; c->tr.wpn[WPN_TOMMY] = 1; c->tr.ammo[WPN_TOMMY] = 50; int k = 0; for (int q = 0; q < 4; q++) { c->tr.it[k].id = (short)item_find((const char *[]){"whisky", "apteczka", "naboje_t", "chleb"}[q]); c->tr.it[k++].n = 2; } }
   else if (!strcmp(w, "near")) { V3 P[4] = {{0.05f, 0, -0.95f}, {VS[c->type].L + 0.35f, 0, 0.1f}, {-VS[c->type].L - 0.4f, 0, 0}, {0.05f, 0, 0.95f}}, q = car_to_world(c, P[(int)a & 3]); W.px = W.ppx = q.x; W.pz = W.ppz = q.z; W.gy = world_ground_at(q.x, c->y, q.z); W.yaw = atan2f(c->x - q.x, c->z - q.z); W.pitch = -0.2f; }
-  fprintf(stderr, "auto %d typ %d hp %.0f paliwo %.0f zamek %d klucze %d gone %x loose %x akcja %d t%.2f set %d sus %.2f\n", i, c->type, c->hp, c->fuel, c->locked, c->keys, c->gone, c->loose, A.st, A.t, A.set, A.sus);
+  fprintf(stderr, "auto %d typ %d hp %.0f paliwo %.0f zamek %d klucze %d gone %x loose %x akcja %d t%.2f set %d sus %.2f\n", i, c->type, c->hp, c->fuel, c->locked, c->keys, c->gone, c->loose, A.st, A.t, A.lk.set, A.sus);
 }

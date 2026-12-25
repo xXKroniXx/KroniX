@@ -400,6 +400,7 @@ void ui_pause_draw(void) {
 /* ---------------------------------------------------------------- sklep */
 static int shopIds[MAX_ARGS], shopN, shopCur;
 static char shopTitle[48];
+void ui_shop_title(const char *t) { snprintf(shopTitle, sizeof shopTitle, "%s", t); }
 /* sklepy uliczne: szyld witryny (SIGN_TEXT) → nazwa i asortyment */
 static const struct { int sign; const char *name, *map; const char *items[7]; } SHOPS[] = {
   {0, "Piekarnia", "s_piekarnia", {"chleb", "kawa"}},

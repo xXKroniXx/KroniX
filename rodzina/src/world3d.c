@@ -164,6 +164,8 @@ void world_load_map(int map, int tx, int ty, int dir) {
   if (map < 0 || map >= S.nmaps) return;
   garage_map_leaving();
   mission_map_leaving();
+  for (int i = 0; i < W.n; i++) if (W.ents[i].variant > 0) human_variant_free(W.ents[i].variant);
+  if (domy_slot(map) >= 0) domy_commit(&tx, &ty, &dir);
   W.map = map;
   W.n = 0;
   nspawn = 0;
@@ -179,8 +181,15 @@ void world_load_map(int map, int tx, int ty, int dir) {
     e->ang = dir_angle(e->d->dir);
     e->walkT = 60 + rand() % 120;
     e->enemyDef = -1;
-    e->htype = human_find(e->d->sprite);
+    e->htype = e->d->vk ? (e->variant = human_variant(e->d->vk - 1, e->d->vseed, e->d->athome ? -1 : 0)) : human_find(e->d->sprite);
     e->animT = (rand() % 1000) / 100.0f;
+    if (e->d->lie || e->d->seat) { /* w łóżku albo na krześle, sofie, ławie */
+      float h; int s = -1;
+      if (e->d->lie ? city_bed_near(e->x, e->z, &e->x, &e->z, &e->ang, &h) : (s = city_seat_near(e->x, e->z, 1.9f)) >= 0 && city_seat(s, &e->x, &e->z, &e->ang, &h)) {
+        e->atTable = 1; e->homeX = e->x; e->homeZ = e->z; e->lift = e->d->lie ? h : h - 0.25f;
+      }
+      if (e->d->seat && e->d->clip) human_gesture(&e->an, e->d->clip - 1, 1);
+    }
     if (e->d->pose == AN_SIT) /* gość lokalu: na najbliższym krześle przy stoliku, przodem do blatu */
       for (int k = 0; k < 4 && !e->atTable; k++) {
         static const int D[4][2] = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
@@ -209,6 +218,7 @@ void world_load_map(int map, int tx, int ty, int dir) {
   garage_map_loaded();
   mission_map_loaded();
   events_reset();
+  domy_loaded();
   autosave_request();
 }
 
@@ -396,7 +406,7 @@ static Ent *look_target(float *outDist) {
   float fx = sinf(W.yaw), fz = cosf(W.yaw);
   for (int i = 0; i < W.n; i++) {
     Ent *e = &W.ents[i];
-    if (!e->vis || e->dead || e->d->script < 0) continue;
+    if (!e->vis || e->dead || (e->d->script < 0 && !e->d->person)) continue;
     if (e->d->type != ENT_NPC && e->d->type != ENT_OBJ) continue;
     if (e->hostile) continue;
     float dx = e->x - W.px, dz = e->z - W.pz;
@@ -452,6 +462,7 @@ int shop_enter(int sign, float x, float z, float yaw) {
 }
 
 static void start_warp(EntDef *d) {
+  if (d->toMap == WARP_DOM) { domy_warp(d); return; }
   W.trans = 1;
   W.tExact = 0;
   if (d->toMap == WARP_BACK) { /* wyjście z lokalu: dokładnie przed drzwi, którymi weszliśmy */
@@ -551,7 +562,7 @@ int world_reach_test(void) {
   return bad;
 }
 static void update_player(void) {
-  if (akcja_active()) { W.bob = 0; W.ppx = W.px; W.ppz = W.pz; return; } /* scena przy aucie */
+  if (akcja_active() || domy_busy()) { W.bob = 0; W.ppx = W.px; W.ppz = W.pz; return; } /* scena przy aucie albo grzebanie w zamku */
   if (car_player() >= 0) {
     /* za kierownicą: auto prowadzi vehicle.c, tu tylko zdarzenia i menu */
     W.bob = 0;
@@ -644,13 +655,14 @@ static void update_player(void) {
   if (W.trans || script_running()) return;
   if (in.pressed[BTN_A]) {
     Ent *t = look_target(NULL);
-    if (t) {
+    if (domy_use(t, t ? NULL : look_door())) return;
+    if (t && t->d->script >= 0) {
       if (t->d->type == ENT_NPC && !t->atTable) t->ang = atan2f(W.px - t->x, W.pz - t->z);
       script_start(t->d->script, t);
       return;
     }
     Ent *door = look_door();
-    if (door && (door->d->toMap >= 0 || door->d->toMap == WARP_BACK)) { start_warp(door->d); return; }
+    if (door && (door->d->toMap >= 0 || door->d->toMap == WARP_BACK || door->d->toMap == WARP_DOM)) { start_warp(door->d); return; }
     int sg, si;
     if (world_enemies_alive() == 0 && (si = city_shop_at(W.px, W.pz, fx, fz, &sg)) >= 0 && shop_interior(sg)) {
       if (!shop_is_open(sg)) {
@@ -677,6 +689,7 @@ static void update_player(void) {
       return;
     }
   }
+  if (in.pressed[BTN_RELOAD] && domy_keys(look_door())) return;
   if (in.pressed[BTN_QUICK]) ui_quick_heal();
   if (in.pressed[BTN_MAP]) { ui_open_plan(); return; }
   /* poza walką rany powoli się zasklepiają (do 35% zdrowia) */
@@ -703,7 +716,8 @@ static void update_npcs(void) {
     if (e->d->type != ENT_NPC) continue;
     float dx = W.px - e->x, dz = W.pz - e->z;
     float d = sqrtf(dx * dx + dz * dz);
-    if (d < 2.2f) { /* patrzy na gracza */
+    if (e->d->lie || e->atTable) { e->moving = 0; continue; }
+    if (d < 2.2f && !(e->d->clip && e->talkT <= 0)) { /* patrzy na gracza */
       float target = atan2f(dx, dz);
       float da = target - e->ang;
       while (da > PI_F) da -= 2 * PI_F;
@@ -789,6 +803,7 @@ void world_update(void) {
     if (fabsf(g_rainK - lastRain) > 0.08f) { lastRain = g_rainK; world_audio_ambience_only(); }
   }
   update_npcs();
+  domy_update();
   law_update();
   events_update();
   tycoon_world_tick();
@@ -871,6 +886,7 @@ static void draw_ent(Ent *e) {
   float eg = world_ground(e->x, e->z);
   if (!r_visible_sphere(e->x, eg + 0.9f, e->z, 1.2f)) return;
   if (e->htype < 0) {
+    if (e->d->sprite[0] == '-') return; /* niewidoczny uchwyt na meblu */
     int md = objmodel_find(e->d->sprite);
     if (md < 0) return;
     float y = tile_prop_height(tile_at((int)floorf(e->x), (int)floorf(e->z)));
@@ -895,11 +911,19 @@ static void draw_ent(Ent *e) {
   else if (e->moving) p.anim = AN_WALK;
   else if (script_self() == e && script_blocking() && !e->atTable) p.anim = AN_TALK;
   else p.anim = e->d->pose ? e->d->pose : AN_IDLE;
+  if (e->d->vk && !e->dead && !e->moving) { /* mieszkaniec z generatora: swoje zajęcie, dopóki ktoś nie zagada */
+    p.prop = e->d->prop;
+    if (e->d->lie) { p.anim = AN_IDLE; p.lie = 1; }
+    else if (e->atTable) p.anim = AN_SIT;
+    else if (e->d->clip && e->talkT <= 0) { p.anim = AN_CLIP; p.clip = e->d->clip - 1; }
+    else if (e->talkT > 0) { p.anim = AN_TALK; p.prop = 0; }
+    if (e->talkT > 0 && !e->d->lie) { p.look = 1; p.lx = W.px; p.lz = W.pz; p.ly = -0.04f; }
+  }
   if (p.anim == AN_AIM || p.anim == AN_SHOOT) {
     float d = sqrtf(dx * dx + dz * dz);
     p.aimPitch = atan2f(0.0f, d > 0.1f ? d : 0.1f);
   }
-  float gy = eg;
+  float gy = eg + e->lift;
   if (e->d->pose == AN_SIT && !e->atTable && !e->dead && p.anim == AN_SIT) {
     M4 cm = m4_mul(m4_translate(e->x, gy, e->z), m4_mul(r_space(), m4_roty(e->ang + PI_F)));
     r_draw(&MODELS[MD_CHAIR], &cm, 0);
@@ -931,6 +955,7 @@ static void draw_scene(int dyn) {
   streetlife_draw();
   if (S.maps[W.map].city) lots_draw();
   mission_world_draw();
+  domy_draw();
   if (nlineup) draw_lineup();
   if (dbgMan.type >= 0) {
     HumanPose hp; memset(&hp, 0, sizeof hp); hp.t = g_time; hp.st = &dbgMan.an; hp.anim = dbgMan.anim; hp.weapon = dbgMan.anim == AN_AIM;
@@ -978,6 +1003,7 @@ void world_draw(void) {
   if (!driving) r_light(cx, camY + 0.3f, cz, 0.22f, 0.2f, 0.18f, 4.0f); /* delikatne doświetlenie wokół gracza */
   cars_lights(m->interior ? m->night : g_nightK > 0.45f);
   streetlife_lights(m->interior ? m->night : g_nightK > 0.45f);
+  domy_lights();
   r_lights_commit();
   draw_scene(1);
   /* słup światła nad celem misji */
@@ -1008,11 +1034,13 @@ void world_draw(void) {
 int g_hudOff; /* debug: kadry bez HUD-u i broni */
 void world_draw_ui(void) {
   if (g_hudOff) return;
-  if (!script_blocking()) { if (!akcja_active()) hud_draw(); if (g_mode == MODE_WORLD) { mission_hud(); akcja_hud(); if (S.maps[W.map].city) station_hud(); } } /* scena przy aucie ma własny interfejs */
+  if (!script_blocking()) { if (!akcja_active()) hud_draw(); if (g_mode == MODE_WORLD) { mission_hud(); akcja_hud(); domy_hud(); if (S.maps[W.map].city) station_hud(); } } /* scena przy aucie ma własny interfejs */
   if (!script_blocking() && !W.trans && g_mode == MODE_WORLD) {
     Ent *t = look_target(NULL);
     char b[128] = "";
-    if (t) {
+    const char *dp = car_player() < 0 && world_enemies_alive() == 0 ? domy_prompt(t, t ? NULL : look_door()) : NULL;
+    if (dp) snprintf(b, sizeof b, "%s", dp);
+    else if (t) {
       const char *nm = t->d->type == ENT_NPC ? "Rozmawiaj" : "Zbadaj";
       if (t->d->script >= 0) { /* czytelniejsze podpowiedzi dla przedmiotów domowych */
         const char *sn = S.scripts[t->d->script].name;
@@ -1042,7 +1070,7 @@ void world_draw_ui(void) {
         else if (!W.seated && world_enemies_alive() == 0 && city_seat_at(W.px, W.pz, sinf(W.yaw), cosf(W.yaw)) >= 0) snprintf(b, sizeof b, "Usiądź");
       }
     }
-    if (car_player() >= 0 || akcja_active()) b[0] = 0;
+    if (car_player() >= 0 || akcja_active() || domy_busy()) b[0] = 0;
     if (W.ride) snprintf(b, sizeof b, "Przewiń przejazd");
     hud_prompt(b);
   } else hud_prompt(NULL);
@@ -1060,5 +1088,5 @@ void world_draw_ui(void) {
     }
     kxu_caps(FONT_BOLD, 12, x + 20, y - 8, "Zapisywanie", 0.16f, kxu_a(UI_CREAM, a));
   }
-  if (!akcja_active()) hud_banner(W.banner, W.bannerT, 170);
+  if (!akcja_active()) hud_banner(W.banner, script_active() || domy_busy() ? 0 : W.bannerT, 170);
 }

@@ -254,6 +254,14 @@ void plan_draw(void) {
       float X = vx + ox * vs, Y = vy + oz * vs;
       d2_rrect(X - 9, Y - 6, 18, 12, 4, 0xFF2A1C18); d2_rrect(X - 7, Y - 4, 14, 8, 3, 0xFF3AA060);
     }
+    const char *lab;
+    for (int k = 0; domy_flats(k, &ox, &oz, &lab); k++) { /* własne mieszkania: domek z dachem */
+      float X = vx + ox * vs, Y = vy + oz * vs;
+      d2_rrect(X - 9, Y - 5, 18, 14, 3, 0xFF2A1C18); d2_rrect(X - 7, Y - 2, 14, 9, 1, 0xFFE8C878);
+      for (int i = 0; i < 7; i++) d2_rect(X - 9 + i * 1.3f, Y - 3 - i, 18 - i * 2.6f, 1.2f, 0xFF8A2E24);
+      d2_rect(X - 2, Y + 1, 4, 6, 0xFF5A3018);
+      if (zoom > 1.8f) label_c(0, FONT_BOLD, 13, X, Y + 11, lab, 0xFFE8C878);
+    }
   }
   labels_flush();
   float p = 0.7f + 0.3f * sinf(g_time * 5), gx, gz;

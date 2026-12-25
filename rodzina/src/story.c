@@ -388,6 +388,8 @@ static void parse_script_line(char *line) {
     k->i[0] = -1;
     for (int i = 0; i < 5; i++) if (sval(1) && !strcmp(sval(1), LK[i])) { k->i[0] = i; k->s[0] = LK[i]; }
     if (k->i[0] < 0) err("nieznane polecenie law '%s'", sval(1) ? sval(1) : "");
+  } else if (!strcmp(c, "dom")) { /* mieszkania i włamania (domy.c): dom sprzedaj | sejf */
+    emit(OP_DOM)->s[0] = sval(1) ? sval(1) : "";
   } else if (!strcmp(c, "sleep")) {
     emit(OP_SLEEP)->i[0] = ival(1, 7); /* śpij do godziny H:00 (pełne zdrowie, zapis) */
   } else if (!strcmp(c, "heal")) {
@@ -927,7 +929,7 @@ int story_load(const char *text) {
         warn("postać stoi na ścianie: %s", where);
     }
   }
-  if (!S.errors) rooms_dress();
+  if (!S.errors) { rooms_dress(); domy_init(); }
   if (map_find(S.startMap) < 0) err("nieznana mapa startowa '%s'", S.startMap);
   if (S.hqMap[0] && map_find(S.hqMap) < 0) err("nieznana mapa kwatery '%s'", S.hqMap);
   if (S.startScript[0] && script_find(S.startScript) < 0) err("nieznany skrypt startowy '%s'", S.startScript);
