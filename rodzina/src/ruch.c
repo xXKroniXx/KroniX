@@ -193,7 +193,7 @@ void ruch_bones(int type, const HumanPose *p, const V3 *piv, float scale, float 
     case AN_RUN: clip = s->run; fade = 0.22f; break;
     case AN_IDLE: case AN_HIT: clip = s->idle[((int)((now + p->seed * 5) / 23.0f)) & 1]; if (a->key && a->spd < 0.2f) fade = 0.55f; break;
     case AN_TALK: clip = s->talk[((int)((p->t + p->seed) / 11.0f)) & 1]; fade = 0.45f; break;
-    case AN_SIT: clip = s->sit; fade = 0.5f; break;
+    case AN_SIT: clip = p->clip > 0 ? p->clip : s->sit; fade = 0.5f; break; /* clip: konkretna poza na krześle */
     case AN_DANCE: clip = vDance[sd % 5]; break;
     case AN_PLAY: clip = cPiano; break;
     case AN_DEAD: clip = cFall; fade = 0.1f; break;

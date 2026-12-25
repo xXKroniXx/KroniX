@@ -566,6 +566,7 @@ int scena_show_place(float x, float z, float r, int level, int move, const char 
 int scena_show_ents(Ent **e, int n, const char *cap, float dur, int kind);
 int scena_show_enemies(const char *cap);
 int scena_shot(const char *what, int level, int move, float dur, const char *cap, float x, float z, int size);
+int scena_rel(const char *at, float dx, float dz, float *x, float *z, float *ang);
 void scena_actor(const char *id, int sp, float x, float z, float ang, const char *clip, int door);
 void scena_exit(const char *id);
 void scena_go(const char *id, float x, float z, int run);

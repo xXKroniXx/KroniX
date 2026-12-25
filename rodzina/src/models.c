@@ -158,8 +158,10 @@ static void m_desk(void) {
   PNT(0xFFC8A040, L_BRASS);
   cyl(0.38f, 0.45f, 0.08f, 0.05f, 0.04f, 0.02f, 10, 3);
   cyl(0.38f, 0.47f, 0.08f, 0.008f, 0.008f, 0.12f, 6, 0);
-  PNT(0xFF2A8A4A, L_WHITE); P_.emis = 0.6f;
-  mb_cyl_x(M_, v3(0.38f, 0.6f, 0.06f), 0.04f, 0.18f, 10, 3);
+  PNT(0xFF16452A, L_WHITE); P_.emis = 0.10f;
+  mb_cyl_x(M_, v3(0.38f, 0.6f, 0.06f), 0.04f, 0.18f, 12, 3);
+  PNT(0xFFFFE2A8, L_WHITE); P_.emis = 1.0f;
+  box(0.30f, 0.556f, 0.045f, 0.46f, 0.560f, 0.075f); P_.emis = 0;
   /* papiery i telefon */
   PNT(0xFFFFFFFF, L_NEWSPAPER);
   box(-0.2f, 0.452f, -0.1f, 0.0f, 0.456f, 0.05f);

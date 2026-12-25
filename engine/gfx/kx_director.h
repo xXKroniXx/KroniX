@@ -36,6 +36,7 @@ typedef struct {
   V3 c1, t1; float fov1, dur;                                  /* KXD_FREE: koniec dojazdu */
   V3 a0, a;                                                    /* kotwica (postać) przy cięciu i teraz, wygładzona */
   float follow;                                                /* 0 kamera tylko obraca się za postacią, 1 jedzie razem z nią */
+  float ceil;                                                  /* najwyższa dozwolona wysokość kamery (sufit); 0 = bez ograniczenia */
   float d0, ax0; V3 o0, oP;                                    /* oś i miejsce rozmówcy przy cięciu, poprzednie miejsce */
   V3 cam, tgt; float ofov;                                     /* wynik */
 } KxDirector;

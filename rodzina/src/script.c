@@ -482,6 +482,7 @@ int script_view(int *full) { *full = V.shown >= V.pageChars; return V.state == V
 static void menu_layout(float *x, float *y, float *w, float *rowH) {
   *rowH = 46;
   *w = 620;
+  for (int i = 0; i < V.mCount; i++) *w = fmaxf(*w, d2_text_w(FONT_SANS, 20, S.opts[V.mFirst + i].text) + 84); /* długa odpowiedź mieści się w ramce */
   *x = (UI_W - *w) / 2;
   float h = V.mCount * *rowH;
   *y = (V.hasText ? DLG_Y - 34 : UI_H - 90) - h;

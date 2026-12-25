@@ -1,0 +1,15 @@
+# reżyser scen: misje aktów I–II z obsadą, kamerą i cięciami (bez obrazu), wybory po kolei
+wait 10
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+choose 0 1 2 0 1 2
+scenorys m_dom - 24
+scenorys m_piekarnia - 24
+scenorys m_doki - 24
+scenorys m_ogon - 24
+scenorys m_blue_moon - 24
+scenorys m_kane - 24
+scenorys m_skrytka - 24
+quit

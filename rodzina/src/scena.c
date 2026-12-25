@@ -56,6 +56,7 @@ int scena_frozen(void) { return Rv.on || (Z.on && script_blocking()); }
 
 /* ---------------------------------------------------------------- widoczność dla kamery */
 static int camOwnCar;
+static float room_ceil(void) { const MapDef *m = &S.maps[W.map]; return m->city ? 0 : m->ceil > 0.5f ? m->ceil : 1.6f; }
 static float clear_ray(void *ctx, V3 a, V3 b) {
   (void)ctx;
   int city = S.maps[W.map].city != NULL;
@@ -172,6 +173,7 @@ static int line_free(float x0, float z0, float x1, float z1) {
 static void rola_go(Rola *r, float tx, float tz, int run) {
   float x = r->hero ? W.px : r->e->x, z = r->hero ? W.pz : r->e->z;
   r->go = 1; r->run = run; r->tx = tx; r->tz = tz; r->np = r->ip = 0; r->slow = 0; r->clip = 0;
+  if (KX_ENV("KX_SCENA")) printf("[scena] idzie %s do %.1f,%.1f\n", r->hero ? "hero" : r->e->d->id, tx, tz);
   if (!line_free(x, z, tx, tz)) r->np = kxn_grid_path(nav_cost, &S.maps[W.map], (int)floorf(x), (int)floorf(z), (int)floorf(tx), (int)floorf(tz), r->path, 60);
 }
 static int nearest_door(float x, float z, float *ox, float *oz) {
@@ -189,10 +191,11 @@ static int nearest_door(float x, float z, float *ox, float *oz) {
   }
   return b < 1e8f;
 }
+static void stand_up(Ent *e) { if (e && e->atTable && !e->d->lie) { e->atTable = 0; e->lift = 0; } }
 static void rola_leave(Ent *e) { /* odchodzi: we wnętrzu do drzwi, na ulicy chodnikiem, byle nie przez bohatera */
   Rola *r = rola_of(e, 1);
   float x = 0, z = 0;
-  r->vanish = 1; r->face = 0;
+  r->vanish = 1; r->face = 0; stand_up(e);
   if (nearest_door(e->x, e->z, &x, &z)) { rola_go(r, x, z, 0); return; }
   float a0 = atan2f(e->x - W.px, e->z - W.pz), best = -1, bx = e->x, bz = e->z;
   for (int k = 0; k < 24; k++) {
@@ -288,7 +291,7 @@ static void scene_begin(void) {
   Z.on = 1; Z.lines = 0; Z.sp = Z.to = Z.prevSp = -1; Z.voice = 0; Z.manual = pendManual; pendManual = 0; ncast = 0; Z.car = car_player() >= 0;
   Z.blend = 1; heroX = W.px; heroZ = W.pz;
   if (!D.clear) kxd_init(&D, clear_ray, NULL);
-  kxd_begin(&D, Z.car ? 1 : g_spaceK);
+  kxd_begin(&D, Z.car ? 1 : g_spaceK); D.ceil = room_ceil();
   cast_add(C_HERO, NULL);
   cast_around();
 }
@@ -372,6 +375,7 @@ static void roles_end(void) {
 }
 static void scene_end(void) {
   if (!Z.on) return;
+  if (KX_ENV("KX_SCENA")) printf("[scena] koniec\n");
   Z.on = 0; Z.sp = Z.to = -1;
   kxd_end(&D);
   roles_end();
@@ -397,6 +401,27 @@ static Ent *who(const char *id, int *hero) {
   for (int i = 0; i < W.n; i++) { Ent *q = &W.ents[i]; if (is_human(q) && q->vis && !q->dead && q->htype == ty && ty >= 0 && dist2p(q) < bd) { bd = dist2p(q); e = q; } }
   return e;
 }
+/* obok kogoś albo czegoś, czego miejsca skrypt nie zna: @hero PRAWO PRZÓD (metry), @target = oparty o auto celu od strony bohatera */
+int scena_rel(const char *at, float dx, float dz, float *x, float *z, float *ang) {
+  if (!strcmp(at, "target")) {
+    MisInfo q; mission_info(&q); CarInfo c; VehInfo v;
+    if (cars_info(q.npc, &c) && (c.x - W.px) * (c.x - W.px) + (c.z - W.pz) * (c.z - W.pz) < 50 * 50) {
+      cars_spec(c.type, &v);
+      float nx = sinf(c.ang), nz = cosf(c.ang), sg = nx * (W.px - c.x) + nz * (W.pz - c.z) >= 0 ? 1.0f : -1.0f; /* bok auta */
+      for (int k = 0; k < 2; k++, sg = -sg) {
+        *x = c.x + nx * sg * (v.L * 0.19f + 0.24f + dz) + cosf(c.ang) * dx; *z = c.z + nz * sg * (v.L * 0.19f + 0.24f + dz) - sinf(c.ang) * dx; *ang = atan2f(nx * sg, nz * sg);
+        if (spot_free(*x, *z, 0.18f)) return 1;
+      }
+    }
+    dx = 0; dz = 1.5f;
+  }
+  for (int k = 0; k < 12; k++) {
+    float a = W.yaw + ((k & 1) ? 1 : -1) * ((k + 1) / 2) * 0.5f;
+    *x = W.px + (sinf(a) * dz + cosf(a) * dx) * g_spaceK; *z = W.pz + (cosf(a) * dz - sinf(a) * dx) * g_spaceK; *ang = a + PI_F;
+    if (spot_free(*x, *z, 0.2f)) return 1;
+  }
+  return 0;
+}
 void scena_actor(const char *id, int sp, float x, float z, float ang, const char *clip, int door) {
   int h; Ent *e = who(id, &h);
   if (h) return;
@@ -411,13 +436,14 @@ void scena_actor(const char *id, int sp, float x, float z, float ang, const char
   if (clip && clip[0]) { r->clip = human_clip(clip) + 1; r->clipT = 0; if (!r->clip && g_testdrv && human_clip("walk_normal") >= 0) printf("scena: brak klipu %s\n", clip); }
 }
 void scena_exit(const char *id) {
+  if (!strcmp(id, "dead")) { for (int i = 0; i < W.n; i++) if (W.ents[i].dead) W.ents[i].vis = 0; return; } /* polegli znikają razem z cięciem kamery */
   if (!strcmp(id, "all")) { for (int i = 0; i < W.n; i++) if (akt_index(&W.ents[i]) >= 0 && W.ents[i].vis) akt_drop(&W.ents[i]); return; }
   int h; Ent *e = who(id, &h); if (!h && e) { if (akt_index(e) < 0) { Rola *r = rola_of(e, 1); r->vanish = 1; } rola_leave(e); } }
 void scena_go(const char *id, float x, float z, int run) {
   int h; Ent *e = who(id, &h);
   if (!h && !e) return;
   if (h) manual();
-  rola_go(rola_of(e, 1), x, z, run);
+  stand_up(e); rola_go(rola_of(e, 1), x, z, run);
 }
 void scena_goto(const char *id, const char *id2, int run) { /* podejdź do kogoś na odległość rozmowy */
   int h, h2; Ent *a = who(id, &h), *b = who(id2, &h2);
@@ -468,7 +494,7 @@ static void rv_start(float dur, const char *cap) {
   if (cap && !strcmp(cap, H.objective)) hud_goal_seen();
   if (!D.clear) kxd_init(&D, clear_ray, NULL);
   if (!Z.on) ncast = 0;
-  if (!Z.on || !kxd_active(&D)) { kxd_begin(&D, g_spaceK); camOwnCar = 0; }
+  if (!Z.on || !kxd_active(&D)) { kxd_begin(&D, g_spaceK); D.ceil = room_ceil(); camOwnCar = 0; }
   heroX = W.px; heroZ = W.pz;
 }
 int scena_show_car(int car, const char *cap, float dur) {
@@ -575,7 +601,7 @@ void scena_tick(void) {
     }
   }
   if (g_headless && scena_on() && kxd_active(&D)) { for (int i = 0; i < ncast; i++) cast_pos(i); kxd_update(&D, act, ncast, 1 / 60.0f); } /* scenorys rysuje co którąś klatkę */
-  if (Z.on && !script_blocking()) scene_end();
+  { static int idle; idle = script_blocking() ? 0 : idle + 1; if (Z.on && idle > 5) scene_end(); } /* klatka przerwy między poleceniami to jeszcze nie koniec sceny */
   for (int i = 0; i < NROLA; i++) if (rola[i].used) rola_step(&rola[i]);
   for (int i = 0; i < W.n; i++) { /* aktorzy, którzy odeszli */
     Ent *e = &W.ents[i]; int k = akt_index(e);
@@ -644,6 +670,10 @@ static void pose_common(const Ent *e, HumanPose *p, float x, float z, float eyeY
       int wide = D.kind == KXD_TWO || D.kind == KXD_WIDE || D.kind == KXD_LOW || D.kind == KXD_HIGH;
       if (!got || lady || (wide && Z.sayLen > 3)) p->anim = AN_TALK; else { p->anim = AN_CLIP; p->clip = ck[0]; }
     } else if (got && !lady) { p->anim = AN_CLIP; p->clip = ck[1 + (e ? ty % 5 == 3 && g == HG_TOUGH ? 2 : ty % 2 : 0)]; }
+  }
+  if (p->anim == AN_SIT && !p->clip) { /* rozmówca przy stole siedzi prosto, z głową do góry */
+    int ty = e ? e->htype : hero_type(), g = human_group(ty), c = human_clip(g == HG_LADY || g == HG_OLDLADY ? "sit_cross2" : "sit_cross");
+    if (c > 0) p->clip = c;
   }
   if (me == Z.sp && !Z.voice) p->talk = Z.sayT < Z.sayLen ? 1.0f : 0.01f;
 }

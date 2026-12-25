@@ -3,6 +3,7 @@
 @script tyc_final
 music noc
 time 23 0
+shot @trattoria 8 5 szeroki high crane 4
 as lucia
 "Wszyscy przyszli, Vincenzo. Irlandczycy, ludzie z Chinatown, chłopcy z Cicero. Siedzą w jednej sali i nikt nikogo nie zabił. Papà pomyślałby, że umarł i poszedł do nieba."
 "Wszyscy oprócz niego. Kane zniknął z ratusza trzy dni temu. Policjanci nagle zapominają, na czyjej są liście płac."
@@ -48,16 +49,19 @@ set _SC_RADA_L 1
 music noc
 fade in
 checkpoint
+chapter "Telefon o drugiej dziesięć" "Kane chce zeszytu"
+shot @trattoria 18 3 bliski eye push 2.6
 sfx phone
 say - "Dziesięć po drugiej w nocy. Telefon na biurku Dona."
-as telefon
+as telefon phone
 "Panie Vitale. Dziedziczna punktualność, odbiera pan po drugim dzwonku."
 "Zabrał mi pan Cicero. Zabrał mi pan ratusz. Szacunek. Naprawdę. Ale ten zeszyt jest mój. Każde nazwisko w nim kupiłem osobiście."
 "Latarnia morska na falochronie. Trzecia trzydzieści trzy — Fabrizio opowiadał mi o waszej rodzinnej godzinie. Uwielbiam symetrię. Pan, zeszyt, nikt więcej."
 as vincenzo
 "A jeśli nie?"
-as telefon
+as telefon phone
 "Niech pan wyjrzy przez okno."
+shot @trattoria 7 8 szeroki high hold 1.6
 sfx tommy
 sfx glass
 shake 10
@@ -82,6 +86,7 @@ warp miasto 138 113 down
 music boss
 fade in
 checkpoint
+chapter "Taylor Street" "Płaszcze podpalają ulicę"
 spawn obcy @miasto 146 115
 spawn obcy_tommy @miasto 149 114
 spawn obcy @miasto 130 115
@@ -93,6 +98,7 @@ objective "Obroń Taylor Street!"
 waitkill
 sub vincenzo "To była tylko pierwsza fala. Słyszę silniki. Trzy. Cztery."
 say - "I wtedy, pierwszy raz od czterech lat, na Taylor Street otwierają się okiennice. Najpierw jedne. Potem wszystkie."
+shot @miasto 136 116 szeroki high crane 3.4
 as luigi
 "VITALE! Schyl głowę! ...To za wagę, Ettore!"
 as paddy
@@ -110,6 +116,8 @@ objective "Razem z sąsiadami: odeprzyj drugą falę!"
 waitkill
 dismiss
 music kosciol
+passed "Taylor Street" "Okiennice się otworzyły"
+exit all
 as rosa
 "Paliły się tylko kwiaty. Kwiaty odrosną."
 if PAOLO_ZYJE paolo
@@ -134,6 +142,7 @@ next f_poscig
 @script f_poscig
 music akcja
 checkpoint
+chapter "Biała limuzyna" "Kane ucieka nad jezioro"
 mcar roadster 3 @miasto 142 114
 npccar limo 0 @miasto 172 116 @miasto 304 30 112 roam
 board "Wsiądź do roadstera"
@@ -161,10 +170,10 @@ warp miasto 320 92 right
 music pogrzeb
 fade in
 checkpoint
-cam shot 24 78 3 40 68 4 28 74 5
+chapter "Latarnia" "Falochron, trzecia dwadzieścia"
+shot @miasto 342 92 szeroki high crane 4
+shot @miasto 336 92 szeroki low push 3
 say vincenzo "{s}Falochron. Dwadzieścia trzy deski, woda po obu stronach i światło, które co dziesięć sekund udaje, że jest dzień.{-}"
-cam off
-set _SC_LATARNIA 1
 clear _SC_LATARNIA
 spawn obcy @miasto 331 92
 spawn obcy_tommy @miasto 336 91
@@ -178,7 +187,9 @@ heal
 checkpoint
 set _SC_LATARNIA 1
 reach "Podejdź do Kane'a" @miasto 339 92 2.5
-cam orbit 40 68 5 2.2 5 230
+place hero @miasto 338 92 right
+act kane_l hands_back
+shot kane_l szeroki low push 3.4
 as kane
 "Trzecia trzydzieści. Trzy minuty zapasu. Ettore byłby dumny."
 "Wie pan, że go lubiłem? Naprawdę. Był jedynym człowiekiem w Chicago, którego nie potrafiłem kupić. Ja takich ludzi... kolekcjonuję. To znaczy: ich wspomnienia."
@@ -197,6 +208,8 @@ goto dalej
 if SEDZIA_ZYJE sedzia
 goto wybor
 :sedzia
+set _SC_LAT_KESSLER 1
+shot kessler_l szeroki low push 3
 say - "Na falochronie zapala się latarka. Potem dziesięć. Szary płaszcz, szklanka wody w głosie."
 as kessler
 "Dobry wieczór, panie Kane. Mam nakaz podpisany przez sędziego Hale'a. Sędzia prosił, żeby przekazać panu, że zegar chodzi doskonale."
@@ -204,12 +217,13 @@ as kane
 "Hale. ...Ten zegar. To byłeś TY."
 set _KESSLER_JEST 1
 :wybor
-cam off
-clear _SC_LATARNIA
 music boss
 sfx tommy
 shake 8
+shot kane_l sredni low push 2.6
 say - "Kane upuszcza cylinder. Pod płaszczem ma Thompsona. Takiego samego, jakie kupował wszystkim innym."
+clear _SC_LATARNIA
+clear _SC_LAT_KESSLER
 spawn kane_f @miasto 341 91
 spawn obcy @miasto 340 94
 objective "Pokonaj Victora Kane'a"
@@ -217,7 +231,10 @@ waitkill
 music pogrzeb
 set KANE_KONIEC 1
 time 3 33
-cam orbit 40 68 4 1.8 4 200
+exit dead
+actor ranny kane @miasto 339.7 91.2 left sit_ground
+place hero @miasto 338.2 91.6 right
+shot ranny szeroki high crane 4
 say - "Kane siedzi oparty o ścianę latarni. Biały garnitur, ciemne plamy. Światło przesuwa się po nim co dziesięć sekund, jakby sprawdzało, czy jeszcze jest."
 as kane
 "Która... godzina?"
@@ -228,17 +245,22 @@ as kane
 sfx bell
 as vincenzo
 "{s}Wyjąłem z kieszeni zegarek ojca i nakręciłem go. Ruszył od razu. Nigdy nie był zepsuty.{-}"
-cam off
+passed "Latarnia" "Trzecia trzydzieści trzy"
 next f_wybor
 
 # ---------------------------------------------------------------------- co zrobić z księgą
 @script f_wybor
 music koniec
+set _SC_LAT_LUCIA 1
+shot lucia_l szeroki eye push 2.8
 as lucia
 "Vincenzo! ...Żyjesz. Dzięki Bogu. Przyszłam całym falochronem w obcasach. Nie waż się nikomu mówić."
 if _KESSLER_JEST kess
 goto ksiega
 :kess
+set _SC_LAT_KESSLER 1
+go kessler_l to hero
+shot kessler_l szeroki eye push 2.4
 as kessler
 "Panie Vitale. Zapomnijmy na chwilę, kim pan jest. W tym zeszycie jest dwustu urzędników. Jeśli mi go pan da, jutro rano miasto obudzi się bez nich."
 "I bez pana też, jeśli o mnie chodzi. Nie szukam ludzi, których nie ma w księgach."
@@ -267,6 +289,7 @@ fade out
 ending "SYN ZEGARMISTRZA" "W ciągu miesiąca podało się do dymisji czterdziestu jeden radnych, sędziów i komendantów. Gazety nazwały to „cudem księgowości”. Nikt nie dowiedział się, czyim.\n\nRodzina Marino oddała meliny, a zatrzymała trattorię. Lucia prowadzi rachunki. Wszystkie są prawdziwe i nikt nie może w to uwierzyć.\n\nNa Taylor Street znów pali się światło w zakładzie „E. Vitale i Syn”. Zegar na wieży świętego Rocha chodzi co do minuty. W niedziele Assunta Vitale siedzi w pierwszej ławce i wszyscy mówią jej dzień dobry.\n\nA kiedy ktoś pyta zegarmistrza, która godzina, ten najpierw słucha.\n\nKONIEC"
 end
 :rzadz
+act hero pockets
 as lucia
 "Papà też myślał, że będzie ją miał tylko po to, żeby nikt inny jej nie miał."
 fade out
@@ -277,6 +300,8 @@ end
 ending "CAPO DI TUTTI CAPI" "Chicago należy do ciebie. Rodziny, które dzieliły miasto, są wspomnieniem, a drugą księgę trzymasz w sejfie, do którego nikt nie zna szyfru.\n\nLudzie boją się twojego nazwiska bardziej, niż kiedykolwiek bali się nazwiska Kane. Lucia mówi, że dobrze ci w bieli.\n\nMatka nie przychodzi już na Taylor Street. Zegarek ojca nosisz w kieszonce. Chodzi doskonale. Tylko że nie pamiętasz, kiedy ostatnio zapytałeś go o godzinę.\n\nKONIEC"
 end
 :jezioro
+act hero throw once
+shot hero szeroki low orbit 4
 say - "Zeszyt leci nad balustradą, otwiera się w powietrzu jak ptak i siada na wodzie. Przez chwilę widać jeszcze kolumny cyfr. Potem nie widać już nic."
 as lucia
 "Całe miasto. W jednej minucie."

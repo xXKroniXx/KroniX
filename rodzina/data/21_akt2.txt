@@ -93,7 +93,7 @@ endmenu
 add LUCIA_ZAUFANIE 1
 set LUCIA_TANIEC 1
 act lucia dance1
-act hero dance2
+act hero dance1
 shot lucia szeroki orbit 4
 say - "Trąbka zaczyna wolny numer. Lucia tańczy lepiej, niż powinna umieć dziewczyna, której dyplom wisi w spiżarni."
 as lucia
@@ -559,7 +559,7 @@ turn hero up
 act hero pick_box once
 say - "Skrytka 114. Zamek chodzi lekko, jakby ktoś go naoliwił na zapas."
 say - "W środku: zeschnięty bukiet białych goździków. Pod nim koperta zaadresowana znajomym, równym pismem: „Enzino”."
-act hero read_paper papers
+act hero clipboard letter
 as vincenzo
 "{s}„Synu. Jeśli to czytasz, to znaczy, że spóźniłem się pierwszy raz w życiu.”{-}"
 "{s}„Znalazłem w rachunkach Salvatore dziurę. Nie jedenaście centów. Osiemdziesiąt tysięcy. Wyjmował je człowiek, który siada z nami do stołu, a oddawał komuś, kto nigdy do stołu nie siada.”{-}"
@@ -661,12 +661,14 @@ as don
 "...Tak. Powiedział."
 "Czekałem na dowód. Bałem się, że jak powiem to głośno, rodzina pęknie na pół. Poprosiłem go o tydzień. A ty..."
 "Vincenzo. Gdzie jest teraz Fabrizio?"
+shot @trattoria 9 1 szeroki high push 3
 say - "Patrzysz na salę. Kieliszek capo stoi na barze. Pełny. Miejsca przy oknie są puste. Wszystkie."
 set STRZELANINA 1
 sfx horn
-wait 20
+shot @trattoria 4 7 sredni eye push 1.4
 sfx tommy
 shake 12
+act hero cower
 say - "{r}Szyby wpadają do środka razem z seriami z Thompsonów.{-}"
 music boss
 as nico

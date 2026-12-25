@@ -9,12 +9,16 @@ warp kosciol 7 11 up
 music pogrzeb
 fade in
 checkpoint
+chapter "Pogrzeb" "Kościół św. Rocha"
+shot @kosciol 7 4 szeroki high crane 4
+shot fabrizio_k sredni 3 "Capo Fabrizio Conti"
 as vincenzo
 "{s}Kościół św. Rocha. Trzysta osób i ani jednego spojrzenia prosto w oczy. Fabrizio Conti siedział w pierwszej ławce i płakał. Naprawdę płakał. To było najgorsze.{-}"
 objective "Pogrzeb Dona. Porozmawiaj z matką, Lucią i Nico" @mama_k
 quest glowne "Pogrzeb Dona Salvatore. Fabrizio nie wie, ile wiesz. Niech tak zostanie."
 
 @script s_mama_pogrzeb
+act hero idle_sad
 as mama
 "Nie patrz tak. Przyszłam pożegnać człowieka, który przez trzy lata płacił czynsz za warsztat mojego męża."
 menu
@@ -74,6 +78,7 @@ call s_pogrzeb_cel
 @script s_fabrizio_pogrzeb
 as fabrizio
 "Trzydzieści lat. Nosiłem za nim teczkę, potem parasol, a teraz trumnę."
+shot fabrizio_k bliski low push 3
 say - "Srebrna gałka laski jest wypolerowana do białości. Pod spodem, drobnymi literami: „Lojalnemu przyjacielowi — V.K.”"
 set WIDZIAL_GRAWER 1
 "Powiedział ci coś przed śmiercią, Vitale? Byłeś przy nim ostatni."
@@ -89,6 +94,7 @@ end
 add FABRIZIO_CZUJNY 1
 
 @script s_silvio
+act silvio_k tip_hat once
 as silvio
 if SILVIO_DONE juz
 "Pan Russo przesyła najszczersze kondolencje. Wielka strata. Wielka."
@@ -103,6 +109,7 @@ endmenu
 add ZAUFANIE 5
 goto koniec
 :pytanie
+shot silvio_k bliski eye push 2.6
 say - "Uśmiech Silvio gaśnie na pół sekundy. Zegarmistrzowi pół sekundy wystarczy."
 "Nie wiem, o czym pan mówi. Dobrego dnia."
 set SILVIO_TROP 1
@@ -139,6 +146,8 @@ set _SC_RADA 1
 warp trattoria 17 4 up
 music biuro
 fade in
+chapter "Rada" "Krzesło Salvatore stoi puste"
+shot @trattoria 17 4 sredni high crane 3.4
 as fabrizio
 "Rodzina bez głowy to ciało, które jeszcze nie wie, że umarło. Póki nie wybierzemy, ja popilnuję krzesła Salvatore. Tylko popilnuję."
 as nico
@@ -171,6 +180,7 @@ set _SC_NICO_AUTO 1
 music akcja
 fade in
 checkpoint
+chapter "Człowiek od wieńca" "Silvio Bracco ma mówić"
 mcar sedan 0 @miasto 137 114
 board "Wsiądź do auta z Nico"
 sub nico "Je w „Lexington Grill” na Cermak. Bierzemy go, kiedy wychodzi. Ty prowadzisz, ja strzelam w opony."
@@ -185,6 +195,11 @@ crew rus_ludzie 3
 objective "Zlikwiduj ludzi Silvio"
 waitkill
 music noc
+exit dead
+actor silvio silvio @target 0 0 down sit_ground
+go hero to silvio
+actor nico nico @hero 1.1 0.4 up arms_cross
+shot silvio szeroki high crane 3
 as silvio
 "Dosyć! Dosyć, na Boga! Noga... Złamałeś mi nogę, wariacie!"
 as nico
@@ -232,9 +247,13 @@ time 18 0
 warp miasto 134 112 down
 fade in
 checkpoint
+actor gaz gazeciarz @miasto 131 113 right
+go gaz to hero
+shot gaz sredni 2.4
 sfx bell
 as gazeciarz
 "Pan Vitale? Jeden pan w płaszczu dał mi dolara, żebym panu to przyniósł. I kazał powiedzieć, że czas biegnie."
+act hero clipboard letter
 say - "W kopercie jest kaszkiet. Znasz go — kowal Bronek Mazur nosi go od pierwszej komunii. I kartka: „South Works, stara hala. Kartka za kowala. Sam. Do siódmej”."
 if BRONEK znajomy
 as vincenzo
@@ -244,6 +263,8 @@ goto huta
 as vincenzo
 "{s}Bronek. Sam mu zaproponowałem, żeby poszedł ze mną. „Przyda mi się ktoś, komu ufam.”{-}"
 :huta
+act hero off
+passed "Człowiek od wieńca" "Fabrizio zdradził Dona. I ojca."
 next m_huta
 end
 :uciekl
@@ -253,6 +274,7 @@ failed "Silvio Bracco uciekł. Drugi raz nie zje obiadu na mieście."
 @script m_huta
 music boss
 checkpoint
+chapter "Kartka za kowala" "Bronek jest w hucie South Works"
 quest glowne "Ludzie Kane'a porwali Bronka. Hala South Works na zachodzie miasta, przed siódmą."
 mcar coupe 1 @miasto 131 114
 timer 200 zapozno
@@ -271,6 +293,8 @@ fade in
 checkpoint
 as vincenzo
 "{s}Stara hala wielkiego pieca. Wygaszona od roku, ale ciągle ciepła, jak zwierzę, które udaje, że śpi.{-}"
+shot @huta 20 12 szeroki high crane 3.6
+shot @huta 31 3 szeroki high push 3 "Kantor. Tam trzymają Bronka"
 say - "{y}Wskazówka:{-} kucaj (Ctrl albo C) i trzymaj się za plecami strażników. Cios pięścią z zaskoczenia ogłusza po cichu. Jeśli cię zobaczą — strzelaj."
 guard obcy 10 13 right wander
 guard hutnik 20 14 left wander
@@ -321,6 +345,7 @@ goto koniec
 clear BRONEK
 "Zapomnieć? Byłem przywiązany do pieca, Vince. Tego się nie zapomina. ...Uważaj na siebie."
 :koniec
+passed "Kartka za kowala" "Bronek Mazur żyje. Kane szuka drugiej księgi."
 clear _SC_BRONEK_ZEW
 as vincenzo
 "{s}Kane, Fabrizio i druga księga. Miałem kartkę, słowo złamanego kierowcy i kaszkiet kowala. Rada potrzebowała papieru z pieczątką.{-}"
@@ -339,6 +364,7 @@ warp miasto 169 118 up
 music noc
 fade in
 checkpoint
+chapter "Teczka V" "Archiwum komendy, wpół do drugiej"
 as nico
 "Boczne wejście, od Halsted. Mój kuzyn sprząta tu we wtorki, drzwi będą otwarte. W nocy jest czterech, a jeden śpi."
 "Nikogo nie zabijaj. Za martwego gliniarza spalą nam całą ulicę. Za ogłuszonego — tylko połowę."
@@ -349,6 +375,7 @@ warp archiwum 12 13 up
 music kosciol
 fade in
 checkpoint
+shot @archiwum 24 2 sredni high push 2.4 "Sejf"
 say - "{y}Skradanie:{-} trzymaj Ctrl albo C, żeby kucać — kroki cichną, a biurka i skrzynie cię zasłaniają. Strażnicy chodzą stałą trasą i stają na jej końcach. Oko u dołu ekranu pokazuje, czy ktoś cię dostrzega. Cios pięścią (1) z tyłu ogłusza."
 guard straznik_n 3 8 right patrol 19 9
 guard straznik_n 21 4 left patrol 11 4
@@ -362,6 +389,7 @@ as vincenzo
 say - "{y}Sejf:{-} obracaj tarczę (A/D, Shift — szybciej). Igła drga przy właściwej cyfrze. E — zatwierdź, Esc — zostaw."
 safe 3 alarm
 sfx door
+act hero clipboard letter
 say - "Teczka „VITALE, E. — 1929”. Na wierzchu zdjęcie z rzeki. Odkładasz je twarzą do dołu."
 say - "Zeznanie świadka: „Widziałem Vitale przy moście z walizką. Był sam. Wyglądał na człowieka, który ucieka”. Podpisano: Fabrizio Conti. Data: 2 marca 1929."
 as vincenzo
@@ -374,6 +402,8 @@ fade out
 time 8 0
 weather auto
 warp trattoria 14 5 right
+passed "Teczka V" "Zeznanie o ucieczce podpisano dzień przed morderstwem"
+act hero off
 music biuro
 fade in
 checkpoint
@@ -399,6 +429,7 @@ warp miasto 139 113 down
 music akcja
 fade in
 checkpoint
+chapter "Domek w Palos" "Fabrizio uciekł na wzgórza"
 mcar sedan 0 @miasto 137 114
 weapon tommy 50
 quest glowne "Fabrizio ukrywa się w domku na wzgórzach Palos, na północnym zachodzie za miastem."
@@ -429,16 +460,24 @@ music pogrzeb
 set _SC_CHATA 1
 set _SC_CHATA_NICO 1
 reach "Podejdź do domku" @miasto 47 35 2.5
-cam orbit 47 33 6 2.4 4 120
+place hero @miasto 47.6 34.3 up
+act fabrizio_c idle_strong cane
+act nico_c arms_cross
+shot fabrizio_c szeroki high crane 3.6
 as fabrizio
 "Nie strzelajcie. Zimno mi. Śmieszne, prawda? Trzydzieści lat w tym fachu, a człowiekowi po prostu marzną ręce."
 "Teczka, tak? Widzę ją. Drugi marca. Zauważyłem to rok później. Nie spałem przez tydzień. A potem pomyślałem: kto w policji umie czytać?"
+act fabrizio_c talk_calm cane
 as vincenzo
 "Dlaczego on?"
 as fabrizio
 "Bo policzył. Kane pożyczył mi pieniądze, w dwudziestym szóstym, na nogę, na lekarzy. Potem na dom. Potem już nie pożyczał, tylko prosił. Drobiazgi. Godzina, adres. Osiemdziesiąt tysięcy z kasy Salvatore, „na jeden miesiąc”."
+shot fabrizio_c bliski eye push 2.4
 "Ettore przyszedł do mnie pierwszy. Nie do Dona — do mnie. Dał mi dzień, żebym sam się przyznał. Rozumiesz? Dał mi szansę. Kto w tym mieście daje szansę?"
+act fabrizio_c chin_think cane
+shot fabrizio_c bliski low push 3
 say - "Fabrizio patrzy na swoją laskę, jakby widział ją pierwszy raz."
+act fabrizio_c talk_calm cane
 "Powiedziałem mu, że się przyznam, i żeby ze mną pojechał. Na moście wyjął zegarek, spojrzał i powiedział: „Trzecia trzydzieści trzy. Spóźniłeś się, Fabrizio”. I go zatrzymał. Sam. Kciukiem."
 "Tylko drugiej księgi nie znalazłem. Kane do dziś budzi się przez nią w nocy. Jest w niej całe miasto, Vitale. Każdy radny, każdy sędzia. Każdy cent, który komukolwiek dał."
 as nico
@@ -456,27 +495,36 @@ set FABRIZIO_RADA 1
 add ZAUFANIE 5
 goto koniec
 :pojedynek
-cam off
+act fabrizio_c off
 "Honorowo. W dwudziestym ósmym byłbym szybszy."
 clear _SC_CHATA
 music boss
+exit all
 spawn fabrizio_b @miasto 46 33
 objective "Pokonaj Fabrizia Contiego"
 waitkill
 music pogrzeb
+exit dead
+actor ranny fabrizio @miasto 46 33 down sit_ground
+shot ranny szeroki high crane 4
 say - "Fabrizio Conti siada w mokrych liściach, oparty o drewno na opał. Laska toczy się po zboczu i zatrzymuje się na kamieniu."
 set FABRIZIO_ZABITY 1
 goto koniec
 :nico
+turn nico_c fabrizio_c
+act nico_c gun_aim
 as nico
 "..."
 sfx pistol
 shake 4
+act fabrizio_c sit_ground
+act nico_c sit_ground
+shot nico_c sredni eye push 4
 say - "Nico strzela raz. Potem siada na schodach domku i długo nie chce wstać."
 set FABRIZIO_ZABITY 1
 set NICO_STRZELIL 1
 :koniec
-cam off
+passed "Domek w Palos" "Ettore Vitale był czysty. Zapłacił V.K."
 clear _SC_CHATA
 clear _SC_CHATA_NICO
 set FABRIZIO_OUT 1
@@ -495,12 +543,21 @@ set _SC_RADA 1
 music biuro
 fade in
 checkpoint
+chapter "Rada wybiera" "Teczka, kartka i laska ze srebrną gałką"
+shot @trattoria 17 4 sredni high crane 3.6
 say - "Wszyscy capo stoją pod ścianami gabinetu. Na biurku Dona leżą: teczka z komendy, kartka z zeszytu i laska ze srebrną gałką."
 if FABRIZIO_RADA zeznanie
 goto dalej
 :zeznanie
+actor fabrizio fabrizio 18 5 up idle_strong cane
+turn fabrizio hero
 as fabrizio
 "To prawda. Wszystko. Salvatore, Ettore, doki, urodziny. Podpisałem tylko raz, ale zapłaciłem codziennie."
+actor capo gosc 15 5 right
+go capo 17 5
+exit fabrizio
+exit capo
+shot fabrizio plecy 3
 say - "Najstarszy capo wstaje, podchodzi i odwraca krzesło Fabrizia twarzą do ściany. Dwaj ludzie wyprowadzają go tylnymi drzwiami. Nie stawia oporu."
 set FABRIZIO_ZABITY 1
 :dalej
@@ -532,6 +589,7 @@ as nico
 if PIERSCIEN pierscien
 goto glos
 :pierscien
+shot @trattoria 18 3 bliski high push 3
 say - "Kładziesz na biurku sygnet Dona. W gabinecie robi się tak cicho, że słychać zegarek w twojej kieszeni. Ten, który nie chodzi."
 as nico
 "Pierścień. ...Dał ci pierścień."
@@ -555,8 +613,9 @@ add NICO_UPARTY 1
 :przejecie
 clear _SC_RADA
 sfx phone
+shot @trattoria 18 3 bliski eye push 2.4
 say - "Dzwoni telefon na biurku Dona. Po raz pierwszy od pogrzebu."
-as telefon
+as telefon phone
 "Panie Vitale. Victor Kane. Dzwonię z gratulacjami. I z wyrazami podziwu — Fabrizio kosztował mnie sporo pieniędzy."
 "Proszę nie robić niczego pochopnego. Komendant policji je u mnie śniadania. Burmistrz — kolacje. Gdyby coś mi się stało, jutro o świcie na Taylor Street nie zostałby jeden cały zegar."
 "Szukam pewnego zeszytu. Pan szuka spokoju. Myślę, że kiedyś się dogadamy. Jestem bardzo cierpliwy."

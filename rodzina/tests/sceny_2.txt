@@ -1,0 +1,31 @@
+# reżyser scen: akty III–V i kronika
+wait 10
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+choose 0 1 0 1 0 1
+scenorys m_poscig - 24
+scenorys m_akta - 24
+scenorys m_palos - 24
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+scenorys k_szczur - 24
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+scenorys k_kessler2 - 24
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+scenorys k_konwoj - 24
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+scenorys f_latarnia - 24
+quit

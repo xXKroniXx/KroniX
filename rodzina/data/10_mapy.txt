@@ -1537,7 +1537,7 @@ warp 6 9 miasto 137 112 down
 npc don 18 2 don down s_don ifnot DON_NIE_ZYJE
 npc fabrizio 16 5 fabrizio right s_fabrizio if DON_POZNANY ifnot FABRIZIO_OUT ifnot MISJA_URODZINY
 npc fabrizio_u 11 2 fabrizio down s_fabrizio if MISJA_URODZINY ifnot STRZELANINA
-npc fabrizio_r 18 2 fabrizio down - if _SC_RADA
+npc fabrizio_r 18 2 fabrizio down - if _SC_RADA ifnot FABRIZIO_OUT
 npc nico_r 16 5 nico right - if _SC_RADA
 npc lucia_r 19 5 lucia left - if _SC_RADA
 npc fabrizio_s 18 2 fabrizio down s_fabrizio_szef if DON_NIE_ZYJE ifnot FABRIZIO_OUT ifnot _SC_RADA

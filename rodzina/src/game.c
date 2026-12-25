@@ -436,7 +436,7 @@ void testdrv_frame(void) {
       if (st == 1 && !full && hold > 14) { g_btn_raw[BTN_A] = 1; tdHold[BTN_A] = 1; hold = 0; }
       if (st == 2 && hold >= 40 && hold % 12 == 4) { int c = go ? (g_forceI < g_forceN ? g_forceQ[g_forceI++] : 0) : (hold - 40) / 12 % 4; /* niedostępna opcja: następna */ g_btn_raw[BTN_W1 + c] = 1; tdHold[BTN_W1 + c] = 1; }
       if (v && n < lim && hold < 3000) { tdI--; return; }
-      on = 0; g_storyboard = 0; printf("[test] scenorys %s: %d ujęć\n", sn, n); if (v) script_stop();
+      on = 0; g_storyboard = 0; printf("[test] %s  scenorys %s: %d ujęć\n", n > 1 ? "OK" : "BŁĄD", sn, n); if (v) script_stop();
       continue;
     }
     if (!strcmp(cmd, "quit")) { g_quit = 1; return; }

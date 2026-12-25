@@ -324,7 +324,7 @@ static int parse_mission(const char *c) {
     case MI_ACT: /* act ID KLIP|off [once] [rzecz w dłoni: papers cig cane cup bottle case] */
       k->s[0] = sval(1) ? sval(1) : ""; k->s[2] = sval(2) ? sval(2) : "off";
       for (int a = 3; a < ntok; a++) {
-        static const struct { const char *n; int p; } PR[] = {{"paper", PR_PAPER}, {"cig", PR_CIG}, {"umbrella", PR_UMBRELLA}, {"case", PR_CASE}, {"papers", PR_PAPERS}, {"bottle", PR_BOTTLE}, {"cup", PR_CUP}, {"cane", PR_CANE}, {"bag", PR_BAG}, {"clipboard", PR_CLIPBOARD}, {"crate", PR_CRATE}, {"handbag", PR_HANDBAG}};
+        static const struct { const char *n; int p; } PR[] = {{"paper", PR_PAPER}, {"cig", PR_CIG}, {"umbrella", PR_UMBRELLA}, {"case", PR_CASE}, {"papers", PR_PAPERS}, {"bottle", PR_BOTTLE}, {"cup", PR_CUP}, {"cane", PR_CANE}, {"bag", PR_BAG}, {"clipboard", PR_CLIPBOARD}, {"crate", PR_CRATE}, {"letter", PR_LETTER}, {"handbag", PR_HANDBAG}};
         int hit = !strcmp(tok[a], "once"); if (hit) k->i[0] = 1;
         for (unsigned i = 0; i < sizeof PR / sizeof PR[0]; i++) if (!strcmp(tok[a], PR[i].n)) { k->i[1] = PR[i].p; hit = 1; }
         if (!hit) err("act: nieznane '%s'", tok[a]);
@@ -923,7 +923,8 @@ int story_load(const char *text) {
       c->i[0] = map_resolve(c->s[0], &c->i[1], &c->i[2]);
       if (c->i[0] < 0) err("nieznana mapa '%s'", c->s[0]);
     }
-    if (c->op == OP_MISSION && c->s[1] && c->n != MI_TITLE && c->n != MI_RIDE) { /* miejsca w poleceniach misji */
+    int rel = (c->n == MI_ACTOR || c->n == MI_PLACE || c->n == MI_GO) && c->s[1] && (!strcmp(c->s[1], "hero") || !strcmp(c->s[1], "target")); /* położenie względem bohatera albo auta celu */
+    if (c->op == OP_MISSION && c->s[1] && c->n != MI_TITLE && c->n != MI_RIDE && !rel) { /* miejsca w poleceniach misji */
       if ((c->n == MI_REACH || c->n == MI_PARK) && c->i[3]) {
         int ok = 0;
         for (int m = 0; m < S.nmaps && !ok; m++) for (int q = 0; q < S.maps[m].nents; q++) if (!strcmp(S.maps[m].ents[q].id, c->s[1])) { ok = 1; break; }

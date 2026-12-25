@@ -35,7 +35,7 @@ static Frame frame_of(int kind, float gap) {
     case KXD_PROFILE: return (Frame){74, 0.90f, 0.0f, -0.07f, 32, 0};
     case KXD_LOW: return (Frame){34, 1.45f, -0.46f, -0.13f, 37, 0};
     case KXD_HIGH: return (Frame){48, 2.3f, 1.05f, -0.24f, 38, 0};
-    case KXD_BACK: return (Frame){158, 1.35f, 0.12f, -0.10f, 40, 0};
+    case KXD_BACK: return (Frame){154, 1.9f, 0.12f, -0.10f, 40, 0};
   }
   return (Frame){27, 1.0f, 0, -0.15f, 32, 0};
 }
@@ -67,7 +67,8 @@ static Cand eval(const KxDirector *d, int kind, const KxdActor *a, int n, int s,
     float D = len2(r.c.x - r.t.x, r.c.z - r.t.z);
     r.fov = clampf(2 * atanf(0.24f / fmaxf(D, 0.3f)) * 180 / PI, 14, 34);
   } else if (f.two) {
-    float hy = o >= 0 ? fminf(S.y + a[s].eye, L.y + a[o].eye) : es.y;
+    float ya = es.y, yb = o >= 0 ? L.y + a[o].eye : es.y, df = fabsf(ya - yb), hy = df > 0.22f ? (ya + yb) * 0.5f : fminf(ya, yb); /* na stoku kadr obejmuje obie głowy */
+    f.dist += df * 1.5f;
     V3 m = o >= 0 ? v3((S.x + L.x) * 0.5f, hy, (S.z + L.z) * 0.5f) : v3(S.x + sinf(ax) * 0.25f, hy, S.z + cosf(ax) * 0.25f);
     r.c = polar(m, az, f.dist * dm, f.h); r.t = v3(m.x, m.y + f.ty, m.z);
   } else {
@@ -89,6 +90,7 @@ static Cand eval(const KxDirector *d, int kind, const KxdActor *a, int n, int s,
     }
   }
   q -= fabsf(da) * 0.012f + fabsf(dm - 1) * 1.3f + (sg < 0 ? 0.9f : 0);
+  if ((kind == KXD_MED || kind == KXD_CLOSE) && fabsf(f.az + da) > 58) q -= 0.4f + (fabsf(f.az + da) - 58) * 0.11f; /* zbliżenie ma pokazywać twarz, nie potylicę */
   /* wzdłuż osi obiektywu nie może stać nikt obcy, a sama kamera nie wchodzi nikomu w głowę */
   for (int i = 0; i < n; i++) {
     if (i == s) continue;
@@ -187,17 +189,18 @@ int kxd_line(KxDirector *d, const KxdActor *a, int n, int s, int o, int fl) {
 int kxd_object(KxDirector *d, V3 c, float radius, float height, float yaw, int level, int move, float dist) {
   V3 C = met(d, c); float R = radius / d->K;
   float h = level == KXD_OBJ_LOW ? 0.34f : level == KXD_OBJ_EYE ? 0.80f : 1.5f + R * 0.55f, fov = 38;
+  if (d->ceil > 0) h = fminf(h, fmaxf(d->ceil - 0.22f - C.y, 0.5f));
   float D = fmaxf(0.8f, (R * 1.05f + height * 0.35f) / tanf(0.5f * fov * PI / 180) * 0.86f) * (dist > 0 ? dist : 1);
   V3 mid = v3(C.x, C.y + height * 0.5f, C.z);
   float best = -99, ba = yaw, bd = D, bh = h;
-  for (int i = 0; i < 13; i++) for (int k = 0; k < 4; k++) for (int j = 0; j < 2; j++) {
-    float a = yaw + ((i & 1) ? 1 : -1) * ((i + 1) / 2) * PI / 7, dd = D * (k == 0 ? 1 : k == 1 ? 0.8f : k == 2 ? 1.25f : 0.62f), hh = h + (j ? 0.9f : 0);
+  for (int i = 0; i < 13; i++) for (int k = 0; k < 6; k++) for (int j = 0; j < (d->ceil > 0 ? 1 : 2); j++) {
+    float a = yaw + ((i & 1) ? 1 : -1) * ((i + 1) / 2) * PI / 7, dd = D * (k == 0 ? 1 : k == 1 ? 0.8f : k == 2 ? 1.25f : k == 3 ? 0.62f : k == 4 ? 0.46f : 0.34f), hh = h + (j ? 0.9f : 0);
     V3 p = polar(v3(C.x, C.y, C.z), a, dd, hh);
     float v = vis(d, p, mid), q = 3 * v + 1.2f * vis(d, p, v3(mid.x + cosf(a) * R * 0.6f, mid.y, mid.z - sinf(a) * R * 0.6f)) + 1.2f * vis(d, p, v3(mid.x - cosf(a) * R * 0.6f, mid.y, mid.z + sinf(a) * R * 0.6f));
     q -= fabsf(wrapf(a - yaw)) * 0.42f + (k ? 0.35f + 0.1f * k : 0) + j * 0.5f;
     if (q > best) { best = q; ba = a; bd = dd; bh = hh; }
   }
-  if (best < 1.4f) { bh = 2.6f + R; bd = D * 0.8f; ba = yaw; }  /* zewsząd ciasno: z góry */
+  if (best < 1.4f && !(d->ceil > 0)) { bh = 2.6f + R; bd = D * 0.8f; ba = yaw; }  /* zewsząd ciasno: z góry */
   d->prevKind = d->kind; d->prevSubj = d->subj; d->kind = KXD_OBJ; d->subj = d->other = -1; d->t = d->held = d->blockT = 0; d->count++;
   d->ct = d->cam = polar(v3(C.x, C.y, C.z), ba, bd, bh); d->tt = d->tgt = v3(mid.x, mid.y + 0.02f, mid.z); d->fov = d->ofov = fov;
   d->a0 = d->a = C; d->follow = 0.25f; d->move = move; d->amp = 1; d->d0 = bd;
@@ -230,6 +233,7 @@ void kxd_update(KxDirector *d, const KxdActor *a, int n, float dt) {
     if (d->move == KXD_PULL) r = v3mul(r, 1 - 0.18f * (1 - e) * d->amp);
     if (d->move == KXD_ORBIT) { float g = d->t * 0.085f * d->amp, cs = cosf(g), sn = sinf(g); r = v3(r.x * cs + r.z * sn, r.y, r.z * cs - r.x * sn); }
     if (d->move == KXD_CRANE) r.y += 0.9f * (1 - e) * d->amp;
+    if (d->ceil > 0 && t.y + r.y > d->ceil - 0.14f) r.y = d->ceil - 0.14f - t.y;
     d->cam = v3add(t, r); d->tgt = t;
     /* ktoś albo coś weszło w kadr na dłużej: nowe ujęcie tej samej osoby */
     if (d->subj >= 0 && d->subj < n && d->kind != KXD_EYES && dt > 0) {

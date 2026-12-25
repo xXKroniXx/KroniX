@@ -8,6 +8,7 @@
 # ---------------------------------------------------------------------- 1. Lucia i księgi ojca
 @script k_lucia_ksiegi
 music biuro
+chapter "Trzy zeszyty" "Lucia znalazła prawdziwe księgi"
 say - "Gabinet Dona. Za oknem dzwoni tramwaj na Taylor Street. Na biurku leży Księga — i trzy zeszyty, których wcześniej nie widziałeś."
 as lucia
 "Znalazłam je w sejfie ojca. Prawdziwe księgi, Vincenzo. Te w Księdze są dla ludzi. Te tutaj — dla Boga i dla urzędu skarbowego."
@@ -48,6 +49,7 @@ tycoon open
 # ---------------------------------------------------------------------- 2. Agent Kessler
 @script k_kessler
 music doki
+chapter "Szklanka wody" "Człowiek z Departamentu Skarbu"
 say - "W pustej trattorii, przy stoliku pod oknem, siedzi mężczyzna w szarym płaszczu. Przed nim stoi szklanka wody. Nietknięty chleb."
 say - "Beppe szepcze ci do ucha: „Siedzi tu od dwóch godzin, szefie. Nie zamówił nic. Ma odznakę federalną.”"
 as kessler
@@ -90,12 +92,15 @@ toast "Śledztwo -15. Jeśli ktoś się dowie..."
 :koniec
 as kessler
 "Dobranoc, panie Vitale. Jeszcze się spotkamy."
+exit kessler_t
+shot kessler_t plecy 2.6
 say - "Kessler kładzie na stole dziesięć centów za wodę i wychodzi w deszcz."
 tycoon open
 
 # ---------------------------------------------------------------------- 3. Wieczór w Blue Moon
 @script k_klub
 music bar
+chapter "Sweet Georgia Brown" "Pierwszy wieczór Lucii w Blue Moon"
 say - "Blue Moon na Rush Street. Dym papierosów, mosiężne lampy, zespół gra „Sweet Georgia Brown”. Za kontuarem — whisky z naszych beczek."
 say - "Nikt tu nie pyta, skąd. Wszyscy wiedzą."
 as lucia
@@ -111,9 +116,14 @@ menu
  opt "Przepraszam, mam tu interesy. Baw się." interes
 endmenu
 :taniec
+act lucia_k dance1
+act hero dance1
+shot lucia_k szeroki low orbit 4
 say - "Parkiet się rozstępuje. Trąbka zaczyna wolny numer. Lucia tańczy lepiej, niż przyznała."
 "Nie jesteś taki zimny, jak mówił ojciec."
 "Ani taki straszny, jak mówią w dzielnicy."
+act lucia_k off
+act hero off
 add LUCIA_ZAUFANIE 2
 set LUCIA_TANIEC 1
 goto koniec
@@ -148,6 +158,7 @@ objective "Rozejrzyj się po klubie. Wyjście — drzwi na dole."
 # ---------------------------------------------------------------------- 4. Obiad u matki
 @script k_mama
 music polonia
+chapter "Niedziela" "Obiad u matki"
 say - "Niedziela. Pachnie sosem, który gotuje się od świtu, i węglem. Przez ścianę słychać, jak sąsiad z Polonii gra na harmonii coś bardzo smutnego i bardzo szybko."
 as mama
 "Enzino! Schudłeś. Siadaj. Pani Mazurowa mówi, że jeździsz czarnym packardem i że ludzie ci się kłaniają na ulicy."
@@ -187,6 +198,7 @@ tycoon open
 # ---------------------------------------------------------------------- 5. Bronek chce awansu
 @script k_bronek
 music biuro
+chapter "Kowal z Polonii" "Bronek ma prośbę"
 as bronek
 "Vince. Szefie. Jak zwał, tak zwał."
 "Trzymali mnie przywiązanego do pieca, a ty przyszedłeś. Sam. Tego się nie zapomina."
@@ -222,12 +234,14 @@ tycoon open
 # ---------------------------------------------------------------------- 6. Zamach w trattorii
 @script k_zamach
 music noc
+chapter "Osso buco" "Trzy minuty spokoju"
 say - "Późny wieczór. Trattoria prawie pusta. Lucia zamówiła osso buco, ty — tylko wino. Za oknem pada drobny deszcz."
 as lucia
 "Wiesz, że pierwszy raz od miesięcy jemy kolację jak normalni ludzie?"
 "Bez Księgi, bez gości, bez..."
 sfx horn
 wait 20
+shot @trattoria 6 8 szeroki high push 2.2
 say - "Za oknem pisk opon. Czarny sedan zwalnia przed wejściem. Szyby opuszczają się jednocześnie."
 as lucia
 "VINCENZO! NA ZIEMIĘ!"
@@ -242,6 +256,7 @@ tycoon spawn 4 7
 objective "Przeżyj zamach. Zabij napastników."
 waitkill
 music noc
+shot @trattoria 8 5 szeroki high crane 4
 say - "Cisza. Dzwoni ci w uszach. Na podłodze — szkło, wino i trzech martwych ludzi w płaszczach."
 as lucia
 "Żyjesz... Żyjesz. Dzięki Bogu."
@@ -293,6 +308,7 @@ tycoon open
 # ---------------------------------------------------------------------- 7. Balbo nad Chicago
 @script k_balbo
 music italia
+chapter "Eskadra" "Taylor Street, 15 lipca 1933"
 say - "15 lipca 1933. Dwadzieścia cztery hydroplany generała Balbo wylądowały na jeziorze Michigan, prosto pod Wystawą Światową."
 say - "Taylor Street oszalała: flagi, akordeony, sycylijskie pączki, dzieci na ramionach ojców. Nawet gliniarze się uśmiechają."
 as babcia
@@ -331,6 +347,7 @@ objective "Ciesz się festą. K — powrót do Księgi."
 # ---------------------------------------------------------------------- 8. Szczur
 @script k_szczur
 music doki
+chapter "Koperta od Kesslera" "Gino coś widział w porcie"
 as gino
 "Szefie... Szefie, ja nie wiem, czy powinienem... ale Don mówił zawsze: „Gino, jak coś widzisz, mów”."
 "Wczoraj w nocy byłem w porcie po towar. I widziałem Bronka. W samochodzie z tym federalnym. Z Kesslerem."
@@ -341,6 +358,10 @@ goto dalej
 :capo
 "Nie wiem, szefie. Przecież dałeś mu Polonię. Po co miałby..."
 :dalej
+exit gino_o
+wait 40
+actor bronek bronek 16 4 right idle_sad door
+waitgo
 say - "Wieczorem wzywasz Bronka do gabinetu. Przychodzi sam. Siada. Nie patrzy ci w oczy."
 as bronek
 "Gino ci powiedział. Wiedziałem, że ten szczur..."
@@ -374,6 +395,8 @@ goto koniec
 :zabij
 as bronek
 "Vince... Vince, nie. Pamiętasz hutę? Dolara, którego przegrałem? Piec twojej matki?"
+exit bronek
+shot bronek plecy 3
 say - "Twoi ludzie czekają na zapleczu. Mówisz tylko jedno słowo. Bronek wychodzi z nimi tylnymi drzwiami. Nie wraca."
 say - "Następnego dnia matka Bronka pyta w kościele, czy ktoś widział jej syna."
 tycoon remove bronek
@@ -388,6 +411,7 @@ tycoon open
 # ---------------------------------------------------------------------- 9. Kane i polityka
 @script k_kane
 music bar
+chapter "Demokracja" "Stolik Victora Kane'a"
 say - "Blue Moon, stolik pod sceną. Victor Kane w białym fraku, z cygarem i dwoma ochroniarzami. Wygląda jak senator. Kiedyś pewnie nim będzie."
 as kane
 "Panie Vitale! Proszę, proszę. Słyszałem o pańskich sukcesach. Całe miasto słyszało."
@@ -437,6 +461,7 @@ objective "Rozejrzyj się po klubie. Wyjście — drzwi na dole."
 # ---------------------------------------------------------------------- 10. Herbata z Lee Wongiem
 @script k_lee
 music chiny
+chapter "Studnia" "Lee Wong sam nalewa herbatę"
 say - "Herbaciarnia Złoty Smok. Pachnie jaśminem i kadzidłem. Lee Wong sam nalewa herbatę — rzadki zaszczyt."
 as lee
 "Panie Vitale. W moim kraju mówi się: kiedy pijesz wodę, pamiętaj o tym, kto wykopał studnię."
@@ -481,9 +506,14 @@ objective "K — powrót do Księgi."
 # ---------------------------------------------------------------------- 11. Kessler wraca
 @script k_kessler2
 music boss
+chapter "Nakaz" "Kessler wraca z ludźmi"
 as kessler
 "Panie Vitale. Mówiłem, że się spotkamy."
 "To agent Dunn i agent Murphy. Mają nakaz przeszukania lokalu. Proszę nie robić trudności."
+go agent_o1 16 1
+act agent_o1 bend_work
+act agent_o2 pick_low
+shot agent_o2 szeroki high crane 4
 say - "Agenci przewracają gabinet do góry nogami: szuflady, obrazy, podwójne dno w biurku Dona."
 if KAPUS kapus
 ifge _SLEDZTWO 50 zle
@@ -529,13 +559,21 @@ tycoon rel wrog -25
 tycoon invest -5
 toast "Inne rodziny wiedzą, że rozmawiałeś z federalnymi"
 :koniec
+exit agent_o1
+exit agent_o2
+exit kessler_o
+shot kessler_o plecy 3
 say - "Agenci wychodzą. Na podłodze zostają papiery, odłamki ramy i fotografia Ettore Vitale, wyjęta z szuflady."
 tycoon open
 
 # ---------------------------------------------------------------------- 12. Lucia w kościele
 @script k_lucia
 music kosciol
+chapter "Przed Bogiem" "Kościół św. Rocha o zmierzchu"
 say - "Kościół św. Rocha o zmierzchu. Świece. Zapach wosku. Lucia klęczy w pierwszej ławce. Wstaje, kiedy słyszy twoje kroki."
+act lucia_c pray
+shot lucia_c szeroki high crane 3.6
+act lucia_c off
 as lucia
 "Przyszedłeś. Dobrze."
 "Byłam dziś u spowiedzi. Pierwszy raz od pogrzebu ojca. Ojciec Bernardo zapytał, czy żałuję za grzechy."
@@ -578,6 +616,7 @@ objective "K — powrót do Księgi."
 # ---------------------------------------------------------------------- 13. Nico
 @script k_nico
 music noc
+chapter "Grappa z Palermo" "Nico chce pogadać"
 as nico
 "Szefie. Siadaj. Napij się. Grappa od cioci z Palermo."
 "Wiesz, ile razy myślałem, żeby cię zastrzelić? W pierwszym miesiącu? Codziennie."
@@ -612,6 +651,7 @@ tycoon open
 # ---------------------------------------------------------------------- 14. Koniec prohibicji
 @script k_repeal
 music bar
+chapter "Koniec prohibicji" "5 grudnia 1933"
 say - "5 grudnia 1933. Utah ratyfikowało 21. poprawkę. Prohibicja nie żyje."
 say - "Blue Moon pęka w szwach. Ludzie piją legalnie pierwszy raz od czternastu lat i nikt nie wie, czy się śmiać, czy płakać."
 as lucia

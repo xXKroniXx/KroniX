@@ -63,6 +63,19 @@ void hand_props_build(void) {
       case PR_PAPERS: /* plik gazet na przedramieniu */
         for (int i = 0; i < 5; i++) { mb_paint(i & 1 ? 0xFFD8D0BC : 0xFFE4DDCA, L_NEWSPAPER); mb_box(&b, v3(-0.075f + i * 0.001f, i * 0.0065f, -0.055f), v3(0.075f + i * 0.001f, i * 0.0065f + 0.006f, 0.055f - (i % 3) * 0.002f)); }
         break;
+      case PR_LETTER: { /* list złożony wcześniej na trzy: lekko pofalowana kartka z rzędami pisma; pion wzdłuż +z od dłoni, przód ku górze */
+        static const float Y[4] = {0, 0.006f, 0.001f, 0.007f};
+        for (int i = 0; i < 3; i++) {
+          float z0 = -0.030f + i * 0.050f, z1 = z0 + 0.050f;
+          mb_paint(0xFFF0E7D0, L_PLASTER);
+          mb_quad(&b, v3(-0.054f, Y[i], z0), v3(0.054f, Y[i], z0), v3(0.054f, Y[i + 1], z1), v3(-0.054f, Y[i + 1], z1), 0, 0, 1, 1);
+          mb_paint(0xFFDCD2B8, L_PLASTER);
+          mb_quad(&b, v3(-0.054f, Y[i + 1] - 0.0008f, z1), v3(0.054f, Y[i + 1] - 0.0008f, z1), v3(0.054f, Y[i] - 0.0008f, z0), v3(-0.054f, Y[i] - 0.0008f, z0), 0, 0, 1, 1);
+          mb_paint(0xFF3A3A50, L_PLASTER);
+          for (int k = 0; k < 4; k++) { float t = (k + 0.6f) / 4.4f, y = Y[i] + (Y[i + 1] - Y[i]) * t + 0.0007f, z = z0 + 0.050f * t, w = (i * 4 + k) % 5 == 4 ? 0.012f : 0.040f - ((i * 7 + k * 3) % 4) * 0.004f; mb_quad(&b, v3(-0.042f, y, z), v3(w, y, z), v3(w, y, z + 0.0022f), v3(-0.042f, y, z + 0.0022f), 0, 0, 1, 1); }
+        }
+        break;
+      }
       case PR_BOTTLE:
         mb_paint(0xFF2A4A2C, L_WHITE); cylv(&b, v3(0, -0.05f, 0), 0.0150f, 0.0150f, 0.080f, 10); cylv(&b, v3(0, 0.030f, 0), 0.0150f, 0.0060f, 0.020f, 10); cylv(&b, v3(0, 0.050f, 0), 0.0060f, 0.0060f, 0.030f, 8);
         break;
@@ -132,8 +145,10 @@ void hand_prop_draw(int prop, V3 hl, V3 hr, V3 dl, V3 dr, V3 neck, V3 head, floa
     case PR_BAG: m = basis(v3add(v3mul(v3add(hl, v3mul(dl, -0.05f)), 1), v3(fw.x * 0.02f, 0.03f, fw.z * 0.02f)), fw, up); break;
     case PR_PAPERS: m = basis(v3add(hl, v3add(v3mul(dl, -0.05f), v3(0, 0.022f, 0))), fw, up); break;
     case PR_SPONGE: m = basis(v3add(hr, v3mul(dr, 0.02f)), fw, up); break;
-    case PR_CANE: { V3 u = v3norm(v3sub(hr, v3(hr.x + fw.x * 0.05f, gy, hr.z + fw.z * 0.05f))); float k = (hr.y - gy) / 0.40f; m = m4_mul(basis(hr, v3cross(rt, u), u), m4_scale(1, k > 0.3f ? k : 0.3f, 1)); break; }
+    case PR_CANE: { if (hr.y - gy > 0.60f) return; /* dłoń przy twarzy: laska odstawiona */
+      V3 u = v3norm(v3sub(hr, v3(hr.x + fw.x * 0.05f, gy, hr.z + fw.z * 0.05f))); float k = (hr.y - gy) / 0.40f; m = m4_mul(basis(hr, v3cross(rt, u), u), m4_scale(1, k > 0.3f ? k : 0.3f, 1)); break; }
     case PR_CLIPBOARD: m = basis(v3add(hl, v3add(v3mul(dl, 0.03f), v3add(v3mul(fw, 0.045f), v3(rt.x * 0.015f, 0.022f, rt.z * 0.015f)))), v3add(fw, v3(rt.x * 0.25f, 0.42f, rt.z * 0.25f)), up); break;
+    case PR_LETTER: m = basis(v3add(hl, v3add(v3mul(dl, 0.03f), v3add(v3mul(fw, 0.030f), v3(rt.x * 0.010f, 0.016f, rt.z * 0.010f)))), v3add(fw, v3(rt.x * 0.15f, 0.62f, rt.z * 0.15f)), up); break;
     case PR_HANDBAG: m = basis(v3add(hl, v3mul(dl, -0.06f)), fw, up); break;
     default: m = basis(hr, fw, up); break; /* teczka, butelka, kubek: pionowo z prawej dłoni */
   }

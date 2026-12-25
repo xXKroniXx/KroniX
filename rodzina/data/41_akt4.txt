@@ -3,6 +3,7 @@
 @script k_konwoj
 music akcja
 checkpoint
+chapter "Konwój z Detroit" "Zielony van, sto dwadzieścia skrzyń"
 as mechanik
 "Szefie, zielony van, blachy z Michigan. Jedzie przez Cermak na zachód, do piwnic Russo. Bez eskorty, bo oszczędzają."
 "Sto dwadzieścia skrzyń. Ja nic nie mówiłem, ja tylko wymieniam olej."
@@ -26,6 +27,7 @@ losecops "Zgub policję"
 park "Dowieź van do Otta" @miasto 241 179 6
 as mechanik
 "Sto dziewiętnaście. Jedna się stłukła... prawie sama."
+passed "Konwój z Detroit" "Sto dziewiętnaście skrzyń. Jedna się stłukła... prawie sama."
 tycoon booze 120
 tycoon respect 5
 tycoon rel rus -10
@@ -40,6 +42,7 @@ failed "Van zniknął w bocznych ulicach."
 @script k_walsh
 music noc
 checkpoint
+chapter "Notes Walsha" "Pociąg o północy, Dearborn"
 as walsh
 "Nie strzelaj. Ręce mam na widoku, godność w domu."
 "Kane sprząta. Koroner, który podpisał raport o twoim ojcu, utonął w wannie. Motorniczy, który widział auto, wypadł z tramwaju. Został jeszcze jeden, który wszystko zapisywał."
@@ -100,6 +103,7 @@ tycoon respect 6
 tycoon heat 8
 set WALSH_ZABITY 1
 :koniec
+passed "Notes Walsha" "Osiem lat zapisków ołówkiem"
 clear _WALSH_JEDZIE
 set MA_NOTES 1
 tycoon open
@@ -112,6 +116,7 @@ failed "Pociąg do Montany odjechał. Walsh nie."
 @script k_wyscig
 music akcja
 checkpoint
+chapter "Wyścig wokół Loop" "Percy Kane i sto pięć sekund"
 as kierownik
 "Percy Kane, bratanek TEGO Kane'a. To jest ten zegarmistrz? Myślałem, że będzie wyższy."
 as lucia
@@ -144,6 +149,7 @@ as kierownik
 "To... to był falstart. Miałem słońce w oczach. Ktoś mi podpiłował... Ile?!"
 if WYSCIG_OTWARTY znowu
 set WYSCIG_OTWARTY 1
+passed "Wyścig wokół Loop" "Percy Kane miał słońce w oczach"
 cash 1000
 if _WYSCIG_WYZEJ wyzej
 goto dalej
@@ -186,6 +192,7 @@ time 2 40
 weather rain
 music noc
 checkpoint
+chapter "Surowica" "Cztery minuty dla małego Paolo"
 as rosa
 "Vincenzo... Don... nie wiem, jak mam mówić. Paolo nie oddycha dobrze. Doktor mówi: błonica. Surowica jest tylko w szpitalu na Halsted."
 "Powiedzieli, że wydadzą rano. Rano, Vincenzo."
@@ -233,6 +240,7 @@ say - "O wpół do siódmej Paolo prosi o mleko. Rosa płacze. Doktor mówi, że
 as vincenzo
 "{s}Zabijałem w tym mieście ludzi i nikt mi nie podziękował. Za jedną ampułkę Taylor Street zdejmowała przede mną kapelusze przez rok.{-}"
 set PAOLO_ZYJE 1
+passed "Surowica" "Taylor Street zdejmuje przed tobą kapelusze"
 tycoon respect 8
 tycoon infl 0 10
 toast "Paolo wyzdrowieje. Szacunek +8, wpływy w Małej Italii +10"
@@ -248,6 +256,7 @@ time 1 10
 weather rain
 music noc
 checkpoint
+chapter "Gabinet Kane'a" "Od pierwszej do drugiej drzwi są otwarte"
 as lucia
 "Druga księga to jedno. Ale Kane musi mieć własne rachunki. Każdy złodziej prowadzi rachunki, inaczej okradaliby go inni."
 "Strażnik ratusza jest zakochany w pannie z centrali. Od pierwszej do drugiej drzwi są otwarte, a on jest poetą."
@@ -266,6 +275,8 @@ guard straznik_n 8 2 down patrol 7 9
 guard straznik_n 12 5 right patrol 17 5
 guard kan_zbir 14 2 up
 stealth wykryty
+shot @gabinet 12 5 szeroki high crane 3.4
+shot @gabinet 17 8 sredni high push 2.4 "Sejf Kane'a"
 as vincenzo
 "{s}Dywan z Persji, fortepian z Wiednia, sumienie na wynos. Sejf stoi w rogu, za biurkiem.{-}"
 reach "Podejdź po cichu do sejfu Kane'a" @gabinet 17 8 2
@@ -282,9 +293,11 @@ warp miasto 213 132 down
 fade in
 as lucia
 "Słyszałam trzask. Sześć razy. Mam nie pytać?"
+act hero shrug once
 as vincenzo
 "Porządkowałem."
 add LUCIA_ZAUFANIE 1
+passed "Gabinet Kane'a" "Czterdzieści nazwisk i sześć połamanych lasek"
 tycoon rel kan -15
 tycoon respect 6
 tycoon heat -10
@@ -300,6 +313,7 @@ failed "Sejf się zablokował. W całym ratuszu dzwonią dzwonki."
 @script k_zegar
 set _SC_PRAC_MAMA 1
 time 3 5
+chapter "Trzecia trzydzieści trzy" "Pracownia Ettore Vitale"
 music kosciol
 as mama
 "Zamknij drzwi. Idzie chłód od rzeki."
@@ -318,6 +332,7 @@ as vincenzo
 "Trzecia trzydzieści trzy."
 as mama
 "A wiesz, co się stało o trzeciej trzydzieści trzy?"
+shot @pracownia 2 7 sredni high push 3.4
 say - "Matka kładzie dłoń na łóżku na zapleczu. Tym nakrytym. Tym, które ktoś sprzątał."
 "Urodziłeś się. Tutaj. W śnieżycy, bo doktor nie dojechał. A twój ojciec obszedł cały warsztat i zatrzymał wszystkie zegary, jeden po drugim, żebyś miał ciszę."
 "Powiedział: „Niech czas poczeka. Mamy gościa”."
@@ -325,25 +340,31 @@ as vincenzo
 "{s}Na moście, z Fabriziem za plecami, wyjął zegarek i zatrzymał go kciukiem. Nie wskazał, kiedy umiera. Wskazał, gdzie szukać. I kogo.{-}"
 as mama
 "Nakręć go. Zamek słucha tylko wskazówek, które idą."
+shot @pracownia 5 1 bliski low push 3
 say - "Sprężyna napina się z westchnieniem. Wskazówki zrywają się z miejsca i uciekają. Trzeba je sprowadzić z powrotem."
 setclock 3 33 "Przyprowadź wskazówki na godzinę, o której się urodziłeś"
 sfx door
 clear _SC_PRAC_MAMA
 set ZEGAR_OTWARTY 1
 set _SC_PRAC_MAMA 1
+shot @pracownia 5 1 sredni eye push 3
 say - "Klik. Boczna ścianka zegara odchyla się o centymetr. W środku: puszka po cukierkach, zeszyt w czarnej ceracie i złożona kartka."
 say - "W puszce jest jeden cukierek. Miętowy. Skamieniały."
+act hero clipboard letter
 as vincenzo
 "{s}„Enzino. W tym zeszycie jest całe miasto. Każdy sędzia, każdy radny, każdy cent, który V.K. komukolwiek dał. Można nim zabijać i można nim rządzić. Naprawić miasta nim się nie da. Sprawdzałem.”{-}"
 "{s}„Ale siebie zawsze można naprawić. Trzeba tylko przestać patrzeć na wskazówki i posłuchać, co jest pod spodem. Kocham cię. Nie garb się przy stole. — Tata.”{-}"
 as mama
 "Nie garb się przy stole..."
+act hero off
+act mama_p cry
 say - "Matka śmieje się i płacze jednocześnie. Wszystkie zegary w pracowni zaczynają nagle bić. Każdy inną godzinę."
 sfx bell
 give ksiega2
 set KSIEGA_OJCA 1
 set WIE_333 1
 quest ksiega "Masz drugą księgę ojca: dowody na Victora Kane'a i pół ratusza. Kane zrobi wszystko, żeby ją odzyskać."
+passed "Trzecia trzydzieści trzy" "Druga księga jest twoja"
 tycoon rel kan -30
 tycoon respect 10
 tycoon invest -10

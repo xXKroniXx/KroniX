@@ -237,10 +237,15 @@ int mission_exec(Cmd *k) {
       if (no_scene() && k->n != MI_PLACE) return 0;
       if (k->n == MI_GO && k->s[2]) { scena_goto(k->s[0], k->s[2], k->i[4]); return 0; }
       int ox = 0, oz = 0;
+      static const float A[4] = {0, -PI_F / 2, PI_F / 2, PI_F};
+      if (k->s[1] && (!strcmp(k->s[1], "hero") || !strcmp(k->s[1], "target"))) {
+        float x, z, ang; if (!scena_rel(k->s[1], k->i[0] / 100.0f, k->i[1] / 100.0f, &x, &z, &ang)) return 0;
+        if (k->n == MI_ACTOR) scena_actor(k->s[0], k->i[9], x, z, ang, k->s[2], k->i[3]); else if (k->n == MI_PLACE) scena_place(k->s[0], x, z, ang + (!strcmp(k->s[0], "hero") ? PI_F : 0)); else scena_go(k->s[0], x, z, k->i[4]);
+        return 0;
+      }
       if (k->s[1]) { if (map_resolve(k->s[1], &ox, &oz) != W.map) return 0; }
       else if (W.region >= 0) { ox = S.regions[W.region].x; oz = S.regions[W.region].y; }
       float x = k->i[0] / 100.0f + ox + 0.5f, z = k->i[1] / 100.0f + oz + 0.5f;
-      static const float A[4] = {0, -PI_F / 2, PI_F / 2, PI_F};
       if (k->n == MI_ACTOR) scena_actor(k->s[0], k->i[9], x, z, A[k->i[2] & 3], k->s[2], k->i[3]);
       else if (k->n == MI_PLACE) scena_place(k->s[0], x, z, A[k->i[2] & 3]);
       else scena_go(k->s[0], x, z, k->i[4]);
@@ -316,7 +321,7 @@ static int poll_clock(void) {
 }
 
 int mission_poll(void) {
-  if (g_storyboard && Q.goal != MI_TITLE && Q.goal != MI_WAITGO && Q.goal != MI_SHOT) return done();
+  if (g_storyboard && Q.goal != MI_TITLE && Q.goal != MI_WAITGO && Q.goal != MI_SHOT) { if (Q.goal == MI_WRECK) cars_damage(Q.npc, 100); return done(); }
   CarInfo c;
   Q.t++;
   if (Q.cUsed && Q.car >= 0 && cars_info(Q.car, &c) && c.hp <= 0) { /* auto z misji rozbite: dokończ dowolnym innym */
