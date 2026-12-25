@@ -18,11 +18,13 @@ M4 g_view, g_proj, g_vp;
 V3 g_camPos;
 
 /* ---------------------------------------------------------------- shadery */
+#define KX_STR2(x) #x
+#define KX_STR(x) KX_STR2(x)
 static const char *VS_WORLD =
   "#version 330 core\n"
   "layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec3 aUV;\n"
   "layout(location=3) in vec4 aCol; layout(location=4) in vec4 aBF;\n"
-  "uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uBones[24]; uniform float uTime, uWind; uniform vec3 uNS;\n"
+  "uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uBones[" KX_STR(KX_MAX_BONES) "]; uniform float uTime, uWind; uniform vec3 uNS;\n"
   "uniform int uND; uniform vec4 uDP[12]; uniform vec4 uDV[12]; /* wgniecenia (r_deform): środek i promień, przesunięcie i pogniecenie */\n"
   "out vec3 vPos; out vec3 vNrm; out vec3 vUV; out vec4 vCol; flat out int vFlags;\n"
   "void main(){\n"
@@ -300,7 +302,7 @@ static const char *FS_SKY =
 static const char *VS_SHADOW =
   "#version 330 core\n"
   "layout(location=0) in vec3 aPos; layout(location=2) in vec3 aUV; layout(location=4) in vec4 aBF;\n"
-  "uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uBones[24]; uniform float uTime;\n"
+  "uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uBones[" KX_STR(KX_MAX_BONES) "]; uniform float uTime;\n"
   "out vec3 vUV; flat out int vFlags;\n"
   "void main(){ vec3 p = aPos; int fl = int(aBF.y); if ((fl & 16) != 0) p.x += sin(uTime*1.3 + aPos.y*2.0 + aPos.z) * 0.02 * aPos.y;\n"
   "  float w = aBF.w*(1.0/255.0); mat4 M = uBones[int(aBF.x)]; if (w > 0.0) M = M*(1.0 - w) + uBones[int(aBF.z)]*w;\n"
@@ -1374,7 +1376,7 @@ static void glass_flush(void) {
 void r_draw_bones(const GMesh *m, const M4 *model, const M4 *bones, int nb, uint32_t tint) {
   if (!m || !m->n) return;
   int bl = R.smCasc ? R.smBones : R.wBones;
-  glUniformMatrix4fv(bl, nb > 24 ? 24 : nb, GL_FALSE, bones[0].m);
+  glUniformMatrix4fv(bl, nb > KX_MAX_BONES ? KX_MAX_BONES : nb, GL_FALSE, bones[0].m);
   r_draw(m, model, tint);
   M4 id = m4_identity();
   glUniformMatrix4fv(bl, 1, GL_FALSE, id.m);

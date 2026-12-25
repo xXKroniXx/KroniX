@@ -1,5 +1,6 @@
 /* KroniX Engine — Platforma bez okna (Linux): testy automatyczne, walidacja fabuły i — z --render —
  * rysowanie przez OSMesa (OpenGL programowy) do zrzutów ekranu. */
+#define _POSIX_C_SOURCE 200809L /* popen */
 #include "kx.h"
 #include "kx_prof.h"
 #include "render.h"
@@ -15,6 +16,33 @@ extern void *OSMesaGetProcAddress(const char *funcName);
 static void *gp(const char *n) { return OSMesaGetProcAddress(n); }
 
 void kx_message(const char *title, const char *text) { fprintf(stderr, "[%s] %s\n", title, text); }
+
+/* nagrywanie filmu z testu (skrypt: „film PLIK.mp4 WOLNIEJ”): każdy krok logiki rysuje się `slow` razy z interpolacją, więc zwolnione tempo
+ * jest płynne; dźwięk idzie razem z obrazem (w zwolnieniu niższy). Wymaga programu ffmpeg. */
+static struct { FILE *v, *a; char path[300]; int slow; unsigned char *px; } FM;
+void kx_film(const char *path, int slow) {
+  if (FM.v && (!path || strcmp(path, FM.path))) {
+    char cmd[1200]; pclose(FM.v); fclose(FM.a); FM.v = NULL;
+    snprintf(cmd, sizeof cmd, "ffmpeg -loglevel error -y -i '%s.v.mp4' -f s16le -ar %d -ac 2 -i '%s.pcm' -c:v copy -c:a aac -b:a 160k -shortest '%s' && rm -f '%s.v.mp4' '%s.pcm'", FM.path, AUDIO_RATE, FM.path, FM.path, FM.path, FM.path);
+    if (system(cmd)) printf("film: ffmpeg nie złożył %s\n", FM.path);
+    free(FM.px); FM.px = NULL;
+  }
+  if (!path || !g_render) return;
+  FM.slow = slow < 1 ? 1 : slow;
+  if (FM.v) return;
+  char cmd[800], pcm[320]; snprintf(FM.path, sizeof FM.path, "%s", path); snprintf(pcm, sizeof pcm, "%s.pcm", path);
+  snprintf(cmd, sizeof cmd, "ffmpeg -loglevel error -y -f rawvideo -pix_fmt rgb24 -s %dx%d -r 60 -i - -vf vflip -c:v libx264 -preset veryfast -crf 17 -pix_fmt yuv420p '%s.v.mp4'", g_winW, g_winH, path);
+  FM.v = popen(cmd, "w"); FM.a = fopen(pcm, "wb"); FM.px = malloc((size_t)g_winW * g_winH * 3);
+}
+static void film_frame(void) {
+  for (int k = 0; FM.v && k < FM.slow; k++) {
+    g_alpha = (k + 1.0f) / FM.slow; kx_game_draw();
+    glPixelStorei(GL_PACK_ALIGNMENT, 1); glReadPixels(0, 0, g_winW, g_winH, GL_RGB, GL_UNSIGNED_BYTE, FM.px);
+    fwrite(FM.px, 3, (size_t)g_winW * g_winH, FM.v);
+  }
+  g_alpha = 1;
+}
+static void film_audio(const int16_t *s, int n) { if (FM.v) for (int i = 0; i < n; i++) for (int k = 0; k < FM.slow; k++) fwrite(s + i * 2, 2, 2, FM.a); }
 
 int main(int argc, char **argv) {
   snprintf(g_data_dir, sizeof g_data_dir, "./");
@@ -72,11 +100,13 @@ int main(int argc, char **argv) {
     kx_game_frame();
     kx_prof_end(KXP_UPDATE);
     if (kx_prof_benching() && g_render && !g_quit) { kx_prof_begin(KXP_DRAW); kx_game_draw(); if (!cpuOnly && glFinish) glFinish(); kx_prof_end(KXP_DRAW); }
+    film_frame();
     if (f == shotAt && g_render && shotPath) { kx_game_draw(); r_screenshot(shotPath); g_quit = 1; }
     kx_prof_begin(KXP_MAX - 1);
-    audio_render(audio, AUDIO_RATE / 60);
+    audio_render(audio, AUDIO_RATE / 60); film_audio(audio, AUDIO_RATE / 60);
     kx_prof_end(KXP_MAX - 1);
     kx_prof_frame();
   }
+  kx_film(NULL, 0);
   return 0;
 }

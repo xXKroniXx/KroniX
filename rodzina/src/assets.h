@@ -21,6 +21,7 @@ enum {
   L_OKNO, L_OKNO_LAST = L_OKNO + 9, /* okna z pokojem w głębi: 5 po ciemku, 5 z lampą */
   L_PROP0, L_PROP_LAST = L_PROP0 + 13, /* wypalone tekstury mebli i rekwizytów ze skanów (tools/props/bake.py) */
   L_SIGNS3, L_WP_FLORAL, L_WP_DAMASK, L_WP_STRIPE, L_HEXTILE, /* jasne tapety i mozaika podłogowa: barwę nadaje styl wnętrza (wnetrze.c) */
+  L_GUN0, L_GUN_LAST = L_GUN0 + 5, L_HAND, /* broń, pistolet dystrybutora i dłonie z widoku z oczu (tools/props/bron.py, tools/people/dlonie.py) */
   L_FACE0, L_FACE_LAST = L_FACE0 + 8, /* twarze: 5 męskich, 3 kobiece, dziecko */
   L_COUNT
 };
@@ -131,14 +132,19 @@ void human_drive(int type, const M4 *root, V3 wheel, float r, float tilt, float 
 void human_studio(int on); /* wokół human_draw w r_portrait_*: zawsze najdokładniejsza siatka */
 unsigned human_portrait(int type); /* tekstura 256x256 z głową postaci */
 void humans_portraits_build(void);
-void human_hand_mesh(int type, int hand, float scale, MB *out); /* dłoń z rękawem (bity: 1 lewa, 2 zwinięta pięść zamiast chwytu), środek pięści w (0,0,0), palce ku -z, kciuk ku +y */
+void human_hand_mesh(int type, int hand, float scale, MB *out); /* dłoń z rękawem (bity: 1 lewa, 2 zwinięta pięść zamiast chwytu), środek pięści w (0,0,0), palce ku -z, kciuk ku +y; bit 4: sam rękaw */
+int weapon_part(const char *name, MB *out); /* część broni (COLT, COLT_S zamek, COLT_M magazynek, WIN, WIN_P czółenko, TOMMY, TOMMY_B rączka zamka, TOMMY_D bęben) albo dłoń DLON (siatka z kośćmi, pozy w chwyty.h) */
 
 /* broń w widoku FPP */
 void weapons_build(void);
-void weapon_model(int weapon, MB *out); /* sama broń: chwyt w (0,0,0), lufa ku -z */
+void weapon_model(int weapon, MB *out); /* sama broń: chwyt w (0,0,0), lufa ku -z; +16 = uproszczona do rąk postaci z daleka */
 typedef struct {
   int weapon, flash;
-  float bob, kick, reload, swap;
+  float bob, kick, swap;
+  float reload;     /* 0 = nie, inaczej klatka trwającego przeładowania (płynnie, z ułamkiem) */
+  int rounds, empty; /* ile naboi trafi do strzelby; komora była pusta, więc na koniec trzeba przeładować */
+  float since;  /* klatki od ostatniego strzału (ruch zamka, czółenka) */
+  int clip;     /* naboje w magazynku: pusty Colt stoi z otwartym zamkiem */
   float raise;  /* pięści: 0 schowane, 1 uniesione */
   float guard;  /* garda (PPM) */
   float block;  /* odrzut po przyjęciu ciosu na gardę */
@@ -147,6 +153,13 @@ typedef struct {
   float aim;    /* celowanie przez przyrządy */
 } WeaponView;
 void weapon_draw_fpp(const WeaponView *v);
+int weapon_reload_frames(int w, int rounds, int empty); /* ile trwa przeładowanie */
+int weapon_reload_event(int w, int frame, int rounds, int empty); /* dźwięk w tej klatce albo -1; SFX_MAGIN i SFX_SHELL = naboje są już w broni */
+int weapon_reload_shell(int frame); /* który z kolei nabój do strzelby jest w ręku (od 1) */
+void weapon_mag_drop(int w); /* pusty magazynek upada na ziemię */
+void weapon_tune(int w, int what, const float *v); /* testy: 0 biodro, 1 ustawienie broni przy przeładowaniu (po 6 liczb) */
+void casings_update(void); /* łuski */
+void casings_draw(void);
 
 /* karoserie z auta.bin. part: 1 lakier, 2 reszta, 4 szyby; mask: które części ruchome (bit CP_*); 0 = nieruchome nadwozie */
 enum { CP_BODY, CP_HOODL, CP_HOODR, CP_DOORL, CP_DOORR, CP_LID, CP_ENGINE, CP_BAY, CP_BUMPF, CP_BUMPR, CP_GLF, CP_GLL, CP_GLR, CP_GLB, CP_LID2, CP_N };

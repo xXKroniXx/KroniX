@@ -23,7 +23,7 @@ static GMesh tray, lid, strapG, lining, lidLining, itemG[MAX_ITEMS], wpnG[WPN_CO
 static float itemR[MAX_ITEMS];
 static int built;
 /* broń na wieku: środek i długość */
-static const float WP[WPN_COUNT][3] = {{0.02f, -0.19f, 0.36f}, {-0.56f, -0.20f, 0.42f}, {0.03f, -0.80f, 1.62f}, {-0.02f, -0.50f, 1.40f}};
+static const float WP[WPN_COUNT][3] = {{0.02f, -0.19f, 0.36f}, {-0.46f, -0.20f, 0.34f}, {0.05f, -0.865f, 1.36f}, {0.05f, -0.485f, 1.16f}};
 static void cell(int k, float *x, float *z) { *x = -0.775f + (k % COLS) * 0.31f; *z = 0.215f + (k / COLS) * 0.293f; }
 
 /* ---------------------------------------------------------------- modele */
@@ -298,7 +298,7 @@ void inv_draw(void) {
   d2_image(rtCase.tex, CX + (CW - w) / 2, CY + (CH - h) / 2 + 20 * (1 - e), w, h, 0, 1, 1, 0, kxu_a(0xFFFFFFFF, e));
   for (int k = 0; k < WPN_COUNT; k++) { /* klawisz przy każdej broni; ta w ręku ma romb */
     int have = slot_ok(k), eq = H.weapon == k;
-    float c = kxu_to(kxu_id("inv-l", k), I.cur == k ? 1 : 0, 0, 12), x = I.sx[k] - WP[k][2] * CW * 0.232f - 20, y = I.sy[k] - 24 - 2 * c;
+    float c = kxu_to(kxu_id("inv-l", k), I.cur == k ? 1 : 0, 0, 12), x = I.sx[k] - WP[k][2] * CW * 0.232f - (k > WPN_FISTS ? 62 : 20), y = I.sy[k] - (k > WPN_PISTOL ? 36 : 24) - 2 * c;
     if (x < CX + 62) x = CX + 62;
     char num[4] = {(char)('1' + k), 0};
     kxu_key(x, y, 20, num, lab * (have ? 1 : 0.35f));

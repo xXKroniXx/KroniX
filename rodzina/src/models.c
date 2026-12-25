@@ -627,34 +627,45 @@ int objmodel_find(const char *n) {
 
 /* ---------------------------------------------------------------- modele ze skanów: assets/props/modele.bin (tools/props/bake.py)
  * Układ: 'MOD1', trójkąty; na model: nazwa[16], warstwa, flagi (1 = liście z alfą), nv, ni, pozycje i16/8192, normalne i8, uv u16, świecenie u8, indeksy u16. */
-static unsigned char *scanB; static int scanN_;
+typedef struct { const char *file; int base; unsigned char *d; int n, open; } Baked;
+static Baked BK[3] = {{"modele.bin", L_PROP0, 0, 0, 0}, {"bron.bin", L_GUN0, 0, 0, 0}, {"dlonie.bin", L_HAND, 0, 0, 0}};
 static uint32_t le32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
-static void scans_open(void) {
-  int len = 0; const unsigned char *d = kx_asset("modele.bin", &len);
-  scanB = d && len > 4 ? kx_inflate(d + 4, len - 4, (int)le32(d) + 64, &scanN_) : NULL;
-  if (scanB && (scanN_ != (int)le32(d) || memcmp(scanB, "MOD1", 4))) { kx_jpg_free(scanB); scanB = NULL; }
+static void baked_open(Baked *k) {
+  int len = 0; const unsigned char *d = kx_asset(k->file, &len);
+  k->open = 1;
+  k->d = d && len > 4 ? kx_inflate(d + 4, len - 4, (int)le32(d) + 64, &k->n) : NULL;
+  if (k->d && (k->n != (int)le32(d) || memcmp(k->d, "MOD1", 4))) { kx_jpg_free(k->d); k->d = NULL; }
 }
-static int scan_model(const char *name, MB *out) {
-  if (!scanB) return 0;
-  for (const unsigned char *p = scanB + 8, *end = scanB + scanN_; p + 32 <= end;) {
+/* flagi modelu: 1 = liście z alfą (widać z obu stron), 2 = ósmy kanał to cień własny, nie świecenie, 4 = kości (dwie na wierzchołek i waga drugiej) */
+static int baked_model(Baked *k, const char *name, MB *out) {
+  int found = 0;
+  if (!k->open) baked_open(k);
+  if (!k->d) return 0;
+  for (const unsigned char *p = k->d + 8, *end = k->d + k->n; p + 32 <= end;) {
     int layer = (int)le32(p + 16), fl = (int)le32(p + 20), nv = (int)le32(p + 24), ni = (int)le32(p + 28);
-    const unsigned char *P = p + 32, *N = P + nv * 6, *T = N + nv * 3, *E = T + nv * 4, *I = E + nv, *nx = I + ni * 2;
-    if (nv < 0 || ni < 0 || nx > end) return 0;
+    const unsigned char *P = p + 32, *N = P + nv * 6, *T = N + nv * 3, *E = T + nv * 4, *B = E + nv, *I = B + (fl & 4 ? nv * 3 : 0), *nx = I + ni * 2;
+    if (nv < 0 || ni < 0 || nx > end) return found;
     if (strncmp((const char *)p, name, 16)) { p = nx; continue; }
-    for (int side = 0; side < (fl & 1 ? 2 : 1); side++) { /* liście widać z obu stron */
+    int flat = layer >= 254; uint32_t fc = layer == 254 ? 0xFF2C2E33 : 0xFF5E3820; /* uproszczona broń: jednolity metal albo drewno */
+    for (int side = 0; side < (fl & 1 ? 2 : 1); side++) {
       Vert *v = mb_push(out, ni);
-      for (int k = 0; k < ni; k++) {
-        int o = side ? k - k % 3 + 2 - k % 3 : k, i = I[o * 2] | I[o * 2 + 1] << 8; Vert *q = &v[k];
+      for (int m = 0; m < ni; m++) {
+        int o = side ? m - m % 3 + 2 - m % 3 : m, i = I[o * 2] | I[o * 2 + 1] << 8; Vert *q = &v[m];
         memset(q, 0, sizeof *q);
         for (int c = 0; c < 3; c++) { q->p[c] = (int16_t)(P[i * 6 + c * 2] | P[i * 6 + c * 2 + 1] << 8) / 8192.0f; q->n[c] = (int8_t)N[i * 3 + c] / 127.0f * (side ? -1 : 1); }
         for (int c = 0; c < 2; c++) q->uv[c] = (T[i * 4 + c * 2] | T[i * 4 + c * 2 + 1] << 8) / 65535.0f;
-        q->uv[2] = (float)(L_PROP0 + layer); q->c[0] = q->c[1] = q->c[2] = 255; q->c[3] = E[i]; q->flags = fl & 1 ? VF_ALPHATEST : 0;
+        q->uv[2] = (float)(flat ? (layer == 254 ? L_METAL : L_WOOD) : k->base + layer);
+        for (int c = 0; c < 3; c++) q->c[c] = flat ? (uint8_t)(fc >> (16 - 8 * c)) : fl & 2 ? E[i] : 255;
+        q->c[3] = fl & 2 ? 0 : E[i]; q->flags = fl & 1 ? VF_ALPHATEST : 0;
+        if (fl & 4) { q->bone = B[i]; q->bone2 = B[nv + i]; q->w2 = B[nv * 2 + i]; }
       }
     }
-    return 1;
+    found = 1; p = nx; /* część może mieć kilka materiałów pod tą samą nazwą */
   }
-  return 0;
+  return found;
 }
+static int scan_model(const char *name, MB *out) { return baked_model(&BK[0], name, out); }
+int weapon_part(const char *name, MB *out) { return baked_model(&BK[strncmp(name, "DLON", 4) ? 1 : 2], name, out); }
 /* Karoserie (tools/props/auta.py): jedna siatka na model, barwę i materiał części nadaje tabela.
  * part: 1 = sam lakier (biały, barwa z r_draw), 2 = reszta bez szyb, 4 = szyby (r_draw_glass); 3 = lakier w kolorze paint i reszta. */
 static unsigned char *carB; static int carBn;
@@ -703,7 +714,6 @@ static const char *const SCAN_OF[MD_COUNT] = {
   [MD_DRESSER] = "DRESSER", [MD_WARDROBE] = "WARDROBE", [MD_BARREL] = "BARREL", [MD_CHANDELIER] = "CHANDELIER", [MD_CEILLAMP] = "CEILLAMP",
   [MD_PLANT] = "PLANT", [MD_HYDRANT] = "HYDRANT", [MD_TRASH] = "TRASH"};
 void models_build(void) {
-  scans_open();
   void (*fn[MD_COUNT])(void) = {
     m_lamp, m_hydrant, m_trash, m_bench, m_newsstand, m_table, m_chair, m_bar, m_stool, m_shelf,
     m_piano, m_desk, m_bookcase, m_fireplace, m_crate, m_crates, m_barrel, m_vat, m_pew, m_altar,
@@ -720,7 +730,7 @@ void models_build(void) {
     if (KX_ENV("KX_MESHSTAT")) printf("[model] %d tr %d  x %.2f..%.2f  y %.2f..%.2f  z %.2f..%.2f\n", i, MODEL_MB[i].n / 3, MODELS[i].bmin[0], MODELS[i].bmax[0], MODELS[i].bmin[1], MODELS[i].bmax[1], MODELS[i].bmin[2], MODELS[i].bmax[2]);
   }
   mb_paint(0xFFFFFFFF, L_WHITE);
-  kx_jpg_free(scanB); scanB = NULL;
+  kx_jpg_free(BK[0].d); BK[0].d = NULL; BK[0].open = 0;
 }
 
 /* wtapia model w siatkę mapy: obrót wokół Y, skala, przemalowanie białych elementów */

@@ -1231,6 +1231,8 @@ static const Mat MT[] = {
   {L_HAIR, "wlosy", 0, -1, 1, 1.0f, 1, 1, MK_HAIR, 0},
   {L_SKIN, "skora", 0, -1, 1, 1.0f, 1, 1, MK_SKIN, 0},
   {L_EYES, "oczy", 0, -1, 1, 0, 1, 0, MK_PLAIN, 0},
+  {L_GUN0 + 0, "bron_0", 0, -1, 1, 1, 1, 1, MK_METAL, 0}, {L_GUN0 + 1, "bron_1", 0, -1, 1, 1, 1, 1, MK_METAL, 0}, {L_GUN0 + 2, "bron_2", 0, -1, 1, 1, 1, 1, MK_METAL, 0}, {L_GUN0 + 3, "bron_3", 0, -1, 1, 1, 1, 1, MK_METAL, 0},
+  {L_GUN0 + 4, "bron_4", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_GUN0 + 5, "bron_5", 0, -1, 1, 1, 1, 1, MK_METAL, 0}, {L_HAND, "dlon", 0, -1, 1, 1, 1, 1, MK_SKIN, 0},
   {L_FACE0, "twarz_m1", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 1, "twarz_m2", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 2, "twarz_m3", 0, -1, 1, 1, 1, 1, MK_SKIN, 0},
   {L_FACE0 + 3, "twarz_m4", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 4, "twarz_m5", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 5, "twarz_k1", 0, -1, 1, 1, 1, 1, MK_SKIN, 0},
   {L_FACE0 + 6, "twarz_k2", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 7, "twarz_k3", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 8, "twarz_d", 0, -1, 1, 1, 1, 1, MK_SKIN, 0},

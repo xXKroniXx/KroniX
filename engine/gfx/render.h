@@ -187,6 +187,7 @@ void r_draw_glass(const GMesh *m, const M4 *model, uint32_t tint);
  * (x,y,z) środek, r promień, (dx,dy,dz) przesunięcie w środku, rough 0..1 pogniecenie i otarcie. n = 0 wyłącza.
  * Tablica d musi żyć do końca klatki (szyby rysują się później). */
 typedef struct { float x, y, z, r, dx, dy, dz, rough; } RDent;
+#define KX_MAX_BONES 36 /* kości jednej siatki w r_draw_bones (dłoń z półobrotami stawów: 33) */
 #define R_MAXDENT 12
 void r_deform(const RDent *d, int n);
 void r_draw_bones(const GMesh *m, const M4 *model, const M4 *bones, int nbones, uint32_t tint);

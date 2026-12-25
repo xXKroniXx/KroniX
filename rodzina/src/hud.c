@@ -120,7 +120,6 @@ static void crosshair(const CombatHud *c) {
     d2_line(cx + dx * sp, cy + dy * sp, cx + dx * (sp + 8), cy + dy * (sp + 8), 1.7f, kxu_a(ch, gun));
   }
   if (c->aim < 0.6f) { d2_circle(cx, cy, 2.4f, 0x90000000); d2_circle(cx, cy, 1.5f, ch); }
-  if (c->reload > 0) { d2_arc(cx, cy, 22, 5, 0, 7, 0x60000000); d2_arc(cx, cy, 22, 3, 0, 2 * PI_F * c->reload, UI_GOLD); } /* przeładowanie */
   if (c->hitMark > 0) {
     u32 hc = kxu_a(c->hitMark > 10 ? 0xFFFF4A38 : 0xFFFFF1CC, fminf(1, c->hitMark / 8.0f));
     float r0 = 6 + c->hitMark * 0.35f, r1 = r0 + 7;
@@ -147,7 +146,7 @@ static void weapon_block(const CombatHud *c, int enemies) {
   float cw = d2_text_w(FONT_COND, 46, b), pop = kxu_to(kxu_id("hud-nab", 0), (float)cl, (float)cl, 18) - cl;
   d2_text_sh(FONT_COND, 46, x - rw - 22 - cw, y - 2 - fminf(4, fabsf(pop) * 5), b, kxu_a(empty ? UI_RED : c->reload > 0 ? UI_DIM : 0xFFFFF4DA, a));
   icon_draw_weapon(H.weapon, x - rw - 40 - cw - (H.weapon == WPN_PISTOL ? 36 : 74), y + 27, H.weapon == WPN_PISTOL ? 74 : 150, a, 0xE8F3EADA);
-  const char *s = c->reload > 0 ? "Przeładowanie" : empty && !H.ammo[H.weapon] ? "Brak amunicji" : WPN_NAMES[H.weapon];
+  const char *s = empty && !H.ammo[H.weapon] ? "Brak amunicji" : WPN_NAMES[H.weapon];
   kxu_caps_r(FONT_BOLD, 12, x, y + 52, s, 0.16f, kxu_a(empty && !H.ammo[H.weapon] ? UI_RED : UI_GREY, a));
 }
 static void cash_block(float *y) { /* gotówka: przy zmianie pokazuje się z różnicą */

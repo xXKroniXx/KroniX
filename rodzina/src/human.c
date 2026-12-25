@@ -287,7 +287,7 @@ void human_hand_mesh(int type, int hand, float scale, MB *out) {
   palette(cparam(type), &pal);
   /* spoczynek: ramię w dół (-y) -> przód (-z), kciuk z przodu (+z) -> +y, prawa strona postaci (-x) -> prawa kamery */
   M4 flip = m4_mul(m4_scale(scale, scale, scale), m4_mul(m4_mul(m4_rotx(1.5707963f), m4_roty(3.1415927f)), m4_translate(left ? g->c.x : -g->c.x, -g->c.y, -g->c.z)));
-  part_tris(out, &g->p, &pal, 0, 0, 9, 0, flip, left);
+  if (!(hand & 4)) part_tris(out, &g->p, &pal, 0, 0, 9, 0, flip, left);
   /* cały rękaw aż pod bark: przy wyprostowanej ręce nie widać uciętego końca */
   part_tris(out, &OUTF[h->outfit].p, &pal, 0, 1u << B_ARM_R | 1u << B_FORE_R | 1u << B_HAND_R, h->piv[B_ARM_R].y - 0.03f, 0, flip, left);
 }
@@ -303,7 +303,7 @@ static void build_gun(int t, int w) {
     /* model broni z widoku z oczu, w prawdziwej skali, w zaciśniętej pięści */
     MB gm;
     mb_init(&gm);
-    weapon_model(w, &gm);
+    weapon_model(lo ? w | 16 : w, &gm);
     float k = 0.56f;
     M4 tf = m4_mul(m4_translate(g->c.x, g->c.y, g->c.z), m4_mul(m4_mul(m4_roty(3.1415927f), m4_rotx(-1.5707963f)), m4_scale(k, k, k)));
     mb_append_tf(&m, &gm, tf);
@@ -647,7 +647,7 @@ void human_draw(int type, float x, float y, float z, float yaw, const HumanPose 
       }
       bones[B_GUN] = m4_mul(m4_translate(g.x, g.y, g.z), m4_mul(R, m4_translate(-gc.x, -gc.y, -gc.z)));
       reach(bones, h->piv, B_ARM_R, B_FORE_R, B_HAND_R, m4_point(bones[B_GUN], h->piv[B_HAND_R]), v3(-0.7f, -0.8f, -0.25f));
-      if (w > 1) reach(bones, h->piv, B_ARM_L, B_FORE_L, B_HAND_L, m4_point(bones[B_GUN], v3(gc.x + 0.014f, gc.y - (w == 2 ? 0.100f : 0.082f), gc.z - 0.006f)), v3(0.7f, -0.8f, -0.2f));
+      if (w > 1) reach(bones, h->piv, B_ARM_L, B_FORE_L, B_HAND_L, m4_point(bones[B_GUN], v3(gc.x + 0.014f, gc.y - (w == 2 ? 0.165f : 0.128f), gc.z - 0.006f)), v3(0.7f, -0.8f, -0.2f));
     }
     V3 q = h->piv[B_HAND_R]; /* rozluźniona dłoń znika w mankiecie, w jej miejscu jest pięść zaciśnięta na broni */
     bones[B_HAND_R] = m4_mul(bones[B_HAND_R], m4_mul(m4_translate(q.x, q.y + 0.012f, q.z), m4_mul(m4_scale(0.001f, 0.001f, 0.001f), m4_translate(-q.x, -q.y, -q.z))));

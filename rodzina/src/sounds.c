@@ -462,6 +462,39 @@ static void gen(int id, int v, KxBuf *b, unsigned *rp) {
       kx_fx_thump(d, b->n, 0.07f, 330, 170, 0.5f, 45);
       kx_fx_bell(d, b->n, 0.09f, 1318, 0.12f, 12, 2.0f);
       break;
+    case SFX_MAGOUT: /* zaczep puszcza, magazynek zsuwa się po blasze */
+      d = kx_fx_new(b, 0.22f);
+      kx_fx_click(d, b->n, 0, 3100 * jit, 0.55f, 190, &r);
+      kx_fx_noise(d, b->n, 0.02f, 5200, 1500, 0.16f, 0.02f, 26, &r);
+      kx_fx_click(d, b->n, 0.09f, 2100 * jit, 0.25f, 140, &r);
+      break;
+    case SFX_MAGIN: /* wsunięcie i dobicie dłonią */
+      d = kx_fx_new(b, 0.26f);
+      kx_fx_click(d, b->n, 0, 1900 * jit, 0.7f, 105, &r);
+      kx_fx_click(d, b->n, 0.012f, 3400 * jit, 0.4f, 210, &r);
+      kx_fx_thump(d, b->n, 0, 420, 190, 0.55f, 48);
+      break;
+    case SFX_RACK: /* zamek do tyłu i z powrotem na sprężynie */
+      d = kx_fx_new(b, 0.38f);
+      kx_fx_noise(d, b->n, 0, 4200, 1300, 0.22f, 0.03f, 30, &r);
+      kx_fx_click(d, b->n, 0.085f, 2300 * jit, 0.55f, 130, &r);
+      kx_fx_click(d, b->n, 0.175f, 2800 * jit, 0.85f, 120, &r);
+      kx_fx_thump(d, b->n, 0.175f, 520, 240, 0.45f, 55);
+      break;
+    case SFX_SHELL: /* nabój do rury: tektura po stali i zapadka */
+      d = kx_fx_new(b, 0.2f);
+      kx_fx_noise(d, b->n, 0, 2600, 700, 0.28f, 0.015f, 34, &r);
+      kx_fx_click(d, b->n, 0.06f, 2500 * jit, 0.55f, 170, &r);
+      kx_fx_thump(d, b->n, 0.06f, 360, 210, 0.25f, 70);
+      break;
+    case SFX_PUMP: /* czółenko w tył i w przód */
+      d = kx_fx_new(b, 0.46f);
+      kx_fx_noise(d, b->n, 0, 3000, 900, 0.30f, 0.02f, 30, &r);
+      kx_fx_click(d, b->n, 0.10f, 1700 * jit, 0.75f, 95, &r);
+      kx_fx_noise(d, b->n, 0.16f, 3000, 900, 0.24f, 0.02f, 34, &r);
+      kx_fx_click(d, b->n, 0.27f, 2100 * jit, 0.9f, 100, &r);
+      kx_fx_thump(d, b->n, 0.27f, 300, 150, 0.4f, 50);
+      break;
     case SFX_SLIDE: { /* przejście ekranu: miękki szelest aksamitu */
       d = kx_fx_new(b, 0.3f);
       float a = 0, c = 0;

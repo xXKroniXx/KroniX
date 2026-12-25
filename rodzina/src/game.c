@@ -212,6 +212,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "set") && n >= 3) H.vars[var_find(t[1], 1)] = atoi(t[2]);
   else if (!strcmp(t[0], "give") && n >= 2) { int it = item_find(t[1]); if (it >= 0) H.inv[it] += n > 2 ? atoi(t[2]) : 1; }
   else if (!strcmp(t[0], "weapon") && n >= 2) { int w = atoi(t[1]); if (w >= 0 && w < WPN_COUNT) { H.hasWpn[w] = 1; H.ammo[w] += 100; H.weapon = w; } }
+  else if (!strcmp(t[0], "clip") && n >= 2) H.clip[H.weapon] = atoi(t[1]);
   else if (!strcmp(t[0], "cash") && n >= 2) H.gold += atoi(t[1]);
   else if (!strcmp(t[0], "tostation")) { float x, z; if (town_pump_near(W.px, W.pz, 1e4f, &x, &z)) { W.px = W.ppx = x + (n > 1 ? (float)atof(t[1]) : 0.8f); W.pz = W.ppz = z; W.yaw = -1.5707963f; W.pitch = 0; printf("dystrybutor %.1f %.1f\n", x, z); } } /* twarzą do najbliższego dystrybutora */
   else if (!strcmp(t[0], "script") && n >= 2) { int s = script_find(t[1]); if (s >= 0) script_start(s, NULL); else fprintf(stderr, "debug: brak skryptu %s\n", t[1]); }
@@ -220,6 +221,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "heal")) { H.hp = H.mhp; }
   else if (!strcmp(t[0], "quality") && n >= 2) quality_apply(atoi(t[1]));
   else if (!strcmp(t[0], "bloom") && n >= 2) g_cfg.bloom = atoi(t[1]);
+  else if (!strcmp(t[0], "fpp") && n >= 9) { float v[9] = {0}; for (int i = 0; i < 9 && i + 3 < n; i++) v[i] = (float)atof(t[i + 3]); weapon_tune(atoi(t[1]), atoi(t[2]), v); }
   else if (!strcmp(t[0], "hurt") && n >= 2) world_hurt_player(atoi(t[1]));
   else if (!strcmp(t[0], "killall")) { for (int i = 0; i < W.n; i++) if (W.ents[i].hostile && !W.ents[i].dead) { W.ents[i].dead = 1; W.ents[i].deadT = 24; } }
   else if (!strcmp(t[0], "god")) g_autoplay = 2;
@@ -371,6 +373,9 @@ void testdrv_frame(void) {
     }
     if (!strcmp(cmd, "mouse")) { int fr = 10; sscanf(arg, "%f %f %d", &tdMouseX, &tdMouseY, &fr); g_mouse_dx = tdMouseX; g_mouse_dy = tdMouseY; tdWait = fr; return; }
     if (!strcmp(cmd, "shot")) { if (g_render) { kx_game_draw(); r_screenshot(arg); } continue; }
+    if (!strcmp(cmd, "film")) { /* film PLIK.mp4 [ILE RAZY WOLNIEJ] | film stop */
+      char p[300] = ""; int sl = 1; sscanf(arg, "%299s %d", p, &sl); if (g_headless) kx_film(strcmp(p, "stop") ? p : NULL, sl); continue;
+    }
     if (!strcmp(cmd, "debug")) { game_debug(arg); continue; }
     if (!strcmp(cmd, "autoplay")) { g_autoplay = atoi(arg); continue; }
     if (!strcmp(cmd, "choose")) {

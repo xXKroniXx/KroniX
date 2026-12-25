@@ -4,18 +4,20 @@
 #include "kx_nav.h"
 
 const char *WPN_NAMES[WPN_COUNT] = {"Pięści", "Colt 1911", "Strzelba", "Thompson"};
-typedef struct { int dmg, delay, pellets, clip, reload, sfx, autof; float spread, range; } WpnDef;
+typedef struct { int dmg, delay, pellets, clip, sfx, autof; float spread, range; } WpnDef;
 static const WpnDef WD[WPN_COUNT] = {
-  {16, 22, 1, 0, 0, SFX_PUNCH, 0, 0.0f, 1.15f},
-  {30, 14, 1, 7, 55, SFX_PISTOL, 0, 0.012f, 40.0f},
-  {14, 46, 7, 6, 85, SFX_SHOTGUN, 0, 0.08f, 16.0f},
-  {18, 6, 1, 50, 95, SFX_TOMMY, 1, 0.04f, 35.0f},
+  {16, 22, 1, 0, SFX_PUNCH, 0, 0.0f, 1.15f},
+  {30, 14, 1, 7, SFX_PISTOL, 0, 0.012f, 40.0f},
+  {14, 46, 7, 6, SFX_SHOTGUN, 0, 0.08f, 16.0f},
+  {18, 6, 1, 50, SFX_TOMMY, 1, 0.04f, 35.0f},
 };
 /* broń wroga: opóźnienie między strzałami i zasięg */
 static const int EN_DELAY[WPN_COUNT] = {40, 58, 85, 34};
 static const float EN_RANGE[WPN_COUNT] = {1.0f, 14.0f, 9.0f, 15.0f};
 
 static struct {
+  int since; /* klatki od ostatniego strzału */
+  int reloadF, reloadTot, reloadN, reloadE; /* przeładowanie: która klatka i z ilu, naboje do włożenia, czy komora była pusta */
   int cool, reloadT, kick, flashT, hitMark, swapT, punchT, aimEnemy;
   int fistsT;          /* ile klatek pięści zostają na widoku (pokazuje je dopiero cios albo garda) */
   int guardT, blockT;  /* od ilu klatek trwa garda; odrzut po bloku */
@@ -30,7 +32,7 @@ typedef struct { float x, y, z, vx, vy, vz; int t, life; u32 c; int kind; } Spar
 static Spark sparks[NSPARK];
 static int sparkNext;
 
-void combat_init(void) { memset(&C, 0, sizeof C); memset(sparks, 0, sizeof sparks); }
+void combat_init(void) { memset(&C, 0, sizeof C); C.since = 9999; memset(sparks, 0, sizeof sparks); }
 
 static void spark1(float x, float y, float z, float vx, float vy, float vz, int life, u32 c, int kind) {
   Spark *s = &sparks[sparkNext];
@@ -193,17 +195,37 @@ static void melee_hit_player(Ent *e, int dmg) {
   world_hurt_player(dmg);
 }
 
+static void reload_start(void) {
+  int w = H.weapon, need = WD[w].clip - H.clip[w];
+  C.reloadN = need < H.ammo[w] ? need : H.ammo[w]; C.reloadE = H.clip[w] <= 0; C.reloadF = 0;
+  C.reloadTot = C.reloadT = weapon_reload_frames(w, C.reloadN, C.reloadE);
+}
+static void reload_step(void) {
+  int w = H.weapon, ev = weapon_reload_event(w, ++C.reloadF, C.reloadN, C.reloadE), got = 0;
+  if (ev >= 0) sfx_play(ev);
+  if (ev == SFX_MAGOUT && w == WPN_PISTOL) weapon_mag_drop(w);
+  if (ev == SFX_MAGIN) got = WD[w].clip - H.clip[w];
+  if (ev == SFX_SHELL) got = 1;
+  if (got > H.ammo[w]) got = H.ammo[w];
+  H.clip[w] += got; H.ammo[w] -= got;
+  if (w == WPN_SHOTGUN && in.pressed[BTN_FIRE]) { /* po jednym naboju: strzał przerywa ładowanie, ten w dłoni jeszcze wchodzi */
+    int n = weapon_reload_shell(C.reloadF);
+    if (n < C.reloadN) { C.reloadN = n; C.reloadTot = weapon_reload_frames(w, n, C.reloadE); }
+  }
+  C.reloadT = C.reloadTot - C.reloadF;
+}
+
 static void fire(void) {
   int w = H.weapon;
   const WpnDef *d = &WD[w];
   if (w != WPN_FISTS) {
     if (H.clip[w] <= 0) {
-      if (H.ammo[w] > 0) { C.reloadT = d->reload; sfx_play(SFX_RELOAD); }
+      if (H.ammo[w] > 0) reload_start();
       else { sfx_play(SFX_EMPTY); C.cool = 20; }
       return;
     }
     H.clip[w]--;
-    C.flashT = 4;
+    C.flashT = 4; C.since = 0;
 
     alert_noise(W.px, W.pz, 16.0f);
     if (!S.maps[W.map].interior) { streetlife_scare(W.px, W.pz, 15); cars_scare(W.px, W.pz); law_crime(CR_SHOT, W.px, W.pz); }
@@ -237,6 +259,8 @@ void combat_top_up(int w) {
 void combat_update(void) {
   if (car_player() >= 0) return;
   if (C.cool > 0) C.cool--;
+  if (C.since < 9999) C.since++;
+  casings_update();
   if (C.kick > 0) C.kick--;
   if (C.flashT > 0) C.flashT--;
   if (C.hitMark > 0) C.hitMark--;
@@ -266,15 +290,6 @@ void combat_update(void) {
     if (p->kind == 0) { p->vy -= 0.0018f; if (p->y < 0.01f) { p->y = 0.01f; p->vx = p->vz = p->vy = 0; } }
     if (p->kind == 1) p->vy -= 0.002f;
   }
-  if (C.reloadT > 0) {
-    if (--C.reloadT == 0) {
-      int w = H.weapon;
-      int need = WD[w].clip - H.clip[w];
-      int take = need < H.ammo[w] ? need : H.ammo[w];
-      H.clip[w] += take; H.ammo[w] -= take;
-    }
-    return;
-  }
   /* zmiana broni */
   int want = -1;
   if (in.pressed[BTN_W1]) want = WPN_FISTS;
@@ -283,13 +298,10 @@ void combat_update(void) {
   if (in.pressed[BTN_W4]) want = WPN_TOMMY;
   if (in.pressed[BTN_WNEXT] || in.pressed[BTN_WPREV])
     for (int k = 1, s = in.pressed[BTN_WPREV] ? WPN_COUNT - 1 : 1; k <= WPN_COUNT; k++) { int w = (H.weapon + k * s) % WPN_COUNT; if (H.hasWpn[w]) { want = w; break; } }
-  if (want >= 0 && H.hasWpn[want] && want != H.weapon) { H.weapon = want; C.swapT = 12; C.cool = 12; sfx_play(SFX_RELOAD); }
-  if (in.pressed[BTN_RELOAD] && H.weapon != WPN_FISTS && H.clip[H.weapon] < WD[H.weapon].clip && H.ammo[H.weapon] > 0) {
-    C.reloadT = WD[H.weapon].reload; sfx_play(SFX_RELOAD); return;
-  }
-  if (H.weapon != WPN_FISTS && H.clip[H.weapon] <= 0 && H.ammo[H.weapon] > 0 && C.cool <= 0) {
-    C.reloadT = WD[H.weapon].reload; sfx_play(SFX_RELOAD); return;
-  }
+  if (want >= 0 && H.hasWpn[want] && want != H.weapon) { C.reloadT = 0; H.weapon = want; C.swapT = 12; C.cool = 12; C.since = 9999; sfx_play(SFX_RELOAD); }
+  if (C.reloadT > 0) { reload_step(); return; }
+  if (in.pressed[BTN_RELOAD] && H.weapon != WPN_FISTS && H.clip[H.weapon] < WD[H.weapon].clip && H.ammo[H.weapon] > 0) { reload_start(); return; }
+  if (H.weapon != WPN_FISTS && H.clip[H.weapon] <= 0 && H.ammo[H.weapon] > 0 && C.cool <= 0) { reload_start(); return; }
   int trig = WD[H.weapon].autof ? in.held[BTN_FIRE] : in.pressed[BTN_FIRE];
   if (trig && C.cool <= 0 && C.swapT <= 0) fire();
   /* celownik nad wrogiem */
@@ -505,6 +517,7 @@ void combat_lights(void) {
 }
 
 void combat_draw_world(void) {
+  casings_draw();
   ensure_blob();
   for (int i = 0; i < NSPARK; i++) {
     Spark *p = &sparks[i];
@@ -530,12 +543,12 @@ void combat_draw_world(void) {
 void combat_draw_view(void) {
   if (g_mode != MODE_WORLD) return;
   float reload = 0, swap = 0;
-  if (C.reloadT > 0) { int t = C.reloadT, tot = WD[H.weapon].reload; reload = sinf((float)t / tot * PI_F); }
+  if (C.reloadT > 0) reload = C.reloadF + fmaxf(g_alpha, 0.01f);
   if (C.swapT > 0) swap = C.swapT / 12.0f;
   /* cios: krótki zamach, szybki wyprost, wolniejszy powrót */
   float pt = C.punchT > 0 ? (PUNCH_T - C.punchT + g_alpha) / PUNCH_T : 1, punch = pt < 0.12f ? -pt / 0.12f * 0.6f : pt < 0.36f ? (pt - 0.12f) / 0.24f : pt < 1 ? (1 - pt) / 0.64f : 0;
   if (punch > 0) punch = punch * punch * (3 - 2 * punch);
-  WeaponView v = {.weapon = H.weapon, .flash = C.flashT > 0, .bob = W.bobT, .kick = C.kick / 14.0f, .reload = reload, .swap = swap, .raise = C.raise, .guard = C.guard,
+  WeaponView v = {.weapon = H.weapon, .flash = C.flashT > 0, .bob = W.bobT, .kick = C.kick / 14.0f, .reload = reload, .rounds = C.reloadN, .empty = C.reloadE, .swap = swap, .since = C.since + g_alpha, .clip = H.clip[H.weapon], .raise = C.raise, .guard = C.guard,
                   .block = C.blockT / 12.0f, .punch = punch, .hand = C.hand, .hook = C.combo % 3 == 0 && C.combo > 0, .aim = C.aim};
   r_viewmodel_begin(52);
   weapon_draw_fpp(&v);
@@ -563,6 +576,6 @@ u32 minimap_city_col(int c, int x, int z) {
 }
 void combat_hud_state(CombatHud *o) {
   o->aim = C.aim; o->kick = (float)(C.kick > 0 ? C.kick : 0); o->hitMark = C.hitMark; o->aimEnemy = C.aimEnemy;
-  o->reload = C.reloadT > 0 ? 1 - (float)C.reloadT / WD[H.weapon].reload : 0;
+  o->reload = C.reloadT > 0 ? 1 - (float)C.reloadT / C.reloadTot : 0;
   if (C.reloadT > 0 && o->reload < 0.01f) o->reload = 0.01f;
 }

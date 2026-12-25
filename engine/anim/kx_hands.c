@@ -1,0 +1,91 @@
+#include "kx_hands.h"
+#include "kx_anim.h"
+#include <math.h>
+#include <string.h>
+
+static void mirror_x(M4 *m) { m->m[1] = -m->m[1]; m->m[2] = -m->m[2]; m->m[4] = -m->m[4]; m->m[8] = -m->m[8]; m->m[12] = -m->m[12]; }
+static M4 rigid(const float *q, const float *p) { M4 m = kxq_mat(q, v3(0, 0, 0)); m.m[12] = p[0]; m.m[13] = p[1]; m.m[14] = p[2]; return m; }
+static void half(const float *q, float *o) { /* obrót o połowę kąta */
+  float s = q[3] < 0 ? -1.0f : 1.0f, x = q[0] * s, y = q[1] * s, z = q[2] * s, w = q[3] * s + 1, n = 1 / sqrtf(x * x + y * y + z * z + w * w);
+  o[0] = x * n; o[1] = y * n; o[2] = z * n; o[3] = w * n;
+}
+/* postęp odcinka: przy kluczach „stop” prędkość spada do zera, przez pozostałe ruch płynie */
+static float pace(float u, int stop0, int stop1) {
+  float u2 = u * u, u3 = u2 * u;
+  return (stop0 ? 0 : u3 - 2 * u2 + u) + 3 * u2 - 2 * u3 + (stop1 ? 0 : u3 - u2);
+}
+/* krzywa przez p1..p2 ze styczną z sąsiadów (nierówne odstępy czasu) */
+static float herm(float p0, float p1, float p2, float p3, float t0, float t1, float t2, float t3, float u, int s1, int s2) {
+  float d = t2 - t1, m1 = s1 ? 0 : (p2 - p0) / fmaxf(t2 - t0, 1e-4f) * d, m2 = s2 ? 0 : (p3 - p1) / fmaxf(t3 - t1, 1e-4f) * d, u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * p1 + (u3 - 2 * u2 + u) * m1 + (3 * u2 - 2 * u3) * p2 + (u3 - u2) * m2;
+}
+/* suma zgięć palców: czy dłoń się zaciska, czy otwiera */
+static float curl(const KxHandPose *h) { float s = 0; for (int b = 2; b < KXH_MAXB; b++) s += 1 - fabsf(h->q[b][3]); return s; }
+
+void kxh_shift(KxHandPose *h, V3 off, V3 rot) {
+  float q[4]; kxq_euler(rot.x, rot.y, rot.z, q); kxq_mul(q, h->r, h->r);
+  h->p[0] += off.x; h->p[1] += off.y; h->p[2] += off.z;
+}
+void kxh_fingers(KxHandPose *h, const KxHandPose *from, float w) { for (int b = 2; b < KXH_MAXB; b++) kxq_nlerp(h->q[b], from->q[b], w, h->q[b]); }
+void kxh_blend(const KxHandPose *a, const KxHandPose *b, float w, float f, KxHandPose *o) {
+  for (int k = 0; k < 3; k++) o->p[k] = a->p[k] + (b->p[k] - a->p[k]) * w;
+  kxq_nlerp(a->r, b->r, w, o->r); kxq_nlerp(a->q[0], b->q[0], w, o->q[0]); kxq_nlerp(a->q[1], b->q[1], w, o->q[1]);
+  for (int i = 2; i < KXH_MAXB; i++) { /* palce nie ruszają równo: wskazujący pierwszy, mały ostatni */
+    int fg = (i - 2) / 3; float u = f + (fg ? 0.05f * (2.5f - fg) : 0) * 4 * f * (1 - f);
+    kxq_nlerp(a->q[i], b->q[i], u < 0 ? 0 : u > 1 ? 1 : u, o->q[i]);
+  }
+}
+void kxh_track(const KxHandKey *k, int n, float t, KxHandPose *o) {
+  if (n <= 0) return;
+  if (t <= k[0].t) { *o = k[0].h; return; }
+  if (t >= k[n - 1].t) { *o = k[n - 1].h; return; }
+  int i = 0; while (i + 2 < n && t >= k[i + 1].t) i++;
+  const KxHandKey *a = &k[i], *b = &k[i + 1], *z = i ? a - 1 : a, *y = i + 2 < n ? b + 1 : b;
+  float u = (t - a->t) / fmaxf(b->t - a->t, 1e-4f), s = pace(u, a->stop || !i, b->stop || i + 2 >= n), ca = curl(&a->h), cb = curl(&b->h);
+  float f = cb > ca + 0.04f ? u * u * (3 - 2 * u) * (0.35f + 0.65f * u) : pace(fminf(1, u * 1.35f), 1, 1); /* zaciska się dopiero przy celu, puszcza od razu */
+  kxh_blend(&a->h, &b->h, s < 0 ? 0 : s > 1 ? 1 : s, f, o);
+  for (int c = 0; c < 3; c++) o->p[c] = herm(z->h.p[c], a->h.p[c], b->h.p[c], y->h.p[c], z->t, a->t, b->t, y->t, u, a->stop || !i, b->stop || i + 2 >= n);
+}
+void kxh_move(const KxMoveKey *k, int n, float t, float *p, float *r) {
+  int i = 0; while (i + 2 < n && t >= k[i + 1].t) i++;
+  const KxMoveKey *a = &k[i], *b = n > 1 ? &k[i + 1] : a, *z = i ? a - 1 : a, *y = i + 2 < n ? b + 1 : b;
+  float u = b->t > a->t ? (t - a->t) / (b->t - a->t) : 0; u = u < 0 ? 0 : u > 1 ? 1 : u;
+  for (int c = 0; c < 3; c++) {
+    p[c] = herm(z->p[c], a->p[c], b->p[c], y->p[c], z->t, a->t, b->t, y->t, u, a->stop || !i, b->stop || i + 2 >= n);
+    r[c] = herm(z->r[c], a->r[c], b->r[c], y->r[c], z->t, a->t, b->t, y->t, u, a->stop || !i, b->stop || i + 2 >= n);
+  }
+}
+V3 kxh_elbow(V3 sh, V3 wr, float l1, float l2, V3 pole) {
+  V3 d = v3sub(wr, sh); float len = v3len(d), l = fminf(fmaxf(len, fabsf(l1 - l2) + 1e-3f), l1 + l2 - 1e-3f);
+  d = len > 1e-5f ? v3mul(d, 1 / len) : v3(0, 0, -1);
+  float x = (l * l + l1 * l1 - l2 * l2) / (2 * l), h = sqrtf(fmaxf(0, l1 * l1 - x * x));
+  V3 n = v3sub(pole, v3mul(d, v3dot(pole, d))); float nl = v3len(n);
+  return v3add(v3add(sh, v3mul(d, x)), nl > 1e-5f ? v3mul(n, h / nl) : v3(0, 0, 0));
+}
+V3 kxh_point(const KxHandRig *g, const KxHandPose *h, int bone, V3 p) {
+  if (bone == 1) p = m4_point(kxq_mat(h->q[1], v3(g->piv[1][0], g->piv[1][1], g->piv[1][2])), p);
+  return v3add(kxq_rot(h->r, p), v3(h->p[0], h->p[1], h->p[2]));
+}
+void kxh_forearm(const KxHandRig *g, KxHandPose *h, V3 axis, V3 elbow, float maxAng) {
+  float ir[4] = {-h->r[0], -h->r[1], -h->r[2], h->r[3]};
+  V3 w = v3(g->piv[1][0], g->piv[1][1], g->piv[1][2]), e = kxq_rot(ir, v3sub(elbow, v3(h->p[0], h->p[1], h->p[2])));
+  V3 d = v3norm(v3sub(e, w)), a = v3norm(axis), c = v3cross(a, d); float s = v3len(c), ang = atan2f(s, v3dot(a, d));
+  if (s < 1e-5f) { h->q[1][0] = h->q[1][1] = h->q[1][2] = 0; h->q[1][3] = 1; return; }
+  if (ang > maxAng * 0.6f) ang = maxAng * 0.6f + maxAng * 0.4f * tanhf((ang - maxAng * 0.6f) / (maxAng * 0.4f)); /* nadgarstek ma miękki kres */
+  s = sinf(ang / 2) / s; h->q[1][0] = c.x * s; h->q[1][1] = c.y * s; h->q[1][2] = c.z * s; h->q[1][3] = cosf(ang / 2);
+}
+int kxh_bones(const KxHandRig *g, const KxHandPose *h, int mirror, M4 *out) {
+  int nb = g->nb; float q[4];
+  out[0] = rigid(h->r, h->p);
+  for (int b = 1; b < nb; b++) {
+    V3 p = v3(g->piv[b][0], g->piv[b][1], g->piv[b][2]); const M4 *m = &out[g->par[b]];
+    half(h->q[b], q); out[nb + b - 1] = m4_mul(*m, kxq_mat(q, p)); out[b] = m4_mul(*m, kxq_mat(h->q[b], p));
+  }
+  if (mirror) for (int i = 0; i < 2 * nb - 1; i++) mirror_x(&out[i]);
+  return 2 * nb - 1;
+}
+M4 kxh_carry(const KxHandPose *h, const KxHandPose *ref, int mirror) {
+  float c[4] = {-ref->r[0], -ref->r[1], -ref->r[2], ref->r[3]}, q[4]; kxq_mul(h->r, c, q);
+  V3 p = kxq_rot(q, v3(ref->p[0], ref->p[1], ref->p[2])); float t[3] = {h->p[0] - p.x, h->p[1] - p.y, h->p[2] - p.z};
+  M4 m = rigid(q, t); if (mirror) mirror_x(&m); return m;
+}

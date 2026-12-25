@@ -133,7 +133,7 @@ def lerp_macro(sex, old, muscle, weight, race):
 class Body:
     """gotowe ciało w pozie spoczynkowej gry: ręce wzdłuż tułowia, stopy pod biodrami"""
 
-    def __init__(self, sex=1, old=0.2, muscle=0.5, weight=0.5, race=None, detail=None, grip=0.0, height=None):
+    def __init__(self, sex=1, old=0.2, muscle=0.5, weight=0.5, race=None, detail=None, grip=0.0, height=None, pose=None):
         V = base()[0].copy()
         for k, w in lerp_macro(sex, old, muscle, weight, race or {'caucasian': 1}).items():
             V += w * target(k)
@@ -199,6 +199,13 @@ class Body:
                     d = pt(b, 'tail') - pt(b); d /= np.linalg.norm(d)
                     turn(sub[b], rot_between(d, d * 0.35 + d3 * 0.65), pt(b))
             for f in range(1, 6):
+                if pose:  # chwyt podany wprost: kierunki paliczków w bazie (oś dłoni, wnętrze, w poprzek)
+                    ac = across / np.linalg.norm(across)
+                    pn = np.cross(fl, ax); pn /= np.linalg.norm(pn)
+                    for k, g in enumerate(pose[f]):
+                        b = f'finger{f}-{k + 1}{s}'
+                        turn(sub[b], rot_between(pt(b, 'tail') - pt(b), g[0] * ax + g[1] * pn + g[2] * ac), pt(b))
+                    continue
                 if grip > 1:  # pięść: paliczki ustawione wprost, kciuk w poprzek zgiętych palców
                     ac = across / np.linalg.norm(across)
                     pn = np.cross(fl, ax); pn /= np.linalg.norm(pn)
