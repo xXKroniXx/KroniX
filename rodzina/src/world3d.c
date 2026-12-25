@@ -524,7 +524,8 @@ static void update_player(void) {
     return;
   }
   W.crouch += ((in.held[BTN_CROUCH] ? 1.0f : 0.0f) - W.crouch) * 0.22f;
-  float spd = (in.held[BTN_CROUCH] ? 1.05f : in.held[BTN_RUN] ? 2.9f : 1.7f) / 60.0f;
+  float careful = fmaxf(combat_guard(), combat_aim()); /* w gardzie i przy celowaniu idzie się powoli */
+  float spd = (in.held[BTN_CROUCH] ? 1.05f : in.held[BTN_RUN] && careful < 0.4f ? 2.9f : 1.7f) / 60.0f * (1 - 0.42f * careful);
   float fx = sinf(W.yaw), fz = cosf(W.yaw);
   float rx = -cosf(W.yaw), rz = sinf(W.yaw);
   float mx = 0, mz = 0;
@@ -870,7 +871,7 @@ void world_draw(void) {
   drawDt = dt;
   camY += (target - camY) * (1 - powf(0.75f, dt * 60)); /* wygładzanie krawężników niezależne od FPS */
   float jump = W.jumpY - (W.landT > 0 ? sinf(W.landT * PI_F) * 0.035f : 0); /* skok bez wygładzania (krawężniki wygładzamy) */
-  RCam cam = {v3(cx, camY + cb + jump, cz), W.yaw, W.pitch, (float)g_cfg.fov};
+  RCam cam = {v3(cx, camY + cb + jump, cz), W.yaw, W.pitch, (float)g_cfg.fov * (1 - 0.24f * combat_aim())};
   int driving = mission_cam(&cam) || garage_cam(&cam) || cars_camera(&cam, a) || streetlife_ride_cam(&cam, a);
   if (dbgCamOn) { cam.pos = v3(dbgCam[0], dbgCam[1], dbgCam[2]); cam.yaw = dbgCam[3]; cam.pitch = dbgCam[4]; driving = 1; }
   if (KX_ENV("KX_CAM")) fprintf(stderr, "cam %.4f %.4f %.4f fov %.1f dt %.4f\n", cam.pos.x, cam.pos.y, cam.pos.z, cam.fov, dt);

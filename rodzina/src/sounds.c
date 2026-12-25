@@ -145,6 +145,8 @@ static const KxSfxDef SFX[SFX_COUNT] = {
   {"type", 0.4f, 1, 0.02f, 0}, {"paper", 0.4f, 1, 0.02f, 0}, {"car", 0.5f, 1, 0.02f, 0},
   {"train", 0.7f, 2, 0.04f, 0}, {"siren", 0.5f, 1, 0.01f, 0}, {"explosion", 1.0f, 2, 0.05f, 0},
   {"thunder", 1.0f, 2, 0.02f, 0},
+  {"swing", 0.5f, 3, 0.06f, 0}, {"block", 0.7f, 2, 0.06f, 0}, {"cardoor", 0.55f, 1, 0.04f, 0}, {"cardoor2", 0.7f, 2, 0.04f, 0},
+  {"starter", 0.6f, 2, 0.02f, 0}, {"lock", 0.5f, 3, 0.05f, 0}, {"lockok", 0.6f, 1, 0.01f, 0}, {"slide", 0.32f, 2, 0.03f, 0}, {"tick", 0.30f, 2, 0.02f, 0},
 };
 
 static void gen(int id, int v, KxBuf *b, unsigned *rp) {
@@ -402,6 +404,79 @@ static void gen(int id, int v, KxBuf *b, unsigned *rp) {
       kx_fx_softclip(b, 1.5f);
       break;
     }
+    case SFX_SWING: { /* świst pięści: szum przez wędrujący filtr */
+      d = kx_fx_new(b, 0.22f);
+      float a = 0, c = 0;
+      for (int i = 0; i < b->n; i++) {
+        float t = i / (float)AUDIO_RATE, u = t / 0.22f, f = 500 + 1900 * jit * sinf(u * 3.14159f), x = kx_fx_rand(&r);
+        a += (x - a) * kx_fx_lp(f); c += (a - c) * kx_fx_lp(f * 0.35f);
+        d[i] = (a - c) * sinf(u * 3.14159f) * 1.5f;
+      }
+      break;
+    }
+    case SFX_BLOCK: /* pięść o przedramię: krótki tępy plask bez basu */
+      d = kx_fx_new(b, 0.2f);
+      kx_fx_thump(d, b->n, 0, 210 * jit, 110, 0.8f, 34);
+      kx_fx_noise(d, b->n, 0, 1500, 200, 0.6f, 0.0006f, 70, &r);
+      break;
+    case SFX_CARDOOR: /* klamka i odejście blachy */
+      d = kx_fx_new(b, 0.5f);
+      kx_fx_click(d, b->n, 0, 1700, 0.6f, 120, &r);
+      kx_fx_thump(d, b->n, 0.02f, 260, 150, 0.35f, 40);
+      kx_fx_noise(d, b->n, 0.08f, 900, 200, 0.18f, 0.12f, 9, &r);
+      break;
+    case SFX_CARDOOR2: /* ciężkie drzwi z lat 30.: tąpnięcie, blacha, zamek */
+      d = kx_fx_new(b, 0.55f);
+      kx_fx_thump(d, b->n, 0, 130 * jit, 62, 1.0f, 17);
+      kx_fx_noise(d, b->n, 0, 700, 90, 0.8f, 0.001f, 26, &r);
+      kx_fx_bell(d, b->n, 0.004f, 187 * jit, 0.10f, 16, 1.71f);
+      kx_fx_click(d, b->n, 0.022f, 1500, 0.45f, 130, &r);
+      break;
+    case SFX_STARTER: { /* rozrusznik: wycie wieńca, sprężanie, a potem (wariant 1) zapłon */
+      d = kx_fx_new(b, v ? 1.9f : 1.1f);
+      float ph = 0, pe = 0, lp = 0, lp2 = 0, on = v ? 1.0f : 9;
+      for (int i = 0; i < b->n; i++) {
+        float t = i / (float)AUDIO_RATE, n = kx_fx_rand(&r), chug = 0.55f + 0.45f * kx_fx_sin(t * 9.5f);
+        float f = 150 + 34 * chug;
+        ph += f / AUDIO_RATE; if (ph > 1) ph -= 1;
+        float x = ((2 * ph - 1) * 0.5f + n * 0.25f) * chug * (t < on ? 1 : 0);
+        float fe = 24 + 26 * expf(-(t - on) * 2.6f);
+        pe += fe / AUDIO_RATE; if (pe > 1) pe -= 1;
+        float e = t < on ? 0 : ((pe < 0.22f ? 1.0f : -0.28f) + n * 0.35f) * fminf(1, (t - on) / 0.05f) * 1.5f;
+        lp += (x - lp) * kx_fx_lp(1500); lp2 += (e - lp2) * kx_fx_lp(520);
+        d[i] = lp * fminf(1, t / 0.03f) + lp2;
+        d[i] *= fminf(1, (b->n - i) / (0.12f * AUDIO_RATE));
+      }
+      kx_fx_norm(b, 0.8f);
+      break;
+    }
+    case SFX_LOCK: /* zapadka zamka pod wytrychem */
+      d = kx_fx_new(b, 0.09f);
+      kx_fx_click(d, b->n, 0, 3300 * jit, 0.6f, 230, &r);
+      kx_fx_click(d, b->n, 0.014f, 4200 * jit, 0.25f, 300, &r);
+      break;
+    case SFX_LOCKOK: /* zamek puszcza */
+      d = kx_fx_new(b, 0.35f);
+      kx_fx_click(d, b->n, 0, 2600, 0.6f, 160, &r);
+      kx_fx_click(d, b->n, 0.07f, 1500, 0.8f, 100, &r);
+      kx_fx_thump(d, b->n, 0.07f, 330, 170, 0.5f, 45);
+      kx_fx_bell(d, b->n, 0.09f, 1318, 0.12f, 12, 2.0f);
+      break;
+    case SFX_SLIDE: { /* przejście ekranu: miękki szelest aksamitu */
+      d = kx_fx_new(b, 0.3f);
+      float a = 0, c = 0;
+      for (int i = 0; i < b->n; i++) {
+        float u = i / (float)b->n, f = 700 + 1500 * u, x = kx_fx_rand(&r);
+        a += (x - a) * kx_fx_lp(f); c += (a - c) * kx_fx_lp(260);
+        d[i] = (a - c) * powf(sinf(u * 3.14159f), 1.5f) * 0.9f;
+      }
+      break;
+    }
+    case SFX_TICK: /* najechanie na pozycję: suchy trzask jak bakelitowe pokrętło */
+      d = kx_fx_new(b, 0.05f);
+      kx_fx_click(d, b->n, 0, 2400 * jit, 0.5f, 300, &r);
+      kx_fx_thump(d, b->n, 0, 1200, 700, 0.25f, 160);
+      break;
     default: d = kx_fx_new(b, 0.05f);
   }
   *rp = r;

@@ -15,7 +15,14 @@ static const WpnDef WD[WPN_COUNT] = {
 static const int EN_DELAY[WPN_COUNT] = {40, 58, 85, 34};
 static const float EN_RANGE[WPN_COUNT] = {1.0f, 14.0f, 9.0f, 15.0f};
 
-static struct { int cool, reloadT, kick, flashT, hitMark, swapT, punchT, aimEnemy; } C;
+static struct {
+  int cool, reloadT, kick, flashT, hitMark, swapT, punchT, aimEnemy;
+  int fistsT;          /* ile klatek pięści zostają na widoku (pokazuje je dopiero cios albo garda) */
+  int guardT, blockT;  /* od ilu klatek trwa garda; odrzut po bloku */
+  int hand, combo, comboT, hitIn; /* bijąca ręka, numer ciosu w serii, chwila trafienia */
+  float raise, guard, aim;
+} C;
+#define PUNCH_T 16
 
 /* cząstki: krew (kropelki), iskry (świecące), dym */
 typedef struct { float x, y, z, vx, vy, vz; int t, life; u32 c; int kind; } Spark;
@@ -132,7 +139,8 @@ static Ent *ray_ent(float ox, float oy, float oz, float dx, float dy, float dz, 
   return best;
 }
 
-static void player_shot(float spreadYaw, float spreadPitch, int dmg, float range) {
+/* zwraca odległość trafienia (range = pudło) */
+static float player_shot(float spreadYaw, float spreadPitch, int dmg, float range) {
   float yaw = W.yaw + spreadYaw, pitch = W.pitch + spreadPitch;
   float dx = sinf(yaw) * cosf(pitch), dy = sinf(pitch), dz = cosf(yaw) * cosf(pitch);
   float oy = W.gy + 0.78f;
@@ -143,7 +151,7 @@ static void player_shot(float spreadYaw, float spreadPitch, int dmg, float range
   if (ch > 0.8f && streetlife_shot(W.px, W.pz, dx / ch, dz / ch, e ? ht * ch : wt * ch, &pt) && oy + dy * pt - W.gy > 0 && oy + dy * pt - W.gy < 0.95f) {
     spark(W.px + dx / ch * pt, oy + dy * pt, W.pz + dz / ch * pt, 0xFFB13E53);
     law_crime(CR_HIT, W.px, W.pz);
-    return;
+    return pt;
   }
   if (e) {
     int head = hy > 0.74f;
@@ -152,8 +160,25 @@ static void player_shot(float spreadYaw, float spreadPitch, int dmg, float range
     C.hitMark = head ? 14 : 8;
     spark(W.px + dx * ht, oy + dy * ht, W.pz + dz * ht, 0xFFB13E53);
   } else if (wt < range) {
-    spark(W.px + dx * wt, oy + dy * wt, W.pz + dz * wt, 0xFFFFCD75);
+    if (H.weapon != WPN_FISTS) spark(W.px + dx * wt, oy + dy * wt, W.pz + dz * wt, 0xFFFFCD75);
   }
+  return e ? ht : wt;
+}
+
+/* wymiana ciosów: czy gracz trzyma gardę i czy celuje z broni */
+float combat_guard(void) { return C.guard; }
+float combat_aim(void) { return H.weapon != WPN_FISTS ? C.aim : 0; }
+/* cios wręcz w gracza: garda od przodu zbija większość siły, uniesiona w ostatniej chwili (paruje) odrzuca napastnika */
+static void melee_hit_player(Ent *e, int dmg) {
+  float dx = e->x - W.px, dz = e->z - W.pz, d = sqrtf(dx * dx + dz * dz) + 1e-4f;
+  if (C.guard > 0.45f && (dx * sinf(W.yaw) + dz * cosf(W.yaw)) / d > 0.2f) {
+    C.blockT = 12;
+    if (C.guardT < 14) { e->cool += 50; e->hitT = 8; C.hitMark = 8; sfx_play(SFX_PUNCH); return; }
+    sfx_play(SFX_BLOCK);
+    dmg = dmg / 6;
+    if (dmg <= 0) return;
+  }
+  world_hurt_player(dmg);
 }
 
 static void fire(void) {
@@ -170,15 +195,22 @@ static void fire(void) {
 
     alert_noise(W.px, W.pz, 16.0f);
     if (!S.maps[W.map].interior) { streetlife_scare(W.px, W.pz, 15); law_crime(CR_SHOT, W.px, W.pz); }
-  } else {
-    C.punchT = 14;
+  } else { /* cios: lewy, prawy, a co trzeci to sierpowy; trafia dopiero po wyproście ręki */
+    if (C.comboT <= 0) C.combo = 0;
+    C.hand = C.combo % 3 == 1 ? 0 : C.combo % 3 == 0;
+    C.punchT = PUNCH_T; C.fistsT = 270; C.comboT = 46; C.hitIn = C.raise < 0.4f ? 8 : 5;
+    C.cool = C.combo % 3 == 2 ? 26 : 15;
+    C.combo++;
+    sfx_play(SFX_SWING);
+    return;
   }
   sfx_play(d->sfx);
   C.cool = d->delay;
   C.kick = w == WPN_SHOTGUN ? 14 : w == WPN_TOMMY ? 4 : 8;
   for (int p = 0; p < d->pellets; p++) {
-    float sy = ((rand() % 2001) / 1000.0f - 1.0f) * d->spread;
-    float sp = ((rand() % 2001) / 1000.0f - 1.0f) * d->spread * 0.6f;
+    float tight = 1 - 0.65f * C.aim; /* celowanie przez przyrządy skupia strzały */
+    float sy = ((rand() % 2001) / 1000.0f - 1.0f) * d->spread * tight;
+    float sp = ((rand() % 2001) / 1000.0f - 1.0f) * d->spread * 0.6f * tight;
     player_shot(sy, sp, d->dmg, d->range);
   }
 }
@@ -198,6 +230,22 @@ void combat_update(void) {
   if (C.hitMark > 0) C.hitMark--;
   if (C.punchT > 0) C.punchT--;
   if (C.swapT > 0) C.swapT--;
+  if (C.comboT > 0) C.comboT--;
+  if (C.blockT > 0) C.blockT--;
+  if (C.fistsT > 0) C.fistsT--;
+  { /* prawy przycisk: z pustymi rękami garda, z bronią celowanie */
+    int rmb = in.held[BTN_AIM] && C.swapT <= 0, fists = H.weapon == WPN_FISTS;
+    if (fists && rmb) { C.guardT++; C.fistsT = 150; } else C.guardT = 0;
+    if (!fists) C.fistsT = 0;
+    C.guard += ((fists && rmb ? 1.0f : 0.0f) - C.guard) * 0.30f;
+    C.aim += ((!fists && rmb && C.reloadT <= 0 ? 1.0f : 0.0f) - C.aim) * 0.20f;
+    C.raise += ((C.fistsT > 0 ? 1.0f : 0.0f) - C.raise) * (C.fistsT > 0 ? 0.34f : 0.12f);
+  }
+  if (C.hitIn > 0 && --C.hitIn == 0 && H.weapon == WPN_FISTS) {
+    int hook = C.combo % 3 == 0;
+    float t = player_shot(0, 0, WD[WPN_FISTS].dmg * (hook ? 19 : 10) / 10, WD[WPN_FISTS].range);
+    if (t < WD[WPN_FISTS].range) { sfx_play(SFX_PUNCH); C.kick = hook ? 10 : 6; }
+  }
   for (int i = 0; i < NSPARK; i++) {
     Spark *p = &sparks[i];
     if (p->t <= 0) continue;
@@ -221,8 +269,8 @@ void combat_update(void) {
   if (in.pressed[BTN_W2]) want = WPN_PISTOL;
   if (in.pressed[BTN_W3]) want = WPN_SHOTGUN;
   if (in.pressed[BTN_W4]) want = WPN_TOMMY;
-  if (in.pressed[BTN_WNEXT])
-    for (int k = 1; k <= WPN_COUNT; k++) { int w = (H.weapon + k) % WPN_COUNT; if (H.hasWpn[w]) { want = w; break; } }
+  if (in.pressed[BTN_WNEXT] || in.pressed[BTN_WPREV])
+    for (int k = 1, s = in.pressed[BTN_WPREV] ? WPN_COUNT - 1 : 1; k <= WPN_COUNT; k++) { int w = (H.weapon + k * s) % WPN_COUNT; if (H.hasWpn[w]) { want = w; break; } }
   if (want >= 0 && H.hasWpn[want] && want != H.weapon) { H.weapon = want; C.swapT = 12; C.cool = 12; sfx_play(SFX_RELOAD); }
   if (in.pressed[BTN_RELOAD] && H.weapon != WPN_FISTS && H.clip[H.weapon] < WD[H.weapon].clip && H.ammo[H.weapon] > 0) {
     C.reloadT = WD[H.weapon].reload; sfx_play(SFX_RELOAD); return;
@@ -400,6 +448,7 @@ void combat_ent_update(Ent *e) {
       int dmg = d->dmg * (85 + rand() % 31) / 100;
       if (e->ally) { if (target) damage_ent(target, dmg, 0); }
       else if (target) damage_ent(target, dmg, 0);
+      else if (wpn == WPN_FISTS) melee_hit_player(e, dmg);
       else world_hurt_player(dmg);
     }
   }
@@ -460,9 +509,13 @@ void combat_draw_view(void) {
   float reload = 0, swap = 0;
   if (C.reloadT > 0) { int t = C.reloadT, tot = WD[H.weapon].reload; reload = sinf((float)t / tot * PI_F); }
   if (C.swapT > 0) swap = C.swapT / 12.0f;
-  float punch = C.punchT > 6 ? (14 - C.punchT) / 8.0f : C.punchT / 6.0f;
+  /* cios: krótki zamach, szybki wyprost, wolniejszy powrót */
+  float pt = C.punchT > 0 ? (PUNCH_T - C.punchT + g_alpha) / PUNCH_T : 1, punch = pt < 0.12f ? -pt / 0.12f * 0.6f : pt < 0.36f ? (pt - 0.12f) / 0.24f : pt < 1 ? (1 - pt) / 0.64f : 0;
+  if (punch > 0) punch = punch * punch * (3 - 2 * punch);
+  WeaponView v = {.weapon = H.weapon, .flash = C.flashT > 0, .bob = W.bobT, .kick = C.kick / 14.0f, .reload = reload, .swap = swap, .raise = C.raise, .guard = C.guard,
+                  .block = C.blockT / 12.0f, .punch = punch, .hand = C.hand, .hook = C.combo % 3 == 0 && C.combo > 0, .aim = C.aim};
   r_viewmodel_begin(52);
-  weapon_draw_fpp(H.weapon, W.bobT, C.kick / 14.0f, reload, swap, C.punchT > 0 ? punch : 0, C.flashT > 0);
+  weapon_draw_fpp(&v);
   r_viewmodel_end();
 }
 
@@ -586,11 +639,11 @@ void combat_draw_hud(void) {
   if (!driving) {
   u32 ch = C.aimEnemy ? 0xE8F05050 : 0xD0F0F0F0;
   float sp = 7 + (C.kick > 0 ? C.kick * 0.8f : 0) + (in.held[BTN_UP] || in.held[BTN_DOWN] || in.held[BTN_SL] || in.held[BTN_SR] ? 3 : 0);
-  if (H.weapon != WPN_FISTS) {
+  if (H.weapon != WPN_FISTS && C.aim < 0.6f) {
     d2_line(cx - sp - 9, cy, cx - sp, cy, 2, ch); d2_line(cx + sp, cy, cx + sp + 9, cy, 2, ch);
     d2_line(cx, cy - sp - 9, cx, cy - sp, 2, ch); d2_line(cx, cy + sp, cx, cy + sp + 9, 2, ch);
   }
-  d2_circle(cx, cy, 2, ch);
+  if (C.aim < 0.6f) d2_circle(cx, cy, 2, ch);
   if (C.hitMark > 0) {
     u32 hc = C.hitMark > 10 ? 0xFFFF5040 : 0xFFF0E0B0;
     d2_line(cx - 14, cy - 14, cx - 6, cy - 6, 2.5f, hc); d2_line(cx + 14, cy - 14, cx + 6, cy - 6, 2.5f, hc);

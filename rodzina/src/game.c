@@ -288,7 +288,7 @@ static int tdN, tdI, tdWait, tdHold[BTN_COUNT];
 static float tdMouseX, tdMouseY;
 static int btn_parse(const char *s) {
   static const char *names[BTN_COUNT] = {"up", "down", "left", "right", "a", "b", "run", "fire", "reload",
-                                         "sl", "sr", "tl", "tr", "tab", "w1", "w2", "w3", "w4", "wnext", "n", "quick", "jump", "map", "crouch"};
+                                         "sl", "sr", "tl", "tr", "tab", "w1", "w2", "w3", "w4", "wnext", "n", "quick", "jump", "map", "crouch", "aim", "book", "wprev"};
   for (int i = 0; i < BTN_COUNT; i++) if (!strcmp(s, names[i])) return i;
   return -1;
 }

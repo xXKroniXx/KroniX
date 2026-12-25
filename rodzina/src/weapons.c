@@ -1,14 +1,16 @@
 /* Broń w widoku pierwszej osoby: dłonie w rękawach marynarki + Colt, Winchester, Thompson. */
 #include "engine.h"
 
-static GMesh WM[4];       /* broń + prawa dłoń z rękawem */
-static GMesh HANDL, FIST; /* lewa dłoń (podtrzymująca), prawa pięść */
+static GMesh WM[4], WMA[4]; /* broń + prawa dłoń z rękawem; WMA: do celowania przez przyrządy */
+static GMesh HANDL, FIST[2]; /* lewa dłoń (podtrzymująca broń), pięści: prawa, lewa */
 static GMesh FLASH;
 
 static void steel(uint32_t c) { mb_paint(c, L_METAL); }
 static void wood(uint32_t c) { mb_paint(c, L_WOOD); P_.uvs = 6; }
 /* broń w układzie chwytu: pięść w (0,0,0), lufa ku -z, góra +y; wymiary 1,75x większe niż w świecie (z oczu wygląda naturalnie) */
 void weapon_model(int w, MB *b) {
+  int aimed = w & 8, n0 = b->n; /* 8: wersja do celowania, bez kolby (oko jest tuż nad nią, zasłoniłaby pół ekranu) */
+  w &= 7;
   if (w == WPN_PISTOL) { /* Colt 1911 */
     float y = 0.052f;
     steel(0xFF2A2C31);
@@ -81,6 +83,15 @@ void weapon_model(int w, MB *b) {
     for (int k = 0; k < 8; k++) { float a0 = 3.1416f + k * 0.3927f, a1 = a0 + 0.3927f; mb_beam(b, v3(0, y - 0.020f + sinf(a0) * 0.022f, -0.040f + cosf(a0) * 0.024f), v3(0, y - 0.020f + sinf(a1) * 0.022f, -0.040f + cosf(a1) * 0.024f), 0.0024f); }
     mb_beam(b, v3(0, y - 0.018f, -0.036f), v3(0, y - 0.034f, -0.042f), 0.0028f);
   }
+  if (aimed) { /* zostają trójkąty przed szczerbinką i chwytem */
+    int k = n0;
+    for (int i = n0; i + 2 < b->n; i += 3) {
+      if (b->v[i].p[2] > 0.082f || b->v[i + 1].p[2] > 0.082f || b->v[i + 2].p[2] > 0.082f) continue;
+      if (k != i) memcpy(&b->v[k], &b->v[i], sizeof(Vert) * 3);
+      k += 3;
+    }
+    b->n = k;
+  }
   mb_paint(0xFFFFFFFF, L_WHITE);
 }
 
@@ -91,7 +102,10 @@ void weapons_build(void) {
   for (int left = 0; left < 2; left++) {
     mb_init(&b);
     human_hand_mesh(hero, left, 1.75f, &b);
-    if (left) HANDL = gm_upload(&b); else FIST = gm_upload(&b);
+    if (left) HANDL = gm_upload(&b);
+    mb_reset(&b);
+    human_hand_mesh(hero, left | 2, 1.75f, &b);
+    FIST[left] = gm_upload(&b);
     mb_free(&b);
   }
   for (int w = 1; w < 4; w++) {
@@ -99,6 +113,10 @@ void weapons_build(void) {
     weapon_model(w, &b);
     human_hand_mesh(hero, 0, 1.75f, &b);
     WM[w] = gm_upload(&b);
+    mb_reset(&b);
+    weapon_model(w | 8, &b);
+    human_hand_mesh(hero, 0, 1.75f, &b);
+    WMA[w] = gm_upload(&b);
     mb_free(&b);
   }
   /* błysk */
@@ -115,23 +133,45 @@ void weapons_build(void) {
   mb_paint(0xFFFFFFFF, L_WHITE);
 }
 
-void weapon_draw_fpp(int w, float bobT, float kick, float reload, float swap, float punch, int flash) {
-  M4 cw = r_cam_to_world();
-  float bx = sinf(bobT) * 0.012f, by = -fabsf(cosf(bobT)) * 0.01f;
-  float drop = reload * 0.18f + swap * 0.25f;
-  float sway = sinf(g_time * 1.3f) * 0.003f;
-  if (w == WPN_FISTS) {
-    M4 l = m4_mul(m4_translate(-0.17f + bx, -0.145f + by + sway, -0.36f), m4_mul(m4_roty(-0.35f), m4_mul(m4_rotx(0.75f), m4_rotz(-0.25f))));
-    M4 r = m4_mul(m4_translate(0.17f + bx - punch * 0.10f, -0.145f + by + punch * 0.06f, -0.36f - punch * 0.25f), m4_mul(m4_roty(0.35f - punch * 0.3f), m4_mul(m4_rotx(0.75f - punch * 0.6f), m4_rotz(0.25f + punch * 1.1f))));
-    M4 ml = m4_mul(cw, l), mr = m4_mul(cw, r);
-    r_draw(&HANDL, &ml, 0);
-    r_draw(&FIST, &mr, 0);
-    return;
+/* przyrządy celownicze: wysokość szczerbinki nad chwytem i odległość broni od oka */
+static const float SIGHT_Y[4] = {0, 0.0930f, 0.0890f, 0.1020f}, SIGHT_Z[4] = {0, -0.46f, -0.40f, -0.40f};
+
+static void draw_fists(const WeaponView *v, const M4 *cw) {
+  if (v->raise < 0.02f) return;
+  float bx = sinf(v->bob) * 0.012f, by = -fabsf(cosf(v->bob)) * 0.010f, sway = sinf(g_time * 1.3f) * 0.003f;
+  float g = v->guard, up = v->raise * v->raise * (3 - 2 * v->raise), low = 1 - up;
+  for (int k = 0; k < 2; k++) { /* 0 prawa, 1 lewa */
+    float s = k ? -1.0f : 1.0f, p = v->hand == k ? v->punch : 0, ext = p > 0 ? p : 0, wind = p < 0 ? -p : 0, off = v->hand != k && v->punch > 0 ? v->punch : 0;
+    /* garda niska: pięści przed piersią; garda wysoka: przedramiona pionowo przed twarzą */
+    V3 t = v3(s * (0.138f - 0.044f * g), -0.122f + 0.058f * g, -0.35f + 0.055f * g);
+    float ry = s * (0.30f + 0.10f * g), rx = 0.55f + 0.34f * g, rz = s * (0.45f + 0.10f * g);
+    t.x += bx + s * 0.03f * low; t.y += by + s * sway - 0.30f * low; rx -= 0.5f * low;
+    t.z += v->block * 0.06f; t.y -= v->block * 0.018f; rx += v->block * 0.10f;
+    if (v->hook) { /* sierpowy: szeroki łuk z boku */
+      t.x += s * (0.10f * sinf(ext * 3.1416f) - 0.20f * ext) + s * 0.05f * wind; t.y += 0.085f * ext; t.z -= 0.15f * ext - 0.07f * wind;
+      ry += s * (0.95f * ext); rx -= 0.42f * ext; rz += s * 1.10f * ext;
+    } else { /* prosty: ręka wystrzela do przodu, pięść obraca się grzbietem do góry */
+      t.x -= s * 0.108f * ext; t.y += 0.078f * ext; t.z -= 0.26f * ext - 0.06f * wind;
+      ry -= s * 0.18f * ext; rx -= 0.46f * ext; rz += s * 0.95f * ext;
+    }
+    t.x += s * 0.012f * off; t.z += 0.045f * off; t.y += 0.018f * off; /* druga ręka cofa się do brody */
+    M4 m = m4_mul(*cw, m4_mul(m4_translate(t.x, t.y, t.z), m4_mul(m4_roty(ry), m4_mul(m4_rotx(rx), m4_rotz(rz)))));
+    r_draw(&FIST[k], &m, 0);
   }
-  float kz = kick * (w == WPN_SHOTGUN ? 0.09f : 0.04f), kr = kick * (w == WPN_SHOTGUN ? 0.25f : 0.12f);
-  M4 local = m4_mul(m4_translate(0.15f + bx, -0.17f + by - drop + sway, -0.33f + kz), m4_mul(m4_rotx(kr - reload * 0.5f), m4_mul(m4_roty(0.04f), m4_rotz(reload * 0.4f))));
+}
+
+void weapon_draw_fpp(const WeaponView *v) {
+  M4 cw = r_cam_to_world();
+  int w = v->weapon;
+  if (w == WPN_FISTS) { draw_fists(v, &cw); return; }
+  float a = v->aim * v->aim * (3 - 2 * v->aim), hip = 1 - a, reload = v->reload, kick = v->kick;
+  float bx = sinf(v->bob) * 0.012f * (1 - 0.85f * a), by = -fabsf(cosf(v->bob)) * 0.01f * (1 - 0.85f * a);
+  float drop = reload * 0.18f + v->swap * 0.25f, sway = sinf(g_time * 1.3f) * 0.003f * (1 - 0.6f * a);
+  float kz = kick * (w == WPN_SHOTGUN ? 0.09f : 0.04f), kr = kick * (w == WPN_SHOTGUN ? 0.25f : 0.12f) * (1 - 0.55f * a);
+  V3 t = v3(0.15f * hip + bx, (-0.17f) * hip - SIGHT_Y[w] * a + by - drop + sway, -0.33f * hip + SIGHT_Z[w] * a + kz);
+  M4 local = m4_mul(m4_translate(t.x, t.y, t.z), m4_mul(m4_rotx(kr - reload * 0.5f), m4_mul(m4_roty(0.04f * hip), m4_rotz(reload * 0.4f))));
   M4 m = m4_mul(cw, local);
-  r_draw(&WM[w], &m, 0);
+  r_draw(a > 0.3f ? &WMA[w] : &WM[w], &m, 0);
   if (w != WPN_PISTOL) {
     /* lewa dłoń na łożu: czółenko strzelby od spodu, przedni chwyt pistoletu maszynowego z boku */
     M4 lh = w == WPN_TOMMY ? m4_mul(local, m4_mul(m4_translate(-0.004f, -0.012f, -0.262f), m4_mul(m4_roty(-0.55f), m4_rotx(0.35f))))
@@ -139,7 +179,7 @@ void weapon_draw_fpp(int w, float bobT, float kick, float reload, float swap, fl
     M4 ml = m4_mul(cw, lh);
     r_draw(&HANDL, &ml, 0);
   }
-  if (flash) {
+  if (v->flash) {
     float z = w == WPN_PISTOL ? -0.19f : w == WPN_SHOTGUN ? -0.76f : -0.50f;
     M4 f = m4_mul(local, m4_mul(m4_translate(0, 0.072f, z), m4_rotz(g_time * 40)));
     M4 mf = m4_mul(cw, f);

@@ -330,6 +330,7 @@ def main(only=None):
         b += put16(np.round(h.P[idx] * Q)) + put8(np.round(h.N[idx] * 127)) + put8(np.round(sh * 255)) + part_bytes(h.o)
     # dłonie: prawa zaciśnięta na rękojeści (dla każdej budowy ciała) i ręce do widoku z oczu
     gr = {k: Body(**v, grip=1.0) for k, v in BODY.items()}
+    gr['#m1'] = Body(**BODY['m1'], grip=2.0)  # zwinięta pięść bohatera do walki wręcz (widok z oczu)
     b += struct.pack('<I', len(gr))
     for k, g in gr.items():
         o = Out()

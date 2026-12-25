@@ -32,9 +32,12 @@ enum {
   BTN_SL, BTN_SR, BTN_TL, BTN_TR,       /* krok w bok (A/D), obrót (strzałki) */
   BTN_TAB, BTN_W1, BTN_W2, BTN_W3, BTN_W4, BTN_WNEXT, BTN_N,
   BTN_QUICK,                              /* szybki przedmiot (H / pad: LB) */
-  BTN_JUMP,                               /* skok / hamulec ręczny (Spacja / pad: prawa gałka) */
+  BTN_JUMP,                               /* skok / hamulec ręczny (Spacja / pad: B poza menu) */
   BTN_MAP,                                /* plan / mapa (M) */
-  BTN_CROUCH,                             /* kucanie (Ctrl, C / pad: lewy spust) */
+  BTN_CROUCH,                             /* kucanie (Ctrl, C / pad: prawa gałka) */
+  BTN_AIM,                                /* celowanie / garda (prawy przycisk myszy / pad: lewy spust); w menu PPM = wstecz */
+  BTN_BOOK,                               /* dodatkowy ekran gry, np. księga (K) */
+  BTN_WPREV,                              /* poprzednia broń (kółko w górę) */
   BTN_COUNT
 };
 
@@ -42,6 +45,7 @@ enum {
 extern int g_btn_raw[BTN_COUNT];
 extern float g_mouse_dx, g_mouse_dy; /* ruch myszy od ostatniego odczytu (piksele) */
 extern int g_mouse_x, g_mouse_y;      /* kursor w przestrzeni UI 1280x720 (-1 poza) */
+extern int g_wheel_raw;               /* kółko myszy: zliczone ząbki (+ w górę) od ostatniego odczytu */
 extern int g_want_mouse_capture;      /* gra prosi o przechwycenie myszy (tryb FPP) */
 extern int g_quit;
 extern int g_fullscreen_toggle;
@@ -54,7 +58,7 @@ extern int g_mouse_sens;              /* 1..10 */
 typedef struct {
   int held[BTN_COUNT], pressed[BTN_COUNT], rep[BTN_COUNT], holdT[BTN_COUNT];
   float mdx, mdy;
-  int click, mx, my;
+  int click, mx, my, wheel;             /* wheel: +1 w górę, -1 w dół */
 } Input;
 extern Input in;
 void input_update(void);

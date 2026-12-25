@@ -16,7 +16,6 @@ static HGLRC hglrc;
 static int keys[256];
 static int fullscreen;
 static WINDOWPLACEMENT prevPlacement = {sizeof(WINDOWPLACEMENT)};
-static int mouseBtn[3], wheelPulse, captured;
 static int resized, clientW = 1280, clientH = 720;
 static float padLookX, padLookY;
 
@@ -120,7 +119,11 @@ static void pad_poll(void) {
   padBtn[BTN_TL] = (b & 0x0004) != 0;
   padBtn[BTN_TR] = (b & 0x0008) != 0;
   padBtn[BTN_A] = (b & 0x1000) != 0;
-  padBtn[BTN_B] = (b & 0x2000) || (b & 0x0010);
+  /* B w menu cofa, w grze to skok / hamulec ręczny; o znaczeniu decyduje chwila wciśnięcia */
+  static int padBmenu;
+  if (!(b & 0x2000)) padBmenu = -1; else if (padBmenu < 0) padBmenu = !g_want_mouse_capture;
+  padBtn[BTN_B] = ((b & 0x2000) && padBmenu == 1) || (b & 0x0010);
+  padBtn[BTN_JUMP] = (b & 0x2000) && padBmenu == 0;
   padBtn[BTN_SL] = st.Gamepad.sThumbLX < -dz;
   padBtn[BTN_SR] = st.Gamepad.sThumbLX > dz;
   padBtn[BTN_RUN] = (b & 0x0040) != 0;                 /* wciśnięcie lewej gałki */
@@ -130,8 +133,8 @@ static void pad_poll(void) {
   padBtn[BTN_TAB] = (b & 0x0020) != 0;                 /* Back */
   padBtn[BTN_N] = (b & 0x0200) != 0;                   /* RB */
   padBtn[BTN_QUICK] = (b & 0x0100) != 0;               /* LB */
-  padBtn[BTN_CROUCH] = st.Gamepad.bLeftTrigger > 60;
-  padBtn[BTN_JUMP] = (b & 0x0080) != 0;                /* prawa gałka */
+  padBtn[BTN_AIM] = st.Gamepad.bLeftTrigger > 60;
+  padBtn[BTN_CROUCH] = (b & 0x0080) != 0;              /* prawa gałka */
   int rx = st.Gamepad.sThumbRX, ry = st.Gamepad.sThumbRY;
   padLookX = (rx > 8000 || rx < -8000) ? rx / 32768.0f * 9.0f : 0;
   padLookY = (ry > 8000 || ry < -8000) ? -ry / 32768.0f * 6.0f : 0;
@@ -226,7 +229,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_LBUTTONUP: mouseBtn[0] = 0; ReleaseCapture(); return 0;
     case WM_RBUTTONDOWN: mouseBtn[1] = 1; return 0;
     case WM_RBUTTONUP: mouseBtn[1] = 0; return 0;
-    case WM_MOUSEWHEEL: wheelPulse = 2; return 0;
+    case WM_MOUSEWHEEL: g_wheel_raw += (short)HIWORD(wp) > 0 ? 1 : -1; return 0;
     case WM_SETCURSOR:
       if (LOWORD(lp) == HTCLIENT) { SetCursor(NULL); return TRUE; }
       break;
@@ -289,7 +292,11 @@ static void map_input(void) {
   g_btn_raw[BTN_TR] = keys[VK_RIGHT] || padBtn[BTN_TR];
   g_btn_raw[BTN_A] = keys[VK_RETURN] || keys['E'] || padBtn[BTN_A];
   g_btn_raw[BTN_JUMP] = keys[VK_SPACE] || padBtn[BTN_JUMP];
-  g_btn_raw[BTN_B] = keys[VK_ESCAPE] || keys[VK_BACK] || padBtn[BTN_B] || mouseBtn[1];
+  /* prawy przycisk: w grze celowanie/garda, w menu „wstecz”; decyduje chwila wciśnięcia (puszczenie gardy nie zamyka okna) */
+  static int rmbMenu = -1;
+  if (!mouseBtn[1]) rmbMenu = -1; else if (rmbMenu < 0) rmbMenu = !captured;
+  g_btn_raw[BTN_AIM] = (mouseBtn[1] && rmbMenu == 0) || padBtn[BTN_AIM];
+  g_btn_raw[BTN_B] = keys[VK_ESCAPE] || keys[VK_BACK] || padBtn[BTN_B] || (mouseBtn[1] && rmbMenu == 1);
   g_btn_raw[BTN_RUN] = keys[VK_SHIFT] || padBtn[BTN_RUN];
   g_btn_raw[BTN_FIRE] = mouseBtn[0] || padBtn[BTN_FIRE];
   g_btn_raw[BTN_CROUCH] = keys[VK_CONTROL] || keys['C'] || padBtn[BTN_CROUCH];
@@ -299,11 +306,11 @@ static void map_input(void) {
   g_btn_raw[BTN_W2] = keys['2'];
   g_btn_raw[BTN_W3] = keys['3'];
   g_btn_raw[BTN_W4] = keys['4'];
-  g_btn_raw[BTN_WNEXT] = wheelPulse > 0 || keys['Q'] || padBtn[BTN_WNEXT];
-  if (wheelPulse > 0) wheelPulse--;
+  g_btn_raw[BTN_WNEXT] = keys['Q'] || padBtn[BTN_WNEXT];
   g_btn_raw[BTN_N] = keys['N'] || padBtn[BTN_N];
   g_btn_raw[BTN_QUICK] = keys['H'] || padBtn[BTN_QUICK];
   g_btn_raw[BTN_MAP] = keys['M'];
+  g_btn_raw[BTN_BOOK] = keys['K'];
   if (padLookX != 0 || padLookY != 0) { g_mouse_dx += padLookX; g_mouse_dy += padLookY; }
 }
 

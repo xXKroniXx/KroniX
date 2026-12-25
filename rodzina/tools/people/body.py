@@ -190,8 +190,23 @@ class Body:
             relax = {1: (4, 10, 8), 2: (12, 20, 12), 3: (18, 26, 16), 4: (22, 30, 18), 5: (26, 32, 20)}
             hold = {1: (22, 25, 30), 2: (62, 78, 45), 3: (70, 82, 50), 4: (74, 84, 52), 5: (78, 84, 52)}
             for f in range(1, 6):
+                if grip > 1:  # pięść: paliczki ustawione wprost, kciuk w poprzek zgiętych palców
+                    ac = across / np.linalg.norm(across)
+                    pn = np.cross(fl, ax); pn /= np.linalg.norm(pn)
+                    G = (0.70 * ax + 0.72 * pn, 0.62 * ax + 0.36 * pn - 0.55 * ac, 0.10 * ax - 1.0 * ac) if f == 1 else (0.16 * ax + pn, 0.22 * pn - ax, -0.45 * ax - 0.75 * pn)
+                    for k, g in enumerate(G):
+                        b = f'finger{f}-{k + 1}{s}'
+                        turn(sub[b], rot_between(pt(b, 'tail') - pt(b), g), pt(b))
+                    continue
+                if grip > 0.99 and f == 1:  # chwyt broni: kciuk leży wzdłuż szkieletu, po wewnętrznej stronie dłoni
+                    ac = across / np.linalg.norm(across)
+                    pn = np.cross(fl, ax); pn /= np.linalg.norm(pn)
+                    for k, g in enumerate((0.78 * ax + 0.60 * pn + 0.10 * ac, 1.0 * ax + 0.16 * pn - 0.10 * ac, 1.0 * ax - 0.10 * pn - 0.16 * ac)):
+                        b = f'finger1-{k + 1}{s}'
+                        turn(sub[b], rot_between(pt(b, 'tail') - pt(b), g), pt(b))
+                    continue
                 for k in range(3):
-                    a = np.radians(relax[f][k] * (1 - grip) + hold[f][k] * grip)
+                    a = np.radians(relax[f][k] * max(1 - grip, 0) + hold[f][k] * min(grip, 1))
                     b = f'finger{f}-{k + 1}{s}'
                     axis = fl if f > 1 else np.cross(pt(b, 'tail') - pt(b), fl) * 0.7 + fl * 0.6 * np.linalg.norm(pt(b, 'tail') - pt(b))
                     turn(sub[b], rot_axis(axis, a if f > 1 else a), pt(b))

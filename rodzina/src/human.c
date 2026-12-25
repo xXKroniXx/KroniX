@@ -239,13 +239,14 @@ static void build_type(int t) {
 }
 
 /* trójkąty części spełniające warunek kości, przekształcone macierzą (broń z dłonią, ręce w widoku z oczu) */
-static void part_tris(MB *out, const Part *p, const Pal *pal, int lod, int boneA, int boneB, float minY, int setBone, M4 tf, int mirror) {
+static void part_tris(MB *out, const Part *p, const Pal *pal, int lod, unsigned mask, float minY, int setBone, M4 tf, int mirror) {
   for (int i = 0; i + 2 < p->ni[lod]; i += 3) {
     int a[3], ok = 1;
     for (int k = 0; k < 3; k++) {
       a[k] = p->ix[lod][i + (mirror ? 2 - k : k)];
       int b = p->b1[a[k]];
-      if ((boneA >= 0 && b != boneA && b != boneB) || p->pos[a[k] * 3 + 1] * PQ > minY) ok = 0;
+      if (mask && (!(mask >> b & 1) || p->fab[a[k]] == FB_SKIN)) ok = 0;
+      if (p->pos[a[k] * 3 + 1] * PQ > minY) ok = 0; /* wybór po kościach = sam rękaw, bez rozluźnionej dłoni */
     }
     if (!ok) continue;
     Vert *v = mb_push(out, 3);
@@ -259,18 +260,20 @@ static void part_tris(MB *out, const Part *p, const Pal *pal, int lod, int boneA
     }
   }
 }
-/* dłoń z rękawem postaci w układzie chwytu: środek pięści w (0,0,0), palce ku -z, kciuk ku +y; left = lustrzana */
-void human_hand_mesh(int type, int left, float scale, MB *out) {
+/* dłoń z rękawem postaci w układzie chwytu: środek pięści w (0,0,0), palce ku -z, kciuk ku +y; hand: 1 = lustrzana (lewa), 2 = zwinięta pięść */
+void human_hand_mesh(int type, int hand, float scale, MB *out) {
+  int left = hand & 1;
   if (type < 0 || type >= NCP || !OUTF) return;
   HType *h = &HT[type];
   Grip *g = &GRIP[h->grip];
+  if (hand & 2) for (int i = 0; i < 8; i++) if (GRIP[i].key[0] == '#' && !strcmp(GRIP[i].key + 1, g->key)) { g = &GRIP[i]; break; }
   Pal pal;
   palette(&CP[type], &pal);
   /* spoczynek: ramię w dół (-y) -> przód (-z), kciuk z przodu (+z) -> +y, prawa strona postaci (-x) -> prawa kamery */
   M4 flip = m4_mul(m4_scale(scale, scale, scale), m4_mul(m4_mul(m4_rotx(1.5707963f), m4_roty(3.1415927f)), m4_translate(left ? g->c.x : -g->c.x, -g->c.y, -g->c.z)));
-  part_tris(out, &g->p, &pal, 0, -1, -1, 9, 0, flip, left);
-  float top = h->piv[B_FORE_R].y - 0.012f;
-  part_tris(out, &OUTF[h->outfit].p, &pal, 0, B_FORE_R, B_HAND_R, top, 0, flip, left);
+  part_tris(out, &g->p, &pal, 0, 0, 9, 0, flip, left);
+  /* cały rękaw aż pod bark: przy wyprostowanej ręce nie widać uciętego końca */
+  part_tris(out, &OUTF[h->outfit].p, &pal, 0, 1u << B_ARM_R | 1u << B_FORE_R | 1u << B_HAND_R, h->piv[B_ARM_R].y - 0.03f, 0, flip, left);
 }
 
 static void build_gun(int t, int w) {
@@ -290,7 +293,7 @@ static void build_gun(int t, int w) {
     mb_append_tf(&m, &gm, tf);
     mb_free(&gm);
     for (int i = 0; i < m.n; i++) m.v[i].bone = m.v[i].bone2 = B_GUN;
-    part_tris(&m, &g->p, &pal, lo ? 2 : 0, -1, -1, 9, B_GUN, m4_identity(), 0);
+    part_tris(&m, &g->p, &pal, lo ? 2 : 0, 0, 9, B_GUN, m4_identity(), 0);
     h->guns[w][lo] = gm_upload(&m);
     mb_free(&m);
   }
@@ -605,7 +608,7 @@ void human_drive(int type, const M4 *root, V3 wheel, float r, float tilt, float 
     if (!h->fist[k].vao) {
       const Grip *g = &GRIP[h->grip]; Pal pal; palette(&CP[type], &pal);
       M4 flip = m4_mul(m4_mul(m4_rotx(1.5707963f), m4_roty(3.1415927f)), m4_translate(k ? g->c.x : -g->c.x, -g->c.y, -g->c.z));
-      MB m; mb_init(&m); part_tris(&m, &g->p, &pal, 0, -1, -1, 9, 0, flip, k); h->fist[k] = gm_upload(&m); mb_free(&m);
+      MB m; mb_init(&m); part_tris(&m, &g->p, &pal, 0, 0, 9, 0, flip, k); h->fist[k] = gm_upload(&m); mb_free(&m);
     }
     int b = k ? B_HAND_L : B_HAND_R; V3 q = h->piv[b];
     bones[b] = m4_mul(bones[b], m4_mul(m4_translate(q.x, q.y + 0.012f, q.z), m4_mul(m4_scale(0.001f, 0.001f, 0.001f), m4_translate(-q.x, -q.y, -q.z))));

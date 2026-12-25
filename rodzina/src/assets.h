@@ -81,11 +81,21 @@ void human_draw(int type, float x, float y, float z, float yaw, const HumanPose 
 void human_drive(int type, const M4 *root, V3 wheel, float r, float tilt, float steer, float t, int lod, int noHead);
 unsigned human_portrait(int type); /* tekstura 256x256 z głową postaci */
 void humans_portraits_build(void);
-void human_hand_mesh(int type, int left, float scale, MB *out); /* zaciśnięta dłoń z rękawem, środek pięści w (0,0,0), palce ku -z, kciuk ku +y */
+void human_hand_mesh(int type, int hand, float scale, MB *out); /* dłoń z rękawem (bity: 1 lewa, 2 zwinięta pięść zamiast chwytu), środek pięści w (0,0,0), palce ku -z, kciuk ku +y */
 
 /* broń w widoku FPP */
 void weapons_build(void);
 void weapon_model(int weapon, MB *out); /* sama broń: chwyt w (0,0,0), lufa ku -z */
-void weapon_draw_fpp(int weapon, float bob, float kick, float reload, float swap, float punch, int flash);
+typedef struct {
+  int weapon, flash;
+  float bob, kick, reload, swap;
+  float raise;  /* pięści: 0 schowane, 1 uniesione */
+  float guard;  /* garda (PPM) */
+  float block;  /* odrzut po przyjęciu ciosu na gardę */
+  float punch;  /* 0..1 wyprost ręki, ujemne = zamach */
+  int hand, hook; /* bijąca ręka: 0 prawa, 1 lewa; sierpowy zamiast prostego */
+  float aim;    /* celowanie przez przyrządy */
+} WeaponView;
+void weapon_draw_fpp(const WeaponView *v);
 
 #endif
