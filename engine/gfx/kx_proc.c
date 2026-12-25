@@ -48,7 +48,10 @@ void kxp_layers_begin(int n) {
   scanOn = 0; nrmK = 0;
   for (int i = 0; i < N * N; i++) kxp_hgt[i] = 1;
 }
+static float scanSat = 1;
+void kxp_scan_saturation(float k) { scanSat = k; } /* na następny skan: 1 = kolory zdjęcia, 0 = sam odcień docelowy */
 int kxp_scan(const char *name, uint32_t mean, float detail, int rep, float nstr) {
+  float sat = scanSat; scanSat = 1;
   char fn[64];
   int len = 0, w = 0, h = 0, w2 = 0, h2 = 0;
   snprintf(fn, sizeof fn, "%s_c.jpg", name);
@@ -82,7 +85,7 @@ int kxp_scan(const char *name, uint32_t mean, float detail, int rep, float nstr)
       for (int k = 0; k < 6; k++) s[k] *= q;
       KxC4 *p = &PX(x, y);
       if (detail < 0 && mono) { float l = (s[0] * 0.3f + s[1] * 0.59f + s[2] * 0.11f) / lum; p->r = l * t3[0]; p->g = l * t3[1]; p->b = l * t3[2]; p->a = 1 - s[5]; }
-      else if (detail < 0) { p->r = s[0] * k3[0]; p->g = s[1] * k3[1]; p->b = s[2] * k3[2]; p->a = 1 - s[5]; }
+      else if (detail < 0) { float l = (s[0] * 0.3f + s[1] * 0.59f + s[2] * 0.11f) / lum * (1 - sat); if (!mean) l = 0; p->r = s[0] * k3[0] * (mean ? sat : 1) + l * t3[0]; p->g = s[1] * k3[1] * (mean ? sat : 1) + l * t3[1]; p->b = s[2] * k3[2] * (mean ? sat : 1) + l * t3[2]; p->a = 1 - s[5]; }
       else {
         if (p->a > 0.93f) { scanN[(y * N + x) * 2] = scanN[(y * N + x) * 2 + 1] = 0; continue; } /* szyby i lustra bez faktury skanu */
         float l = (s[0] * 0.3f + s[1] * 0.59f + s[2] * 0.11f) / lum, f = 1 + (l - 1) * detail;

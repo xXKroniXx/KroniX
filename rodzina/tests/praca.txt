@@ -1,0 +1,31 @@
+wait 10
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+debug god
+autoplay 0
+debug time 11
+log załadunek: brygada nosi skrzynie ze stosu na pakę, stos + paka zawsze razem 18 (albo mniej o te w rękach)
+debug warp miasto 40 224 1
+debug bay 0 0.9 5 0 6
+until praca3 4 600
+until praca1 8 3000
+expect praca4 0
+log przejęta ciężarówka z ładunkiem: ludzie to widzą, a towar kupi brygadzista gdzie indziej
+debug baygo 0 0
+wait 20
+press a
+until auto 1 600
+hold up 200
+until praca4 1 600
+debug warp miasto 66 240 1
+debug bay 5 0.9 5 0 0
+until praca3 4 600
+debug cash 100
+debug baygo 5 10
+wait 10
+press a
+wait 10
+expect gold 178
+quit

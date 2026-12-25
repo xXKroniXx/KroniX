@@ -718,7 +718,8 @@ void car_signs(const char *name, int kind, int variant, MB *out) {
       for (int j = 0; j < 3; j++) { id[j] = I[(k + j) * 2] | I[(k + j) * 2 + 1] << 8; for (int e = 0; e < 3; e++) { n[e] += (int8_t)N[id[j] * 3 + e]; q[j][e] = (int16_t)(P[id[j] * 6 + e * 2] | P[id[j] * 6 + e * 2 + 1] << 8) / 8192.0f; } }
       if ((M[id[0]] & 15) != 10) continue;
       int ex = fabsf(n[0]) > fabsf(n[2]) && fabsf(n[0]) > fabsf(n[1]), g = ex ? (n[0] < 0) : 2 + (n[2] < 0);
-      if (!ex && (!(van || box || tank) || fabsf(n[2]) < fabsf(n[1]))) continue;
+      if (!ex && (!(van || box || tank) || fabsf(n[2]) < fabsf(n[1]) || fabsf(q[0][2]) < 0.2f)) continue;
+      if (ex && (n[0] * q[0][0] < 0 || fabsf(q[0][2]) > 0.2f)) continue; /* tylko wierzch tablicy, bez jej grzbietu */
       if (!pass) { for (int j = 0; j < 3; j++) { float u = q[j][ex ? 2 : 0], v = q[j][1]; bb[g][0] = fminf(bb[g][0], u); bb[g][1] = fminf(bb[g][1], v); bb[g][2] = fmaxf(bb[g][2], u); bb[g][3] = fmaxf(bb[g][3], v); } continue; }
       float r[4]; /* wycinek: u0 v0 u1 v1 */
       if (ex) { r[0] = (variant & 1) * 0.25f; r[1] = (424 + (variant >> 1) * 44) / 512.0f; r[2] = r[0] + 0.25f; r[3] = r[1] + 44 / 512.0f; }

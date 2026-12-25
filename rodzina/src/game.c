@@ -287,6 +287,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "people")) people_debug();
   else if (!strcmp(t[0], "obst") && n >= 3) people_debug_map((float)atof(t[1]), (float)atof(t[2]));
   else if (!strcmp(t[0], "spot") && n >= 2) people_debug_spot(t[1]);
+  else if (!strcmp(t[0], "baygo") && n >= 3) work_debug_go(atoi(t[1]), atoi(t[2])); /* baygo NR 0 | ŁADUNEK */
   else if (!strcmp(t[0], "bay") && n >= 2) { /* bay NR [KĄT] [ODLEGŁOŚĆ]: gracz przed miejscem załadunku */
     float x, z, a, ang = n >= 3 ? (float)atof(t[2]) : 0.9f, r = n >= 4 ? (float)atof(t[3]) : 3.6f;
     if (work_debug(atoi(t[1]), &x, &z, &a)) {

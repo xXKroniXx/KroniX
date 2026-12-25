@@ -1246,7 +1246,7 @@ static const Mat MT[] = {
   {L_GRASS, "leafy_grass", 0x5A6638, -1, 1, 1.2f, 2, 1, MK_PLAIN, 0.36f},
   {L_WILDGRASS, "forrest_ground_01", 0x5E6A38, -1, 1, 1.2f, 2, 1, MK_PLAIN, 0.40f},
   {L_SAND, "sand_01", 0xB49E76, -1, 1, 1.0f, 4, 1, MK_PLAIN, 0.24f},
-  {L_DIRT, "brown_mud_leaves_01", 0x5E4E3A, -1, 1, 1.2f, 3, 1, MK_PLAIN, 0.30f},
+  {L_DIRT, "brown_mud_leaves_01", 0x5A5042, -1, 1, 1.2f, 3, 1, MK_PLAIN, 0.30f},
   {L_ROCK, "rock_face_03", 0x6B665A, -1, 1, 1.3f, 1, 1, MK_PLAIN, 0.30f},
   {L_GRAVEL, "rocky_trail", 0x7A7062, -1, 1, 1.0f, 3, 1, MK_PLAIN, 0.24f},
   {L_BARK, "bark_brown_02", 0x5C5044, -1, 1, 1.4f, 1, 1, MK_PLAIN, 0},
@@ -1289,6 +1289,7 @@ void tex_generate(void) {
   for (int L = 0; L < L_COUNT; L++) {
     const Mat *mt = mat_of(L);
     r_set_material(L, mt ? mt->mul : 1, mt ? mt->nrm : 1, mt ? mt->kind : MK_PLAIN, mt ? mt->macro : 0);
+    if (L == L_DIRT) kxp_scan_saturation(0.30f); else if (L == L_GRASS) kxp_scan_saturation(0.55f); else kxp_scan_saturation(1); /* ruda ziemia i jesienne liście z oryginałów dawały czerwone plamy */
     if (mt && mt->scan && mt->detail < 0 && kxp_scan(mt->scan, mt->mean, -1, mt->rep, mt->nscan)) { kxp_layer_store(L); continue; }
     switch (L) {
       case L_WHITE: t_white(); break;

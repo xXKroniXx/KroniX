@@ -607,6 +607,7 @@ void work_draw(void);
 int work_debug(int i, float *x, float *z, float *yaw);
 int work_state(int what);
 void work_debug_mode(int i, int mode, int bed);
+void work_debug_go(int i, int boss);
 int work_bay_truck(int i, float *x, float *z, float *ang);
 void people_work_fall(int i);              /* człowiek z paki spada na bruk */
 void crates_bed_draw(const M4 *m, int n, uint32_t tint);

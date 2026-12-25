@@ -317,8 +317,16 @@ static void tent_build(int seed, int lod) {
   mb_paint(0xFF6A5A48, L_WOOD); mb_cyl(O, v3(0, 0, 0), 0.05f, 0.04f, 4.1f, 8, 0); mb_paint(0xFFE8B838, L_CLOTH); two(v3(0, 3.8f, 0), v3(0.7f, 3.85f, 0.05f), v3(0.7f, 4.0f, 0.05f), v3(0, 4.1f, 0));
 }
 
-static void loadbay_build(int lod) { /* praca.c: palety pod stosem, beczki, worki, wózek; ubita ziemia pod kołami */
-  mb_paint(0xFF6E6458, L_DIRT); P_.uvs = 0.5f; mb_quad_world(O, v3(-1.9f, 0.006f, 1.9f), v3(1.7f, 0.006f, 1.9f), v3(1.7f, 0.006f, -0.7f), v3(-1.9f, 0.006f, -0.7f));
+static void loadbay_build(int lod, int soil) { /* praca.c: palety pod stosem, beczki, worki, wózek; ubita ziemia pod kołami */
+  if (soil) { /* wyjeżdżona ziemia: ciemna w środku, na brzegu przechodzi w kolor placu */
+    float c0 = 0.52f; int nx = lod ? 4 : 10, nz = lod ? 3 : 8;
+    mb_paint(0xFFFFFFFF, L_DIRT); P_.uvs = 0.35f;
+    for (int i = 0; i < nx; i++) for (int k = 0; k < nz; k++) {
+      float x0 = -2.5f + 5.0f * i / nx, x1 = -2.5f + 5.0f * (i + 1) / nx, z0 = -1.3f + 4.4f * k / nz, z1 = -1.3f + 4.4f * (k + 1) / nz; int o = O->n;
+      mb_quad_world(O, v3(x0, 0.006f, z1), v3(x1, 0.006f, z1), v3(x1, 0.006f, z0), v3(x0, 0.006f, z0));
+      for (int j = o; j < O->n; j++) { Vert *v = &O->v[j]; float ex = fabsf(v->p[0]) / 2.5f, ez = fabsf(v->p[2] - 0.9f) / 2.2f, e = 1 - fminf(1, sqrtf(ex * ex + ez * ez) + 0.10f * sinf(v->p[0] * 3.1f) * cosf(v->p[2] * 2.7f)); e = CLAMP(e * 1.8f, 0, 1); for (int q = 0; q < 3; q++) v->c[q] = (uint8_t)(255 * (1 - (1 - c0 * (1 - q * 0.03f)) * e)); }
+    }
+  }
   for (int s = 0; s < (lod ? 1 : 3); s++) { float x0 = -0.52f + s * 0.352f, x1 = lod ? 0.52f : x0 + 0.335f; /* trzy palety */
     mb_paint(0xFFB49468, L_WOOD_LIGHT); P_.uvs = 1.4f;
     if (lod) { mb_box(O, v3(x0, 0, -0.245f), v3(x1, 0.045f, 0.255f)); continue; }
@@ -368,7 +376,7 @@ void lot_build(int i, int lod) { /* geometria w układzie obiektu (O ustawione p
     case DK_WHITECITY: whitecity_build(lod); break;
     case DK_FERRIS: ferris_base(); break;
     case DK_CAROUSEL: carousel_base(); break;
-    case DK_LOADBAY: loadbay_build(lod); break;
+    case DK_LOADBAY: loadbay_build(lod, tile_at((int)floorf(d->x), (int)floorf(d->z)) == 'l'); break;
     case DK_TENT: tent_build(i, lod); break;
     default: break;
   }

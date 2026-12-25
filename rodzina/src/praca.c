@@ -160,7 +160,7 @@ static void lift(Wk *w, int lev, V3 at) { w->op = OP_UP; w->t = 0; w->lev = lev;
 static void lower(Wk *w, int lev, V3 at) { w->op = OP_DN; w->t = 0; w->lev = lev; w->at = at; w->grabbed = 0; w->clip = cDn[lev]; w->blend = 0; }
 /* podnoszenie i odstawianie; 1 = chwyt (skrzynia zmienia właściciela), 2 = koniec */
 static int hands(Wk *w, float dt) {
-  float T = human_clip_dur(w->clip), t0 = w->t; w->t += dt; w->sp = 0;
+  float T = fmaxf(human_clip_dur(w->clip), 1.05f), t0 = w->t; /* bez grafiki (testy) klipy nie są wczytane */ w->t += dt; w->sp = 0;
   if (w->op == OP_UP) {
     float g = 0.62f - 0.06f * w->lev;
     if (w->t >= g) w->blend = 1 - CLAMP((w->t - g) / 0.30f, 0, 1);
@@ -291,6 +291,16 @@ void work_draw(void) {
 }
 void work_debug_mode(int i, int mode, int bed) { if (i < nbay) { bay[i].mode = mode; bay[i].bed = bed; bay[i].pile = NCR - bed; bay[i].seeded = 1; } }
 int work_debug(int i, float *x, float *z, float *yaw) { if (i >= nbay) return 0; *x = bay[i].x; *z = bay[i].z; *yaw = bay[i].yaw; return nbay; }
+void work_debug_go(int i, int boss) { /* 0: gracz przy drzwiach kierowcy ciężarówki, 1: przy brygadziście z cudzym ładunkiem obok */
+  if (i >= nbay) return;
+  Bay *b = &bay[i];
+  if (!boss) { Car *c = cars_bay(i); if (!c) return; V3 q = car_to_world(c, v3(0.25f, 0, -1.05f)); W.px = W.ppx = q.x; W.pz = W.ppz = q.z; W.yaw = atan2f(c->x - q.x, c->z - q.z); }
+  else {
+    float x, z; to_world(b, 4.6f, 1.0f, &x, &z); int k = cars_place(VT_TRUCK, 3, x, z, 0, 1); if (k >= 0) { cars[k].own = 1; cars[k].load = boss; cars[k].keep = 1; }
+    const Wk *w = &b->w[W_BOSS]; float bx, bz, a = b->yaw + w->ang; to_world(b, w->x, w->z, &bx, &bz); W.px = W.ppx = bx + sinf(a) * 0.9f; W.pz = W.ppz = bz + cosf(a) * 0.9f; W.yaw = a + PI_F;
+  }
+  W.pitch = -0.05f; W.gy = world_ground(W.px, W.pz);
+}
 int work_state(int what) { /* testy: najbliższe miejsce: 0 stos, 1 paka, 2 tryb, 3 ludzie, 4 spłoszeni */
   int q = -1; float bd = 1e9f; for (int i = 0; i < nbay; i++) { float d = fabsf(bay[i].x - W.px) + fabsf(bay[i].z - W.pz); if (d < bd) { bd = d; q = i; } }
   if (q < 0) return -1;

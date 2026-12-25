@@ -483,7 +483,7 @@ def build(parts_rows):
     for (x, z, s) in ((44, 124, 1.2), (49, 126, 0.9), (80, 114, 1.0), (3, 168, 0.8)): c.deco.append(('coal', x + 0.5, z + 0.5, 0, s))
     c.deco.append(('watertower', 75.5, 166.5, 0, 1.0))
     # praca przy ciężarówkach (src/praca.c): stos skrzyń, auto 3,4 kafla dalej w stronę yaw; niżej ciężarówki na postoju
-    for k, (x, z, a) in enumerate(((36.0, 211.6, 1.5708), (36.0, 217.4, 1.5708), (75.2, 141.0, 1.5708), (41.0, 150.4, 0.0), (335.4, 61.4, -1.5708), (66.0, 249.6, 1.5708))): c.deco.append(('loadbay', x, z, a, 1.0 + k * 0.01))
+    for k, (x, z, a) in enumerate(((36.0, 211.6, 1.5708), (36.0, 217.4, 1.5708), (75.2, 141.0, 1.5708), (41.0, 150.4, 0.0), (335.2, 60.7, -1.5708), (66.0, 249.6, 1.5708))): c.deco.append(('loadbay', x, z, a, 1.0 + k * 0.01))
     for (x, z, a, t) in ((52.6, 123.6, 0.4, 1), (77.0, 118.0, 1.7, 1), (59.0, 211.6, 0.0, 2), (80.6, 146.9, 0.0, 3), (29.0, 220.3, 0.1, 3), (40.4, 131.0, -1.4, 0)): c.deco.append(('truckspot', x, z, a, float(t)))
     # Union Stock Yards: brama, zagrody, rzeźnia
     c.deco.append(('stockgate', 8.5, 199.5, 0, 1.0))
