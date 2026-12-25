@@ -1147,7 +1147,7 @@ static const Mat MT[] = {
   {L_CRATE, "wood_planks_grey", 0, 0.6f, 1, 0.5f, 1, 1, MK_PLAIN, 0},
   {L_BARREL, "wood_planks_grey", 0, 0.5f, 1, 0.4f, 1, 1, MK_PLAIN, 0},
   {L_SIDING, "wood_planks_grey", 0, 0.35f, 1, 0.3f, 1, 1, MK_PLAIN, 0.22f},
-  {L_LEATHER, "brown_leather", 0x4A2A1A, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0},
+  {L_LEATHER, "brown_leather", 0x623822, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0},
   {L_VELVET, "velour_velvet", 0, 0.7f, 1, 0.6f, 1, 1, MK_CLOTH, 0},
   {L_CARPET, "dywan", 0, -1, 1, 1, 1, 1, MK_CLOTH, 0.12f},
   {L_LINEN, NULL, 0, 0, 1, 0, 1, 1, MK_CLOTH, 0},

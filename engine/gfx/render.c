@@ -42,7 +42,7 @@ static const char *FS_WORLD =
   "uniform vec4 uLPos[16]; uniform vec4 uLCol[16]; uniform vec4 uLDir[16];\n"
   "uniform vec4 uMat[160]; /* na warstwę: mnożnik uv, siła normalnych, rodzaj (1 metal, 2 skóra, 3 tkanina, 4 włosy), zmienność makro */\n"
   "uniform vec3 uAmbSky, uAmbGround, uSunDir, uSunCol, uFogCol; uniform float uFogDens, uWet, uPud, uSnow, uRain, uCSh, uWind, uTime, uExposure;\n"
-  "uniform vec4 uTint; uniform int uViewModel; uniform float uNight;\n"
+  "uniform vec4 uTint; uniform int uViewModel; uniform float uNight, uGlass;\n"
   "uniform vec3 uSkyTop, uSkyHor; uniform float uOut, uShadow, uSoft; uniform mat4 uSM[2]; uniform sampler2DShadow uSM0, uSM1; uniform vec4 uSMi;\n"
   "out vec4 frag;\n"
   "vec3 skyc(vec3 d){ return mix(uSkyHor, uSkyTop, pow(max(d.y, 0.0), 0.55)); }\n"
@@ -110,6 +110,9 @@ static const char *FS_WORLD =
   "      t = textureGrad(uTex, vec3(clamp(s, 0.004, 0.996), uv.z), d1, d2); }\n"
   "    if (frm < 0.5) { t.a = 0.95; mat.yw = vec2(0.0); if (okno) t.rgb = mix(t.rgb, fr.rgb*pow(vCol.rgb, vec3(0.4545)), fr.a); } else mat.yw = vec2(1.0, 0.0); }\n"
   "  if ((vFlags & 1) != 0 && t.a < 0.5) discard;\n"
+  "  float drop = 0.0; if (uGlass > 0.0 && uRain > 0.02) { /* krople na szybie: w układzie siatki, więc jadą z autem */\n"
+  "    for (int k = 0; k < 2; k++) { vec2 q = vUV.xy*(k == 0 ? 34.0 : 61.0) + float(k)*3.7, c = floor(q); float h = hash(c + 0.5), e = floor(uTime*0.22 + h*9.0), h2 = hash(c + e*1.9); if (h2 > uRain*0.75) continue;\n"
+  "      drop = max(drop, 1.0 - smoothstep(0.10, 0.10 + 0.17*h, length(fract(q) - 0.5 - (vec2(h, hash(c + 4.1)) - 0.5)*0.4))); } }\n"
   "  vec3 alb = pow(t.rgb, vec3(2.2)) * (okno && frm < 0.5 ? vec3((vFlags & 64) != 0 ? mix(0.42, 1.0, uNight) : 1.0) : vCol.rgb) * uTint.rgb;\n"
   "  float gloss = ((vFlags & 1) != 0) ? 0.2 : t.a, glass = 0.0, emv = vCol.a*(1.0 - frm);\n"
   "  if (kind == 2) { /* skóra: alfa = włoski (brwi, zarost, linia włosów) w tonie z vCol.a */\n"
@@ -186,7 +189,7 @@ static const char *FS_WORLD =
   "  }\n"
   "  if (kind == 3) col += alb*amb*pow(1.0 - nv, 3.0)*0.9; /* meszek tkaniny */\n"
   "  if (!leaf) { vec3 R = reflect(-V, N), ec;\n"
-  "    if (uOut > 0.5) { ec = mix(skyc(vec3(R.x, abs(R.y), R.z)), uAmbGround, smoothstep(0.02, -0.35, R.y)*(water ? 0.0 : 1.0)); ec = mix(ec, amb, rough*rough); ec *= 0.45 + 0.55*sh; if (uViewModel == 0 && (glass > 0.5 || ((kind == 7 || kind == 1) && rough < 0.32))) { ec = street(vPos, R); if (kind != 6 && glass < 0.5) ec = mix(ec, uAmbGround*0.55 + uSunCol*0.05*sh, smoothstep(0.03, -0.10, R.y)); } } /* lakier i chrom: ulica, niebo i jezdnia */\n"
+  "    if (uOut > 0.5) { ec = mix(skyc(vec3(R.x, abs(R.y), R.z)), uAmbGround, smoothstep(0.02, -0.35, R.y)*(water ? 0.0 : 1.0)); ec = mix(ec, amb, rough*rough); ec *= 0.45 + 0.55*sh; if (uViewModel == 0 && (glass > 0.5 || ((kind == 7 || kind == 1) && rough < 0.32))) { ec = street(vPos, R); if (kind != 6 && glass < 0.5) ec = mix(ec, uAmbGround*0.24 + uSunCol*0.025*sh, smoothstep(0.03, -0.10, R.y)); } } /* lakier i chrom: ulica, niebo i jezdnia */\n"
   "    else { float w = R.y*0.5 + 0.5; ec = mix(uAmbGround, uAmbSky, w)*(0.75 + 1.4*(1.0 - rough)*smoothstep(0.2, 0.9, w))*(0.25 + 0.75*rsh); }\n"
   "    vec3 E = envF(F0, rough, nv)*por;\n"
   "    if (water) col = col*0.5 + ec*E*1.1 + uSunCol*sh*pow(max(dot(R, uSunDir), 0.0), 220.0)*1.4; else col += ec*E*(kind == 4 ? 0.35 : 1.0); }\n"
@@ -203,6 +206,7 @@ static const char *FS_WORLD =
   "  if (water) refl = 0.75;\n"
   "  refl *= 1.0 - fogF;\n"
   "  if (any(isnan(col))) col = vec3(0.0);\n"
+  "  if (uGlass > 0.0) { float k = 1.0 - fogF, f = clamp(uGlass + 0.9*pow(1.0 - nv, 4.0) + drop*0.22, 0.0, 0.92); frag = vec4(min(col*k + drop*k*(uAmbSky*0.20 + uSunCol*0.02), vec3(64.0)), f*k); return; }\n"
   "  frag = vec4(min(col, vec3(512.0)), uViewModel == 2 ? 1.0 : (uViewModel == 1 ? 0.0 : refl));\n"
   "}\n";
 
@@ -516,7 +520,7 @@ static unsigned compile(const char *vs, const char *fs, const char *name) {
 static struct {
   unsigned world, sky, glow, rain, bright, blur, down, final, post, cone, puff, shadow;
   /* uniformy świata */
-  int wVP, wModel, wBones, wTime, wTex, wCam, wNL, wLPos, wLCol, wLDir, wAmbSky, wAmbGround, wSunDir, wSunCol, wFogCol, wFogDens, wWet, wExp, wTint, wVM;
+  int wVP, wModel, wBones, wTime, wTex, wCam, wNL, wLPos, wLCol, wLDir, wAmbSky, wAmbGround, wSunDir, wSunCol, wFogCol, wFogDens, wWet, wExp, wTint, wVM, wGlass;
   unsigned worldTex, worldNrm;
   float mat[R_MAXMAT][4];           /* tabela materiałów (r_set_materials) */
   /* bufory */
@@ -699,7 +703,7 @@ int r_init(void) {
   R.wTex = uloc(w, "uTex"); R.wCam = uloc(w, "uCam"); R.wNL = uloc(w, "uNL"); R.wLPos = uloc(w, "uLPos"); R.wLCol = uloc(w, "uLCol"); R.wLDir = uloc(w, "uLDir");
   R.wAmbSky = uloc(w, "uAmbSky"); R.wAmbGround = uloc(w, "uAmbGround"); R.wSunDir = uloc(w, "uSunDir"); R.wSunCol = uloc(w, "uSunCol");
   R.wFogCol = uloc(w, "uFogCol"); R.wFogDens = uloc(w, "uFogDens"); R.wWet = uloc(w, "uWet"); R.wExp = uloc(w, "uExposure");
-  R.wTint = uloc(w, "uTint"); R.wVM = uloc(w, "uViewModel");
+  R.wTint = uloc(w, "uTint"); R.wVM = uloc(w, "uViewModel"); R.wGlass = uloc(w, "uGlass");
   glGenVertexArrays(1, &R.emptyVao);
   /* poświaty */
   glGenVertexArrays(1, &R.glowVao);
@@ -1210,6 +1214,33 @@ void r_draw(const GMesh *m, const M4 *model, uint32_t tint) {
   draw_mesh(m);
 }
 
+enum { GLASSMAX = 96 };
+static struct { const GMesh *m; M4 tf; uint32_t tint; float d; } glassQ[GLASSMAX];
+static int nGlass;
+void r_draw_glass(const GMesh *m, const M4 *model, uint32_t tint) {
+  if (!m || !m->n || R.smCasc || nGlass >= GLASSMAX) return;
+  M4 tf = model ? *model : m4_identity();
+  float dx = tf.m[12] - g_camPos.x, dy = tf.m[13] - g_camPos.y, dz = tf.m[14] - g_camPos.z, d = dx * dx + dy * dy + dz * dz;
+  int i = nGlass++; /* sortowanie przez wstawianie: najdalsze najpierw */
+  for (; i > 0 && glassQ[i - 1].d < d; i--) glassQ[i] = glassQ[i - 1];
+  glassQ[i].m = m; glassQ[i].tf = tf; glassQ[i].tint = tint; glassQ[i].d = d;
+}
+static void glass_flush(void) {
+  if (!nGlass) return;
+  glUseProgram(R.world);
+  glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+  glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE); glDepthMask(GL_FALSE);
+  for (int i = 0; i < nGlass; i++) {
+    glUniform1f(R.wGlass, fmaxf(0.02f, (glassQ[i].tint >> 24) / 255.0f));
+    glUniformMatrix4fv(R.wModel, 1, GL_FALSE, glassQ[i].tf.m);
+    set_tint(glassQ[i].tint | 0xFF000000u);
+    draw_mesh(glassQ[i].m);
+  }
+  glUniform1f(R.wGlass, 0);
+  glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE); glDepthMask(GL_TRUE); glDisable(GL_BLEND);
+  nGlass = 0;
+}
+
 void r_draw_bones(const GMesh *m, const M4 *model, const M4 *bones, int nb, uint32_t tint) {
   if (!m || !m->n) return;
   int bl = R.smCasc ? R.smBones : R.wBones;
@@ -1314,6 +1345,7 @@ void r_puff(float x, float y, float z, float size, float r, float g, float b, fl
 }
 
 void r_glow_flush(void) {
+  glass_flush();
   puff_flush();
   cone_flush();
   if (!R.nglow) return;

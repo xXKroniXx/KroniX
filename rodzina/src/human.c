@@ -93,7 +93,7 @@ static const CharParam CP[] = {
 typedef struct { int nv; int16_t *pos, *uv; int8_t *nrm; uint8_t *slot, *fab, *sh, *b1, *b2, *w2; uint16_t *ix[3]; int ni[3]; } Part;
 typedef struct { char key[49]; V3 piv[NBONES]; Part p; } Outfit;
 typedef struct { char key[9]; V3 piv[NBONES], c; Part p; } Grip;
-typedef struct { GMesh lod[3]; GMesh guns[4][2]; V3 piv[NBONES]; int outfit, face, grip; float scale, blink; unsigned portrait; Part acc; int16_t *hpos; int8_t *hnrm; uint8_t *hsh; } HType;
+typedef struct { GMesh lod[3]; GMesh guns[4][2], fist[2]; V3 piv[NBONES]; int outfit, face, grip; float scale, blink; unsigned portrait; Part acc; int16_t *hpos; int8_t *hnrm; uint8_t *hsh; } HType;
 static HType HT[NCP];
 static Outfit *OUTF;
 static Grip GRIP[8];
@@ -435,6 +435,14 @@ static void pose_rot(const HumanPose *p, Rot *r) {
       r->rx[B_HEAD] = sinf(t * 0.7f) * 0.05f;
       break;
     }
+    case AN_DRIVE: { /* nogi wyciągnięte do pedałów, plecy oparte */
+      r->rx[B_LEG_L] = -1.62f; r->rx[B_LEG_R] = -1.70f; r->rx[B_SHIN_L] = 0.80f; r->rx[B_SHIN_R] = 0.72f;
+      r->rz[B_LEG_L] = 0.10f; r->rz[B_LEG_R] = -0.08f;
+      r->rx[B_SPINE] = -0.14f + 0.012f * sinf(t * 1.6f);
+      r->rx[B_HEAD] = 0.12f + sinf(t * 0.7f) * 0.03f; r->ry[B_HEAD] = sinf(t * 0.43f) * 0.10f;
+      if (p->aimPitch <= 0) { r->rx[B_ARM_L] = r->rx[B_ARM_R] = -0.42f; r->rx[B_FORE_L] = r->rx[B_FORE_R] = -0.85f; r->ry[B_HEAD] = sinf(t * 0.31f) * 0.5f; }
+      break;
+    }
     case AN_DANCE: {
       float s = sinf(t * 7.0f);
       r->rz[B_PELVIS] = s * 0.12f;
@@ -488,7 +496,7 @@ static void pose_rot(const HumanPose *p, Rot *r) {
     r->rx[B_CHEST] = r->rx[B_SPINE] * 0.45f; r->rx[B_SPINE] *= 0.55f; r->ry[B_CHEST] = r->ry[B_SPINE] * 0.5f; r->ry[B_SPINE] *= 0.5f; r->rz[B_CHEST] = r->rz[B_SPINE] * 0.4f; r->rz[B_SPINE] *= 0.6f;
     r->rx[B_NECK] = r->rx[B_HEAD] * 0.4f; r->rx[B_HEAD] *= 0.6f; r->ry[B_NECK] = r->ry[B_HEAD] * 0.45f; r->ry[B_HEAD] *= 0.55f;
   }
-  float sf = p->anim == AN_SIT ? 0.96f : 0.72f;
+  float sf = p->anim == AN_SIT || p->anim == AN_DRIVE ? 0.96f : 0.72f;
   r->rx[B_SKIRT_L] = r->rx[B_LEG_L] * sf; r->rx[B_SKIRT_R] = r->rx[B_LEG_R] * sf;
 }
 
@@ -546,6 +554,55 @@ static void reach(M4 *bones, const V3 *piv, int arm, int fore, int hand, V3 T, V
   bones[arm] = aim_bone(u0, v3sub(E, S), piv[arm], S);
   bones[fore] = aim_bone(v0, v3sub(T, E), piv[fore], E);
   bones[hand] = aim_bone(v0, v3sub(T, E), piv[hand], T);
+}
+
+/* Siedzący w pojeździe: root = układ siedziska (początek w biodrach, +z do przodu), wheel = środek kierownicy w tym układzie.
+ * r > 0: dłonie trzymają wieniec o promieniu r obrócony o steer i pochylony o tilt; noHead: widok z oczu (bez głowy i kapelusza). */
+void human_drive(int type, const M4 *root, V3 wheel, float r, float tilt, float steer, float t, int lod, int noHead) {
+  if (type < 0 || type >= NCP || !HT[type].lod[0].vao) return;
+  HType *h = &HT[type];
+  HumanPose ps; memset(&ps, 0, sizeof ps);
+  ps.anim = AN_DRIVE; ps.t = t; ps.seed = h->blink; ps.aimPitch = r > 0 ? 1 : 0;
+  M4 bones[NBONES];
+  compute_bones(&ps, h->piv, bones);
+  float s = h->scale * 0.92f, hy = (h->piv[B_LEG_L].y + h->piv[B_LEG_R].y) * 0.5f;
+  M4 fm[2];
+  if (r > 0) {
+    float ct = cosf(tilt), st = sinf(tilt);
+    const Grip *g = &GRIP[h->grip];
+    float wd = g->piv[B_HAND_R].y - g->c.y;
+    for (int k = -1; k <= 1; k += 2) {
+      float a = 1.5708f - k * 1.05f + steer * 0.8f, u = cosf(a) * r, v = sinf(a) * r; /* za dziesięć druga; wieniec: u w bok, v w górę i w stronę kierowcy */
+      V3 P = v3((wheel.x + u) / s, (wheel.y + v * ct) / s + hy, (wheel.z + v * st) / s);
+      /* pięść: wzdłuż wieńca (kciuk ku górze koła), nadgarstek od strony barku */
+      V3 Y = v3norm(v3(-sinf(a) * k * -1.0f, cosf(a) * k * -1.0f * ct, cosf(a) * k * -1.0f * st)); if (Y.y < 0) Y = v3mul(Y, -1);
+      V3 S = m4_point(bones[B_CHEST], h->piv[k > 0 ? B_ARM_L : B_ARM_R]); S.y -= 0.27f; S.x *= 1.35f; /* łokieć niżej i szerzej niż bark */
+      V3 F = v3norm(v3sub(P, S)); F = v3norm(v3sub(F, v3mul(Y, F.x * Y.x + F.y * Y.y + F.z * Y.z)));
+      V3 Z = v3mul(F, -1), X = v3cross(Y, Z), T = v3add(P, v3mul(Z, wd));
+      M4 *q = &fm[k > 0]; *q = m4_identity();
+      q->m[0] = X.x; q->m[1] = X.y; q->m[2] = X.z; q->m[4] = Y.x; q->m[5] = Y.y; q->m[6] = Y.z; q->m[8] = Z.x; q->m[9] = Z.y; q->m[10] = Z.z; q->m[12] = P.x; q->m[13] = P.y; q->m[14] = P.z;
+      if (k > 0) reach(bones, h->piv, B_ARM_L, B_FORE_L, B_HAND_L, T, v3(0.75f, -0.8f, -0.2f));
+      else reach(bones, h->piv, B_ARM_R, B_FORE_R, B_HAND_R, T, v3(-0.75f, -0.8f, -0.2f));
+    }
+  }
+  if (noHead) {
+    V3 q = h->piv[B_NECK];
+    M4 z = m4_mul(m4_translate(q.x, q.y - 0.03f, q.z - 0.02f), m4_mul(m4_scale(0.001f, 0.001f, 0.001f), m4_translate(-q.x, -q.y, -q.z)));
+    static const int HB[] = {B_NECK, B_HEAD, B_HAIR, B_JAW, B_LID};
+    for (unsigned i = 0; i < sizeof HB / sizeof HB[0]; i++) bones[HB[i]] = m4_mul(bones[B_CHEST], z);
+  }
+  M4 model = m4_mul(*root, m4_mul(m4_scale(s, s, s), m4_translate(0, -hy, 0)));
+  if (r > 0 && lod < 2) for (int k = 0; k < 2; k++) { /* rozluźniona dłoń znika w mankiecie, wieniec trzyma pięść */
+    if (!h->fist[k].vao) {
+      const Grip *g = &GRIP[h->grip]; Pal pal; palette(&CP[type], &pal);
+      M4 flip = m4_mul(m4_mul(m4_rotx(1.5707963f), m4_roty(3.1415927f)), m4_translate(k ? g->c.x : -g->c.x, -g->c.y, -g->c.z));
+      MB m; mb_init(&m); part_tris(&m, &g->p, &pal, 0, -1, -1, 9, 0, flip, k); h->fist[k] = gm_upload(&m); mb_free(&m);
+    }
+    int b = k ? B_HAND_L : B_HAND_R; V3 q = h->piv[b];
+    bones[b] = m4_mul(bones[b], m4_mul(m4_translate(q.x, q.y + 0.012f, q.z), m4_mul(m4_scale(0.001f, 0.001f, 0.001f), m4_translate(-q.x, -q.y, -q.z))));
+    M4 f = m4_mul(model, fm[k]); r_draw(&h->fist[k], &f, 0);
+  }
+  r_draw_bones(&h->lod[lod], &model, bones, NBONES, 0);
 }
 
 static int portraitPass;

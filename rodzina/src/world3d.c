@@ -166,6 +166,7 @@ void world_load_map(int map, int tx, int ty, int dir) {
   nspawn = 0;
   MapDef *m = M();
   city_build(m);
+  r_adapt_snap();
   for (int i = 0; i < m->nents && W.n < MAX_ENTS; i++) {
     Ent *e = &W.ents[W.n++];
     memset(e, 0, sizeof *e);

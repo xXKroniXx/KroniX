@@ -57,7 +57,7 @@ void goods_counter(MB *dst, int kind, uint32_t seed, M4 tf); /* pod szkłem lady
 #define NBONES 24 /* limit shadera (uBones) */
 enum { B_ROOT, B_PELVIS, B_SPINE, B_HEAD, B_ARM_L, B_FORE_L, B_ARM_R, B_FORE_R, B_LEG_L, B_SHIN_L, B_LEG_R, B_SHIN_R, B_GUN, B_HAIR, B_SKIRT_L, B_SKIRT_R,
   B_HAND_L, B_HAND_R, B_FOOT_L, B_FOOT_R, B_JAW, B_LID, B_CHEST, B_NECK };
-enum { AN_IDLE, AN_WALK, AN_RUN, AN_AIM, AN_SHOOT, AN_HIT, AN_DEAD, AN_TALK, AN_SIT, AN_DANCE, AN_PLAY };
+enum { AN_IDLE, AN_WALK, AN_RUN, AN_AIM, AN_SHOOT, AN_HIT, AN_DEAD, AN_TALK, AN_SIT, AN_DANCE, AN_PLAY, AN_DRIVE /* patrz human_drive */ };
 typedef struct {
   int anim;
   float t;          /* czas animacji */
@@ -78,6 +78,7 @@ int human_count(void);
 const char *human_name(int i);
 void humans_build(void);
 void human_draw(int type, float x, float y, float z, float yaw, const HumanPose *pose, uint32_t tint);
+void human_drive(int type, const M4 *root, V3 wheel, float r, float tilt, float steer, float t, int lod, int noHead);
 unsigned human_portrait(int type); /* tekstura 256x256 z głową postaci */
 void humans_portraits_build(void);
 void human_hand_mesh(int type, int left, float scale, MB *out); /* zaciśnięta dłoń z rękawem, środek pięści w (0,0,0), palce ku -z, kciuk ku +y */

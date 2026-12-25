@@ -158,6 +158,9 @@ float r_fog_far(void); /* odległość, za którą mgła całkiem zakrywa świat
 void r_stats(int *draws, int *tris, int *scale);
 void r_set_quality_scale(int scale); /* skala z ustawień jakości = górna granica dynamicznej rozdzielczości */
 void r_draw(const GMesh *m, const M4 *model, uint32_t tint);
+/* Przezroczyste szkło: rysowane po całej scenie (r_glow_flush), od najdalszego; tint = barwa, alfa = krycie samej szyby.
+ * Odbicie ulicy i słońca jest osobno i nie słabnie z przezroczystością; w deszczu na szybie stoją krople. Nie rzuca cienia. */
+void r_draw_glass(const GMesh *m, const M4 *model, uint32_t tint);
 void r_draw_bones(const GMesh *m, const M4 *model, const M4 *bones, int nbones, uint32_t tint);
 void r_glow(float x, float y, float z, float size, float r, float g, float b); /* addytywna poświata */
 void r_glow_flush(void);

@@ -432,7 +432,7 @@ static void prop_tile(int x, int z, int c) {
       for (int k = 0; k < 4; k++) {
         if (!isfloor(x + D[k][0], z + D[k][1])) continue;
         float cyaw = atan2f((float)-D[k][0], (float)-D[k][1]);
-        model_add(&mb, MD_CHAIR, X + D[k][0] * 0.38f, 0, Z + D[k][1] * 0.38f, cyaw, 1.0f, 0);
+        model_add(&mb, MD_CHAIR, X + D[k][0] * 0.38f, 0, Z + D[k][1] * 0.38f, cyaw + 3.14159f, 1.0f, 0); /* oparcie modelu jest po stronie +z: na zewnątrz stołu */
         add_seat(X + D[k][0] * 0.4f, Z + D[k][1] * 0.4f, cyaw, 0.26f);
       }
       break;

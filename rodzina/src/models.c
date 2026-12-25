@@ -648,12 +648,12 @@ static int scan_model(const char *name, MB *out) {
   return 0;
 }
 /* Karoserie (tools/props/auta.py): jedna siatka na model, barwę i materiał części nadaje tabela.
- * part: 1 = sam lakier (biały, barwa z r_draw), 2 = cała reszta, 3 = wszystko w kolorze paint. */
+ * part: 1 = sam lakier (biały, barwa z r_draw), 2 = reszta bez szyb, 4 = szyby (r_draw_glass); 3 = lakier w kolorze paint i reszta. */
 static unsigned char *carB; static int carBn;
 int car_part(const char *name, int part, uint32_t paint, MB *out) {
-  static const struct { uint32_t col; int layer; float emis; } SL[14] = {
+  static const struct { uint32_t col; int layer; float emis; } SL[16] = {
     {0xFFFFFFFF, L_CARPAINT, 0}, {0xFF121214, L_CARPAINT, 0}, {0xFFE8ECF2, L_CHROME, 0}, {0xFF141A20, L_CARPAINT, 0}, {0xFF262523, L_WHITE, 0}, {0xFF121212, L_WHITE, 0}, {0xFFFFFFFF, L_LEATHER, 0},
-    {0xFFFFF6DC, L_CARPAINT, 0.03f}, {0xFF9A1210, L_CARPAINT, 0.03f}, {0xFFFFFFFF, L_WOOD_LIGHT, 0}, {0xFFE6E0D0, L_CARPAINT, 0}, {0xFF26262A, L_CLOTH, 0}, {0xFFF0C468, L_CARPAINT, 0.10f}, {0xFFB01410, L_CARPAINT, 0.05f}};
+    {0xFFFFF6DC, L_CARPAINT, 0.03f}, {0xFF9A1210, L_CARPAINT, 0.03f}, {0xFFFFFFFF, L_WOOD_LIGHT, 0}, {0xFFE6E0D0, L_CARPAINT, 0}, {0xFF26262A, L_CLOTH, 0}, {0xFFF0C468, L_CARPAINT, 0.10f}, {0xFFB01410, L_CARPAINT, 0.05f}, {0xFFA89878, L_CLOTH, 0}, {0xFFE8DCB8, L_WHITE, 0.03f}};
   if (!carB) {
     int len = 0; const unsigned char *d = kx_asset("auta.bin", &len);
     carB = d && len > 4 ? kx_inflate(d + 4, len - 4, (int)le32(d) + 64, &carBn) : NULL;
@@ -665,13 +665,14 @@ int car_part(const char *name, int part, uint32_t paint, MB *out) {
     if (nv < 0 || ni < 0 || nx > end) return 0;
     if (strncmp((const char *)p, name, 16)) { p = nx; continue; }
     for (int k = 0; k < ni; k += 3) {
-      int s = M[I[k * 2] | I[k * 2 + 1] << 8]; if (s > 13 || !(part & (s == 0 ? 1 : 2))) continue;
+      int s = M[I[k * 2] | I[k * 2 + 1] << 8]; if (s > 15 || !(part & (s == 0 ? 1 : s == 3 ? 4 : 2))) continue;
       Vert *v = mb_push(out, 3); uint32_t c = s == 0 ? paint : SL[s].col;
+      int ax = 0; { float n[3] = {0}; for (int j = 0; j < 3; j++) { int i = I[(k + j) * 2] | I[(k + j) * 2 + 1] << 8; for (int e = 0; e < 3; e++) n[e] += (int8_t)N[i * 3 + e]; } for (int e = 1; e < 3; e++) if (fabsf(n[e]) > fabsf(n[ax])) ax = e; }
       for (int j = 0; j < 3; j++) {
         int i = I[(k + j) * 2] | I[(k + j) * 2 + 1] << 8; Vert *q = &v[j]; memset(q, 0, sizeof *q);
         for (int e = 0; e < 3; e++) { q->p[e] = (int16_t)(P[i * 6 + e * 2] | P[i * 6 + e * 2 + 1] << 8) / 8192.0f; q->n[e] = (int8_t)N[i * 3 + e] / 127.0f; }
         float ao = sqrtf(A[i] / 255.0f); ao = 0.12f + 0.88f * ao;
-        if (SL[s].layer == L_CHROME) { q->uv[0] = 0.1f; q->uv[1] = 0.02f; } else { q->uv[0] = q->p[0] * 2.5f + q->p[1] * 0.4f; q->uv[1] = (q->p[2] + q->p[1]) * 2.5f; }
+        if (SL[s].layer == L_CHROME) { q->uv[0] = 0.1f; q->uv[1] = 0.02f; } else { float us = SL[s].layer == L_CLOTH ? 6.0f : SL[s].layer == L_LEATHER ? 1.6f : 3.0f; q->uv[0] = q->p[ax == 0 ? 2 : 0] * us; q->uv[1] = q->p[ax == 1 ? 2 : 1] * us; }
         q->uv[2] = (float)SL[s].layer; for (int e = 0; e < 3; e++) q->c[e] = (uint8_t)(((c >> (16 - 8 * e)) & 255) * ao); q->c[3] = (uint8_t)(SL[s].emis * 255);
       }
     }

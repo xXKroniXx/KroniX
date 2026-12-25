@@ -10,8 +10,8 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', '..', 'assets', 'props', 'auta.bin')
-LAK, BLO, CHR, SZY, GUM, CIE, WNE, REF, TYL, DRE, BIA, DAC, KLO, CZE = range(14)
-# lakier, błotniki, chrom, szyby, guma, cień (podwozie), wnętrze (skóra), reflektor, światło tylne, drewno, biel, dach, klosz taxi, czerwona lampa
+LAK, BLO, CHR, SZY, GUM, CIE, WNE, REF, TYL, DRE, BIA, DAC, KLO, CZE, TAP, ZEG = range(16)
+# lakier, błotniki, chrom, szyby, guma, cień (podwozie), wnętrze (skóra), reflektor, światło tylne, drewno, biel, dach, klosz taxi, czerwona lampa, sukno wnętrza, tarcze zegarów
 
 
 class Car:
@@ -92,7 +92,7 @@ class Cab:
             else: o.append((x0, v * (hw - rr)))
         return np.array(o)
 
-    def build(s, c, slot=LAK, roof=None):
+    def build(s, c, slot=LAK, roof=None, inner=True):
         q = c.q; nc = 5 if q else 2; hw = s.hw; wf, wr = s.wind / (hw - s.rf), s.rear / (hw - s.rr)
         U = [('f', 0), ('f', wf * 0.5), ('f', wf), ('f', 1)] + [('cf', k / nc) for k in range(1, nc)]; xs = [s.x1 - s.rf]
         for a, b in s.wins: xs += [b, a]
@@ -122,6 +122,8 @@ class Cab:
             for sl, f in F.items():
                 if not f: continue
                 f = np.array(f); A = H.reshape(-1, 3)[f]; g = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]); keep = np.linalg.norm(g, axis=1) > 1e-10; w = (g * N.reshape(-1, 3)[f].mean(1)).sum(1) < 0; f[w] = f[w][:, ::-1]; c.add(H, N, f[keep], sl)
+            if inner:  # druga strona ścian: sukno od progu po podsufitkę, z otworami na okna
+                I = H - N * 0.013; f = np.array([t for i in range(n - 1) for j in range(m - 1) if not (i == v0 and isw[j]) for t in ([i * m + j, i * m + j + m, i * m + j + m + 1], [i * m + j, i * m + j + m + 1, i * m + j + 1])]); A = I.reshape(-1, 3)[f]; g = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]); keep = np.linalg.norm(g, axis=1) > 1e-10; w = (g * N.reshape(-1, 3)[f].mean(1)).sum(1) > 0; f[w] = f[w][:, ::-1]; c.add(I, -N, f[keep], TAP)
             for w in sorted(set(isw) - {0}):  # szyby cofnięte za ramkę
                 js = np.flatnonzero(isw == w); a, b = js[0], js[-1] + 1; R = H[v0:v1 + 1, a:b + 1]; M = N[v0:v1 + 1, a:b + 1]; I = R - M * 0.011; f = []; k = b - a + 1
                 for j in range(k - 1): f += [[j, j + k, j + k + 1], [j, j + k + 1, j + 1]]
@@ -157,6 +159,7 @@ def hood(c, xa, xb, ha, hb, ya, yb, y0=0.20, louvers=True):
         rows.append([(xa + (xb - xa) * t, y, z) for z, y in row])
     G = np.array(rows)
     for sd in (1, -1): c.surf(G * [1, 1, sd], LAK, flip=sd < 0)
+    e = np.r_[G[0], G[0][::-1] * [1, 1, -1]] + [0.001, 0, 0]; m = np.tile([xa + 0.001, y0, 0.0], (len(e), 1)); c.both(np.stack([m, e]), LAK)  # gródź: zza szyby nie widać wnętrza maski
     if not c.q: return
     c.tube([(xa, ya + 0.001, 0), (xb, yb + 0.001, 0)], 0.0035, CHR, 6)
     if louvers:
@@ -189,7 +192,7 @@ def radiator(c, x, hw, y0, y1, arch=0.03, bars=15, orn=True):
     G = np.array([out(d, x + X) for X, d in prof])
     for sd in (1, -1): c.surf(G * [1, 1, sd], CHR, flip=sd < 0)
     e = np.array(out(0.030, x + 0.012)); m = e.copy(); m[:, 2] = 0
-    for sd in (1, -1): c.surf(np.stack([m, e]) * [1, 1, sd], CIE, flip=sd < 0, N=np.tile([1.0, 0, 0], (2, len(e), 1)) * (1 if sd > 0 else -1))
+    c.both(np.stack([m, e]), CIE); c.both(np.stack([m, e]) * [1, 1, -1], CIE)
     if c.q:
         for k in range(bars):
             z = (hw - 0.034) * (2 * (k + 0.5) / bars - 1); y = y1 - 0.032 + arch * (1 - (z / hw) ** 2); c.box(x + 0.016, y0 + 0.028, z - 0.0032, x + 0.026, y, z + 0.0032, CHR)
@@ -311,11 +314,63 @@ def deck(c, cab, xe, y1, y0=0.20, hw1=0.24):
         c.tube([(G[-5, -1, 0], G[-5, -1, 1] + 0.012, z) for z in np.linspace(-0.035, 0.035, 4)], 0.005, CHR)
 
 
+def pad(c, prof, zc, h, slot, n=15, r=0.022, tuft=0.004, pl=0):
+    """poducha: zamknięty wypukły profil (x, y) wzdłuż z, zaokrąglone końce, przeszycia co pl"""
+    p = np.array(prof, float); k = 3 if c.q else 2; p = np.concatenate([spline(np.array([p[i - 1], p[i], p[(i + 1) % len(p)], p[(i + 2) % len(p)]]), 3 * k + 1)[k:2 * k] for i in range(len(p))]) if c.q else p; p = np.r_[p, p[:1]]; m = p[:-1].mean(0)
+    e = np.linspace(0, 1, 4 if c.q else 2); z = np.r_[-h + r * (1 - np.cos(e * np.pi / 2)), np.linspace(-h + r, h - r, n if c.q else 2)[1:-1], h - r * (1 - np.cos(e[::-1] * np.pi / 2))]; q = np.r_[np.sin(e * np.pi / 2), np.ones((n if c.q else 2) - 2), np.sin(e[::-1] * np.pi / 2)]
+    s = 1 - 0.13 * (1 - q); w = np.abs(np.sin((z / pl) * np.pi)) ** 0.5 if pl and c.q else np.ones(len(z)); d = p - m; l = np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6)
+    G = np.array([np.c_[m + d * s[i] - d / l * tuft * (1 - w[i]), np.full(len(p), zc + z[i])] for i in range(len(z))]); du, dv = np.gradient(G, axis=0), np.gradient(G, axis=1); f = (np.cross(du, dv)[..., :2] * (G[..., :2] - m)).sum() < 0; c.surf(G, slot, flip=f, wrap=True)
+    for i, sg in ((0, -1), (-1, 1)): N = np.tile([0, 0, float(sg)], (2, len(p), 1)); E = np.stack([np.tile([m[0], m[1], G[i, 0, 2]], (len(p), 1)), G[i]]); g = np.cross(E[1, 0] - E[0, 0], E[1, 1] - E[0, 0])[2]; F = [[0, len(p) + j, len(p) + j + 1] if g * sg > 0 else [0, len(p) + j + 1, len(p) + j] for j in range(len(p) - 1)]; c.add(E, N, F, slot)
+
+
+def bench(c, b, h, yb, yf=0.246, ys=0.325, slot=WNE, zc=0.0):
+    """kanapa: siedzisko i oparcie (b = położenie oparcia, yb = jego góra)"""
+    pad(c, [(b - 0.01, yf + 0.015), (b + 0.195, yf + 0.015), (b + 0.215, yf + 0.045), (b + 0.200, ys), (b + 0.10, ys + 0.004), (b, ys - 0.008)], zc, h, slot, pl=0.0833)
+    pad(c, [(b + 0.020, ys - 0.015), (b + 0.012, ys + 0.07), (b - 0.014, yb - 0.02), (b - 0.040, yb), (b - 0.066, yb - 0.025), (b - 0.058, ys), (b - 0.050, yf), (b - 0.01, yf)], zc, h, slot, pl=0.0833)
+
+
+def inside(c, cab, benches, xw, slot=WNE, zd=-0.15, crank=()):
+    """kabina: podłoga, kanapy, deska z zegarami, kolumna kierownicy, pedały, dźwignie, lusterko; kierowca po lewej (z < 0)"""
+    hw, x1, bl = cab.hw - 0.03, cab.x1 - 0.013, cab.belt; c.box(cab.x0 + 0.03, 0.236, -hw, x1 + 0.004, 0.246, hw, GUM)
+    for b in benches: bench(c, b, hw - 0.012, min(bl + 0.055, 0.61), slot=slot)
+    zs = np.linspace(-hw + 0.004, hw - 0.004, 5); P = [(x1, bl + 0.006), (x1 - 0.035, bl + 0.004), (x1 - 0.060, bl - 0.012), (x1 - 0.066, bl - 0.040), (x1 - 0.060, bl - 0.105), (x1 - 0.045, bl - 0.118), (x1, bl - 0.118)]; P = spline(P, 19) if c.q else P
+    c.surf(np.array([[(x, y, z) for z in zs] for x, y in P]), DRE, flip=False); c.tube([(xw + 0.004, 0.0 + s_wheel(cab), zd), (x1 - 0.002, s_wheel(cab) - 0.082, zd)], 0.008, CIE, 8)
+    if not c.q: return
+    xd, yd = x1 - 0.0665, bl - 0.055; c.surf(np.array([[(xd + 0.0005 - 0.004 * (1 - (a / 1.0) ** 6), yd + 0.036 * v, w * 0.115) for a, w in ((v, u) for u in np.linspace(-1, 1, 13))] for v in np.linspace(-1, 1, 7)]), CHR, flip=True)
+    for z, r in ((-0.072, 0.027), (0.0, 0.030), (0.072, 0.027)):
+        c.lathe([(0.004, r * 1.14), (-0.006, r * 1.12), (-0.009, r * 1.04), (-0.006, r * 0.97)], CHR, (xd, yd, z), 'x', 22, out=-1); c.lathe([(-0.0065, r * 0.99), (-0.0065, 0.0005)], ZEG, (xd, yd, z), 'x', 22, out=-1); a = 2.2 if z < 0 else 0.7 if z > 0 else -2.4; d = np.array([0, np.sin(a), np.cos(a)]); o = np.array([xd - 0.0078, yd, z]); q = np.array([0, d[2], -d[1]]) * 0.0014
+        A = [o - d * r * 0.2 + q, o + d * r * 0.78 + q * 0.3, o + d * r * 0.78 - q * 0.3, o - d * r * 0.2 - q]; g = np.cross(A[1] - A[0], A[3] - A[0])[0]; c.quad(*(A if g < 0 else A[::-1]), CZE)
+        for k in range(10): a = -0.7 + k * 0.51; d = np.array([0, np.sin(a), np.cos(a)]); q = np.array([0, d[2], -d[1]]) * 0.0007; A = [o + d * r * 0.76 + q, o + d * r * 0.92 + q, o + d * r * 0.92 - q, o + d * r * 0.76 - q]; g = np.cross(A[1] - A[0], A[3] - A[0])[0]; c.quad(*(A if g < 0 else A[::-1]), CIE)
+    for y0, y1, z0, z1 in ((bl - 0.092, bl - 0.022, 0.135, 0.272),):  # schowek
+        for a, b in (((y0, z0), (y0, z1)), ((y1, z0), (y1, z1)), ((y0, z0), (y1, z0)), ((y0, z1), (y1, z1))): c.tube([(xd + 0.001, a[0], a[1]), (xd + 0.001, b[0], b[1])], 0.0014, CIE, 5)
+    for z in (0.203, -0.235, -0.205): c.lathe([(0.004, 0.004), (-0.010, 0.0045), (-0.013, 0.007), (-0.018, 0.0065), (-0.020, 0.001)], CHR, (xd, bl - 0.032, z), 'x', 12, out=-1)
+    for z in (-0.055, 0.0, 0.055): c.box(x1 - 0.055, 0.268, zd + z - 0.013, x1 - 0.049, 0.300, zd + z + 0.013, GUM); c.tube([(x1 - 0.05, 0.284, zd + z), (x1 - 0.005, 0.300, zd + z)], 0.004, CIE, 6)
+    c.tube(spline([(xw - 0.015, 0.246, 0.0), (xw - 0.035, 0.34, -0.004), (xw - 0.085, 0.425, -0.022)], 8), 0.0045, CHR, 8); c.lathe([(-0.013, 0.001), (-0.010, 0.009), (0.0, 0.0125), (0.010, 0.009), (0.013, 0.001)], BLO, (xw - 0.088, 0.436, -0.024), 'y', 14); c.lathe([(0, 0.026), (0.010, 0.022), (0.026, 0.008), (0.03, 0.005)], GUM, (xw - 0.015, 0.246, 0), 'y', 14)
+    c.tube([(xw - 0.0, 0.246, 0.045), (xw - 0.07, 0.375, 0.05)], 0.004, CHR, 6)  # hamulec ręczny
+    if cab.wind: c.box(x1 - 0.034, cab.sh - 0.040, -0.052, x1 - 0.026, cab.sh - 0.014, 0.052, BLO); c.quad((x1 - 0.0345, cab.sh - 0.038, -0.050), (x1 - 0.0345, cab.sh - 0.038, 0.050), (x1 - 0.0345, cab.sh - 0.016, 0.050), (x1 - 0.0345, cab.sh - 0.016, -0.050), CHR); c.tube([(x1 - 0.026, cab.sh - 0.024, 0), (x1 - 0.004, cab.sh - 0.004, 0)], 0.0035, CHR, 6)
+    for x in crank:  # korbki szyb, podłokietniki
+        for sd in (1, -1):
+            z = sd * (cab.z(bl - 0.06) - 0.014); c.lathe([(0, 0.009), (sd * -0.005, 0.009), (sd * -0.007, 0.004)], CHR, (x, bl - 0.055, z), 'z', 12, out=-sd); c.tube([(x, bl - 0.055, z - sd * 0.006), (x - 0.030, bl - 0.070, z - sd * 0.010)], 0.0028, CHR, 6); c.tube([(x - 0.030, bl - 0.070, z - sd * 0.008), (x - 0.030, bl - 0.070, z - sd * 0.024)], 0.004, BLO, 8)
+            c.box(x - 0.17, bl - 0.115, min(z, z - sd * 0.030), x - 0.02, bl - 0.098, max(z, z - sd * 0.030), slot)
+
+
+def s_wheel(cab): return cab.belt - 0.005
+
+
+def steering(c):
+    """sama kierownica: oś +x (w grze pochylana i obracana), promień 0.088"""
+    a = np.linspace(0, 2 * np.pi, 41 if c.q else 13); R = 0.088; c.tube([(0, R * np.sin(t), R * np.cos(t)) for t in a], 0.0062, BLO, 9)
+    for k in range(4): t = k * np.pi / 2 + 0.785; c.tube([(0.004, 0.012 * np.sin(t), 0.012 * np.cos(t)), (0, R * np.sin(t), R * np.cos(t))], 0.0032, CHR, 6)
+    c.lathe([(0.016, 0.010), (0.004, 0.017), (-0.006, 0.016), (-0.012, 0.008), (-0.013, 0.001)], BLO, (0, 0, 0), 'x', 16); c.lathe([(-0.0125, 0.009), (-0.0145, 0.006), (-0.015, 0.001)], CHR, (0, 0, 0), 'x', 12)
+
+
 def sedan(c, kind='sedan'):
     L, W = 1.05, 0.42; cab = Cab(-0.84, 0.30, 0.345, 0.19, 0.535, 0.735, 0.835, [(-0.02, 0.215), (-0.36, -0.075), (-0.63, -0.42)]).build(c, LAK, DAC if kind != 'police' else None); base(c, L, W, 0.17, 0.62, -0.62, cab, 0.30, 0.90, 0.175)
     cab.band(c, 0.520, 0.533, BLO); cab.band(c, 0.745, 0.752, LAK, 0.006); doors(c, cab, [(-0.045, 0.245, -1), (-0.39, -0.055, -1)]); tank(c, -0.97, -0.70, 0.30, 0.16, 0.24); tyre(c, (-0.93, 0.40, 0), 0.155, 'x', 0.045)
-    if c.q: c.tube([(0.315, 0.80, 0.05), (0.32, 0.60, 0.16)], 0.003, CIE, 5); c.box(0.30, 0.745, -0.30, 0.345, 0.760, 0.30, DAC)
+    inside(c, cab, [-0.12, -0.70], 0.20, crank=(0.13, -0.20))
+    if c.q: c.tube([(0.315, 0.80, 0.05), (0.32, 0.60, 0.16)], 0.0018, CIE, 5); c.box(0.30, 0.745, -0.30, 0.345, 0.760, 0.30, DAC)
     if kind == 'taxi':
+        if c.q: c.box(0.225, 0.545, 0.05, 0.262, 0.600, 0.115, CHR); c.quad((0.2245, 0.560, 0.057), (0.2245, 0.560, 0.108), (0.2245, 0.592, 0.108), (0.2245, 0.592, 0.057), ZEG)  # taksometr
         n = 26
         for r in range(2):
             for k in range(n):
@@ -335,7 +390,7 @@ def sedan(c, kind='sedan'):
 
 
 def coupe(c):
-    cab = Cab(-0.36, 0.27, 0.335, 0.19, 0.525, 0.715, 0.800, [(-0.075, 0.185)], rr=0.12, cap=0.15).build(c, LAK, DAC); base(c, 0.98, 0.41, 0.17, 0.58, -0.58, cab, 0.27, 0.85, 0.170, 0.565, 0.548); deck(c, cab, -0.93, 0.535)
+    cab = Cab(-0.36, 0.27, 0.335, 0.19, 0.525, 0.715, 0.800, [(-0.075, 0.185)], rr=0.12, cap=0.15).build(c, LAK, DAC); base(c, 0.98, 0.41, 0.17, 0.58, -0.58, cab, 0.27, 0.85, 0.170, 0.565, 0.548); deck(c, cab, -0.93, 0.535); inside(c, cab, [-0.19], 0.13, crank=(0.10,))
     cab.band(c, 0.510, 0.523, BLO); doors(c, cab, [(-0.11, 0.215, -1)]); c.box(0.27, 0.722, -0.29, 0.31, 0.736, 0.29, DAC) if c.q else None
     if c.q: [c.tube([(-0.20, 0.555, sd * 0.336), (-0.30, 0.665, sd * 0.330)], 0.006, CHR, 6) for sd in (1, -1)]; tyre(c, (0.58 - 0.245, 0.345, 0.375), 0.158, 'z', 0.042, spokes=20)
 
@@ -347,16 +402,11 @@ def roadster(c):
     G = np.stack([np.array([(x, dip(x, y), z) for x, z in cab.outline(d, U)]) for y, d in zip(ys, ds)])
     for sd in (1, -1): c.surf(G[:6] * [1, 1, sd], LAK, flip=sd < 0); c.surf(G[5:] * [1, 1, sd], WNE, flip=sd < 0)
     c.box(-0.40, 0.24, -0.29, 0.22, 0.27, 0.29, WNE); deck(c, cab, -0.90, 0.505)
-    S = np.array([[(x, y, z) for z in np.linspace(-0.275, 0.275, 23 if q else 5)] for x, y in spline([(0.02, 0.27), (0.03, 0.36), (-0.06, 0.395), (-0.17, 0.380), (-0.225, 0.44), (-0.255, 0.54), (-0.285, 0.555), (-0.31, 0.50)], 18 if q else 7)])
-    S[..., 0] += 0.006 * np.abs(np.sin(np.linspace(0, 11 * np.pi, S.shape[1])))[None]; c.surf(S, WNE)
-    # deska rozdzielcza, szyba w chromie, kierownica, złożony dach
-    c.surf(np.array([[(x, y, z) for z in np.linspace(-0.28, 0.28, 5)] for x, y in ((0.245, 0.54), (0.20, 0.545), (0.175, 0.52), (0.185, 0.44))]), DRE)
+    inside(c, cab, [-0.225], 0.095)
+    # szyba w chromie, złożony dach
     for sd in (1, -1): c.tube([(0.225, 0.50, sd * 0.275), (0.185, 0.725, sd * 0.262)], 0.009, CHR)
     c.tube([(0.185, 0.725, z) for z in np.linspace(-0.262, 0.262, 5)], 0.007, CHR); c.tube([(0.217, 0.545, z) for z in np.linspace(-0.27, 0.27, 5)], 0.007, CHR)
     g = [(0.217, 0.548, -0.266), (0.217, 0.548, 0.266), (0.187, 0.720, 0.258), (0.187, 0.720, -0.258)]; c.quad(*[(x + 0.0025, y, z) for x, y, z in g], SZY); c.quad(*[(x - 0.0025, y, z) for x, y, z in g[::-1]], SZY)
-    a = np.linspace(0, 2 * np.pi, 25 if q else 9); t = np.array([0.35, 0.94, 0]); u = np.array([0, 0, 1.0]); v = np.cross(t, u); v /= np.linalg.norm(v); o = np.array([0.095, 0.515, 0.14]); c.tube([o + 0.085 * (np.cos(k) * u + np.sin(k) * v) for k in a], 0.006, CIE)
-    for k in range(4): c.tube([o, o + 0.085 * (np.cos(k * np.pi / 2 + 0.78) * u + np.sin(k * np.pi / 2 + 0.78) * v)], 0.0035, CHR, 5)
-    c.tube([o, o + [0.10, -0.12, 0]], 0.008, CIE, 6)
     for k, (dy, r) in enumerate(((0.0, 0.040), (0.045, 0.032), (0.078, 0.022))): c.tube([(-0.40 - 0.022 * k - 0.05 * (abs(z) / 0.30) ** 3 * -1, 0.535 + dy - 0.03 * (abs(z) / 0.30) ** 4, z) for z in np.linspace(-0.30, 0.30, 13 if q else 5)], r * np.r_[0.55, np.ones(11 if q else 3), 0.55], DAC, 10)
     doors(c, type('D', (), dict(line=cab.line, z=cab.z, belt=0.47, sh=0.445))(), [(-0.10, 0.17, -1)]); tyre(c, (0.57 - 0.255, 0.355, 0.368), 0.166, 'z', 0.042, spokes=20) if q else None
 
@@ -364,7 +414,7 @@ def roadster(c):
 def limo(c):
     cab = Cab(-1.12, 0.42, 0.370, 0.19, 0.555, 0.765, 0.875, [(0.09, 0.33), (-0.35, -0.03), (-0.66, -0.41), (-0.92, -0.72)], rr=0.15, wind=0.28, rear=0.15).build(c, LAK, DAC); base(c, 1.36, 0.45, 0.18, 0.88, -0.82, cab, 0.42, 1.20, 0.190, 0.60, 0.585, side_spare=True)
     cab.band(c, 0.540, 0.553, CHR); cab.band(c, 0.775, 0.782, LAK, 0.006); doors(c, cab, [(0.04, 0.36, -1), (-0.38, -0.01, 1)]); tank(c, -1.29, -0.95, 0.32, 0.16, 0.24)
-    c.box(-1.30, 0.26, -0.27, -1.135, 0.50, 0.27, LAK)  # kufer
+    inside(c, cab, [0.0, -0.95], 0.32, crank=(0.24, -0.16)); c.box(-1.30, 0.26, -0.27, -1.135, 0.50, 0.27, LAK)  # kufer
     if c.q:
         for z in (-0.16, 0.16): c.box(-1.304, 0.255, z - 0.014, -1.13, 0.506, z + 0.014, WNE)
         c.box(-1.308, 0.40, -0.02, -1.298, 0.43, 0.02, CHR); c.box(0.42, 0.778, -0.32, 0.465, 0.792, 0.32, DAC)
@@ -373,19 +423,20 @@ def limo(c):
 
 def van(c):
     cab = Cab(-0.10, 0.36, 0.375, 0.19, 0.560, 0.800, 0.900, [(0.04, 0.275)], rr=0.02, wind=0.29, rear=0).build(c, LAK); base(c, 1.15, 0.47, 0.19, 0.72, -0.68, cab, 0.36, 1.00, 0.185, 0.60, 0.575)
-    b = Cab(-1.10, 0.02, 0.425, 0.20, 0.50, 0.900, 1.010, [], rr=0.05, rf=0.05, tuck=0.0, lean=0.9, cap=0.10, wind=0, rear=0).build(c, LAK, DAC); b.band(c, 0.445, 0.455, BLO); b.band(c, 0.905, 0.917, BLO); doors(c, cab, [(0.00, 0.31, -1)])
+    inside(c, cab, [-0.030], 0.27, crank=(0.20,))
+    b = Cab(-1.10, 0.02, 0.425, 0.20, 0.50, 0.900, 1.010, [], rr=0.05, rf=0.05, tuck=0.0, lean=0.9, cap=0.10, wind=0, rear=0).build(c, LAK, DAC, inner=False); b.band(c, 0.445, 0.455, BLO); b.band(c, 0.905, 0.917, BLO); doors(c, cab, [(0.00, 0.31, -1)])
     for sd in (1, -1):  # jasne pole na szyld
         z = lambda y: sd * (b.z(y) + 0.003); c.surf(np.array([[(x, y, z(y)) for x in (-0.98, -0.10)] for y in (0.53, 0.67, 0.82)]), BIA, flip=sd > 0)
         if c.q: [c.tube([(x0, y0_, z(y0_)), (x1, y1_, z(y1_))], 0.004, BLO, 6) for x0, y0_, x1, y1_ in ((-0.98, 0.53, -0.10, 0.53), (-0.98, 0.82, -0.10, 0.82), (-0.98, 0.53, -0.98, 0.82), (-0.10, 0.53, -0.10, 0.82))]
     x = -1.10 - 0.002
     if c.q:
         c.box(x - 0.002, 0.24, -0.003, x, 0.90, 0.003, CIE); c.box(x - 0.012, 0.50, 0.02, x, 0.52, 0.09, CHR)
-        for sd in (1, -1): c.box(x - 0.004, 0.62, min(sd * 0.09, sd * 0.27), x + 0.004, 0.82, max(sd * 0.09, sd * 0.27), SZY); [c.box(x - 0.010, y, sd * 0.36 - 0.02, x, y + 0.02, sd * 0.36 + 0.04, CIE) for y in (0.32, 0.58, 0.84)]
+        for sd in (1, -1): c.box(x - 0.004, 0.62, min(sd * 0.09, sd * 0.27), x + 0.004, 0.82, max(sd * 0.09, sd * 0.27), BLO); [c.box(x - 0.010, y, sd * 0.36 - 0.02, x, y + 0.02, sd * 0.36 + 0.04, CIE) for y in (0.32, 0.58, 0.84)]
 
 
 def pickup(c):
     cab = Cab(-0.20, 0.30, 0.355, 0.19, 0.545, 0.755, 0.850, [(0.0, 0.215)], rr=0.06, wind=0.27, rear=0.20).build(c, LAK, DAC); base(c, 1.12, 0.44, 0.18, 0.70, -0.66, cab, 0.30, 0.97, 0.180, 0.585, 0.565); cab.band(c, 0.530, 0.543, BLO); doors(c, cab, [(-0.035, 0.245, -1)])
-    x0, x1, h = -1.10, -0.215, 0.385
+    inside(c, cab, [-0.115], 0.205, crank=(0.14,)); x0, x1, h = -1.10, -0.215, 0.385
     for k in range(9 if c.q else 1): w = 2 * h / (9 if c.q else 1); c.box(x0, 0.415, -h + w * k + 0.0015, x1, 0.432, -h + w * (k + 1) - 0.0015, DRE)
     c.box(x0, 0.36, -h, x1, 0.413, h, CIE)
     for sd in (1, -1):
@@ -399,7 +450,7 @@ def pickup(c):
     [c.lathe([(y, r), (y + 0.022, r)], CIE, (-0.42, 0.432, -0.18), 'y', 20) for y, r in ((0.035, 0.099), (0.21, 0.102))]
 
 
-MODELS = {'SEDAN': sedan, 'COUPE': coupe, 'ROADSTER': roadster, 'LIMO': limo, 'TAXI': lambda c: sedan(c, 'taxi'), 'POLICE': lambda c: sedan(c, 'police'), 'VAN': van, 'PICKUP': pickup, 'KOLO': lambda c: tyre(c, (0, 0, 0), 0.17), 'KOLO2': lambda c: tyre(c, (0, 0, 0), 0.17, wire=False, white=False)}
+MODELS = {'SEDAN': sedan, 'COUPE': coupe, 'ROADSTER': roadster, 'LIMO': limo, 'TAXI': lambda c: sedan(c, 'taxi'), 'POLICE': lambda c: sedan(c, 'police'), 'VAN': van, 'PICKUP': pickup, 'KIER': steering, 'KOLO': lambda c: tyre(c, (0, 0, 0), 0.17), 'KOLO2': lambda c: tyre(c, (0, 0, 0), 0.17, wire=False, white=False)}
 DIM = {'SEDAN': (0.42, 0.17, 0.62, -0.62), 'COUPE': (0.41, 0.17, 0.58, -0.58), 'ROADSTER': (0.40, 0.18, 0.57, -0.57), 'LIMO': (0.45, 0.18, 0.88, -0.82), 'TAXI': (0.42, 0.17, 0.62, -0.62), 'POLICE': (0.42, 0.17, 0.62, -0.62), 'VAN': (0.47, 0.19, 0.72, -0.68), 'PICKUP': (0.44, 0.18, 0.70, -0.66)}
 
 
@@ -416,12 +467,14 @@ def ao(P, N, F, wheels, rays=56, far=0.55):
 
 
 def make(name, q):
-    c = Car(q); MODELS[name](c); P, N, F, S = c.done(); wh = []
+    c = Car(q); MODELS[name](c); P, N, F, S = c.done(); wh = []; b = ~(np.linalg.norm(N, axis=1) > 0.5)
+    if b.any():  # środki wachlarzy: normalna z przyległej ścianki
+        g = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); g /= np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-12); M = np.zeros_like(P); [np.add.at(M, F[:, k], g) for k in range(3)]; M /= np.maximum(np.linalg.norm(M, axis=1, keepdims=True), 1e-9); N[b] = np.where(np.linalg.norm(M[b], axis=1, keepdims=True) > 0.5, M[b], [0, 1.0, 0])
     if name in DIM:
         W, wr, wf, wrx = DIM[name]; t = np.linspace(0, 2 * np.pi, 17); g = [(np.cos(a) * wr, np.sin(a) * wr) for a in t]; Q = np.array([(x, y, z) for z in (-0.05, 0.05) for x, y in g]); f = np.array([[k, k + 1, k + 18] for k in range(16)] + [[k, k + 18, k + 17] for k in range(16)])
         wh = [(Q + [x, wr, z], f) for x in (wf, wrx) for z in (W - 0.04, 0.04 - W)]
-        A = ao(P, N, F, wh)
-    else: A = ao(P, N, F, []) * 0.5 + 0.5
+        A = ao(P, N, F[S[F[:, 0]] != SZY], wh)
+    else: A = np.ones(len(P)) if name == 'KIER' else ao(P, N, F, []) * 0.5 + 0.5
     A = np.where(S == BIA, np.maximum(A, 0.7), A)  # pola na szyldy: narożniki leżą pod listwą
     K = np.round(np.c_[P * 8192, N * 100, S, A * 60]).astype(int); _, i, inv = np.unique(K, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); F = inv[F]; F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
     return name + ('' if q else '_L'), P[i], N[i], F, S[i], A[i]
@@ -430,21 +483,24 @@ def make(name, q):
 def job(a): return make(*a)
 
 
+KAB = -0.03
+
+
 def preview(ms, out):
     """szybki podgląd: rzut z buforem głębi, słońce + niebo"""
     from PIL import Image
-    COL = {LAK: (0.10, 0.02, 0.025), BLO: (0.012, 0.012, 0.014), CHR: (0.55, 0.57, 0.6), SZY: (0.02, 0.03, 0.04), GUM: (0.02, 0.02, 0.02), CIE: (0.01, 0.01, 0.01), WNE: (0.12, 0.05, 0.02), REF: (0.8, 0.75, 0.6), TYL: (0.4, 0.01, 0.01), DRE: (0.25, 0.13, 0.05), BIA: (0.6, 0.58, 0.5), DAC: (0.02, 0.02, 0.022), KLO: (0.9, 0.7, 0.3), CZE: (0.6, 0.02, 0.02)}
+    COL = {LAK: (0.10, 0.02, 0.025), BLO: (0.012, 0.012, 0.014), CHR: (0.55, 0.57, 0.6), SZY: (0.02, 0.03, 0.04), GUM: (0.02, 0.02, 0.02), CIE: (0.01, 0.01, 0.01), WNE: (0.12, 0.05, 0.02), REF: (0.8, 0.75, 0.6), TYL: (0.4, 0.01, 0.01), DRE: (0.25, 0.13, 0.05), BIA: (0.6, 0.58, 0.5), DAC: (0.02, 0.02, 0.022), KLO: (0.9, 0.7, 0.3), CZE: (0.6, 0.02, 0.02), TAP: (0.28, 0.23, 0.17), ZEG: (0.75, 0.72, 0.6)}
     import trimesh
     w, h = 760, 430; sheet = Image.new('RGB', (w * 2, h * -(-len(ms) // 1)))
     for r, (nm, P, N, F, S, A) in enumerate(ms):
-        P = P.copy(); V, T, NN, SS, AA = [P], [F], [N], [S], [A]; n = len(P)
+        F = F[S[F[:, 0]] != SZY]; P = P.copy(); V, T, NN, SS, AA = [P], [F], [N], [S], [A]; n = len(P)
         if nm.split('_')[0] in DIM:
             W, wr, wf, wrx = DIM[nm.split('_')[0]]; _, p2, n2, f2, s2, a2 = make('KOLO2' if nm[:3] in ('VAN', 'PIC') else 'KOLO', True)
             for x in (wf, wrx):
                 for z in (W - 0.04, 0.04 - W): V.append(p2 * [wr / 0.17, wr / 0.17, 1] + [x, wr, z]); T.append(f2 + n); NN.append(n2); SS.append(s2); AA.append(a2); n += len(p2)
         V.append(np.array([[-4, 0, -4], [-4, 0, 4], [4, 0, 4], [4, 0, -4]], float)); T.append(np.array([[0, 1, 2], [0, 2, 3]]) + n); NN.append(np.tile([0, 1.0, 0], (4, 1))); SS.append(np.full(4, 99)); AA.append(np.ones(4)); V, T, NN, SS, AA = (np.concatenate(v) for v in (V, T, NN, SS, AA)); m = trimesh.Trimesh(V, T, process=False)
-        for v, eye in enumerate(((2.35, 0.95, 1.75), (-2.3, 0.9, 1.9))):
-            eye = np.array(eye); f = -eye + [0, 0.35, 0]; f /= np.linalg.norm(f); rt = np.cross(f, [0, 1, 0]); rt /= np.linalg.norm(rt); up = np.cross(rt, f); x, y = np.meshgrid((np.arange(w) + 0.5) / w * 2 - 1, 1 - (np.arange(h) + 0.5) / h * 2); k = 0.42; d = f + rt * (x[..., None] * k) + up * (y[..., None] * k * h / w); d = d.reshape(-1, 3); d /= np.linalg.norm(d, axis=1, keepdims=True)
+        for v, eye in enumerate(((-1.1, 1.25, -1.6), (KAB, 0.655, -0.13))):
+            eye = np.array(eye); f = -eye + [0, 0.35, 0] if v == 0 else np.array([1, -0.28, 0.13]); f /= np.linalg.norm(f); rt = np.cross(f, [0, 1, 0]); rt /= np.linalg.norm(rt); up = np.cross(rt, f); x, y = np.meshgrid((np.arange(w) + 0.5) / w * 2 - 1, 1 - (np.arange(h) + 0.5) / h * 2); k = 0.42 if v == 0 else 0.95; d = f + rt * (x[..., None] * k) + up * (y[..., None] * k * h / w); d = d.reshape(-1, 3); d /= np.linalg.norm(d, axis=1, keepdims=True)
             sky = lambda q: np.where(q[:, 1:2] > 0.02, np.array([0.42, 0.50, 0.62]) + 0.45 * np.exp(-np.abs(q[:, 1:2]) * 4), np.array([0.10, 0.095, 0.09])); img = sky(d); l, ri, ti = m.ray.intersects_location(np.tile(eye, (len(d), 1)), d, multiple_hits=False); tr = T[ti]; a, b, c_ = V[tr[:, 0]], V[tr[:, 1]], V[tr[:, 2]]; bc = trimesh.triangles.points_to_barycentric(np.stack([a, b, c_], 1), l)
             nn = (NN[tr] * bc[..., None]).sum(1); nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9); o = (AA[tr] * bc).sum(1)[:, None]; s = SS[tr[:, 0]]; al = np.array([COL.get(int(q), (0.12, 0.12, 0.12)) for q in s]); sun = np.array([0.45, 0.75, 0.5]); sun = sun / np.linalg.norm(sun); sh = ~m.ray.intersects_any(l + nn * 0.003, np.tile(sun, (len(l), 1))); V_ = -d[ri]; back = (nn * V_).sum(1) < -0.05
             E = (0.5 + 0.5 * nn[:, 1:2]) * o * 0.9 + (np.clip((nn * sun).sum(1), 0, 1) * sh)[:, None] * 2.2; R = 2 * (nn * V_).sum(1, keepdims=True) * nn - V_; fr = 0.04 + 0.96 * (1 - np.clip((nn * V_).sum(1), 0, 1))[:, None] ** 5; metal = (s == CHR)[:, None]; gl = np.isin(s, [LAK, BLO, CHR, SZY, KLO, REF])[:, None]; kr = np.where(metal, 0.75, fr * gl); col = al * E * ~metal + sky(R) * kr * (0.3 + 0.7 * o); col[back] = (1, 0, 1); img[ri] = col
