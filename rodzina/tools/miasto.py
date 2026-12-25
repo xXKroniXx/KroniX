@@ -1,10 +1,11 @@
 # Generator dużego miasta (Chicago 1932) -> mapa „miasto”. Wywoływany z tools/maps.py.
 #
-# Układ (kafel = ok. 1,9 m, x na wschód, z na południe, 352 x 224):
+# Układ (kafel = ok. 1,9 m, x na wschód, z na południe, 352 x 288):
 #   zachód-północ  : wzgórza Palos z leśną drogą (mapa wysokości)
 #   zachód-południe: Union Stock Yards, huta, gazownia, bocznica kolejowa
 #   środek         : Polonia, Mała Italia, dzielnice mieszkaniowe, Levee
 #   za rzeką       : Loop (wieżowce, pętla „L”), North Side, Chinatown, stadion
+#   południe (z>224): lotnisko miejskie, tor wyścigów Hawthorne, wesołe miasteczko White City, domki za 63. ulicą
 #   wschód         : Grant Park, Lincoln Park, plaże, autostrada Outer Drive, doki, jezioro
 #
 # Oprócz kafli zapisuje opisy, z których gra buduje geometrię i ruch uliczny:
@@ -14,7 +15,7 @@
 import math
 import random
 
-W, H = 352, 224
+W, H = 352, 288
 # szerokości ulic: (chodnik, jezdnia)
 STREET = {'N': (1, 3), 'S': (2, 3), 'M': (2, 5), 'B': (3, 7)}
 # style budynków (kolejność jak w src/town.c)
@@ -289,14 +290,17 @@ def build(parts_rows):
     st('EW', 'S', 143, 86, 276, 'Roosevelt Road')
     st('EW', 'M', 172, 12, 300, 'Cermak Road')
     st('EW', 'S', 192, 12, 276, '35th Street')
-    st('NS', 'M', 86, 20, 216, 'Ashland Avenue')
-    st('NS', 'M', 165, 20, 216, 'Halsted Street')
+    st('EW', 'M', 226, 46, 276, 'Garfield Boulevard')
+    st('EW', 'M', 266, 86, 276, '63rd Street')
+    st('NS', 'M', 86, 20, 274, 'Ashland Avenue')
+    st('NS', 'M', 165, 20, 274, 'Halsted Street')
+    st('NS', 'M', 226, 226, 274, 'South State Street')
     st('NS', 'S', 198, 20, 198, 'Wells Street')
     st('NS', 'M', 226, 20, 180, 'State Street')
     st('NS', 'S', 248, 80, 180, 'Wabash Avenue')
-    st('NS', 'B', 264, 20, 198, 'Michigan Avenue')
+    st('NS', 'B', 264, 20, 274, 'Michigan Avenue')
     st('NS', 'S', 12, 172, 216, 'Packers Avenue')
-    st('NS', 'M', 46, 146, 216, 'Western Avenue')
+    st('NS', 'M', 46, 146, 234, 'Western Avenue')
     # ================================================================ wklejone dzielnice
     PX, IX, MZ = 95, 129, 110
     c.paste('polonia', parts_rows['polonia'], PX, MZ)
@@ -315,6 +319,30 @@ def build(parts_rows):
     # przecznice przez Polonię i Małą Italię (wąskie)
     for (x0, nm) in ((102, 'Paulina Street'), (143, 'Racine Avenue')):
         st('NS', 'N', x0, 24, 195, nm)
+    # ================================================================ stacje benzynowe i parkingi (place zarezerwowane przed zabudową)
+    YAW = {S_: 0.0, N_: math.pi, E_: math.pi / 2, W_: -math.pi / 2}
+    def lot(x0, z0, x1, z1): c.rect(x0, z0, x1, z1, 'o')
+    def gas(x0, z0, front):
+        """działka 12 x 7 kafli (front N/S) albo 7 x 12 (front W/E)"""
+        w, d = (12, 7) if front in (N_, S_) else (7, 12)
+        lot(x0, z0, x0 + w - 1, z0 + d - 1)
+        c.deco.append(('gasstation', x0 + w / 2.0, z0 + d / 2.0, YAW[front], 1.0))
+    def parkrow(x0, z0, x1, z1, front, booth=True):
+        """plac z jednym rzędem stanowisk przy tylnej krawędzi; front = strona wjazdu"""
+        lot(x0, z0, x1, z1)
+        w, d = x1 - x0 + 1, z1 - z0 + 1
+        ln, dep = (w, d) if front in (N_, S_) else (d, w)
+        n = int((ln - (1.2 if booth else 0.2)) / 1.5)
+        k = dep / 2.0 - 1.5      # środek rzędu od środka placu, w stronę tyłu
+        cx, cz = x0 + w / 2.0, z0 + d / 2.0
+        a = YAW[front]; bx, bz = -math.sin(a) * k, -math.cos(a) * k
+        c.deco.append(('parkrow', cx + bx, cz + bz, a, float(n)))
+        if booth:
+            e = ln / 2.0 - 0.55
+            c.deco.append(('parkbooth', cx + bx + math.cos(a) * e, cz + bz - math.sin(a) * e, a, 1.0))
+    gas(95, 29, W_); gas(107, 150, N_); gas(153, 181, N_); gas(252, 29, N_); gas(252, 181, N_); gas(55, 181, N_); gas(252, 259, S_); gas(95, 235, N_)
+    parkrow(235, 89, 247, 94, S_); parkrow(198, 199, 205, 216, E_); parkrow(148, 102, 164, 106, N_); parkrow(148, 188, 164, 191, S_)
+    parkrow(213, 53, 225, 57, S_); parkrow(205, 163, 214, 171, S_); parkrow(213, 259, 225, 265, S_); parkrow(72, 236, 85, 243, N_); parkrow(148, 235, 164, 240, N_)
     # ================================================================ duże punkty miasta (najpierw)
     B = c.bld
     # Loop
@@ -331,8 +359,6 @@ def build(parts_rows):
     B(152, 150, 13, 10, 5, 'hospital', N_, SIGNS['hospital'])
     B(255, 153, 9, 12, 2, 'showroom', E_, SIGNS['motors'])
     B(235, 181, 14, 9, 2, 'garage', N_, SIGNS['garage'])
-    B(96, 29, 6, 5, 1, 'gas', N_, SIGNS['gasoline'])
-    B(174, 181, 6, 6, 1, 'gas', N_, SIGNS['gasoline'])
     # kościół św. Stanisława (Polonia) i drewniane domki
     B(110, 130, 9, 13, 3, 'church', S_)
     # posiadłość nad jeziorem („willa”)
@@ -402,6 +428,39 @@ def build(parts_rows):
     bl(205, 181, 234, 186, 'vice', sides='N')
     bl(190, 181, 197, 191, 'poor', sides='N')
     bl(248, 199, 263, 216, 'res'); bl(190, 199, 205, 216, 'ware', sides='N')
+    # ================================================================ nowe południe (z > 224)
+    for (z0, z1) in ((235, 265),):
+        bl(174, z0, 179, z1, 'ware', sides='W'); bl(190, z0, 192, z1, 'ware', sides='S')
+        bl(235, z0, 263, z0 + 13, 'res'); bl(235, z1 - 12, 263, z1, 'res', sides='WS')
+    for (x0, x1) in ((95, 142), (143, 164), (190, 225), (235, 263)):
+        bl(x0, 275, x1, 286, 'res' if x0 != 143 else 'poor', sides='N')
+    bl(174, 275, 179, 286, 'ware', sides='N')
+    # lotnisko miejskie: dworzec z wieżą, hangary, płyta, pas żużlowy, trawa
+    c.rect(0, 235, 85, 287, '"', '#')
+    c.rect(6, 244, 84, 251, 'o'); c.rect(72, 235, 75, 243, 'o')
+    c.rect(3, 262, 84, 268, '/'); c.rect(40, 252, 43, 261, '/')
+    c.rect(78, 252, 85, 254, 'o')
+    c.deco.append(('terminal', 59, 239.5, 0, 1.0)); c.deco.append(('hangar', 15, 239.5, 0, 1.0)); c.deco.append(('hangar', 33, 239.5, 0, 1.0))
+    c.deco.append(('trimotor', 58, 247.6, 1.75, 1.0)); c.deco.append(('biplane', 24, 247.5, 0.3, 1.0)); c.deco.append(('biplane', 41, 247.8, -0.5, 1.0)); c.deco.append(('biplane', 10, 256, 2.2, 1.0))
+    c.deco.append(('windsock', 72, 257, 0, 1.0))
+    c.fences.append((46, 235, 53, 235, 1)); c.fences.append((66, 235, 71, 235, 1)); c.fences.append((2, 235, 45, 235, 1))
+    # tor wyścigów konnych Hawthorne
+    c.rect(107, 235, 164, 265, '"', '#')
+    HCX, HCZ, HLX, HR = 136.0, 253.5, 15.0, 10.2      # środek, półdługość prostej, promień łuku
+    for z in range(240, 266):
+        for x in range(107, 165):
+            ex = max(0.0, abs(x + 0.5 - HCX) - HLX); r = math.hypot(ex, z + 0.5 - HCZ)
+            if 6.6 <= r <= HR + 0.6: c.g[z][x] = 'v'
+    c.rect(118, 235, 146, 241, 'o')
+    c.deco.append(('racetrack', HCX, HCZ, 0, 1.0)); c.deco.append(('grandstand', 132, 238.4, 0, 1.0))
+    # wesołe miasteczko White City
+    c.rect(193, 235, 225, 265, '/', '#')
+    for (x0, z0, x1, z1) in ((194, 236, 199, 239), (221, 241, 225, 247), (194, 260, 211, 264)): c.rect(x0, z0, x1, z1, '"', '/')
+    c.deco.append(('whitecity', 211, 235.8, math.pi, 1.0)); c.deco.append(('ferriswheel', 202, 254, 0.35, 1.0)); c.deco.append(('carousel', 216, 249, 0, 1.0))
+    c.deco.append(('tent', 200, 243.5, 0, 1.0)); c.deco.append(('tent', 208, 243, 1, 0.8)); c.deco.append(('bandstand', 209, 256, 0, 0.9))
+    for k, (x, z) in enumerate(((205.5, 239.8), (209, 239.8), (218, 240), (222, 254.5))): c.deco.append(('stall', x, z, 0 if k < 3 else 1.5708, 1.0))
+    # ciąg dalszy bocznicy i pas między 35. ulicą a Garfield
+    c.rect(2, 223, 85, 225, 'l', '#'); c.rect(95, 217, 263, 225, '"', '#')
     # ================================================================ przemysł (zachód-południe)
     bl(55, 181, 85, 191, 'ind')
     bl(19, 181, 45, 191, 'ind')
@@ -472,10 +531,16 @@ def build(parts_rows):
     for z in range(2, 52):
         for x in range(306, shore[z]):
             if c.g[z][x] == '"' and x >= shore[z] - 7: c.g[z][x] = 'v'
-    for z in range(150, 222):
+    for z in range(150, 286):
         for x in range(300, shore[z]):
             if c.g[z][x] in '"#' and x >= shore[z] - 5: c.g[z][x] = 'v'
-    c.rect(277, 172, 317, 222, '"', '#')
+    c.rect(277, 172, 317, 286, '"', '#')      # Kenwood i Jackson Park
+    for z in range(238, 262):
+        for x in range(281, 303):
+            a = ((x - 292) / 8.0) ** 2 + ((z - 250 - 1.6 * math.sin(x * 0.45)) / 7.0) ** 2
+            if a < 1: c.g[z][x] = '~'
+            elif a < 1.7: c.g[z][x] = '/'
+    c.deco.append(('gazebo', 283, 241, 0, 1.0)); c.deco.append(('statue', 280, 264, 1.57, 1.0))
     # molo i latarnia morska
     c.rect(shore[92], 91, 340, 93, '=', '~')
     c.deco.append(('lighthouse', 341.5, 92.5, 0, 1.0)); c.rect(340, 90, 343, 94, 'o', '~')
@@ -483,7 +548,7 @@ def build(parts_rows):
     c.deco.append(('boat', 325, 35, 0.4, 1.0)); c.deco.append(('boat', 330, 98, 1.9, 1.2)); c.deco.append(('freighter', 334, 73.5, 0, 1.0))
     c.deco.append(('boat', 230, 74, 0.05, 1.0)); c.deco.append(('boat', 185, 160, 1.6, 1.0))
     # drzewa w parkach
-    for z in range(8, 222):
+    for z in range(8, 286):
         for x in range(277, 318):
             if c.g[z][x] != '"': continue
             if (x * 73 + z * 151 + x * z * 7) % 100 < 7 and all(c.g[z + dz][x + dx] in '"T' for dx in (-1, 0, 1) for dz in (-1, 0, 1)):
@@ -671,12 +736,16 @@ def build(parts_rows):
     region('villa', 277, 172, 41, 50, 'Kenwood — wille nad jeziorem', 'italia', 0, entry=(3, 17, 'right'))
     region('stockyards', 0, 172, 86, 52, 'Union Stock Yards', 'doki', 0, 'harbor', entry=(16, 5, 'down'))
     region('huta', 0, 112, 86, 60, 'South Works — huta i gazownia', 'doki', 0, 'harbor', entry=(50, 60, 'down'))
+    region('lotnisko', 0, 224, 86, 64, 'Lotnisko Miejskie', 'noc', 0, entry=(74, 6, 'down'))
+    region('hawthorne', 95, 224, 70, 42, 'Tor wyścigów Hawthorne', 'italia', 0, entry=(37, 9, 'down'))
+    region('whitecity', 190, 224, 36, 42, 'White City — wesołe miasteczko', 'italia', 0, entry=(21, 8, 'down'))
+    region('jackson', 277, 222, 41, 64, 'Jackson Park', 'italia', 0, entry=(5, 26, 'right'))
     region('gory', 0, 0, 86, 112, 'Wzgórza Palos', 'polonia', 0, entry=(76, 24, 'left'))
     region('northside', 165, 0, 112, 68, 'North Side', 'noc', 6, entry=(35, 24, 'right'))
-    region('cicero', 86, 0, 9, 224, 'Ashland Avenue (do Cicero)', 'noc', 7, entry=(4, 130, 'down'))
-    region('halsted', 165, 80, 15, 144, 'Halsted Street', 'noc', 0, entry=(4, 40, 'down'))
+    region('cicero', 86, 0, 9, 288, 'Ashland Avenue (do Cicero)', 'noc', 7, entry=(4, 130, 'down'))
+    region('halsted', 165, 80, 15, 208, 'Halsted Street', 'noc', 0, entry=(4, 40, 'down'))
     region('bungalowy', 95, 0, 70, 68, 'Dzielnica bungalowów', 'polonia', 0, entry=(20, 24, 'down'))
-    region('southside', 165, 166, 112, 58, 'South Side', 'noc', 0, entry=(40, 10, 'down'))
+    region('southside', 86, 166, 191, 122, 'South Side', 'noc', 0, entry=(119, 10, 'down'))
     return c
 
 

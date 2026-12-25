@@ -20,13 +20,14 @@ enum {
   L_RAMA, L_RAMA_LAST = L_RAMA + 2, /* ramy okien: 1, 2 i 3x2 szyby w skrzydle */
   L_OKNO, L_OKNO_LAST = L_OKNO + 9, /* okna z pokojem w głębi: 5 po ciemku, 5 z lampą */
   L_PROP0, L_PROP_LAST = L_PROP0 + 13, /* wypalone tekstury mebli i rekwizytów ze skanów (tools/props/bake.py) */
+  L_SIGNS3,
   L_FACE0, L_FACE_LAST = L_FACE0 + 8, /* twarze: 5 męskich, 3 kobiece, dziecko */
   L_COUNT
 };
 
 void tex_generate(void);          /* tworzy tablicę tekstur i ustawia ją w rendererze */
-#define NSIGNS 32
-extern const char *SIGN_TEXT[NSIGNS]; /* szyldy (po 8 rzędów x 2 w warstwach L_SIGNS i L_SIGNS2) */
+#define NSIGNS 48
+extern const char *SIGN_TEXT[NSIGNS]; /* szyldy (po 8 rzędów x 2 w warstwach L_SIGNS, L_SIGNS2 i L_SIGNS3) */
 int street_sign_row(const char *name); /* wiersz tabliczki z nazwą ulicy w L_STREETS (32 wiersze) albo -1 */
 
 /* modele rekwizytów */

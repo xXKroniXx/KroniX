@@ -511,6 +511,7 @@ static void cc(float x, float z, float r, unsigned m) { float c = cosf(Dc->yaw),
 void deco_scan(int i) {
   const unsigned A = KXC_SOLID | KXC_CAR | KXC_BULLET, B = KXC_SOLID | KXC_CAR;
   Dc = &G->deco[i];
+  if (Dc->kind >= DK_GASSTATION) { CDeco one = *Dc; if (one.kind == DK_PARKROW) one.s = 1; Dc = &one; lot_scan(&one, cb, cc); return; }
   switch (Dc->kind) {
     case DK_CHIMNEY: cc(0, 0, 1.05f, A); break;
     case DK_GASHOLDER: cc(0, 0, 5.2f, A); break;
@@ -543,6 +544,12 @@ void deco_build(int i, int lod) {
   float gy = town_terrain(d->x, d->z);
   int sg = lod ? 8 : 18;
   if (lod && (d->kind == DK_CATTLE || d->kind == DK_STALL || d->kind == DK_WOODPILE || d->kind == DK_LOOKOUT)) return;
+  if (d->kind >= DK_GASSTATION) {
+    if (lod && (d->kind == DK_CAROUSEL)) return;
+    loc_begin(); lot_build(i, lod); loc_end(d->x, gy, d->z, d->yaw, d->kind == DK_PARKROW ? 1 : d->s);
+    if (!lod) lot_lights(d, gy);
+    return;
+  }
   loc_begin();
   switch (d->kind) {
     case DK_CHIMNEY: {

@@ -167,7 +167,7 @@ void auto_fix(Car *c, int body) {
 }
 void auto_open(Car *c, int dr, float to) { c->openTo[dr] = to; if (to > 0) c->loose &= ~(1u << dr); }
 float auto_power(const Car *c) {
-  if (c->hp <= 0 || c->burnt || c->fuel <= 0.01f || c->eng < 1) return 0;
+  if (c->hp <= 0 || c->burnt || c->fuel <= 0.01f || c->eng < 1 || (c == &cars[drive < 0 ? 0 : drive] && drive >= 0 && station_filling())) return 0;
   float k = c->hp >= 55 ? 1 : 0.55f + 0.45f * c->hp / 55;
   if (c->hp < 32 && fmodf(g_time * 1.7f + c->hp, 1.0f) < 0.16f) k *= 0.15f; /* gubi zapłon */
   if (c->fuel < 3 && fmodf(g_time * 1.1f, 1.0f) < 0.3f) k *= 0.2f;          /* dławi się resztką paliwa */

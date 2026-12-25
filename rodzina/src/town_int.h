@@ -75,6 +75,11 @@ void rail_chunk(float x0, float z0, float x1, float z1, int lod);
 void rail_scan(void);
 void fence_chunk(float x0, float z0, float x1, float z1);
 void fence_scan(void);
+/* town_lot.c: stacje, parkingi, lotnisko, tor, wesołe miasteczko */
+void lot_scan(const CDeco *d, void (*cb)(float, float, float, float, unsigned), void (*cc)(float, float, float, unsigned));
+void lot_build(int i, int lod);
+void lot_lights(const CDeco *d, float gy);
+void sign_quad(const Face *f, float c, float w, float y0, float y1, float d, int sg); /* szyld na ścianie */
 void furniture_tile(int x, int z); /* wyposażenie chodnika: Tscan → kolizje, inaczej geometria i rekwizyty */
 /* tory kolejki: punkt na trasie */
 int rail_count(void);

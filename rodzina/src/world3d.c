@@ -626,6 +626,7 @@ static void update_player(void) {
       if (shop_enter(sg, sx, sz, atan2f(nx, nz))) return;
     }
     if (world_enemies_alive() == 0 && streetlife_station() >= 0) { ui_open_stations(streetlife_station()); return; }
+    if (world_enemies_alive() == 0 && station_use()) return;
     if (world_enemies_alive() == 0 && auta_use()) return;
     if (world_enemies_alive() == 0 && people_talk()) return;
     int seat = world_enemies_alive() == 0 ? city_seat_at(W.px, W.pz, fx, fz) : -1;
@@ -737,6 +738,7 @@ void world_update(void) {
     if (g_mode != MODE_WORLD) return;
     if (!W.seated && !W.ride && !akcja_active()) combat_update();
   }
+  if (S.maps[W.map].city) station_update(1 / 60.0f);
   cars_update();
   if (!M()->interior) { city_stream(W.px, W.pz, 0); }
   city_props_sounds();
@@ -890,6 +892,7 @@ static void draw_scene(int dyn) {
   cars_draw();
   akcja_draw(); akcja_trunk_draw();
   streetlife_draw();
+  if (S.maps[W.map].city) lots_draw();
   mission_world_draw();
   if (nlineup) draw_lineup();
   if (dbgMan.type >= 0) {
@@ -968,7 +971,7 @@ void world_draw(void) {
 int g_hudOff; /* debug: kadry bez HUD-u i broni */
 void world_draw_ui(void) {
   if (g_hudOff) return;
-  if (!script_blocking()) { if (!akcja_active()) hud_draw(); if (g_mode == MODE_WORLD) { mission_hud(); akcja_hud(); } } /* scena przy aucie ma własny interfejs */
+  if (!script_blocking()) { if (!akcja_active()) hud_draw(); if (g_mode == MODE_WORLD) { mission_hud(); akcja_hud(); if (S.maps[W.map].city) station_hud(); } } /* scena przy aucie ma własny interfejs */
   if (!script_blocking() && !W.trans && g_mode == MODE_WORLD) {
     Ent *t = look_target(NULL);
     char b[128] = "";
@@ -991,10 +994,12 @@ void world_draw_ui(void) {
         int sg;
         if (car_player() < 0 && world_enemies_alive() == 0 && city_shop_at(W.px, W.pz, sinf(W.yaw), cosf(W.yaw), &sg) >= 0 && shop_interior(sg)) {
           int o, c; shop_hours(sg, &o, &c);
-          if (shop_is_open(sg)) snprintf(b, sizeof b, "Wejdź  \xe2\x80\x94  %s  (do %d:00)", shop_name(sg), c % 24);
+          if (o == 0 && c == 24) snprintf(b, sizeof b, "Wejdź  \xe2\x80\x94  %s  (całą dobę)", shop_name(sg));
+          else if (shop_is_open(sg)) snprintf(b, sizeof b, "Wejdź  \xe2\x80\x94  %s  (do %d:00)", shop_name(sg), c % 24);
           else snprintf(b, sizeof b, "%s  \xe2\x80\x94  zamknięte (%d:00–%d:00)", shop_name(sg), o, c % 24);
         }
         else if (car_player() < 0 && world_enemies_alive() == 0 && streetlife_station() >= 0) snprintf(b, sizeof b, "Kolejka „L”  \xe2\x80\x94  stacja %s", town_station_name(streetlife_station()));
+        else if (car_player() < 0 && world_enemies_alive() == 0 && station_prompt()) snprintf(b, sizeof b, "%s", station_prompt());
         else if (car_player() < 0 && world_enemies_alive() == 0 && auta_prompt()) snprintf(b, sizeof b, "%s", auta_prompt());
         else if (car_player() < 0 && world_enemies_alive() == 0 && people_talk_near()) snprintf(b, sizeof b, "Zagadnij");
         else if (!W.seated && world_enemies_alive() == 0 && city_seat_at(W.px, W.pz, sinf(W.yaw), cosf(W.yaw)) >= 0) snprintf(b, sizeof b, "Usiądź");

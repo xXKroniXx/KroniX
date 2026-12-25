@@ -404,7 +404,7 @@ static char shopTitle[48];
 static const struct { int sign; const char *name, *map; const char *items[7]; } SHOPS[] = {
   {0, "Piekarnia", "s_piekarnia", {"chleb", "kawa"}},
   {1, "Delikatesy", "s_delikatesy", {"kanapka", "chleb", "kawa", "whisky"}},
-  {3, "Lombard", "s_lombard", {"naboje_p", "naboje_s", "naboje_t", "kamizelka", "pistolet", "strzelba"}},
+  {3, "Lombard", "s_lombard", {"naboje_p", "naboje_s", "naboje_t", "kamizelka", "pistolet", "strzelba", "wytrychy"}},
   {6, "Trafika", "s_trafika", {"kawa", "whisky"}},
   {7, "Apteka", "s_apteka", {"usl_lekarz", "bandaz", "apteczka"}},
   {9, "Pub", "s_pub", {"whisky", "kanapka"}},
@@ -412,7 +412,8 @@ static const struct { int sign; const char *name, *map; const char *items[7]; } 
   {12, "Sklep spożywczy", "s_delikatesy", {"chleb", "kanapka", "kawa"}},
   {13, "Bar chop suey", "s_chopsuey", {"ryz", "herbata"}},
   {14, "Herbaciarnia", "s_herbaciarnia", {"herbata", "ryz"}},
-  {15, "Narzędzia i broń Gina", "s_lombard", {"naboje_p", "naboje_s", "kamizelka"}},
+  {15, "Narzędzia i broń Gina", "s_lombard", {"narzedzia", "kanister", "wytrychy", "naboje_p", "naboje_s", "kamizelka"}},
+  {30, "Stacja benzynowa", "s_stacja", {"kanister", "narzedzia", "kawa", "kanapka"}},
 };
 const char *shop_interior(int sign) {
   for (int i = 0; i < (int)(sizeof SHOPS / sizeof SHOPS[0]); i++) if (SHOPS[i].sign == sign) return SHOPS[i].map;

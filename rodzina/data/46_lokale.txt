@@ -65,6 +65,14 @@ as lombardzista
 "Jeśli ktoś pyta — nigdy mnie nie widziałeś."
 end
 
+@script s_sklep_stacja
+as stacyjny
+"Benzyna leci przy dystrybutorze. Tu mam kanistry, klucze i gorącą kawę."
+shop kanister narzedzia kawa kanapka
+as stacyjny
+"Niech pan sprawdzi olej. Silnik panu za to podziękuje."
+end
+
 @script s_sklep_trafika
 as trafikant
 "Gazety, papierosy, cygara z Hawany. Kawa z termosu, jak kto chce."

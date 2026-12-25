@@ -189,8 +189,8 @@ static void fire_escape(const Face *f, float s0, float top) {
 }
 
 /* ---------------------------------------------------------------- drzwi, witryny, szyldy */
-static void sign_uv(int sg, int *layer, float *u, float *v) { *layer = sg >= 16 ? L_SIGNS2 : L_SIGNS; sg &= 15; *u = (sg % 2) * 0.5f; *v = (sg / 2) / 8.0f; }
-static void sign_quad(const Face *f, float c, float w, float y0, float y1, float d, int sg) {
+static void sign_uv(int sg, int *layer, float *u, float *v) { *layer = sg >= 32 ? L_SIGNS3 : sg >= 16 ? L_SIGNS2 : L_SIGNS; sg &= 15; *u = (sg % 2) * 0.5f; *v = (sg / 2) / 8.0f; }
+void sign_quad(const Face *f, float c, float w, float y0, float y1, float d, int sg) {
   int L; float u, v;
   sign_uv(sg, &L, &u, &v);
   mb_paint(0xFFFFFFFF, L); P_.emis = 0.22f; P_.flags = VF_NIGHT;

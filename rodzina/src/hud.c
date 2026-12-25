@@ -73,6 +73,13 @@ static void minimap(float al) {
     d2_circle(MX + sx, MY + sy, e->hostile ? 3.6f : 2.6f, e->hostile ? UI_RED : e->ally ? UI_GREEN : e->d->type == ENT_OBJ ? UI_GOLD : 0xFFF3EADA);
   }
   if (m->city) {
+    float lx, lz, nd = 1e9f; int low = car_low_fuel(), ni = -1;
+    if (low) for (int i = 0; town_place(i, DK_GASSTATION, &lx, &lz); i++) { float d = (lx - W.px) * (lx - W.px) + (lz - W.pz) * (lz - W.pz); if (d < nd) { nd = d; ni = i; } }
+    for (int q = 0; q < 2; q++) for (int i = 0; town_place(i, q ? DK_PARKROW : DK_GASSTATION, &lx, &lz); i++) { /* stacje i parkingi; przy pustym baku stacja trzyma się krawędzi */
+      int ed; float sx, sy, d = (lx - W.px) * (lx - W.px) + (lz - W.pz) * (lz - W.pz); ed = !q && i == ni; if (d > 40 * 40 && !ed) continue;
+      blip_xy(lx, lz, &sx, &sy, ed); if (sx * sx + sy * sy > (MR - 6) * (MR - 6) && !ed) continue;
+      d2_circle(MX + sx, MY + sy, 7, 0xD0140D09); d2_circle(MX + sx, MY + sy, 5.8f, q ? 0xFF2A5A9A : 0xFFC25A18); d2_text_c(FONT_BOLD, 10, MX + sx, MY + sy - 6.5f, q ? "P" : "B", 0xFFF8F0DC);
+    }
     law_blips(MX, MY, TS, ca, sa, MR - 9);
     mission_blips(MX, MY, TS, ca, sa, MR - 9);
     float ex, ez;

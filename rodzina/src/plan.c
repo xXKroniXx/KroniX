@@ -242,6 +242,12 @@ void plan_draw(void) {
         if (zoom > 1.5f) label_c(0, FONT_BOLD, 14, X, Y + 8, POI[k].txt, POI[k].c);
       }
     }
+    static const struct { int kind; const char *t, *txt; u32 c; } PL[2] = {{DK_GASSTATION, "B", "Benzyna", 0xFFC25A18}, {DK_PARKROW, "P", "Parking", 0xFF2A5A9A}};
+    for (int q = 0; q < 2; q++) { float gx, gz; for (int i = 0; town_place(i, PL[q].kind, &gx, &gz); i++) {
+      float X = vx + gx * vs, Y = vy + gz * vs, r = zoom > 1.5f ? 10 : 7;
+      d2_circle(X, Y, r + 1.5f, 0xFF2A1C18); d2_circle(X, Y, r, PL[q].c); d2_text_c(FONT_BOLD, r * 1.5f, X, Y - r * 0.95f, PL[q].t, 0xFFF8F0DC);
+      if (zoom > 2.2f) label_c(0, FONT_BOLD, 13, X, Y + 10, PL[q].txt, PL[q].c);
+    } }
     float ox, oz;
     for (int k = 0, r; (r = garage_marker(k, &ox, &oz)) != 0; k++) {
       if (r < 0) continue;

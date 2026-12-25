@@ -893,7 +893,9 @@ const char *SIGN_TEXT[NSIGNS] = {
   "BAKERY", "DELICATESSEN", "BARBER SHOP", "PAWN SHOP", "HARDWARE", "LAUNDRY", "TOBACCO", "PHARMACY",
   "TRATTORIA BELLA NAPOLI", "O'HARA'S PUB", "HOTEL LEXINGTON", "TAILOR", "GROCERY", "CHOP SUEY", "TEA HOUSE", "GINO'S TOOLS",
   "LAKE STATE BANK", "MAJESTIC THEATRE", "CITY GARAGE", "GRAND HOTEL", "DINER", "FLOWERS", "BOOKS", "JEWELER",
-  "SHOE REPAIR", "MUSIC STORE", "DAILY HERALD", "POLICE", "HOSPITAL", "MOTOR CARS", "GASOLINE", "BILLIARDS"};
+  "SHOE REPAIR", "MUSIC STORE", "DAILY HERALD", "POLICE", "HOSPITAL", "MOTOR CARS", "GASOLINE", "BILLIARDS",
+  "MUNICIPAL AIRPORT", "U.S. AIR MAIL", "HAWTHORNE PARK", "PARKING 25\xc2\xa2", "WHITE CITY", "GAS 18\xc2\xa2", "HATS", "BUTCHER",
+  "FISH MARKET", "RADIO", "PHOTO STUDIO", "ICE CREAM", "TOYS", "FURS", "APARTMENTS", "FURNISHED ROOMS"};
 static void t_signs(int base) {
   for (int r = 0; r < 8; r++)
     for (int c = 0; c < 2; c++) {
@@ -1245,6 +1247,7 @@ void tex_generate(void) {
       case L_POSTER3: poster("A CENTURY OF", "1933", "PROGRESS \xe2\x80\xa2 CHICAGO", 0x1A3A3A, 0xF0E6D0, 0xF0B850, 481); break;
       case L_SIGNS: t_signs(0); break;
       case L_SIGNS2: t_signs(16); break;
+      case L_SIGNS3: t_signs(32); break;
       case L_NEON: t_neon(); break;
       case L_TABLECLOTH: t_tablecloth(); break;
       case L_LEATHER: t_leather(); break;

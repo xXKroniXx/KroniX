@@ -21,6 +21,7 @@ speaker kucharz "Kucharz" kelner
 speaker herbaciarka "Pani Mei" helena
 speaker lombardzista "Lombardzista" mickey
 speaker trafikant "Trafikant" robotnik
+speaker stacyjny "Pracownik stacji" robotnik
 speaker maitre "Kierownik sali" kelner
 speaker bronek "Bronek" bronek
 speaker zoska "Zośka" zoska

@@ -62,7 +62,7 @@ void world_look(float dx, float dy);
 /* ------------------------------------------------------------------ dane fabuły */
 #define MAX_MAPS 48
 #define MAX_MAP_W 360
-#define MAX_MAP_H 232
+#define MAX_MAP_H 296
 #define MAX_ENTS 256
 #define MAX_REGIONS 32
 #define MAX_ITEMS 64
@@ -115,7 +115,7 @@ typedef struct { short x0, z0, x1, z1; u8 kind; } CFence;
 #define CM_BLD 700
 #define CM_RAIL 8
 #define CM_STATION 16
-#define CM_DECO 200
+#define CM_DECO 260
 #define CM_FENCE 80
 typedef struct CityDef {
   CStreet st[CM_STREET]; int nst;
@@ -133,7 +133,10 @@ typedef struct CityDef {
 } CityDef;
 enum { DK_CHIMNEY, DK_GASHOLDER, DK_WATERTOWER, DK_STOCKGATE, DK_CATTLE, DK_BOXCAR, DK_TANKCAR, DK_LOCO, DK_SILO, DK_CRANE,
        DK_FOUNTAIN, DK_STATUE, DK_BANDSTAND, DK_GAZEBO, DK_LIGHTHOUSE, DK_BOAT, DK_FREIGHTER, DK_CABIN, DK_WOODPILE,
-       DK_LOOKOUT, DK_RADIOMAST, DK_LUMBER, DK_COAL, DK_STALL, DK_COUNT };
+       DK_LOOKOUT, DK_RADIOMAST, DK_LUMBER, DK_COAL, DK_STALL,
+       /* town_lot.c */
+       DK_GASSTATION, DK_PARKROW, DK_PARKBOOTH, DK_TERMINAL, DK_HANGAR, DK_TRIMOTOR, DK_BIPLANE, DK_WINDSOCK, DK_RACETRACK, DK_GRANDSTAND,
+       DK_WHITECITY, DK_FERRIS, DK_CAROUSEL, DK_TENT, DK_COUNT };
 
 typedef struct {
   char id[24], name[48], music[24], bg[24];
@@ -236,6 +239,16 @@ void plan_draw(void);
 int town_crossing(float x, float z, int ns, int *state); /* skrzyżowanie w pobliżu: 1 = ze światłami, 0 = bez, -1 = brak */
 int town_station_count(void);                      /* stacje kolejki „L” */
 const char *town_station_name(int i);
+int town_park_spot(int k, float *x, float *z, float *ang);   /* k-te stanowisko na parkingach (town_lot.c) */
+int town_pump_near(float x, float z, float r, float *px, float *pz);
+int town_place(int i, int kind, float *x, float *z);
+void lots_draw(void);
+int station_filling(void);                        /* stacja.c: tankowanie */
+const char *station_prompt(void);
+int station_use(void);
+void station_update(float dt);
+void station_hud(void);
+int car_low_fuel(void);                           /* gracz jedzie na resztce paliwa */
 int town_station_spot(int i, int side, float *x, float *z, float *yaw); /* dół schodów na peron */
 float town_station_s(int i, int *rail);            /* położenie stacji na trasie */
 const char *town_street_name(float x, float z, int ns);

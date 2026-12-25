@@ -503,7 +503,8 @@ static void parse_script_line(char *line) {
 /* opis dużego miasta (generator tools/miasto.py) */
 static float fval(int i) { return sval(i) ? (float)atof(sval(i)) : 0.0f; }
 static const char *DECO_NAMES[DK_COUNT] = {"chimney", "gasholder", "watertower", "stockgate", "cattle", "boxcar", "tankcar", "locomotive", "silo", "crane",
-  "fountain", "statue", "bandstand", "gazebo", "lighthouse", "boat", "freighter", "cabin", "woodpile", "lookout", "radiomast", "lumber", "coal", "stall"};
+  "fountain", "statue", "bandstand", "gazebo", "lighthouse", "boat", "freighter", "cabin", "woodpile", "lookout", "radiomast", "lumber", "coal", "stall",
+  "gasstation", "parkrow", "parkbooth", "terminal", "hangar", "trimotor", "biplane", "windsock", "racetrack", "grandstand", "whitecity", "ferriswheel", "carousel", "tent"};
 static int parse_city_line(MapDef *m, const char *c) {
   static const char *KW[] = {"street", "path", "pt", "node", "edge", "b", "rail", "station", "deco", "fence", "area", "hmap", "h"};
   int k = -1;

@@ -288,7 +288,7 @@ static void route_next(Car *c) { /* wybór dalszej drogi na końcu odcinka */
 /* ---------------------------------------------------------------- tworzenie */
 static const int PARKT[8] = {VT_SEDAN, VT_COUPE, VT_SEDAN, VT_PICKUP, VT_VAN, VT_ROADSTER, VT_SEDAN, VT_COUPE};
 static const int TRAFT[16] = {VT_SEDAN, VT_TAXI, VT_VAN, VT_COUPE, VT_SEDAN, VT_PICKUP, VT_TAXI, VT_POLICE, VT_SEDAN, VT_LIMO, VT_ROADSTER, VT_VAN, VT_TAXI, VT_COUPE, VT_SEDAN, VT_PICKUP};
-#define MAXPARK 260
+#define MAXPARK 420
 static struct { float x, z, ang; u8 type, col, taken; } parks[MAXPARK];
 static int nparks;
 #define MAXCAND 2600
@@ -358,6 +358,12 @@ static void graph_init(const MapDef *m) {
       parks[nparks].type = (u8)PARKT[(x * 7 + z * 13) % 8]; parks[nparks].col = (u8)((x * 13 + z * 7) % NCOL); parks[nparks].taken = 0;
       nparks++;
     }
+  for (int k = 0; nparks < MAXPARK && town_park_spot(k, &parks[nparks].x, &parks[nparks].z, &parks[nparks].ang); k++) { /* stanowiska na parkingach: zajęte w dwóch trzecich */
+    unsigned h = (unsigned)k * 2654435761u; h ^= h >> 15;
+    if (h % 100 >= 66) continue;
+    parks[nparks].type = (u8)PARKT[(h >> 8) % 8]; parks[nparks].col = (u8)((h >> 12) % NCOL); parks[nparks].taken = 0;
+    nparks++;
+  }
 }
 /* ruch i parkowanie tylko w okolicy gracza: dalekie auta znikają, nowe pojawiają się poza zasięgiem wzroku */
 static void cop_reloc(Car *c) { /* najbliższa ulica i kierunek ku celowi */

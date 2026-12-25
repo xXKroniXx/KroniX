@@ -835,6 +835,21 @@ shop('s_trafika', 'Trafika', 'noc', [
     'warp 4 6 @powrot 0 0',
 ], look=('ceiling tin', 'lamps globe', 'tint 1.15 0.95 0.75'))
 
+shop('s_stacja', 'Stacja benzynowa', 'noc', [
+    'RRRRRRRRR',
+    'RSSSuSSkR',
+    'R_______R',
+    'R_KKKK__R',
+    'R_______R',
+    'Re__t__XR',
+    'Rk_____kR',
+    'RRRRDRRRR'], [
+    'npc stacyjny_s 4 2 robotnik down s_sklep_stacja',
+    'npc szofer_st 5 5 bronek left - sit',
+    'obj radio_st 7 2 radio down -',
+    'warp 4 7 @powrot 0 0',
+], look=('ceiling tin', 'lamps ceillamp', 'tint 1.1 1.0 0.85'))
+
 shop('salon_aut', 'Salon Harding Motors', 'bar', [
     'QQQQQQQQQQQQQQQQQQQ',
     'Qpqqqqqqqqqqqqqqqpq',
