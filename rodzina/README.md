@@ -179,7 +179,8 @@ a ty kontrolujesz co najmniej 5 dzielnic. Zakończenie zależy od tego, czy zdob
   i strzelają w powietrze, od czterech po nogach. Naprawdę otwierają ogień dopiero, gdy ty zaczniesz strzelać.
 * **Ręce do góry** — **N** podczas pościgu: łagodniejszy wyrok i nikt nie strzela.
 * **Kontrola drogowa** — pierwsze **E** tylko ostrzega, drugie to ucieczka z auta. Bagażnik też mogą przeszukać.
-* **Ucieczka** — zniknij im z oczu (pasek pod gwiazdkami). Pomaga budynek, kolejka „L”, zmiana auta i świeży lakier w warsztacie.
+* **Ucieczka** — zniknij im z oczu (pasek pod gwiazdkami). Skręcaj ostro: radiowozy czasem przestrzeliwują zakręt, tym rzadziej,
+  im więcej gwiazdek. Pomaga też budynek, kolejka „L”, zmiana auta i świeży lakier w warsztacie.
 * **Zatrzymanie** — sąd skazuje za to, co da się udowodnić. W konwoju na komendę Rodzina może cię odbić: szansa rośnie
   z szacunkiem, liczbą ludzi i rozwojem organizacji. Inaczej odsiadka (Spacja przewija resztę wyroku). Ranny trafiasz do szpitala.
 * **Salon Harding Motors** (Michigan Avenue) — czternaście modeli od $190 do $3900, osiem lakierów. Własne auto nie ściąga policji

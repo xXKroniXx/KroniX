@@ -10,7 +10,7 @@
 #include "kx_ui.h"
 #include "town_int.h"
 
-static const float PTS[CR_COUNT] = {14, 20, 32, 16, 9, 12, 34, 45, 18, 10, 10, 10, 10, 26, 0, 0, 0};
+static const float PTS[CR_COUNT] = {14, 20, 32, 16, 9, 10, 34, 45, 18, 10, 10, 10, 10, 15, 0, 0, 0}; /* ucieczka przed mandatem to jedna odznaka, nie dwie */
 static const char *CNAME[CR_COUNT] = {"kradzież auta", "napad na kierowcę", "kradzież radiowozu", "potrącenie", "strzały", "staranowany radiowóz", "atak na policjanta", "zabójstwo policjanta", "włamanie", "przekroczenie prędkości", "przejazd na czerwonym", "stłuczka", "jazda po chodniku", "ucieczka przed patrolem", "niezapłacony mandat", "próba przekupstwa", "ucieczka z konwoju"};
 const char *law_crime_name(int k) { return CNAME[CLAMP(k, 0, CR_COUNT - 1)]; }
 static const float LIMIT[5] = {10, 34, 68, 110, 170};
@@ -45,7 +45,7 @@ static int cop_sees(float x, float y, float z, int patrol) {
   for (int i = 0; i < cars_count(); i++) {
     CarInfo c;
     if (i == car_player() || !cars_info(i, &c) || !c.police || c.hp <= 0 || !(c.cop || (patrol && c.ai)) || (patrol_out(i, 0) && c.cop != 3)) continue;
-    float dx = c.x - x, dz = c.z - z, d2 = dx * dx + dz * dz, r = (c.cop ? 26 : 17) * dg;
+    float dx = c.x - x, dz = c.z - z, d2 = dx * dx + dz * dz, r = (c.cop ? 21 + 0.8f * L.stars : 17) * dg;
     if (d2 < r * r && fabsf(c.y - y) < 6 && world_los(c.x, c.z, x, z) && plyw_seen(c.x, c.z)) return 1;
   }
   return patrol_sees(x, z, dg) || (patrol && people_cop_sees(x, z, 15));
@@ -144,7 +144,7 @@ static void found_cb(int k) {
   Car *c = &cars[drive];
   if (k == 0) { H.gold -= bribe; sfx_play(SFX_CHEST); people_say("POSTERUNKOWY, DROGÓWKA", "Koc, dwa koce i lewarek. Wszystko w porządku. Szerokiej drogi."); ticket_free(); return; }
   if (k == 1) { trunk_take(c); wyrok_note(CR_TICKET, WYK_POLICJA); ui_toast("Policjant zabrał towar z bagażnika"); people_say("POSTERUNKOWY, DROGÓWKA", "Dowód rzeczowy. Pewnie dziś wieczorem wyparuje. Jedź pan."); ticket_free(); return; }
-  law_flee("Ruszył z piskiem opon! Policja za tobą"); law_add_pts(14, CR_FLEE);
+  law_flee("Ruszył z piskiem opon! Policja za tobą"); law_add_pts(8, CR_FLEE);
 }
 static void trunk_cb(int k) {
   if (drive < 0) { ticket_free(); return; }
@@ -319,9 +319,9 @@ void law_update(void) {
   int seen = !inside && !W.ride && W.time % 6 == 0 ? cop_sees(W.px, W.gy, W.pz, 0) : -1;
   if (patrol_raid()) seen = 1; /* wiedzą, w którym budynku siedzisz */
   if (seen == 1) { if (L.seenT > 2.5f && L.stars && car_look() != L.look) ui_toast("Rozpoznali cię!"); L.look = car_look(); L.lx = W.px; L.lz = W.pz; L.ly = W.gy; L.seenT = 0; L.searchT = 0; }
-  else { L.seenT += dt; if (L.seenT > 1.5f) L.searchT += dt * (inside || W.ride ? 1.6f : cop_there() ? 1 : 0.4f); } /* zegar poszukiwań rusza na dobre, gdy ktoś dojedzie na miejsce */
+  else { L.seenT += dt; if (L.seenT > 1.5f) L.searchT += dt * (inside || W.ride ? 1.6f : cop_there() ? 1 : 0.6f); } /* zegar poszukiwań rusza na dobre, gdy ktoś dojedzie na miejsce */
   if (L.seenT < 1.5f) { L.lx = W.px; L.lz = W.pz; L.ly = W.gy; } /* przez chwilę wiedzą, dokąd pobiegłeś */
-  L.limit = 9 + 5.0f * L.stars;
+  L.limit = 8 + 3.6f * L.stars;
   if (L.searchT > L.limit) { if (L.stop == ST_JEDZIE) { wyrok_note(CR_TICKET, WYK_POLICJA); ui_toast("Patrol spisał numery"); } else { ui_toast(drive >= 0 && L.look ? "Zgubiłeś pościg. Numery wozu trafiły na listę" : "Zgubiłeś pościg"); if (L.look && L.stars >= 2) { hot.look = L.look; hot.t = 300; } }
     law_clear(); wyrok_evaded(); sfx_play(SFX_OK); return; }
   if (inside) return;
@@ -342,9 +342,9 @@ void law_update(void) {
   CarInfo me;
   if (L.stop) return;
   if (pc >= 0 && L.fire && ni >= 0 && ncar < 13 && L.seenT < 0.5f && (L.shotT -= dt) <= 0 && cars_info(pc, &me)) {
-    L.shotT = 1.7f - 0.2f * L.stars + rand() % 60 / 100.0f;
+    L.shotT = 2.2f - 0.2f * L.stars + rand() % 60 / 100.0f;
     sfx_play_at(SFX_PISTOL, ncar);
-    if (rand() % 100 < 48) { cars_damage(pc, 3.5f); sfx_play(rand() % 3 ? SFX_HIT : SFX_GLASS); if (rand() % 4 == 0) world_hurt_player(5); }
+    if (rand() % 100 < 38) { cars_damage(pc, 3.0f); sfx_play(rand() % 3 ? SFX_HIT : SFX_GLASS); if (rand() % 4 == 0) world_hurt_player(5); }
   }
 }
 

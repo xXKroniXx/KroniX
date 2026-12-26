@@ -81,12 +81,12 @@ int patrol_exit(int car, int seat, int next) {
   if (!car_side_free(c, seat, side) || crew_door(car, side)) return -1;
   int k = slot_new(); if (k < 0) return -1;
   int ty = cop_face(car, seat), n = crew_start(ty, car, seat, side, 1, 0, next == O_STOP ? 1.15f : 1.6f, NULL); if (n < 0) return -1;
-  of[k] = (Of){O_OUT, car, seat, n, -1, ty, side, next, 0, .stam = 6 + 1.6f * L.stars, .x = c->x, .z = c->z};
+  of[k] = (Of){O_OUT, car, seat, n, -1, ty, side, next, 0, .stam = 4.8f + 1.5f * L.stars, .x = c->x, .z = c->z};
   c->out |= 1 << seat; return k;
 }
 int patrol_spawn(int car, float x, float z, int next) {
   int k = slot_new(); if (k < 0) return -1;
-  of[k] = (Of){next, car, 0, -1, -1, car >= 0 ? cop_face(car, k & 1) : cop_face(-1, k), -1, 0, 0, .stam = 6 + 1.6f * L.stars, .x = x, .z = z};
+  of[k] = (Of){next, car, 0, -1, -1, car >= 0 ? cop_face(car, k & 1) : cop_face(-1, k), -1, 0, 0, .stam = 4.8f + 1.5f * L.stars, .x = x, .z = z};
   if (!ent_make(k, x, z, atan2f(W.px - x, W.pz - z), NULL)) { of[k].st = O_NONE; return -1; }
   return k;
 }
@@ -167,10 +167,10 @@ static void shot_at(int k, Ent *e, int what) { /* 0 w powietrze, 1 w auto, 2 w n
   float d = d2p(e->x, e->z); (void)k;
   e->shootT = 8; sfx_play_at(SFX_PISTOL, d); face_player(e);
   if (what == 1 && drive >= 0) {
-    Car *m = &cars[drive]; int w = rand() % 4, hit = rand() % 100 < 34 - (int)(d * 1.2f);
+    Car *m = &cars[drive]; int w = rand() % 4, hit = rand() % 100 < 26 - (int)d;
     if (hit && !(m->flat >> w & 1)) { m->flat |= 1 << w; sfx_play(SFX_TICK); sfx_play(SFX_SWING); ui_toast("Przestrzelili oponę!"); }
     else if (rand() % 2) { cars_damage(drive, 2.0f); sfx_play(rand() % 3 ? SFX_HIT : SFX_GLASS); }
-  } else if (what == 2 && rand() % 100 < 30 - (int)d) world_hurt_player(6 + rand() % 4);
+  } else if (what == 2 && rand() % 100 < 26 - (int)d) world_hurt_player(6 + rand() % 4);
 }
 
 /* ---------------------------------------------------------------- uścisk: złapał za ubranie */
@@ -194,14 +194,14 @@ static void grab_update(float dt) {
   { float dx = e->x - W.px, dz = e->z - W.pz, d = sqrtf(dx * dx + dz * dz) + 1e-3f, w = 0.47f * K; if (d > w) move_circle(&e->x, &e->z, -dx / d * fminf(0.05f, d - w), -dz / d * fminf(0.05f, d - w), 0.12f, e); }
   if (W.time % 5 == 0) gfx_shake(1);
   if (in.pressed[BTN_FIRE] || in.click) {
-    int ch = G.tries == 0 ? 100 : G.tries == 1 ? 58 : 30; G.tries++; if (two_hold()) ch = ch * 45 / 100;
+    int ch = G.tries == 0 ? 100 : G.tries == 1 ? 72 : 46; G.tries++; if (two_hold()) ch = ch * 60 / 100;
     if (rand() % 100 < ch) {
       static const char *const A[] = {"Au! Stawia opór!", "Ty draniu! Trzymaj go!", "Wyrwał się!"};
       grab_release(1); if (!Su.resist) { Su.resist = 1; wyrok_note(CR_FLEE, WYK_POLICJA); } law_add_pts(5, CR_FLEE); barkT = 0; BARK(0, A, 2.0f); return;
     }
-    sfx_play(SFX_BLOCK); gfx_shake(5); G.t += 0.12f;
+    sfx_play(SFX_BLOCK); gfx_shake(5); G.t += 0.08f;
   }
-  if (G.t > 1.45f - 0.10f * L.stars) patrol_arrest(G.k, 0);
+  if (G.t > 1.75f - 0.10f * L.stars) patrol_arrest(G.k, 0);
 }
 
 /* ---------------------------------------------------------------- zachowanie jednego policjanta */
@@ -221,7 +221,7 @@ static void chase(int k, Ent *e, float dt) {
   if (drive >= 0) {
     Car *m = &cars[drive]; float sp = fabsf(m->speed);
     if (sp < 1.0f && d < 13) {
-      if (door_man() < 0 && stopT > 0.35f && L.stars) { static const char *const A[] = {"Wysiadaj z wozu! Ręce na widoku!", "Zgaś silnik i wysiadaj! Już!", "Koniec jazdy! Otwieraj drzwi!"}; BARK(k, A, 3.0f); go(k, O_DOOR); return; }
+      if (door_man() < 0 && stopT > 0.9f && L.stars) { static const char *const A[] = {"Wysiadaj z wozu! Ręce na widoku!", "Zgaś silnik i wysiadaj! Już!", "Koniec jazdy! Otwieraj drzwi!"}; BARK(k, A, 3.0f); go(k, O_DOOR); return; }
       go(k, O_COVER); return;
     }
     if (own && (sp > 1.6f || d > 13)) { go(k, O_BACK); return; }
@@ -242,7 +242,7 @@ static void chase(int k, Ent *e, float dt) {
   if (o->gT > 0) { o->gT -= dt; e->moving = 0; face_player(e); return; } /* celuje */
   o->whis -= dt; if (o->whis <= 0 && d > 5 && d < 22 && !inside()) { o->whis = 11 + rand() % 60 / 10.0f; if (rand() % 2) { sfx_play_at(SFX_WHISTLE, d * 0.6f); human_gesture(&e->an, clipn("whistle"), 1); } }
   if (d > 0.60f) {
-    float v = o->stam > 0 ? 2.64f + 0.055f * L.stars : 2.00f + 0.09f * L.stars; /* sprint, potem zadyszka; im więcej odznak, tym lepsi biegacze */ o->stam -= dt; if (W.crouch > 0.6f) v *= 0.8f; if (inside()) v = 2.2f;
+    float v = o->stam > 0 ? 2.56f + 0.065f * L.stars : 1.92f + 0.09f * L.stars; /* sprint, potem zadyszka; im więcej odznak, tym lepsi biegacze */ o->stam -= dt; if (W.crouch > 0.6f) v *= 0.8f; if (inside()) v = 2.2f;
     patrol_walk(k, W.px, W.pz, v);
   } else {
     e->moving = 0; face_player(e);
@@ -265,7 +265,7 @@ static void door_step(int k, Ent *e, float dt) {
   e->moving = 0; o->x = e->x; o->z = e->z;
   if (crew_door(drive, side)) return;
   if (!car_open(m->type) && !(m->gone & (side < 0 ? GB_WINL : GB_WINR)) && rand() % 100 < 30 && !o->warned) { o->warned = 1; go(k, O_SMASH); return; } /* zamknięte od środka: pałką w szybę */
-  o->crew = crew_start(o->type, drive, 0, side, 0, 0, 1.30f, &e->an);
+  o->crew = crew_start(o->type, drive, 0, side, 0, 0, 1.15f, &e->an);
   if (o->crew < 0) { patrol_arrest(k, 0); return; }
   crew_hold(o->crew); crew_from(o->crew, e->x, e->z, e->ang); o->yaw = e->ang; ent_hide(k); go(k, O_PULL);
 }
@@ -406,7 +406,7 @@ static void cars_step(float dt) {
     if (c->cop != 1 || c->hp <= 0 || in_ || c->out) continue;
     float d = d2p(c->x, c->z); if (fabsf(c->speed) < 0.7f && d < (S.maps[W.map].city && W.gy < -0.5f ? 14 : foot ? 9.5f : 8.5f) && d < bd && fabsf(c->y - (S.maps[W.map].city ? fmaxf(W.gy, 0) : W.gy)) < 1.2f && world_los(c->x, c->z, W.px, W.pz)) { bd = d; best = i; }
   }
-  if (best < 0 || L.stop || !L.stars || law_hidden() || n >= lim || W.trans || (!foot && stopT < 1.0f - 0.12f * L.stars) || (akcja_active() && foot && L.stars < 3)) return;
+  if (best < 0 || L.stop || !L.stars || law_hidden() || n >= lim || W.trans || (!foot && stopT < 1.9f - 0.18f * L.stars) || (akcja_active() && foot && L.stars < 3)) return;
   int a = patrol_exit(best, 0, O_ORDER), b = cars[best].noPass ? -1 : patrol_exit(best, 1, O_ORDER);
   if (a >= 0 || b >= 0) { cars_cop_set(best, 2); cars[best].waitT = 0; }
 }
@@ -429,7 +429,7 @@ static void block_step(float dt) {
   if (BL.on) {
     BL.t += dt; float d = d2p(BL.x, BL.z);
     if (!BL.seen && d < 42 && drive >= 0 && world_los(BL.x, BL.z, W.px, W.pz)) { BL.seen = 1; ui_toast("Blokada! Omiń ją chodnikiem albo zawróć"); }
-    if ((BL.t > 5 && d > (BL.seen ? 30 : 95)) || BL.t > 60 || !L.stars) { BL.on = 0; BL.cool = 24 - 2.5f * L.stars; for (int q = 0; q < 2; q++) if (car_ok(BL.car[q]) && cars[BL.car[q]].cop == 3) { cars[BL.car[q]].cop = 2; cars[BL.car[q]].keep = 0; } }
+    if ((BL.t > 5 && d > (BL.seen ? 30 : 95)) || BL.t > 60 || !L.stars) { BL.on = 0; BL.cool = 40 - 4 * L.stars; for (int q = 0; q < 2; q++) if (car_ok(BL.car[q]) && cars[BL.car[q]].cop == 3) { cars[BL.car[q]].cop = 2; cars[BL.car[q]].keep = 0; } }
     return;
   }
   if (L.stars < 3 || drive < 0 || BL.cool > 0 || inside() || law_hidden() || L.stop || g_autoplay > 1 || fabsf(cars[drive].speed) < 5.0f || W.time % 20) return;

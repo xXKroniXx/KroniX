@@ -472,7 +472,7 @@ static void cops_stream(void) {
   }
   if (n >= copWant) return;
   if (near >= 0) { cars[near].cop = 1; cars[near].relocT = 1; return; }
-  if (W.time % 90 > 6 || !ncand) return; /* posiłki co półtorej sekundy, spoza kadru */
+  if (W.time % (330 - 45 * CLAMP(copLvl, 1, 5)) > 6 || !ncand) return; /* posiłki co 5 sekund przy jednej odznace, co 2 przy pięciu, spoza kadru */
   int st = rand() % ncand;
   for (int q = 0; q < ncand; q++) {
     int k = (st + q * 37) % ncand;
@@ -606,7 +606,7 @@ void cars_remove(int i) { if (i >= 0 && i < ncars && cars[i].alive && i != drive
 void cars_fix(int i, int body) { if (i >= 0 && i < ncars && cars[i].alive) auto_fix(&cars[i], body); }
 void cars_damage(int i, float d) { if (i >= 0 && i < ncars) cars[i].hp = fmaxf(0, cars[i].hp - d); }
 void cars_cop_set(int i, int st) { if (i >= 0 && i < ncars && cars[i].alive) { if (st == 1 && cars[i].cop != 1) cars[i].relocT = 1; cars[i].cop = st; } }
-void cars_chase(int lvl, float x, float y, float z) { static const char N[6] = {0, 1, 2, 3, 3, 4}; copLvl = CLAMP(lvl, 0, 5); copWant = N[copLvl]; chX = x; chY = y; chZ = z; if (!lvl) copSoft = 0; }
+void cars_chase(int lvl, float x, float y, float z) { static const char N[6] = {0, 1, 2, 2, 3, 4}; copLvl = CLAMP(lvl, 0, 5); copWant = N[copLvl]; chX = x; chY = y; chZ = z; if (!lvl) copSoft = 0; }
 void cars_chase_soft(int on) { copSoft = on; }
 /* miejsce przy krawężniku w pobliżu punktu: auto stoi zgodnie z ruchem prawostronnym */
 /* którym pasem najbliżej stąd do (faceX, faceZ): kierunek wzdłuż ulicy; 0 = bez znaczenia */
@@ -854,7 +854,7 @@ static void ai_drive(int i) {
   else if (c->mis == 1) target *= c->misV;
   else if (c->panicT > 0) target = fminf(VS[c->type].vmax * 0.85f, target * 1.9f + 2);
   else if (i == drive && !rush) target = fminf(VS[c->type].vmax * 0.8f, target * 1.35f) * pilotV; /* spokojny kierowca */
-  else if (c->cop || i == drive) target = fminf(VS[c->type].vmax * 0.82f, target * 1.9f + 1.5f) * (i == drive && pilotV > 0 ? pilotV : 1);
+  else if (c->cop || i == drive) target = fminf(VS[c->type].vmax * (i == drive ? 0.82f : 0.70f + 0.024f * CLAMP(copLvl, 1, 5)), target * 1.9f + 1.5f) * (i == drive && pilotV > 0 ? pilotV : 1);
   else if (copWant) /* syrena w pobliżu: zjedź do krawężnika i zwolnij */
     for (int j = 0; j < ncars; j++) {
       Car *o = &cars[j];
@@ -978,7 +978,7 @@ static void ai_drive(int i) {
   float thr;
   if (block) {
     thr = c->speed > 0.1f ? -1 : 0;
-    if (c->cop && c->stuckT > 14 && c->avoidT <= 0 && block != 2) { c->avoidT = 1.6f; }
+    if ((c->cop || (i == drive && pilotV > 1)) && c->stuckT > 14 && c->avoidT <= 0 && block != 2) { c->avoidT = 1.6f; } /* pośpiech: objeżdża, zamiast czekać */
     if (block == 3 && c->stuckT > 60) { c->lane = 0; if (c->stuckT > 240) { c->avoidT = 2.0f; c->stuckT = 0; } } /* auto porzucone na pasie */
     if (block == 1 && c->stuckT > 260 + i * 13 && c->avoidT <= 0) { c->avoidT = 1.8f; c->stuckT = 0; }
     if (++c->stuckT > 150 && c->hornT <= 0 && !hold) {
@@ -989,10 +989,10 @@ static void ai_drive(int i) {
   } else {
     if (c->stuckT < 900) c->stuckT = 0;
     float e = target - c->speed;
-    if (c->avoidT > 0) { target = fminf(target, c->cop ? 3.4f : 1.8f); e = target - c->speed; }
+    if (c->avoidT > 0) { target = fminf(target, c->cop || (i == drive && pilotV > 1) ? 3.4f : 1.8f); e = target - c->speed; }
     thr = e > 0 ? fminf(1, e * 0.8f + (target > 0.2f ? 0.25f : 0)) : (e < -0.4f ? fmaxf(-1, e * 0.9f) : 0);
     /* gaz, a auto stoi: zakleszczone */
-    if (thr > 0.5f && sp < (c->cop ? 0.45f : 0.25f)) { if ((c->stallT += 1.0f / 60) > (c->cop ? 1.5f : 2.0f)) { /* ruszenie z miejsca trwa, zwłaszcza na mokrym */
+    if (thr > 0.5f && sp < (c->cop ? 0.45f : 0.25f)) { if ((c->stallT += 1.0f / 60) > (i == drive && pilotV > 1 ? 0.8f : c->cop ? 1.5f : 2.0f)) { /* ruszenie z miejsca trwa, zwłaszcza na mokrym */
       c->avoidT = -1.3f - 0.5f * (c->cop ? CLAMP(c->tryN, 0, 3) : 0); c->stallT = 0;
       if (c->cop) { c->tryN++; c->tryT = 3.5f; if (fabsf(da) > 1.5f && c->tryN > 1) { float el = edge_len(c->e); c->dir = !c->dir; c->s = el - c->s; c->turn = 0; c->q = 0; c->lane = 0; route_next(c); } }
     } }
@@ -1023,7 +1023,14 @@ static void cop_drive(int i) {
   int los = fabsf(cy - c->y) < 1.3f && !town_level(c->x, c->y, c->z) && d < 30 && world_los(c->x, c->z, chX, chZ);
   float gx = chX, gz = chZ, dr = d; /* pieszy: wóz zostaje na jezdni, podjeżdża tylko na jej wysokość */
   if (los && shore && chE >= 0) { float y, ex, ez, s = CLAMP(chS, 0.5f, edge_len(chE) - 0.5f); edge_pt(chE, 0, s, &gx, &y, &gz, &ex, &ez); int dd = (gx - c->x) * ex + (gz - c->z) * ez < 0; lane_pt(chE, dd, 0, dd ? edge_len(chE) - s : s, &gx, &y, &gz); dr = sqrtf((gx - c->x) * (gx - c->x) + (gz - c->z) * (gz - c->z)); if (fabsf(y - c->y) > 1.3f) { gx = chX; gz = chZ; dr = d; } }
-  if (!los || (shore && dr > 11 && (c->e != chE || c->turn))) {
+  if (!shore && !copSoft) { /* ostry skręt gracza: kierowca radiowozu czasem hamuje za późno i przestrzeliwuje zakręt; im wyżej, tym rzadziej */
+    static const int MISS[6] = {0, 55, 48, 40, 32, 24}; const Car *p = &cars[drive]; float ha = fabsf(wrap_pi(p->ang - c->ang));
+    if (c->missT == 0 && ha > 0.7f && d < 18 && sp > 2 && fabsf(p->speed) > 1.8f) c->missT = rand() % 100 < MISS[CLAMP(copLvl, 1, 5)] ? 1.3f + rand() % 100 / 100.0f : -1; else if (c->missT < 0 && ha < 0.3f) c->missT = 0;
+  } else c->missT = 0;
+  if (c->missT > 0) { c->missT -= 1.0f / 60; if (c->missT <= 0) c->missT = -1; v->throttle = c->speed > 0.9f ? -1 : 0; v->brakeIn = c->speed > 0.9f ? 0 : 1; v->steerIn = 0; v->handbrake = 0; return; }
+  int pass = 0; /* gracz jedzie z naprzeciwka: do trzech odznak nie zajeżdżają mu drogi, przy czterech co drugi, tylko mijają go swoim pasem i zawracają */
+  if (los && !shore && !copSoft && (copLvl <= 3 || (copLvl == 4 && (i & 1)))) { const Car *p = &cars[drive]; float to = (fwdx(p->ang) * -dx + fwdz(p->ang) * -dz) / fmaxf(d, 0.1f); pass = d < 20 && p->speed > 0.8f && to > 0.45f && fwdx(p->ang) * fwdx(c->ang) + fwdz(p->ang) * fwdz(c->ang) < 0.3f; }
+  if (!los || pass || (shore && dr > 11 && (c->e != chE || c->turn))) {
     if (c->relocT) { if (c->relocT == 1 || --c->relocT == 0) { cop_reloc(c); c->relocT = 0; c->stuckT = 0; } }
     ai_drive(i);
     return;
@@ -1036,10 +1043,10 @@ static void cop_drive(int i) {
     target = pv < 1.0f || drive < 0 ? (d > 4.5f ? fminf(6.5f, sqrtf(2 * 2.4f * gr * (d - 4.35f)) + 0.2f) : 0) : fminf(VS[c->type].vmax * 0.9f, fmaxf(0, pv + (d - 6.0f) * 0.6f));
   }
   else if (shore) { float q = fminf(d - 4.1f, dr - 1.0f); target = q > 0.3f ? fminf(9.5f, sqrtf(2 * 3.4f * gr * q) + 0.4f) : 0; }
-  else if (pv < 1.0f) target = d > 3.5f ? fminf(8, sqrtf(2 * 3.2f * gr * (d - 3.2f)) + 0.3f) : 0;
-  else { /* przy jednej i dwóch odznakach trzymają odstęp i nie taranują; im wyżej, tym bliżej zderzaka i szybciej nadrabiają */
-    static const float GAP[6] = {5, 5.2f, 4.6f, 3.8f, 3.1f, 2.3f}, UP[6] = {1, 1.5f, 1.9f, 2.1f, 2.6f, 3.1f};
-    int k = CLAMP(copLvl, 1, 5); target = fminf(VS[c->type].vmax, fmaxf(0, pv + CLAMP((d - GAP[k]) * (d < GAP[k] ? 1.1f : 0.32f), -4, UP[k])));
+  else if (pv < 1.0f) { static const float ST[6] = {5, 5.0f, 4.7f, 4.1f, 3.6f, 3.4f}; float q = d - ST[CLAMP(copLvl, 1, 5)]; target = q > 0 ? fminf(8, sqrtf(2 * 3.2f * gr * (q + 0.3f)) + 0.3f) : 0; }
+  else { /* przy niskich odznakach trzymają odstęp i nie taranują; im wyżej, tym bliżej zderzaka i szybciej nadrabiają */
+    static const float GAP[6] = {5, 6.6f, 6.0f, 5.2f, 4.5f, 3.8f}, UP[6] = {1, 0.5f, 0.9f, 1.3f, 1.7f, 2.2f};
+    int k = CLAMP(copLvl, 1, 5); target = fminf(VS[c->type].vmax * (0.80f + 0.04f * k), fmaxf(0, pv + CLAMP((d - GAP[k]) * (d < GAP[k] ? 1.1f : 0.32f), -4, UP[k])));
   }
   if (c->avoidT < 0) { /* cofanie po zakleszczeniu */
     c->avoidT = fminf(0, c->avoidT + 1.0f / 60);
@@ -1058,7 +1065,7 @@ static void cop_drive(int i) {
   }
   float da = wrap_pi(atan2f(-(tz - c->z), tx - c->x) - c->ang) + CLAMP(side, -0.9f, 0.9f);
   float wb = VS[c->type].wfx - VS[c->type].wrx, st = CLAMP(atanf(2 * wb * sinf(CLAMP(da, -1.5f, 1.5f)) / fmaxf(1.6f, fminf(d, 6))) / kxv_steer_limit(v, sp), -1, 1);
-  if (fabsf(da) > 0.5f) target = fminf(target, 2.9f + 0.22f * CLAMP(copLvl, 1, 5)); /* na ostrych zakrętach da się go zgubić */
+  if (fabsf(da) > 0.5f) target = fminf(target, 2.5f + 0.22f * CLAMP(copLvl, 1, 5)); /* na ostrych zakrętach da się go zgubić */
   if (fabsf(da) > 2.0f && sp < 3 && d < 12) { c->avoidT = -1.1f; }
   float e = target - c->speed;
   v->throttle = e > 0 ? fminf(1, e * 0.8f + (target > 0.2f ? 0.25f : 0)) : (e < -0.4f ? fmaxf(-1, e * 0.8f) : 0);
