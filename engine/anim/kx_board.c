@@ -48,24 +48,19 @@ void kxb_stand(const KxSeat *s, int out, float *x, float *z, float *yaw) {
   KxFigure f; memset(&f, 0, sizeof f); V3 p = out ? at_out(s, &f) : at_door(s, &f);
   *x = p.x; *z = p.z * s->side; *yaw = (out ? 12 : 84) * DEG * -s->side;
 }
-void kxb_wheel_hands(KxWheelHands *h, float angle, float dt) {
-  if (!h->on) { memset(h, 0, sizeof *h); h->on = 1; h->angle = angle; }
-  float d = angle - h->angle; h->angle = angle; const float LIM = 0.62f, T = 0.30f;
-  for (int k = 0; k < 2; k++) {
-    if (h->busy[k]) { h->t[k] += dt / T; float u = h->t[k] > 1 ? 1 : h->t[k]; h->off[k] = h->from[k] + (h->to[k] - h->from[k]) * S(u, 0.1f, 0.9f); h->lift[k] = sinf(3.14159f * u); if (u >= 1) { h->busy[k] = 0; h->lift[k] = 0; } continue; }
-    h->off[k] += d; if (h->off[k] > LIM + 0.15f) h->off[k] = LIM + 0.15f; if (h->off[k] < -LIM - 0.15f) h->off[k] = -LIM - 0.15f; /* druga jeszcze w powietrzu: wieniec chwilę się ślizga */
-  }
-  for (int k = 0; k < 2; k++) { /* puszcza ta, która zaszła dalej */
-    if (h->busy[0] || h->busy[1]) break;
-    int j = fabsf(h->off[1]) > fabsf(h->off[0]) ? 1 - k : k; float o = h->off[j], turning = dt > 0 ? d / dt : 0;
-    int far_ = fabsf(o) > LIM, idle = fabsf(turning) < 0.25f && fabsf(o) > 0.10f; if (!far_ && !idle) continue;
-    h->busy[j] = 1; h->t[j] = 0; h->from[j] = o; h->to[j] = idle && !far_ ? 0 : fabsf(turning) < 0.25f ? 0 : turning > 0 ? -0.36f : 0.36f; break;
-  }
+void kxb_wheel_follow(KxWheel *w, float target, float dt) {
+  if (!w->on) { w->on = 1; w->angle = target; w->vel = 0; return; }
+  const float O = 26; float e = w->angle - target, t = (w->vel + O * e) * dt, k = expf(-O * dt); w->vel = (w->vel - O * t) * k; w->angle = target + (e + t) * k;
 }
-void kxb_wheel_grip(const KxSeat *s, int right, float steer, V3 *p, V3 *bar) { /* za dziesięć druga; steer > 0 = koło w prawo */
-  float k = right ? 1.0f : -1.0f, a = 1.5708f - k * 1.05f - steer * 0.8f, u = cosf(a) * s->wheelR, v = sinf(a) * s->wheelR, ct = cosf(s->wheelTilt), st = sinf(s->wheelTilt);
-  *p = v3(s->wheelC.x + v * st, s->wheelC.y + v * ct, s->wheelC.z + u);
-  *bar = v3norm(v3(cosf(a) * st, cosf(a) * ct, -sinf(a))); if (bar->y < 0) *bar = v3mul(*bar, -1);
+float kxb_wheel_turn(float steer, float maxSteer) {
+  float x = maxSteer > 0 ? steer / maxSteer : 0; x = x < -1 ? -1 : x > 1 ? 1 : x; return KXB_LOCK * x * (1.5f - 0.5f * fabsf(x));
+}
+float kxb_wheel_at(int right, float angle) { /* dłoń jedzie z wieńcem; ta, która schodzi na sam dół, czeka i przepuszcza go przez palce */
+  float a = KXB_HOLD + (right ? angle : -angle), lo = -0.82f, r = 0.26f; return a < lo ? lo - r * tanhf((lo - a) / r) : a;
+}
+void kxb_wheel_grip(const KxSeat *s, int right, float angle, V3 *p, V3 *bar) {
+  float k = right ? 1.0f : -1.0f, a = kxb_wheel_at(right, angle), u = k * cosf(a) * s->wheelR, v = sinf(a) * s->wheelR, ct = cosf(s->wheelTilt), st = sinf(s->wheelTilt);
+  *p = v3(s->wheelC.x + v * st, s->wheelC.y + v * ct, s->wheelC.z + u); *bar = v3norm(v3(cosf(a) * st, cosf(a) * ct, -k * sinf(a)));
 }
 static V3 seat_foot(const KxSeat *s, const KxFigure *f, V3 hip, int k) { /* podłoga nie wchodzi w but */
   V3 q = v3(hip.x + f->sit[k].x, hip.y + f->sit[k].y, hip.z - f->sit[k].z); q.y = fmaxf(q.y, s->floor + f->ankH); return q;
@@ -86,12 +81,12 @@ static void finish(const KxSeat *s, KxStance *o) {
     o->handW[k] = fmaxf(o->handW[k], w); o->grip[k] = w > 0.8f ? 1 : o->grip[k] * (1 - S(w, 0, 0.3f));
   }
 }
-void kxb_seated(const KxSeat *s, const KxFigure *f, float steer, KxStance *o) {
+void kxb_seated(const KxSeat *s, const KxFigure *f, float wheel, KxStance *o) {
   memset(o, 0, sizeof *o);
   o->hip = v3(s->hip.x, s->hip.y, s->hip.z + s->slide); o->seat = 1; o->footW = 1;
   V3 h = v3(o->hip.x, o->hip.y, -o->hip.z);
   for (int k = 0; k < 2; k++) { o->foot[k] = seat_foot(s, f, h, k); o->foot[k].z = -o->foot[k].z; }
-  if (s->wheel) for (int k = 0; k < 2; k++) { kxb_wheel_grip(s, k, steer, &o->hand[k], &o->bar[k]); o->handW[k] = o->grip[k] = 1; }
+  if (s->wheel) for (int k = 0; k < 2; k++) { kxb_wheel_grip(s, k, wheel, &o->hand[k], &o->bar[k]); o->handW[k] = o->grip[k] = 1; }
   o->wheelW = s->wheel;
 }
 /* ile trzeba się schylić, żeby głowa przeszła pod dachem */

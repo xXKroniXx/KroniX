@@ -2,6 +2,14 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## 2.2.0 — ręce, które naprawdę kręcą kierownicą
+* Jeden kąt kierownicy dla wieńca, dłoni z oczu i rąk postaci z zewnątrz: `kxb_wheel_turn` (z kąta kół, rusza się razem z nimi, ale szerzej),
+  `kxb_wheel_follow` (wygładzenie), `kxb_wheel_at` i `kxb_wheel_grip` (gdzie na wieńcu jest dłoń). Dłoń jedzie z wieńcem i go nie puszcza.
+  Zastępuje `KxWheelHands`/`kxb_wheel_hands`; `kxb_seated` przyjmuje teraz obrót kierownicy [rad, + w lewo].
+* `kxh_rim` — dłoń na wieńcu albo rurze: kilka dopasowanych chwytów mieszanych według tego, skąd dochodzi przedramię. Łokieć omija koło i drzwi.
+* `kxh_upper` — rękaw zginany w łokciu i zakończony na barku, więc przy rozglądaniu się nie widać uciętej ręki.
+* `tools/people/chwyt.py` (w grze): funkcja `wieniec` liczy taki zestaw chwytów dla rury dowolnej grubości i promienia.
+
 ## 2.1.1 — koła zawsze na ziemi
 * `kxv_settle` — auto od razu w spoczynku: nadwozie równolegle do podłoża, resory ugięte pod ciężarem, każde koło na ziemi.
   Robi to samo `kxv_create`, więc zaparkowane (uśpione) auta nie zapadają się w jezdnię; wołaj po przestawieniu śpiącego auta.

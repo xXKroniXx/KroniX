@@ -295,6 +295,8 @@ void human_hand_mesh(int type, int hand, float scale, MB *out) {
   part_tris(out, &OUTF[h->outfit].p, &pal, 0, 1u << B_ARM_R | 1u << B_FORE_R | 1u << B_HAND_R, h->piv[B_ARM_R].y - 0.03f, 0, flip, left);
 }
 
+float human_elbow_at(int type, float scale) { return (HT[type].piv[B_FORE_R].y - GRIP[HT[type].grip].c.y) * scale; } /* łokieć w siatce rękawa z human_hand_mesh (oś z) */
+
 static void build_gun(int t, int w) {
   HType *h = &HT[t];
   Grip *g = &GRIP[h->grip];
@@ -601,7 +603,7 @@ static void body_solve(int type, const KxStance *b, const M4 *car, HumanAnim *st
   float edt = st ? g_time - st->elbT : 0; if (st) { if (edt < 0) edt = 1; st->elbT = g_time; }
   for (int k = 0; k < 2; k++) if (b->handW[k] <= 0.001f) { if (st) st->elb[k] = v3(0, 0, 0); } else {
     const int *g = AR[k]; float sg = k ? -1.0f : 1.0f, w = b->handW[k];
-    V3 P = to_model(&rot, car, hw, s, hy, b->hand[k]), Y = v3norm(m_dirT(&rot, m_dir(car, b->bar[k]))); if (Y.y < -0.02f) Y = v3mul(Y, -1);
+    V3 P = to_model(&rot, car, hw, s, hy, b->hand[k]), Y = v3norm(m_dirT(&rot, m_dir(car, b->bar[k]))); if (Y.y < -0.02f && b->wheelW < 0.5f) Y = v3mul(Y, -1); /* na wieńcu kciuk zostaje po swojej stronie */
     V3 S = m4_point(bones[B_CHEST], piv[g[0]]); S.y -= 0.27f; S.x *= 1.35f;
     V3 Fw = v3norm(v3sub(P, S)); Fw = v3norm(v3sub(Fw, v3mul(Y, v3dot(Fw, Y))));
     V3 Z = v3mul(Fw, -1), X = v3cross(Y, Z), T = v3add(P, v3mul(Z, wd)), A = m4_point(bones[g[2]], piv[g[2]]);
@@ -630,6 +632,7 @@ void human_body(int type, const KxStance *b, const M4 *car, const M4 *pre, Human
     static const int HB[] = {B_NECK, B_HEAD, B_HAIR, B_JAW, B_LID};
     for (unsigned i = 0; i < sizeof HB / sizeof HB[0]; i++) bones[HB[i]] = m4_mul(bones[B_CHEST], z);
     if (eye > 1) bones[B_CHEST] = chestZ;
+    else if (g_body_noarms) bones[B_CHEST] = m4_mul(bones[B_CHEST], m4_mul(m4_translate(0, -0.02f, -0.11f), m4_scale(1, 1, 0.35f))); /* w aucie tak samo: kieszonka i klapy nie wiszą przed oczami */
   }
   int noarm = eye && g_body_noarms; g_body_noarms = 0;
   if (noarm) { static const int AB[2][3] = {{B_ARM_L, B_FORE_L, B_HAND_L}, {B_ARM_R, B_FORE_R, B_HAND_R}}; for (int k = 0; k < 2; k++) { V3 q = piv[AB[k][0]]; M4 z = m4_mul(m4_translate(q.x * 0.8f, q.y - 0.05f, q.z - 0.03f), m4_mul(m4_scale(0.001f, 0.001f, 0.001f), m4_translate(-q.x, -q.y, -q.z))); for (int i = 0; i < 3; i++) bones[AB[k][i]] = m4_mul(bones[B_CHEST], z); } }

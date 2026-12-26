@@ -62,6 +62,24 @@ V3 kxh_elbow(V3 sh, V3 wr, float l1, float l2, V3 pole) {
   V3 n = v3sub(pole, v3mul(d, v3dot(pole, d))); float nl = v3len(n);
   return v3add(v3add(sh, v3mul(d, x)), nl > 1e-5f ? v3mul(n, h / nl) : v3(0, 0, 0));
 }
+V3 kxh_rim(const KxHandRig *g, const KxHandPose *set, int n, float lo, float hi, const KxRimArm *r, KxHandPose *o) {
+  V3 w = v3(g->piv[1][0], g->piv[1][1], g->piv[1][2]), e = r->shoulder; *o = set[n / 2];
+  for (int it = 0; it < 3; it++) { /* nadgarstek zależy od pozy, a poza od łokcia: trzy przybliżenia wystarczą */
+    V3 p = v3add(kxq_rot(o->r, w), v3(o->p[0], o->p[1], o->p[2])); e = kxh_elbow(r->shoulder, p, r->upper, r->fore, r->pole);
+    if (r->sideMax > 0) { float s = v3dot(v3sub(e, r->shoulder), r->side) - r->sideMax; e = v3sub(e, v3mul(r->side, 0.5f * (s + sqrtf(s * s + 0.0004f)))); }
+    float dz = e.z - r->clear; e.z = r->clear + 0.5f * (dz + sqrtf(dz * dz + 0.0004f));
+    if (it == 2) break;
+    V3 f = v3norm(v3sub(e, p)); float a = atan2f(-f.x, fmaxf(f.z + 0.50f, 0.05f)), u = n > 1 ? (a - lo) / (hi - lo) * (n - 1) : 0; /* + 0,5: przedramię wzdłuż wieńca nie rzuca dłonią */
+    u = u < 0 ? 0 : u > n - 1 ? (float)(n - 1) : u; int i = (int)u; if (i > n - 2) i = n - 2;
+    if (n > 1) { u -= i; kxh_blend(&set[i], &set[i + 1], u, u, o); }
+  }
+  return e;
+}
+M4 kxh_upper(V3 el, V3 sh, float len) {
+  V3 d = v3sub(sh, el); float l = v3len(d); d = l > 1e-5f ? v3mul(d, 1 / l) : v3(0, 0, 1); float k = l / len; k = k < 0.55f ? 0.55f : k > 1.5f ? 1.5f : k;
+  float q[4] = {-d.y, d.x, 0, 1 + d.z}, n = sqrtf(d.x * d.x + d.y * d.y + q[3] * q[3]); if (n < 1e-4f) { q[0] = 1; n = 1; } for (int i = 0; i < 4; i++) q[i] /= n; /* najkrótszy obrót z +z na d */
+  M4 s = m4_identity(); s.m[10] = k; s.m[14] = el.z * (1 - k); return m4_mul(kxq_mat(q, el), s);
+}
 V3 kxh_point(const KxHandRig *g, const KxHandPose *h, int bone, V3 p) {
   if (bone == 1) p = m4_point(kxq_mat(h->q[1], v3(g->piv[1][0], g->piv[1][1], g->piv[1][2])), p);
   return v3add(kxq_rot(h->r, p), v3(h->p[0], h->p[1], h->p[2]));

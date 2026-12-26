@@ -11,6 +11,7 @@ enum { P_COLT, P_COLT_S, P_COLT_M, P_WIN, P_WIN_P, P_TOM, P_TOM_B, P_TOM_D, P_PI
 static const char *const PNAME[P_N] = {"COLT", "COLT_S", "COLT_M", "WIN", "WIN_P", "TOMMY", "TOMMY_B", "TOMMY_D", "PIST", "PIST_D"};
 static GMesh PART[P_N], AIMP[P_N], NOZL, SLEEVEX; /* SLEEVEX: rękaw przedłużony, gdy patrzy się z góry na wyciągniętą rękę */ /* AIMP: do celowania, bez kolby (oko jest tuż nad nią, zasłoniłaby pół ekranu) */
 static GMesh HAND[2], SLEEVE[2][2], SHELL[3], FLASH; /* prawa, lewa; rękaw: do chwytu, do pięści; na ziemi: łuska mosiężna, 12/70, magazynek */
+static GMesh SLEEVEB[2]; static V3 ELB[2]; static float UPL[2]; /* rękaw zginany w łokciu (kierownica): łokieć w siatce i długość ramienia */
 static M4 SLV[2][2]; /* rękaw osadzony na przedramieniu, układ dłoni w spoczynku */
 static const KxHandRig RIG = {HAND_NB, HAND_PAR, HAND_PIV};
 /* środek przekroju siatki na końcu osi z (od przodu albo od tyłu) */
@@ -67,6 +68,14 @@ void weapons_build(void) {
       V3 c0 = end_center(&b, 1, 0.020f), c1 = end_center(&b, 0, 0.040f), st = v3(HAND_STUB[0] * s, HAND_STUB[1], HAND_STUB[2]), ax = v3(HAND_WRIST_AXIS[0] * s, HAND_WRIST_AXIS[1], HAND_WRIST_AXIS[2]);
       V3 z = v3norm(v3sub(c1, c0)), cr = v3cross(z, ax); float q[4] = {cr.x, cr.y, cr.z, 1 + v3dot(z, ax)}, n = 1 / sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
       for (int k = 0; k < 4; k++) q[k] *= n;
+      if (!f) { /* skóra na łokciu: przejście na 9 cm */
+        float ez = human_elbow_at(hero, 1.75f), lo[2] = {9, 9}, hi[2] = {-9, -9}; MB e; mb_init(&e); memcpy(mb_push(&e, b.n), b.v, sizeof(Vert) * (size_t)b.n);
+        for (int i = 0; i < e.n; i++) {
+          Vert *v = &e.v[i]; float w = (v->p[2] - ez) / 0.09f + 0.5f; w = CLAMP(w, 0, 1); v->bone = 0; v->bone2 = 1; v->w2 = (uint8_t)(w * w * (3 - 2 * w) * 255);
+          if (fabsf(v->p[2] - ez) < 0.03f) for (int k = 0; k < 2; k++) { lo[k] = fminf(lo[k], v->p[k]); hi[k] = fmaxf(hi[k], v->p[k]); }
+        }
+        ELB[left] = v3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, ez); UPL[left] = c1.z - ez; SLEEVEB[left] = gm_upload(&e); mb_free(&e);
+      }
       if (!left && !f) { float zm = c0.z + (c1.z - c0.z) * 0.5f; for (int i = 0; i < b.n; i++) { float d = b.v[i].p[2] - zm; if (d > 0) b.v[i].p[2] += d * 1.6f; } SLEEVEX = gm_upload(&b); }
       st = v3sub(st, v3mul(ax, 0.032f)); SLV[left][f] = m4_mul(m4_translate(st.x, st.y, st.z), m4_mul(kxq_mat(q, v3(0, 0, 0)), m4_translate(-c0.x, -c0.y, -c0.z)));
     }
@@ -136,18 +145,25 @@ void weapon_tune(int w, int what, const float *v) { /* dopasowywanie z konsoli t
 }
 /* dłoń z rękawem; h w układzie `base` (broń albo kamera), lewa liczona w odbiciu. Przedramię celuje w łokieć z długości ręki */
 static float armPitch; /* barki nie pochylają się razem z głową: tyle radianów wraca do pionu */
+static void arm_to(const M4 *cw, const M4 *base, KxHandPose h, int left, int fist, V3 l, int longs, const V3 *sho) { /* l: łokieć w układzie chwytu (lewa: w odbiciu); sho: bark w świecie, rękaw zgina się w łokciu */
+  V3 ax = v3(HAND_WRIST_AXIS[0], HAND_WRIST_AXIS[1], HAND_WRIST_AXIS[2]); kxh_forearm(&RIG, &h, ax, l, 1.15f);
+  M4 bn[KXH_MATS], m = m4_mul(*cw, *base); int n = kxh_bones(&RIG, &h, left, bn);
+  r_draw_bones(&HAND[left], &m, bn, n, 0);
+  m = m4_mul(m, m4_mul(bn[1], SLV[left][fist]));
+  if (sho && SLEEVEB[left].vao) {
+    const float *c = m.m; float s2 = c[0] * c[0] + c[1] * c[1] + c[2] * c[2]; V3 d = v3sub(*sho, v3(c[12], c[13], c[14])); /* odwrotność obrotu ze skalą */
+    M4 b2[2] = {m4_identity(), kxh_upper(ELB[left], v3((c[0] * d.x + c[1] * d.y + c[2] * d.z) / s2, (c[4] * d.x + c[5] * d.y + c[6] * d.z) / s2, (c[8] * d.x + c[9] * d.y + c[10] * d.z) / s2), UPL[left])};
+    r_draw_bones(&SLEEVEB[left], &m, b2, 2, 0); return;
+  }
+  r_draw(longs && !left && SLEEVEX.vao ? &SLEEVEX : &SLEEVE[left][fist], &m, 0);
+}
 static void arm(const M4 *cw, const M4 *base, KxHandPose h, int left, int fist) {
-  float s = left ? -1.0f : 1.0f;
-  V3 ax = v3(HAND_WRIST_AXIS[0], HAND_WRIST_AXIS[1], HAND_WRIST_AXIS[2]), w = kxh_point(&RIG, &h, 0, v3(HAND_PIV[1][0], HAND_PIV[1][1], HAND_PIV[1][2]));
+  float s = left ? -1.0f : 1.0f; V3 w = kxh_point(&RIG, &h, 0, v3(HAND_PIV[1][0], HAND_PIV[1][1], HAND_PIV[1][2]));
   w.x *= s; w = m4_point(*base, w); /* nadgarstek w układzie kamery */
   V3 sh = v3(s * 0.185f, -0.250f, 0.050f); if (armPitch != 0) sh = m4_point(m4_rotx(-armPitch), sh);
   V3 e = kxh_elbow(sh, w, 0.29f, 0.25f, v3(s * 0.45f, -1.0f, 0.05f));
-  M4 b = *base; V3 d = v3sub(e, v3(b.m[12], b.m[13], b.m[14])); /* odwrotność obrotu = transpozycja */
-  V3 l = v3((b.m[0] * d.x + b.m[1] * d.y + b.m[2] * d.z) * s, b.m[4] * d.x + b.m[5] * d.y + b.m[6] * d.z, b.m[8] * d.x + b.m[9] * d.y + b.m[10] * d.z);
-  kxh_forearm(&RIG, &h, ax, l, 1.15f);
-  M4 bn[KXH_MATS], m = m4_mul(*cw, b); int n = kxh_bones(&RIG, &h, left, bn);
-  r_draw_bones(&HAND[left], &m, bn, n, 0);
-  m = m4_mul(m, m4_mul(bn[1], SLV[left][fist])); r_draw(armPitch != 0 && !left && SLEEVEX.vao ? &SLEEVEX : &SLEEVE[left][fist], &m, 0);
+  const float *b = base->m; V3 d = v3sub(e, v3(b[12], b[13], b[14])); /* odwrotność obrotu = transpozycja */
+  arm_to(cw, base, h, left, fist, v3((b[0] * d.x + b[1] * d.y + b[2] * d.z) * s, b[4] * d.x + b[5] * d.y + b[6] * d.z, b[8] * d.x + b[9] * d.y + b[10] * d.z), armPitch != 0, NULL);
 }
 static float sstep(float u, float a, float b) { u = CLAMP((u - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); }
 static float bump01(float u, float a, float m, float b) { return u < m ? sstep(u, a, m) : 1 - sstep(u, m, b); }
@@ -169,19 +185,21 @@ void nozzle_draw(const M4 *pose, const M4 *cam, const M4 *hand, float grip, floa
   M4 cw = m4_mul(*cam, m4_scale(WS, WS, WS)); armPitch = pitch * 0.8f; arm(&cw, &b, h, 0, 0); armPitch = 0;
 }
 
-/* dłonie kierowcy z jego oczu: wheel = kierownica (oś +x ku desce, bez obrotu), promień wieńca r, hands = gdzie i czy trzymają; pitch = pochylenie głowy */
-void wheel_hands_draw(const M4 *wheel, float r, const KxWheelHands *hs, const M4 *cam, float pitch) {
-  const float WS = 0.57f; const float *C = cam->m; M4 cw = m4_mul(*cam, m4_scale(WS, WS, WS));
+/* dłonie kierowcy z jego oczu: wheel = kierownica (oś +x ku desce, bez obrotu), promień wieńca r, angle = obrót wieńca; eye = oczy przypięte do fotela, więc ręce nie ruszają się razem z głową; wall = jak daleko w bok od oczu są drzwi */
+void wheel_hands_draw(const M4 *wheel, float r, float angle, const M4 *eye, float wall) {
+  /* łokcie z boku, przedramiona dochodzą z dolnych rogów i nie zasłaniają zegarów; metry od oczu: x w prawo, y w górę, z do tyłu */
+  static const float SHO[3] = {0.22f, -0.33f, 0.20f}, POLE[3] = {1.0f, -1.0f, 0.10f}, END[3] = {0.165f, -0.27f, 0.06f}; const float WS = 0.57f; /* END: gdzie rękaw znika w barku */
   for (int k = 0; k < 2; k++) { /* 0 lewa, 1 prawa */
-    float a = (k ? 0.10f : PI_F - 0.10f) + hs->off[k], u = cosf(a), v = sinf(a), s = k ? 1.0f : -1.0f; /* kąt od prawej strony w górę, jak widzi kierowca; „za piętnaście trzecia”, żeby dłonie nie zasłaniały zegarów */
-    /* układ chwytu: x od osi koła (lewa: odbity), y wzdłuż wieńca w górę, z ku kierowcy */
-    V3 X = v3(0, v * s, u * s), Y = v3(0, u * s, -v * s), Z = v3(-1, 0, 0), P = v3(0, v * r, u * r); M4 f = m4_identity();
+    float a = kxb_wheel_at(k, angle), u = cosf(a), v = sinf(a), s = k ? 1.0f : -1.0f;
+    /* układ chwytu: x od osi koła (lewa: odbity), y wzdłuż wieńca w stronę kciuka, z ku kierowcy */
+    V3 X = v3(0, v * s, u), Y = v3(0, u, -v * s), Z = v3(-1, 0, 0), P = v3(0, v * r, u * r * s); M4 f = m4_identity();
     const V3 *ax[3] = {&X, &Y, &Z}; for (int c = 0; c < 3; c++) { f.m[c * 4] = ax[c]->x; f.m[c * 4 + 1] = ax[c]->y; f.m[c * 4 + 2] = ax[c]->z; } f.m[12] = P.x; f.m[13] = P.y; f.m[14] = P.z;
-    M4 w = m4_mul(*wheel, f), b = m4_identity(); const float *H_ = w.m; V3 o = v3((H_[12] - C[12]) / WS, (H_[13] - C[13]) / WS, (H_[14] - C[14]) / WS); /* do układu kamery */
-    for (int c = 0; c < 3; c++) for (int q = 0; q < 3; q++) b.m[c * 4 + q] = C[q * 4] * H_[c * 4] + C[q * 4 + 1] * H_[c * 4 + 1] + C[q * 4 + 2] * H_[c * 4 + 2];
-    for (int q = 0; q < 3; q++) b.m[12 + q] = C[q * 4] * o.x + C[q * 4 + 1] * o.y + C[q * 4 + 2] * o.z;
-    KxHandPose h = HAND_POSE[HP_KOLO]; float l = hs->lift[k]; if (l > 0) { kxh_fingers(&h, &HAND_POSE[HP_LUZ], fminf(1, l * 1.6f)); kxh_shift(&h, v3(14 * MMU * l, 0, 30 * MMU * l), v3(0, 0, 0)); }
-    armPitch = pitch * 0.8f; arm(&cw, &b, h, !k, 0); armPitch = 0;
+    M4 g = m4_mul(*wheel, f), w = m4_mul(g, m4_scale(WS, WS, WS)), I = m4_identity(); const float *W_ = g.m;
+    V3 d = v3mul(v3sub(m4_point(*eye, v3(-SHO[2] * WS, SHO[1] * WS, SHO[0] * s * WS)), v3(W_[12], W_[13], W_[14])), 1 / WS), pw = m4_dir(*eye, v3(-POLE[2], POLE[1], POLE[0] * s)), sw = m4_dir(*eye, v3(0, 0, s)), sh = m4_point(*eye, v3(-END[2] * WS, END[1] * WS, END[0] * s * WS));
+#define LOC(q) v3((W_[0] * (q).x + W_[1] * (q).y + W_[2] * (q).z) * s, W_[4] * (q).x + W_[5] * (q).y + W_[6] * (q).z, W_[8] * (q).x + W_[9] * (q).y + W_[10] * (q).z)
+    KxRimArm A = {LOC(d), LOC(pw), 0.30f, 0.27f, 0.065f, LOC(sw), k ? 0 : fmaxf(0.01f, wall / WS - 0.065f - SHO[0])};
+#undef LOC
+    KxHandPose h; V3 e = kxh_rim(&RIG, &HAND_POSE[HP_KOLO_M60], 5, -1.0472f, 1.0472f, &A, &h); arm_to(&w, &I, h, !k, 0, e, 0, &sh);
   }
 }
 

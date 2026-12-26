@@ -40,14 +40,20 @@ void kxb_enter(const KxSeat *s, const KxFigure *f, float t, KxStance *o);
 void kxb_exit(const KxSeat *s, const KxFigure *f, float t, KxStance *o);
 float kxb_reach(const KxStance *b, const KxFigure *f); /* o ile przysunąć biodra do przodu (+x), żeby obie ręce dosięgły swoich celów (0 = już sięgają) */
 void kxb_mix(KxStance *o, const KxStance *from, float w); /* o := mieszanka, w = udział `from`: przejście, gdy etap zaczyna się od środka (ktoś został złapany, puszczony); drzwi zostają z o */
-void kxb_seated(const KxSeat *s, const KxFigure *f, float steer, KxStance *o);     /* siedzi i (przy kierownicy) prowadzi */
+void kxb_seated(const KxSeat *s, const KxFigure *f, float wheel, KxStance *o);     /* siedzi i (przy kierownicy) prowadzi; wheel: obrót kierownicy [rad, + w lewo] */
 void kxb_stand(const KxSeat *s, int out, float *x, float *z, float *yaw);        /* gdzie stanąć przed wsiadaniem albo gdzie kończy się wysiadanie */
 V3 kxb_door_point(const KxSeat *s, V3 p, float open);                             /* punkt drzwi (z = |z|) po wychyleniu, w układzie auta */
-/* Dłonie na kierownicy: jadą z wieńcem, a gdy zajdą za daleko, puszczają i chwytają dalej, raz jedna, raz druga (wieniec nie ślizga się w pięści).
- * off = o ile dłoń stoi od spoczynku [rad, + w lewo], lift 0..1 = jak daleko od wieńca w trakcie przekładania */
-typedef struct { float off[2], lift[2], from[2], to[2], t[2]; int busy[2]; float angle; int on; } KxWheelHands;
-void kxb_wheel_hands(KxWheelHands *h, float angle, float dt); /* angle: obrót kierownicy [rad, + w lewo] */
-void kxb_wheel_grip(const KxSeat *s, int right, float steer, V3 *p, V3 *bar);
+/* Kierownica: jeden kąt [rad, + w lewo] obraca wieniec, dłonie z oczu i ręce postaci widzianej z zewnątrz, więc nic się nie rozjeżdża.
+ * kxb_wheel_turn: z kąta kół; rusza się dokładnie wtedy co koła, ale szerzej (do KXB_LOCK), a przy małych skrętach czulej, żeby było to widać.
+ * kxb_wheel_follow: wygładzenie dla auta gracza (ok. 0,05 s), ruch zaczyna się i kończy miękko.
+ * kxb_wheel_at: kąt dłoni na wieńcu od poziomu w górę, dla lewej w odbiciu; spoczynek KXB_HOLD (tuż nad ramionami kierownicy). */
+#define KXB_LOCK 1.92f
+#define KXB_HOLD 0.42f
+typedef struct { float angle, vel; int on; } KxWheel;
+float kxb_wheel_turn(float steer, float maxSteer);
+void kxb_wheel_follow(KxWheel *w, float target, float dt);
+float kxb_wheel_at(int right, float angle);
+void kxb_wheel_grip(const KxSeat *s, int right, float angle, V3 *p, V3 *bar); /* punkt na wieńcu i kierunek rury w stronę kciuka */
 /* czasy zdarzeń [s] do dźwięków: chwyt klamki / puszczenie zamka i trzaśnięcie drzwi */
 void kxb_events(const KxSeat *s, int exit, float *latch, float *shut);
 

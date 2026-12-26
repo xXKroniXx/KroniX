@@ -248,6 +248,21 @@ MX = np.array([-1.0, 1, 1])
 SHELL = (0, -72, -128)  # nabój tuż pod oknem ładowania strzelby
 
 
+WIENIEC = (-60, -30, 0, 30, 60)  # o ile stopni dłoń przetoczyła się wokół rury (+ = przedramię ku osi koła, jak u góry wieńca)
+
+
+def wieniec(fi):
+    """chwyt wieńca kierownicy: x od osi koła na zewnątrz, y wzdłuż wieńca (w stronę kciuka), z ku kierowcy; te same pozy służą obu rękom.
+    Kciuk leży wzdłuż rury od strony kierowcy, palce obejmują ją od tyłu i wracają od środka koła. Gra miesza pozy według tego, skąd dochodzi przedramię"""
+    c, s = np.cos(rad(fi)), np.sin(rad(fi)); R = np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]])
+
+    def nad(y, st, r):  # punkt nad rurą: y wzdłuż wieńca, kąt od strony kierowcy, odstęp od osi rury; wieniec jest zakrzywiony
+        a = rad(st); return (-y * y / (2 * 0.088 * MM) - np.sin(a) * r, y, np.cos(a) * r)
+    G = {(2, 1): 0.6, (3, 1): 0.8, (4, 1): 0.8, (5, 1): 0.6, (2, 2): 1, (2, 3): 1, (3, 2): 1, (3, 3): 1, (4, 2): 1, (4, 3): 1, (5, 2): 1, (5, 3): 1, (1, 3): 1, 'palm': 1.6}
+    return dict(name='KOLO' + ('_M%d' % -fi if fi < 0 else '_P%d' % fi if fi else ''), gun='kolo', left=0, p=tuple(R @ (-11.1, 6.8, 15.9)), f=tuple(R @ (-0.403, -0.393, 0.827)), n=tuple(R @ (-0.874, -0.102, -0.474)),
+                q=[-13, 17, -2, -5, -7, 6, 49, 104, 71, 4, 90, 104, 71, 12, 90, 104, 71, 8, 29, 89, 59], touch=G, aim=[((1, 3), nad(58, 25 + 0.6 * fi, 15), 1.0)] + [((f, 3), nad(y, fi + 60, 14), 0.3) for f, y in ((2, 22), (3, 3), (4, -16), (5, -33))], loose=(6, 7), n0=4, stiff=9)
+
+
 def grips():
     """left: układ odbity w x (liczy się jak prawą dłoń); obj: części przedmiotu; near: druga dłoń, której też nie wolno przeniknąć"""
     P = [0, 55, 75, 42]
@@ -271,9 +286,7 @@ def grips():
         dict(name='TOM_B', gun='tommy', left=1, p=(8, 30, -186), f=(0.78, 0.10, 0.60), n=(-0.35, -0.90, -0.25), q=[10, 10, 0, 15, 15] + [0, 50, 65, 35] * 4, touch={(2, 2): 0.6, (2, 3): 1, (1, 3): 1}, aim=[((2, 3), (-2, 30, -207), 0.8), ((1, 3), (3, 28, -184), 0.5)], loose=(12, 11)),
         dict(name='NAL_R', gun='nalewak', left=0, p=(20, 2, 4), f=(0.28, 0.52, 0.80), n=(-0.93, -0.30, 0.10), q=[5, 10, 0, 15, 20] + [0, 50, 62, 36] + [0, 55, 66, 38] + [0, 58, 68, 40] + [0, 60, 70, 42], touch={(2, 3): 1, (3, 3): 1, (4, 3): 1, (5, 3): 0.8, (1, 3): 0.8, 'palm': 2.0},
              aim=[((2, 3), (-4, -36, -40), 1.0), ((3, 3), (-4, -39, -24), 0.7), ((4, 3), (-4, -39, -5), 0.7), ((5, 3), (-3, -38, 13), 0.6), ('web', (4, 16, -28), 0.4)], loose=(16, 22), n0=16),
-        # wieniec kierownicy: x od osi koła na zewnątrz, y wzdłuż wieńca (w górę), z ku kierowcy; ta sama poza służy obu rękom
-        dict(name='KOLO', gun='kolo', left=0, p=(5, 0, 4), f=(0.12, -0.42, 0.90), n=(-0.86, -0.08, -0.50), q=[5, 10, 0, 15, 20] + [0, 55, 70, 40] * 4, touch={(2, 2): 1, (2, 3): 1, (3, 2): 1, (3, 3): 1, (4, 2): 1, (4, 3): 1, (5, 2): 0.8, (5, 3): 1, (1, 3): 1, 'palm': 1.6},
-             loose=(10, 12), n0=18),
+    ] + [wieniec(a) for a in WIENIEC
     ]
 
 

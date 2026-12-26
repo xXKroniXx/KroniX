@@ -147,6 +147,7 @@ void human_studio(int on); /* wokół human_draw w r_portrait_*: zawsze najdokł
 unsigned human_portrait(int type); /* tekstura 256x256 z głową postaci */
 void humans_portraits_build(void);
 void human_hand_mesh(int type, int hand, float scale, MB *out); /* dłoń z rękawem (bity: 1 lewa, 2 zwinięta pięść zamiast chwytu), środek pięści w (0,0,0), palce ku -z, kciuk ku +y; bit 4: sam rękaw */
+float human_elbow_at(int type, float scale); /* gdzie w tej siatce jest łokieć (z) */
 int weapon_part(const char *name, MB *out); /* część broni (COLT, COLT_S zamek, COLT_M magazynek, WIN, WIN_P czółenko, TOMMY, TOMMY_B rączka zamka, TOMMY_D bęben) albo dłoń DLON (siatka z kośćmi, pozy w chwyty.h) */
 
 /* broń w widoku FPP */
@@ -170,7 +171,7 @@ typedef struct {
 void weapon_draw_fpp(const WeaponView *v);
 int weapon_reload_frames(int w, int rounds, int empty); /* ile trwa przeładowanie */
 /* pistolet dystrybutora: pose = położenie w świecie; cam i hand (podstawa dłoni) mogą być NULL = bez ręki; squeeze 0..1 = spust */
-void wheel_hands_draw(const M4 *wheel, float r, const KxWheelHands *hs, const M4 *cam, float pitch); /* dłonie na kierownicy z oczu kierowcy */
+void wheel_hands_draw(const M4 *wheel, float r, float angle, const M4 *eye, float wall); /* dłonie na kierownicy z oczu kierowcy; angle: obrót wieńca, eye: oczy w układzie auta (x przód), wall: tyle w bok do drzwi */
 extern int g_body_noarms;
 void nozzle_draw(const M4 *pose, const M4 *cam, const M4 *hand, float grip, float squeeze, float pitch);
 int weapon_reload_event(int w, int frame, int rounds, int empty); /* dźwięk w tej klatce albo -1; SFX_MAGIN i SFX_SHELL = naboje są już w broni */
