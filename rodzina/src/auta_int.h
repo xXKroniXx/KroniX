@@ -51,6 +51,7 @@ typedef struct {
   int was; float heat, trip, smk;         /* woda w chłodnicy [F], przejechane mile, odliczanie do następnego kłębu dymu */
 } Car;
 void tyres_draw(void);
+void auto_glass(const Car *c, const M4 *body);
 typedef struct { KxCarSpec s; KxMotorSpec m; } CarDrive;
 extern const CarDrive DRIVE[VT_N];
 extern Car cars[MAXCARS];

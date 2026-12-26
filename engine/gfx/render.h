@@ -158,7 +158,7 @@ void r_frame_begin(const RCam *cam, const REnv *env);
  * albo gra zawoła r_shadow_dirty(); RSH_DYN: postacie i auta dorysowane co klatkę na kopii tej mapy; RSH_FAR: daleki świat.
  * W tym przebiegu r_visible_* odrzuca względem światła, a r_light/r_glow/r_cone/r_puff nic nie robią.
  * Zwraca 0, gdy cienie są wyłączone, słońce za słabe albo mapa jest jeszcze aktualna. */
-enum { RSH_STATIC, RSH_DYN, RSH_FAR };
+enum { RSH_STATIC, RSH_DYN, RSH_FAR, RSH_RAIN /* na zewnątrz, po cieniach: nieruchomy świat z góry; stąd wiadomo, gdzie jest dach nad głową */ };
 int r_shadow_begin(const RCam *cam, const REnv *env, int pass);
 void r_shadow_dirty(int interior); /* nieruchomy świat się zmienił: 0 na dworze, 1 lub 2 pomieszczenie (REnv.interior). Każde ma własną mapę,
  * więc przejście przez drzwi niczego nie przelicza od nowa */
@@ -204,6 +204,11 @@ void r_draw_cut(const GMesh *m, int cut); /* siatka świata z gm_stream_upload: 
 /* Przezroczyste szkło: rysowane po całej scenie (r_glow_flush), od najdalszego; tint = barwa, alfa = krycie samej szyby.
  * Odbicie ulicy i słońca jest osobno i nie słabnie z przezroczystością; w deszczu na szybie stoją krople. Nie rzuca cienia. */
 void r_draw_glass(const GMesh *m, const M4 *model, uint32_t tint);
+/* Deszcz na szybie: dotyczy następnych r_draw_glass (NULL = sucho). wet 0..1; flow: jaką drogę spłynęły krople (jednostki; pęd powietrza
+ * może ją zmniejszać). Wycieraczka (len > 0) działa na szybach z normalną wzdłuż x modelu, leżących za x = front (przednia, nie tylna): oś px (z modelu) i py (y modelu), długość
+ * ramienia, wychylenie amp [rad] od pionu w dół, kąt = amp*sin(phase), speed = prędkość fazy [rad/s]. */
+typedef struct { float wet, flow, speed, phase, px, py, len, amp, front; } RGlassWet;
+void r_glass_wet(const RGlassWet *w);
 /* Wgniecenia: następne r_draw i r_draw_glass mają pogiętą blachę (w układzie modelu, normalne przeliczane w shaderze).
  * (x,y,z) środek, r promień, (dx,dy,dz) przesunięcie w środku, rough 0..1 pogniecenie i otarcie. n = 0 wyłącza.
  * Tablica d musi żyć do końca klatki (szyby rysują się później). */
@@ -252,9 +257,15 @@ void r_set_world_textures(unsigned arr, unsigned normals);
 /* materiał warstwy: mnożnik uv, siła normalnych, rodzaj, zmienność w skali metrów (0 = brak) */
 #define R_MAXMAT 160
 enum { MK_PLAIN, MK_METAL, MK_SKIN, MK_CLOTH, MK_HAIR, MK_ROAD /* jezdnia: śnieg zamienia się w breję */,
+       MK_GROUND = 8 /* chodnik, żwir, ziemia: mogą na nich stać kałuże (na MK_ROAD też) */,
        MK_COAT = 7 /* lakier: barwa pod gładką, bezbarwną warstwą, w której odbija się ulica i niebo (karoserie, porcelana) */,
        MK_DISPLAY = 6 /* wystawa za szybą: gotowy obraz z głębią w alfie (0 szyba, 1 tło), silnik liczy paralaksę; nrmK = głębokość / szerokość kafla,
                      macro = odległość oka wypalania / szerokość kafla (oko 0.111 kafla nad środkiem). Kafel musi mieć uv 0..1. uvMul > 1 = numer warstwy z ramą okna (alfa = pokrycie) rysowaną przed szybą */ }; /* MK_SKIN: alfa tekstury = pokrycie włosem (brwi, zarost), emisja wierzchołka = ton włosów: 0 czarne, 0.5 blond/rude, 1 siwe */
+/* Mapa spływu wody (rg: 2 bajty na punkt, perUnit punktów na jednostkę świata, od x0, z0): r = skłonność do zbierania wody
+ * (0 nigdy .. 255 rynsztok), g = kierunek spływu: 0 brak, 64 +x, 128 -x, 192 +z, 255 -z. Drobne zagłębienia dodaje shader.
+ * Bez mapy wszędzie jest średnio (0.36). r_puddle_at: 0..1 tafla wody w punkcie, to samo co widać na ekranie. */
+void r_ground_map(const uint8_t *rg, int w, int h, float x0, float z0, float perUnit);
+float r_puddle_at(float x, float z);
 void r_set_material(int layer, float uvMul, float nrmK, int kind, float macro);
 unsigned r_tex2d(int w, int h, const uint8_t *rgba, int filter); /* RGBA8 */
 

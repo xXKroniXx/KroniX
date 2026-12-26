@@ -18,6 +18,53 @@ const char *const CARMESH[VT_N] = {CARMESH_LIST};
 
 typedef struct { GMesh paint, rest, glass; V3 lo, hi; int has; } PartM;
 static PartM PM[VT_N][CP_N];
+/* wycieraczka: jedna, u góry szyby przed kierowcą, jak w tamtych latach; płaszczyzna szyby dopasowana do siatki: x = q0 + q1*y + q2*|z| */
+static struct { float q[3], y, z, len; } WIPE[VT_N];
+static GMesh wiperM;
+static void glass_plane(int t, const MB *b, V3 lo, V3 hi) {
+  double a[3][4] = {{0}}; if (hi.y - lo.y < 0.05f) return;
+  for (int i = 0; i < b->n; i++) { const float *p = b->v[i].p; double r[3] = {1, p[1], fabsf(p[2])}; for (int j = 0; j < 3; j++) { for (int k = 0; k < 3; k++) a[j][k] += r[j] * r[k]; a[j][3] += r[j] * p[0]; } }
+  for (int j = 0; j < 3; j++) a[j][j] += 1e-6;
+  for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) if (i != j) { double f = a[i][j] / a[j][j]; for (int k = j; k < 4; k++) a[i][k] -= f * a[j][k]; }
+  for (int j = 0; j < 3; j++) WIPE[t].q[j] = (float)(a[j][3] / a[j][j]);
+  float w = hi.z - 0.03f; WIPE[t].y = hi.y - 0.003f; WIPE[t].z = CLAMP(CAB[t].z, -w, w); WIPE[t].len = fminf((hi.y - lo.y) * 0.93f, 0.19f);
+}
+static void wiper_mesh(void) { /* wzdłuż −y, długość 1; x = od szyby na zewnątrz */
+  MB b; mb_init(&b); mb_paint(0xFF9A9CA2, L_METAL);
+  mb_box(&b, v3(0.0040f, -0.62f, -0.011f), v3(0.0062f, 0.030f, 0.011f)); mb_box(&b, v3(0.0010f, -0.030f, -0.030f), v3(0.0075f, 0.040f, 0.030f)); mb_box(&b, v3(0.0030f, -0.985f, -0.016f), v3(0.0046f, -0.20f, 0.016f));
+  mb_paint(0xFF101012, L_LEATHER); mb_box(&b, v3(0.0004f, -1.0f, -0.009f), v3(0.0032f, -0.185f, 0.009f));
+  wiperM = gm_upload(&b); mb_free(&b);
+}
+static float paneWet, paneFlow, wipePh = PI_F / 2; static int wipeOn;
+static const float WIPE_AMP = 1.02f, WIPE_V = 4.3f;
+/* raz na klatkę: woda na szybach, spływ (pęd powietrza przy szybkiej jeździe pcha krople w górę) i wycieraczka bohatera */
+static void panes_tick(void) {
+  static float last = -9; float now = (W.time % 360000 + CLAMP(g_alpha, 0, 1)) / 60, gap = now - last, dt = CLAMP(gap, 0, 0.1f); if (last == now) return; last = now;
+  float k = fmaxf(g_wx.now.rain, g_wx.now.snow * 0.55f), to = k > 0.02f ? 0.30f + 0.70f * k : 0, sp = drive >= 0 ? fabsf(cars[drive].speed) : 0;
+  if (gap < 0 || gap > 2) paneWet = to; /* dawno nie było widać żadnego auta */
+  paneWet += (to - paneWet) * (1 - expf(-fminf(gap, 5) * (to > paneWet ? 0.8f : 0.07f))); if (paneWet < 0.01f) paneWet = to;
+  paneFlow += dt * (0.045f * (0.4f + k) - 0.012f * fmaxf(0, sp - 5)); wipeOn = k > 0.05f;
+  if (wipeOn || fabsf(sinf(wipePh)) < 0.985f) wipePh = fmodf(wipePh + dt * WIPE_V, 2 * PI_F);
+}
+static void pane_wet(const Car *c, const M4 *body, int arm) {
+  float ph = wipePh; int i = (int)(c - cars), own = i == drive; RGlassWet w = {paneWet * (1 - 0.35f * CLAMP(fabsf(c->speed) / 13, 0, 1)), paneFlow, WIPE_V, 0, 0, 0, 0, WIPE_AMP};
+  if (!own) { w.flow = W.time * 0.0005f + i * 0.37f; if (c->eng > 0 && wipeOn) ph = fmodf(W.time / 60.0f * WIPE_V + i * 1.9f, 2 * PI_F); else ph = PI_F / 2; }
+  if (WIPE[c->type].len > 0) { w.front = CAB[c->type].wx - 0.05f;
+    w.phase = ph; w.px = WIPE[c->type].z; w.py = WIPE[c->type].y; if (own ? wipeOn : c->eng > 0 && wipeOn) w.len = WIPE[c->type].len;
+    if (arm) {
+      const float *q = WIPE[c->type].q; float sz = w.px < 0 ? -1 : 1, x = q[0] + q[1] * w.py + q[2] * fabsf(w.px), a = WIPE_AMP * sinf(ph);
+      V3 n = v3norm(v3(1, -q[1], -q[2] * sz)), t = v3norm(v3sub(v3(0, 1, 0), v3mul(n, n.y))), r = v3cross(n, t); M4 m = m4_identity(); float L = WIPE[c->type].len;
+      V3 y = v3sub(v3mul(t, cosf(a)), v3mul(r, sinf(a))), z = v3add(v3mul(r, cosf(a)), v3mul(t, sinf(a)));
+      m.m[0] = n.x; m.m[1] = n.y; m.m[2] = n.z; m.m[4] = y.x * L; m.m[5] = y.y * L; m.m[6] = y.z * L; m.m[8] = z.x * L; m.m[9] = z.y * L; m.m[10] = z.z * L; m.m[12] = x; m.m[13] = w.py; m.m[14] = w.px;
+      m = m4_mul(*body, m); r_draw(&wiperM, &m, 0);
+    }
+  }
+  r_glass_wet(S.maps[W.map].interior || paneWet < 0.01f ? NULL : &w);
+}
+void auto_glass(const Car *c, const M4 *body) { /* przed szybami auta: krople i wycieraczka; po nich r_glass_wet(NULL) */
+  float dx = body->m[12] - g_camPos.x, dz = body->m[14] - g_camPos.z, d2 = dx * dx + dz * dz; if (c->burnt || r_shadow_active() || d2 > 22 * 22) return;
+  panes_tick(); pane_wet(c, body, d2 < 13 * 13 && !(c->gone >> CP_GLF & 1));
+}
 typedef struct { int used, body, type, part, burnt; u32 tint; V3 c; float t; } Debris;
 #define NDEBRIS 24
 static Debris deb[NDEBRIS];
@@ -39,6 +86,7 @@ V3 car_to_local(const Car *c, V3 w) {
 
 /* ---------------------------------------------------------------- siatki części */
 void auta_build(void) {
+  wiper_mesh();
   for (int t = 0; t < VT_N; t++)
     for (int p = 0; p < CP_N; p++) {
       PartM *q = &PM[t][p]; GMesh *g[3] = {&q->paint, &q->rest, &q->glass};
@@ -49,6 +97,7 @@ void auta_build(void) {
           const float *a = b.v[i].p; q->has = 1;
           q->lo = v3(fminf(q->lo.x, a[0]), fminf(q->lo.y, a[1]), fminf(q->lo.z, a[2])); q->hi = v3(fmaxf(q->hi.x, a[0]), fmaxf(q->hi.y, a[1]), fmaxf(q->hi.z, a[2]));
         }
+        if (p == CP_GLF && k == 2) glass_plane(t, &b, q->lo, q->hi);
         *g[k] = gm_upload(&b); mb_free(&b);
       }
     }
@@ -87,6 +136,7 @@ static void part_draw(const Car *c, int p, const M4 *m, u32 tint) {
   if (!c->burnt && !(p == CP_DOORL && (c->gone & GB_WINL)) && !(p == CP_DOORR && (c->gone & GB_WINR))) r_draw_glass(&q->glass, m, 0x24FFFFFF);
 }
 void auto_draw(Car *c, const M4 *body, u32 tint) {
+  auto_glass(c, body);
   r_deform(c->dent, c->ndent);
   for (int p = 0; p < CP_N; p++) {
     if (c->gone >> p & 1) continue;
@@ -97,15 +147,32 @@ void auto_draw(Car *c, const M4 *body, u32 tint) {
     part_draw(c, p, &m, tint);
     if (p == CP_ENGINE || p == CP_BAY) r_deform(c->dent, c->ndent);
   }
-  r_deform(NULL, 0);
+  r_deform(NULL, 0); r_glass_wet(NULL);
 }
 
 /* ---------------------------------------------------------------- urwane części: osobne bryły */
 /* opony: ślady na jezdni, koleiny w śniegu i na trawie, dym i pył spod kół; te same cząstki niosą parę i dym spod maski (smoke_update) */
-#define NDUST 170
-static struct { V3 p, v; float t, life, size, a, c; } dust[NDUST];
+#define NDUST 200
+static struct { V3 p, v; float t, life, size, a, c, g; } dust[NDUST]; /* g: ciężar (woda spada, kurz się unosi) */
 static int dustN;
-static void dust_add(V3 p, V3 v, float life, float size, float a, float c) { int k = dustN++ % NDUST; dust[k].p = p; dust[k].v = v; dust[k].t = 0.001f; dust[k].life = life; dust[k].size = size; dust[k].a = a; dust[k].c = c; }
+static void dust_add(V3 p, V3 v, float life, float size, float a, float c) { int k = dustN++ % NDUST; dust[k].p = p; dust[k].v = v; dust[k].t = 0.001f; dust[k].life = life; dust[k].size = size; dust[k].a = a; dust[k].c = c; dust[k].g = 0; }
+static void water_add(V3 p, V3 v, float life, float size, float a, float c) { int k = dustN % NDUST; dust_add(p, v, life, size, a, c); dust[k].g = 4.2f; }
+/* woda: korona rozbryzgu rozchodzi się na boki i opada; drobna mgiełka zostaje */
+void splash_at(float x, float y, float z, float vx, float vz, float k) {
+  int n = 3 + (int)(k * 9); if (n > 9) n = 9;
+  for (int q = 0; q < n; q++) { float a = 6.2832f * (q + rnd01()) / n, s = (0.35f + 0.75f * rnd01()) * (0.5f + k); water_add(v3(x + cosf(a) * 0.05f, y, z + sinf(a) * 0.05f), v3(vx + cosf(a) * s, (0.55f + 0.8f * rnd01()) * (0.45f + k), vz + sinf(a) * s), 0.30f + 0.22f * k, 0.022f + 0.050f * k, 0.30f + 0.2f * k, 0.62f); }
+}
+int car_roofless(int i) { return i >= 0 && i < ncars && car_open(cars[i].type); }
+static void wheel_water(int i, Car *c, KxBody *b, int k, V3 w, float sp, float wet) {
+  static unsigned char in[MAXCARS][4]; float p = wet > 0.2f && w.y < 0.4f ? r_puddle_at(w.x, w.z) : 0; if (sp < 1.2f || wet < 0.2f) { in[i][k] = 0; return; }
+  float side = k & 1 ? 1 : -1, rx = -fwdz(c->ang) * side, rz = fwdx(c->ang) * side, f = fminf(1, sp / 13), bx = b->v.x, bz = b->v.z; int now = p > 0.35f;
+  if (now && !in[i][k]) { /* wjazd w kałużę: chlust na bok */
+    float d = sqrtf((w.x - W.px) * (w.x - W.px) + (w.z - W.pz) * (w.z - W.pz)); static int last = -99; if (sp > 2 && W.time - last > 9 && k < 2) { last = W.time; sfx_play_at(SFX_SPLASH, d * 0.5f + 3.0f * (1 - f)); }
+    for (int q = 0; q < 3 + (int)(f * 5); q++) { float r = rnd01(), s = (0.6f + 2.2f * f) * (0.5f + 0.7f * r); water_add(w, v3(bx * 0.42f + rx * s, 0.35f + (0.5f + 1.1f * f) * rnd01(), bz * 0.42f + rz * s), 0.34f + 0.22f * f, 0.05f + 0.07f * f, 0.26f + 0.16f * f, 0.58f); }
+  } else if (now && (W.time + k) % 2 == 0) { float r = rnd01(), s = (0.4f + 1.8f * f) * (0.5f + 0.7f * r); water_add(w, v3(bx * 0.45f + rx * s, 0.25f + 1.0f * f * rnd01(), bz * 0.45f + rz * s), 0.32f + 0.2f * f, 0.04f + 0.06f * f, 0.18f + 0.18f * f, 0.55f); }
+  in[i][k] = (unsigned char)now;
+  if (k >= 2 && sp > 3.5f && (W.time + k * 2 + i) % (sp > 8 ? 3 : 5) == 0) dust_add(v3(w.x, w.y + 0.03f, w.z), v3(bx * 0.40f + (rnd01() - 0.5f) * 0.5f, 0.35f + 0.35f * f, bz * 0.40f + (rnd01() - 0.5f) * 0.5f), 0.50f + 0.25f * f, 0.09f + 0.07f * f, wet * (0.05f + 0.13f * f), 0.50f); /* mgiełka za kołami */
+}
 static void tyres_update(int i, Car *c, KxVehicle *v, float dt) {
   static const float RUB[3] = {0.012f, 0.012f, 0.013f}, MUD[3] = {0.050f, 0.036f, 0.022f}, SLUSH[3] = {0.10f, 0.105f, 0.115f};
   float dx = c->x - W.px, dz = c->z - W.pz, sp = fabsf(c->speed), wet = CLAMP(g_wx.wet, 0, 1), snow = CLAMP(g_wx.snow * 1.6f, 0, 1); int near_ = dx * dx + dz * dz < 34 * 34;
@@ -120,6 +187,7 @@ static void tyres_update(int i, Car *c, KxVehicle *v, float dt) {
     if (!v->ground[k]) a = 0;
     V3 w = kxp_to_world(v->body, v3(v->mount[k].x, 0, v->mount[k].z)), s = kxp_dir(v->body, v3(0, 0, VS[c->type].wr * 0.20f)); w.y = world_ground_at(w.x, w.y, w.z) + 0.006f; s.y = 0;
     kxtr_add(i * 4 + k, w, s, a, col);
+    if (v->ground[k] && !soft) wheel_water(i, c, b, k, w, sp, wet);
     if (sl > 0.4f && (W.time + k * 3 + i) % (soft ? 5 : 4) == 0) {
       float r1 = rnd01() - 0.5f, r2 = rnd01() - 0.5f; V3 vv = v3(b->v.x * 0.25f + r1 * 0.6f, 0.35f + 0.3f * rnd01(), b->v.z * 0.25f + r2 * 0.6f);
       if (soft) dust_add(w, vv, 0.9f, 0.20f, 0.34f * sl * (1 - 0.8f * wet), 0.16f); else if (wet > 0.5f || snow > 0.2f) dust_add(w, v3(vv.x * 1.5f, 0.9f, vv.z * 1.5f), 0.45f, 0.13f, 0.26f, 0.45f); else dust_add(w, vv, 1.2f, 0.14f, 0.20f * sl * sl, 0.62f);
@@ -132,7 +200,7 @@ void tyres_draw(void) {
   float day = 0.10f + 0.90f * (1 - g_nightK); const Car *me = drive >= 0 && crew_fpp() ? &cars[drive] : NULL; float wx = 0, roof = 0;
   if (me) { wx = DESK[me->type][0] + 0.075f * DESK[me->type][2]; roof = car_heavy(me->type) ? 1.10f : 0.90f; }
   for (int k = 0; k < NDUST; k++) if (dust[k].t > 0) {
-    float u = dust[k].t / dust[k].life, c = dust[k].c * day, sz = dust[k].size * (1 + 2.6f * u), a = dust[k].a * (1 - u) * fminf(1, dust[k].t * 14); V3 p = dust[k].p;
+    float u = dust[k].t / dust[k].life, c = dust[k].c * day, sz = dust[k].size * (1 + (dust[k].g > 0 ? 1.7f : 2.6f) * u), a = dust[k].a * (1 - u) * fminf(1, dust[k].t * 14); V3 p = dust[k].p;
     if (me) { /* z fotela kierowcy: kłąb za szybą opływa auto, zamiast wlatywać do środka */
       float dx = p.x - me->x, dz = p.z - me->z, fx = fwdx(me->ang), fz = fwdz(me->ang), lx = dx * fx + dz * fz, lz = dz * fx - dx * fz;
       if (lx > -1.4f && fabsf(lz) < 0.40f + sz * 0.6f && p.y - me->y < roof + sz * 0.6f) a *= CLAMP((lx - wx - sz * 0.35f) / 0.10f, 0, 1);
@@ -160,7 +228,7 @@ static void smoke_update(int i, Car *c, KxVehicle *v, float dt) {
   }
 }
 static void dust_update(float dt) {
-  for (int k = 0; k < NDUST; k++) if (dust[k].t > 0) { dust[k].t += dt; if (dust[k].t >= dust[k].life) { dust[k].t = 0; continue; } float q = 1 - 1.6f * dt; dust[k].v = v3(dust[k].v.x * q + g_wx.now.wind * dt * 0.5f, dust[k].v.y * q, dust[k].v.z * q); dust[k].p = v3add(dust[k].p, v3mul(dust[k].v, dt)); }
+  for (int k = 0; k < NDUST; k++) if (dust[k].t > 0) { dust[k].t += dt; if (dust[k].t >= dust[k].life) { dust[k].t = 0; continue; } float q = 1 - 1.6f * dt; dust[k].v = v3(dust[k].v.x * q + g_wx.now.wind * dt * 0.5f, dust[k].v.y * q - dust[k].g * dt, dust[k].v.z * q); dust[k].p = v3add(dust[k].p, v3mul(dust[k].v, dt)); }
   kxtr_update(dt, 0.004f + 0.05f * g_wx.now.rain + 0.04f * g_wx.now.snow);
 }
 void auto_reset(void) { kxtr_clear(); memset(dust, 0, sizeof dust); memset(deb, 0, sizeof deb); memset(boom, 0, sizeof boom); }

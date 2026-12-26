@@ -208,6 +208,8 @@ int town_barrier(float x, float y, float z, float r, float *nx, float *nz, float
 }
 
 /* ---------------------------------------------------------------- sygnalizacja */
+/* jezdnia albo tory nad głową: tu nie pada */
+int town_roof(float x, float y, float z) { float h, lat; if (!town_active()) return 0; return (path_query(x, z, 'H', &h, &lat, NULL, NULL, NULL) && h > y + 0.9f) || (path_query(x, z, 'R', &h, &lat, NULL, NULL, NULL) && h > y + 0.9f); }
 int town_road_over(float x, float z) { float h, lat; return Tm && (path_query(x, z, 'H', &h, &lat, NULL, NULL, NULL) || path_query(x, z, 'R', &h, &lat, NULL, NULL, NULL)); }
 /* skrzyżowanie obejmujące ten punkt (z chodnikami): 1 = ze światłami (stan dla kierunku ns), 0 = bez, -1 = brak */
 int town_crossing(float x, float z, int ns, int *state) {
@@ -784,6 +786,50 @@ static void outskirts(void) {
 }
 
 /* ---------------------------------------------------------------- budowa */
+/* gdzie stoi woda: rynsztok przy krawężniku (woda płynie nim do kratki), koleiny kół, garb środkiem jezdni suchy;
+ * 4 punkty na kafel, resztę (nierówności) dodaje shader silnika */
+static void ground_map(const MapDef *m) {
+  enum { Q = 4 };
+  int w = m->w * Q, h = m->h * Q; uint8_t *g = (uint8_t *)calloc((size_t)w * h, 2);
+  if (!g) return;
+  for (int z = 0; z < m->h; z++) for (int x = 0; x < m->w; x++) {
+    int c = floor_char(x, z), road = is_road(c) || TT(x, z) == 'c' || TT(x, z) == 'C'; float base;
+    switch (c) {
+      case ',': case '*': base = 0.30f; break;
+      case ':': base = 0.42f; break;
+      case 'l': base = 0.58f; break;
+      case 'E': case '/': base = 0.47f; break;
+      case 'o': base = 0.40f; break;
+      case '"': case ';': case 'x': base = 0.13f; break;
+      case 'v': case '=': case '~': base = 0; break;
+      default: base = 0.36f;
+    }
+    int e = is_walk(TT(x + 1, z)), W = is_walk(TT(x - 1, z)), S1 = is_walk(TT(x, z + 1)), N = is_walk(TT(x, z - 1));
+    int a = sNS[z][x] - 1, b = sEW[z][x] - 1;
+    for (int j = 0; j < Q; j++) for (int i = 0; i < Q; i++) {
+      float u = (i + 0.5f) / Q, v = (j + 0.5f) / Q, k = base; int dir = 0;
+      if (road) {
+        for (int p = 0; p < 2; p++) { /* w poprzek jezdni: garb pośrodku, na każdym pasie dwie koleiny */
+          int q = p ? b : a; if (q < 0 || (a >= 0 && b >= 0)) continue;
+          const CStreet *s = &G->st[q]; float lat = (p ? z + v : x + u) - s->pos - s->sw, half = s->rw * 0.5f, d = half - fabsf(lat - half), lane = fmodf(d, 2.0f);
+          if (d < 0) continue;
+          float rut = fmaxf(0, 1 - fabsf(lane - 0.55f) / 0.30f) + fmaxf(0, 1 - fabsf(lane - 1.45f) / 0.30f);
+          k = 0.26f + 0.26f * rut + 0.10f * fmaxf(0, 1 - d / 1.2f);
+        }
+        if (a >= 0 && b >= 0) k = 0.33f;
+        float dx = fminf(e ? 1 - u : 9, W ? u : 9), dz = fminf(S1 ? 1 - v : 9, N ? v : 9), d = fminf(dx, dz);
+        if (d < 0.5f) { /* rynsztok; kratki co kilkanaście kafli, kierunek z wielkich odcinków, żeby nie zmieniał się co krok */
+          k = fmaxf(k, d < 0.25f ? 0.96f : 0.62f);
+          if (d < 0.25f) dir = dx <= dz ? (((z / 14) ^ (x / 40)) & 1 ? 3 : 4) : (((x / 14) ^ (z / 40)) & 1 ? 1 : 2);
+        }
+      }
+      uint8_t *o = &g[((z * Q + j) * w + x * Q + i) * 2];
+      o[0] = (uint8_t)(k * 255); o[1] = (uint8_t)(dir ? dir * 64 - 1 : 0);
+    }
+  }
+  r_ground_map(g, w, h, 0, 0, Q); free(g);
+}
+
 void town_build(MapDef *m, KxColl *coll) {
   int idx = (int)(m - S.maps);
   Tm = m;
@@ -830,7 +876,7 @@ void town_build(MapDef *m, KxColl *coll) {
   Tscan = 0; Tcoll = NULL;
   kxs_free(&Ts);
   kxs_init(&Ts, (m->w + 15) / 16, (m->h + 15) / 16, CHS, town_chunk, town_event, NULL, g_render);
-  if (g_render) outskirts();
+  if (g_render) { outskirts(); ground_map(m); }
   if (KX_ENV("KX_STAT")) {
     int lo = 0, mx = 0;
     for (int i = 0; i < Ts.cols * Ts.rows; i++) { lo += Ts.ch[i].lo.n; if (Ts.ch[i].lo.n > mx) mx = Ts.ch[i].lo.n; }

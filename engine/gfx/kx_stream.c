@@ -128,7 +128,7 @@ void kxs_draw(KxStream *s, float maxDist) {
     KxsChunk *k = &s->ch[vis[i]];
     if (k->loaded && k->hi.vao && !(far && k->hasLo)) { /* drobiazgi mniejsze niż parę pikseli: z daleka wcale, w cieniach prawie nigdy */
       float q = g_cfg.detail > 0 ? g_cfg.detail : 1;
-      r_draw_cut(&k->hi, r_shadow_active() ? (vd[i] > 5 * q ? 2 : 1) : vd[i] > 30 * q ? 2 : vd[i] > 14 * q ? 1 : 0);
+      r_draw_cut(&k->hi, r_shadow_active() == 4 ? 1 : r_shadow_active() ? (vd[i] > 5 * q ? 2 : 1) : vd[i] > 30 * q ? 2 : vd[i] > 14 * q ? 1 : 0);
     } else r_draw(&k->lo, NULL, 0);
   }
 }

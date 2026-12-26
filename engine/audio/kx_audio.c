@@ -703,7 +703,6 @@ static Player play[NPLAY];
 static int ambKind = AMB_NONE;
 static float ambRain, ambRainT, ambLevel, ambSpace;
 static struct {
-  float rl1, rl2, rr1, rr2;    /* deszcz L/P */
   float rum, rum2;             /* dudnienie miasta */
   float wat, wat2;             /* woda */
   int evT;                     /* do następnego zdarzenia */
@@ -764,29 +763,38 @@ static void amb_event(void) {
   }
 }
 
+/* deszcz: daleki szum ulewy, a w nim pojedyncze krople — każda to krótki, stłumiony dźwięk o wysokości zależnej od tego, w co trafia.
+ * Dach nad głową zmienia i szum, i krople: blacha auta dudni, płótno pyka głucho, pod wiaduktem słychać tylko ulicę obok. */
+static int rainRoof;
+void audio_rain_roof(int kind) { rainRoof = kind; }
+static struct { float l1, l2, r1, r2, b1, b2, lp, rp, open, roof, gust, gt; int n; struct { float ph, f, e, k, l, r; } d[14]; } RN;
+static void rain_sample(float *L, float *R, int inside) {
+  static const float OPEN[4] = {1.0f, 0.34f, 0.70f, 0.42f}, CUT[4] = {0.62f, 0.10f, 0.34f, 0.16f};
+  int k = inside ? 3 : rainRoof; float a = ambRain, nl = rnd_f(&grng), nr = rnd_f(&grng);
+  RN.open += ((inside ? 0.30f : OPEN[k]) - RN.open) * 0.0001f; RN.roof += ((inside ? 0.055f : CUT[k]) - RN.roof) * 0.0002f;
+  if (++RN.gt > 9000) { RN.gt = 0; RN.gust = 0.72f + 0.5f * frand(); } /* fale ulewy */
+  RN.lp += (RN.gust - RN.lp) * 0.00005f;
+  float c = RN.roof, g = a * RN.open * RN.lp;
+  RN.l1 += (nl - RN.l1) * c; RN.l2 += (RN.l1 - RN.l2) * 0.045f; RN.r1 += (nr - RN.r1) * c; RN.r2 += (RN.r1 - RN.r2) * 0.045f;
+  float hl = RN.l1 - RN.l2 * 0.85f, hr = RN.r1 - RN.r2 * 0.85f;
+  float el = hl * 0.080f * (0.4f + 0.6f * a) + RN.l2 * 0.30f, er = hr * 0.080f * (0.4f + 0.6f * a) + RN.r2 * 0.30f; el *= g; er *= g;
+  /* krople: gęstość [na sekundę], wysokość i wybrzmienie zależnie od tego, co jest nad głową */
+  float rate = inside ? 26 : k == 1 ? 330 : k == 2 ? 210 : k == 3 ? 14 : 190;
+  if (frand() < rate * a / SR) {
+    int i = RN.n++ % 14; float q = frand(), p = frand(), v = 0.15f + 0.85f * q * q * q;
+    float f = k == 1 && !inside ? 210 + 900 * p * p : k == 2 ? 170 + 260 * p : inside ? 500 + 900 * p : 1300 + 3600 * p, ms = k == 1 && !inside ? 10 : k == 2 ? 5 : inside ? 7 : 2.2f;
+    RN.d[i].f = f / SR; RN.d[i].k = expf(-1000.0f / (ms * SR)); RN.d[i].e = v * a * (k == 1 && !inside ? 0.105f : k == 2 ? 0.090f : inside ? 0.020f : 0.045f); RN.d[i].ph = 0; float pan = frand(); RN.d[i].l = sqrtf(1 - pan); RN.d[i].r = sqrtf(pan);
+  }
+  for (int i = 0; i < 14; i++) if (RN.d[i].e > 1e-4f) { RN.d[i].ph += RN.d[i].f; if (RN.d[i].ph > 1) RN.d[i].ph -= 1; float s = fsin(RN.d[i].ph) * RN.d[i].e; RN.d[i].e *= RN.d[i].k; el += s * RN.d[i].l; er += s * RN.d[i].r; }
+  *L += el; *R += er;
+}
+
 static void ambience_sample(float *l, float *r, float *send) {
   ambRain += (ambRainT - ambRain) * 0.00005f;
   ambLevel += ((ambKind != AMB_NONE ? 1.0f : 0.0f) - ambLevel) * 0.00003f;
   float L = 0, R = 0, S = 0;
   int interior = ambKind == AMB_ROOM || ambKind == AMB_CROWD || ambKind == AMB_OFFICE || ambKind == AMB_CHURCH || ambKind == AMB_WAREHOUSE;
-  /* deszcz */
-  if (ambRain > 0.001f) {
-    float nl = rnd_f(&grng), nr = rnd_f(&grng);
-    float c = interior ? 0.02f : 0.16f;
-    A.rl1 += (nl - A.rl1) * c; A.rl2 += (A.rl1 - A.rl2) * c;
-    A.rr1 += (nr - A.rr1) * c; A.rr2 += (A.rr1 - A.rr2) * c;
-    float g = ambRain * (interior ? 0.5f : 0.22f);
-    L += (A.rl1 * 0.6f + A.rl2) * g;
-    R += (A.rr1 * 0.6f + A.rr2) * g;
-    /* krople na parapetach/rynnach */
-    if (!interior && (grng & 0xFFF) < 3) {
-      for (int i = 0; i < NPLAY; i++) if (!play[i].on && AMB_OK) {
-        float pan = frand() * 1.6f - 0.8f;
-        play[i] = (Player){&sfxBuf[sfxText][0], 0, 0.4f + frand() * 0.5f, 0.08f * ambRain, sqrtf(0.5f * (1 - pan)), sqrtf(0.5f * (1 + pan)), 1};
-        break;
-      }
-    }
-  }
+  if (ambRain > 0.001f) rain_sample(&L, &R, interior);
   ambWind += (ambWindT - ambWind) * 0.00003f;
   if (ambWind > 0.12f && ambKind != AMB_NONE) { /* wiatr: szum o wędrującej barwie i porywach */
     wdPh += 1.0f / SR; if (wdPh > 1000) wdPh = 0;

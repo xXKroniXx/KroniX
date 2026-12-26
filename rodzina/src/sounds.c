@@ -149,6 +149,7 @@ static const KxSfxDef SFX[SFX_COUNT] = {
   {"starter", 0.6f, 2, 0.02f, 0}, {"lock", 0.5f, 3, 0.05f, 0}, {"lockok", 0.6f, 1, 0.01f, 0}, {"slide", 0.32f, 2, 0.03f, 0}, {"tick", 0.30f, 2, 0.02f, 0},
   {"magout", 0.6f, 2, 0.03f, 0}, {"magin", 0.7f, 2, 0.03f, 0}, {"rack", 0.7f, 2, 0.03f, 0}, {"shell", 0.6f, 3, 0.05f, 0}, {"pump", 0.75f, 2, 0.03f, 0},
   {"nozzle", 0.6f, 3, 0.05f, 0}, {"flow", 0.42f, 3, 0.05f, 0}, {"gallon", 0.35f, 1, 0.01f, 0}, {"crate", 0.62f, 3, 0.06f, 0},
+  {"whistle", 0.6f, 1, 0.02f, 0}, {"cuffs", 0.6f, 2, 0.03f, 0}, {"splash", 0.8f, 3, 0.10f, 0}, {"wetstep", 0.42f, 4, 0.14f, 0},
 };
 
 static void gen(int id, int v, KxBuf *b, unsigned *rp) {
@@ -414,6 +415,16 @@ static void gen(int id, int v, KxBuf *b, unsigned *rp) {
       kx_fx_norm(b, 0.62f);
       break;
     }
+    case SFX_SPLASH: /* koło wpada w kałużę: tąpnięcie, rozbryzg i krople spadające wachlarzem */
+      d = kx_fx_new(b, 0.95f);
+      kx_fx_thump(d, b->n, 0, 150 * jit, 55, 0.30f, 18); kx_fx_noise(d, b->n, 0, 5200 * jit, 260, 0.85f, 0.030f, 7.5f, &r); kx_fx_noise(d, b->n, 0.06f, 8200, 1500, 0.40f, 0.080f, 4.5f, &r);
+      for (int k = 0; k < 26; k++) { float u = (kx_fx_rand(&r) + 1) * 0.5f, q = (kx_fx_rand(&r) + 1) * 0.5f; kx_fx_click(d, b->n, 0.10f + 0.70f * u, 900 + 2600 * q, 0.10f * (1.1f - u), 0.006f, &r); }
+      kx_fx_norm(b, 0.8f); break;
+    case SFX_WETSTEP: /* but w kałuży */
+      d = kx_fx_new(b, 0.30f);
+      kx_fx_noise(d, b->n, 0, 1500 * jit, 120, 0.50f, 0.004f, 30, &r); kx_fx_noise(d, b->n, 0.008f, 4600 * jit, 700, 0.65f, 0.012f, 17, &r); kx_fx_thump(d, b->n, 0, 105 * jit, 60, 0.25f, 35);
+      for (int k = 0; k < 6; k++) { float u = (kx_fx_rand(&r) + 1) * 0.5f, q = (kx_fx_rand(&r) + 1) * 0.5f; kx_fx_click(d, b->n, 0.04f + 0.20f * u, 1100 + 2300 * q, 0.13f, 0.005f, &r); }
+      kx_fx_norm(b, 0.7f); break;
     case SFX_CUFFS: { /* kajdanki: zapadka przeskakuje po ząbkach, raz na każdym nadgarstku */
       d = kx_fx_new(b, 1.05f);
       for (int h = 0; h < 2; h++) { float t0 = 0.05f + h * 0.52f; for (int k = 0; k < 9; k++) kx_fx_click(d, b->n, t0 + k * (0.026f - k * 0.0011f), 3100 + 140 * k, 0.34f, 0.010f, &r); kx_fx_click(d, b->n, t0 + 0.215f, 2300, 0.95f, 0.050f, &r); kx_fx_thump(d, b->n, t0 + 0.215f, 520, 300, 0.25f, 0.03f); }

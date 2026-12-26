@@ -92,6 +92,7 @@ static void phys_surface(void *ctx, float x, float y, float z, float *mu, float 
     case 'v': *mu = 0.52f; *roll = 8.0f; break;                        /* piasek */
     default: break;
   }
+  if (g_wx.puddle > 0.05f && y < 0.5f) { float p = r_puddle_at(x, z); *mu *= 1 - 0.16f * p; *roll += 1.6f * p; } /* kałuża ciągnie za koło */
 }
 /* silnik i napęd każdego typu: moment [Nm], obroty, przełożenia; obok głos (cylindry, długość rury, tłumik) */
 const CarDrive DRIVE[VT_N] = {
@@ -1557,7 +1558,7 @@ void cars_draw(void) {
       r_deform(c->dent, c->ndent);
       r_draw(&carPaint[c->type][lod], &body, car_tint(c));
       r_draw(&carRest[c->type][lod], &body, c->burnt ? 0xFF4A4440 : 0);
-      if (!c->burnt) r_draw_glass(&carGlass[c->type][lod], &body, 0x24FFFFFF);
+      if (!c->burnt) { if (!lod) auto_glass(c, &body); r_draw_glass(&carGlass[c->type][lod], &body, 0x24FFFFFF); r_glass_wet(NULL); }
       r_deform(NULL, 0);
     }
     if (c->load > 0 && ld < 60 * 60) crates_bed_draw(&body, c->load, 0);

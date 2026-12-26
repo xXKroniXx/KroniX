@@ -20,12 +20,13 @@ V3 g_camPos;
 /* ---------------------------------------------------------------- shadery */
 #define KX_STR2(x) #x
 #define KX_STR(x) KX_STR2(x)
+#include "render_opad.h" /* funkcje shaderów: deszcz i woda na ziemi */
 static const char *VS_WORLD =
   "#version 330 core\n"
   "layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec3 aUV;\n"
   "layout(location=3) in vec4 aCol; layout(location=4) in vec4 aBF;\n"
   "uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uBones[" KX_STR(KX_MAX_BONES) "]; uniform float uTime, uWind; uniform vec3 uNS; uniform vec4 uClip; out float gl_ClipDistance[1];\n"
-  "uniform int uND; uniform vec4 uDP[12]; uniform vec4 uDV[12]; /* wgniecenia (r_deform): środek i promień, przesunięcie i pogniecenie */\n"
+  "uniform vec4 uGW; uniform float uGX; uniform int uND; uniform vec4 uDP[12]; uniform vec4 uDV[12]; /* wgniecenia (r_deform): środek i promień, przesunięcie i pogniecenie */\n"
   "out vec3 vPos; out vec3 vNrm; out vec3 vUV; out vec4 vCol; flat out int vFlags;\n"
   "void main(){\n"
   "  /* miękki skinning: druga kość z wagą aBF.w (0 = sztywno) */\n"
@@ -41,7 +42,7 @@ static const char *VS_WORLD =
   "    p += v*f*cr; nr -= g*dot(v, nr)/max(0.35, 1.0 + dot(v, g)); worn *= 1.0 - 0.45*f*min(1.0, ru*2.0);\n"
   "  }\n"
   "  vec4 wp = M * vec4(p, 1.0);\n"
-  "  vPos = wp.xyz; vNrm = mat3(M) * (uND > 0 ? normalize(nr) : nr) * uNS; /* uNS: skala pozioma pomieszczeń (g_spaceK) */ vUV = aUV;\n"
+  "  vPos = wp.xyz; vNrm = mat3(M) * (uND > 0 ? normalize(nr) : nr) * uNS; /* uNS: skala pozioma pomieszczeń (g_spaceK) */ vUV = aUV; if (uGW.x > 0.0) vUV.xy = abs(aNrm.x) > 0.5 ? aPos.zy + vec2(aPos.x > uGX ? 0.0 : 9.0, 0.0) : aPos.xy + vec2(18.0, 0.0);\n"
   "  vCol = vec4(pow(aCol.rgb, vec3(2.2))*worn, aCol.a); vFlags = fl;\n"
   "  gl_Position = uVP * wp; gl_ClipDistance[0] = dot(uClip, wp);\n"
   "}\n";
@@ -54,7 +55,7 @@ static const char *FS_WORLD =
   "uniform vec4 uLPos[16]; uniform vec4 uLCol[16]; uniform vec4 uLDir[16];\n"
   "uniform vec4 uMat[160]; /* na warstwę: mnożnik uv, siła normalnych, rodzaj (1 metal, 2 skóra, 3 tkanina, 4 włosy), zmienność makro */\n"
   "uniform vec3 uAmbSky, uAmbGround, uSunDir, uSunCol, uFogCol; uniform float uFogDens, uWet, uPud, uSnow, uRain, uCSh, uWind, uTime, uExposure;\n"
-  "uniform vec4 uTint; uniform int uViewModel; uniform float uNight, uGlass, uNearCut;\n"
+  "uniform vec4 uTint; uniform int uViewModel; uniform float uNight, uGlass, uNearCut, uSSRon; uniform vec4 uGW, uGP; /* mokra szyba: ile wody, droga spływu, obroty i faza wycieraczki; oś (z, y), ramię, wychylenie */\n"
   "uniform vec3 uSkyTop, uSkyHor; uniform float uOut, uShadow, uSoft; uniform mat4 uSM[2]; uniform sampler2DShadow uSM0, uSM1; uniform vec4 uSMi;\n"
   "out vec4 frag;\n"
   "vec3 skyc(vec3 d){ return mix(uSkyHor, uSkyTop, pow(max(d.y, 0.0), 0.55)); }\n"
@@ -97,9 +98,7 @@ static const char *FS_WORLD =
   "/* przybliżona całka odbicia otoczenia */\n"
   "vec3 envF(vec3 F0, float r, float nv){ vec4 q = r*vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);\n"
   "  float k = min(q.x*q.x, exp2(-9.28*nv))*q.x + q.y; vec2 ab = vec2(-1.04, 1.04)*k + q.zw; return F0*ab.x + ab.y; }\n"
-  "/* krople deszczu: rozchodzące się kręgi na wodzie */\n"
-  "vec2 drops(vec2 p){ vec2 g = vec2(0.0); for (int k = 0; k < 2; k++) { p = p*1.31 + 5.7; vec2 c = floor(p), f = fract(p) - 0.5; float h = hash(c + float(k)*19.0), t = fract(uTime*(0.9 + 0.5*h) + h*7.0);\n"
-  "  if (hash(c + floor(uTime*(0.9 + 0.5*h) + h*7.0)*3.1) > uRain*1.3) continue; f -= (vec2(h, fract(h*17.0)) - 0.5)*0.4; float r = length(f), w = r - t*0.42; g += f/max(r, 1e-3)*sin(w*48.0)*smoothstep(0.09, 0.0, abs(w))*(1.0 - t); } return g; }\n"
+  GLSL_DROPS GLSL_OPAD GLSL_WETENV GLSL_PANE
   "/* co widać w szybie: niebo nad dachami, niżej ciemne kamienice po drugiej stronie ulicy (zmyślone, ale stoją w miejscu) */\n"
   "vec3 street(vec3 P, vec3 R){ vec2 ar = abs(R.xz); bool sx = ar.x > ar.y; float k = 11.0/max(max(ar.x, ar.y), 0.05); vec3 q = P + R*k; float u = sx ? q.z : q.x, c = floor(u/5.0) + (sx ? 31.0 : 0.0) + ((sx ? R.x : R.z) > 0.0 ? 57.0 : 0.0), h = P.y + 2.2 + 4.2*hash(vec2(c, 3.0)), y = abs(R.y)*k + P.y;\n"
   "  vec2 fw = fract(vec2(y*0.95, u*0.85)); float w = smoothstep(0.36, 0.48, fw.x)*smoothstep(1.0, 0.92, fw.x)*smoothstep(0.32, 0.44, fw.y)*smoothstep(1.0, 0.92, fw.y); vec3 wall = (uAmbSky*0.30 + uSunCol*0.05)*(0.5 + 0.5*hash(vec2(c, 5.0)))*vec3(1.0, 0.88, 0.78)*(1.0 - 0.13*w) + vec3(1.0, 0.62, 0.26)*w*uNight*0.05*step(0.6, hash(floor(vec2(y*0.95, u*0.85))));\n"
@@ -130,12 +129,8 @@ static const char *FS_WORLD =
   "#endif\n"
   "    if (frm < 0.5) { t.a = 0.95; mat.yw = vec2(0.0); if (okno) t.rgb = mix(t.rgb, fr.rgb*pow(vCol.rgb, vec3(0.4545)), fr.a); } else mat.yw = vec2(1.0, 0.0); }\n"
   "  if ((vFlags & 1) != 0 && t.a < 0.5) discard;\n"
-  "  float drop = 0.0;\n"
-  "#if TIER > 0\n"
-  "  if (uGlass > 0.0 && uRain > 0.02) { /* krople na szybie: w układzie siatki, więc jadą z autem */\n"
-  "    for (int k = 0; k < 2; k++) { vec2 q = vUV.xy*(k == 0 ? 34.0 : 61.0) + float(k)*3.7, c = floor(q); float h = hash(c + 0.5), e = floor(uTime*0.22 + h*9.0), h2 = hash(c + e*1.9); if (h2 > uRain*0.75) continue;\n"
-  "      drop = max(drop, 1.0 - smoothstep(0.10, 0.10 + 0.17*h, length(fract(q) - 0.5 - (vec2(h, hash(c + 4.1)) - 0.5)*0.4))); } }\n"
-  "#endif\n"
+  "  float drop = 0.0, film = 0.0; vec2 dg = vec2(0.0);\n"
+  "  if (uGlass > 0.0 && uGW.x > 0.01) { vec4 w = pane(vUV.xy, uGW.x); dg = w.xy; drop = w.z; film = w.w; }\n"
   "  vec3 alb = pow(t.rgb, vec3(2.2)) * (okno && frm < 0.5 ? vec3((vFlags & 64) != 0 ? mix(0.42, 1.0, uNight) : 1.0) : vCol.rgb) * uTint.rgb;\n"
   "  float gloss = ((vFlags & 1) != 0) ? 0.2 : t.a, glass = 0.0, emv = vCol.a*(1.0 - frm);\n"
   "  if (kind == 2) { /* skóra: alfa = włoski (brwi, zarost, linia włosów) w tonie z vCol.a */\n"
@@ -158,24 +153,29 @@ static const char *FS_WORLD =
   "    float im = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-24)); tb = B*im;\n"
   "    if (mat.y > 0.0) N = normalize(Ng*sqrt(max(1.0 - dot(nm, nm), 0.06)) + T*im*nm.x - B*im*nm.y); }\n"
   "#endif\n"
+  "  vec3 dD = vec3(0.0, 1.0, 0.0), dl = vec3(0.0);\n"
+  "  if (drop > 0.0) { vec2 e1 = dFdx(vUV.xy), e2 = dFdy(vUV.xy); vec3 a = cross(dp2, Ng), b = cross(Ng, dp1), T = a*e1.x + b*e2.x, B = a*e1.y + b*e2.y; float im = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-24)); vec3 o = (T*dg.x + B*dg.y)*im;\n"
+  "    N = normalize(Ng + o*0.9); dD = normalize(-V - o*1.25); } /* kropla to mała soczewka: u góry widać w niej ziemię, u dołu niebo */\n"
   "  bool world = uViewModel == 0 && uOut > 0.5, leaf = (vFlags & 16) != 0, water = (vFlags & 8) != 0;\n"
   "  if (mat.w > 0.0) { /* plamy i zabrudzenia w skali metrów rozbijają powtarzalność kafla */\n"
   "    vec2 q = abs(Ng.y) > 0.6 ? vPos.xz : vec2(vPos.x + vPos.z, vPos.y);\n"
   "    float m = TIER > 0 ? vnoise(q*0.37)*0.6 + vnoise(q*1.7 + 7.0)*0.4 : vnoise(q*0.6); alb *= 1.0 + (m - 0.5)*mat.w; gloss *= 1.0 + (0.5 - m)*mat.w*0.7; }\n"
-  "  float rough = clamp(1.0 - gloss, 0.04, 1.0), wet = 0.0, pud = 0.0, sn = 0.0, splash = 0.0;\n"
+  "  float rough = clamp(1.0 - gloss, 0.04, 1.0), wet = 0.0, pud = 0.0, sn = 0.0, sky1 = 1.0; bool ground = kind == 5 || kind == 8;\n"
   "  if (world && !water && (uWet > 0.001 || uSnow > 0.001)) {\n"
-  "    float up = smoothstep(0.55, 0.92, Ng.y);\n"
+  "    float up = smoothstep(0.55, 0.92, Ng.y); if (!leaf) sky1 = openSky(vPos + Ng*0.09, fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))*6.2831); /* pod daszkiem i wiaduktem sucho */\n"
   "    if (uSnow > 0.001 && kind != 2) { vec2 sq = mat2(0.8, 0.6, -0.6, 0.8)*vPos.xz; float n = kind == 7 ? 0.42 : TIER == 0 ? vnoise(sq*3.1)*0.7 + 0.28 : vnoise(sq*2.3)*0.40 + vnoise(vPos.xz*7.1)*0.25 + vnoise(sq*23.0)*0.17 + vnoise(vPos.xz*0.31)*0.45;\n"
-  "      sn = smoothstep(0.0, 0.30, uSnow*(kind == 5 ? 1.15 : 1.75) - n + (N.y - 1.0)*2.2 - (1.0 - uSnow)*0.35) * smoothstep(0.35, 0.75, Ng.y); if (leaf) sn = max(sn, uSnow*0.55*smoothstep(-0.2, 0.7, Ng.y)); }\n"
-  "    wet = uWet * mix(0.45, 1.0, up) * (1.0 - sn) * (glass > 0.5 ? 0.0 : 1.0);\n"
-  "    if (uPud > 0.001 && Ng.y > 0.9 && kind != 7 && kind != 3) pud = uPud * (1.0 - sn) * smoothstep(0.93, 0.99, Ng.y) * smoothstep(0.51, 0.70, vnoise(vPos.xz*0.45)*0.66 + (TIER > 0 ? vnoise(vPos.xz*1.9) : 0.5)*0.27 + (0.5 - dot(t.rgb, vec3(0.33)))*0.12 + uPud*0.08);\n"
-  "    /* woda w porach: ciemniej i gładziej, w kałuży znika faktura podłoża */\n"
-  "    alb *= mix(1.0, mix(0.62, 0.92, float(kind == 1 || kind == 7)), wet) * (1.0 - pud*0.35);\n"
-  "    rough = mix(rough, min(rough, kind == 5 || kind == 1 ? 0.28 + 0.25*rough : 0.40 + 0.42*rough), wet); rough = mix(rough, 0.045, pud);\n"
-  "    N = normalize(mix(N, Ng, max(pud*0.96, wet*0.25)));\n"
-  "    if (TIER > 0 && uRain > 0.01 && Ng.y > 0.8 && dist < 22.0) { float nr = 1.0 - smoothstep(12.0, 22.0, dist);\n"
-  "      if (pud > 0.05) { vec2 g = drops(vPos.xz*5.0)*0.30*pud*nr; N = normalize(N + vec3(g.x, 0.0, g.y)); }\n"
-  "      vec2 sc = floor(vPos.xz*11.0); float sh0 = hash(sc), st = uTime*7.0 + sh0*9.0; if (hash(sc + floor(st)*1.7) > 1.0 - 0.10*uRain) { vec2 sf = fract(vPos.xz*11.0) - 0.5; splash = (1.0 - smoothstep(0.02, 0.20, length(sf)))*(1.0 - fract(st))*nr; } }\n"
+  "      sn = smoothstep(0.0, 0.30, uSnow*(kind == 5 ? 1.15 : 1.75) - n + (N.y - 1.0)*2.2 - (1.0 - uSnow)*0.35) * smoothstep(0.35, 0.75, Ng.y) * smoothstep(0.15, 0.75, sky1); if (leaf) sn = max(sn, uSnow*0.55*smoothstep(-0.2, 0.7, Ng.y)); }\n"
+  "    float lum = dot(t.rgb, vec3(0.33)); vec3 pd = uPud > 0.001 && ground && Ng.y > 0.9 ? puddle(vPos.xz, lum, smoothstep(0.93, 0.995, Ng.y)) : vec3(0.0);\n"
+  "    pud = pd.x*(1.0 - sn)*smoothstep(0.2, 0.7, sky1);\n"
+  "    wet = max(uWet*mix(0.40, 1.0, up)*(0.10 + 0.90*sky1), pd.y*min(uPud*3.0, 1.0)*sky1)*(1.0 - sn)*(glass > 0.5 ? 0.0 : 1.0);\n"
+  "    /* woda w porach: ciemniej i gładziej (asfalt najbardziej), pod taflą kałuży znika faktura podłoża */\n"
+  "    float por0 = kind == 1 || kind == 7 ? 0.94 : ground ? 0.50 : 0.66; alb *= mix(1.0, por0, wet)*(1.0 - pud*0.30);\n"
+  "    float rw = kind == 1 || kind == 7 ? rough : kind == 5 ? 0.24 + 0.22*rough + 0.10*lum : ground ? 0.30 + 0.34*rough : 0.42 + 0.44*rough; rough = mix(rough, min(rough, rw), wet); rough = mix(rough, 0.05, pud);\n"
+  "    N = normalize(mix(N, Ng, max(pud*0.97, wet*(ground ? 0.45 : 0.2))));\n"
+  "    if (TIER > 0 && pud > 0.05 && dist < 26.0) { float nr = 1.0 - smoothstep(12.0, 26.0, dist); vec2 g = uRain > 0.01 ? drops(vPos.xz*5.0)*0.22*nr*uRain : vec2(0.0);\n"
+  "      if (pd.z > 0.1 && uRain > 0.05) { /* rynsztok: zmarszczki płyną do kratki */ vec2 fd = pd.z < 0.4 ? vec2(1.0, 0.0) : pd.z < 0.65 ? vec2(-1.0, 0.0) : pd.z < 0.9 ? vec2(0.0, 1.0) : vec2(0.0, -1.0); float al = dot(vPos.xz, fd), ac = dot(vPos.xz, vec2(-fd.y, fd.x));\n"
+  "        vec2 q = vec2(al*4.5 - uTime*(1.1 + uRain), ac*17.0); g += (fd*(vnoise(q) - 0.5)*0.10 + vec2(-fd.y, fd.x)*(vnoise(q + 9.0) - 0.5)*0.16)*nr*min(uRain*1.6, 1.0); }\n"
+  "      g += (vec2(vnoise(vPos.xz*3.1 + uTime*0.6*uWind), vnoise(vPos.xz*3.1 + 17.0 - uTime*0.5*uWind)) - 0.5)*0.035*uWind*nr; N = normalize(N + vec3(g.x, 0.0, g.y)*pud); }\n"
   "    if (kind == 5 && sn > 0.0) { float sl = vnoise(vPos.xz*vec2(3.1, 3.1) + 9.0)*0.6 + vnoise(vPos.xz*13.0)*0.4; wet = max(wet, sn*0.8); alb = mix(alb, vec3(0.30, 0.30, 0.31), sn*(0.35 + 0.45*sl)); sn *= 0.25 + 0.55*sl*sl; } /* rozjeżdżona breja */\n"
   "    if (sn > 0.0) { alb = mix(alb, vec3(0.80, 0.84, 0.90)*(0.9 + 0.1*(TIER > 0 ? vnoise(vPos.xz*31.0) : 0.5)), sn); rough = mix(rough, 0.72, sn); if (kind == 1 || kind == 7) kind = 0;\n"
   "#if TIER > 0\n"
@@ -190,8 +190,8 @@ static const char *FS_WORLD =
   "  /* drobna faktura widziana z daleka zamienia się w chropowatość (bez iskrzenia) */\n"
   "  if (TIER > 0) { vec3 nx = dFdx(N), ny = dFdy(N); float v = min(0.5*(dot(nx, nx) + dot(ny, ny)), 0.18); rough = sqrt(sqrt(clamp(rough*rough*rough*rough + v*v + v*0.12, 0.0, 1.0))); }\n"
   "  float a = max(rough*rough, 0.0025), nv = max(dot(N, V), 0.001);\n"
-  "  float metal = kind == 1 ? 1.0 : 0.0, por = 1.0 - 0.82*smoothstep(0.50, 0.92, rough)*(1.0 - metal); /* trawa, ziemia, mur: pory gaszą odblask */\n"
-  "   vec3 F0 = mix(vec3(kind == 2 ? 0.028 : 0.04), alb, metal), dif = alb*(1.0 - metal);\n"
+  "  float metal = kind == 1 ? 1.0 : 0.0, por = 1.0 - 0.82*smoothstep(0.50, 0.92, rough)*(1.0 - metal), se = 0.0; /* trawa, ziemia, mur: pory gaszą odblask */\n"
+  "   vec3 F0 = mix(vec3(kind == 2 ? 0.028 : mix(0.04, 0.022, max(pud, wet*float(ground)))), alb, metal), dif = alb*(1.0 - metal);\n"
   "  vec3 amb = mix(uAmbGround, uAmbSky, N.y*0.5 + 0.5);\n"
   "  float rsh = 1.0; if (uOut < 0.5 && uViewModel == 0) { rsh = 1.0 - (1.0 - roomShadow(vPos, Ng))*smoothstep(-0.35, 0.5, Ng.y); amb *= 0.34 + 0.66*rsh; }\n"
   "  if (kind == 6) amb = uAmbSky*0.62;\n"
@@ -211,6 +211,7 @@ static const char *FS_WORLD =
   "    L /= d; float at = 1.0 - d/r; at *= at; at /= (1.0 + d*d*0.09); at *= mix(1.0, rsh, 0.85*smoothstep(0.0, 0.5, L.y));\n"
   "    if (uLCol[i].w < 0.999) { float cs = dot(-L, uLDir[i].xyz); at *= smoothstep(uLCol[i].w, mix(uLCol[i].w, 1.0, 0.45), cs); if (at <= 0.0) continue; }\n"
   "    float lr = dot(N, L), ln = max(lr, 0.0);\n"
+  "    if (drop > 0.0) { float q = max(dot(dD, L), 0.0); q *= q; q *= q; q *= q; dl += uLCol[i].rgb*at*q*q*2.5; } /* lampa zapala się w kropli */\n"
   "    vec3 c = dif*clamp((vec3(lr) + wrap)/(1.0 + wrap), 0.0, 1.0);\n"
   "#if TIER > 0\n"
   "    if (kind == 4) c += hairSpec(tb, N, V, L, alb, t.r)*0.8*smoothstep(-0.2, 0.5, lr);\n"
@@ -219,28 +220,30 @@ static const char *FS_WORLD =
   "    col += uLCol[i].rgb*at*c;\n"
   "  }\n"
   "  if (kind == 3) col += alb*amb*pow(1.0 - nv, 3.0)*0.9; /* meszek tkaniny */\n"
-  "  if (!leaf) { vec3 R = reflect(-V, N), ec;\n"
+  "  if (!leaf) { vec3 R = reflect(-V, N), ec; float up1 = smoothstep(0.5, 0.85, Ng.y);\n"
   "    if (uOut > 0.5) { ec = mix(skyc(vec3(R.x, abs(R.y), R.z)), uAmbGround, smoothstep(0.02, -0.35, R.y)*(water ? 0.0 : 1.0)); ec = mix(ec, amb, rough*rough); ec *= 0.45 + 0.55*sh; if (uViewModel == 0 && (glass > 0.5 || ((kind == 7 || kind == 1) && rough < 0.32))) { ec = TIER > 0 ? street(vPos, R) : ec; if (kind != 6 && glass < 0.5) ec = mix(ec, uAmbGround*0.24 + uSunCol*0.025*sh, smoothstep(0.03, -0.10, R.y)); }\n"
-  "      if (wet > 0.0 && uViewModel == 0 && glass < 0.5) ec = mix(ec, uAmbGround*0.30 + uAmbSky*0.10, max(wet*0.75, pud*0.85)*(1.0 - smoothstep(0.04, 0.50, R.y))); /* nad mokrą ulicą nisko odbijają się kamienice, nie samo niebo */\n"
+  "      if (wet > 0.0 && uViewModel == 0 && glass < 0.5 && kind != 7 && kind != 1) { vec3 we = uSSRon > 0.5 || TIER == 0 ? wetEnv(R) : street(vPos, vec3(R.x, abs(R.y), R.z)); ec = mix(ec, mix(we, amb*0.6, rough*rough), wet*up1); } /* mokra ulica nisko odbija kamienice, nie samo niebo */\n"
   "    } /* lakier i chrom: ulica, niebo i jezdnia */\n"
   "    else { float w = R.y*0.5 + 0.5; ec = mix(uAmbGround, uAmbSky, w)*(0.75 + 1.4*(1.0 - rough)*smoothstep(0.2, 0.9, w))*(0.25 + 0.75*rsh)*vec3(1.02, 0.86, 0.66); } /* odbija się ciepły sufit i ściany */\n"
   "    if (water) ec *= 0.62 + 0.38*smoothstep(0.02, 0.45, R.y); /* nad brzegiem stoi miasto */\n"
   "    vec3 E = envF(F0, rough, nv)*por;\n"
-  "    if (water) col = col*0.5 + ec*E*1.1 + uSunCol*sh*pow(max(dot(R, uSunDir), 0.0), 220.0)*1.4; else col += ec*E*(kind == 4 ? 0.35 : 1.0); }\n"
-  "  col += splash*(uAmbSky*0.30 + uSunCol*0.05);\n"
+  "    if (water) col = col*0.5 + ec*E*1.1 + uSunCol*sh*pow(max(dot(R, uSunDir), 0.0), 220.0)*1.4; else { col += ec*E*(kind == 4 ? 0.35 : 1.0); se = E.g*wet*up1; } }\n"
   "  col += alb * emis * 4.0;\n"
   "  float fogF = 0.0;\n"
   "  vec3 fogc = uFogCol + uSunCol * uOut * 0.16 * pow(max(dot(-V, uSunDir), 0.0), 6.0);\n"
   "  if ((vFlags & 4) == 0) { fogF = 1.0 - exp(-pow(dist*uFogDens, 1.4)); col = mix(col, fogc, fogF); }\n"
   "  else { fogF = 1.0 - exp(-dist*uFogDens*0.35); col = mix(col, uFogCol, fogF*0.85); }\n"
   "  if (uViewModel == 2) col = pow(col / (col + 0.6) * 1.5, vec3(1.0/2.2));\n"
-  "  /* alfa = odbijalność dla odbić ekranowych (SSR) */\n"
-  "  float refl = clamp(wet*(0.25 + 0.4*gloss) + pud*0.6, 0.0, 1.0) * smoothstep(0.85, 0.97, Ng.y);\n"
-  "  if (uOut < 0.5 && uViewModel == 0) refl = clamp(gloss*1.6 - 0.5, 0.0, 0.5)*smoothstep(0.9, 0.98, Ng.y);\n"
-  "  if (water) refl = 0.75;\n"
-  "  refl *= 1.0 - fogF;\n"
+  "  /* alfa dla odbić ekranowych (SSR): > 1 mokra nawierzchnia, część całkowita = odbijalność*31, ułamek = chropowatość; < 0 podłoga we wnętrzu i woda, siła */\n"
+  "  float refl = 0.0;\n"
+  "  if (uOut < 0.5 && uViewModel == 0) refl = -clamp(gloss*1.6 - 0.5, 0.0, 0.5)*smoothstep(0.9, 0.98, Ng.y)*(1.0 - fogF);\n"
+  "  else if (water) refl = -0.75*(1.0 - fogF);\n"
+  "  else if (world && glass < 0.5) { se = min(se, 1.0)*(1.0 - fogF); if (se > 0.012) refl = floor(clamp(se*31.0 + 0.5, 1.0, 31.0)) + clamp(rough, 0.0, 1.0)*0.96; }\n"
   "  if (any(isnan(col))) col = vec3(0.0);\n"
-  "  if (uGlass > 0.0) { float k = 1.0 - fogF, f = clamp(uGlass + 0.9*pow(1.0 - nv, 4.0) + drop*0.22, 0.0, 0.92); frag = vec4(min(col*k + drop*k*(uAmbSky*0.20 + uSunCol*0.02), vec3(64.0)), f*k); return; }\n"
+  "  if (uGlass > 0.0) { float k = 1.0 - fogF, f = clamp(uGlass + 0.9*pow(1.0 - nv, 4.0), 0.0, 0.92); col *= k; if (uGW.x > 0.0 && !gl_FrontFacing) { col *= 0.15; f = uGlass*0.5; } /* od środka odbija się ciemna kabina */\n"
+  "    if (film > 0.0) { vec3 fc = uAmbSky*0.30 + uSunCol*0.03; float a = film*0.13*k; col = col*(1.0 - a) + fc*a; f = f*(1.0 - a) + a; }\n"
+  "    if (drop > 0.0) { vec3 rc = mix(uAmbGround*0.22 + uAmbSky*0.05, skyc(vec3(dD.x, abs(dD.y), dD.z))*0.85, smoothstep(-0.12, 0.34, dD.y)) + dl; float a = drop*0.62*k; col = col*(1.0 - a*0.6) + rc*a; f = f*(1.0 - a) + a; }\n"
+  "    frag = vec4(min(col, vec3(64.0)), f*(film > 0.0 ? 1.0 : k)); return; }\n"
   "  frag = vec4(min(col, vec3(512.0)), uViewModel == 2 ? 1.0 : (uViewModel == 1 ? 0.0 : refl));\n"
   "}\n";
 
@@ -322,34 +325,6 @@ static const char *FS_GLOW =
   "#version 330 core\n"
   "in vec2 vC; in vec4 vCol; out vec4 frag;\n"
   "void main(){ float r = length(vC); float a = exp(-r*r*4.5) - 0.011; if (a <= 0.0) discard; frag = vec4(vCol.rgb * a, 1.0); }\n";
-
-#define R_NDROP 9000
-static const char *VS_RAIN =
-  "#version 330 core\n"
-  "layout(location=0) in vec4 aSeed;\n"
-  "uniform mat4 uVP; uniform vec3 uCam; uniform float uTime, uMode, uWind, uNear;\n"
-  "out vec2 vC; out float vK;\n"
-  "void main(){\n"
-  "  int c = gl_VertexID % 6; float sx = (c == 1 || c == 2 || c == 4) ? 1.0 : -1.0, sy = (c == 2 || c == 4 || c == 5) ? 1.0 : -1.0;\n"
-  "  float box = uMode < 0.5 ? 16.0 : 13.0, hgt = uMode < 0.5 ? 9.0 : 7.0; vec3 p = aSeed.xyz*box, vel;\n"
-  "  vec2 wd = vec2(0.93, 0.36)*(uMode < 0.5 ? 0.6 + 3.4*uWind : 0.25 + 3.2*uWind);\n"
-  "  if (uMode < 0.5) vel = vec3(wd.x, -(10.0 + aSeed.w*4.0), wd.y);\n"
-  "  else { vel = vec3(wd.x, -(0.75 + aSeed.w*0.65), wd.y); p.x += sin(uTime*(0.8 + aSeed.w) + aSeed.x*40.0)*0.28; p.z += cos(uTime*(0.7 + aSeed.w*0.8) + aSeed.z*40.0)*0.28; }\n"
-  "  p += vel*uTime; p.xz = uCam.xz + mod(p.xz - uCam.xz + box*0.5, box) - box*0.5; p.y = uCam.y - hgt*0.42 + mod(p.y, hgt);\n"
-  "  vec3 toC = uCam - p; float dist = length(toC); vC = vec2(sx, sy);\n"
-  "  float lim = uMode < 0.5 ? 8.0 : 6.4; vK = (1.0 - smoothstep(lim*0.6, lim, dist))*smoothstep(uNear, uNear + 0.35, dist);\n"
-  "  if (uMode < 0.5) { /* smuga: droga kropli w czasie otwartej migawki; blisko szeroka i nieostra, daleko cienka */\n"
-  "    vec3 fd = normalize(vel), rt = normalize(cross(fd, toC)); float w = 0.0016 + dist*0.00075; p += rt*sx*w - fd*(sy*0.5 + 0.5)*(0.20 + aSeed.w*0.16);\n"
-  "    vK *= clamp(0.0042/w, 0.35, 1.0)*(0.45 + 0.55*fract(aSeed.w*13.7)); }\n"
-  "  else { vec3 z = toC/max(dist, 1e-3), rt = normalize(cross(vec3(0.0, 1.0, 0.0), z)), up = cross(z, rt); float w = max(0.0045 + 0.0060*fract(aSeed.w*7.3), dist*0.0011); p += (rt*sx + up*sy)*w; }\n"
-  "  gl_Position = uVP * vec4(p, 1.0);\n"
-  "}\n";
-static const char *FS_RAIN =
-  "#version 330 core\n"
-  "in vec2 vC; in float vK; uniform float uInt, uMode; uniform vec3 uCol; out vec4 frag;\n"
-  "void main(){ float a; if (uMode < 0.5) { float e = 1.0 - vC.x*vC.x; a = e*(1.0 - smoothstep(0.55, 1.0, abs(vC.y)))*0.36; }\n"
-  "  else a = (1.0 - smoothstep(0.35, 1.0, length(vC)))*0.9;\n"
-  "  a *= vK*uInt; if (a < 0.003) discard; frag = vec4(uCol*a, a*(uMode < 0.5 ? 0.45 : 0.9)); }\n";
 
 static const char *FS_BRIGHT =
   "#version 330 core\n"
@@ -452,9 +427,10 @@ static const char *FS_DOF =
 static const char *FS_POST =
   "#version 330 core\n"
   "in vec2 vUV; uniform sampler2D uSrc; uniform sampler2D uDepth;\n"
-  "uniform mat4 uProj, uInvProj, uView, uInvView; uniform vec2 uRes; uniform float uTime, uSSR, uAO, uSpace2;\n"
+  "uniform mat4 uProj, uInvProj, uView, uInvView; uniform vec2 uRes; uniform float uTime, uSSR, uAO, uSpace2, uRain; uniform vec3 uAmbSky, uAmbGround, uSkyTop, uSkyHor;\n"
   "out vec4 frag;\n"
-  "float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }\n"
+  "float hash(vec2 p){ p = fract(p*vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.y); }\n"
+  GLSL_DROPS GLSL_WETENV
   "vec3 vpos(vec2 uv){ float d = texture(uDepth, uv).r; vec4 p = uInvProj * vec4(uv*2.0-1.0, d*2.0-1.0, 1.0); return p.xyz/p.w; }\n"
   "void main(){\n"
   "  vec4 src = texture(uSrc, vUV); vec3 col = src.rgb; float refl = src.a;\n"
@@ -479,35 +455,32 @@ static const char *FS_POST =
   "    col *= mix(1.0, ao, uAO * 0.85);\n"
   "  }\n"
   "  vec3 base = col;\n"
-  "  if (uSSR > 0.0 && refl > 0.05) {\n"
-  "    vec3 W = (uInvView * vec4(P, 1.0)).xyz;\n"
-  "    /* krople deszczu: rozchodzące się kręgi zaburzają normalną */\n"
-  "    vec2 cell = floor(W.xz*2.2); vec2 f = fract(W.xz*2.2) - 0.5;\n"
-  "    float ph = fract(uTime*0.9 + hash(cell)); float rr = length(f - (vec2(hash(cell+3.1), hash(cell+7.7))-0.5)*0.5);\n"
-  "    float ring = sin((rr - ph*0.5)*40.0) * (1.0-ph) * smoothstep(0.5, 0.0, rr);\n"
-  "    vec3 nw = normalize(vec3(ring*0.05*(f.x), 1.0, ring*0.05*(f.y)) + vec3(sin(W.x*3.1+uTime*0.5), 0.0, cos(W.z*2.7))*0.012);\n"
-  "    vec3 N = normalize((uView * vec4(nw*vec3(uSpace2, 1.0, uSpace2), 0.0)).xyz);\n"
-  "    vec3 V = normalize(P); vec3 R = reflect(V, N);\n"
-  "    vec3 pos = P; float st = 0.14 + jit*0.1; vec2 huv = vec2(-1.0); float fadeI = 0.0;\n"
+  "  if (uSSR > 0.0 && (refl > 1.0 || refl < -0.05)) { /* > 1: mokra ulica (odbijalność i chropowatość), < 0: podłoga wnętrza i woda (siła) */\n"
+  "    bool st0 = refl > 1.0; float e0 = floor(refl)/31.0, ro = st0 ? fract(refl)/0.96 : 0.0, far = -P.z;\n"
+  "    vec3 W = (uInvView * vec4(P, 1.0)).xyz, nw = vec3(0.0, 1.0, 0.0);\n"
+  "    if (!st0) nw += vec3(sin(W.x*3.1 + uTime*0.5), 0.0, cos(W.z*2.7))*0.012; else if (ro < 0.12 && far < 26.0) { vec2 g = uRain > 0.01 ? drops(W.xz*5.0)*0.22*uRain*(1.0 - smoothstep(12.0, 26.0, far)) : vec2(0.0); nw += vec3(g.x, 0.0, g.y); }\n"
+  "    vec3 N = normalize((uView * vec4(normalize(nw)*vec3(uSpace2, 1.0, uSpace2), 0.0)).xyz), V = normalize(P), R = reflect(V, N);\n"
+  "    vec3 pos = P; float st = 0.14 + jit*0.1, len = 0.0, fadeI = 0.0; vec2 huv = vec2(-1.0);\n"
   "    for (int i = 0; i < 22; i++) {\n"
-  "      pos += R * st; st *= 1.17;\n"
+  "      pos += R * st; len += st; st *= 1.17;\n"
   "      vec4 c = uProj * vec4(pos, 1.0); vec2 uv = c.xy/c.w*0.5+0.5;\n"
   "      if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0 || pos.z > -0.05) break;\n"
   "      float sz = vpos(uv).z;\n"
   "      if (pos.z < sz && sz - pos.z < 0.3 + st*1.5) {\n"
   "        vec3 a = pos - R*st, b = pos;\n"
   "        for (int k = 0; k < 4; k++) { vec3 m = (a+b)*0.5; vec4 cm = uProj*vec4(m,1.0); vec2 um = cm.xy/cm.w*0.5+0.5; if (m.z < vpos(um).z) b = m; else a = m; }\n"
-  "        vec4 cb = uProj*vec4(b,1.0); huv = cb.xy/cb.w*0.5+0.5; fadeI = 1.0 - float(i)/22.0; break;\n"
+  "        vec4 cb = uProj*vec4(b,1.0); huv = cb.xy/cb.w*0.5+0.5; fadeI = 1.0 - pow(float(i)/22.0, st0 ? 3.0 : 1.0); break;\n"
   "      }\n"
   "    }\n"
   "    if (huv.x >= 0.0 && huv.x <= 1.0 && huv.y >= 0.0 && huv.y <= 1.0) {\n"
-  "      vec2 e = smoothstep(0.0, 0.12, huv) * smoothstep(0.0, 0.12, 1.0-huv);\n"
-  "      float fres = mix(0.3, 1.0, pow(1.0 - max(dot(-V, N), 0.0), 4.0));\n"
-  "      vec3 hc = texture(uSrc, huv).rgb;\n"
-  "      if (any(isnan(hc)) || any(isinf(hc))) hc = vec3(0.0);\n"
-  "      hc = min(hc, vec3(6.0));\n"
-  "      float k = refl * e.x * e.y * fadeI * fres;\n"
-  "      col = mix(col, hc, k*0.45) + hc * k * 0.35;\n"
+  "      vec2 ed = smoothstep(0.0, 0.12, huv) * smoothstep(0.0, 0.12, 1.0-huv); vec3 hc;\n"
+  "      if (!st0) { hc = texture(uSrc, huv).rgb; if (any(isnan(hc)) || any(isinf(hc))) hc = vec3(0.0); hc = min(hc, vec3(6.0));\n"
+  "        float k = -refl * ed.x * ed.y * fadeI * mix(0.3, 1.0, pow(1.0 - max(dot(-V, N), 0.0), 4.0)); col = mix(col, hc, k*0.45) + hc * k * 0.35; }\n"
+  "      else { /* chropowata woda: odbicie rozmywa się z odległością i wyciąga w pionowe smugi */\n"
+  "        float sp = ro*ro*len/(len + far), sy = sp*2.2*uProj[1][1]*0.5, lod = clamp(log2(1.0 + sp*uRes.y*0.22), 0.0, 5.0); hc = vec3(0.0); float w = 0.0;\n"
+  "        for (int k = -2; k <= 2; k++) { vec2 u = huv + vec2(0.0, (float(k) + (jit - 0.5)*0.9)*0.5*sy); if (u.y < 0.0 || u.y > 1.0) continue; float g = exp(-float(k*k)*0.35); hc += min(textureLod(uSrc, u, lod).rgb, vec3(24.0))*g; w += g; }\n"
+  "        hc /= max(w, 1e-3); if (any(isnan(hc)) || any(isinf(hc))) hc = vec3(0.0);\n"
+  "        vec3 RW = normalize(mat3(uInvView)*R); col = max(col + (hc - mix(wetEnv(RW), uAmbSky*0.35, ro*ro))*e0*ed.x*ed.y*fadeI, vec3(0.0)); }\n"
   "    }\n"
   "  }\n"
   "  if (any(isnan(col)) || any(isinf(col))) col = base;\n"
@@ -753,14 +726,18 @@ static void world_program(void) {
   R.wTex = uloc(w, "uTex"); R.wCam = uloc(w, "uCam"); R.wNL = uloc(w, "uNL"); R.wLPos = uloc(w, "uLPos"); R.wLCol = uloc(w, "uLCol"); R.wLDir = uloc(w, "uLDir");
   R.wAmbSky = uloc(w, "uAmbSky"); R.wAmbGround = uloc(w, "uAmbGround"); R.wSunDir = uloc(w, "uSunDir"); R.wSunCol = uloc(w, "uSunCol");
   R.wFogCol = uloc(w, "uFogCol"); R.wFogDens = uloc(w, "uFogDens"); R.wWet = uloc(w, "uWet"); R.wExp = uloc(w, "uExposure");
+  /* próbniki od razu na swoich jednostkach: dwa różne rodzaje na jednej to błąd GL przy rysowaniu */
+  glUseProgram(w); glUniform1i(uloc(w, "uNrm"), 7); glUniform1i(uloc(w, "uSM0"), 5); glUniform1i(uloc(w, "uSM1"), 6); glUniform1i(uloc(w, "uRn"), 8); glUniform1i(uloc(w, "uGd"), 9);
   R.wTint = uloc(w, "uTint"); R.wVM = uloc(w, "uViewModel"); R.wGlass = uloc(w, "uGlass"); R.wNear = uloc(w, "uNearCut"); R.wND = uloc(w, "uND"); R.wDP = uloc(w, "uDP"); R.wDV = uloc(w, "uDV");
 }
 
+static void opad_init(void);
+extern const char *const KX_VS_RAIN, *const KX_FS_RAIN;
 int r_init(void) {
   world_program();
   R.sky = compile(VS_SKY, FS_SKY, "sky");
   R.glow = compile(VS_GLOW, FS_GLOW, "glow");
-  R.rain = compile(VS_RAIN, FS_RAIN, "rain");
+  R.rain = compile(KX_VS_RAIN, KX_FS_RAIN, "rain");
   R.bright = compile(VS_FULL, FS_BRIGHT, "bright");
   R.adapt = compile(VS_FULL, FS_ADAPT, "adapt");
   for (int i = 0; i < 2; i++) {
@@ -776,7 +753,7 @@ int r_init(void) {
   R.dof = compile(VS_FULL, FS_DOF, "dof");
   R.cone = compile(VS_CONE, FS_CONE, "cone");
   R.puff = compile(VS_PUFF, FS_PUFF, "puff");
-  R.shadow = compile(VS_SHADOW, FS_SHADOW, "shadow");
+  R.shadow = compile(VS_SHADOW, FS_SHADOW, "shadow"); opad_init();
   R.smModel = uloc(R.shadow, "uModel"); R.smBones = uloc(R.shadow, "uBones");
   glGenVertexArrays(1, &R.coneVao);
   glGenBuffers(1, &R.coneVbo);
@@ -972,6 +949,8 @@ static M4 m4_inverse(M4 m) {
   return r;
 }
 
+static void opad_uniforms(unsigned p, int un);
+static int ssr_on(void) { return g_cfg.ssr && !R.mirOn && (R.env.interior || R.env.wet > 0.01f); }
 static void world_uniforms_env(void) {
   REnv *e = &R.env;
   glUniform3f(R.wAmbSky, e->ambSky[0], e->ambSky[1], e->ambSky[2]);
@@ -985,7 +964,7 @@ static void world_uniforms_env(void) {
   glUniform1f(uloc(R.world, "uPud"), e->interior ? 0 : e->puddle);
   glUniform1f(uloc(R.world, "uSnow"), e->interior ? 0 : e->snow);
   glUniform1f(uloc(R.world, "uWind"), e->wind);
-  glUniform1f(uloc(R.world, "uRain"), e->interior ? 0 : e->rain);
+  glUniform1f(uloc(R.world, "uRain"), e->interior ? 0 : e->rain); glUniform1f(uloc(R.world, "uSSRon"), ssr_on() ? 1.0f : 0.0f); opad_uniforms(R.world, 8);
   { float c = e->clouds; glUniform1f(uloc(R.world, "uCSh"), e->interior ? 0 : 0.75f * fminf(1, c * 2.6f) * (c > 0.8f ? 0 : 1)); }
   glUniform4fv(uloc(R.world, "uMat"), R_MAXMAT, &R.mat[0][0]);
   glUniform1i(uloc(R.world, "uNrm"), 7);
@@ -1188,7 +1167,10 @@ static void shadow_pass(int c, unsigned fb, int clr, const REnv *env, const RCam
   glActiveTexture(GL_TEXTURE0);
   glBindTexture(GL_TEXTURE_2D_ARRAY, R.worldTex);
 }
+static int rainmap_begin(const RCam *cam, const REnv *env);
+static void rainmap_end(void);
 int r_shadow_begin(const RCam *cam, const REnv *env, int pass) {
+  if (pass == RSH_RAIN) return rainmap_begin(cam, env);
   R.smSet = sm_set(env->interior);
   if (pass == RSH_DYN) { /* kopia zapamiętanej mapy świata, na niej postacie i auta */
     if (SH.smK <= 0 || !SH.smOk[0]) return 0;
@@ -1235,6 +1217,7 @@ int r_shadow_begin(const RCam *cam, const REnv *env, int pass) {
   return 1;
 }
 void r_shadow_end(void) {
+  if (R.smCasc == 4) rainmap_end();
   R.smCasc = 0; gmark(GM_SHADOW);
   glDisable(GL_POLYGON_OFFSET_FILL);
   nLightsAll = 0; R.nglow = R.ncone = R.npuff = R.nmark = 0;
@@ -1417,7 +1400,9 @@ void r_draw(const GMesh *m, const M4 *model, uint32_t tint) {
 }
 
 enum { GLASSMAX = 96 };
-static struct { const GMesh *m; M4 tf; uint32_t tint; float d; const RDent *dn; int nd; } glassQ[GLASSMAX];
+static struct { const GMesh *m; M4 tf; uint32_t tint; float d; const RDent *dn; int nd, gw; } glassQ[GLASSMAX];
+static RGlassWet paneQ[48]; static int npane, paneCur = -1;
+void r_glass_wet(const RGlassWet *w) { paneCur = -1; if (w && w->wet > 0.01f && !R.smCasc && npane < 48) { paneQ[npane] = *w; paneCur = npane++; } }
 static const RDent *dentP; static int dentN;
 static void dents_set(const RDent *d, int n) { /* program świata musi być aktywny */
   float a[R_MAXDENT * 4], b[R_MAXDENT * 4];
@@ -1437,10 +1422,11 @@ void r_draw_glass(const GMesh *m, const M4 *model, uint32_t tint) {
   float dx = tf.m[12] - g_camPos.x, dy = tf.m[13] - g_camPos.y, dz = tf.m[14] - g_camPos.z, d = dx * dx + dy * dy + dz * dz;
   int i = nGlass++; /* sortowanie przez wstawianie: najdalsze najpierw */
   for (; i > 0 && glassQ[i - 1].d < d; i--) glassQ[i] = glassQ[i - 1];
-  glassQ[i].m = m; glassQ[i].tf = tf; glassQ[i].tint = tint; glassQ[i].d = d; glassQ[i].dn = dentP; glassQ[i].nd = dentN;
+  glassQ[i].m = m; glassQ[i].tf = tf; glassQ[i].tint = tint; glassQ[i].d = d; glassQ[i].dn = dentP; glassQ[i].nd = dentN; glassQ[i].gw = paneCur;
 }
 static void glass_flush(void) {
-  if (!nGlass) return;
+  if (!nGlass) { npane = 0; paneCur = -1; return; }
+  int gw = -1;
   glUseProgram(R.world);
   glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
   glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE); glDepthMask(GL_FALSE);
@@ -1449,11 +1435,13 @@ static void glass_flush(void) {
     glUniformMatrix4fv(R.wModel, 1, GL_FALSE, glassQ[i].tf.m);
     { float q = 1 / (g_spaceK * g_spaceK); if (q != R.nsK) { R.nsK = q; glUniform3f(R.wNS, q, 1, q); } }
     set_tint(glassQ[i].tint | 0xFF000000u);
+    if (glassQ[i].gw != gw) { gw = glassQ[i].gw; if (gw < 0) { glUniform4f(uloc(R.world, "uGW"), 0, 0, 0, 0); glEnable(GL_CULL_FACE); } else { glDisable(GL_CULL_FACE); /* krople widać też od środka */ const RGlassWet *w = &paneQ[gw]; glUniform4f(uloc(R.world, "uGW"), w->wet, w->flow, w->speed, w->phase); glUniform4f(uloc(R.world, "uGP"), w->px, w->py, w->len, w->amp); glUniform1f(uloc(R.world, "uGX"), w->front); } }
     if (glassQ[i].nd || (i && glassQ[i - 1].nd)) dents_set(glassQ[i].dn, glassQ[i].nd);
     draw_mesh(glassQ[i].m);
   }
   if (glassQ[nGlass - 1].nd) dents_set(NULL, 0);
-  glUniform1f(R.wGlass, 0);
+  glUniform1f(R.wGlass, 0); if (gw >= 0) { glUniform4f(uloc(R.world, "uGW"), 0, 0, 0, 0); glEnable(GL_CULL_FACE); }
+  npane = 0; paneCur = -1;
   glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE); glDepthMask(GL_TRUE); glDisable(GL_BLEND);
   nGlass = 0;
 }
@@ -1752,36 +1740,8 @@ void r_mirror_draw(const RMirror *q) {
 }
 void r_mirror_lost(void) { R.mirOk = 0; }
 
-static void precip(int mode, float k, float nearCut) {
-  if (k <= 0.01f) return;
-  if (k > 1) k = 1;
-  const REnv *e = &R.env;
-  glUseProgram(R.rain);
-  glUniformMatrix4fv(uloc(R.rain, "uVP"), 1, GL_FALSE, g_vp.m);
-  glUniform3f(uloc(R.rain, "uCam"), g_camPos.x, g_camPos.y, g_camPos.z);
-  glUniform1f(uloc(R.rain, "uTime"), g_time);
-  glUniform1f(uloc(R.rain, "uMode"), (float)mode);
-  glUniform1f(uloc(R.rain, "uWind"), e->wind);
-  glUniform1f(uloc(R.rain, "uNear"), nearCut);
-  glUniform1f(uloc(R.rain, "uInt"), mode ? 1.0f : 0.55f + 0.45f * k);
-  /* kropla rozprasza światło nieba: za dnia jasna i półkryjąca, nocą ledwie widoczna poza światłem lamp */
-  float s = mode ? 0.95f : 1.05f, b = mode ? 0.05f : 0.16f;
-  glUniform3f(uloc(R.rain, "uCol"), b + e->ambSky[0] * s, b * 1.08f + e->ambSky[1] * s, b * 1.25f + e->ambSky[2] * s);
-  glEnable(GL_BLEND);
-  glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-  glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
-  glDepthMask(GL_FALSE);
-  glBindVertexArray(R.rainVao);
-  glDisable(GL_CULL_FACE);
-  glDrawArrays(GL_TRIANGLES, 0, (int)(R_NDROP * (0.12f + 0.88f * k)) * 6);
-  glEnable(GL_CULL_FACE);
-  glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-  glDepthMask(GL_TRUE);
-  glDisable(GL_BLEND);
-  glUseProgram(R.world);
-}
-void r_precip(float rain, float snow, float nearCut) { precip(0, rain, nearCut); precip(1, snow, nearCut); }
-void r_rain(float intensity) { precip(0, intensity, 0); }
+#define KX_OPAD_IMPL
+#include "render_opad.h"
 
 void r_viewmodel_begin(float fov) {
   r_glow_flush();
@@ -1846,7 +1806,8 @@ void r_frame_end(void) {
   }
   glActiveTexture(GL_TEXTURE0);
   unsigned src = R.hdrTex;
-  if ((g_cfg.ssr && R.env.wet > 0.01f) || g_cfg.ssao) {
+  int ssr = g_cfg.ssr && R.env.wet > 0.01f, mips = ssr && !R.env.interior; /* wnętrza też: wet = połysk podłogi */
+  if (ssr || g_cfg.ssao) {
     glBindFramebuffer(GL_FRAMEBUFFER, R.postFbo);
     glViewport(0, 0, R.rw, R.rh);
     glUseProgram(R.post);
@@ -1859,14 +1820,17 @@ void r_frame_end(void) {
     glUniformMatrix4fv(uloc(R.post, "uInvView"), 1, GL_FALSE, g_camToWorld.m);
     glUniform2f(uloc(R.post, "uRes"), (float)R.rw, (float)R.rh);
     glUniform1f(uloc(R.post, "uTime"), g_time);
-    glUniform1f(uloc(R.post, "uSSR"), g_cfg.ssr && R.env.wet > 0.01f ? 1.0f : 0.0f);
+    glUniform1f(uloc(R.post, "uSSR"), ssr ? 1.0f : 0.0f); glUniform1f(uloc(R.post, "uRain"), R.env.interior ? 0 : R.env.rain);
+    glUniform3fv(uloc(R.post, "uAmbSky"), 1, R.env.ambSky); glUniform3fv(uloc(R.post, "uAmbGround"), 1, R.env.ambGround); glUniform3fv(uloc(R.post, "uSkyTop"), 1, R.env.skyTop); glUniform3fv(uloc(R.post, "uSkyHor"), 1, R.env.skyHorizon);
     glUniform1f(uloc(R.post, "uSpace2"), g_spaceK * g_spaceK);
     glUniform1f(uloc(R.post, "uAO"), g_cfg.ssao ? 1.0f : 0.0f);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, R.hdrDepth);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, R.hdrTex);
+    if (mips) { glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 5); glGenerateMipmap(GL_TEXTURE_2D); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); }
     fullscreen();
+    if (mips) glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     src = R.postTex;
   }
   if (R.dofK > 0.01f) dof_pass(src);

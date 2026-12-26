@@ -139,6 +139,13 @@ static float dir_angle(int dir) {
 
 static EntDef spawnDefs[32];
 static int nspawn;
+int crew_fpp(void);
+/* krok bohatera: w kałuży chlupie i pryska */
+static void hero_step(float k) {
+  float p = M()->interior ? 0 : r_puddle_at(W.px, W.pz), sp = sqrtf(W.vx * W.vx + W.vz * W.vz);
+  sfx_play(p > 0.3f ? SFX_WETSTEP : SFX_STEP);
+  if (p > 0.3f) splash_at(W.px + W.vx * 0.06f, W.gy, W.pz + W.vz * 0.06f, W.vx * 0.3f, W.vz * 0.3f, 0.10f * k + 0.05f * sp);
+}
 
 extern KxWeather g_wx;
 static void world_audio_ambience_only(void) {
@@ -656,7 +663,7 @@ static void update_player(void) {
     if (!air && ml > 0.01f) {
       float step = sqrtf(sp2) / 60.0f * 7.6f / g_spaceK;
       W.bobT += step;
-      if ((int)(W.bobT / PI_F) != (int)((W.bobT - step) / PI_F) && W.crouch < 0.5f) sfx_play(SFX_STEP);
+      if ((int)(W.bobT / PI_F) != (int)((W.bobT - step) / PI_F) && W.crouch < 0.5f) hero_step(1);
     }
   }
   if (car_player() < 0 && W.jumpY < 0.3f) { /* auto podjechało pod nogi: nie zostajemy w jego obrysie */
@@ -669,7 +676,7 @@ static void update_player(void) {
   if (W.jumpY > 0) {
     W.jumpY += W.vy / 60.0f;
     W.vy -= 5.16f / 60.0f;
-    if (W.jumpY <= 0) { W.jumpY = 0; W.vy = 0; W.landT = 1; sfx_play(SFX_STEP); }
+    if (W.jumpY <= 0) { W.jumpY = 0; W.vy = 0; W.landT = 1; hero_step(1.6f); }
   }
   if (W.landT > 0) W.landT -= 1.0f / 12;
   /* przepychanie przedmiotów (kosze, skrzynie) i blokowanie na ciężkich (auta) */
@@ -839,6 +846,7 @@ void world_update(void) {
     static float lastRain = -1;
     audio_wind(g_wx.now.wind); g_windK = M()->interior ? 0 : g_wx.now.wind;
     clock_update_env();
+    if (W.time % 10 == 0) { int c = car_player(); audio_rain_roof(M()->interior ? KX_ROOF_NONE : c >= 0 && crew_fpp() && !car_roofless(c) ? KX_ROOF_METAL : town_roof(W.px, W.gy, W.pz) ? KX_ROOF_FAR : KX_ROOF_NONE); }
     if (fabsf(g_rainK - lastRain) > 0.08f) { lastRain = g_rainK; world_audio_ambience_only(); }
   }
   update_npcs();
@@ -1029,7 +1037,7 @@ static void side_scene(int what) {
   if (what & 2) { r_tag("postacie"); city_draw_frozen(); domy_draw(); draw_ents(); r_tag("inne"); }
 }
 static void side_lights(const RCam *c) { r_light(c->pos.x, c->pos.y + 0.3f, c->pos.z, 0.22f, 0.2f, 0.18f, 4.0f); city_lights(g_time); domy_lights(); r_lights_commit(); }
-static void side_shadows(const RCam *c) { REnv e = env_for_map(M()); for (int k = RSH_STATIC; k <= RSH_FAR; k++) if (r_shadow_begin(c, &e, k)) { side_scene(k == RSH_DYN ? 2 : 1); r_shadow_end(); } }
+static void side_shadows(const RCam *c) { REnv e = env_for_map(M()); for (int k = RSH_STATIC; k <= RSH_RAIN; k++) if (r_shadow_begin(c, &e, k)) { side_scene(k == RSH_DYN ? 2 : 1); r_shadow_end(); } }
 static void marker_draw(void) { /* słup światła nad celem misji */
   float mx, mz;
   if (world_marker_pos(&mx, &mz) && !M()->interior && !scena_on() && !akcja_active() && !patrol_scene()) {
@@ -1069,7 +1077,7 @@ void world_draw(void) {
   RCam oth; RPortal po; float cut[4]; int pz = scene || dbgCamOn ? PZ_NIC : przejscie_view(a, &cam, &oth, &po, cut);
   { static float dn, ex; static int lm = -1; float d1 = m->interior ? 0 : 1 - g_nightK, k = lm != W.map && !pz ? 1 : fminf(1, dt * 3.5f); lm = W.map; dn += (d1 - dn) * k; ex += (env.exposure - ex) * k; env.exposure = ex; gradeDay = dn; } /* oko przyzwyczaja się do pokoju */
   if (pz == PZ_WYJSCIE || pz == PZ_WYJSCIE_ZAMK) { /* stoimy jeszcze w pokoju, choć świat już jest tym za drzwiami */
-    for (int k = RSH_STATIC; k <= RSH_FAR; k++) if (r_shadow_begin(&oth, &env, k)) { draw_scene(k == RSH_DYN ? 2 : 1); r_shadow_end(); }
+    for (int k = RSH_STATIC; k <= RSH_RAIN; k++) if (r_shadow_begin(&oth, &env, k)) { draw_scene(k == RSH_DYN ? 2 : 1); r_shadow_end(); }
     side_push(); side_shadows(&cam);
     REnv es = env_for_map(M()); es.exposure = env.exposure; r_set_night(1.0f);
     r_frame_begin(&cam, &es); side_lights(&cam); side_scene(3);
@@ -1087,7 +1095,7 @@ void world_draw(void) {
     r_grade(0.96f + 0.06f * gradeDay, 0.8f - 0.45f * gradeDay, 0.80f - 0.35f * gradeDay, 0); r_frame_end();
     return;
   }
-  for (int k = RSH_STATIC; k <= RSH_FAR; k++) if (r_shadow_begin(&cam, &env, k)) { draw_scene(k == RSH_DYN ? 2 : 1); r_shadow_end(); }
+  for (int k = RSH_STATIC; k <= RSH_RAIN; k++) if (r_shadow_begin(&cam, &env, k)) { draw_scene(k == RSH_DYN ? 2 : 1); r_shadow_end(); }
   if (pz == PZ_WEJSCIE) { side_push(); side_shadows(&oth); side_pop(); }
   RMirror mir; if (cars_mirror(&cam, &mir) && r_mirror_begin(cam.pos, &env, &mir)) { scene_lights(m); r_lights_commit(); draw_scene(3); r_mirror_end(); }
   r_frame_begin(&cam, &env);
