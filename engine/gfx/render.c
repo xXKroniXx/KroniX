@@ -1374,7 +1374,7 @@ void r_tag(const char *name) {
   if (tagN < NTAG) tag[tagN++].n = name; else tagCur = 0;
 }
 static void draw_mesh(const GMesh *m) {
-  { int k = R.smCasc ? R.smCasc - 1 : 2; tag[tagCur].d[k]++; tag[tagCur].t[k] += m->n / 3; }
+  if (R.smCasc < 4) { int k = R.smCasc ? R.smCasc - 1 : 2; if (k > 2) k = 2; tag[tagCur].d[k]++; tag[tagCur].t[k] += m->n / 3; }
   glBindVertexArray(m->vao);
   if (m->ni) glDrawElements(GL_TRIANGLES, m->ni, m->wide ? GL_UNSIGNED_INT : GL_UNSIGNED_SHORT, NULL);
   else glDrawArrays(GL_TRIANGLES, 0, m->n);
