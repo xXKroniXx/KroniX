@@ -146,7 +146,7 @@ void akcja_exit(void) { /* gracz wysiada (vehicle.c sprawdził prędkość) */
 static void pick_begin(int lid) {
   Car *c = C_();
   A.st = AK_PICK; A.t = 0; A.lid = lid;
-  lock_begin(&A.lk, c->type == VT_LIMO || c->type == VT_POLICE ? 5 : c->type == VT_ROADSTER || c->type == VT_COUPE ? 4 : 3, have(2) >= 0, lid ? "Zamek bagażnika" : "Zamek w drzwiach");
+  lock_begin(&A.lk, car_rich(c->type) || c->type == VT_POLICE ? 5 : car_sport(c->type) ? 4 : c->type == VT_TUDOR ? 2 : 3, have(2) >= 0, lid ? "Zamek bagażnika" : "Zamek w drzwiach");
   if (lid) { const HingeSpec *h = &HINGE[c->type]; A.cp = v3(-VS[c->type].L - 0.75f, 0.92f, 0.55f); A.ca = v3(h->lid[2] + 0.05f, 0.46f, 0); }
   else { clip_set("car_pick"); hero_stand(); cam_side(1); }
 }
@@ -212,7 +212,7 @@ int holdup_chance(int i) {
   Car *c = &cars[i];
   int k = 54 + (H.weapon == WPN_SHOTGUN ? 12 : H.weapon == WPN_TOMMY ? 18 : 0) + CLAMP(tycoon_fame() / 6, 0, 18);
   float d = sqrtf((c->x - W.px) * (c->x - W.px) + (c->z - W.pz) * (c->z - W.pz));
-  k += c->type == VT_TAXI ? 10 : c->type == VT_LIMO ? -14 : c->type == VT_ROADSTER ? -10 : c->type >= VT_VAN ? -4 : 0;
+  k += c->type == VT_TAXI ? 10 : car_rich(c->type) ? -14 : car_sport(c->type) ? -10 : car_work(c->type) ? -4 : c->type == VT_TUDOR ? 6 : 0;
   k -= (int)(fmaxf(0, d - 3.0f) * 5) + (int)(fabsf(c->speed) * 9);
   if (c->flat) k += 25;
   if (c->stuckT > 10) k += 8;
@@ -272,8 +272,10 @@ static void loot(Car *c) { /* co cudzy kierowca wozi w kufrze */
   static const char *const T[] = {"whisky", "chleb", "bandaz", "cygaro", "gin", "naboje_p", "apteczka", "kanister", "narzedzia", "piwo", "naboje_s", "kawa"};
   int n = rand() % 100 < 30 ? 0 : 1 + rand() % 2, k = 0;
   if (c->type == VT_POLICE) { c->tr.wpn[WPN_SHOTGUN] = 1; c->tr.ammo[WPN_SHOTGUN] = 12; n = 1; }
-  else if (rand() % 100 < (c->type == VT_LIMO ? 60 : 18)) c->tr.cash = (c->type == VT_LIMO ? 80 : 10) + rand() % (c->type == VT_LIMO ? 220 : 45);
-  if (c->type >= VT_VAN) n++;
+  else if (rand() % 100 < (car_rich(c->type) ? 60 : 18)) c->tr.cash = (car_rich(c->type) ? 80 : 10) + rand() % (car_rich(c->type) ? 220 : 45);
+  if (c->type == VT_HEARSE && rand() % 100 < 45) { int w = rand() % 3 ? WPN_SHOTGUN : WPN_TOMMY; c->tr.wpn[w] = 1; c->tr.ammo[w] = w == WPN_TOMMY ? 50 : 16; } /* w trumnie nie zawsze leży nieboszczyk */
+  if (c->type == VT_AMBUL) { int a = item_find("apteczka"), b = item_find("bandaz"); if (a >= 0) { c->tr.it[k].id = (short)a; c->tr.it[k++].n = 2; } if (b >= 0) { c->tr.it[k].id = (short)b; c->tr.it[k++].n = 4; } n = k; }
+  if (car_work(c->type)) n++;
   for (; k < n; k++) { int it = item_find(T[rand() % 12]); if (it >= 0 && tr_count(&c->tr, it) < 0) { c->tr.it[k].id = (short)it; c->tr.it[k].n = (short)(1 + rand() % 2); } }
 }
 static void move_row(CarTrunk *t, int side, Row r, int all) {
@@ -297,7 +299,7 @@ static void trunk_cam(Car *c) {
   const HingeSpec *h = &HINGE[c->type]; float L = VS[c->type].L;
   if (c->type == VT_BOXTRUCK) { A.cp = v3(-L - 1.10f, 1.28f, 0.10f); A.ca = v3(-L + 0.45f, 0.78f, -0.10f); }
   else if (car_heavy(c->type)) { A.cp = v3(-L - 0.95f, 1.45f, 0.25f); A.ca = v3(-L + 0.50f, 0.62f, -0.12f); }
-  else if (c->type == VT_VAN) { A.cp = v3(-L - 0.95f, 0.98f, 0.10f); A.ca = v3(-L + 0.35f, 0.42f, -0.10f); }
+  else if (car_vanlike(c->type)) { A.cp = v3(-L - 0.95f, 0.98f, 0.10f); A.ca = v3(-L + 0.35f, 0.42f, -0.10f); }
   else if (c->type == VT_PICKUP) { A.cp = v3(-L - 0.80f, 1.22f, 0.25f); A.ca = v3(-L + 0.45f, 0.40f, -0.12f); }
   else { float w = fabsf(h->lid[0] - h->lid[2]); A.cp = v3(h->lid[2] - 0.46f, h->lid[1] + 0.66f, 0.30f); A.ca = v3(h->lid[0] - w * 0.40f, h->lid[1] - 0.16f, 0.20f); }
 }
@@ -528,7 +530,7 @@ void akcja_trunk_draw(void) {
   }
   KxVehicle *v = kxv(c->veh); if (!v) return;
   const HingeSpec *h = &HINGE[c->type]; M4 body = m4_mul(kxp_matrix(v->body), m4_translate(0, -rideH[c->type], 0));
-  float fl = c->type == VT_BOXTRUCK ? 0.620f : c->type == VT_TANKER ? 0.502f : car_heavy(c->type) ? 0.612f : c->type == VT_VAN ? 0.245f : c->type == VT_PICKUP ? 0.405f : 0.268f, mx = c->type >= VT_VAN ? -VS[c->type].L + 0.30f : (h->lid[0] + h->lid[2]) / 2, hw = fminf(h->lid[3] * 0.75f, 0.26f);
+  float fl = c->type == VT_BOXTRUCK ? 0.620f : c->type == VT_TANKER ? 0.502f : car_heavy(c->type) ? 0.612f : c->type == VT_VAN ? 0.245f : car_vanlike(c->type) ? 0.260f : c->type == VT_PICKUP ? 0.405f : 0.268f, mx = car_work(c->type) || car_vanlike(c->type) ? -VS[c->type].L + 0.30f : (h->lid[0] + h->lid[2]) / 2, hw = fminf(h->lid[3] * 0.75f, 0.26f);
   if (c->tr.cash > 0) { M4 m = m4_mul(body, m4_mul(m4_translate(mx, fl, -hw * 0.6f), m4_roty(PI_F / 2 + 0.2f))); r_draw(&bag, &m, 0); }
   for (int w = 1, n = 0; w < WPN_COUNT; w++) if (c->tr.wpn[w]) { const GMesh *g = &wg[w]; float cz = (g->bmin[2] + g->bmax[2]) / 2; M4 m = m4_mul(body, m4_mul(m4_translate(mx + 0.045f - 0.05f * n, fl + 0.012f + 0.012f * n, 0.02f), m4_mul(m4_roty(0.08f * n), m4_mul(m4_rotz(PI_F / 2), m4_mul(m4_scale(0.95f, 0.95f, 0.95f), m4_translate(0, 0, -cz)))))); r_draw(g, &m, 0); n++; }
   for (int k = 0, n = 0; k < TRUNK_N; k++) if (c->tr.it[k].n > 0) { float r; const GMesh *g = item_gmesh(c->tr.it[k].id, &r); float s = 0.050f / r; M4 m = m4_mul(body, m4_mul(m4_translate(mx + (n & 1 ? 0.045f : -0.040f), fl, -hw * 0.15f + hw * 0.36f * (n / 2)), m4_mul(m4_roty(k * 1.3f), m4_mul(m4_scale(s, s, s), m4_translate(-(g->bmin[0] + g->bmax[0]) / 2, -g->bmin[1], -(g->bmin[2] + g->bmax[2]) / 2))))); r_draw(g, &m, 0); n++; }
@@ -545,7 +547,8 @@ void auta_debug(const char *w, float a) {
   int i = -1; float bd = 1e9f;
   for (int k = 0; k < ncars; k++) if (cars[k].alive && k != drive) { float d = (cars[k].x - W.px) * (cars[k].x - W.px) + (cars[k].z - W.pz) * (cars[k].z - W.pz); if (d < bd) { bd = d; i = k; } }
   static int put = -1;
-  if (!strcmp(w, "put")) { float x, z, an; if (a >= 10 || !cars_curb_spot(W.px, W.pz, &x, &z, &an)) { x = W.px + sinf(W.yaw) * 2.5f; z = W.pz + cosf(W.yaw) * 2.5f; an = W.yaw; } put = cars_place(a >= 10 ? (int)a - 10 : (int)a, (int)a * 3 + 1, x, z, an, 1); if (put >= 0) { cars[put].keep = 1; } i = put; }
+  if (!strcmp(w, "pusto")) { cars_showcase(VT_N, 0); return; } /* bez innych aut: pomiary osiągów */
+  if (!strcmp(w, "put")) { float x, z, an; if (a >= 100 || !cars_curb_spot(W.px, W.pz, &x, &z, &an)) { x = W.px + sinf(W.yaw) * 2.5f; z = W.pz + cosf(W.yaw) * 2.5f; an = W.yaw; } put = cars_place(a >= 100 ? (int)a - 100 : (int)a, (int)a * 3 + 1, x, z, an, 1); if (put >= 0) { cars[put].keep = 1; } i = put; }
   if (!strcmp(w, "patrol")) { /* patrol jadący za autem gracza */
     if (drive < 0) return;
     Car *m = &cars[drive]; int k = cars_mission(VT_POLICE, 0, m->x - fwdx(m->ang) * a, m->z - fwdz(m->ang) * a, m->x + fwdx(m->ang) * 60, m->z + fwdz(m->ang) * 60, 0, 1);

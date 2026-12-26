@@ -25,7 +25,7 @@
 struct KxColl;
 
 #define KXP_MAXBODY 480
-#define KXP_MAXVEH 64
+#define KXP_MAXVEH 96
 
 enum { KXP_BOX, KXP_SPHERE };
 

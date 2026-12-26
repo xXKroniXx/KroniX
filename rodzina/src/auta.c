@@ -90,7 +90,7 @@ void auto_draw(Car *c, const M4 *body, u32 tint) {
   r_deform(c->dent, c->ndent);
   for (int p = 0; p < CP_N; p++) {
     if (c->gone >> p & 1) continue;
-    if (p == CP_ENGINE && c->open[DR_HOOD] < 0.02f && !(c->gone & (1u << CP_HOODL | 1u << CP_HOODR))) continue;
+    if (p == CP_ENGINE && c->type != VT_SPECIAL && c->open[DR_HOOD] < 0.02f && !(c->gone & (1u << CP_HOODL | 1u << CP_HOODR))) continue;
     if (p == CP_BAY && c->open[DR_TRUNK] < 0.02f && !(c->gone & (1u << CP_LID | 1u << CP_LID2))) continue;
     M4 m = m4_mul(*body, auto_part_tf(c, p));
     if (p == CP_ENGINE || p == CP_BAY) r_deform(NULL, 0);
@@ -222,7 +222,7 @@ void auto_init(Car *c) {
   unsigned h = (unsigned)((int)(c->x * 7) * 73856093 ^ (int)(c->z * 5) * 19349663 ^ c->type * 83492791 ^ c->col * 977);
   h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15;
   c->fuel = 28 + h % 68; c->eng = c->ai ? 1 : 0;
-  c->locked = !c->ai && !c->keep && (h >> 8) % 100 < (c->type == VT_POLICE || c->type == VT_LIMO ? 100 : c->type >= VT_PICKUP ? 35 : 60);
+  c->locked = !c->ai && !c->keep && (h >> 8) % 100 < (c->type == VT_POLICE || car_rich(c->type) ? 100 : car_work(c->type) && c->type != VT_VAN ? 35 : c->type == VT_TUDOR ? 25 : 60);
   c->keys = c->ai || c->keep || (!c->locked && (h >> 16) % 100 < 22);
 }
 void auto_fix(Car *c, int body) {

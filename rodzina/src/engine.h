@@ -388,7 +388,8 @@ int cars_near(void);
 int cars_enter(void);
 int cars_place(int type, int col, float x, float z, float ang, int keep); /* postaw auto; keep = nie znika z daleka */
 typedef struct { float x, y, z, ang, speed, hp; int type, col, own, cop, ai, police; } CarInfo; /* own: 1 własne, 2 kradzione */
-enum { VT_SEDAN, VT_COUPE, VT_ROADSTER, VT_LIMO, VT_TAXI, VT_POLICE, VT_VAN, VT_PICKUP, VT_TRUCK, VT_COAL, VT_TANKER, VT_BOXTRUCK, VT_N }; /* od VT_TRUCK: ciężarówki */
+enum { VT_SEDAN, VT_COUPE, VT_ROADSTER, VT_LIMO, VT_TAXI, VT_POLICE, VT_VAN, VT_PICKUP, VT_TRUCK, VT_COAL, VT_TANKER, VT_BOXTRUCK,
+  VT_TUDOR, VT_WAGON, VT_AERO, VT_SPEEDSTER, VT_SPECIAL, VT_PHAETON, VT_HEARSE, VT_AMBUL, VT_N }; /* kolejność jak w tools/props/auta.py (MODELS); numery trafiają do zapisów, więc nowe zawsze na koniec */
 typedef struct { const char *name; float vmax, accel, grip, mass; int price, fixed; float L; } VehInfo; /* fixed: stały lakier */
 int cars_count(void);
 void cars_extra_get(int i, CarExtra *o);

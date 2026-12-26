@@ -78,7 +78,7 @@ static int solids(int k, KxrSolid *s, int cap) { /* pompa i auta obok */
     if (!c->alive || !v || dx * dx + dz * dz > 5 * 5) continue;
     const VSpec *q = &VS[c->type]; M4 b = m4_mul(kxp_matrix(v->body), m4_translate(0, -rideH[c->type], 0)); float w = q->W - 0.06f, hy = car_heavy(c->type) ? 0.62f : 0.55f;
     s[n++] = kxrope_box(&b, v3(-q->L + 0.10f, 0.12f, -w), v3(q->L - 0.05f, hy, w));
-    if (c->type == VT_VAN || car_heavy(c->type)) s[n++] = kxrope_box(&b, v3(-q->L + 0.05f, 0.40f, -w), v3(q->L * 0.35f, 0.95f, w)); else s[n++] = kxrope_box(&b, v3(-q->L * 0.62f, 0.50f, -w * 0.80f), v3(q->L * 0.30f, 0.86f, w * 0.80f));
+    if (car_vanlike(c->type) || car_heavy(c->type)) s[n++] = kxrope_box(&b, v3(-q->L + 0.05f, 0.40f, -w), v3(q->L * 0.35f, 0.95f, w)); else s[n++] = kxrope_box(&b, v3(-q->L * 0.62f, 0.50f, -w * 0.80f), v3(q->L * 0.30f, 0.86f, w * 0.80f));
   }
   return n;
 }

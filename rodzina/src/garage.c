@@ -15,7 +15,7 @@ static Own own[MAXOWN], hot;    /* hot: ostatnie kradzione auto zostawione w mie
 static int stage = -1, stageKind;  /* auto na podeście: indeks w vehicle.c; 1 salon, 2 warsztat */
 static float stX, stZ, stAng, orbit;
 static int salon, sel, colr;
-static const int OFFER[] = {VT_PICKUP, VT_SEDAN, VT_COUPE, VT_VAN, VT_ROADSTER, VT_LIMO, VT_TRUCK};
+static const int OFFER[] = {VT_TUDOR, VT_SEDAN, VT_PICKUP, VT_COUPE, VT_WAGON, VT_VAN, VT_SPECIAL, VT_TRUCK, VT_ROADSTER, VT_HEARSE, VT_AERO, VT_LIMO, VT_PHAETON, VT_SPEEDSTER};
 #define NOFFER ((int)(sizeof(OFFER) / sizeof(OFFER[0])))
 #define NCOLR 8
 
@@ -74,8 +74,8 @@ void garage_map_loaded(void) {
     if (hot.used) { put_out(&hot, 2); }
   } else if (!strcmp(id, "salon_aut")) {
     stageKind = 1; stX = 9.5f; stZ = 5.6f; stAng = 0.5f;
-    place_show(VT_LIMO, 5, 3.4f, 4.4f, -0.9f);
-    place_show(VT_PICKUP, 2, 15.6f, 4.4f, PI_F + 0.9f);
+    place_show(VT_PHAETON, 5, 3.4f, 4.4f, -0.9f);
+    place_show(VT_AERO, 2, 15.6f, 4.4f, PI_F + 0.9f);
     stage = place_show(VT_ROADSTER, 1, stX, stZ, stAng);
   } else if (!strcmp(id, "warsztat")) {
     stageKind = 2; stX = 7.5f; stZ = 5.2f; stAng = 0.35f;
@@ -186,7 +186,7 @@ static void refresh(void) {
 void garage_open(int isSalon) {
   int n;
   if (g_autoplay || stageKind != (isSalon ? 1 : 2)) return;
-  salon = isSalon; sel = salon ? 2 : 0; colr = 1; orbit = 0.6f;
+  salon = isSalon; sel = salon ? 8 : 0; /* w salonie najpierw auto z podestu */ colr = 1; orbit = 0.6f;
   if (!salon) { list(0, &n); if (!n) { ui_toast("Nie masz jeszcze żadnego auta"); return; } }
   refresh();
   game_set_mode(MODE_GARAGE);
@@ -349,13 +349,17 @@ void garage_draw(void) {
     "Furgon dostawczy. Beczki, skrzynie, cokolwiek trzeba przewieźć.",
     "Prosty wóz do prostej roboty. Tani, wytrzymały, nie do zdarcia.",
     "Ciężarówka skrzyniowa. Na pakę wchodzi osiem skrzyń, a w dokach nikt o nią nie pyta.", "Węglarka ze stalową skrzynią. Wolna, ale nic jej nie zatrzyma.",
-    "Cysterna na benzynę. Lepiej nie palić przy niej papierosów.", "Furgon meblowy. W środku zmieści się całe mieszkanie albo cała skrytka."};
+    "Cysterna na benzynę. Lepiej nie palić przy niej papierosów.", "Furgon meblowy. W środku zmieści się całe mieszkanie albo cała skrytka.",
+    "Blaszane pudełko na drewnianych szprychach. Wolne i twarde, ale jeździ na wszystkim, co się pali.", "Kombi z jesionu i mahoniu. Zabierze całą rodzinę, a z tyłu jeszcze sporo beczek.",
+    "Dach spływa aż po zderzak, tylne koła schowane w nadwoziu. Wygląda, jakby przyjechał z przyszłości.", "Osiem cylindrów, rury na wierzchu i tył jak kadłub łodzi. Najszybszy wóz w całym stanie.",
+    "Bez błotników, bez boków maski, bez litości. Lekki jak piórko i narowisty jak mustang.", "Otwarta limuzyna dla ludzi, którzy lubią, żeby ich widziano. Druga szyba chroni gości z tyłu.",
+    "Elegancki karawan. Nikt nie zagląda do trumny, nawet policja.", "Miejski ambulans. W środku nosze i zawsze coś na opatrzenie ran."};
   int ty = salon ? OFFER[sel] : o->type;
   char ln[3][256];
   int nl = d2_wrap(FONT_SANS, 17, DESC[ty], PW - 44, ln, 3);
   for (int k = 0; k < nl; k++) d2_text_sh(FONT_SANS, 17, x + 22, y + 92 + k * 22, ln[k], UI_CREAM);
-  bar(x + 22, 232, "Prędkość", v.vmax / 20.0f);
-  bar(x + 22, 260, "Przyspieszenie", v.accel / 9.0f);
+  bar(x + 22, 232, "Prędkość", v.vmax / 21.0f);
+  bar(x + 22, 260, "Przyspieszenie", v.accel / 12.0f);
   bar(x + 22, 288, "Przyczepność", v.grip / 3.4f);
   bar(x + 22, 316, "Masa", fminf(1, v.mass / 3600));
   if (salon) { snprintf(s, sizeof s, "$%d", v.price); d2_text_sh(FONT_SANS, 17, x + 22, 344, "Cena", UI_GREY); d2_text_sh(FONT_BOLD, 20, x + 172, 342, s, H.gold >= v.price ? 0xFFB9CF8C : UI_RED); }

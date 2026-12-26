@@ -8,7 +8,9 @@ TILT = 0.30
 ZEGARY = ((0.0, 0.001, 0.0300), (-0.0535, 0.0190, 0.0168), (-0.0535, -0.0172, 0.0168), (0.0535, 0.0190, 0.0168), (0.0535, -0.0172, 0.0168))  # z, y, promień: prędkość, paliwo, woda, olej, ładowanie
 # deska: materiał pasa, konsoli i gałek, radio, uchwyt pasażera, dodatki
 STYL = {'SEDAN': dict(pas=DRE, kon=BLO, gal=KOS, medal=1), 'COUPE': dict(pas=GIL, kon=CHR, gal=BLO, radio=1), 'ROADSTER': dict(pas=GIL, kon=CHR, gal=KOS, uchwyt=1), 'LIMO': dict(pas=DRE, kon=CHR, gal=KOS, radio=1, uchwyt=1),
-        'TAXI': dict(pas=BLO, kon=BLO, gal=BAK, taks=1, medal=1), 'POLICE': dict(pas=BLO, kon=BLO, gal=BAK, odbiornik=1), 'VAN': dict(pas=LAK, kon=BLO, gal=BAK), 'PICKUP': dict(pas=LAK, kon=BLO, gal=BAK, medal=1)}
+        'TAXI': dict(pas=BLO, kon=BLO, gal=BAK, taks=1, medal=1), 'POLICE': dict(pas=BLO, kon=BLO, gal=BAK, odbiornik=1), 'VAN': dict(pas=LAK, kon=BLO, gal=BAK), 'PICKUP': dict(pas=LAK, kon=BLO, gal=BAK, medal=1),
+        'TUDOR': dict(pas=LAK, kon=BLO, gal=BAK), 'KOMBI': dict(pas=DRE, kon=BLO, gal=KOS, medal=1), 'OPLYW': dict(pas=GIL, kon=CHR, gal=KOS, radio=1), 'SPEEDSTER': dict(pas=GIL, kon=CHR, gal=BLO, uchwyt=1), 'WYSCIG': dict(pas=GIL, kon=BLO, gal=BAK),
+        'PHAETON': dict(pas=DRE, kon=CHR, gal=KOS, radio=1, uchwyt=1), 'KARAWAN': dict(pas=DRE, kon=BLO, gal=BAK, medal=1)}
 CIEZKI = dict(pas=LAK, kon=BLO, gal=BAK)
 
 
@@ -175,5 +177,5 @@ def kokpit(c, h, s):
 
 def lustro(cab, kab, bio):
     """tafla lusterka: środek x, y, z, pół szerokości i wysokości, normalna: dwusieczna między okiem kierowcy a widokiem za autem"""
-    x, y, hz, hy = (cab.x1 - 0.013 - 0.040, cab.sh - 0.036, 0.0560, 0.0135) if cab.wind else (cab.x1 - 0.013 - 0.055, cab.belt + 0.200, 0.0500, 0.0120); c = np.array([x, y, 0.0]); e = np.array([kab[0] + 0.115, bio + 0.300, kab[3]]) - c; r = np.array([-3.0, -0.10, 0.0])
+    x, y, hz, hy = (cab.x1 - 0.013 - 0.040, cab.sh - 0.036, 0.0560, 0.0135) if cab.wind else (cab.x1 - 0.013 - 0.055, cab.belt + getattr(cab, 'lust', 0.200), 0.0500, 0.0120); c = np.array([x, y, 0.0]); e = np.array([kab[0] + 0.115, bio + 0.300, kab[3]]) - c; r = np.array([-3.0, -0.10, 0.0])
     n = e / np.linalg.norm(e) + r / np.linalg.norm(r); n /= np.linalg.norm(n); return (x, y, 0.0, hz, hy, *n)

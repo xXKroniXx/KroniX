@@ -22,10 +22,11 @@ until praca4 1 600
 debug warp miasto 66 240 1
 debug bay 5 0.9 5 0 0
 until praca3 4 600
-debug cash 100
+debug kasa 100
 debug baygo 5 10
 wait 10
 press a
 wait 10
-expect gold 178
+wait 20
+expect gold 170
 quit

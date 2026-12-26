@@ -215,6 +215,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "weapon") && n >= 2) { int w = atoi(t[1]); if (w >= 0 && w < WPN_COUNT) { H.hasWpn[w] = 1; H.ammo[w] += 100; H.weapon = w; } }
   else if (!strcmp(t[0], "clip") && n >= 2 && t[1][0] >= '0' && t[1][0] <= '9') H.clip[H.weapon] = atoi(t[1]);
   else if (!strcmp(t[0], "cash") && n >= 2) H.gold += atoi(t[1]);
+  else if (!strcmp(t[0], "kasa") && n >= 2) H.gold = atoi(t[1]); /* dokładna kwota: testy nie zależą od wyborów w prologu */
   else if (!strcmp(t[0], "tofiller")) station_debug_filler();
   else if (!strcmp(t[0], "tostation")) { float x, z; if (town_pump_near(W.px, W.pz, 1e4f, &x, &z)) { W.px = W.ppx = x + (n > 1 ? (float)atof(t[1]) : 0.8f); W.pz = W.ppz = z; W.yaw = -1.5707963f; W.pitch = 0; printf("dystrybutor %.1f %.1f\n", x, z); } } /* twarzą do najbliższego dystrybutora */
   else if (!strcmp(t[0], "script") && n >= 2) { int s = script_find(t[1]); if (s >= 0) script_start(s, NULL); else fprintf(stderr, "debug: brak skryptu %s\n", t[1]); }

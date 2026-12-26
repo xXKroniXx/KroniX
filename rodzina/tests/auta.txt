@@ -47,7 +47,7 @@ expect silnik 92
 log stacja: pistolet z haka, do wlewu, ile kto trzyma; kanister na wynos
 debug tostation
 wait 40
-debug auto put 10
+debug auto put 100
 debug auto own 1
 debug auto fuel 60
 wait 30

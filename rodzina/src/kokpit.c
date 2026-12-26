@@ -6,9 +6,10 @@
 #include "auta_dane.h"
 
 static const float LUSTRO[VT_N][8] = LUSTRO_DATA, KOK[VT_N][3] = KOKPIT_DATA;
-static const char *const DMESH[VT_N] = {"D_SEDAN", "D_COUPE", "D_ROADSTER", "D_LIMO", "D_TAXI", "D_POLICE", "D_VAN", "D_PICKUP", "D_TRUCK", "D_TRUCK", "D_TRUCK", "D_TRUCK"};
+static const char *const DMESH[VT_N] = {"D_SEDAN", "D_COUPE", "D_ROADSTER", "D_LIMO", "D_TAXI", "D_POLICE", "D_VAN", "D_PICKUP", "D_TRUCK", "D_TRUCK", "D_TRUCK", "D_TRUCK",
+  "D_TUDOR", "D_KOMBI", "D_OPLYW", "D_SPEEDSTER", "D_WYSCIG", "D_PHAETON", "D_KARAWAN", "D_KARAWAN"};
 /* styl tarcz: 0 kremowe, 1 czarne, 2 srebrne, 3 kość słoniowa ze złotem; marka na schowku (wiersz w warstwie napisów) */
-static const unsigned char STYLE[VT_N] = {0, 2, 2, 3, 1, 1, 1, 0, 1, 1, 1, 1}, MAKE[VT_N] = {0, 1, 2, 3, 4, 0, 5, 5, 5, 5, 5, 5};
+static const unsigned char STYLE[VT_N] = {0, 2, 2, 3, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 2, 2, 2, 3, 3, 1}, MAKE[VT_N] = {0, 1, 2, 3, 4, 0, 5, 5, 5, 5, 5, 5, 0, 0, 1, 2, 0, 3, 3, 3};
 static const float SPMAX[4] = {80, 80, 100, 100};
 #define TILT 0.30f
 #define DIALX -0.0048f
@@ -153,7 +154,7 @@ void kokpit_build(void) {
       static const struct { float z, y, w; int id; } TBL[] = {{-0.0555f, -0.1010f, 0.0088f, TB_LIGHTS}, {-0.0190f, -0.1010f, 0.0088f, TB_CHOKE}, {0.0190f, -0.1010f, 0.0088f, TB_THROTTLE}, {0.0555f, -0.1010f, 0.0088f, TB_HEATER}, {0.0500f, -0.0270f, 0.0088f, TB_START}, {-0.0500f, -0.0270f, 0.0100f, TB_OFFON}};
       for (unsigned i = 0; i < sizeof TBL / sizeof TBL[0]; i++) { tab_rect(TBL[i].id, r); uvrect(&b, v3(xf - 0.0046f * k, bl + TBL[i].y * k, TBL[i].z * k), U, V, TBL[i].w * k, TBL[i].w * k * 26 / 110, L_DIAL + 2, r); }
       make_rect(MAKE[t], r); uvrect(&b, v3(xf - 0.0038f * k, bl - 0.0520f * k, 0.200f * k), U, V, 0.0290f * k, 0.0290f * k * 44 / 222, L_DIAL + 2, r); /* emblemat na schowku */
-      if (t == VT_COUPE || t == VT_LIMO) { radio_rect(0, r); uvrect(&b, v3(xf - 0.01315f, bl - 0.1355f, 0.0265f), U, V, 0.0205f, 0.0055f, L_DIAL + 2, r); }
+      if (t == VT_COUPE || t == VT_LIMO || t == VT_AERO || t == VT_PHAETON) { radio_rect(0, r); uvrect(&b, v3(xf - 0.01315f, bl - 0.1355f, 0.0265f), U, V, 0.0205f, 0.0055f, L_DIAL + 2, r); }
       if (t == VT_POLICE) { radio_rect(1, r); uvrect(&b, v3(xf - 0.0277f, bl - 0.1320f, 0.0430f), U, V, 0.0188f, 0.0062f, L_DIAL + 2, r); }
       if (t == VT_TAXI) { tab_rect(TB_FARE, r); uvrect(&b, v3(xf + 0.0077f, bl + 0.0225f, 0.135f), U, V, 0.0110f, 0.0026f, L_DIAL + 2, r); }
       faces[t][lit] = gm_upload(&b); mb_free(&b);
