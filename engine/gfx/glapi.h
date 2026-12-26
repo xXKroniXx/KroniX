@@ -124,6 +124,10 @@ typedef void GLvoid;
 #define GL_COMPARE_REF_TO_TEXTURE 0x884E
 #define GL_NONE 0
 #define GL_TIME_ELAPSED 0x88BF
+#define GL_ANY_SAMPLES_PASSED 0x8C2F
+#ifndef GL_SAMPLES_PASSED
+#define GL_SAMPLES_PASSED 0x8914
+#endif
 #define GL_QUERY_RESULT 0x8866
 #define GL_QUERY_RESULT_AVAILABLE 0x8867
 
@@ -139,6 +143,7 @@ typedef void GLvoid;
   X(void, glEnable, (GLenum)) \
   X(void, glDisable, (GLenum)) \
   X(void, glBlendFunc, (GLenum, GLenum)) \
+  X(void, glBlendFuncSeparate, (GLenum, GLenum, GLenum, GLenum)) \
   X(void, glDepthFunc, (GLenum)) \
   X(void, glDepthMask, (GLboolean)) \
   X(void, glColorMask, (GLboolean, GLboolean, GLboolean, GLboolean)) \

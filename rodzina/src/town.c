@@ -2,6 +2,8 @@
  * i strumieniowanie kwartałów (silnik: kx_stream). Budynki: town_bld.c, obiekty i tory: town_deco.c.
  * Dane: CityDef z tools/miasto.py. Współrzędne: x na wschód, z na południe, 1 kafel = ok. 1,9 m. */
 #include "town_int.h"
+#include "woda.h"
+#include "kx_water.h"
 #include "kx_prof.h"
 
 #define CHS 16.0f
@@ -54,18 +56,20 @@ void bar(V3 a, V3 b, float off, float hw, float y0, float y1, int mask) {
 
 /* ---------------------------------------------------------------- teren */
 static float hraw(int x, int z) {
+  float s = g_shore && x >= 0 && z >= 0 && x < g_shoreW && z < g_shoreH ? g_shore[z * g_shoreW + x] : 0;
   x -= G->hx; z -= G->hz;
-  if (!G->hm || x < 0 || z < 0 || x >= G->hw || z >= G->hh) return 0;
-  return G->hm[z * G->hw + x] / 200.0f;
+  if (!G->hm || x < 0 || z < 0 || x >= G->hw || z >= G->hh) return s;
+  return s + G->hm[z * G->hw + x] / 200.0f;
 }
 float town_terrain(float x, float z) {
-  if (!G || !G->hm || x < G->hx || z < G->hz || x >= G->hx + G->hw || z >= G->hz + G->hh) return 0;
+  if (!G) return 0;
   int ix = (int)floorf(x), iz = (int)floorf(z);
+  if (TT(ix, iz) == '~') return 0; /* dno: kxwa_bed */
   float fx = x - ix, fz = z - iz;
   float a = hraw(ix, iz), b = hraw(ix + 1, iz), c = hraw(ix, iz + 1), d = hraw(ix + 1, iz + 1);
   return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
 }
-static int hilly(int x, int z) { return hraw(x, z) + hraw(x + 1, z) + hraw(x, z + 1) + hraw(x + 1, z + 1) > 0.004f; }
+static int hilly(int x, int z) { return fabsf(hraw(x, z)) + fabsf(hraw(x + 1, z)) + fabsf(hraw(x, z + 1)) + fabsf(hraw(x + 1, z + 1)) > 0.004f; }
 static V3 tnormal(float x, float z) {
   float e = 0.8f;
   return v3norm(v3(town_terrain(x - e, z) - town_terrain(x + e, z), 2 * e, town_terrain(x, z - e) - town_terrain(x, z + e)));
@@ -182,7 +186,8 @@ int town_path_pt(int i, float s, float *x, float *y, float *z, float *dx, float 
 }
 
 float town_ground(float x, float y, float z) {
-  float g = town_terrain(x, z) + walk_h(x, z), h, lat;
+  int wt = TT((int)floorf(x), (int)floorf(z)), wet = wt == '~' || (woda_deck(wt) && y < -0.45f && y > -50);
+  float g = wet ? kxwa_bed(x, z) : town_terrain(x, z) + walk_h(x, z), h, lat;
   if (path_query(x, z, 'H', &h, &lat, NULL, NULL, NULL)) {
     if (h < DECK_MIN) return fmaxf(g, h);
     if (y > h - 0.55f) return h;
@@ -260,15 +265,15 @@ static Surf surf_of(int c) {
     case 'l': return (Surf){L_DIRT, 0.35f, 0xFFFFFFFF};
     case '/': return (Surf){L_GRAVEL, 0.8f, 0xFFF4E4C8};
     case 'E': return (Surf){L_GRAVEL, 0.7f, 0xFFB8AEA4};
-    case 'v': return (Surf){L_SAND, 0.3f, 0xFFFFFFFF};
+    case 'v': return (Surf){L_SAND, 0.5f, 0xFFFFFFFF};
     case 'o': return (Surf){L_CONCRETE, 0.4f, 0xFFFFFFFF};
-    case '=': return (Surf){L_WOODFLOOR, 0.7f, 0xFFB8A898};
+    case '=': return (Surf){L_SIDING, 0.7f, 0xFFB8B0A2}; /* zwietrzałe deski pomostu */
     case 'x': return (Surf){L_WILDGRASS, 0.4f, 0xFFFFFFFF};
     default: return (Surf){L_CONCRETE, 0.4f, 0xFFFFFFFF};
   }
 }
 /* podłoże kafla: rekwizyty i drzewa stoją na tym, co sąsiad */
-static int floor_char(int x, int z) {
+int floor_char(int x, int z) {
   int c = TT(x, z), k = tile_kind(c);
   if (c == 'c' || c == 'C') return '.';
   if (c == 'M') return 'o'; /* ogrodzenie nabrzeża stoi na betonie */
@@ -286,22 +291,20 @@ static int floor_char(int x, int z) {
   return c == 'T' || c == 'N' || c == '^' ? ';' : ':';
 }
 static int natural(int f) { return f == '"' || f == ';' || f == 'v' || f == '/'; }
-/* wysokość narożnika kafla naturalnego: teren, a nad wodą łagodny brzeg */
-static float corner_h(int x, int z) {
-  float h = hraw(x, z);
-  if (TT(x, z) == '~' || TT(x - 1, z) == '~' || TT(x, z - 1) == '~' || TT(x - 1, z - 1) == '~') h -= 0.36f;
-  return h;
-}
+#define corner_h(x, z) hraw(x, z)
 static void natural_quad(int x, int z, int step, Surf s) {
+  float wl = g_shore ? kxwa_level(x + step * 0.5f, z + step * 0.5f) : -99; /* przy wodzie trawa ustępuje żwirowi, a ziemia jest mokra */
   int x1 = x + step, z1 = z + step;
   V3 a = v3((float)x, corner_h(x, z), (float)z), b = v3((float)x, corner_h(x, z1), (float)z1), c = v3((float)x1, corner_h(x1, z1), (float)z1), d = v3((float)x1, corner_h(x1, z), (float)z);
   float rise = fmaxf(fmaxf(a.y, b.y), fmaxf(c.y, d.y)) - fminf(fminf(a.y, b.y), fminf(c.y, d.y));
   if (s.layer == L_WILDGRASS && rise > 0.62f * step) s = (Surf){L_ROCK, 0.3f, 0xFFFFFFFF};
+  if (wl > -90 && s.layer != L_SAND && s.layer != L_GRAVEL && fminf(fminf(a.y, b.y), fminf(c.y, d.y)) < wl * 0.62f) s = (Surf){L_GRAVEL, 0.7f, 0xFFB4AC92};
   mb_paint(s.col, s.layer);
   P_.uvs = s.uvs;
   int n0 = O->n;
   mb_quad_world(O, a, b, c, d);
-  if (rise > 0.01f && G->hm)
+  if (wl > -90) for (int k = n0; k < O->n; k++) woda_wet(&O->v[k], wl);
+  if (rise > 0.01f)
     for (int k = n0; k < O->n; k++) { /* gładkie cieniowanie wzgórz, tekstura rzutowana z góry */
       Vert *v = &O->v[k];
       V3 n = tnormal(v->p[0], v->p[2]);
@@ -410,26 +413,6 @@ static void road_tile(int x, int z) {
     if (h % 3 == 0) add_vent(X + 0.5f, Z + 0.5f);
     mb_paint(0xFF3A3A40, L_METAL); mb_cyl(O, v3(X + 0.5f, 0, Z + 0.5f), 0.2f, 0.2f, 0.012f, 12, 0);
     mb_paint(0xFF4A4A4E, L_GRATE); mb_cyl(O, v3(X + 0.5f, 0, Z + 0.5f), 0.17f, 0.17f, 0.014f, 12, 2);
-  }
-}
-static void water_edge(int x, int z) { /* mur nabrzeża od strony wody */
-  float X = (float)x, Z = (float)z;
-  for (int k = 0; k < 4; k++) {
-    int nx = x + (k == 0) - (k == 1), nz = z + (k == 2) - (k == 3);
-    int c = TT(nx, nz);
-    if (tile_kind(c) == K_WATER || nx < 0 || nz < 0 || nx >= Tm->w || nz >= Tm->h || natural(floor_char(nx, nz))) continue;
-    float top = is_walk(c) ? 0.06f : 0;
-    if (c == '=') { mb_paint(0xFF5A4838, L_WOOD); }
-    else mb_paint(0xFFB8B4AC, L_STONE);
-    P_.uvs = 0.6f;
-    if (k == 0) mb_quad_world(O, v3(X + 1, -0.7f, Z), v3(X + 1, -0.7f, Z + 1), v3(X + 1, top, Z + 1), v3(X + 1, top, Z));
-    if (k == 1) mb_quad_world(O, v3(X, -0.7f, Z + 1), v3(X, -0.7f, Z), v3(X, top, Z), v3(X, top, Z + 1));
-    if (k == 2) mb_quad_world(O, v3(X + 1, -0.7f, Z + 1), v3(X, -0.7f, Z + 1), v3(X, top, Z + 1), v3(X + 1, top, Z + 1));
-    if (k == 3) mb_quad_world(O, v3(X, -0.7f, Z), v3(X + 1, -0.7f, Z), v3(X + 1, top, Z), v3(X, top, Z));
-    if (c == '=' && (x + z) % 2 == 0) { /* pale molo */
-      float px = X + 0.5f + ((k == 0) - (k == 1)) * 0.42f, pz = Z + 0.5f + ((k == 2) - (k == 3)) * 0.42f;
-      mb_paint(0xFF4A3A2C, L_WOOD); mb_cyl(O, v3(px, -0.8f, pz), 0.09f, 0.08f, 1.15f, 7, 2);
-    }
   }
 }
 /* most: stalowa kratownica i balustrada wzdłuż krawędzi, wieżyczki operatora na końcach */
@@ -622,7 +605,7 @@ static void quay_wall(int x, int z, int lod) {
 static void ground_tile(int x, int z) {
   int c = TT(x, z), f = floor_char(x, z), k = tile_kind(c);
   float X = (float)x, Z = (float)z;
-  if (k == K_WATER) { water_edge(x, z); return; }
+  if (k == K_WATER) { woda_tile_geo(x, z, 0); return; }
   if (c == 'O') { stand_tile(x, z); return; }
   if (hidden_block(x, z)) return; /* pod budynkami nic nie widać */
   if (c == 'M') quay_wall(x, z, 0);
@@ -632,6 +615,7 @@ static void ground_tile(int x, int z) {
   else { Surf s = surf_of(f); mb_paint(s.col, s.layer); P_.uvs = s.uvs; flat_quad(X, Z, X + 1, Z + 1, 0); }
   if (c == 'E') yard_track(x, z);
   if (c == '+' || c == '*') bridge_edge(x, z);
+  if (woda_deck(c)) woda_tile_geo(x, z, 0);
   float gy = town_terrain(X + 0.5f, Z + 0.5f);
   uint32_t h = H32(x, z, 211);
   if (c == 'T' || c == 'N') {
@@ -655,21 +639,6 @@ static void ground_tile(int x, int z) {
     for (int q = n0; q < O->n; q++) { O->v[q].n[0] *= 0.25f; O->v[q].n[1] = 0.97f; O->v[q].n[2] *= 0.25f; } /* świecą się jak murawa pod nimi */
   }
 }
-static void chunk_water(int x0, int z0, int x1, int z1) {
-  mb_paint(0xFF6A8A98, L_WATER); P_.flags = VF_WATER; P_.uvs = 0.3f;
-  for (int z = z0; z < z1; z++)
-    for (int x = x0; x < x1;) {
-      if (TT(x, z) != '~') { /* pod mostami i brzegami też jest woda */
-        int c = TT(x, z);
-        int bank = c == '+' || c == '*' || TT(x + 1, z) == '~' || TT(x - 1, z) == '~' || TT(x, z + 1) == '~' || TT(x, z - 1) == '~' || TT(x + 1, z + 1) == '~' || TT(x - 1, z - 1) == '~' || TT(x + 1, z - 1) == '~' || TT(x - 1, z + 1) == '~';
-        if (!bank || (!natural(floor_char(x, z)) && c != '+' && c != '*')) { x++; continue; }
-      }
-      int e = x + 1;
-      while (e < x1 && TT(e, z) == '~') e++;
-      flat_quad((float)x, (float)z, (float)e, (float)z + 1, -0.3f);
-      x = e;
-    }
-}
 static int in_chunk(float x, float z, int cx, int cz) { return (int)floorf(x / CHS) == cx && (int)floorf(z / CHS) == cz; }
 static void town_chunk(void *ctx, int cx, int cz, int lod, MB *out) {
   (void)ctx;
@@ -683,14 +652,13 @@ static void town_chunk(void *ctx, int cx, int cz, int lod, MB *out) {
     city_tag(-1);
     return;
   }
-  chunk_water(x0, z0, x1, z1);
   if (lod) {
     /* teren uproszczony: pasy jednakowej nawierzchni */
     for (int z = z0; z < z1; z++)
       for (int x = x0; x < x1;) {
         int f = floor_char(x, z), k = tile_kind(TT(x, z));
         if (TT(x, z) == 'O') { stand_tile(x, z); x++; continue; }
-        if (k == K_WATER || hidden_block(x, z)) { if (k == K_WATER) water_edge(x, z); x++; continue; }
+        if (k == K_WATER || hidden_block(x, z)) { if (k == K_WATER) woda_tile_geo(x, z, 1); x++; continue; }
         if (hilly(x, z)) {
           if (!(x & 1) && !(z & 1)) natural_quad(x, z, 2, surf_of(f == 'l' ? 'l' : ';'));
           else if (!hilly(x & ~1, z & ~1)) natural_quad(x, z, 1, surf_of(f));
@@ -713,6 +681,7 @@ static void town_chunk(void *ctx, int cx, int cz, int lod, MB *out) {
       int c = TT(x, z);
       if ((c == 'T' || c == 'N') && !covered_by_path(x, z)) { uint32_t h = H32(x, z, 211); if (c == 'T' || h % 3) tree_add(x + 0.5f, town_terrain(x + 0.5f, z + 0.5f), z + 0.5f, c == 'N' ? 1 : 0, 1, h); }
       if (c == '+' || c == '*') bridge_edge(x, z);
+      if (woda_deck(c)) woda_tile_geo(x, z, 1);
       if (c == 'M') quay_wall(x, z, 1);
     }
   } else {
@@ -740,10 +709,7 @@ static void outskirts(void) {
   MB far;
   mb_init(&far);
   O = &far;
-  float Wd = (float)Tm->w, Hd = (float)Tm->h;
-  mb_paint(0xFF5A7888, L_WATER); P_.flags = VF_WATER; P_.uvs = 0.1f;
-  flat_quad(Wd, -300, Wd + 700, Hd + 300, -0.3f);
-  flat_quad(316, -300, Wd, 0, -0.3f); flat_quad(308, Hd, Wd, Hd + 300, -0.3f);
+  float Hd = (float)Tm->h;
   mb_paint(0xFF8A8474, L_WILDGRASS); P_.uvs = 0.15f;
   flat_quad(-300, -300, 316, 0, -0.02f); flat_quad(-300, Hd, 308, Hd + 300, -0.02f); flat_quad(-300, 0, 0, Hd, -0.02f);
   /* zabudowa ciągnąca się za granicę mapy */
@@ -851,6 +817,7 @@ void town_build(MapDef *m, KxColl *coll) {
         if (s->ns) sNS[z][x] = (signed char)(i + 1); else sEW[z][x] = (signed char)(i + 1);
       }
   }
+  woda_build(m);
   path_init();
   rail_init();
   trees_init();
@@ -870,7 +837,7 @@ void town_build(MapDef *m, KxColl *coll) {
     }
   for (int i = 0; i < G->nb; i++) bld_scan(i);
   for (int i = 0; i < G->ndeco; i++) deco_scan(i);
-  fence_scan();
+  fence_scan(); woda_scan();
   rail_scan();
   path_scan();
   Tscan = 0; Tcoll = NULL;

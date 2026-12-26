@@ -983,7 +983,7 @@ static void t_livery(void) {
   for (int i = 0; i < 2; i++) { /* boki skrzyń: trzy klepki i farba przez szablon */
     int x0 = 256 + i * 128, y0 = 424;
     for (int y = y0; y < 512; y++) for (int x = x0; x < x0 + 128; x++) {
-      int p = (y - y0) / 30; float g = fbm((float)x / N * 0.35f, (float)y / N, 46, 4, 760 + p + i * 5); C4 c = mixc(rgb(0x7E5E48), rgb(0xB8937A), 0.25f + 0.75f * g); c = mulc(c, 0.90f + 0.07f * ((p * 7 + i * 3) % 3));
+      int p = (y - y0) / 30; float g = fbm((float)x / N * 0.35f, (float)y / N, 46, 4, 760 + p + i * 5); C4 c = mixc(rgb(0x9A8460), rgb(0xCDB68C), 0.25f + 0.75f * g); c = mulc(c, 0.90f + 0.07f * ((p * 7 + i * 3) % 3));
       if ((y - y0) % 30 < 2 && y > y0 + 4) c = mulc(c, 0.30f);
       c.a = 0.15f; PX(x, y) = c;
     }
@@ -991,7 +991,7 @@ static void t_livery(void) {
     float sz = 24; while (text_w(FONT_BOLD, sz, A[i], 1) > 96) sz -= 0.5f;
     text_center(FONT_BOLD, sz, x0 + 64, y0 + 24 + sz * 0.2f, A[i], rgb(ink), 1, 0.05f); sz = 15; while (text_w(FONT_BOLD, sz, B_[i], 1) > 90) sz -= 0.5f; text_center(FONT_BOLD, sz, x0 + 64, y0 + 50, B_[i], rgb(ink), 1, 0.03f);
     text_center(FONT_BOLD, 13, x0 + 64, y0 + 76, D[i], rgb(ink), 2, 0.03f);
-    for (int y = y0; y < 512; y++) for (int x = x0; x < x0 + 128; x++) if (fbm((float)x / N, (float)y / N, 60, 3, 790) > 0.60f) PX(x, y) = mixc(PX(x, y), rgb(0xA08068), 0.55f);
+    for (int y = y0; y < 512; y++) for (int x = x0; x < x0 + 128; x++) if (fbm((float)x / N, (float)y / N, 60, 3, 790) > 0.60f) PX(x, y) = mixc(PX(x, y), rgb(0xB49C74), 0.55f);
   }
 }
 static void t_neon(void) {
@@ -1245,7 +1245,7 @@ static const Mat MT[] = {
   {L_CHECKER, "concrete_floor_02", 0, 0.22f, 2, 0.08f, 1, 1, MK_PLAIN, 0.08f},
   {L_GRASS, "leafy_grass", 0x5A6638, -1, 1, 1.2f, 2, 1, MK_PLAIN, 0.36f},
   {L_WILDGRASS, "forrest_ground_01", 0x5E6A38, -1, 1, 1.2f, 2, 1, MK_PLAIN, 0.40f},
-  {L_SAND, "sand_01", 0xB49E76, -1, 1, 1.0f, 4, 1, MK_GROUND, 0.24f},
+  {L_SAND, "dense_sand", 0xB5A689, -1, 1, 1.0f, 4, 1, MK_GROUND, 0.24f},
   {L_DIRT, "brown_mud_leaves_01", 0x5A5042, -1, 1, 1.2f, 3, 1, MK_GROUND, 0.30f},
   {L_ROCK, "rock_face_03", 0x6B665A, -1, 1, 1.3f, 1, 1, MK_PLAIN, 0.30f},
   {L_GRAVEL, "rocky_trail", 0x7A7062, -1, 1, 1.0f, 3, 1, MK_GROUND, 0.24f},

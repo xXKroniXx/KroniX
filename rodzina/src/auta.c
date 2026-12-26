@@ -6,6 +6,7 @@
 #include "town_int.h"
 #include "kx_weather.h"
 #include "kx_trail.h"
+#include "kx_water.h"
 extern KxWeather g_wx;
 
 /* wymiary z modeli: tools/props/auta.py */
@@ -216,7 +217,7 @@ static void smoke_update(int i, Car *c, KxVehicle *v, float dt) {
   const HingeSpec *h = &HINGE[c->type]; V3 bv = kxp_body(v->body)->v;
   int was = c->was; c->was = v->on; /* rozruch: kłąb z rury wydechowej, w zużytym silniku siwy i większy */
   if (was == 1 && v->on == 2 && !S.maps[W.map].interior) for (int k = 0; k < 5; k++) { V3 p = car_to_world(c, v3(-VS[c->type].L - 0.02f, 0.17f, 0.18f)); float q = 0.25f + 0.25f * rnd01(); dust_add(p, v3(-fwdx(c->ang) * (0.5f + 0.5f * rnd01()) + (rnd01() - 0.5f) * 0.3f, 0.12f + 0.2f * rnd01(), -fwdz(c->ang) * (0.5f + 0.5f * rnd01()) + (rnd01() - 0.5f) * 0.3f), 1.1f + rnd01() * 0.6f, 0.07f, 0.30f + q * 0.3f, c->hp < 60 ? 0.22f : 0.42f); }
-  int st = car_smoke_stage(c); if (!st || (!run && st < 3 && c->heat < 130)) return;
+  int st = car_smoke_stage(c); if (!st || (c->flood > 0.05f && c->y < -0.3f) || (!run && st < 3 && c->heat < 130)) return;
   float k = (run ? 1 : st < 3 ? 0.4f : c->heat > 120 ? 0.75f : 0.45f) * (d2 > 24 * 24 ? 0.5f : 1); c->smk -= dt * (ST[st].rate + sp * (st > 1 ? 2.2f : 1.2f)) * k;
   for (int g = 0; c->smk < 0 && g < 4; g++) {
     c->smk += 1; float r = rnd01(), q = rnd01(), sd = r < 0.5f ? -1 : 1, hx = h->hood[2] - h->hood[0], y = h->hood[1]; V3 o; float up = ST[st].up * (0.75f + 0.5f * q), side = 0;
@@ -228,7 +229,7 @@ static void smoke_update(int i, Car *c, KxVehicle *v, float dt) {
   }
 }
 static void dust_update(float dt) {
-  for (int k = 0; k < NDUST; k++) if (dust[k].t > 0) { dust[k].t += dt; if (dust[k].t >= dust[k].life) { dust[k].t = 0; continue; } float q = 1 - 1.6f * dt; dust[k].v = v3(dust[k].v.x * q + g_wx.now.wind * dt * 0.5f, dust[k].v.y * q - dust[k].g * dt, dust[k].v.z * q); dust[k].p = v3add(dust[k].p, v3mul(dust[k].v, dt)); }
+  for (int k = 0; k < NDUST; k++) if (dust[k].t > 0) { dust[k].t += dt; if (dust[k].t >= dust[k].life || (dust[k].p.y < -0.45f && S.maps[W.map].city && kxwa_sd(dust[k].p.x, dust[k].p.z) > 0)) { dust[k].t = 0; continue; } float q = 1 - 1.6f * dt; dust[k].v = v3(dust[k].v.x * q + g_wx.now.wind * dt * 0.5f, dust[k].v.y * q - dust[k].g * dt, dust[k].v.z * q); dust[k].p = v3add(dust[k].p, v3mul(dust[k].v, dt)); }
   kxtr_update(dt, 0.004f + 0.05f * g_wx.now.rain + 0.04f * g_wx.now.snow);
 }
 void auto_reset(void) { kxtr_clear(); memset(dust, 0, sizeof dust); memset(deb, 0, sizeof deb); memset(boom, 0, sizeof boom); }
@@ -294,12 +295,12 @@ void auto_init(Car *c) {
   c->keys = c->ai || c->keep || (!c->locked && (h >> 16) % 100 < 22);
 }
 void auto_fix(Car *c, int body) {
-  c->hp = 100; c->fireT = 0; c->burnt = 0; c->flat = 0;
+  c->hp = 100; c->flood = 0; c->fireT = 0; c->burnt = 0; c->flat = 0;
   if (body) { c->gone = c->loose = 0; c->ndent = 0; for (int k = 0; k < DR_N; k++) c->openTo[k] = 0; }
 }
 void auto_open(Car *c, int dr, float to) { c->openTo[dr] = to; if (to > 0) c->loose &= ~(1u << dr); }
 float auto_power(const Car *c) {
-  if (c->hp <= 0 || c->burnt || c->fuel <= 0.01f || c->eng < 1 || (c == &cars[drive < 0 ? 0 : drive] && drive >= 0 && station_filling())) return 0;
+  if (c->hp <= 0 || c->burnt || c->flood > 0.06f || c->fuel <= 0.01f || c->eng < 1 || (c == &cars[drive < 0 ? 0 : drive] && drive >= 0 && station_filling())) return 0;
   float k = c->hp >= 55 ? 1 : 0.55f + 0.45f * c->hp / 55;
   if (c->hp < 32 && fmodf(W.time * (1.7f / 60) + c->hp, 1.0f) < 0.16f) k *= 0.15f; /* gubi zapłon */
   if (c->fuel < 3 && fmodf(W.time * (1.1f / 60), 1.0f) < 0.3f) k *= 0.2f;          /* dławi się resztką paliwa */
@@ -452,7 +453,7 @@ void auto_update(void) {
 /* ---------------------------------------------------------------- para, dym, ogień */
 void auto_fx(int i, float d2) {
   Car *c = &cars[i];
-  if (r_shadow_active() || d2 > 60 * 60) return;
+  if (r_shadow_active() || d2 > 60 * 60 || (c->flood > 0.05f && c->y < -0.3f)) return; /* w wodzie nic się nie pali ani nie dymi */
   const HingeSpec *h = &HINGE[c->type]; float ex = (h->hood[0] + h->hood[2]) * 0.5f, ey = h->hood[1];
   if (c->fireT > 0) {
     float f = c->burnt ? CLAMP(1.15f - c->fireT / 26, 0, 1) : CLAMP(c->fireT * 0.35f, 0.15f, 1), sx = c->burnt ? 1.5f : 0.5f; int n = d2 < 25 * 25 ? 18 : 9;
@@ -467,7 +468,7 @@ void auto_fx(int i, float d2) {
   if (c->burnt) for (int k = 0; k < 2; k++) { /* wrak dopala się dymem */
     float ph = fmodf(g_time * 0.7f + i * 0.37f + k * 0.5f, 1.0f); V3 p = car_to_world(c, v3(0, ey + 0.02f, k ? 0.12f : -0.10f)); r_puff(p.x + ph * ph * 0.35f, p.y + ph * 0.75f, p.z, 0.10f + ph * 0.42f, 0.16f, 0.16f, 0.157f, 0.25f * (1 - ph) * fminf(1, ph * 6));
   }
-  else if (car_smoke_stage(c) == 4 && (c->eng > 0 || c->ai || c->hp > 0)) for (int k = 0; k < 16; k++) { /* płomyki spod maski i iskry */
+  else if (car_smoke_stage(c) == 4 && !c->show && (c->eng > 0 || c->ai || c->hp > 0)) for (int k = 0; k < 16; k++) { /* płomyki spod maski i iskry */
     float ph = fmodf(g_time * (1.7f + 0.13f * (k % 7)) + k * 0.37f + i, 1.0f), sd = k & 1 ? 0.13f : -0.13f, gust = CLAMP(sinf(g_time * 2.3f + (k / 4) * 1.9f + i) * 1.8f + 0.2f, 0, 1) * (1 - ph), x = h->hood[0] + (h->hood[2] - h->hood[0]) * (0.18f + 0.045f * k);
     V3 p = car_to_world(c, v3(x - ph * 0.05f, ey - 0.030f + ph * 0.07f, sd * (1 - 0.12f * ph) + sinf(g_time * 9 + k * 2.3f) * 0.012f * ph)); if (gust > 0.02f) r_flame(p.x, p.y + 0.05f, p.z, 0.050f + 0.045f * sinf(ph * PI_F), 2.8f - 1.4f * g_nightK, fminf(1, ph * 8) * fminf(1, gust * 1.7f), k * 0.381966f); if (!(k & 3)) r_glow(p.x, p.y + 0.03f, p.z, 0.16f, 0.50f * gust, 0.17f * gust, 0.02f * gust);
     if (k < 3) { float q = fmodf(g_time * 1.1f + k * 0.33f, 1.0f); V3 w = car_to_world(c, v3(x + sinf(k * 4.0f + floorf(g_time * 1.1f + k * 0.33f)) * 0.1f, ey + q * 0.8f - q * q * 0.3f, sd + sinf(g_time * 6 + k) * 0.05f * q)); r_glow(w.x, w.y, w.z, 0.020f, 3.0f * (1 - q), 1.3f * (1 - q), 0.2f * (1 - q)); }

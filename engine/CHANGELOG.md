@@ -2,7 +2,42 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
-## W przygotowaniu
+## 2.1.0 — jazda, deszcz, woda, reżyser kamery i Mac
+**Jazda i pojazdy**
+* `phys/kx_drive` — zespół napędowy z danych auta (`KxCarSpec` + `kxv_tune`): krzywa momentu, sprzęgło, skrzynia, mechanizm różnicowy,
+  hamulce i opony, które ślizgają się i blokują. Do 96 pojazdów (`KXP_MAXVEH`).
+* `audio/kx_motor` — głos silnika liczony cylinder po cylindrze (rozrusznik, wydech, przekładnia, strzały w tłumik) oraz opony i wiatr
+  (`audio_motor`, `audio_road`).
+* `anim/kx_board` — wsiadanie i wysiadanie ze szkieletu pojazdu: `kxb_enter/exit/seated`, dłonie na kierownicy (`kxb_wheel_hands`),
+  `kxb_limb` (kończyna z dwóch kości), `kxb_pole` (łokieć nie przeskakuje), `kxb_mix`, `kxb_reach`.
+* `anim/kx_head` — głowa kierowcy na sprężynie; `RCam.roll` — przechył kamery.
+* `r_mirror_*` — działające lusterko; `gfx/kx_trail` + `r_mark` — ślady opon i koleiny.
+
+**Deszcz i woda**
+* Mapa dachów (`RSH_RAIN`): sucho pod markizą, wiaduktem i drzewem. Mapa gruntu (`r_ground_map`) prowadzi wodę do rynsztoków i kolein,
+  `r_puddle_at` mówi fizyce to samo, co widać. `MK_GROUND` — nawierzchnie, na których stoją kałuże.
+* `r_glass_wet` — krople i strugi na szybach oraz wycieraczka; `audio_rain_roof` — deszcz bębniący o dach.
+* `gfx/kx_water` + `r_water` — rzeki, stawy i jeziora: głębokość, nurt, fale, przybój, piana, odbicia, widok spod wody. Procesor
+  i shader liczą tę samą falę (`kxwa_h`), więc rzeczy unoszą się na tym, co widać. `r_water_dry` — suche wnętrze pływającego auta.
+  Woda zasłonięta przez domy prawie nic nie kosztuje (zapytanie o widoczność, rzadsza siatka).
+* `KxPhysWorld.water`, `KxBody.buoy/trim/wet` — wyporność i nurt; `audio_shore`, `audio_under` — brzeg i tłumienie pod wodą.
+
+**Kamera i ludzie**
+* `gfx/kx_director` — reżyser kamery: sam układa ujęcia rozmów i wstawek, nie wchodzi w ściany; `r_dof` — głębia ostrości.
+* `anim/kx_hands` — dłonie z widoku oczu: chwyty, klucze w czasie, przedmiot niesiony w dłoni.
+* `kx_ragdoll` startuje z bieżącej pozy; `kxa_end` z wysokością miednicy, `kxa_set` z kierunkiem, przenikanie gestów.
+* `phys/kx_rope` — wąż, lina, kabel. `kxn_box_step` — omijanie prostokątów (auta) po widoczności narożników.
+* `r_portal_*`, `r_clip` — widok przez otwarte drzwi do innego świata. `r_near_cut` — własne ciało nie zasłania kamery.
+
+**Obraz i interfejs**
+* Trzy zestawy cieni (`REnv.interior`: plener i dwa pokoje), `r_flame`, `r_puff_seed`, `d2_image_quad`, `kxp_scan_saturation`,
+  36 kości na siatkę (`KX_MAX_BONES`).
+* `gfx/kx_minimap` — gładka, obracana minimapa budowana po kawałku.
+
+**Narzędzia**
+* `KX_WAV=plik` zapisuje cały dźwięk z testu, `kx_film` nagrywa film, `KX_DRAWALL=1` rysuje każdą klatkę, `KX_NOMIRROR=1` wyłącza lusterko,
+  `KX_DUMP_LAYER` zrzuca warstwę tekstury.
+
 **macOS**
 * `platform/macos.c` — okno, OpenGL core, mysz, klawiatura, pad i dźwięk na Macu (Apple Silicon i Intel) w czystym C: biblioteki
   systemowe ładują się przy starcie, więc aplikację można zbudować także z Linuksa (`zig cc`), bez SDK Apple.
@@ -11,6 +46,8 @@ Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego 
 * `g_cfg.maxPix` — limit pikseli świata 3D na ekranach Retina/4K; interfejs zostaje w pełnej ostrości.
 * Pomiar czasu karty bez liczników GPU (`glFinish` co kilkanaście klatek), także gdy sterownik zwraca same zera.
 * Kontrola zgodności: `KX_GLCHECK=1` (każde rysowanie: `glValidateProgram`, bufor, `glGetError`), `KX_DUMP_SHADERS=katalog` (shadery do `glslangValidator`).
+
+**Do poprawienia w starszych grach**: `r_shadow_dirty` ma numer zestawu, `kxa_end` i `kxa_set` dodatkowe argumenty, a silnik i skrzynię auta ustawia `kxv_tune`.
 
 ## 2.0.0 — skany, prawdziwi ludzie, pogoda i lekkość
 **Obraz**

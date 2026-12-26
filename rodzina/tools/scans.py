@@ -4,7 +4,7 @@
   _n.jpg  R,G = normalna (OpenGL, Y w górę), B = chropowatość
 
 Uruchamia się tylko przy zmianie listy materiałów (potrzebuje internetu i Pillow + numpy):
-  python3 tools/scans.py [katalog-podręczny]
+  python3 tools/scans.py [katalog-podręczny [NAZWA...]]
 Zwykłe budowanie gry korzysta z gotowych plików z assets/scans.
 """
 import io
@@ -25,7 +25,7 @@ SCANS = {
     'blue_metal_plate': 0, 'wood_floor': 0, 'herringbone_parquet': 0, 'dark_wood': 0, 'oak_veneer_01': 1,
     'wood_table_001': 1, 'rosewood_veneer1': 1, 'wood_planks_grey': 0, 'brown_leather': 0, 'velour_velvet': 0,
     'dirty_carpet': 0, 'poly_wool_herringbone': 0, 'caban': 0, 'rough_linen': 0, 'bark_brown_02': 0,
-    'leafy_grass': 0, 'forrest_ground_01': 0, 'sand_01': 0, 'brown_mud_leaves_01': 0, 'rock_face_03': 0,
+    'leafy_grass': 0, 'forrest_ground_01': 0, 'dense_sand': 0, 'brown_mud_leaves_01': 0, 'rock_face_03': 0,
     'rocky_trail': 0, 'snow_02': 0,
 }
 UA = {'User-Agent': 'texture-fetch/1.0'}
@@ -62,6 +62,8 @@ def main():
     os.makedirs(out, exist_ok=True)
     total = 0
     for name, rot in SCANS.items():
+        if len(sys.argv) > 2 and name not in sys.argv[2:]:
+            continue
         c = half(load(name, 'Diffuse', cache))
         n = half(load(name, 'nor_gl', cache)) * 2 - 1
         r = half(load(name, 'Rough', cache))[..., :1]

@@ -548,7 +548,7 @@ void combat_draw_view(void) {
   float reload = 0, swap = 0;
   if (C.reloadT > 0) reload = C.reloadF + fmaxf(g_alpha, 0.01f);
   if (C.swapT > 0) swap = C.swapT / 12.0f;
-  float low = fmaxf(station_lower(), przejscie_stow()); if (low > 0.93f) return; swap = fmaxf(swap, low); /* w ręku pistolet dystrybutora */
+  float low = fmaxf(fmaxf(station_lower(), przejscie_stow()), CLAMP(plyw_wade() * 2 - 0.9f, 0, 1)); if (low > 0.93f) return; swap = fmaxf(swap, low); /* w ręku pistolet dystrybutora */
   /* cios: krótki zamach, szybki wyprost, wolniejszy powrót */
   float pt = C.punchT > 0 ? (PUNCH_T - C.punchT + g_alpha) / PUNCH_T : 1, punch = pt < 0.12f ? -pt / 0.12f * 0.6f : pt < 0.36f ? (pt - 0.12f) / 0.24f : pt < 1 ? (1 - pt) / 0.64f : 0;
   if (punch > 0) punch = punch * punch * (3 - 2 * punch);

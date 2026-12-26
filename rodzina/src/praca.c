@@ -33,17 +33,17 @@ static int cUp[4], cDn[4], cHold, cClip, cPoint, cSmoke, cCoffee, cFold, cAngry;
 
 /* ---------------------------------------------------------------- skrzynia */
 static void crate_mesh(MB *b, int k) { /* początek w środku dna; k: 0 zakłady mięsne, 1 „ostrożnie” */
-  const float x = CW / 2, z = CD / 2, h = CH, t = 0.009f; uint32_t A[3] = {0xFFE8DCC8, 0xFFD8C8B0, 0xFFF0E8D8};
+  const float x = CW / 2, z = CD / 2, h = CH, t = 0.009f; uint32_t A[3] = {0xFFC8B498, 0xFFB8A488, 0xFFD4C2A6};
   for (int s = -1; s <= 1; s += 2) { /* szerokie boki z malowanym napisem, węższe z klepek */
     float u0 = 256 / 512.0f + (k & 1) * 0.25f, v0 = 424 / 512.0f, zz = s * (z - t);
     mb_paint(0xFFFFFFFF, L_LIVERY);
     if (s > 0) mb_quad(b, v3(-x + t, 0.004f, zz), v3(x - t, 0.004f, zz), v3(x - t, h - 0.008f, zz), v3(-x + t, h - 0.008f, zz), u0, v0, u0 + 0.25f, 1);
     else mb_quad(b, v3(x - t, 0.004f, zz), v3(-x + t, 0.004f, zz), v3(-x + t, h - 0.008f, zz), v3(x - t, h - 0.008f, zz), u0, v0, u0 + 0.25f, 1);
-    for (int q = 0; q < 3; q++) { mb_paint(A[(q + k) % 3], L_WOOD_LIGHT); P_.uvs = 1.7f; float y0 = 0.004f + q * 0.064f, xx = s * (x - t); mb_box_faces(b, v3(xx - 0.004f, y0, -z + t), v3(xx + 0.004f, y0 + 0.060f, z - t), s > 0 ? 2 | 8 : 1 | 8); }
+    for (int q = 0; q < 3; q++) { mb_paint(A[(q + k) % 3], L_SIDING); P_.uvs = 0.9f; float y0 = 0.004f + q * 0.064f, xx = s * (x - t); mb_box_faces(b, v3(xx - 0.004f, y0, -z + t), v3(xx + 0.004f, y0 + 0.060f, z - t), s > 0 ? 2 | 8 : 1 | 8); }
   }
-  for (int q = 0; q < 3; q++) { mb_paint(A[(q * 2 + k) % 3], L_WOOD_LIGHT); P_.uvs = 1.7f; float z0 = -z + 0.003f + q * 0.0725f; mb_box_faces(b, v3(-x, h - 0.010f, z0), v3(x, h, z0 + 0.069f), 1 | 2 | 8 | 16 | 32); }
+  for (int q = 0; q < 3; q++) { mb_paint(A[(q * 2 + k) % 3], L_SIDING); P_.uvs = 0.9f; float z0 = -z + 0.003f + q * 0.0725f; mb_box_faces(b, v3(-x, h - 0.010f, z0), v3(x, h, z0 + 0.069f), 1 | 2 | 8 | 16 | 32); }
   mb_paint(0xFF2A2018, L_WOOD); mb_box_faces(b, v3(-x + t, 0.004f, -z + t), v3(x - t, h - 0.012f, z - t), 4);
-  mb_paint(0xFFC8B498, L_WOOD_LIGHT); P_.uvs = 1.7f;
+  mb_paint(0xFFA89478, L_SIDING); P_.uvs = 0.9f;
   for (int s = -1; s <= 1; s += 2) for (int e = -1; e <= 1; e += 2) { /* listwy narożne */
     float a = e * (x - 0.018f), zz = s * (z - t * 0.5f), c = s * (z - 0.018f), xx = e * (x - t * 0.5f + 0.003f);
     mb_box_faces(b, v3(a - 0.018f, 0, zz - t * 0.5f), v3(a + 0.018f, h - 0.010f, zz + t * 0.5f), 1 | 2 | (s > 0 ? 32 : 16));

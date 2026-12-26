@@ -44,6 +44,7 @@ typedef struct {
   int touching;    /* w bieżącym podkroku miała kontakt */
   V3 F, T;         /* siły i momenty zebrane do najbliższego kroku */
   unsigned noCollide; /* bryły z tym samym niezerowym kluczem nie zderzają się ze sobą */
+  float buoy, trim, wet;      /* wyporność całej bryły w ciężarach (0 = domyślna 1,6; poniżej 1 tonie), przewaga przodu -1..1; wet: jaka część jest pod wodą */
   int tag;
   void *user;
 } KxBody;
@@ -90,6 +91,7 @@ typedef struct {
   int (*level)(void *ctx, float x, float y, float z);    /* opcjonalnie: 1 = punkt jest na wyższym poziomie (wiadukt) i nie zderza się z kaflami ani z siatką kolizji pod nim */
   int (*barrier)(void *ctx, V3 p, V3 *n, float *depth);  /* opcjonalnie: bariery na wysokości (balustrady wiaduktów) */
   void (*surface)(void *ctx, float x, float y, float z, float *mu, float *roll); /* opcjonalnie: przyczepność i opór toczenia podłoża (1 = suchy asfalt) */
+  float (*water)(void *ctx, float x, float z, float *vx, float *vz); /* opcjonalnie: wysokość lustra wody (z falą) i nurt; brak wody: -1e6 */
   int (*solid)(void *ctx, int ix, int iz);      /* 1 = kafel jest ścianą (dowolnie wysoką) */
   struct KxColl *coll;                          /* rekwizyty statyczne (kx_coll), wysokość collH */
   float collH;

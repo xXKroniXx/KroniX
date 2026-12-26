@@ -415,7 +415,7 @@ def kufer(c, x0, x1, y0, y1, hw):
         for a, b in (((x0 + e, -hw + e), (x0 + e, hw - e)), ((x1 - e, -hw + e), (x1 - e, hw - e)), ((x0 + e, -hw + e), (x1 - e, -hw + e)), ((x0 + e, hw - e), (x1 - e, hw - e))): c.both(np.array([[(a[0], y, a[1]), (b[0], y, b[1])] for y in (y0 + e, ys - 0.001)]), TAP)
     with c.on(KLA):
         o, r = 0.004, 0.016; a = np.linspace(0, np.pi / 2, 5); pr = [(x0 - o, ys)] + [(x0 - o + r - r * np.cos(v), y1 - r + r * np.sin(v)) for v in a] + [(x1 + o - r + r * np.sin(v), y1 - r + r * np.cos(v)) for v in a] + [(x1 + o, ys)]
-        c.surf(np.array([[(x, y, z) for x, y in pr] for z in (-hw - o, hw + o)]), LAK, flip=True)
+        c.surf(np.array([[(x, y, z) for x, y in pr] for z in (-hw - o, hw + o)]), LAK)
         for sd in (1, -1): m = np.tile([(x0 + x1) / 2, ys, sd * (hw + o)], (len(pr), 1)); c.both(np.stack([m, np.array([(x, y, sd * (hw + o)) for x, y in pr])]), LAK)
         c.quad((x0, ys + 0.001, -hw), (x1, ys + 0.001, -hw), (x1, ys + 0.001, hw), (x0, ys + 0.001, hw), TAP)
         for z in (-hw * 0.6, hw * 0.6): c.box(x0 - 0.009, ys - 0.004, z - 0.014, x1 + 0.006, y1 + 0.003, z + 0.014, WNE); c.box(x0 - 0.013, ys + 0.004, z - 0.010, x0 - 0.008, ys + 0.024, z + 0.010, CHR)

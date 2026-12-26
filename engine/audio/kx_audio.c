@@ -789,12 +789,34 @@ static void rain_sample(float *L, float *R, int inside) {
   *L += el; *R += er;
 }
 
+/* brzeg: przybój to fale szumu, które narastają, jaśnieją przy załamaniu i syczą, wsiąkając w piasek; chlupot to pojedyncze bąble (gasnący ton o rosnącej wysokości) */
+static struct { float sT, lT, s, l; int n; float ph[2], e[2], c[2], a[2], b[2], sw; struct { float ph, f, up, e, k, l, r; } d[8]; int dn; } SHR = {.ph = {0.1f, 0.6f}};
+static float undT, undK = 0;
+void audio_under(float k) { undT = k; }
+void audio_shore(float surf, float lap) { SHR.sT = surf; SHR.lT = lap; }
+static void shore_sample(float *L, float *R) {
+  SHR.s += (SHR.sT - SHR.s) * 0.00004f; SHR.l += (SHR.lT - SHR.l) * 0.00006f;
+  if (SHR.s > 0.002f) {
+    if (!(SHR.n++ & 63)) for (int i = 0; i < 2; i++) {
+      SHR.ph[i] += 64.0f / (SR * (i ? 8.7f : 6.1f)); if (SHR.ph[i] >= 1) SHR.ph[i] -= 1;
+      float x = SHR.ph[i], u = x / 0.3f; SHR.e[i] = x < 0.3f ? 0.10f + 0.90f * u * u : 0.10f + 0.90f * expf(-(x - 0.3f) * 5.0f); SHR.c[i] = x < 0.3f ? 0.03f + 0.20f * u * u : 0.06f + 0.17f * expf(-(x - 0.3f) * 2.2f);
+    }
+    float o[2]; for (int i = 0; i < 2; i++) { SHR.a[i] += (rnd_f(&grng) - SHR.a[i]) * SHR.c[i]; SHR.b[i] += (SHR.a[i] - SHR.b[i]) * 0.012f; o[i] = (SHR.a[i] - 0.55f * SHR.b[i]) * SHR.e[i] * 0.34f; }
+    *L += (o[0] * 0.85f + o[1] * 0.35f) * SHR.s; *R += (o[0] * 0.35f + o[1] * 0.85f) * SHR.s;
+  }
+  if (SHR.l > 0.002f) {
+    SHR.sw += 1.0f / SR; if (SHR.sw > 1000) SHR.sw = 0; float gu = 0.5f + 0.5f * fsin(SHR.sw * 0.37f) * fsin(SHR.sw * 0.113f + 0.2f);
+    if (frand() < (2.0f + 34.0f * gu * gu * gu) / SR) { int i = SHR.dn++ & 7; float p = frand(), pan = frand(); SHR.d[i].ph = 0; SHR.d[i].f = (230 + 620 * p * p) / SR; SHR.d[i].up = 1 + (1.5f + 5 * frand()) / SR; SHR.d[i].e = (0.02f + 0.05f * frand()) * (1.2f - 0.6f * p); SHR.d[i].k = expf(-1.0f / ((0.018f + 0.045f * (1 - p)) * SR)); SHR.d[i].l = sqrtf(1 - pan); SHR.d[i].r = sqrtf(pan); }
+  }
+  for (int i = 0; i < 8; i++) if (SHR.d[i].e > 1e-4f) { SHR.d[i].ph += SHR.d[i].f; SHR.d[i].f *= SHR.d[i].up; if (SHR.d[i].ph > 1) SHR.d[i].ph -= 1; float s = fsin(SHR.d[i].ph) * SHR.d[i].e * SHR.l; SHR.d[i].e *= SHR.d[i].k; *L += s * SHR.d[i].l; *R += s * SHR.d[i].r; }
+}
 static void ambience_sample(float *l, float *r, float *send) {
   ambRain += (ambRainT - ambRain) * 0.00005f;
   ambLevel += ((ambKind != AMB_NONE ? 1.0f : 0.0f) - ambLevel) * 0.00003f;
   float L = 0, R = 0, S = 0;
   int interior = ambKind == AMB_ROOM || ambKind == AMB_CROWD || ambKind == AMB_OFFICE || ambKind == AMB_CHURCH || ambKind == AMB_WAREHOUSE;
   if (ambRain > 0.001f) rain_sample(&L, &R, interior);
+  if (!interior && ambKind != AMB_NONE) shore_sample(&L, &R);
   ambWind += (ambWindT - ambWind) * 0.00003f;
   if (ambWind > 0.12f && ambKind != AMB_NONE) { /* wiatr: szum o wędrującej barwie i porywach */
     wdPh += 1.0f / SR; if (wdPh > 1000) wdPh = 0;
@@ -1042,8 +1064,9 @@ void audio_render(int16_t *out, int n) {
     reverb(send * 0.06f, &rl, &rr);
     float L = musL * 0.8f + sfxL + aL + rl, R = musR * 0.8f + sfxR + aR + rr;
     /* lekkie ocieplenie całości */
-    outLp[0] += (L - outLp[0]) * 0.7f;
-    outLp[1] += (R - outLp[1]) * 0.7f;
+    undK += (undT - undK) * 0.002f; float cut = 0.7f - 0.665f * undK; /* pod wodą zostają same basy */
+    outLp[0] += (L - outLp[0]) * cut;
+    outLp[1] += (R - outLp[1]) * cut;
     L = softclip(outLp[0] * master);
     R = softclip(outLp[1] * master);
     out[i * 2] = (int16_t)(L * 30000);

@@ -14,6 +14,8 @@ extern KxWeather g_wx;
 int city_tile(int x, int z);
 
 #include "auta_int.h"
+#include "woda.h"
+#include "kx_water.h"
 #include "law_int.h"
 
 Car cars[MAXCARS];
@@ -64,19 +66,21 @@ static int copSoft; /* zatrzymanie do kontroli: patrol trzyma się z tyłu, nie 
 /* ---------------------------------------------------------------- fizyka (kx_phys) */
 #define GRAV 5.16f /* 9,81 m/s² w kaflach (1 kafel ≈ 1,9 m) */
 const float VMASS[VT_N] = {1400, 1250, 1100, 2300, 1450, 1550, 1900, 1650, 3300, 4600, 4200, 3800, 1000, 1600, 1500, 1380, 880, 2050, 2450, 2350};
-static float phys_ground(void *ctx, float x, float y, float z) { (void)ctx; return world_ground_at(x, y, z); }
+static const CityDef *Gr;
+static float phys_ground(void *ctx, float x, float y, float z) { (void)ctx; float g = world_ground_at(x, y, z), n; return y < g - 0.28f && Gr && woda_wall(x, z, &n, &n, &n) ? -99 : g; } /* pod koroną nabrzeża jest mur, nie ulica */
+static float phys_water(void *ctx, float x, float z, float *vx, float *vz) { (void)ctx; if (!Gr || kxwa_sd(x, z) < -0.5f) return -1e6f; kxwa_flow(x, z, vx, vz); return kxwa_h(x, z); }
 static int phys_level(void *ctx, float x, float y, float z) { (void)ctx; return town_level(x, y, z); }
 static int phys_barrier(void *ctx, V3 p, V3 *n, float *depth) {
   (void)ctx;
   n->y = 0;
-  return town_barrier(p.x, p.y, p.z, 0, &n->x, &n->z, depth);
+  return town_barrier(p.x, p.y, p.z, 0, &n->x, &n->z, depth) || (Gr && woda_barrier(p.x, p.y, p.z, &n->x, &n->z, depth));
 }
-static int phys_solid(void *ctx, int ix, int iz) { (void)ctx; return tile_move_solid(city_tile(ix, iz)); }
+static int phys_solid(void *ctx, int ix, int iz) { (void)ctx; int c = city_tile(ix, iz); return c != '~' && tile_move_solid(c); } /* do wody można wpaść */
 static void phys_surface(void *ctx, float x, float y, float z, float *mu, float *roll);
 static void phys_world_setup(void) {
   KxPhysWorld *w = kxp_world();
   w->gravity = v3(0, -GRAV, 0);
-  w->ground = phys_ground; w->solid = phys_solid; w->level = phys_level; w->barrier = phys_barrier; w->surface = phys_surface; w->ctx = NULL;
+  w->ground = phys_ground; w->solid = phys_solid; w->level = phys_level; w->barrier = phys_barrier; w->surface = phys_surface; w->water = phys_water; w->ctx = NULL;
   w->coll = city_coll(); w->collH = 0.7f; w->collMask = KXC_CAR;
   w->substeps = 4; w->iters = 6;
 }
@@ -188,7 +192,6 @@ int cars_block(float x, float z, float r) {
 }
 
 /* ---------------------------------------------------------------- graf ulic: pasy, łuki, światła */
-static const CityDef *Gr;
 static float edgeL[CM_EDGE];
 static float edge_len(int e) { return edgeL[e]; }
 static int lanes_of(char t) { return t == 'B' || t == 'H' ? 2 : 1; }
@@ -735,6 +738,7 @@ int cars_out_spot(int i, float *ox, float *oz) {
 static void cars_exit(int anim) {
   Car *c = &cars[drive];
   float x, z;
+  if (c->flood > 0.02f && car_afloat(drive)) { plyw_leave_car(drive); drive = -1; audio_engine(0, 0); return; }
   if (fabsf(c->speed) > 2.5f || !cars_out_spot(drive, &x, &z)) return;
   if (anim) { akcja_exit(); return; }
   W.gy = world_ground_at(x, c->y, z);
@@ -1014,23 +1018,24 @@ static void cop_drive(int i) {
   if (!v || !Gr) return;
   if (c->cop >= 2) { v->throttle = 0; v->steerIn = 0; v->brakeIn = 1; v->handbrake = 1; return; }
   chase_dist();
+  int wet = kxwa_sd(chX, chZ) > -0.6f && chY < -0.3f, shore = drive < 0 || wet; float cy = wet ? 0 : chY; /* w wodzie: staje na wysokości, na jezdni, nie wjeżdża za nim */
   float dx = chX - c->x, dz = chZ - c->z, d = sqrtf(dx * dx + dz * dz), sp = fabsf(c->speed);
-  int los = fabsf(chY - c->y) < 1.3f && !town_level(c->x, c->y, c->z) && d < 30 && world_los(c->x, c->z, chX, chZ);
+  int los = fabsf(cy - c->y) < 1.3f && !town_level(c->x, c->y, c->z) && d < 30 && world_los(c->x, c->z, chX, chZ);
   float gx = chX, gz = chZ, dr = d; /* pieszy: wóz zostaje na jezdni, podjeżdża tylko na jej wysokość */
-  if (los && drive < 0 && chE >= 0) { float y, ex, ez, s = CLAMP(chS, 0.5f, edge_len(chE) - 0.5f); edge_pt(chE, 0, s, &gx, &y, &gz, &ex, &ez); int dd = (gx - c->x) * ex + (gz - c->z) * ez < 0; lane_pt(chE, dd, 0, dd ? edge_len(chE) - s : s, &gx, &y, &gz); dr = sqrtf((gx - c->x) * (gx - c->x) + (gz - c->z) * (gz - c->z)); if (fabsf(y - c->y) > 1.3f) { gx = chX; gz = chZ; dr = d; } }
-  if (!los || (drive < 0 && dr > 11 && (c->e != chE || c->turn))) {
+  if (los && shore && chE >= 0) { float y, ex, ez, s = CLAMP(chS, 0.5f, edge_len(chE) - 0.5f); edge_pt(chE, 0, s, &gx, &y, &gz, &ex, &ez); int dd = (gx - c->x) * ex + (gz - c->z) * ez < 0; lane_pt(chE, dd, 0, dd ? edge_len(chE) - s : s, &gx, &y, &gz); dr = sqrtf((gx - c->x) * (gx - c->x) + (gz - c->z) * (gz - c->z)); if (fabsf(y - c->y) > 1.3f) { gx = chX; gz = chZ; dr = d; } }
+  if (!los || (shore && dr > 11 && (c->e != chE || c->turn))) {
     if (c->relocT) { if (c->relocT == 1 || --c->relocT == 0) { cop_reloc(c); c->relocT = 0; c->stuckT = 0; } }
     ai_drive(i);
     return;
   }
   c->relocT = 1;
   float tx = gx, tz = gz, target, pv = 0, gr = CLAMP(v->gripScale, 0.35f, 1); /* na mokrym i na śniegu hamuje wcześniej */
-  if (drive >= 0) { Car *p = &cars[drive]; pv = fabsf(p->speed); float lead = fminf(0.9f, d * 0.05f); tx += fwdx(p->ang) * p->speed * lead; tz += fwdz(p->ang) * p->speed * lead; }
+  if (!shore) { Car *p = &cars[drive]; pv = fabsf(p->speed); float lead = fminf(0.9f, d * 0.05f); tx += fwdx(p->ang) * p->speed * lead; tz += fwdz(p->ang) * p->speed * lead; }
   if (copSoft) { /* kontrola drogowa: jedzie za autem, staje kawałek za zderzakiem */
     if (drive >= 0) { tx = chX - fwdx(cars[drive].ang) * 0.6f; tz = chZ - fwdz(cars[drive].ang) * 0.6f; }
     target = pv < 1.0f || drive < 0 ? (d > 4.5f ? fminf(6.5f, sqrtf(2 * 2.4f * gr * (d - 4.35f)) + 0.2f) : 0) : fminf(VS[c->type].vmax * 0.9f, fmaxf(0, pv + (d - 6.0f) * 0.6f));
   }
-  else if (drive < 0) { float q = fminf(d - 4.1f, dr - 1.0f); target = q > 0.3f ? fminf(9.5f, sqrtf(2 * 3.4f * gr * q) + 0.4f) : 0; }
+  else if (shore) { float q = fminf(d - 4.1f, dr - 1.0f); target = q > 0.3f ? fminf(9.5f, sqrtf(2 * 3.4f * gr * q) + 0.4f) : 0; }
   else if (pv < 1.0f) target = d > 3.5f ? fminf(8, sqrtf(2 * 3.2f * gr * (d - 3.2f)) + 0.3f) : 0;
   else { /* przy jednej i dwóch odznakach trzymają odstęp i nie taranują; im wyżej, tym bliżej zderzaka i szybciej nadrabiają */
     static const float GAP[6] = {5, 5.2f, 4.6f, 3.8f, 3.1f, 2.3f}, UP[6] = {1, 1.5f, 1.9f, 2.1f, 2.6f, 3.1f};
@@ -1264,7 +1269,7 @@ void cars_update(void) {
           if (c->wedgeT > 60 && in.pressed[BTN_RELOAD] && car_rescue(c)) { c->wedgeT = 0; sfx_play(SFX_CAR); camInit = 1; continue; }
         }
         if (enterT > 0) enterT--;
-        else if (in.pressed[BTN_A] && fabsf(c->speed) < 2.5f) { v->throttle = 0; v->brakeIn = 1; if (law_stay_in()) cars_exit(!g_autoplay); continue; }
+        else if (in.pressed[BTN_A] && (fabsf(c->speed) < 2.5f || car_afloat(i))) { v->throttle = 0; v->brakeIn = 1; if (law_stay_in()) cars_exit(!g_autoplay); continue; }
       } else { thr = 0; v->brakeIn = 1; }
       v->throttle = thr; v->steerIn = st; v->steerRate = 1.8f;
       if (pilot && Gr) {
@@ -1282,7 +1287,7 @@ void cars_update(void) {
       v->throttle = 0; v->steerIn = 0; v->brakeIn = 0; v->handbrake = 1; /* zaparkowane: na ręcznym */
     }
   }
-  auto_update();
+  auto_update(); auta_woda(dt);
   akcja_update();
   crew_update(dt); kompan_update(dt);
   kxp_step(dt);
@@ -1561,6 +1566,7 @@ void cars_draw(void) {
       if (!c->burnt) { if (!lod) auto_glass(c, &body); r_draw_glass(&carGlass[c->type][lod], &body, 0x24FFFFFF); r_glass_wet(NULL); }
       r_deform(NULL, 0);
     }
+    if (c->flood < 1 && c->y < -0.3f && !sp && ld < 40 * 40) auta_woda_draw(c, &body);
     if (c->load > 0 && ld < 60 * 60) crates_bed_draw(&body, c->load, 0);
     if (!r_shadow_active() && !c->burnt && ld < 26 * 26) { r_deform(c->dent, c->ndent); r_draw(&carSign[c->type][(c->col * 3 + c->park * 5 + c->type) & 3], &body, 0); r_deform(NULL, 0); } /* tablice i napisy na burtach */
     if (!r_shadow_active() && ld < 26 * 26) cabin_draw(c, i, &body, &phys, sp ? &pre : NULL, v->steer, d2);

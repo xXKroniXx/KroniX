@@ -550,6 +550,7 @@ void deco_build(int i, int lod) {
     if (!lod) lot_lights(d, gy);
     return;
   }
+  if (d->kind == DK_BOAT) return; /* łodzie kołyszą się: plywanie.c */
   loc_begin();
   switch (d->kind) {
     case DK_CHIMNEY: {
@@ -649,15 +650,6 @@ void deco_build(int i, int lod) {
       mb_paint(0xFF2A2C30, L_METAL); mb_cyl(O, v3(0, 6.95f, 0), 0.85f, 0.85f, 0.1f, sg, 3); for (int k = 0; k < 10; k++) { float a = k * 0.6283f; mb_beam(O, v3(cosf(a) * 0.82f, 7.05f, sinf(a) * 0.82f), v3(cosf(a) * 0.82f, 7.4f, sinf(a) * 0.82f), 0.012f); } mb_cyl(O, v3(0, 7.38f, 0), 0.83f, 0.83f, 0.03f, sg, 0);
       mb_paint(0xFFFFF0C0, L_WINDOW); P_.emis = 0.7f; P_.flags = VF_NIGHT; mb_cyl(O, v3(0, 7.05f, 0), 0.42f, 0.42f, 0.75f, 10, 0); mb_paint(0xFFB03028, L_METAL); mb_cyl(O, v3(0, 7.8f, 0), 0.55f, 0.04f, 0.5f, 12, 0);
       break;
-    case DK_BOAT: { /* mały statek handlowy / kuter */
-      Face s0 = {-2.6f, 0.75f, 1, 0, 0, 1}, s1 = {1.9f, -0.75f, -1, 0, 0, -1};
-      mb_paint(0xFF3A4A5A, L_RIVET); P_.uvs = 0.6f; fq(&s0, 0, 4.5f, -0.6f, 0.45f, 0); fq(&s1, 0, 4.5f, -0.6f, 0.45f, 0);
-      mb_quad_world(O, v3(1.9f, -0.6f, 0.75f), v3(3.2f, -0.6f, 0), v3(3.4f, 0.7f, 0), v3(1.9f, 0.45f, 0.75f)); mb_quad_world(O, v3(3.2f, -0.6f, 0), v3(1.9f, -0.6f, -0.75f), v3(1.9f, 0.45f, -0.75f), v3(3.4f, 0.7f, 0)); mb_quad_world(O, v3(-2.6f, -0.6f, -0.75f), v3(-2.6f, -0.6f, 0.75f), v3(-2.6f, 0.45f, 0.75f), v3(-2.6f, 0.45f, -0.75f));
-      mb_paint(0xFFB89A70, L_WOODFLOOR); mb_quad_world(O, v3(-2.6f, 0.3f, -0.75f), v3(-2.6f, 0.3f, 0.75f), v3(1.9f, 0.3f, 0.75f), v3(1.9f, 0.3f, -0.75f)); mb_quad_world(O, v3(1.9f, 0.3f, -0.75f), v3(1.9f, 0.3f, 0.75f), v3(3.2f, 0.4f, 0), v3(3.2f, 0.4f, 0));
-      mb_paint(0xFFF0ECE0, L_PAINT); bx(-1.7f, 0.3f, -0.5f, 0.2f, 1.25f, 0.5f); mb_paint(0xFF5A6A74, L_WINDOW); bxa(-1.5f, 0.8f, -0.51f, 0.0f, 1.08f, 0.51f); mb_paint(0xFFB03028, L_PAINT); bxa(-1.8f, 1.25f, -0.56f, 0.3f, 1.32f, 0.56f); mb_cyl(O, v3(-1.1f, 1.32f, 0), 0.17f, 0.16f, 0.65f, 10, 2);
-      mb_paint(0xFF6A5A48, L_WOOD); mb_cyl(O, v3(1.0f, 0.3f, 0), 0.05f, 0.03f, 2.3f, 6, 0);
-      break;
-    }
     case DK_FREIGHTER: { /* rudowiec: długi kadłub, sterówka na dziobie, maszynownia na rufie */
       const float A = 9, W2 = 1.9f;
       Face s0 = {-A, W2, 1, 0, 0, 1}, s1 = {A - 2, -W2, -1, 0, 0, -1};
@@ -698,8 +690,8 @@ void deco_build(int i, int lod) {
     }
     default: break;
   }
-  int water = d->kind == DK_BOAT || d->kind == DK_FREIGHTER;
-  loc_end(d->x, water ? -0.3f : gy, d->z, d->yaw, d->s);
+  int water = d->kind == DK_FREIGHTER;
+  loc_end(d->x, water ? -0.8f : gy, d->z, d->yaw, d->s);
   if (lod) return;
   if (d->kind == DK_CHIMNEY) addlight(d->x + 0.7f * d->s, gy + 14.6f * d->s, d->z, 3, 0.15f, 0.08f, 1, 4);
   if (d->kind == DK_RADIOMAST) for (int k = 0; k < 3; k++) addlight(d->x, gy + 20.2f - k * 6, d->z, 3, 0.15f, 0.08f, 1, 4);

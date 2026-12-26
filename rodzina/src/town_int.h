@@ -34,6 +34,8 @@ extern CityDef *G;
 extern KxColl *Tcoll;  /* tylko w przebiegu wstępnym (town_scan), potem NULL */
 extern int Tscan;      /* 1 = przebieg wstępny: kolizje, siedzenia, sklepy (bez geometrii) */
 int TT(int x, int z);
+int floor_char(int x, int z);      /* podłoże kafla z rekwizytem: takie, jak u sąsiada */
+void woda_build(const MapDef *m);
 int town_bld_at(int x, int z);      /* indeks budynku albo -1 */
 float town_terrain(float x, float z);
 const char *town_street_name(float x, float z, int ns); /* nazwa ulicy N–S / E–W w tym punkcie albo NULL */

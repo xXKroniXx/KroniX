@@ -6,6 +6,7 @@
 #include "kx_prof.h"
 #include "kx_coll.h"
 #include "kx_phys.h"
+#include "kx_water.h"
 
 static Ent entsA[MAX_ENTS], entsB[MAX_ENTS]; /* ludzie bieżącego miejsca i ci po drugiej stronie drzwi */
 World W = {.ents = entsA};
@@ -142,8 +143,9 @@ static int nspawn;
 int crew_fpp(void);
 /* krok bohatera: w kałuży chlupie i pryska */
 static void hero_step(float k) {
-  float p = M()->interior ? 0 : r_puddle_at(W.px, W.pz), sp = sqrtf(W.vx * W.vx + W.vz * W.vz);
-  sfx_play(p > 0.3f ? SFX_WETSTEP : SFX_STEP);
+  float p = M()->interior ? 0 : fmaxf(r_puddle_at(W.px, W.pz), plyw_wade() > 0.01f ? 0.5f + 0.5f * plyw_wade() : 0), sp = sqrtf(W.vx * W.vx + W.vz * W.vz);
+  if (plyw_wade() > 0.01f) kxwa_ring(W.px, W.pz, 0.25f + 0.5f * plyw_wade());
+  sfx_play(p > 0.3f ? SFX_WETSTEP : SFX_STEP); if (p <= 0.3f && plyw_soak() > 0) sfx_play_pan(SFX_WETSTEP, 0.45f * plyw_soak() / 1500.0f, 0);
   if (p > 0.3f) splash_at(W.px + W.vx * 0.06f, W.gy, W.pz + W.vz * 0.06f, W.vx * 0.3f, W.vz * 0.3f, 0.10f * k + 0.05f * sp);
 }
 
@@ -379,7 +381,8 @@ void world_hurt_player(int dmg) {
 
 /* ---------------------------------------------------------------- ruch */
 #define PR (g_spaceK > 1 ? 0.27f : 0.22f) /* promień gracza (w pomieszczeniach kafle są większe) */
-static int move_solid(float x, float z) { return tile_move_solid(tile_at((int)floorf(x), (int)floorf(z))); }
+static int heroMove; /* rusza się bohater: może wejść do wody */
+static int move_solid(float x, float z) { int c = tile_at((int)floorf(x), (int)floorf(z)); return heroMove && M()->city ? plyw_solid(c, x, z) : tile_move_solid(c); }
 static int tile_blocked(float x, float z, float r) {
   return move_solid(x - r, z - r) || move_solid(x + r, z - r) || move_solid(x - r, z + r) || move_solid(x + r, z + r);
 }
@@ -637,6 +640,7 @@ static void update_player(void) {
   W.crouch += ((in.held[BTN_CROUCH] ? 1.0f : 0.0f) - W.crouch) * 0.22f;
   float careful = fmaxf(combat_guard(), combat_aim()); /* w gardzie i przy celowaniu idzie się powoli */
   float spd = (in.held[BTN_CROUCH] ? 1.05f : in.held[BTN_RUN] && careful < 0.4f ? 2.9f : 1.7f) / 60.0f * (1 - 0.42f * careful) * g_spaceK * patrol_slow();
+  plyw_move(&spd);
   float fx = sinf(W.yaw), fz = cosf(W.yaw);
   float rx = -cosf(W.yaw), rz = sinf(W.yaw);
   float mx = 0, mz = 0;
@@ -655,24 +659,25 @@ static void update_player(void) {
   float sp2 = W.vx * W.vx + W.vz * W.vz;
   if (sp2 > 1e-6f) {
     float ox = W.px, oz = W.pz;
-    move_circle(&W.px, &W.pz, W.vx / 60.0f, W.vz / 60.0f, PR, NULL);
+    heroMove = 1; move_circle(&W.px, &W.pz, W.vx / 60.0f, W.vz / 60.0f, PR, NULL);
     /* zbyt stromo (skała, wysoki stopień): nie wejdzie */
-    { float g1 = world_ground_at(W.px, W.gy, W.pz); if (g1 > W.gy + 0.32f + W.jumpY) { W.px = ox; W.pz = oz; } else if (g1 > W.gy + 0.02f) { W.px -= (W.px - ox) * fminf(0.6f, (g1 - W.gy) * 6); W.pz -= (W.pz - oz) * fminf(0.6f, (g1 - W.gy) * 6); } }
+    if (!plyw_on()) { float g1 = world_ground_at(W.px, W.gy, W.pz); if (g1 > W.gy + 0.32f + W.jumpY) { W.px = ox; W.pz = oz; } else if (g1 > W.gy + 0.02f) { W.px -= (W.px - ox) * fminf(0.6f, (g1 - W.gy) * 6); W.pz -= (W.pz - oz) * fminf(0.6f, (g1 - W.gy) * 6); } }
     /* zderzenie ze ścianą wytraca prędkość w tym kierunku */
     W.vx = (W.px - ox) * 60; W.vz = (W.pz - oz) * 60;
     if (!air && ml > 0.01f) {
       float step = sqrtf(sp2) / 60.0f * 7.6f / g_spaceK;
       W.bobT += step;
-      if ((int)(W.bobT / PI_F) != (int)((W.bobT - step) / PI_F) && W.crouch < 0.5f) hero_step(1);
+      if ((int)(W.bobT / PI_F) != (int)((W.bobT - step) / PI_F) && W.crouch < 0.5f && !plyw_on()) hero_step(1);
     }
+    heroMove = 0;
   }
   if (car_player() < 0 && W.jumpY < 0.3f) { /* auto podjechało pod nogi: nie zostajemy w jego obrysie */
     float cx = W.px, cz = W.pz;
     if (cars_push_out(&cx, &cz, W.gy, PR) && !tile_blocked(cx, cz, PR)) { W.px = cx; W.pz = cz; }
   }
-  W.gy = world_ground_at(W.px, W.gy, W.pz);
+  plyw_after();
   /* skok (Spacja): wysokość ok. 45 cm, lądowanie z lekkim ugięciem kamery */
-  if (in.pressed[BTN_JUMP] && !patrol_holds() && !air && !W.seated && W.crouch < 0.3f) { W.vy = 1.55f; W.jumpY = 0.001f; }
+  if (in.pressed[BTN_JUMP] && !patrol_holds() && !air && !W.seated && W.crouch < 0.3f && plyw_wade() < 0.6f) { W.vy = 1.55f; W.jumpY = 0.001f; }
   if (W.jumpY > 0) {
     W.jumpY += W.vy / 60.0f;
     W.vy -= 5.16f / 60.0f;
@@ -693,6 +698,8 @@ static void update_player(void) {
   world_look(in.mdx, in.mdy);
   check_tile_events();
   if (W.trans || script_running()) return;
+  if (in.pressed[BTN_A] && plyw_use()) return;
+  if (plyw_on()) { if (in.pressed[BTN_B]) ui_open_pause(); else if (in.pressed[BTN_MAP]) ui_open_plan(); return; }
   if (in.pressed[BTN_A] && station_holding()) { station_use(); return; }
   if (in.pressed[BTN_A]) {
     Ent *t = look_target(NULL);
@@ -844,6 +851,7 @@ void world_update(void) {
   /* pogoda się zmienia: odśwież szum deszczu, gdy zmiana jest wyraźna */
   {
     static float lastRain = -1;
+    woda_tick();
     audio_wind(g_wx.now.wind); g_windK = M()->interior ? 0 : g_wx.now.wind;
     clock_update_env();
     if (W.time % 10 == 0) { int c = car_player(); audio_rain_roof(M()->interior ? KX_ROOF_NONE : c >= 0 && crew_fpp() && !car_roofless(c) ? KX_ROOF_METAL : town_roof(W.px, W.gy, W.pz) ? KX_ROOF_FAR : KX_ROOF_NONE); }
@@ -1009,7 +1017,7 @@ static void draw_scene(int what) {
   if (what & 1) { r_tag("miasto"); city_draw(); }
   if (!(what & 2)) return;
   r_tag("rekwizyty"); city_draw_props();
-  r_tag("auta"); cars_draw();
+  r_tag("auta"); cars_draw(); woda_draw();
   akcja_draw(); crew_draw(); kompan_draw(); patrol_draw(); akcja_trunk_draw();
   r_tag("ulica"); streetlife_draw();
   r_tag("działki"); if (S.maps[W.map].city) { lots_draw(); station_draw(); }
@@ -1058,7 +1066,7 @@ void world_draw(void) {
   float a = g_alpha < 0 ? 0 : g_alpha > 1 ? 1 : g_alpha;
   if (fabsf(W.px - W.ppx) + fabsf(W.pz - W.ppz) > 1.0f) a = 1;
   float cx = W.ppx + (W.px - W.ppx) * a, cz = W.ppz + (W.pz - W.ppz) * a, cb = W.pbob + (W.bob - W.pbob) * a;
-  float gy = world_ground_at(cx, W.gy, cz);
+  float gy = plyw_on() ? W.gy : world_ground_at(cx, W.gy, cz);
   static double lastT;
   float target = W.seated ? gy + W.seatEye : gy + 0.78f - 0.33f * W.crouch;
   if (fabsf(camY - target) > 0.5f) camY = target;
@@ -1110,7 +1118,7 @@ void world_draw(void) {
     if (r_portal_begin(&po, &oth, &es, sk, 1.0f)) { side_push(); side_lights(&oth); r_clip(cut); side_scene(3); r_clip(NULL); city_glows(); r_glow_flush(); side_pop(); r_portal_end(); }
   }
   if (pz) przejscie_draw(pz >= PZ_ZA);
-  lom_draw();
+  lom_draw(); plyw_draw();
   marker_draw();
   combat_draw_world();
   city_glows();
@@ -1133,7 +1141,8 @@ void world_draw_ui(void) {
     Ent *t = look_target(NULL);
     char b[128] = "";
     const char *dp = station_holding() ? station_prompt() : car_player() < 0 && world_enemies_alive() == 0 ? domy_prompt(t, t ? NULL : look_door()) : NULL;
-    if (dp) snprintf(b, sizeof b, "%s", dp);
+    if (plyw_on()) snprintf(b, sizeof b, "%s", plyw_hint() ? plyw_hint() : "");
+    else if (dp) snprintf(b, sizeof b, "%s", dp);
     else if (station_holding()) b[0] = 0;
     else if (t) {
       const char *nm = t->d->type == ENT_NPC ? "Rozmawiaj" : "Zbadaj";

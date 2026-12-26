@@ -250,7 +250,7 @@ for x, y in ((7, 2), (8, 2), (19, 3), (5, 11), (6, 11), (13, 11), (21, 2)):
 g[6][8] = 'C'; g[6][9] = 'C'; g[10][3] = 'c'
 for x, y in ((4, 5), (18, 5), (12, 12)):
     g[y][x] = 'L'
-g[9][26] = 'm'; g[3][27] = 'm'
+# pachołki stały w wodzie jak maszyny: usunięte
 add('doki', ['ambient harbor', 'name "Doki nad rzeką"', 'music doki', 'night 120', 'rain 1', 'district 3', 'floors 2', 'entry 1 6 right'], g, [
     'warp 0 6 italia 30 6 left', 'warp 0 7 italia 30 6 left',
     'npc gino_d 12 6 gino left - if _SC_DOKI',

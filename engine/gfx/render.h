@@ -216,6 +216,8 @@ typedef struct { float x, y, z, r, dx, dy, dz, rough; } RDent;
 #define KX_MAX_BONES 36 /* kości jednej siatki w r_draw_bones (dłoń z półobrotami stawów: 33) */
 #define R_MAXDENT 12
 void r_deform(const RDent *d, int n);
+void r_water_dry(V3 c, V3 x, V3 y, V3 z, V3 he); /* co klatkę, do 4: wnętrze bez lustra wody (kabina auta): środek, osie, połówki wymiarów */
+void r_water(float at);   /* woda z kx_water: rysuje się po scenie, przed szkłem; at = sekundy od ostatniego kroku logiki */
 void r_near_cut(float d); /* piksele bliżej kamery niż d znikają (własne ciało w widoku z oczu); 0 = wyłącz po narysowaniu */
 void r_draw_bones(const GMesh *m, const M4 *model, const M4 *bones, int nbones, uint32_t tint);
 void r_glow(float x, float y, float z, float size, float r, float g, float b); /* addytywna poświata */

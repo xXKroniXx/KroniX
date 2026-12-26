@@ -310,6 +310,21 @@ int kxv_create(V3 pos, float yaw, V3 he, float mass, const KxVehicle *t) {
 KxVehicle *kxv(int id) { return id >= 0 && id < KXP_MAXVEH && VH[id].used ? &VH[id] : NULL; }
 void kxv_remove(int id) { KxVehicle *v = kxv(id); if (v) { kxp_remove(v->body); v->used = 0; } }
 
+/* ---------------------------------------------------------------- woda: wyporność pięciu słupów bryły, opór i nurt */
+static void body_float(KxBody *b) {
+  static const float S[5][2] = {{0.8f, 0.8f}, {0.8f, -0.8f}, {-0.8f, 0.8f}, {-0.8f, -0.8f}, {0, 0}};
+  float g = -PW.gravity.y, sum = 0, buoy = b->buoy > 0 ? b->buoy : 1.6f; int ball = b->shape == KXP_SPHERE;
+  V3 he = ball ? v3(b->he.x, b->he.x, b->he.x) : b->he; float H = 2 * fmaxf(he.y, 0.03f);
+  for (int k = 0; k < 5; k++) {
+    V3 r = q_rot(b->q, v3(S[k][0] * he.x, 0, S[k][1] * he.z)), P = v3add(b->p, r); float vx = 0, vz = 0, lv = PW.water(PW.ctx, P.x, P.z, &vx, &vz);
+    float d = (lv - (P.y - H * 0.5f)) / H; if (d <= 0) continue; if (d > 1) d = 1;
+    sum += d; V3 v = v3add(b->v, v3cross(b->w, r)); v.x -= vx; v.z -= vz;
+    float m = b->mass * 0.2f * d, sp = sqrtf(v3dot(v, v)), kh = 0.9f + 0.55f * sp, kv = 2.2f + 0.8f * sp; if (kh > 12) kh = 12; if (kv > 14) kv = 14;
+    V3 F = v3(-v.x * m * kh, m * g * buoy * (1 - b->trim * S[k][0]) - v.y * m * kv, -v.z * m * kh);
+    b->F = v3add(b->F, F); b->T = v3add(b->T, v3cross(r, F));
+  }
+  b->wet = sum * 0.2f; if (sum > 0) b->T = v3sub(b->T, v3mul(b->w, b->mass * 0.35f * b->wet * (he.x * he.x + he.z * he.z)));
+}
 /* ---------------------------------------------------------------- krok symulacji */
 void kxp_step(float dt) {
   int ns = PW.substeps > 0 ? PW.substeps : 4;
@@ -321,6 +336,7 @@ void kxp_step(float dt) {
       if (fabsf(v->throttle) > 0.01f || (fabsf(v->steerIn) > 0.01f && v->on)) kxp_wake(v->body); /* stojące na hamulcu może spać */
       if (!B[v->body].sleeping) kxv_forces(v, h);
     }
+    if (PW.water) for (int i = 0; i < KXP_MAXBODY; i++) if (B[i].used && !B[i].fixed && !B[i].sleeping) body_float(&B[i]);
     /* całkowanie prędkości */
     for (int i = 0; i < KXP_MAXBODY; i++) {
       KxBody *b = &B[i];

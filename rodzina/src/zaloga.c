@@ -195,6 +195,7 @@ void kompan_update(float dt) {
       if (hc >= 0 && cars[hc].alive) { if (instant) { K.st = K_IN; K.car = hc; } else k_go(hc); break; }
       if (scena_on() || W.trans) break;
       float dx = W.px - K.x, dz = W.pz - K.z, d = sqrtf(dx * dx + dz * dz), go = K.v > 0 ? 1.3f : 2.1f;
+      { float sx, sz; if (plyw_shore(K.x, K.z, &sx, &sz) && ((sx - K.x) * (sx - K.x) + (sz - K.z) * (sz - K.z) < 0.5f || K.stuck > 12)) { K.v = 0; K.yaw = wrap_pi(K.yaw + CLAMP(wrap_pi(atan2f(dx, dz) - K.yaw), -3 * dt, 3 * dt)); break; } } /* czeka na brzegu */
       if (K.st == K_WAIT && d < 9 && K.car >= 0) { K.v = 0; K.yaw = wrap_pi(K.yaw + CLAMP(wrap_pi(atan2f(dx, dz) - K.yaw), -2.4f * dt, 2.4f * dt)); break; }
       if (d > go) {
         float v = d > 5 ? 2.6f : 1.25f, a = atan2f(dx, dz), ox = K.x, oz = K.z; K.v = v; if (K.stuck > 0) { a += K.stuck & 64 ? 1.2f : -1.2f; }
@@ -221,7 +222,13 @@ void kompan_update(float dt) {
     case K_IN:
       if (drive < 0 && akcja_entering() < 0) { /* bohater wysiadł: on też */
         if (K.car < 0 || K.car >= ncars || !cars[K.car].alive || instant) { kompan_reset(); break; }
-        Car *c = &cars[K.car]; int side = side_free(c, 1, 1) ? 1 : -1; if (door_busy(K.car, side)) break;
+        Car *c = &cars[K.car];
+        if (c->y < -0.35f) { /* auto w wodzie: dopłynął do najbliższego brzegu */
+          for (int r = 1; r < 24; r++) for (int q = 0; q < 8 * r; q++) { int s = q / (2 * r), t = q % (2 * r) - r; float x = floorf(c->x) + 0.5f + (s == 0 ? t : s == 1 ? r : s == 2 ? -t : -r), z = floorf(c->z) + 0.5f + (s == 0 ? -r : s == 1 ? t : s == 2 ? r : -t); if (world_solid_at(x, z) || world_ground(x, z) < -0.4f) continue; K.x = x; K.z = z; K.yaw = atan2f(W.px - x, W.pz - z); K.st = K_FOLLOW; K.v = 0; K.stuck = 0; r = 99; break; }
+          if (K.st == K_IN) kompan_reset();
+          break;
+        }
+        int side = side_free(c, 1, 1) ? 1 : -1; if (door_busy(K.car, side)) break;
         K.crew = crew_start(K.type, K.car, 1, side, 1, 0, 1.25f, NULL); if (K.crew < 0) { kompan_reset(); break; }
         K.st = K_EXIT; K.t = 0;
       } else if (drive >= 0) K.car = drive;

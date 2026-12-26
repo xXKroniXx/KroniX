@@ -969,7 +969,7 @@ void city_steam(float time) {
 }
 
 void city_draw(void) {
-  if (Mp && Mp->city) town_draw(fminf(400.0f, r_fog_far())); /* za gęstą mgłą i tak nic nie widać */
+  if (Mp && Mp->city) town_draw(fminf(400.0f, r_fog_far())), r_water(CLAMP(g_alpha, 0, 1) / 60); /* za gęstą mgłą i tak nic nie widać */
   else { r_draw(&RM->mesh, NULL, 0); if (RM->glass.vao) r_draw_glass(&RM->glass, NULL, 0x22FFFFFF); }
 }
 void city_draw_frozen(void) { /* ruchome rzeczy pokoju, który nie ma teraz fizyki */

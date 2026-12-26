@@ -48,6 +48,7 @@ typedef struct {
   int load;                      /* skrzynie na pace ciężarówki (VT_TRUCK) */
   int bay;                       /* stoi pod załadunkiem: miejsce + 1 (praca.c) */
   int out, pass, noPass; float waitT; /* radiowóz: bity foteli, z których wysiedli; skuty bohater obok; jedzie sam kierowca */
+  float flood;                   /* 0..1: ile wody nabrało do środka */
   int was; float heat, trip, smk;         /* woda w chłodnicy [F], przejechane mile, odliczanie do następnego kłębu dymu */
 } Car;
 void tyres_draw(void);
@@ -76,6 +77,7 @@ extern const DoorSpec DOORP[VT_N];
 extern const CabSpec CAB[VT_N];
 void kokpit_draw(const Car *c, int i, const M4 *body, float d2); /* kokpit.c */
 void kokpit_build(void);
+void auta_woda_draw(const Car *c, const M4 *body); /* plywanie.c: kabina zostaje sucha, dopóki nie nabierze wody */
 int kokpit_mirror(const RCam *cam, RMirror *m);
 void kokpit_read(float o[5]);
 int car_smoke_stage(const Car *c); /* 0 sprawny, 1 para z chłodnicy, 2 gęsta para, 3 ciemny dym, 4 czarny dym i płomyki */

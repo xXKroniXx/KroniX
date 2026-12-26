@@ -46,7 +46,7 @@ static int cop_sees(float x, float y, float z, int patrol) {
     CarInfo c;
     if (i == car_player() || !cars_info(i, &c) || !c.police || c.hp <= 0 || !(c.cop || (patrol && c.ai)) || (patrol_out(i, 0) && c.cop != 3)) continue;
     float dx = c.x - x, dz = c.z - z, d2 = dx * dx + dz * dz, r = (c.cop ? 26 : 17) * dg;
-    if (d2 < r * r && fabsf(c.y - y) < 6 && world_los(c.x, c.z, x, z)) return 1;
+    if (d2 < r * r && fabsf(c.y - y) < 6 && world_los(c.x, c.z, x, z) && plyw_seen(c.x, c.z)) return 1;
   }
   return patrol_sees(x, z, dg) || (patrol && people_cop_sees(x, z, 15));
 }

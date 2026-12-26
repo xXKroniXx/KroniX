@@ -314,6 +314,7 @@ void game_debug(const char *cmdline) {
     }
   else if (!strcmp(t[0], "botgo") && n >= 3) bot_go((float)atof(t[1]), (float)atof(t[2]));
   else if (!strcmp(t[0], "ucieczka") && n >= 2) bot_flee(atoi(t[1]));
+  else if (!strcmp(t[0], "gwiazdki") && n >= 2) law_wanted(atoi(t[1]));
   else if (!strcmp(t[0], "bot") && n >= 2) bot_set(atoi(t[1]));
   else if (!strcmp(t[0], "dump")) {
     printf("[dump] mapa=%s pos=%.1f,%.1f tryb=%d hp=%d $=%d skrypt=%d wrogowie=%d\n", S.maps[W.map].id, W.px, W.pz, g_mode, H.hp, H.gold, script_running(), world_enemies_alive());
@@ -364,6 +365,7 @@ static int td_probe(const char *n) { /* wartości dla expect i until: stan gry a
   if (!strcmp(n, "chwyt")) return patrol_stage(2);
   if (!strcmp(n, "blokada")) return patrol_stage(3);
   if (!strcmp(n, "auto")) return car_player() >= 0;
+  if (!strcmp(n, "plywa")) return plyw_on(); /* 1: bohater płynie */
   if (!strcmp(n, "kompan")) return kompan_state(); /* 1 czeka, 2 idzie, 3 wsiada, 4 siedzi obok, 5 wysiada, 6 idzie za bohaterem */
   if (!strcmp(n, "wyrok")) return wyrok_state();
   if (!strcmp(n, "paliwo") || !strcmp(n, "silnik") || !strcmp(n, "klucz") || !strcmp(n, "akcja")) return auto_probe(n);

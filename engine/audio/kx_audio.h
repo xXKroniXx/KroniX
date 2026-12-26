@@ -46,6 +46,8 @@ enum { AMB_NONE, AMB_STREET, AMB_HARBOR, AMB_ROOM, AMB_CROWD, AMB_OFFICE, AMB_CH
 void audio_ambience(int kind, float rain, float space);
 enum { KX_ROOF_NONE, KX_ROOF_METAL, KX_ROOF_CANVAS, KX_ROOF_FAR };
 void audio_rain_roof(int kind); /* w co bije deszcz nad słuchaczem (w plenerze): nic, blacha auta, płótno, wysoki strop obok ulicy */
+void audio_under(float k);               /* 0..1: słuchacz pod wodą — wszystko głuchnie */
+void audio_shore(float surf, float lap); /* 0..1: przybój na plaży i chlupot wody o mur, łódź albo pale */
 void audio_wind(float k); /* 0..1: szum i poświsty wiatru (we wnętrzach stłumione) */
 /* silniki pojazdów na żywo (kx_motor.h): slot 0 = auto gracza, dalsze = najbliższe w okolicy; in = NULL ucisza */
 #define KX_MOTORS 4

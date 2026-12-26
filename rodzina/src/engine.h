@@ -392,6 +392,22 @@ void world_drop_side(void);
 void world_eye_set(float y); /* ciągłość wysokości oczu przy zmianie świata */
 void world_door_done(void);
 void world_look(float dx, float dy);
+/* plywanie.c */
+int plyw_on(void);                       /* bohater płynie (nie sięga dna) */
+int plyw_seen(float x, float z);             /* czy stojący w (x,z) widzi bohatera w wodzie: mur nabrzeża i pokład mostu zasłaniają */
+int plyw_shore(float x, float z, float *sx, float *sz); /* brzeg, z którego (x,z) ma najbliżej do bohatera w wodzie; 0 = bohater nie jest w wodzie */
+int plyw_soak(void);                       /* 0..1500: przemoczone buty chlupią jeszcze chwilę po wyjściu */
+float plyw_wade(void);                   /* zanurzenie 0..1 podczas brodzenia, 1 = pływa */
+int plyw_solid(int c, float x, float z); /* czy kafel zatrzymuje bohatera: woda, mur nabrzeża, balustrada */
+void plyw_move(float *spd);              /* przed ruchem: prędkość w wodzie, nurt */
+void plyw_after(void);                   /* po ruchu: wysokość, upadek do wody, wyjście */
+int plyw_use(void);                      /* E: drabinka */
+const char *plyw_hint(void);
+void plyw_draw(void);
+void woda_tick(void);                    /* co krok logiki: fale, łodzie, dźwięk brzegu */
+void woda_draw(void);                    /* łodzie i kaczki */
+void woda_reset(void);
+int garage_sunk(int car);                /* własne auto zatonęło: 1 = trafiło do garażu */
 int przejscie_active(void);
 int przejscie_begin(void);
 void przejscie_update(float dt);

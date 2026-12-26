@@ -1,0 +1,69 @@
+# woda: skok z nabrzeża, pływanie, drabinka, auto w jeziorze, pasażer na brzegu, policja czeka na lądzie
+wait 10
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+debug time 13
+debug wx fair
+debug slepi 9999
+debug god
+autoplay 0
+log skok do rzeki i powrót po drabince
+debug warp miasto 240 81 3
+wait 60
+keep run+up 90
+keep a 1
+until plywa 1 200
+wait 60
+expect auto 0
+press a
+until plywa 0 400
+wait 60
+expect plywa 0
+log auto z pasażerem w jeziorze: wychodzą obaj, pasażer czeka na lądzie
+debug auto pusto 1
+debug warp miasto 338 57 2
+wait 90
+debug script m_nico
+until kompan 1 1500 a a
+wait 60
+debug auto put 100
+debug auto own 1
+wait 10
+debug auto near 0
+wait 10
+press a
+until auto 1 700
+until kompan 4 700
+wait 30
+keep up 200
+wait 330
+expect auto 1
+press a
+wait 3
+expect auto 0
+until plywa 1 60
+until kompan 6 200
+log zostaje w tonącym aucie: na dnie wypływa sam
+debug warp miasto 338 57 2
+wait 30
+debug auto put 100
+debug auto own 1
+wait 10
+debug auto near 0
+wait 10
+press a
+until auto 1 700
+debug auto topi 1
+until auto 0 2400
+expect plywa 1
+log policja nie wchodzi do wody
+debug warp miasto 250 74 0
+wait 30
+debug slepi 0
+debug gwiazdki 2
+wait 1500
+expect plywa 1
+expect wyrok 0
+quit

@@ -1,6 +1,7 @@
 /* Własne auta: salon (wybór modelu i lakieru przy obrotowej kamerze), warsztat (naprawa, lakierowanie,
  * lewe papiery dla kradzionych, sprzedaż) i pamięć o tym, gdzie auta stoją w mieście. */
 #include "engine.h"
+#include "woda.h"
 #include "kx_ui.h"
 #include <string.h>
 
@@ -55,8 +56,15 @@ void garage_map_leaving(void) {
   for (int i = 0; i < MAXOWN; i++) own[i].idx = -1;
   hot.idx = -1; stage = -1; stageKind = 0;
 }
+#define SUNK_HP 29 /* zalany silnik: do remontu, ale się nie pali */
+#define SUNK_MSG "Dźwig wyłowił twoje auto. Stoi w garażu, trzeba je naprawić"
+static int city_tile_water(float x, float z) { return woda_kind((int)floorf(x), (int)floorf(z)) != 0; }
 static void put_out(Own *o, int own_) {
   if (o->out == 2 && !cars_curb_spot(W.px, W.pz, &o->x, &o->z, &o->ang)) { o->x = W.px + 1.6f; o->z = W.pz + 1.6f; }
+  if (o->out == 1 && city_tile_water(o->x, o->z)) { /* zostało na dnie: swoje wyławia dźwig, cudze przepada */
+    if (own_ == 1) { o->out = 0; o->idx = -1; o->hp = SUNK_HP; ui_toast(SUNK_MSG); } else { memset(o, 0, sizeof *o); o->idx = -1; }
+    return;
+  }
   o->out = 1;
   o->idx = cars_place(o->type, o->col, o->x, o->z, o->ang, 1);
   if (o->idx >= 0) { cars_set(o->idx, own_, o->hp, 0); cars_extra_set(o->idx, &o->ex); }
@@ -146,6 +154,12 @@ void garage_impound(void) {
     float dx = own[i].x - W.px, dz = own[i].z - W.pz;
     if (own[i].used && own[i].out == 1 && dx * dx + dz * dz < 12 * 12) { if (own[i].idx >= 0) cars_remove(own[i].idx); own[i].out = 0; own[i].idx = -1; }
   }
+}
+/* własne auto na dnie: po cichu wraca wyłowione do garażu, z zalanym silnikiem */
+int garage_sunk(int car) {
+  for (int i = 0; i < MAXOWN; i++) if (own[i].used && own[i].out == 1 && own[i].idx == car) { own_sync(&own[i]); cars_remove(car); own[i].out = 0; own[i].idx = -1; own[i].hp = SUNK_HP; ui_toast(SUNK_MSG); return 1; }
+  if (hot.used && hot.idx == car) { memset(&hot, 0, sizeof hot); hot.idx = -1; }
+  return 0;
 }
 /* znacznik własnego auta na minimapie i planie; k = 0.. — zwraca 0, gdy brak */
 int garage_marker(int k, float *x, float *z) {

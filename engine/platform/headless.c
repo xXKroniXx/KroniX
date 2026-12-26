@@ -94,6 +94,9 @@ int main(int argc, char **argv) {
   const char *bench = getenv("KX_BENCH");
   int cpuOnly = bench && g_render && !strcmp(bench, "cpu");
   if (cpuOnly) gl_null_draws(); else if (g_render && KX_ENV("KX_GLCHECK")) gl_check_draws();
+  /* KX_WAV=plik: zapisuje cały miks dźwięku z przebiegu testu */
+  const char *wavPath = KX_ENV("KX_WAV"); FILE *wav = wavPath ? fopen(wavPath, "wb") : NULL; unsigned wavN = 0, wavH[11] = {0x46464952, 0, 0x45564157, 0x20746d66, 16, 0x00020001, AUDIO_RATE, AUDIO_RATE * 4, 0x00100004, 0x61746164, 0};
+  if (wav) fwrite(wavH, 4, 11, wav);
   for (long f = 0; f < maxFrames && !g_quit; f++) {
     g_mouse_dx = g_mouse_dy = 0;
     kx_prof_begin(KXP_UPDATE);
@@ -103,10 +106,11 @@ int main(int argc, char **argv) {
     film_frame();
     if (f == shotAt && g_render && shotPath) { kx_game_draw(); r_screenshot(shotPath); g_quit = 1; }
     kx_prof_begin(KXP_MAX - 1);
-    audio_render(audio, AUDIO_RATE / 60); film_audio(audio, AUDIO_RATE / 60);
+    audio_render(audio, AUDIO_RATE / 60); film_audio(audio, AUDIO_RATE / 60); if (wav) wavN += (unsigned)fwrite(audio, 4, AUDIO_RATE / 60, wav);
     kx_prof_end(KXP_MAX - 1);
     kx_prof_frame();
   }
   kx_film(NULL, 0);
+  if (wav) { wavH[1] = 36 + wavN * 4; wavH[10] = wavN * 4; rewind(wav); fwrite(wavH, 4, 11, wav); fclose(wav); }
   return 0;
 }

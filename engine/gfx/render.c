@@ -1,6 +1,8 @@
 /* KroniX Engine — Renderer: shadery świata (światła per-piksel, mgła, mokra nawierzchnia, emisja), niebo,
  * deszcz, poświaty, HDR + MSAA + bloom + tonemapping (ACES) + korekcja barw, render do tekstur. */
 #include "render.h"
+#include "kx.h"
+#include "kx_water.h"
 #include "kx_prof.h"
 #include "glapi.h"
 #include <stdio.h>
@@ -596,6 +598,7 @@ static struct {
   } sh[3];
   int smSet, worldTier;
   unsigned mirFbo, mirTex, mirDepth, mirProg, mirVao, mirVbo; int mirW, mirH, mirOn, mirOk; float mirT; /* lusterko (r_mirror_*) */
+  unsigned water, waUnd, waVao, waVbo, waIbo, waMap, waRip, waFbo, waTex, waDep, waQ; int waTier, waGen, waOn, waQon, waSeen, waCopyW, waCopyH; float waAt, waDry[16][4]; int waNd; /* woda (render_woda.h) */
   int smCasc;                  /* bieżąca kaskada + 1 podczas przebiegu cieni */
   int smModel, smBones;
   /* drugi widok w kadrze (r_portal_*) */
@@ -610,13 +613,14 @@ static LightRec lightsAll[512];
 static int nLightsAll;
 
 /* lokalizacje uniformów z pamięcią podręczną: nazwy to literały, więc wystarczy porównać wskaźnik */
+static struct { unsigned p; const char *n; int loc; } ulC[512];
+static void uloc_forget(void) { memset(ulC, 0, sizeof ulC); } /* po skasowaniu programu: sterownik może oddać ten sam numer */
 static int uloc(unsigned p, const char *n) {
-  static struct { unsigned p; const char *n; int loc; } C[256];
-  unsigned h = ((unsigned)(size_t)n * 2654435761u ^ p * 40503u) & 255;
-  for (int i = 0; i < 256; i++) {
-    unsigned k = (h + i) & 255;
-    if (C[k].n == n && C[k].p == p) return C[k].loc;
-    if (!C[k].n) { C[k].p = p; C[k].n = n; C[k].loc = glGetUniformLocation(p, n); return C[k].loc; }
+  unsigned h = ((unsigned)(size_t)n * 2654435761u ^ p * 40503u) & 511;
+  for (int i = 0; i < 512; i++) {
+    unsigned k = (h + i) & 511;
+    if (ulC[k].n == n && ulC[k].p == p) return ulC[k].loc;
+    if (!ulC[k].n) { ulC[k].p = p; ulC[k].n = n; ulC[k].loc = glGetUniformLocation(p, n); return ulC[k].loc; }
   }
   return glGetUniformLocation(p, n);
 }
@@ -719,7 +723,7 @@ static void world_program(void) {
   if (!fs) return;
   const char *body = strchr(FS_WORLD, '\n') + 1;
   snprintf(fs, n, "#version 330 core\n#define TIER %d\n%s", t, body);
-  if (R.world) glDeleteProgram(R.world);
+  if (R.world) { glDeleteProgram(R.world); uloc_forget(); }
   R.world = compile(VS_WORLD, fs, "world"); R.worldTier = t; R.nsK = 0; free(fs);
   unsigned w = R.world;
   R.wVP = uloc(w, "uVP"); R.wModel = uloc(w, "uModel"); R.wNS = uloc(w, "uNS"); R.wBones = uloc(w, "uBones"); R.wTime = uloc(w, "uTime");
@@ -1222,8 +1226,7 @@ void r_shadow_end(void) {
   glDisable(GL_POLYGON_OFFSET_FILL);
   nLightsAll = 0; R.nglow = R.ncone = R.npuff = R.nmark = 0;
 }
-static void shadow_uniforms(void) {
-  unsigned w = R.world;
+static void shadow_uniforms_to(unsigned w) {
   int on = SH.smK > 0 && SH.smOk[0] && (R.env.interior || SH.smOk[1]);
   if (!SH.smSize) shadow_targets(16); /* próbniki muszą mieć poprawną teksturę także bez cieni */
   glUniform1f(uloc(w, "uOut"), R.env.interior ? 0.0f : 1.0f);
@@ -1238,6 +1241,8 @@ static void shadow_uniforms(void) {
   glActiveTexture(GL_TEXTURE0 + 6); glBindTexture(GL_TEXTURE_2D, SH.smTex[1]);
   glActiveTexture(GL_TEXTURE0);
 }
+
+static void shadow_uniforms(void) { shadow_uniforms_to(R.world); }
 
 /* stan karty na początku widoku: cel, czyszczenie, program świata z kamerą, środowiskiem i cieniami (g_view, g_proj i g_vp już policzone) */
 static void cam_setup(const RCam *cam) {
@@ -1288,7 +1293,7 @@ static void view_begin(unsigned fbo, int w, int h, const REnv *env) {
   glDepthMask(GL_TRUE);
   glClearColor(env->fogCol[0], env->fogCol[1], env->fogCol[2], 0);
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
-  R.ncone = R.npuff = R.nmark = 0;
+  R.ncone = R.npuff = R.nmark = 0; R.waOn = R.waNd = 0;
   glDisable(GL_BLEND);
   skyDone = env->interior; /* niebo rysuje się po scenie: tylko tam, gdzie naprawdę je widać */
   glEnable(GL_DEPTH_TEST);
@@ -1606,9 +1611,10 @@ static void sky_draw(void) {
   glEnable(GL_CULL_FACE);
   glUseProgram(R.world);
 }
+#include "render_woda.h"
 void r_glow_flush(void) {
   if (!gmScene) { gmScene = 1; gmark(GM_SCENE); }
-  clip_gl(0); sky_draw();
+  clip_gl(0); sky_draw(); water_flush();
   clip_gl(1); glass_flush();
   clip_gl(0); puff_flush();
   cone_flush();

@@ -9,7 +9,7 @@
 typedef struct {
   int st, car, seat, crew, ent, type, side, next, warned; /* ent: indeks w W.ents albo -1 */
   int navT, cornT; float nx, nz;
-  float t, stam, shot, x, z, yaw, gx, gz, gT, whis;
+  float t, stam, shot, x, z, yaw, gx, gz, gT, whis, wall;
 } Of;
 static Of of[NCOP];
 static EntDef copDef[NCOP];
@@ -106,7 +106,7 @@ void patrol_calm(void) {
 void patrol_back(int k) { if (patrol_ent(k)) go(k, car_ok(of[k].car) ? O_BACK : O_LEAVE); }
 void patrol_arm(void) { int ed = enemy_find("glina"); for (int k = 0; k < NCOP; k++) { Ent *e = patrol_ent(k); if (e) { e->enemyDef = ed; e->state = 2; } } }
 int patrol_sees(float x, float z, float kr) {
-  for (int k = 0; k < NCOP; k++) { Ent *e = patrol_ent(k); if (!e || of[k].st == O_LEAVE) continue; float dx = e->x - x, dz = e->z - z, r = 15 * kr; if (dx * dx + dz * dz < r * r && world_los(e->x, e->z, x, z)) return 1; }
+  for (int k = 0; k < NCOP; k++) { Ent *e = patrol_ent(k); if (!e || of[k].st == O_LEAVE) continue; float dx = e->x - x, dz = e->z - z, r = 15 * kr; if (dx * dx + dz * dz < r * r && world_los(e->x, e->z, x, z) && plyw_seen(e->x, e->z)) return 1; }
   return 0;
 }
 int patrol_raid(void) { return Rd.st; }
@@ -210,6 +210,14 @@ static int torch_on(int k) { return !inside() && g_nightK > 0.5f && (of[k].st ==
 static void chase(int k, Ent *e, float dt) {
   Of *o = &of[k]; float K = g_spaceK, d = d2p(e->x, e->z) / K; int own = car_ok(o->car);
   if (law_hidden() && !Rd.st) { go(k, O_SEARCH); return; }
+  { float sx, sz; if (plyw_shore(e->x, e->z, &sx, &sz)) { /* do wody nikt za nim nie skacze: czekają na brzegu */
+    float q = (sx - e->x) * (sx - e->x) + (sz - e->z) * (sz - e->z); if (q > 0.16f && o->wall < 0.8f) { float ox = e->x, oz = e->z; patrol_walk(k, sx, sz, d > 5 ? 2.5f : 1.3f); o->wall = (e->x - ox) * (e->x - ox) + (e->z - oz) * (e->z - oz) < 1e-6f ? o->wall + dt : 0; return; }
+    if (q > 2.2f) o->wall = 0;
+    e->moving = 0; face_player(e);
+    if (L.stars >= 3 && drive < 0 && d > 2.5f && d < 13 && o->shot <= 0 && plyw_seen(e->x, e->z)) { o->shot = L.stars >= 4 ? 2.6f + rand() % 100 / 60.0f : 6; shot_at(k, e, o->warned && L.stars >= 4 ? 2 : 0); o->warned = 1; o->gT = 0.45f; return; }
+    static const char *const A[] = {"Wyłaź z wody! Ręce na widoku!", "Nigdzie nie odpłyniesz, ptaszku!", "Poczekamy. Woda zimna, a my mamy czas!"}; if (d < 14) BARK(k, A, 7.0f);
+    return;
+  } o->wall = 0; }
   if (drive >= 0) {
     Car *m = &cars[drive]; float sp = fabsf(m->speed);
     if (sp < 1.0f && d < 13) {
@@ -226,7 +234,7 @@ static void chase(int k, Ent *e, float dt) {
     if (d > 0.66f) patrol_walk(k, W.px, W.pz, 1.45f); else { e->moving = 0; face_player(e); }
     return;
   }
-  if (L.stars >= 3 && !inside() && d > 3.5f && d < 13 && o->shot <= 0 && world_los(e->x, e->z, W.px, W.pz)) { /* najpierw w powietrze, przy czterech odznakach po nogach */
+  if (L.stars >= 3 && !inside() && d > 3.5f && d < 13 && o->shot <= 0 && world_los(e->x, e->z, W.px, W.pz) && plyw_seen(e->x, e->z)) { /* najpierw w powietrze, przy czterech odznakach po nogach */
     static const char *const A[] = {"Stój, bo strzelam!", "Stój! Następny będzie w ciebie!"};
     if (!o->warned) { o->warned = 1; o->shot = 3.2f; BARK(k, A, 2.0f); shot_at(k, e, 0); } else if (L.stars >= 4) { o->shot = 2.4f + rand() % 100 / 80.0f; shot_at(k, e, 2); } else o->shot = 6;
     e->moving = 0; o->gT = 0.45f; return;
@@ -396,7 +404,7 @@ static void cars_step(float dt) {
       } else c->waitT = 0;
     } else if (c->cop == 2 && !living(i, -1)) cars_cop_set(i, 1);
     if (c->cop != 1 || c->hp <= 0 || in_ || c->out) continue;
-    float d = d2p(c->x, c->z); if (fabsf(c->speed) < 0.7f && d < (foot ? 9.5f : 8.5f) && d < bd && fabsf(c->y - W.gy) < 1.2f && world_los(c->x, c->z, W.px, W.pz)) { bd = d; best = i; }
+    float d = d2p(c->x, c->z); if (fabsf(c->speed) < 0.7f && d < (S.maps[W.map].city && W.gy < -0.5f ? 14 : foot ? 9.5f : 8.5f) && d < bd && fabsf(c->y - (S.maps[W.map].city ? fmaxf(W.gy, 0) : W.gy)) < 1.2f && world_los(c->x, c->z, W.px, W.pz)) { bd = d; best = i; }
   }
   if (best < 0 || L.stop || !L.stars || law_hidden() || n >= lim || W.trans || (!foot && stopT < 1.0f - 0.12f * L.stars) || (akcja_active() && foot && L.stars < 3)) return;
   int a = patrol_exit(best, 0, O_ORDER), b = cars[best].noPass ? -1 : patrol_exit(best, 1, O_ORDER);

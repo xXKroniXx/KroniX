@@ -17,6 +17,9 @@ klaksony, gwar w lokalach, zegar w gabinecie, syrena mgłowa w dokach.
 1. Pobierz `KroniX_Rodzina.exe` (ten folder) na komputer z Windows.
 2. Kliknij dwa razy. Jeśli Windows SmartScreen zapyta — „Więcej informacji” → „Uruchom mimo to”.
 3. Zapis gry trafia do pliku `kronix_rodzina_zapis.txt` obok .exe, ustawienia do `kronix_rodzina_ustawienia.txt`.
+4. Wymagana karta graficzna z OpenGL 3.3 (praktycznie każda od 2010 r.). **Jakość grafiki jest domyślnie automatyczna**:
+   gra mierzy, jak radzi sobie komputer, i sama dobiera poziom, żeby było płynnie. W Opcjach możesz ustawić ją na
+   stałe (Niska / Średnia / Wysoka / Ultra), zmienić pole widzenia i czułość myszy. F3 pokazuje FPS i czasy klatki.
 
 ### Mac (macOS 11 lub nowszy, Apple Silicon i Intel)
 1. Pobierz `KroniX_Rodzina_Mac.zip` (ten folder) i kliknij dwa razy, żeby rozpakować.
@@ -26,9 +29,6 @@ klaksony, gwar w lokalach, zegar w gabinecie, syrena mgłowa w dokach.
    przeciągnij ikonę gry do okna i wciśnij Enter.
 4. Różnice w sterowaniu: celowanie i garda także klawiszem **Option**, pełny ekran **Ctrl+Cmd+F**, wyjście **Cmd+Q**.
 5. Zapisy, ustawienia i dziennik błędów (`kronix_log.txt`): `~/Library/Application Support/KroniX Rodzina`.
-4. Wymagana karta graficzna z OpenGL 3.3 (praktycznie każda od 2010 r.). **Jakość grafiki jest domyślnie automatyczna**:
-   gra mierzy, jak radzi sobie komputer, i sama dobiera poziom, żeby było płynnie. W Opcjach możesz ustawić ją na
-   stałe (Niska / Średnia / Wysoka / Ultra), zmienić pole widzenia i czułość myszy. F3 pokazuje FPS i czasy klatki.
 
 ## Edycja na własnym komputerze (Windows)
 
@@ -78,24 +78,35 @@ Całe Chicago to **jedna duża mapa** (ok. 670 × 425 m, prawie pięć razy wię
   oglądasz z wagonu, **E** przewija).
 
 * **Plan miasta (M)** — mapa z nazwami ulic, stacjami i celem; kliknięcie stawia własny znacznik.
-* **Ruch uliczny** — auta jeżdżą po ulicach zgodnie z sygnalizacją, piesi czekają na światło przy pasach.
+* **Ruch uliczny** — auta jeżdżą po ulicach zgodnie z sygnalizacją, piesi chodzą chodnikami i przechodzą tylko po pasach.
+* **Dwadzieścia modeli aut** — od taniego Bolta po Celeste Speedster, a do tego kombi, karawan, ambulans i ciężarówki robocze.
+  Każdy ma własny silnik, dźwięk, wnętrze i zegary.
 * **Znacznik celu** — złoty słup światła, punkt na minimapie i odległość w metrach.
 * **Samochody** — podejdź do auta i naciśnij **E**. W/S — gaz/hamulec/wsteczny, A/D — skręt,
-  Spacja — hamulec ręczny, LPM — klakson, C — widok z kabiny, mysz — rozglądanie, E (po zatrzymaniu) — wysiądź.
+  Spacja — hamulec ręczny, LPM — klakson, C — kamera z kabiny albo zza auta, mysz — rozglądanie, E (po zatrzymaniu) — wysiądź.
 * **Maska, bagażnik, drzwi** — podejdź do przodu, tyłu albo boku auta i naciśnij **E**. Pod maską jest silnik do naprawy
   (minigra; ze skrzynką narzędziową naprawisz prawie wszystko), w bagażniku schowasz pieniądze, broń i towar.
 * **Zniszczenia** — karoseria się gnie, części odpadają, silnik dymi i słabnie, opony łapią gumę.
-* **Paliwo i stacje** — wskaźnik baku obok prędkościomierza; tankujesz na stacjach (**H** w aucie, **E** pieszo),
-  w trasie ratuje kanister.
+* **Zegary na kokpicie** — prędkość, paliwo, temperatura i olej czytasz z deski rozdzielczej. Zepsuty silnik poznasz po dymie i wariujących wskazówkach.
+* **Paliwo i stacje** — **E** przy dystrybutorze bierze pistolet, **E** przy klapce wlewu go wkłada, przytrzymany **LPM** leje,
+  **E** wyjmuje i odwiesza. **R** przy dystrybutorze napełnia kanister.
 * **Kradzież** — zamek wytrychem (**E**), wybita szyba (**R**), odpalanie na kable; kierowcę możesz wziąć na muszkę
   (**PPM**): wysiądzie z rękami w górze albo doda gazu.
+
+## Pogoda i woda
+
+* **Deszcz** — woda spływa do rynsztoków i kolein, pod markizą i wiaduktem jest sucho, mokry asfalt odbija światła. W kałuży auto traci przyczepność.
+* **Rzeka i jezioro** — prawdziwa głębokość, fale, przybój, łodzie i kaczki. Skacz z nabrzeża, płyń, wyjdź na plażę albo po drabince (**E**).
+  Zimna woda odbiera siły: w październiku masz około półtorej minuty.
+* **Auto w wodzie** — chwilę pływa, nabiera wody i tonie. Wysiądź (**E**), zanim zejdzie na dno. Kupione auto wyłowi dźwig i odstawi do garażu, do naprawy.
+* **Policja na brzegu** — nie wskoczy za tobą, ale poczeka. Pod murem nabrzeża i pod mostem cię nie widzi.
 
 ## Życie miasta
 
 * **1200 mieszkańców** ma dom, pracę i plan dnia. W nocy ulice pustoszeją, rano ludzie idą do pracy.
 * **Każdy budynek ma wnętrze**: klatki schodowe z mieszkaniami, biura, hale, hotel, kino, dwadzieścia sklepów i lokali.
-  **E** — pukanie albo wejście, **R** — wytrych. Mieszkania innych ludzi są zamknięte; możesz się włamać i je okraść,
-  ale sąsiedzi słyszą.
+  **E** — pukanie albo wejście, **R** — wytrych, przytrzymane **R** — łom (szybko i głośno). Mieszkania innych ludzi są zamknięte;
+  możesz się włamać i je okraść, ale sąsiedzi słyszą. Drzwi otwierają się naprawdę: widać przez nie wnętrze i wchodzi się bez ekranu ładowania.
 * **Własne mieszkania** — kupno, wynajem, schowek, sen do wybranej godziny.
 
 ## Fabuła
@@ -163,13 +174,15 @@ a ty kontrolujesz co najmniej 5 dzielnic. Zakończenie zależy od tego, czy zdob
 
 * **Drobne wykroczenia** — przekroczenie prędkości (znak limitu wisi przy prędkościomierzu), stłuczka: zjedź na bok
   i zatrzymaj się, dostaniesz mandat. Odjazd zamienia mandat w pościg.
-* **Poważniejsze przestępstwa** — gdy ktoś widzi, dzwoni na komendę i pojawiają się gwiazdki (1–5). Radiowozy gonią
-  i zajeżdżają drogę, ale **policja nie strzela, dopóki ty nie strzelisz**.
-* **Ucieczka** — zniknij im z oczu (pasek pod gwiazdkami). W budynku i w kolejce „L” szybciej dają spokój, a świeży lakier
-  w warsztacie kończy pościg od razu.
+* **Poważniejsze przestępstwa** — gdy ktoś widzi, dzwoni na komendę i pojawiają się gwiazdki (1–5). Policjanci wysiadają, biegną za tobą,
+  łapią za kołnierz (**LPM** — wyrwij się), wyciągają z auta, skuwają i wiozą na komendę. Od trzech gwiazdek stawiają blokady
+  i strzelają w powietrze, od czterech po nogach. Naprawdę otwierają ogień dopiero, gdy ty zaczniesz strzelać.
+* **Ręce do góry** — **N** podczas pościgu: łagodniejszy wyrok i nikt nie strzela.
+* **Kontrola drogowa** — pierwsze **E** tylko ostrzega, drugie to ucieczka z auta. Bagażnik też mogą przeszukać.
+* **Ucieczka** — zniknij im z oczu (pasek pod gwiazdkami). Pomaga budynek, kolejka „L”, zmiana auta i świeży lakier w warsztacie.
 * **Zatrzymanie** — sąd skazuje za to, co da się udowodnić. W konwoju na komendę Rodzina może cię odbić: szansa rośnie
   z szacunkiem, liczbą ludzi i rozwojem organizacji. Inaczej odsiadka (Spacja przewija resztę wyroku). Ranny trafiasz do szpitala.
-* **Salon Harding Motors** (Michigan Avenue) — sześć modeli od $450 do $2600, osiem lakierów. Własne auto nie ściąga policji
+* **Salon Harding Motors** (Michigan Avenue) — czternaście modeli od $190 do $3900, osiem lakierów. Własne auto nie ściąga policji
   i czeka tam, gdzie je zostawisz (zielony znacznik na minimapie i planie).
 * **Warsztat u Ottona** (Cermak Road) — naprawa, lakierowanie, laweta, sprzedaż oraz nowe papiery dla kradzionego auta,
   które zostawisz pod bramą. Garaż mieści sześć aut.
@@ -184,18 +197,18 @@ a ty kontrolujesz co najmniej 5 dzielnic. Zakończenie zależy od tego, czy zdob
 | LPM | strzał (Thompson — przytrzymaj); bez broni cios |
 | PPM | celowanie; bez broni garda |
 | Ctrl / C | kucanie (ciszej, chowasz się za biurkami) |
-| R | przeładowanie; w aucie: postaw auto z powrotem na jezdni |
+| R | przeładowanie; przy drzwiach wytrych, przytrzymane: łom; w aucie: postaw auto z powrotem na jezdni |
 | 1–4, kółko myszy, Q | zmiana broni |
-| C w aucie | widok z kabiny |
+| C w aucie | kamera z kabiny albo zza auta |
 | E / Enter | rozmowa, drzwi, wybór, wsiadanie do auta |
 | Spacja | skok; w aucie hamulec ręczny |
 | M | plan miasta |
-| H | szybkie leczenie; w aucie przy dystrybutorze tankowanie |
+| H | szybkie leczenie |
 | Shift | bieg |
 | Tab | Ekwipunek (walizka: broń i przedmioty) |
 | K | Księga Rodziny (po przejęciu rodziny) |
-| N | koniec dnia (w Księdze) |
-| Esc | menu / wstecz |
+| N | koniec dnia (w Księdze); podczas pościgu ręce do góry |
+| Esc | menu / wstecz; przytrzymane w scenie: pomiń |
 | F3 | FPS i czasy klatki |
 | F11 / Alt+Enter | pełny ekran |
 
@@ -214,12 +227,13 @@ python3 tools/maps.py   # regeneracja data/10_mapy.txt
 ```
 
 Struktura: `src/human.c`, `src/ruch.c` (postacie i animacje), `src/city.c`, `src/town_*.c` (miasto i wnętrza), `src/vehicle.c`,
-`src/auta_akcje.c` (auta, maska, bagażnik), `src/world3d.c` (ruch, kolizje, NPC), `src/combat.c` (walka), `src/law.c`
+`src/auta_akcje.c` (auta, maska, bagażnik), `src/patrol.c` (policjanci), `src/woda.c`, `src/plywanie.c` (woda), `src/world3d.c` (ruch, kolizje, NPC), `src/combat.c` (walka), `src/law.c`
 (policja), `src/tycoon.c` (Księga), `src/script.c` (język fabuły), `src/ui.c` (menu i HUD), `data/*.txt` (fabuła i mapy),
 `assets/` (skany, siatki, ruch), `tools/` (generatory). Renderer, dźwięk, fizyka i animacja są w `../engine`.
 
 Testy z obrazem (Linux, OSMesa): `./build/kronix_test --render --script plik.txt` — polecenie `shot x.bmp`
-zapisuje zrzut ekranu; `--wav utwór 30 x.wav` renderuje muzykę do pliku.
+zapisuje zrzut ekranu; `--wav utwór 30 x.wav` renderuje muzykę do pliku, a `KX_WAV=x.wav` cały dźwięk z testu.
+Wykrywacz skoków animacji: `debug animqa` + `KX_ANIMDBG=1`; kontrola klipów: `python3 tools/people/sprawdz.py`. Inne przełączniki: `engine/README.md`.
 
 Pomiar wydajności: `KX_BENCH=1 ./build/kronix_test --render --script plik.txt` z poleceniem `bench NAZWA KLATKI`.
 

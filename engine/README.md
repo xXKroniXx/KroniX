@@ -17,12 +17,16 @@ Gry na silniku: **KroniX: Rodzina** (`../rodzina`) — FPP + tycoon mafii, Chica
 | `gfx/ui2d.c`, `font_data.*` | UI 2D, czcionki SDF z polskimi znakami | `render.h` (`d2_*`) |
 | `gfx/kx_ui.*` | animowany interfejs: panele, klawisze, mierniki, przejścia | `kx_ui.h` (`kxu_*`) |
 | `gfx/kx_weather.*` | pogoda i słońce z daty i godziny, wilgoć, kałuże, śnieg | `kx_weather.h` |
+| `gfx/kx_water.*` | rzeki, stawy, jeziora: fale, nurt, przybój, widok spod wody | `kx_water.h` (`kxwa_*`), `r_water` |
+| `gfx/kx_director.*` | reżyser kamery: ujęcia rozmów i wstawek | `kx_director.h` (`kxd_*`) |
+| `gfx/kx_minimap.*`, `gfx/kx_trail.*` | minimapa, ślady na ziemi | `kx_minimap.h`, `kx_trail.h` |
 | `anim/` | klipy animacji, mieszanie póz, stopy na ziemi, szmaciana lalka | `kx_anim.h`, `kx_ragdoll.h` |
+| `anim/kx_board.*`, `kx_head.*`, `kx_hands.*` | wsiadanie do pojazdu, głowa kierowcy, dłonie z widoku oczu | `kx_board.h`, `kx_head.h`, `kx_hands.h` |
 | `core/kx_pak.*`, `gfx/kx_img.*` | pliki wbudowane w `.exe`, zdjęcia JPG, zlib | `kx_pak.h`, `kx_img.h` |
-| `phys/` | bryły sztywne i pojazdy | `kx_phys.h` |
+| `phys/` | bryły sztywne, pojazdy z napędem, wyporność, liny | `kx_phys.h`, `kx_rope.h` |
 | `core/kx_nav.*`, `core/kx_coll.*`, `core/kx_prof.*` | szukanie drogi, kolizje, profiler | — |
 | `third_party/` | stb_image (domena publiczna / MIT) | — |
-| `audio/` | syntezator muzyki (MML), efekty, tło dźwiękowe, pogłos, silnik auta | `kx_audio.h` |
+| `audio/` | syntezator muzyki (MML), efekty, tło dźwiękowe, pogłos, silnik auta, opony, deszcz, brzeg wody | `kx_audio.h`, `kx_motor.h` |
 | `platform/` | `win32.c` (Windows), `macos.c` (Mac: Cocoa z czystego C, bez SDK), `headless.c` (testy na Linuksie, OSMesa), `macos_atrapa.c` (sprawdzanie `macos.c` na Linuksie) | — |
 | `tools/` | `make_fonts.py` — generator atlasu czcionek SDF | — |
 | `examples/demo/` | minimalna gra: od tego zaczynasz nowy projekt | — |
@@ -70,7 +74,10 @@ KxPhysWorld *w = kxp_world();
 w->gravity = v3(0, -5.16f, 0);          /* 9,81 m/s² w jednostkach gry */
 w->ground = moja_wysokosc; w->solid = moja_sciana; w->coll = kolizje; w->collMask = KXC_CAR;
 int skrzynia = kxp_box(v3(10, 0.3f, 4), v3(0.27f, 0.27f, 0.27f), 30, 0);  /* masa w kg */
-KxVehicle t = {0}; /* mocowania kół, promień, sprężyna k/c, silnik, hamulce, mu, biegi */
+KxVehicle t = {0}; /* mocowania kół (mount), promień (wheelR), sprężyna k/c, stabilizator, skręt */
+KxCarSpec s = {.torque = 450, .rpmIdle = 500, .rpmPeak = 1700, .rpmMax = 3900, .ngears = 3, .ratio = {2.55f, 1.5f, 1},
+               .reverse = 3.1f, .final = 4.1f, .vmax = 14, .mu = 0.8f, .shift = 0.46f, .driven = 2};
+kxv_tune(&t, &s, 1400, 5.16f, 1.9f);    /* silnik, skrzynia i hamulce z danych auta; 1 jednostka = 1,9 m */
 int auto_ = kxv_create(v3(12, 0.4f, 8), 0, v3(1.05f, 0.25f, 0.42f), 1400, &t);
 kxv(auto_)->throttle = 1; kxv(auto_)->steerIn = 0.3f;
 kxp_step(1.0f / 60);
@@ -79,6 +86,18 @@ M4 m = kxp_matrix(kxv(auto_)->body);    /* do rysowania nadwozia */
 
 Postać to kinematyczna kula: `kxp_push_sphere(środek, r, prędkość, masa)` przepycha lekkie
 bryły i zwraca wektor, o który trzeba cofnąć postać (np. gdy wpadła na auto).
+
+Woda w fizyce: ustaw `w->water` (wysokość lustra i nurt, np. z `kxwa_h` i `kxwa_flow`). `KxBody.buoy` to wyporność w ciężarach
+(poniżej 1 tonie), `trim` przechyla ku przodowi, `wet` mówi, jaka część bryły jest pod wodą.
+
+## Woda (gfx/kx_water.h)
+
+```c
+kxwa_build(kafle, szer, wys, 0, 0);       /* raz: rodzaj, poziom, nurt i łagodność brzegu każdego kafla */
+kxwa_update(1.0f / 60, wiatr, dx, dz);    /* co krok logiki */
+r_water(czas_od_kroku);                   /* w rysowaniu świata, po zwykłych siatkach */
+float y = kxwa_h(x, z);                   /* ta sama fala, którą widać: łodzie, pływacy, auta */
+```
 
 ## Szukanie drogi (core/kx_nav.h)
 
@@ -123,6 +142,18 @@ cd examples/demo && ./build.sh
 ./build/demo --render --shot 90 zrzut.bmp   # klatka 90 do pliku
 ./build/demo --wav demo 10 muzyka.wav        # 10 s muzyki do WAV
 ```
+
+Zmienne środowiskowe dla testów i diagnostyki:
+
+| Zmienna | Co robi |
+|---|---|
+| `KX_BENCH=cpu` / `gpu` | pomiar czasu sekcji (bez kosztu karty / każdy etap osobno) |
+| `KX_GLCHECK=1` | sprawdza każde rysowanie (`glValidateProgram`, bufor, `glGetError`) |
+| `KX_DUMP_SHADERS=katalog` | zapisuje shadery, np. do `glslangValidator` |
+| `KX_DRAWALL=1` | rysuje każdą klatkę testu |
+| `KX_WAV=plik.wav` | zapisuje cały dźwięk z przebiegu testu |
+| `KX_DUMP_LAYER=n` | zrzuca warstwę tekstury |
+| `KX_NOMIRROR=1`, `KX_NOGPUTIMER=1` | wyłącza lusterko / licznik czasu karty |
 
 ## Zasady rozwoju
 

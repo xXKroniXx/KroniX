@@ -20,6 +20,7 @@ static void pin(float x, float z, float r, u32 col) {
 enum { MN_WALK = 1, MN_ROAD, MN_BLD, MN_WATER, MN_GREEN, MN_LOT, MN_ROCK };
 static void mini_tile(void *ctx, int x, int z, KxmTile *t) {
   const MapDef *m = (const MapDef *)ctx;
+  if (m->city && x >= m->w && m->tiles[CLAMP(z, 0, m->h - 1)][m->w - 1] == '~') { t->kind = MN_WATER; t->col = 0xFF24485A; return; } /* jezioro ciągnie się dalej */
   if (x < 0 || z < 0 || x >= m->w || z >= m->h) { t->col = m->city ? 0xFF1C1612 : 0xFF17110E; return; }
   int c = m->tiles[z][x];
   #define K(k, col_, r, e) do { t->kind = k; t->col = col_; t->round = r; t->edge = e; return; } while (0)
@@ -150,7 +151,7 @@ static void weapon_block(const CombatHud *c, int enemies) {
   if (H.weapon != lastW || (H.weapon != WPN_FISTS && (H.clip[H.weapon] != lastC || c->reload > 0 || c->aim > 0.1f || enemies > 0 || in.held[BTN_FIRE]))) seen = g_time;
   lastW = H.weapon; lastC = H.clip[H.weapon];
   if (seen > g_time) seen = g_time;
-  float a = kxu_to(kxu_id("hud-bron", 0), g_time - seen < (H.weapon == WPN_FISTS ? 1.6f : 5) && !station_holding() ? 1 : 0, 0, 7);
+  float a = kxu_to(kxu_id("hud-bron", 0), g_time - seen < (H.weapon == WPN_FISTS ? 1.6f : 5) && !station_holding() && plyw_wade() < 0.6f ? 1 : 0, 0, 7);
   if (a < 0.01f) return;
   float x = UI_W - 44, y = UI_H - 104 + 14 * (1 - a);
   char b[32];

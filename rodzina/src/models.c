@@ -201,15 +201,15 @@ static void m_fireplace(void) {
   mb_quad(M_, v3(0.32f, 0.985f, -0.102f), v3(-0.32f, 0.985f, -0.102f), v3(-0.32f, 1.475f, -0.102f), v3(0.32f, 1.475f, -0.102f), 0.003f, 0.003f, 0.497f, 0.497f);
 }
 static void m_crate(void) { /* skrzynia z desek: rama, szpary i zastrzały na dwóch bokach */
-  const float s = 0.27f, t = 0.016f; static const uint32_t C[4] = {0xFFD8B27C, 0xFFC49C66, 0xFFE0BC88, 0xFFB88E5A};
-  PNT(0xFF2A1C10, L_WOOD_LIGHT); box(-s + t, 0.01f, -s + t, s - t, 2 * s - 0.01f, s - t); /* ciemne wnętrze w szparach */
+  const float s = 0.27f, t = 0.016f; static const uint32_t C[4] = {0xFFC8AE86, 0xFFB49A72, 0xFFD2BA94, 0xFFA68C66};
+  PNT(0xFF2A1C10, L_SIDING); box(-s + t, 0.01f, -s + t, s - t, 2 * s - 0.01f, s - t); /* ciemne wnętrze w szparach */
   for (int k = 0; k < 4; k++) {
     float y0 = 0.012f + k * 0.131f, y1 = y0 + 0.123f;
-    PNT(C[k], L_WOOD_LIGHT); box(-s + 0.008f, y0, -s + 0.006f, s - 0.008f, y1, -s + t + 0.004f); PNT(C[(k + 1) & 3], L_WOOD_LIGHT); box(-s + 0.008f, y0, s - t - 0.004f, s - 0.008f, y1, s - 0.006f);
-    PNT(C[(k + 2) & 3], L_WOOD_LIGHT); box(-s + 0.006f, y0, -s + 0.008f, -s + t + 0.004f, y1, s - 0.008f); PNT(C[(k + 3) & 3], L_WOOD_LIGHT); box(s - t - 0.004f, y0, -s + 0.008f, s - 0.006f, y1, s - 0.008f);
-    float x0 = -s + 0.008f + k * 0.1325f; PNT(C[k], L_WOOD_LIGHT); box(x0, 2 * s - 0.014f, -s + 0.006f, x0 + 0.126f, 2 * s - 0.003f, s - 0.006f);
+    PNT(C[k], L_SIDING); box(-s + 0.008f, y0, -s + 0.006f, s - 0.008f, y1, -s + t + 0.004f); PNT(C[(k + 1) & 3], L_SIDING); box(-s + 0.008f, y0, s - t - 0.004f, s - 0.008f, y1, s - 0.006f);
+    PNT(C[(k + 2) & 3], L_SIDING); box(-s + 0.006f, y0, -s + 0.008f, -s + t + 0.004f, y1, s - 0.008f); PNT(C[(k + 3) & 3], L_SIDING); box(s - t - 0.004f, y0, -s + 0.008f, s - 0.006f, y1, s - 0.008f);
+    float x0 = -s + 0.008f + k * 0.1325f; PNT(C[k], L_SIDING); box(x0, 2 * s - 0.014f, -s + 0.006f, x0 + 0.126f, 2 * s - 0.003f, s - 0.006f);
   }
-  PNT(0xFFB08850, L_WOOD_LIGHT);
+  PNT(0xFFA08860, L_SIDING);
   for (int q = 0; q < 2; q++) { float z0 = q ? s - 0.007f : -s - 0.007f, z1 = z0 + 0.014f;
     for (int e = 0; e < 2; e++) { float x = e ? s - 0.065f : -s - 0.004f; box(x, 0, z0, x + 0.069f, 2 * s, z1); }
     box(-s + 0.065f, 0, z0, s - 0.065f, 0.055f, z1); box(-s + 0.065f, 2 * s - 0.055f, z0, s - 0.065f, 2 * s, z1);
