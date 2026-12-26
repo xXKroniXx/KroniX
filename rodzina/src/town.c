@@ -220,10 +220,30 @@ int town_crossing(float x, float z, int ns, int *state) {
   }
   return -1;
 }
+static float light_phase(int node, int ns) { float t = fmodf(W.time / 60.0f + node * 3.7f, 20.0f); return ns ? t : fmodf(t + 10.0f, 20.0f); }
 int town_light_state(int node, int ns) {
-  float t = fmodf(W.time / 60.0f + node * 3.7f, 20.0f);
-  if (!ns) t = fmodf(t + 10.0f, 20.0f);
+  float t = light_phase(node, ns);
   return t < 8.0f ? 2 : t < 9.4f ? 1 : 0;
+}
+/* pasy dla pieszych (te same, które maluje road_tile): 1 = przez ulicę biegnącą wzdłuż z (idzie się po x), 2 = przez ulicę wzdłuż x, 0 = zwykła jezdnia */
+int town_zebra(int x, int z) {
+  if (!Tm || !G || x < 0 || z < 0 || x >= Tm->w || z >= Tm->h) return 0;
+  int a = sNS[z][x] - 1, b = sEW[z][x] - 1;
+  if (a < 0 || b < 0) return 0;
+  const CStreet *n = &G->st[a], *e = &G->st[b];
+  int lx = x - n->pos - n->sw, lz = z - e->pos - e->sw, rx = lx >= 0 && lx < n->rw, rz = lz >= 0 && lz < e->rw;
+  return rx && !rz ? 1 : rz && !rx ? 2 : 0;
+}
+/* ile sekund zostało pieszemu na przejście w kierunku ns: 99 = brak świateł, 0 = stój; w połowie jezdni liczy się do końca żółtego */
+float town_walk_time(float x, float z, int ns) {
+  for (int i = 0; G && i < G->nnode; i++) {
+    const CNode *n = &G->node[i];
+    if (fabsf(x - n->x) > n->hx + 3.2f || fabsf(z - n->z) > n->hz + 3.2f) continue;
+    if (!n->light) return 99;
+    float t = light_phase(i, ns);
+    return t < 9.4f ? 9.4f - t : 0;
+  }
+  return 99;
 }
 
 /* ---------------------------------------------------------------- nawierzchnie */

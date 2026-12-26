@@ -8,6 +8,7 @@
 #include "kx_nav.h"
 #include "kx_weather.h"
 #include "kx_phys.h"
+#include "kx_prof.h"
 #include "town_int.h"
 #include "ruch.h"
 
@@ -64,15 +65,15 @@ static int walk_c(int c) { return c == ',' || c == '*' || c == '/'; }
 static int walkable(int x, int z) { return walk_c(city_tile(x, z)); }
 static int cold(void) { return kxw_temperature(game_doy(), 14) < 13; }
 
-/* koszt kafla dla pieszego: chodnik tani, trawa i podwórko drożej, jezdnia poza pasami tylko z konieczności */
+/* koszt kafla dla pieszego: chodnik tani, trawa i podwórko drożej; przez jezdnię wyłącznie po pasach. W panice biegnie się na przełaj. */
 static int step_cost(void *ctx, int x, int z) {
   int c = city_tile(x, z), panic = ctx != NULL;
   if (walk_c(c)) return 1;
-  if (c == '+') return 2;
   if (tile_kind(c) != K_FLOOR) return 0;
-  if (is_road(c)) return panic ? 3 : 14;
+  if (is_road(c)) return panic ? 3 : town_zebra(x, z) ? 2 : 0;
   return panic ? 2 : 5;
 }
+static int offroad(float x, float z) { int tx = (int)floorf(x), tz = (int)floorf(z); return is_road(city_tile(tx, tz)) && !town_zebra(tx, tz); } /* stoi na jezdni poza pasami */
 
 static int place_sidewalk(float x, float z, int r, int *ox, int *oz) { /* najbliższy kafel chodnika */
   int bx = (int)floorf(x), bz = (int)floorf(z), bd = 1 << 30;
@@ -547,11 +548,19 @@ void people_spawn_step(int first) {
 }
 
 /* ---------------------------------------------------------------- ruch */
+static int walled(float x, float z) { return tile_move_solid(city_tile((int)floorf(x), (int)floorf(z))); }
+static void ped_step(Ped *p, float x, float z) { /* przesunięcie, które nie wchodzi w mur: ślizga się wzdłuż niego */
+  float r = 0.13f, ax = x + (x > p->x ? r : -r), az = z + (z > p->z ? r : -r);
+  if (walled(p->x, p->z)) { p->x = x; p->z = z; return; } /* już w środku (próg bramy): niech wyjdzie */
+  if (x != p->x && walled(ax, p->z)) x = p->x;
+  if (z != p->z && walled(x, az)) z = p->z;
+  p->x = x; p->z = z;
+}
 static void ped_go(Ped *p, float vx, float vz, float sp, float dt) { /* krok w stronę (vx,vz) z płynnym obrotem i omijaniem */
   float l = sqrtf(vx * vx + vz * vz);
   if (l < 1e-4f) return;
   vx /= l; vz /= l;
-  if (p->ghost > 0) { p->ghost -= dt; p->ang = wrapa(p->ang + wrapa(atan2f(vx, vz) - p->ang) * fminf(1, dt * 8)); p->x += vx * sp * dt; p->z += vz * sp * dt; return; }
+  if (p->ghost > 0) { p->ghost -= dt; p->ang = wrapa(p->ang + wrapa(atan2f(vx, vz) - p->ang) * fminf(1, dt * 8)); ped_step(p, p->x + vx * sp * dt, p->z + vz * sp * dt); return; }
   /* rozsuwanie się: ustępuje w prawo */
   for (int i = 0; i < MAXP; i++) {
     Ped *q = &peds[i];
@@ -569,7 +578,7 @@ static void ped_go(Ped *p, float vx, float vz, float sp, float dt) { /* krok w s
   p->ang = wrapa(p->ang + CLAMP(da * w, -dt * 5.2f, dt * 5.2f));
   float c = cosf(da), k = c > 0.55f ? 1 : c > 0 ? c * 0.8f : 0; /* zawraca: najpierw obrót, potem krok */
   float s = sp * k * dt;
-  p->x += sinf(p->ang) * s; p->z += cosf(p->ang) * s;
+  ped_step(p, p->x + sinf(p->ang) * s, p->z + cosf(p->ang) * s);
   kxc_resolve(city_coll(), &p->x, &p->z, 0.16f, KXC_SOLID);
   float ddx = p->x - W.px, ddz = p->z - W.pz;
   if (ddx * ddx + ddz * ddz < 24 * 24) { V3 pu = kxp_push_sphere(v3(p->x, world_ground(p->x, p->z) + 0.45f, p->z), 0.16f, v3(sinf(p->ang) * sp * k, 0, cosf(p->ang) * sp * k), 70); p->x += pu.x; p->z += pu.z; }
@@ -577,7 +586,9 @@ static void ped_go(Ped *p, float vx, float vz, float sp, float dt) { /* krok w s
 static int make_path(Ped *p) {
   if (planUsed >= 1) return 0;
   planUsed++;
-  p->np = kxn_grid_path(step_cost, p->panicT > 0 ? p : NULL, (int)floorf(p->x), (int)floorf(p->z), p->gx, p->gz, p->path, PATHN);
+  int gx = p->gx, gz = p->gz, out = p->panicT <= 0 && offroad(p->x, p->z), tx, tz;
+  if (out && place_sidewalk(p->x, p->z, 8, &tx, &tz)) { gx = tx; gz = tz; } /* znalazł się na jezdni: najpierw najkrótszą drogą na chodnik */
+  p->np = kxn_grid_path(step_cost, p->panicT > 0 || out ? p : NULL, (int)floorf(p->x), (int)floorf(p->z), gx, gz, p->path, PATHN);
   p->ip = 0; p->plan = 0; p->lastD = 1e9f; p->stuckT = 0;
   if (!p->np) { p->planT = 1.5f; return 0; }
   return 1;
@@ -614,11 +625,13 @@ static void ped_walk(Ped *p, float dt) {
   if (p->waitP > 0) p->waitP -= dt * 0.4f;
   int tx = p->path[p->ip * 2], tz = p->path[p->ip * 2 + 1], cx = (int)floorf(p->x), cz = (int)floorf(p->z);
   int px = p->ip ? p->path[p->ip * 2 - 2] : cx, pz = p->ip ? p->path[p->ip * 2 - 1] : cz, sx = SGN(tx - px), sz = SGN(tz - pz);
-  /* wejście na jezdnię: zielone światło albo luka w ruchu */
-  if (p->panicT <= 0 && is_road(city_tile(tx, tz)) && !is_road(city_tile(px, pz)) && p->stuckT >= 0) {
-    int st, k = town_crossing(p->x, p->z, sz != 0, &st);
-    int go = k == 1 && city_tile(tx, tz) == '+' ? st == 2 : !cars_coming(p->x + sx * 1.5f, p->z + sz * 1.5f, 3.0f);
-    if (!go && p->stT < 16) {
+  /* wejście na pasy: tylko gdy starczy zielonego na całą jezdnię, a bez świateł w luce między autami */
+  int road = is_road(city_tile(tx, tz));
+  if (p->panicT <= 0 && road && !is_road(city_tile(px, pz)) && p->stuckT >= 0) {
+    int w = 1; while (w < 9 && is_road(city_tile(tx + sx * w, tz + sz * w))) w++;
+    float need = (w + 0.4f) / (p->speed * 1.25f), left = town_walk_time(p->x, p->z, sz != 0);
+    int lit = left < 99, go = (!lit || left > need * 0.85f) && !cars_coming(p->x + sx * (w * 0.5f + 0.3f), p->z + sz * (w * 0.5f + 0.3f), lit ? 1.0f : fminf(need, 4));
+    if (!go && p->stT < (lit ? 45 : 14)) {
       float ex = px + 0.5f + sx * 0.25f - p->x, ez = pz + 0.5f + sz * 0.25f - p->z;
       if (ex * ex + ez * ez > 0.09f) { ped_go(p, ex, ez, p->speed, dt); return; }
       p->st = P_WAIT; p->stT += dt; p->ang = wrapa(p->ang + wrapa(atan2f((float)sx, (float)sz) - p->ang) * fminf(1, dt * 5));
@@ -633,7 +646,7 @@ static void ped_walk(Ped *p, float dt) {
   if (d < 0.36f || (vx * sx + vz * sz) < 0.05f) { p->ip++; p->lastD = 1e9f; p->stuckT = p->stuckT < 0 ? p->stuckT : 0; return; }
   float sp = p->speed;
   if (p->panicT > 0) sp = human_walk_speed(p->type, &p->style, 1);
-  else if (is_road(city_tile(cx, cz))) sp *= 1.25f;
+  else if (is_road(city_tile(cx, cz))) sp *= town_walk_time(p->x, p->z, sz != 0) < 0.5f ? 1.75f : 1.25f; /* światło się zmienia: podbiega */
   if (p->stuckT < 0) p->stuckT += dt;
   if (d > p->lastD - sp * dt * 0.2f) { p->stuckT += dt; if (p->stuckT > 1.4f) { p->stuckT = 0; p->laneW = -p->laneW; p->side = -p->side; if (++p->jam > 2) { p->jam = 0; p->ghost = 1.0f; } } } else if (p->stuckT > 0) p->stuckT -= dt * 0.5f;
   p->lastD = d;
@@ -986,6 +999,16 @@ void people_update(float dt) {
   static int first; first = (first + 7) % MAXP; /* wyznaczanie drogi po kolei, żeby nikt nie czekał wiecznie */
   for (int k = 0; k < MAXP; k++) { Ped *p = &peds[(first + k) % MAXP]; if (p->alive) ped_update(p, dt); }
   people_aimed();
+  if (KX_ENV("KX_PEDDBG")) { /* pomiar: ile czasu piesi spędzają na chodniku, na pasach, na jezdni poza pasami i w murze; jak długo czekają */
+    static int n[6];
+    for (int i = 0; i < MAXP; i++) {
+      Ped *p = &peds[i]; if (!p->alive || p->st == P_DOWN || p->spot >= 0) continue;
+      int tx = (int)floorf(p->x), tz = (int)floorf(p->z), c = city_tile(tx, tz), k = p->st == P_WAIT ? 4 : is_road(c) ? (town_zebra(tx, tz) ? 1 : p->panicT > 0 ? 5 : 2) : p->st != P_DOOR && tile_move_solid(c) ? 3 : 0;
+      n[k]++;
+      if ((k == 2 || k == 3) && W.time % 30 == 0) fprintf(stderr, "pieszy %d: %s %.1f,%.1f st %d\n", i, k == 2 ? "na jezdni" : "w murze", p->x, p->z, p->st);
+    }
+    if (W.time % 600 == 0) { float t = 0; for (int i = 0; i < 6; i++) t += n[i]; fprintf(stderr, "piesi: chodnik %.1f%% pasy %.1f%% jezdnia %.2f%% mur %.2f%% czeka %.1f%% ucieka po jezdni %.1f%%\n", 100 * n[0] / t, 100 * n[1] / t, 100 * n[2] / t, 100 * n[3] / t, 100 * n[4] / t, 100 * n[5] / t); }
+  }
 }
 
 void people_draw(void) {

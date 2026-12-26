@@ -247,6 +247,8 @@ void ui_open_stations(int from);                   /* wybór stacji docelowej (p
 void ui_open_plan(void);                           /* plan miasta: klawisz M */
 void plan_update(void);
 void plan_draw(void);
+int town_zebra(int x, int z);                    /* pasy dla pieszych na tym kaflu jezdni: 1 = idzie się wzdłuż x, 2 = wzdłuż z, 0 = brak */
+float town_walk_time(float x, float z, int ns);  /* sekundy do końca zielonego dla pieszych (99 = bez świateł, 0 = czerwone) */
 int town_crossing(float x, float z, int ns, int *state); /* skrzyżowanie w pobliżu: 1 = ze światłami, 0 = bez, -1 = brak */
 int town_station_count(void);                      /* stacje kolejki „L” */
 const char *town_station_name(int i);
