@@ -63,7 +63,7 @@ CAST = {
     'feliks': P('m0', V(), M5, 0.72, 'bald', must='handle', glasses=1, iris=SZA),
     'santo': P('m0', V(), M1, 0.10, hat='cap', tilt=(-.07, -.02), detail={'chin/chin-width-decr': .4}),
     'gazeciarz': P('d', R(sleeves='long'), KID, -0.72, hat='cap', tilt=(-.08, -.03), iris=ORZ, amp=0.2),
-    'fabrizio': P('m1', S(three=True), M4, 0.80, 'old', must='pencil', cane=1, iris=SZA, detail={'head/head-rectangular': .6, 'cheek/lr-cheek-inner-decr': .5, 'nose/nose-hump-incr': .6}),
+    'fabrizio': P('m1', S(three=True), M4, 0.80, 'old', must='pencil', iris=SZA, detail={'head/head-rectangular': .6, 'cheek/lr-cheek-inner-decr': .5, 'nose/nose-hump-incr': .6}),
     'bosman': P('m2', (T.peacoat, {}), M4, 0.70, 'old', hat='navy', beard=1, must='walrus', iris=NIE),
     'sedzia': P('m1', V(watch=True), M4, 0.75, 'old', must='walrus', glasses=1, iris=SZA),
     'mickey': P('m0', R(kerchief=True), M1, 0.0, hat='cap', iris=NIE, tilt=(-.05, .03), detail={'chin/chin-width-decr': .5, 'head/head-oval': .4, 'nose/nose-point-up': .4}),
@@ -82,7 +82,7 @@ CAST = {
     'janek': P('m0', R(sleeves='long'), M1, 0.02, hat='cap', tilt=(-.08, -.03), iris=NIE, detail={'chin/chin-width-decr': .3}),
     'lee': P('m1', (T.coat, dict(collar='robe')), M4, 0.62, 'old', must='pencil', race=ASIA),
     'triada': P('m1', R(sus=False), M1, 0.20, hat='cap', race=ASIA),
-    'kane': P('m2', S(three=True, spat=True), M4, 0.72, 'old', hat='top', must='walrus', cigar=1, cane=1, iris=NIE, detail={'neck/neck-double-incr': .9, 'cheek/lr-cheek-volume-incr': .8}),
+    'kane': P('m2', S(three=True, spat=True), M4, 0.72, 'old', hat='top', must='walrus', cigar=1, iris=NIE, detail={'neck/neck-double-incr': .9, 'cheek/lr-cheek-volume-incr': .8}),
     'ochroniarz': P('m2', C(), M2, 0.30, hat='fedora', weight=0.60, detail={'chin/chin-width-incr': .7, 'head/head-square': .6}),
     'russo': P('m1', S(), M2, 0.45, hat='fedora', tilt=(.09, .03), cigar=1, detail={'nose/nose-hump-incr': .8, 'nose/nose-scale-depth-incr': .5}),
     'agent': P('m1', S(), M1, 0.35, hat='fedora', iris=SZA, detail={'head/head-square': .5, 'chin/chin-cleft-incr': .4}),
@@ -97,7 +97,7 @@ CAST = {
     'bokser2': P('m2', (T.bare, {}), M2, 0.20, weight=0.50, race={'african': 0.6, 'caucasian': 0.4}, detail={'chin/chin-width-incr': .5}),
     'pan2': P('m2', S(dbl=True), M3, 0.55, 'old', hat='fedora', must='chevron', iris=ORZ),
     'pan3': P('m0', V(), M1, 0.30, 'men', part=1, glasses=1, iris=ORZ),
-    'elegant': P('m1', C(), M4, 0.65, 'old', hat='fedora', must='handle', cane=1, iris=SZA),
+    'elegant': P('m1', C(), M4, 0.65, 'old', hat='fedora', must='handle', iris=SZA),
     'pani2': P('f1', D(beads=0.020), K2, 0.30, 'bob', sex=0, iris=NIE, ear=1),
     'pani3': P('f1', D(), K2, 0.25, 'short', hat='cloche', sex=0),
     'robotnik2': P('m2', R(overalls=True, sus=False), M2, 0.35, hat='cap', iris=NIE),
@@ -298,13 +298,6 @@ def part_bytes(o):
     return b
 
 
-def cane(h, cls):
-    p = cls.piv[HAND_R] + np.array([0.004, -0.042, 0.012])
-    pts = np.array([[p[0], p[1] + 0.012, p[2]], [p[0], p[1], p[2]], [p[0], p[1] * 0.5, p[2]], [p[0], 0.004, p[2]]])
-    h.beam(pts, 0.0042, WOODB, T.F_LEATHER, 8, bone=HAND_R, lod=((1, 1), (1, 2), (3, 2)), taper=[1.1, 1.1, 0.9, 0.7])
-    h.ball(p + [0, 0.016, 0], 0.0095, METAL, F_METAL, 10, bone=HAND_R, lod=((1, 1), (2, 2), None))
-
-
 def fit_key(a):
     fn, kw = a['fit']
     return a['body'] + '_' + fn.__name__ + '_' + '_'.join(f'{k}{v}' for k, v in sorted(kw.items()))
@@ -360,8 +353,6 @@ def job_char(name, a, o):
         h.earrings()
     if hat:
         h.hat('cap' if hat == 'navy' else hat, a.get('tilt', (0.0, 0.0)), navy=hat == 'navy')
-    if a.get('cane'):
-        cane(h, cls)
     h.o.done()
     full = trimesh.Trimesh(np.r_[h.o.P, h.P, o.P], np.r_[h.o.F[0], T_ + len(h.o.P), o.F[0] + len(h.o.P) + len(h.P)], process=False)
     w = ao(h.o.P, h.o.N, full, 32)

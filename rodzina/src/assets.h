@@ -82,7 +82,7 @@ enum { AN_IDLE, AN_WALK, AN_RUN, AN_AIM, AN_SHOOT, AN_HIT, AN_DEAD, AN_TALK, AN_
 /* styl ruchu postaci: numery klipów z bazy (assets/people/ruch.bin), dobrane do wieku, budowy i zawodu */
 typedef struct { short walk, run, idle[2], talk[2], sit; float rate; uint8_t mirror, group; } HumanStyle;
 /* pamięć animacji jednej postaci (wystarczy wyzerować): przejścia między klipami, faza kroku z drogi, spojrzenie, szmaciana lalka */
-typedef struct { KxAnimator a; float ly, lp, lw, stopT, wph, lean; float cl[2][3], cv[2][3], cyaw; /* sprężynująca tkanina: poły i spódnica */ short rag; } HumanAnim;
+typedef struct { KxAnimator a; float ly, lp, lw, stopT, wph, lean; float kick, hit, ft[4]; /* odrzut, unoszenie stóp przy obrocie */ V3 elb[2]; float elbT; /* łokcie przy uchwytach */ float cl[2][3], cv[2][3], cyaw; /* sprężynująca tkanina: poły i spódnica */ short rag; } HumanAnim;
 typedef struct {
   int anim;
   float t;          /* czas animacji */
@@ -121,6 +121,7 @@ float human_walk_speed(int type, const HumanStyle *s, int run); /* naturalna pr�
 /* rzeczy trzymane w dłoniach */
 enum { PR_NONE, PR_PAPER, PR_CIG, PR_UMBRELLA, PR_CASE, PR_BROOM, PR_BAG, PR_VIOLIN, PR_PAPERS, PR_BOTTLE, PR_SPONGE, PR_CUP, PR_CANE, PR_HANDBAG, PR_CLIPBOARD, PR_CRATE, PR_LETTER, PR_BATON, PR_TORCH, PR_WHISTLE, PR_COUNT };
 void hand_props_build(void);
+extern V3 g_cane_tip; /* PR_CANE: koniec laski w świecie */
 void hand_prop_draw(int prop, V3 hl, V3 hr, V3 dl, V3 dr, V3 neck, V3 head, float yaw, float gy, float s, uint32_t tint);
 /* gest na górę ciała (np. "wave", "shrug", "hat_fix"); pętla trwa do human_gesture(st, -1, 0) */
 void human_gesture(HumanAnim *st, int clip, int armsOnly);
@@ -134,6 +135,7 @@ int human_find(const char *name);
 int human_count(void);
 const char *human_name(int i);
 void humans_build(void);
+void human_anim_qa(int type);
 void human_draw(int type, float x, float y, float z, float yaw, const HumanPose *pose, uint32_t tint);
 /* Człowiek w układzie pojazdu (kx_board): siedzi, prowadzi, wsiada albo wysiada. car: macierz auta (y = 0 pod kołami), pre: dodatkowe przekształcenie
  * świata albo NULL; st: przejście z poprzedniej animacji (NULL = sama poza); talk 0..1; eye: widok z oczu (bez głowy), head: macierz głowy w świecie albo NULL */

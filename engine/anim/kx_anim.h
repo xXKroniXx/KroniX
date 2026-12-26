@@ -37,7 +37,7 @@ V3 kxq_rot(const float *q, V3 v);                               /* wektor obróc
 M4 kxq_mat(const float *q, V3 pivot);                            /* obrót wokół punktu */
 
 /* Stan animacji jednej postaci (wystarczy wyzerować). Kolejność w klatce:
- *   dt = kxa_begin(a, czas, x, z, kierunek);  kxa_play(a, klucz, czas przejścia);  gra układa pozę docelową z a->t;  kxa_end(a, &poza).
+ *   dt = kxa_begin(a, czas, x, z, kierunek);  kxa_play(a, klucz, czas przejścia);  gra układa pozę docelową z a->t;  kxa_end(a, &poza, miednica).
  * Drugie wywołanie w tej samej klatce (np. przebieg cieni) dostaje dt = 0 i gotową pozę: kxa_cached(). */
 typedef struct {
   int key, fresh;            /* co gra (numer nadany przez grę + 1, 0 = nic); fresh: zaczęło się w tej klatce */
@@ -49,12 +49,18 @@ typedef struct {
   int valid;
   float fy, dir, tph, trate;  /* kierunek stóp [świat], kierunek ruchu względem przodu, faza i tempo przestawiania stóp (kxa_feet) */
   int back, turning;
+  uint32_t fmask;             /* kości, na których trwa przejście (zmiana samej nakładki nie zatrzymuje nóg) */
+  float vx, vz;               /* wygładzona prędkość w świecie: rozpychani tam i z powrotem stoją, zamiast przebierać nogami */
+  int flie; float frel;               /* skręt ciała między starą a nową pozą, prowadzony bez przeskoku o pełny obrót */
+  float yaw, lyaw, syaw;      /* kierunek postaci teraz oraz ten, względem którego zapisano pozy last i snap */
 } KxAnimator;
 float kxa_begin(KxAnimator *a, float now, float x, float z, float yaw);
 int kxa_play(KxAnimator *a, int key, float fade);                /* 1 = zmiana: nowy klip rusza od t = 0, stara poza przenika w nową */
 int kxa_cached(const KxAnimator *a, KxPose *p);                  /* 1 = poza z poprzedniego wywołania wciąż aktualna */
-void kxa_end(KxAnimator *a, KxPose *p);                          /* dokłada przejście i zapamiętuje pozę */
-void kxa_set(KxAnimator *a, const KxPose *p, float now, float x, float z); /* poza narzucona z zewnątrz (np. ze szmacianej lalki): następny klip przeniknie z niej */
+/* dokłada przejście i zapamiętuje pozę; hip = kość, od której zaczyna się ciało (miednica), -1 = żadna. Stara poza trzyma swój kierunek
+ * w świecie: gdy gra obróci postać razem ze zmianą klipu, ciało płynnie się dokręca, a ręce i nogi nie przeskakują na drugą stronę. */
+void kxa_end(KxAnimator *a, KxPose *p, int hip);
+void kxa_set(KxAnimator *a, const KxPose *p, float now, float x, float z, float yaw); /* poza narzucona z zewnątrz (np. ze szmacianej lalki): następny klip przeniknie z niej */
 /* Stopy: gdzie patrzy miednica, gdy postać skręca albo idzie w bok. Stojąca postać najpierw odwraca głowę i barki, a przy większym
  * kącie (do 180 stopni) przestawia stopy krokami; w ruchu w bok miednica idzie skosem, przy cofaniu klip kroku leci wstecz (a->dist < 0).
  * Zwraca obrót miednicy względem `yaw`; lift[2] = uniesienie lewej i prawej stopy 0..1, swing[2] = skręt nogi w biodrze [rad]. */

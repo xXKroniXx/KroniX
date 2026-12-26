@@ -145,11 +145,13 @@ static void get16(int16_t (*d)[4], KxPose *p) { for (int i = 0; i < KXA_MAXB; i+
 
 float kxa_begin(KxAnimator *a, float now, float x, float z, float yaw) {
   float dt = now - a->now;
-  if (!a->valid) { a->now = now; a->x = x; a->z = z; a->spd = a->dist = 0; a->fy = yaw; return 0; }
+  a->yaw = yaw;
+  if (!a->valid) { a->now = now; a->x = x; a->z = z; a->spd = a->dist = a->vx = a->vz = 0; a->fy = yaw; return 0; }
   if (dt <= 0) { if (dt < 0) a->now = now; a->dist = 0; return 0; }
   if (dt > 0.25f) { a->x = x; a->z = z; if (dt > 30) dt = 30; } /* długo poza kadrem: czas biegnie, ale faza kroku nie skacze */
   float dx = x - a->x, dz = z - a->z, d = sqrtf(dx * dx + dz * dz), k = dt * 9;
-  if (d > 1.5f) d = 0; /* przeniesienie w inne miejsce */
+  if (d > 1.5f) dx = dz = 0; /* przeniesienie w inne miejsce */
+  { float q = 1 - expf(-dt * 16); a->vx += (dx / dt - a->vx) * q; a->vz += (dz / dt - a->vz) * q; dx = a->vx * dt; dz = a->vz * dt; d = sqrtf(dx * dx + dz * dz); }
   { /* kierunek ruchu względem przodu postaci; histereza, żeby krok wstecz nie migotał */
     float fw = dx * sinf(yaw) + dz * cosf(yaw), sd = dx * cosf(yaw) - dz * sinf(yaw);
     if (d > 0.0004f) {
@@ -169,7 +171,7 @@ int kxa_play(KxAnimator *a, int key, float fade) {
   if (a->key == key + 1) return 0;
   int had = a->key;
   a->key = key + 1; a->t = 0; a->fresh = 1;
-  if (had && a->valid && fade > 0) { memcpy(a->snap, a->last, sizeof a->snap); memcpy(a->sroot, a->lroot, sizeof a->sroot); a->fade = a->fadeDur = fade; }
+  if (had && a->valid && fade > 0) { memcpy(a->snap, a->last, sizeof a->snap); memcpy(a->sroot, a->lroot, sizeof a->sroot); a->syaw = a->lyaw; a->fmask = 0xffffffffu; a->fade = a->fadeDur = fade; }
   else a->fade = 0;
   return 1;
 }
@@ -178,16 +180,28 @@ int kxa_cached(const KxAnimator *a, KxPose *p) {
   get16((int16_t (*)[4])a->last, p); memcpy(p->root, a->lroot, sizeof p->root);
   return 1;
 }
-void kxa_end(KxAnimator *a, KxPose *p) {
+static float awrap(float v) { while (v > 3.14159265f) v -= 6.2831853f; while (v < -3.14159265f) v += 6.2831853f; return v; }
+static float hyaw(const float *q) { return atan2f(2 * (q[3] * q[1] + q[0] * q[2]), 1 - 2 * (q[0] * q[0] + q[1] * q[1])); } /* skręt wokół pionu */
+static float hup(const float *q) { return 1 - 2 * (q[0] * q[0] + q[2] * q[2]); }
+void kxa_end(KxAnimator *a, KxPose *p, int hip) {
   if (a->fade > 0) {
     float w = a->fade / a->fadeDur; w = w * w * (3 - 2 * w); /* udział starej pozy */
     KxPose s; get16(a->snap, &s); memcpy(s.root, a->sroot, sizeof s.root);
-    kxa_blend(p, &s, w, 0xffffffffu, 1);
+    if (hip >= 0 && a->fmask >> hip & 1) {
+      /* skręt miednicy miesza się osobno i pamięta stronę: przy dużym obrocie ciało nie przeskakuje na krótszą drogę w połowie przejścia */
+      float dy = a->syaw - a->yaw, c = cosf(dy), n = sinf(dy), rx = s.root[0], rz = s.root[2], rel = 0;
+      if (a->fresh) a->flie = hup(s.q[hip]) < 0.5f || hup(p->q[hip]) < 0.5f; /* leżący nie ma skrętu wokół pionu: zwykłe mieszanie */
+      if (a->flie) dy = awrap(dy);
+      else { rel = dy + hyaw(s.q[hip]) - hyaw(p->q[hip]); rel = a->fresh ? awrap(rel) : a->frel + awrap(rel - a->frel); a->frel = rel; }
+      float y[4] = {0, sinf((dy - rel) * 0.5f), 0, cosf((dy - rel) * 0.5f)}, q[4], m[4], t[4] = {0, sinf(rel * w * 0.5f), 0, cosf(rel * w * 0.5f)};
+      kxq_mul(y, s.q[hip], q); kxq_nlerp(p->q[hip], q, w, m); kxq_mul(t, m, q); memcpy(p->q[hip], q, 16); memcpy(s.q[hip], q, 16);
+      s.root[0] = rx * c + rz * n; s.root[2] = -rx * n + rz * c;
+    }
+    kxa_blend(p, &s, w, a->fmask, a->fmask == 0xffffffffu);
   }
-  put16(a->last, p); memcpy(a->lroot, p->root, sizeof a->lroot);
+  put16(a->last, p); memcpy(a->lroot, p->root, sizeof a->lroot); a->lyaw = a->yaw;
   a->valid = 1;
 }
-static float awrap(float v) { while (v > 3.14159265f) v -= 6.2831853f; while (v < -3.14159265f) v += 6.2831853f; return v; }
 float kxa_feet(KxAnimator *a, float yaw, int moving, float dt, float *lift, float *swing) {
   lift[0] = lift[1] = swing[0] = swing[1] = 0;
   float want = yaw + (moving ? a->dir * 0.85f : 0), df = awrap(want - a->fy), ad = fabsf(df);
@@ -210,12 +224,15 @@ float kxa_feet(KxAnimator *a, float yaw, int moving, float dt, float *lift, floa
   }
   return awrap(a->fy - yaw);
 }
-void kxa_set(KxAnimator *a, const KxPose *p, float now, float x, float z) {
-  put16(a->last, p); memcpy(a->lroot, p->root, sizeof a->lroot);
+void kxa_set(KxAnimator *a, const KxPose *p, float now, float x, float z, float yaw) {
+  put16(a->last, p); memcpy(a->lroot, p->root, sizeof a->lroot); a->yaw = a->lyaw = yaw;
   a->valid = 1; a->key = -1; a->fade = 0; a->over = 0; a->ow = 0; a->now = now; a->x = x; a->z = z; a->spd = a->dist = 0;
 }
 void kxa_overlay(KxAnimator *a, const KxClipLib *l, int clip, uint32_t mask, float speed, int mirror) {
   if (clip < 0 || clip >= l->nclip || a->over == clip + 1) { if (a->over == clip + 1) a->oend = 0; return; }
+  if (a->over && a->ow > 0 && a->valid && a->fade <= 0) { /* gest zastępuje gest: stary przenika w nowy */
+    memcpy(a->snap, a->last, sizeof a->snap); memcpy(a->sroot, a->lroot, sizeof a->sroot); a->syaw = a->lyaw; a->fmask = a->omask | mask; a->fade = a->fadeDur = 0.25f;
+  }
   a->over = clip + 1; a->ot = 0; a->omask = mask; a->ospd = speed; a->omir = mirror; a->oloop = l->clip[clip].flags & KXA_LOOP; a->oend = 0;
 }
 void kxa_overlay_stop(KxAnimator *a) { a->oend = 1; }

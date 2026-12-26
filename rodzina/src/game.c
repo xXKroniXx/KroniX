@@ -278,6 +278,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "event") && n >= 2) printf("event %s: %d\n", t[1], events_force(t[1]));
   else if (!strcmp(t[0], "facecop")) law_face();
   else if (!strcmp(t[0], "kufer")) law_trunk();
+  else if (!strcmp(t[0], "animqa")) human_anim_qa(human_find("vincenzo"));
   else if (!strcmp(t[0], "slepi")) law_blind(n > 1 ? (float)atof(t[1]) : 10);
   else if (!strcmp(t[0], "blokada")) law_block(n > 1 ? (float)atof(t[1]) : 14);
   else if (!strcmp(t[0], "pilot") && n >= 2) cars_autopilot(atoi(t[1]));

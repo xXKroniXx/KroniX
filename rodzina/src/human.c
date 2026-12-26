@@ -102,7 +102,7 @@ static const CharParam *cparam(int t) { return t < NCP ? &CP[t] : &VP[t - NCP]; 
 typedef struct { int nv; int16_t *pos, *uv; int8_t *nrm; uint8_t *slot, *fab, *sh, *b1, *b2, *w2, *ed; uint16_t *ix[3]; int ni[3]; } Part;
 typedef struct { char key[49]; V3 piv[NBONES]; Part p; } Outfit;
 typedef struct { char key[9]; V3 piv[NBONES], c; Part p; } Grip;
-typedef struct { GMesh lod[3]; GMesh guns[4][2], fist[2], bare[2]; V3 piv[NBONES]; int outfit, face, grip; float scale, blink; unsigned portrait; Part acc; int16_t *hpos; int8_t *hnrm; uint8_t *hsh; } HType;
+typedef struct { GMesh lod[3]; GMesh guns[4][2], fist[2], bare[2]; V3 piv[NBONES]; int outfit, face, grip, cane; float scale, blink; unsigned portrait; Part acc; int16_t *hpos; int8_t *hnrm; uint8_t *hsh; } HType;
 static HType HT[sizeof(CP) / sizeof(CP[0]) + NVAR];
 /* głowy mieszkańców (x_<budowa>_<nr><rasa><wiek><kapelusz>): nie są postaciami, tylko materiałem dla human_variant */
 #define NXH 128
@@ -369,7 +369,7 @@ void humans_build(void) {
     for (const char *q = nm; *q; q++) hs = (hs ^ (uint8_t)*q) * 16777619u;
     h->scale = 0.985f + ((hs >> 8) & 255) / 255.0f * 0.035f; /* wzrost: każdy trochę inny */
     if (!strcmp(nm, "vincenzo")) h->scale = 1;
-    h->blink = (hs & 1023) / 1023.0f * 7;
+    h->blink = (hs & 1023) / 1023.0f * 7; h->cane = !strcmp(nm, "fabrizio") || !strcmp(nm, "kane") || !strcmp(nm, "elegant");
   }
   nGrip = (int)rd32();
   for (int i = 0; i < nGrip && i < 8; i++) { memcpy(GRIP[i].key, rd, 8); rd += 8; rdV3(GRIP[i].piv, NBONES); rdV3(&GRIP[i].c, 1); rd_part(&GRIP[i].p); }
@@ -597,7 +597,8 @@ static void body_solve(int type, const KxStance *b, const M4 *car, HumanAnim *st
   }
   /* ręce: nadgarstek za trzymanym drążkiem, łokieć nisko i szeroko */
   static const int AR[2][3] = {{B_ARM_L, B_FORE_L, B_HAND_L}, {B_ARM_R, B_FORE_R, B_HAND_R}}; const Grip *gr = &GRIP[h->grip]; float wd = gr->piv[B_HAND_R].y - gr->c.y; o->grip[0] = o->grip[1] = 0;
-  for (int k = 0; k < 2; k++) if (b->handW[k] > 0.001f) {
+  float edt = st ? g_time - st->elbT : 0; if (st) { if (edt < 0) edt = 1; st->elbT = g_time; }
+  for (int k = 0; k < 2; k++) if (b->handW[k] <= 0.001f) { if (st) st->elb[k] = v3(0, 0, 0); } else {
     const int *g = AR[k]; float sg = k ? -1.0f : 1.0f, w = b->handW[k];
     V3 P = to_model(&rot, car, hw, s, hy, b->hand[k]), Y = v3norm(m_dirT(&rot, m_dir(car, b->bar[k]))); if (Y.y < -0.02f) Y = v3mul(Y, -1);
     V3 S = m4_point(bones[B_CHEST], piv[g[0]]); S.y -= 0.27f; S.x *= 1.35f;
@@ -605,7 +606,8 @@ static void body_solve(int type, const KxStance *b, const M4 *car, HumanAnim *st
     V3 Z = v3mul(Fw, -1), X = v3cross(Y, Z), T = v3add(P, v3mul(Z, wd)), A = m4_point(bones[g[2]], piv[g[2]]);
     o->grip[k] = b->grip[k] > 0.5f && w > 0.8f; o->fist[k] = fist_mat(P, X, Y, Z);
     V3 E0 = m4_point(bones[g[1]], piv[g[1]]), mid = v3mul(v3add(A, m4_point(bones[B_CHEST], piv[g[0]])), 0.5f), p0 = v3norm(v3sub(E0, mid)), p1 = v3(sg * 0.75f, -0.8f, -0.2f);
-    reach(bones, piv, g[0], g[1], g[2], v3add(v3mul(A, 1 - w), v3mul(T, w)), v3add(v3mul(p0, 1 - w), v3mul(p1, w)));
+    V3 Tw = v3add(v3mul(A, 1 - w), v3mul(T, w)), pl = v3add(v3mul(p0, 1 - w), v3mul(p1, w)); if (st) pl = kxb_pole(&st->elb[k], m4_point(bones[B_CHEST], piv[g[0]]), Tw, pl, edt * (w < 0.3f ? 1 + 5 * (1 - w / 0.3f) : 1)); /* puszczany uchwyt oddaje łokieć ręce */
+    reach(bones, piv, g[0], g[1], g[2], Tw, pl);
   }
 }
 /* rysuje postać w pozie policzonej przez silnik (kx_board); eye = własne ciało widziane z oczu: bez głowy i bez tego, co tuż przy kamerze */
@@ -613,6 +615,7 @@ int g_body_noarms; /* 1 = następne ciało z oczu bez rąk (rysuje je kabina) */
 void human_body(int type, const KxStance *b, const M4 *car, const M4 *pre, HumanAnim *st, float talk, int lod, int eye, M4 *headM) {
   if (type < 0 || type >= NTYPES || !HT[type].lod[0].vao) return;
   HType *h = &HT[type]; const V3 *piv = h->piv; const Grip *gr = &GRIP[h->grip]; M4 bones[NBONES]; BodyOut o; body_solve(type, b, car, st, talk, bones, &o); M4 model = o.model;
+  if (st && !pre && !r_shadow_active()) { V3 hw = m4_point(*car, b->hip); ruch_watch_body(type, b, st, piv, hw.x, hw.z, atan2f(model.m[8], model.m[10]), bones); }
   if (headM) *headM = m4_mul(model, m4_mul(bones[B_HEAD], m4_translate(piv[B_HEAD].x, piv[B_HEAD].y, piv[B_HEAD].z)));
   if (eye) { /* głowa znika w kołnierzu */
     V3 q = piv[B_NECK];
@@ -697,6 +700,13 @@ void human_draw(int type, float x, float y, float z, float yaw, const HumanPose 
     V3 q = h->piv[B_HAND_R]; /* rozluźniona dłoń znika w mankiecie, w jej miejscu jest pięść zaciśnięta na broni */
     bones[B_HAND_R] = m4_mul(bones[B_HAND_R], m4_mul(m4_translate(q.x, q.y + 0.012f, q.z), m4_mul(m4_scale(0.001f, 0.001f, 0.001f), m4_translate(-q.x, -q.y, -q.z))));
   }
+  if (h->cane && !ps.prop && !w && (ps.anim == AN_IDLE || ps.anim == AN_WALK || ps.anim == AN_TALK)) ps.prop = PR_CANE;
+  int cane = !rag && ps.prop == PR_CANE && (ps.anim == AN_IDLE || ps.anim == AN_WALK || ps.anim == AN_TALK); V3 canePalm = v3(0, 0, 0);
+  if (ps.prop == PR_CANE && !cane) ps.prop = PR_NONE; /* siedzi albo robi co innego: laska odstawiona */
+  if (cane && lod < 2) {
+    V3 tip; ruch_cane(&ps, h->piv, &tip, &canePalm); g_cane_tip = m4_point(model, tip);
+    reach(bones, h->piv, B_ARM_R, B_FORE_R, B_HAND_R, v3(canePalm.x, canePalm.y + 0.034f, canePalm.z - 0.022f), v3(-0.35f, -0.25f, -1));
+  }
   int crate = !rag && ps.prop == PR_CRATE;
   if (crate) { /* skrzynia między dłońmi (albo jeszcze na stosie), ręce sięgają do jej boków */
     float sk = portraitPass ? 1 : g_spaceK, cy = cosf(yaw), sy = sinf(yaw), k = ps.propK, cwy, da = ps.propYaw - yaw;
@@ -714,14 +724,14 @@ void human_draw(int type, float x, float y, float z, float yaw, const HumanPose 
     V3 w = m4_point(model, c); M4 m = m4_mul(m4_translate(w.x, w.y, w.z), m4_mul(m4_scale(sk, 1, sk), m4_roty(yaw + cwy)));
     crate_draw(&m, 0, tint);
   }
-  if (!rag && !armed && !crate && lod < 2) { int fm = ruch_fists(&ps); if (fm & 1) bare_fist(h, type, &model, bones, 0, tint); if (fm & 2) bare_fist(h, type, &model, bones, 1, tint); }
+  if (!rag && !armed && !crate && lod < 2) { int fm = ruch_fists(&ps) | (cane ? 2 : 0); if (fm & 1) bare_fist(h, type, &model, bones, 0, tint); if (fm & 2) bare_fist(h, type, &model, bones, 1, tint); }
   r_draw_bones(&h->lod[lod], &model, bones, NBONES, tint);
   if (armed) r_draw_bones(&h->guns[w][lod > 0], &model, bones, NBONES, tint);
   if (ps.prop && ps.prop != PR_CRATE && lod < 2) {
     V3 P[6]; static const int BI[6] = {B_HAND_L, B_FORE_L, B_HAND_R, B_FORE_R, B_NECK, B_HEAD};
     for (int i = 0; i < 6; i++) P[i] = m4_point(model, m4_point(bones[BI[i]], h->piv[BI[i]]));
     V3 dl = v3norm(v3sub(P[0], P[1])), dr = v3norm(v3sub(P[2], P[3]));
-    hand_prop_draw(ps.prop, v3add(P[0], v3mul(dl, 0.042f * h->scale)), v3add(P[2], v3mul(dr, 0.042f * h->scale)), dl, dr, P[4], P[5], yaw, y, h->scale, tint);
+    hand_prop_draw(ps.prop, v3add(P[0], v3mul(dl, 0.042f * h->scale)), cane ? m4_point(model, canePalm) : v3add(P[2], v3mul(dr, 0.042f * h->scale)), dl, dr, P[4], P[5], yaw, y, h->scale, tint);
   }
 }
 

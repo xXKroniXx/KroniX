@@ -38,6 +38,7 @@ float kxb_enter_time(const KxSeat *s);
 float kxb_exit_time(const KxSeat *s);
 void kxb_enter(const KxSeat *s, const KxFigure *f, float t, KxStance *o);
 void kxb_exit(const KxSeat *s, const KxFigure *f, float t, KxStance *o);
+void kxb_mix(KxStance *o, const KxStance *from, float w); /* o := mieszanka, w = udział `from`: przejście, gdy etap zaczyna się od środka (ktoś został złapany, puszczony); drzwi zostają z o */
 void kxb_seated(const KxSeat *s, const KxFigure *f, float steer, KxStance *o);     /* siedzi i (przy kierownicy) prowadzi */
 void kxb_stand(const KxSeat *s, int out, float *x, float *z, float *yaw);        /* gdzie stanąć przed wsiadaniem albo gdzie kończy się wysiadanie */
 V3 kxb_door_point(const KxSeat *s, V3 p, float open);                             /* punkt drzwi (z = |z|) po wychyleniu, w układzie auta */
@@ -53,6 +54,9 @@ void kxb_events(const KxSeat *s, int exit, float *latch, float *shut);
  * bend = w którą stronę zgięcie wystaje w pozie spoczynkowej (kolano: przód), dzięki temu kość nie skręca się wokół osi; zero = najkrótszy obrót.
  * Kość `end` przejmuje obrót dolnej (stopę albo dłoń można potem ustawić samemu). */
 void kxb_limb(M4 *bones, const V3 *piv, int parent, int up, int lo, int end, V3 T, V3 pole, V3 bend);
+/* Kierunek zgięcia prowadzony w czasie: gdy cel przechodzi blisko osi `pole`, łokieć zostaje po swojej stronie zamiast przeskoczyć.
+ * mem: pamięć jednej kończyny (zero = pusta), origin: bark, dt = 0 oddaje poprzedni wynik. Zwraca kierunek dla kxb_limb. */
+V3 kxb_pole(V3 *mem, V3 origin, V3 T, V3 pole, float dt);
 M4 kxb_aim(V3 a, V3 b, V3 p, V3 q); /* najkrótszy obrót a → b, który punkt p przenosi do q */
 #ifdef __cplusplus
 }

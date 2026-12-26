@@ -10,9 +10,12 @@ typedef struct {
   int used, type, car, side, exit, seat, hero, mode, latch, shut; /* mode: 1 wyciągany siłą, 2 wyciąga innego */
   int cuff; float t, rate, end, u; int mate;                                /* mate: kogo wyciąga (numer + 1) */
   KxSeat s; KxFigure f; KxStance b; HumanAnim an;
+  KxStance from; float mix;                                       /* poza sprzed nagłej zmiany etapu i ile sekund jeszcze w niej zostaje */
+  float lap[2]; V3 lapP[2]; int lost;                             /* dłonie na klapach: waga i miejsce, także chwilę po puszczeniu */
   V3 off; float offYaw;                                           /* z miejsca, w którym stał: znika w pierwszych chwilach */
 } Crew;
 static Crew crew[NCREW];
+static void crew_step(Crew *w, float dt);
 static float ease(float t) { t = CLAMP(t, 0, 1); return t * t * (3 - 2 * t); }
 
 /* fotel 0 = kierowca, 1 = obok; side = z której strony; przez cudze drzwi trzeba się przesiąść */
@@ -41,7 +44,7 @@ int crew_start(int type, int car, int seat, int side, int exit, int hero, float 
 }
 void crew_from(int k, float x, float z, float yaw) { /* stoi tu i patrzy tam: dojście do pozy startowej bez skoku */
   Crew *w = &crew[k]; Car *c = &cars[w->car]; V3 l = car_to_local(c, v3(x, c->y, z)); w->off = v3(CLAMP(l.x - w->b.hip.x, -0.5f, 0.5f), 0, CLAMP(l.z - w->b.hip.z, -0.5f, 0.5f));
-  w->offYaw = CLAMP(wrap_pi((c->ang + PI_F / 2 - yaw) - w->b.yaw), -2.2f, 2.2f);
+  w->offYaw = CLAMP(wrap_pi((c->ang + PI_F / 2 - yaw) - w->b.yaw), -2.2f, 2.2f); crew_step(w, 0); /* od pierwszej klatki stoi tam, gdzie stał */
 }
 int crew_drag(int k, int victimType, int victimHero) { /* k otwiera drzwi i wyciąga siedzącego w tym fotelu */
   Crew *w = &crew[k]; w->mode = 2; int v = crew_start(victimType, w->car, w->seat, w->side, 1, victimHero, 1.0f, NULL);
@@ -57,7 +60,7 @@ float crew_time(int k) { return crew_used(k) ? crew[k].t : 0; }
 float crew_left(int k) { return crew_used(k) ? (crew[k].end - crew[k].t) / crew[k].rate : 0; }
 int crew_opened(int k) { return crew_used(k) && crew[k].b.door > 0.8f; }
 HumanAnim *crew_anim(int k) { return crew_used(k) ? &crew[k].an : NULL; }
-void crew_free(int k) { if (k >= 0 && k < NCREW) crew[k].used = 0; }
+void crew_free(int k) { if (k < 0 || k >= NCREW) return; crew[k].used = 0; for (int i = 0; i < NCREW; i++) if (crew[i].used && crew[i].mate == k + 1) crew[i].lost = 1; }
 int crew_hides(int car, int seat) { for (int k = 0; k < NCREW; k++) if (crew[k].used && crew[k].mode != 2 && crew[k].car == car && crew[k].seat == seat) return 1; return 0; } /* ktoś się tu rusza: nie rysuj go w fotelu */
 void crew_reset(void) { memset(crew, 0, sizeof crew); }
 /* gdzie stoi i dokąd patrzy (świat) */
@@ -66,17 +69,22 @@ int crew_where(int k, float *x, float *z, float *yaw) {
   Crew *w = &crew[k]; Car *c = &cars[w->car]; V3 p = car_to_world(c, w->b.hip); *x = p.x; *z = p.z; if (yaw) *yaw = wrap_pi(c->ang + PI_F / 2 - w->b.yaw); return 1;
 }
 
-static void pull_pose(Crew *w) { /* wyciągający: odsuwa się od otworu, chwyta za ubranie, szarpie do siebie */
+#define MIX_T 0.24f
+static void pull_pose(Crew *w, float dt) { /* wyciągający: odsuwa się od otworu, chwyta za ubranie, szarpie do siebie */
   float u = w->u, in_ = ease(u / 0.34f), pull = ease((u - 0.36f) / 0.42f), back = ease((u - 0.95f) / 0.40f), k = in_ * (1 - back), m = w->s.side;
   KxStance *b = &w->b; float dx = -0.150f * k - 0.040f * pull * (1 - back), dz = m * (-0.035f * in_ * (1 - pull) + 0.10f * pull) * (1 - back);
   b->hip.x += dx; b->hip.z += dz; b->hip.y -= 0.035f * k; b->lean += (0.30f * in_ - 0.42f * pull) * (1 - back); b->spine += (0.26f * in_ - 0.20f * pull) * (1 - back); b->yaw += -m * -0.35f * k; b->headPitch += 0.12f * k;
   for (int q = 0; q < 2; q++) { float s = q ? pull : in_; b->foot[q].x += dx * (q ? 1 : ease(u / 0.26f)); b->foot[q].z += dz + (q ? 0.05f * m * s * (1 - back) : 0); b->foot[q].y += 0.025f * sinf(3.14159f * CLAMP(q ? (u - 0.30f) / 0.3f : u / 0.26f, 0, 1)) + 0.02f * sinf(3.14159f * CLAMP((u - 0.95f - 0.1f * q) / 0.3f, 0, 1)); }
-  Crew *v = w->mate ? &crew[w->mate - 1] : NULL;
+  Crew *v = w->mate && !w->lost ? &crew[w->mate - 1] : NULL;
   if (v && v->used && u < 1.0f) { /* dłonie na klapach marynarki */
     const KxStance *a = &v->b; float cy = cosf(a->yaw), sy = sinf(a->yaw), ln = a->lean + a->spine * 0.6f, up = v->f.torso * 0.56f; V3 ch = v3(a->hip.x + cy * sinf(ln) * up, a->hip.y + cosf(ln) * up, a->hip.z + sy * sinf(ln) * up);
     for (int q = 0; q < 2; q++) { float s = q ? 1.0f : -1.0f, g = ease((u - 0.05f * q) / 0.32f) * (1 - ease((u - 0.86f) / 0.14f));
       V3 p = v3(ch.x + cy * 0.075f - sy * 0.055f * s, ch.y + 0.01f, ch.z + sy * 0.075f + cy * 0.055f * s);
+      w->lap[q] = g; w->lapP[q] = p;
       if (g <= 0) continue; b->hand[q] = b->handW[q] < 0.05f ? p : v3add(v3mul(b->hand[q], 1 - g), v3mul(p, g)); b->bar[q] = v3(0, 1, 0); b->handW[q] = fmaxf(b->handW[q], g); b->grip[q] = g > 0.86f; }
+  } else for (int q = 0; q < 2; q++) if (w->lap[q] > 0) { /* puścił: ręce opadają, nie znikają */
+    w->lap[q] = fmaxf(0, w->lap[q] - dt * 4.5f); float g = ease(w->lap[q]); V3 p = v3add(w->lapP[q], v3(0, -0.05f * (1 - g), 0));
+    b->hand[q] = b->handW[q] < 0.05f ? p : v3add(v3mul(b->hand[q], 1 - g), v3mul(p, g)); if (b->handW[q] < 0.05f) b->bar[q] = v3(0, 1, 0); b->handW[q] = fmaxf(b->handW[q], g);
   }
 }
 static void crew_step(Crew *w, float dt) {
@@ -87,10 +95,11 @@ static void crew_step(Crew *w, float dt) {
   else if (w->mode == 2 && !w->mate) { w->t = fminf(PULL_T - 0.001f, w->t + dt * w->rate); kxb_enter(&w->s, &w->f, w->t, &w->b); }
   else if (w->mode == 2 && w->t + dt * w->rate >= PULL_T && w->u < 1.36f) {
     w->t = PULL_T; w->u += dt * fminf(w->rate, 1.25f); Crew *v = &crew[w->mate - 1];
-    if (w->u > 0.30f && v->used && v->t < -5) { v->t = 0.52f; c->ai = 0; }
-    kxb_enter(&w->s, &w->f, w->t, &w->b); pull_pose(w);
+    if (w->u > 0.30f && !w->lost && v->used && v->t < -5) { v->from = v->b; v->mix = MIX_T; v->t = 0.52f; c->ai = 0; }
+    kxb_enter(&w->s, &w->f, w->t, &w->b); pull_pose(w, dt);
   } else { w->t = fminf(w->end, w->t + dt * w->rate); if (w->exit) kxb_exit(&w->s, &w->f, w->t, &w->b); else kxb_enter(&w->s, &w->f, w->t, &w->b); }
   KxStance *b = &w->b; float r = 1 - ease(w->t / 0.42f);
+  if (w->mode == 1 && w->mix > 0) { /* szarpnięty zza kierownicy: ciało i dłonie jeszcze przez chwilę są tam, gdzie były */ w->mix -= dt; kxb_mix(b, &w->from, ease(w->mix / MIX_T)); }
   if (w->mode == 1) { /* wyciągany: nie trzyma się drzwi, leci za rękami napastnika */
     float k = ease((w->t - 0.55f) / 0.4f); b->handW[0] *= 1 - k; b->handW[1] *= 1 - k; b->grip[0] = b->grip[1] = 0; b->spine += 0.22f * k; b->roll += 0.10f * w->side * k; b->hip.z += w->side * 0.12f * k; b->hip.y -= 0.03f * k;
   } else {

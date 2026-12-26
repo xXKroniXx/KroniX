@@ -176,7 +176,50 @@ def soft(x, m):  # łagodne ograniczenie do +-m
     return m * np.tanh(x / m)
 
 
-def convert(b, sk, a, e, loco=False, seat=False, floor=None, head=0.0, ref='mean', lie=False, keep=0.0, arms=None, heading=None, stand=0.0, stance=(0.02, 0.016, 10, 12), kr=0.0, turn=0.0):
+def upright(sk, M, lim):
+    """tułów pochylony mocniej niż lim stopni prostuje się (łagodnie, bez skoku); ręce idą za barkami, głowa oddaje tylko część, więc wzrok zostaje na wprost"""
+    p = sk.piv; v = M[:, PELVIS] @ (p[SPINE] - p[PELVIS]) + M[:, SPINE] @ (p[CHEST] - p[SPINE]) + M[:, CHEST] @ (p[NECK] - p[CHEST])
+    u = norm(v); a = np.arccos(np.clip(u[:, 1], -1, 1)); m = np.radians(lim); m0 = m * 0.55
+    to = np.where(a > m0, m0 + (m - m0) * np.tanh((a - m0) / (m - m0)), a)
+    ax = np.stack([-u[:, 2], np.zeros(len(u)), u[:, 0]], -1); ax = ax / np.maximum(np.linalg.norm(ax, axis=-1, keepdims=True), 1e-6)  # u x góra: obrót o dodatni kąt podnosi tułów
+    def rot(t):
+        K = np.zeros((len(u), 3, 3)); K[:, 0, 1], K[:, 0, 2], K[:, 1, 0], K[:, 1, 2], K[:, 2, 0], K[:, 2, 1] = -ax[:, 2], ax[:, 1], ax[:, 2], -ax[:, 0], -ax[:, 1], ax[:, 0]
+        return np.eye(3) + np.sin(t)[:, None, None] * K + (1 - np.cos(t))[:, None, None] * (K @ K)
+    R, H = rot(a - to), rot((a - to) * 0.45)
+    for bn in (PELVIS, SPINE, CHEST, NECK, ARM_L, FORE_L, HAND_L, ARM_R, FORE_R, HAND_R): M[:, bn] = R @ M[:, bn]
+    M[:, HEAD] = H @ M[:, HEAD]
+
+
+LEAN = {'walk_old': 21, 'walk_elder': 17, 'walk_drunk': 19, 'walk_macho': 13, 'idle_old': 20, 'idle_shiver': 17, 'idle_sad': 15, 'idle_scared': 15, 'idle_drunk': 19, 'laugh': 22, 'cheer': 18, 'rake': 26, 'box_idle': 21, 'box_idle2': 19, 'box_combo': 24}
+def lean_of(name):  # dopuszczalny skłon według rodzaju klipu; praca, wstawanie i upadki zostają jak w nagraniu
+    if name in LEAN: return LEAN[name]
+    if name in ('sit_down', 'sit_down2', 'stand_up', 'stand_up2'): return 0
+    for k, v in (('walk', 12), ('run', 17), ('idle', 11), ('talk', 12), ('laugh', 15), ('sit', 20), ('dance', 17), ('traffic', 10), ('punch', 26)):
+        if name.startswith(k): return v
+    return 0
+
+
+def rvec(q):
+    q = np.where(q[..., 3:] < 0, -q, q); s = np.linalg.norm(q[..., :3], axis=-1, keepdims=True); return q[..., :3] / np.maximum(s, 1e-6) * 2 * np.arctan2(s, q[..., 3:])
+def rq(v): a = np.linalg.norm(v, axis=-1, keepdims=True); return np.concatenate([v / np.maximum(a, 1e-6) * np.sin(a / 2), np.cos(a / 2)], -1)
+def between01(x, lo, hi):  # łagodne ograniczenie do [lo, hi]: do 70% zakresu bez zmian, dalej coraz trudniej
+    for m, s in ((hi, 1), (-lo, -1)): k = m * 0.7; y = x * s; x = np.where(y > k, (k + (m - k) * np.tanh((y - k) / (m - k))) * s, x)
+    return x
+# zakresy stawów człowieka [stopnie]: (x-, x+, y, z); x+ = zgięcie w przód, a w kostce palce w dół
+JOINTS = {FOOT_L: (-34, 58, 32, 24), FOOT_R: (-34, 58, 32, 24), HAND_L: (-68, 68, 60, 45), HAND_R: (-68, 68, 60, 45), NECK: (-34, 38, 40, 24), HEAD: (-34, 38, 46, 26)}
+def joints(q, feet=True):
+    """lokalne obroty mieszczą się w zakresach stawów; zgięcie tułowia dzieli się na lędźwie i klatkę, zamiast łamać się w jednym miejscu"""
+    i, c = BONES.index(SPINE), BONES.index(CHEST); a = np.linalg.norm(rvec(q[:, i]), axis=-1); w = np.clip((a - np.radians(22)) / np.radians(20), 0, 1)[:, None]
+    tot = rvec(qmul(q[:, i], q[:, c])); S = rq(tot * 0.55); q[:, i] = norm(q[:, i] * np.where((q[:, i] * S).sum(-1, keepdims=True) < 0, -1, 1) * (1 - w) + S * w)
+    q[:, c] = qmul(rq(-rvec(q[:, i])), rq(tot))
+    for b, (x0, x1, y, z) in JOINTS.items():
+        if b in (FOOT_L, FOOT_R) and not feet: continue
+        k = BONES.index(b); v = rvec(q[:, k]); flip = v[:, 0] < np.radians(-110); v = np.where(flip[:, None], v * (1 - 2 * np.pi / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-6)), v)
+        r = np.radians; q[:, k] = rq(np.stack([between01(v[:, 0], r(x0), r(x1)), between01(v[:, 1], r(-y), r(y)), between01(v[:, 2], r(-z), r(z))], -1))
+    return q
+
+
+def convert(b, sk, a, e, loco=False, seat=False, floor=None, head=0.0, ref='mean', lie=False, keep=0.0, arms=None, heading=None, lean=0, stand=0.0, stance=(0.02, 0.016, 10, 12), kr=0.0, turn=0.0):
     """okno [a, e) sekund nagrania -> obroty globalne M[klatka 120/s, kość], przesunięcie miednicy root[klatka, 3], przebyta droga"""
     i0, i1 = 1 + int(a * FPS0), min(len(b.pos), 1 + int(e * FPS0))
     ix = b.ix; P = b.pos[i0:i1]; D = b.D[i0:i1]; F = len(P)
@@ -211,6 +254,7 @@ def convert(b, sk, a, e, loco=False, seat=False, floor=None, head=0.0, ref='mean
     for fo, ha in ((FORE_L, HAND_L), (FORE_R, HAND_R)):
         ax = piv[ha] - piv[fo]; M[:, fo] = twist_half(M[:, fo], M[:, ha], ax / np.linalg.norm(ax))
     if head: M[:, HEAD] = M[:, HEAD] @ rotx(np.array(head)); M[:, NECK] = M[:, NECK] @ rotx(np.array(head * 0.5))
+    if lean: upright(sk, M, lean)
     # położenia źródła w układzie postaci i skali gry
     fl = floor
     if fl is None:
@@ -276,7 +320,11 @@ def convert(b, sk, a, e, loco=False, seat=False, floor=None, head=0.0, ref='mean
             Lc = np.clip(L, 0.05, mx); u = d / L[:, None]; tg = Hp + u * Lc[:, None]
             kp = pos[:, sb] - Hp; kp = kp - u * (kp * u).sum(-1, keepdims=True); kw = np.linalg.norm(kp, axis=-1, keepdims=True)
             fwd = M[:, hb] @ np.array([0, 0, 1.0]); fwd = fwd - u * (fwd * u).sum(-1, keepdims=True)
-            pole = norm(kp * np.clip(kw / 0.05, 0, 1) + norm(fwd) * 0.03)
+            nf = norm(fwd); kf = (kp * nf).sum(-1, keepdims=True); kp = kp - nf * np.minimum(kf, 0)  # kolano nigdy nie zgina się do przodu
+            pole = norm(kp * np.clip(kw / 0.05, 0, 1) + nf * 0.03)
+            if stand:  # stoi: kolano patrzy między czubek buta a przód miednicy, a udo i łydka nie skręcają się wokół własnej osi
+                from pozy import limb
+                limb(sk, M, pos, hb, sb, fb, tg, norm(M[:, fb] @ np.array([0, 0, 1.0]) + M[:, PELVIS] @ np.array([0, 0, 1.0]) * [1, 0, 1] * 0.8), False); continue
             ca = np.clip((l1 * l1 + Lc * Lc - l2 * l2) / (2 * l1 * Lc), -1, 1); sa = np.sqrt(1 - ca * ca)
             K = Hp + u * (l1 * ca)[:, None] + pole * (l1 * sa)[:, None]
             M[:, hb] = between(M[:, hb] @ (piv[sb] - piv[hb]), K - Hp) @ M[:, hb]
@@ -337,7 +385,7 @@ def make(job):
     b = cache[src]
     fps = o.pop('fps', 20 if kind == 'O' else 15); n = o.pop('n', 1); sm = o.pop('sm', 0.018); mir = o.pop('mirror', False); frames = o.pop('frames', 28); spd = o.pop('speed', 1.0)
     fix = o.pop('fix', None); tmin = o.pop('tmin', 0.55); up = o.pop('up', 0)
-    M, root, dist, yaw = convert(b, sk, a, e, loco=kind == 'W', **o)
+    M, root, dist, yaw = convert(b, sk, a, e, loco=kind == 'W', **{'lean': lean_of(name), **o})
     if up:  # góra ciała względem miednicy ustawionej prosto; nogi da klip podstawowy
         M[:, PELVIS] = np.eye(3); root = root * 0
         for bn in (LEG_L, SHIN_L, FOOT_L, LEG_R, SHIN_R, FOOT_R): M[:, bn] = np.eye(3)
@@ -345,6 +393,7 @@ def make(job):
     M = np.stack([rsmooth(M[:, k], sm * FPS0) if k in BONES else M[:, k] for k in range(24)], 1)
     q = local(M)
     if fix: q, root = fix(q, root)
+    q = joints(q)
     if kind == 'W':
         pos = sk.fk(M, root); d = pos[:, FOOT_L, 2] - pos[:, FOOT_R, 2]; d = smooth(d[:, None], 0.03 * FPS0)[:, 0]
         # okres z autokorelacji, potem najlepiej pasująca para klatek (początek, początek + n okresów); faza 0 = lewa stopa najdalej z przodu

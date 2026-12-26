@@ -169,7 +169,7 @@ def build(name, sk):
     if up:
         M[:, PELVIS] = np.eye(3); root = root * 0
     r = Clip(); r.up, r.name, r.kind, r.stride, r.n, r.err = up or 0, name, kind, 0.0, 1, 0.0
-    q = local(M); fps = o.get('fps', 15 if kind == 'L' else 20)
+    q = joints(local(M), False); fps = o.get('fps', 15 if kind == 'L' else 20)
     k = max(2, round(dur * fps)); q, root = resample(cont(q), root, np.linspace(0, F - 1.001, k + 1))
     if kind == 'L': q, root = close(cont(q), root, max(2, k // 3))
     r.dur, r.fps = dur, k / dur

@@ -62,6 +62,8 @@ int g_pedBudget = 52; /* ilu ludzi naraz (ustawia system wydajności) */
 static int rnd(int n) { rs = rs * 1103515245u + 12345u; return (int)((rs >> 16) % (unsigned)n); }
 static unsigned hsh(unsigned a, unsigned b) { a ^= b * 0x9e3779b9u; a ^= a >> 15; a *= 0x2c1b3c6du; a ^= a >> 12; a *= 0x297a2d39u; return a ^ a >> 15; }
 static float wrapa(float a) { while (a > PI_F) a -= 2 * PI_F; while (a < -PI_F) a += 2 * PI_F; return a; }
+/* obrót na nogach: łagodny, ale nigdy szybszy, niż człowiek zdąży się odwrócić */
+static void turn_to(Ped *p, float yaw, float k, float dt) { p->ang = wrapa(p->ang + CLAMP(wrapa(yaw - p->ang) * fminf(1, dt * k), -5.5f * dt, 5.5f * dt)); }
 static int walk_c(int c) { return c == ',' || c == '*' || c == '/'; }
 static int walkable(int x, int z) { return walk_c(city_tile(x, z)); }
 static int cold(void) { return kxw_temperature(game_doy(), 14) < 13; }
@@ -565,7 +567,7 @@ static void ped_go(Ped *p, float vx, float vz, float sp, float dt) { /* krok w s
   float l = sqrtf(vx * vx + vz * vz);
   if (l < 1e-4f) return;
   vx /= l; vz /= l;
-  if (p->ghost > 0) { p->ghost -= dt; p->ang = wrapa(p->ang + wrapa(atan2f(vx, vz) - p->ang) * fminf(1, dt * 8)); ped_step(p, p->x + vx * sp * dt, p->z + vz * sp * dt); return; }
+  if (p->ghost > 0) { p->ghost -= dt; turn_to(p, atan2f(vx, vz), 8, dt); ped_step(p, p->x + vx * sp * dt, p->z + vz * sp * dt); return; }
   /* rozsuwanie się: ustępuje w prawo */
   for (int i = 0; i < MAXP; i++) {
     Ped *q = &peds[i];
@@ -639,7 +641,7 @@ static void ped_walk(Ped *p, float dt) {
     if (!go && p->stT < (lit ? 45 : 14)) {
       float ex = px + 0.5f + sx * 0.25f - p->x, ez = pz + 0.5f + sz * 0.25f - p->z;
       if (ex * ex + ez * ez > 0.09f) { ped_go(p, ex, ez, p->speed, dt); return; }
-      p->st = P_WAIT; p->stT += dt; p->ang = wrapa(p->ang + wrapa(atan2f((float)sx, (float)sz) - p->ang) * fminf(1, dt * 5));
+      p->st = P_WAIT; p->stT += dt; turn_to(p, atan2f((float)sx, (float)sz), 5, dt);
       return;
     }
     p->stT = 0; p->st = P_WALK; p->stuckT = -1.2f;
@@ -702,7 +704,7 @@ static void ped_update(Ped *p, float dt) {
         if (vx * vx + vz * vz > 0.10f) { ped_go(p, vx, vz, p->speed, dt); p->stuckT += dt; if (p->stuckT > 9) ped_free(p); break; }
         p->stT = 0.01f; human_gesture(&p->an, clipn("door_push"), 1); if (d2 < 14 * 14) sfx_play_at(SFX_DOOR, sqrtf(d2) + 2);
       }
-      p->stT += dt; p->ang = wrapa(p->ang + wrapa(atan2f(-d[2], -d[3]) - p->ang) * fminf(1, dt * 8));
+      p->stT += dt; turn_to(p, atan2f(-d[2], -d[3]), 8, dt);
       if (p->stT > 0.5f) { p->x -= d[2] * p->speed * 0.6f * dt; p->z -= d[3] * p->speed * 0.6f * dt; }
       if (p->stT > 1.15f) ped_free(p);
       break;
@@ -711,7 +713,7 @@ static void ped_update(Ped *p, float dt) {
       p->stT -= dt;
       if (p->stT <= 0) { Item e = {0, G_STROLL, 0}; p->clip = -1; p->st = P_WALK; p->stT = 0; if (p->res >= 0) { float x, z, f; Item c, fr; int o = locate(&res[p->res], H.day, H.clock, &x, &z, &c, &fr, &f); if (o == 1 || (!o && rnd(2))) e = c; } set_goal(p, &e); }
       break;
-    case P_TALK: p->stT -= dt; p->lookT = 0.5f; p->ang = wrapa(p->ang + wrapa(atan2f(-dx, -dz) - p->ang) * fminf(1, dt * 5)); if (p->stT <= 0) { if (p->spot >= 0) spot_pose(p, &spots[p->spot]); else { p->st = P_WALK; p->clip = -1; } p->stT = 0; } break;
+    case P_TALK: p->stT -= dt; p->lookT = 0.5f; turn_to(p, atan2f(-dx, -dz), 5, dt); if (p->stT <= 0) { if (p->spot >= 0) spot_pose(p, &spots[p->spot]); else { p->st = P_WALK; p->clip = -1; } p->stT = 0; } break;
     case P_SPOT: {
       Spot *s = &spots[p->spot];
       if (s->kind == S_WORK) { /* prowadzi praca.c; po godzinach rozchodzą się, gdy nikt nie patrzy */
@@ -722,7 +724,7 @@ static void ped_update(Ped *p, float dt) {
         else if (s->slot == 2 && d2 < 6 && p->lookT <= 0 && rnd(200) == 0) p->lookT = 1.5f;
         break;
       }
-      p->ang = wrapa(p->ang + wrapa(s->yaw - p->ang) * fminf(1, dt * 4));
+      turn_to(p, s->yaw, 4, dt);
       if ((!in_hours(clock_hour(), s->h0, s->h1) || (g_rainK > 0.3f && (s->kind == S_DICE || s->kind == S_BENCH || s->kind == S_BUSK || s->kind == S_PHOTO))) && rnd(600) == 0) { /* koniec na dziś: idzie do domu */
         s->who = -1; p->spot = -1; p->clip = -1; p->prop = PR_NONE; p->st = P_WALK;
         Item e = {0, G_STROLL, 0}; set_goal(p, &e); int b = near_bld(BC_HOME, p->seed, p->x, p->z, 5, 60); if (b >= 0) { p->bld = b; p->goal = G_HOME; int tx, tz; if (place_sidewalk(door[b][0], door[b][1], 4, &tx, &tz)) { p->gx = tx; p->gz = tz; } }
@@ -746,7 +748,7 @@ static void ped_update(Ped *p, float dt) {
     case P_RISE: p->stT -= dt; if (p->stT <= 0.1f) { p->panicT = 8; run_from(p, p->fromX, p->fromZ); } break;
     case P_COWER: p->stT -= dt; if (p->stT <= 0) { p->panicT = 6; run_from(p, p->fromX, p->fromZ); } break;
     case P_HANDS: /* ręce w górze, dopóki gracz trzyma go na muszce */
-      p->ang = wrapa(p->ang + wrapa(atan2f(-dx, -dz) - p->ang) * fminf(1, dt * 5)); p->lookT = 0.5f;
+      turn_to(p, atan2f(-dx, -dz), 5, dt); p->lookT = 0.5f;
       p->stT -= dt; if (p->stT <= 0) { p->panicT = 9; run_from(p, W.px, W.pz); }
       break;
   }

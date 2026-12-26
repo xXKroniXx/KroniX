@@ -3,6 +3,7 @@
  * Pozy z bronią i za kierownicą układa kod (kinematyka odwrotna w human.c). */
 #include "engine.h"
 #include "ruch.h"
+#include "kx_prof.h"
 #include "kx_pak.h"
 #include "kx_ragdoll.h"
 #include <stdint.h>
@@ -80,6 +81,17 @@ int ruch_fists(const HumanPose *p) {
   if (p->st && p->st->a.over > 0 && p->st->a.ow > 0.35f && p->st->a.over <= KXA_MAXCLIP_G) m |= fistOf[p->st->a.over - 1];
   return m;
 }
+/* laska w układzie modelu: w staniu oparta z boku, w chodzie stawiana na przemian z lewą nogą i stojąca w miejscu, dopóki jest na ziemi */
+void ruch_cane(const HumanPose *p, const V3 *piv, V3 *tip, V3 *grip) {
+  const HumanAnim *A = p->st; float w = 0, tz = 0, up = 0, x = piv[B_HAND_R].x * 1.02f;
+  if (A && p->anim == AN_WALK && A->a.key > 0 && A->a.key <= LIB.nclip && LIB.clip[A->a.key - 1].flags & KXA_STRIDE) {
+    const KxClip *c = &LIB.clip[A->a.key - 1]; float per = c->stride * piv[B_PELVIS].y / LIB.ref / c->cycles, f = A->a.t - floorf(A->a.t), h = fminf(per * 0.55f, 0.34f) * 0.5f;
+    w = CLAMP(A->a.spd / 0.25f, 0, 1);
+    if (f < 0.55f) tz = h - 2 * h * f / 0.55f; else { float u = (f - 0.55f) / 0.45f; tz = -h + 2 * h * u * u * (3 - 2 * u); up = 0.035f * sinf(u * PI_F); }
+  }
+  *tip = v3(x - 0.012f, up * w, 0.115f * (1 - w) + (0.045f + tz) * w);
+  *grip = v3(x + 0.004f, 0.415f + (up * 0.6f - 0.02f * fabsf(tz)) * w + 0.0015f * sinf(p->t * 1.7f + p->seed), 0.085f * (1 - w) + (0.075f + tz * 0.42f) * w);
+}
 int human_clip(const char *name) { return kxa_find(&LIB, name); }
 float human_clip_dur(int c) { return c >= 0 && c < LIB.nclip ? LIB.clip[c].dur : 0; }
 
@@ -110,7 +122,7 @@ float human_walk_speed(int type, const HumanStyle *s, int run) {
 /* ---------------------------------------------------------------- pozy układane kodem */
 typedef struct { float rx[NBONES], ry[NBONES], rz[NBONES]; float lift; } Rot;
 static void pose_aim(const HumanPose *p, Rot *r) {
-  float t = p->t, kick = p->anim == AN_SHOOT ? 0.18f : 0, ap = p->aimPitch;
+  float t = p->t, kick = 0.18f * (p->st ? p->st->kick : p->anim == AN_SHOOT), ap = p->aimPitch;
   r->rx[B_SPINE] = 0.022f * sinf(t * 1.7f);
   if (p->weapon <= 1) {
     r->rx[B_ARM_R] = -1.5f - ap - kick; r->rz[B_ARM_R] = 0.15f;
@@ -130,7 +142,8 @@ static void pose_drive(const HumanPose *p, Rot *r) { /* nogi wyciągnięte do pe
   r->rz[B_LEG_L] = 0.10f; r->rz[B_LEG_R] = -0.08f;
   r->rx[B_SPINE] = -0.08f + 0.007f * sinf(t * 1.6f); r->rx[B_CHEST] = -0.06f + 0.005f * sinf(t * 1.6f);
   float hy = sinf(t * 0.43f) * 0.10f;
-  if (p->aimPitch <= 0) { r->rx[B_ARM_L] = r->rx[B_ARM_R] = -0.42f; r->rx[B_FORE_L] = r->rx[B_FORE_R] = -0.85f; hy = sinf(t * 0.31f) * 0.5f; }
+  float idle = 1 - CLAMP(p->aimPitch, 0, 1); /* bez kierownicy dłonie leżą na udach */
+  r->rx[B_ARM_L] = r->rx[B_ARM_R] = -0.42f * idle; r->rx[B_FORE_L] = r->rx[B_FORE_R] = -0.85f * idle; hy += (sinf(t * 0.31f) * 0.5f - hy) * idle;
   r->rx[B_NECK] = 0.05f; r->rx[B_HEAD] = 0.07f + sinf(t * 0.7f) * 0.03f; r->ry[B_NECK] = hy * 0.45f; r->ry[B_HEAD] = hy * 0.55f;
 }
 static void rot_pose(const Rot *r, KxPose *o) {
@@ -199,6 +212,28 @@ static void pose_extras(const HumanPose *p, KxPose *o, float now, int seated, fl
   if (p->st) p->st->cyaw = yaw;
 }
 
+/* KX_ANIMDBG=1: wykrywacz bugów animacji — przeskok kości z klatki na klatkę i pozy, których człowiek nie zrobi */
+static void anim_watch(int type, const HumanPose *p, const KxAnimator *a, const V3 *piv, float x, float z, float yaw, const M4 *m, int raw) {
+  static const int J[] = {B_HAND_L, B_HAND_R, B_FOOT_L, B_FOOT_R, B_HEAD, B_FORE_L, B_FORE_R}; enum { NJ = 7 }; static const char *const JN[] = {"dłoń L", "dłoń P", "stopa L", "stopa P", "głowa", "łokieć L", "łokieć P"};
+  static struct W { const void *id; float t, x, z, yaw, d[NJ], said, up; V3 q[NJ]; int key, over, anim; } T[256];
+  if (!p->st) return; unsigned h = (unsigned)((uintptr_t)p->st >> 4) % 256; int g = 0; while (T[h].id && T[h].id != p->st && g++ < 255) h = (h + 1) % 256;
+  struct W *w = &T[h]; float dt = g_time - w->t, sy = sinf(yaw), cy = cosf(yaw); int cont = w->id == p->st && dt > 0 && dt < 0.06f && fabsf(x - w->x) + fabsf(z - w->z) < 0.25f, bad = -1; float big = 0; (void)raw;
+  if (w->id == p->st && dt <= 0) return;
+  for (int j = 0; j < NJ; j++) {
+    V3 l = m4_point(m[J[j]], piv[J[j]]), q = v3(l.x * cy + l.z * sy, l.y, -l.x * sy + l.z * cy); /* względem środka postaci, w osiach świata */
+    float dx = q.x - w->q[j].x, dy = q.y - w->q[j].y, dz = q.z - w->q[j].z, d = cont ? sqrtf(dx * dx + dy * dy + dz * dz) : 0;
+    if (cont && d > 0.045f && d > 3.5f * w->d[j] + 0.02f && d > big) { big = d; bad = j; }
+    w->q[j] = q; w->d[j] = d;
+  }
+  const char *cn = a->key > 0 && a->key <= LIB.nclip ? LIB.clip[a->key - 1].name : "kod", *on = a->over > 0 ? LIB.clip[a->over - 1].name : "-", *pn = w->key > 0 && w->key <= LIB.nclip ? LIB.clip[w->key - 1].name : "kod", *po = w->over > 0 ? LIB.clip[w->over - 1].name : "-";
+  if (bad >= 0) printf("[anim] SKOK %.3f %s %s: %s/%s <- %s/%s anim %d<-%d t%.2f fade%.2f spd%.2f yaw %.2f<-%.2f fy %.2f rag %d (%.1f %.1f)\n", big, human_name(type), JN[bad], cn, on, pn, po, p->anim, w->anim, a->t, a->fade, a->spd, yaw, w->yaw, a->fy, p->st->rag, x, z);
+  if (bad >= 0 && p->anim == AN_BODY && p->body) printf("[anim]   siedzenie %.2f pochylenie %.2f kręgosłup %.2f skręt %.2f kier %.2f poprz. ruch %.3f\n", p->body->seat, p->body->lean, p->body->spine, p->body->twist, p->body->yaw, w->d[bad]);
+  if (bad >= 0 && p->anim == AN_BODY) printf("[anim]   dłonie waga %.2f %.2f kierownica %.2f\n", p->body->handW[0], p->body->handW[1], p->body->wheelW);
+  V3 c0 = m4_point(m[B_PELVIS], piv[B_PELVIS]), c1 = m4_point(m[B_NECK], piv[B_NECK]); V3 u = v3norm(v3sub(c1, c0)); float tilt = acosf(CLAMP(u.y, -1, 1)) * 57.3f;
+  int hu = w->q[0].y > c1.y + 0.02f || w->q[1].y > c1.y + 0.02f; w->up = hu && p->anim == AN_IDLE && a->over <= 0 ? w->up + dt : 0;
+  if (g_time > w->said && a->fade <= 0 && p->anim != AN_DEAD && p->anim != AN_BODY && ((tilt > 38 && (p->anim == AN_IDLE || p->anim == AN_WALK || p->anim == AN_TALK)) || (w->up > 1.5f && w->up < 1e3f))) { w->said = g_time + 20; printf("[anim] POZA %s skłon %.0f ręka w górze %.1f s: %s/%s anim %d (%.1f %.1f)\n", human_name(type), tilt, w->up, cn, on, p->anim, x, z); }
+  w->id = p->st; w->t = g_time; w->yaw = yaw; w->x = x; w->z = z; w->key = a->key; w->over = a->over; w->anim = p->anim;
+}
 static HumanStyle def[160]; static char defOk[160];
 void ruch_forget(int type) { if (type >= 0 && type < 160) defOk[type] = 0; }
 void ruch_bones(int type, const HumanPose *p, const V3 *piv, float scale, float x, float z, float yaw, M4 *out) {
@@ -215,6 +250,7 @@ void ruch_bones(int type, const HumanPose *p, const V3 *piv, float scale, float 
     if (a->spd < 0.05f && a->valid) p->st->stopT += dt; else p->st->stopT = 0;
     if (p->st->stopT > 0.15f) anim = AN_IDLE;
   }
+  if (p->st) { float to = anim == AN_SHOOT, *q = &p->st->kick; *q += (to - *q) * (1 - expf(-dt * (to > *q ? 55 : 13))); } /* odrzut: szybki szarpnięciem, powrót łagodny */
   unsigned sd = (unsigned)(p->seed * 97) + (unsigned)type * 7u;
   int clip = -1, key; float fade = 0.28f, speed = (p->rate > 0 ? p->rate : 1) * s->rate;
   switch (anim) {
@@ -275,7 +311,8 @@ void ruch_bones(int type, const HumanPose *p, const V3 *piv, float scale, float 
     static const int CH[4] = {B_PELVIS, B_SPINE, B_CHEST, B_NECK};
     kxq_level_head(o.q, CH, 4, B_HEAD, anim == AN_SIT ? 0.45f : 0.25f, 0.02f);
   }
-  if (p->hitT > 0) { float h = p->hitT, sg = sd & 1 ? 1.0f : -1.0f; add_rot(&o, B_SPINE, -0.22f * h, 0.12f * h * sg, 0); add_rot(&o, B_CHEST, -0.18f * h, 0.18f * h * sg, 0.08f * h * sg); add_rot(&o, B_HEAD, 0.25f * h, -0.15f * h * sg, 0); }
+  float hit = p->hitT; if (p->st) { float *q = &p->st->hit; *q = hit > *q ? *q + (hit - *q) * (1 - expf(-dt * 30)) : hit; hit = *q; }
+  if (hit > 0) { float h = hit, sg = sd & 1 ? 1.0f : -1.0f; add_rot(&o, B_SPINE, -0.22f * h, 0.12f * h * sg, 0); add_rot(&o, B_CHEST, -0.18f * h, 0.18f * h * sg, 0.08f * h * sg); add_rot(&o, B_HEAD, 0.25f * h, -0.15f * h * sg, 0); }
   if (p->st) {
     HumanAnim *A = p->st;
     kxa_overlay_apply(a, &LIB, dt, &o);
@@ -285,6 +322,7 @@ void ruch_bones(int type, const HumanPose *p, const V3 *piv, float scale, float 
     if (free) {
       float lift[2], sw[2], w0 = a->fy;
       off = kxa_feet(a, yaw, loco || aimMove, dt, lift, sw);
+      { float e = 1 - expf(-dt * 24); for (int l = 0; l < 2; l++) { A->ft[l] += (lift[l] - A->ft[l]) * e; A->ft[l + 2] += (sw[l] - A->ft[l + 2]) * e; lift[l] = A->ft[l]; sw[l] = A->ft[l + 2]; } } /* krok w miejscu kończy się miękko, gdy postać rusza */
       if (loco && dt > 0) { /* w zakręcie ciało pochyla się do środka */
         float w = wrap(a->fy - w0) / dt * a->spd; A->lean += (CLAMP(w * 0.055f, -0.16f, 0.16f) - A->lean) * (1 - expf(-dt * 6));
       } else A->lean *= expf(-dt * 6);
@@ -319,10 +357,33 @@ void ruch_bones(int type, const HumanPose *p, const V3 *piv, float scale, float 
       kxq_euler(A->lp * 0.4f, A->ly * 0.42f, 0, n); kxq_euler(A->lp * 0.6f, A->ly * 0.5f, 0, h);
       kxq_nlerp(o.q[B_NECK], n, w, o.q[B_NECK]); kxq_nlerp(o.q[B_HEAD], h, w, o.q[B_HEAD]);
     }
-    kxa_end(a, &o);
+    kxa_end(a, &o, B_PELVIS);
   }
   pose_extras(p, &o, now, seated, yaw, p->st ? dt : 0);
   pose_mats(&o, piv, k, out);
+  if (p->st && anim != AN_BODY && KX_ENV("KX_ANIMDBG")) anim_watch(type, p, a, piv, x, z, yaw, out, anim);
+}
+/* `debug animqa`: przegląd wszystkich klipów — szarpnięcia, szew pętli, skłon tułowia, stopy pod ziemią albo w powietrzu */
+void human_anim_qa(int type) {
+  float sc; const V3 *piv = human_pivots(type, &sc); static const int J[] = {B_HAND_L, B_HAND_R, B_FOOT_L, B_FOOT_R, B_HEAD, B_FORE_L, B_FORE_R, B_SHIN_L, B_SHIN_R}; enum { NJ = 9 }; float rest = fminf(piv[B_FOOT_L].y, piv[B_FOOT_R].y);
+  for (int c = 0; c < LIB.nclip; c++) {
+    const KxClip *k = &LIB.clip[c]; int loop = k->flags & KXA_LOOP || k->flags & KXA_STRIDE, n = (int)(k->dur * 60) + (loop ? 2 : 0); V3 q0[NJ]; float jerk = 0, jt = 0, seam = 0, tilt = 0, tt = 0, low = 9, high = -9, pd[NJ] = {0}, mt = 0, hi = 0, wide = 0; memset(q0, 0, sizeof q0);
+    for (int f = 0; f < n; f++) {
+      float t = f / 60.0f; KxPose o; kxa_identity(&o); kxa_sample(&LIB, c, k->flags & KXA_STRIDE ? t * k->cycles / k->dur : t, 0, &o); M4 m[NBONES]; pose_mats(&o, piv, piv[B_PELVIS].y / LIB.ref, m);
+      float g = 9; for (int j = 0; j < NJ; j++) {
+        V3 q = m4_point(m[J[j]], piv[J[j]]); float d = f ? sqrtf((q.x - q0[j].x) * (q.x - q0[j].x) + (q.y - q0[j].y) * (q.y - q0[j].y) + (q.z - q0[j].z) * (q.z - q0[j].z)) : 0; if (f > 1 && fabsf(d - pd[j]) > jerk) { jerk = fabsf(d - pd[j]); jt = t; }
+        if (loop && f > 1 && t > k->dur - 1.5f / 60 && fabsf(d - pd[j]) > seam) seam = fabsf(d - pd[j]);
+        q0[j] = q; pd[j] = d; if (j == 2 || j == 3) g = fminf(g, q.y - rest);
+      }
+      low = fminf(low, g); high = fmaxf(high, g);
+      float ny = m4_point(m[B_NECK], piv[B_NECK]).y; hi += (q0[0].y > ny || q0[1].y > ny) / (float)n; wide += (fabsf(q0[0].x) > 0.26f || fabsf(q0[1].x) > 0.26f) / (float)n;
+      V3 u = v3norm(v3sub(m4_point(m[B_NECK], piv[B_NECK]), m4_point(m[B_PELVIS], piv[B_PELVIS]))); float a = acosf(CLAMP(u.y, -1, 1)) * 57.3f; mt += a / n; if (a > tilt) { tilt = a; tt = t; }
+    }
+    printf("QA %-14s dl %5.1f szarp %.3f@%.1f szew %.3f skłon śr %4.1f max %4.1f@%.1f stopy %.3f..%.3f ręka wyżej barku %.0f%% rozpostarta %.0f%%%s\n", k->name, k->dur, jerk, jt, seam, mt, tilt, tt, low, high, hi * 100, wide * 100, k->flags & KXA_UPPER ? " góra" : "");
+  }
+}
+void ruch_watch_body(int type, const KxStance *b, HumanAnim *st, const V3 *piv, float x, float z, float yaw, const M4 *m) { /* kx_board: po ustawieniu dłoni i stóp */
+  if (!KX_ENV("KX_ANIMDBG")) return; HumanPose p; memset(&p, 0, sizeof p); p.anim = AN_BODY; p.body = b; p.st = st; anim_watch(type, &p, &st->a, piv, x, z, yaw, m, AN_BODY);
 }
 void human_gesture(HumanAnim *st, int clip, int armsOnly) {
   if (clip < 0) kxa_overlay_stop(&st->a);
@@ -439,7 +500,7 @@ int human_rise(HumanAnim *st, int type, float *x, float *z, float *yaw) {
   }
   float g = world_ground_at(*x, r->p[P_PEL].y, *z);
   p.root[0] = pel.x / k; p.root[1] = ((r->p[P_PEL].y - g) / sc - piv[B_PELVIS].y) / k; p.root[2] = pel.z / k;
-  kxa_set(&st->a, &p, g_time, *x / g_spaceK, *z / g_spaceK);
+  kxa_set(&st->a, &p, g_time, *x / g_spaceK, *z / g_spaceK, *yaw);
   r->on = 0; RAG[i].own = NULL; st->rag = 0;
   return clip;
 }

@@ -120,6 +120,7 @@ static M4 basis(V3 p, V3 f, V3 u) {
   return m;
 }
 /* dłonie (środek chwytu), kierunki przedramion, szyja, głowa: w świecie; s = wzrost postaci */
+V3 g_cane_tip;
 void hand_prop_draw(int prop, V3 hl, V3 hr, V3 dl, V3 dr, V3 neck, V3 head, float yaw, float gy, float s, uint32_t tint) {
   if (prop <= 0 || prop >= PR_COUNT || !PM[prop].vao) return;
   V3 up = v3(0, 1, 0), fw = v3(sinf(yaw), 0, cosf(yaw)), rt = v3(-cosf(yaw), 0, sinf(yaw));
@@ -152,8 +153,7 @@ void hand_prop_draw(int prop, V3 hl, V3 hr, V3 dl, V3 dr, V3 neck, V3 head, floa
     case PR_BAG: m = basis(v3add(v3mul(v3add(hl, v3mul(dl, -0.05f)), 1), v3(fw.x * 0.02f, 0.03f, fw.z * 0.02f)), fw, up); break;
     case PR_PAPERS: m = basis(v3add(hl, v3add(v3mul(dl, -0.05f), v3(0, 0.022f, 0))), fw, up); break;
     case PR_SPONGE: m = basis(v3add(hr, v3mul(dr, 0.02f)), fw, up); break;
-    case PR_CANE: { if (hr.y - gy > 0.60f) return; /* dłoń przy twarzy: laska odstawiona */
-      V3 u = v3norm(v3sub(hr, v3(hr.x + fw.x * 0.05f, gy, hr.z + fw.z * 0.05f))); float k = (hr.y - gy) / 0.40f; m = m4_mul(basis(hr, v3cross(rt, u), u), m4_scale(1, k > 0.3f ? k : 0.3f, 1)); break; }
+    case PR_CANE: { V3 q = v3sub(hr, g_cane_tip), u = v3norm(q); float k = v3len(q) / 0.40f; m = m4_mul(basis(hr, v3cross(rt, u), u), m4_scale(1, k > 0.3f ? k : 0.3f, 1)); break; }
     case PR_CLIPBOARD: m = basis(v3add(hl, v3add(v3mul(dl, 0.03f), v3add(v3mul(fw, 0.045f), v3(rt.x * 0.015f, 0.022f, rt.z * 0.015f)))), v3add(fw, v3(rt.x * 0.25f, 0.42f, rt.z * 0.25f)), up); break;
     case PR_LETTER: m = basis(v3add(hl, v3add(v3mul(dl, 0.03f), v3add(v3mul(fw, 0.030f), v3(rt.x * 0.010f, 0.016f, rt.z * 0.010f)))), v3add(fw, v3(rt.x * 0.15f, 0.62f, rt.z * 0.15f)), up); break;
     case PR_BATON: { V3 d = v3norm(v3add(v3add(v3mul(dr, 0.55f), v3mul(fw, 0.75f)), v3(0, 0.25f, 0))); m = basis(hr, d, up); break; } /* przedłuża przedramię, lekko uniesiona */

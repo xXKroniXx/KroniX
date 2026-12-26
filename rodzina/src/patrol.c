@@ -8,7 +8,7 @@
 
 typedef struct {
   int st, car, seat, crew, ent, type, side, next, warned; /* ent: indeks w W.ents albo -1 */
-  int navT; float nx, nz;
+  int navT, cornT; float nx, nz;
   float t, stam, shot, x, z, yaw, gx, gz, gT, whis;
 } Of;
 static Of of[NCOP];
@@ -117,13 +117,20 @@ void patrol_walk(int k, float tx, float tz, float v) {
   Ent *e = patrol_ent(k); if (!e) return;
   Of *o = &of[k]; float nx = tx, nz = tz;
   if (!inside()) {
+    if (o->cornT > 0) o->cornT--;
     if (--o->navT <= 0 || (o->nx - e->x) * (o->nx - e->x) + (o->nz - e->z) * (o->nz - e->z) < 0.05f * 0.05f) { /* trasa co kilka klatek */
       KxnBox b[KXN_BOXES]; int n = 0;
       for (int r = 0; r < 2 && n < KXN_BOXES; r++) for (int i = 0; i < ncars && n < KXN_BOXES; i++) { /* najpierw stojące tuż obok */
         Car *c = &cars[i]; if (!c->alive || fabsf(c->speed) > 2.5f) continue; float dx = c->x - e->x, dz = c->z - e->z, d = dx * dx + dz * dz; if (d > 36 || (d < 9) == r) continue;
         b[n++] = (KxnBox){c->x, c->z, fwdx(c->ang), fwdz(c->ang), VS[c->type].L + 0.17f, VS[c->type].W + 0.14f};
       }
-      kxn_box_step(b, n, e->x, e->z, tx, tz, foot_free, NULL, &nx, &nz); o->nx = nx; o->nz = nz; o->navT = 5 + (k & 3);
+      kxn_box_step(b, n, e->x, e->z, tx, tz, foot_free, NULL, &nx, &nz);
+      /* dwie drogi prawie równej długości: raz wybranego narożnika trzyma się, aż do niego dojdzie */
+      int direct = nx == tx && nz == tz; float ax = o->nx - e->x, az = o->nz - e->z, ca = (nx - o->nx) * (nx - o->nx) + (nz - o->nz) * (nz - o->nz);
+      if (direct) o->cornT = 0;
+      else if (o->cornT > 0 && ca > 0.3f && ax * ax + az * az > 0.30f * 0.30f) { nx = o->nx; nz = o->nz; }
+      else o->cornT = 50;
+      o->nx = nx; o->nz = nz; o->navT = 5 + (k & 3);
     } else { nx = o->nx; nz = o->nz; }
   }
   combat_move(e, nx, nz, v / 60);
@@ -536,7 +543,7 @@ static void escort_setup(void) {
     float best = -1, bx = R.x, bz = R.z; for (int q = 0; q < 12; q++) { V3 p = car_to_world(c, v3(tx - 1.6f + (q % 4) * 0.55f, 0, side * (fabsf(tz) + 1.0f + (q / 4) * 0.75f))); if (!open_spot(p.x, p.z) || !world_los(p.x, p.z, w.x, w.z)) continue; float g = sqrtf((p.x - w.x) * (p.x - w.x) + (p.z - w.z) * (p.z - w.z)); if (g > best) { best = g; bx = p.x; bz = p.z; } }
     hero_at(bx, bz, atan2f(w.x - bx, w.z - bz));
   } else hero_at(R.x, R.z, atan2f(w.x - R.x, w.z - R.z));
-  memset(&R.an, 0, sizeof R.an); R.clip = -1; human_gesture(&R.an, clipn("hands_back"), 1); if (e) { memset(&e->an, 0, sizeof e->an); human_gesture(&e->an, clipn("hold_arm"), 1); }
+  R.clip = -1; human_gesture(&R.an, clipn("hands_back"), 1); if (e) human_gesture(&e->an, clipn("hold_arm"), 1);
   auto_open(c, side < 0 ? DR_L : DR_R, 1); V3 f = v3((R.x + w.x) / 2, W.gy + 0.62f, (R.z + w.z) / 2), q = car_to_world(c, v3(tx + 2.6f, 0, side * 2.0f)); frame_(f, atan2f(q.x - f.x, q.z - f.z), 2.6f, 0.86f, 46, 0.05f, 6); R.track = 1;
 }
 static void scene_update(float dt) {

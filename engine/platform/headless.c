@@ -99,7 +99,7 @@ int main(int argc, char **argv) {
     kx_prof_begin(KXP_UPDATE);
     kx_game_frame();
     kx_prof_end(KXP_UPDATE);
-    if (kx_prof_benching() && g_render && !g_quit) { kx_prof_begin(KXP_DRAW); kx_game_draw(); if (!cpuOnly && glFinish) glFinish(); kx_prof_end(KXP_DRAW); }
+    if ((kx_prof_benching() || KX_ENV("KX_DRAWALL")) && g_render && !g_quit) { /* KX_DRAWALL=1: rysuj każdą klatkę (wykrywacze błędów animacji i rysowania) */ kx_prof_begin(KXP_DRAW); kx_game_draw(); if (!cpuOnly && glFinish) glFinish(); kx_prof_end(KXP_DRAW); }
     film_frame();
     if (f == shotAt && g_render && shotPath) { kx_game_draw(); r_screenshot(shotPath); g_quit = 1; }
     kx_prof_begin(KXP_MAX - 1);

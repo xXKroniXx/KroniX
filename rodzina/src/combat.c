@@ -331,7 +331,9 @@ static Ent *nearest_foe(Ent *self, int wantHostile, float *dist) {
   return best;
 }
 
-static void face(Ent *e, float tx, float tz) { e->ang = atan2f(tx - e->x, tz - e->z); }
+static float wrap_pi(float a) { while (a > PI_F) a -= 2 * PI_F; while (a < -PI_F) a += 2 * PI_F; return a; }
+/* obrót ma swoją prędkość: człowiek nie przestawia się w jednej klatce o pół koła */
+static float face(Ent *e, float tx, float tz) { float d = wrap_pi(atan2f(tx - e->x, tz - e->z) - e->ang); e->ang = wrap_pi(e->ang + CLAMP(d * 0.30f, -0.14f, 0.14f)); return fabsf(d); }
 
 void combat_move(Ent *e, float tx, float tz, float speed);
 static void move_towards(Ent *e, float tx, float tz, float speed) {
@@ -350,7 +352,7 @@ static void move_towards(Ent *e, float tx, float tz, float speed) {
     d = sqrtf(dx * dx + dz * dz);
     if (d < 0.05f) { e->walkT = 0; return; }
   }
-  e->ang = atan2f(dx, dz);
+  float turn = face(e, e->x + dx, e->z + dz); if (turn > 0.9f) speed *= CLAMP(1.45f - turn * 0.5f, 0.25f, 1); /* ostry zwrot: najpierw hamuje */
   float ox = e->x, oz = e->z;
   move_circle(&e->x, &e->z, dx / d * speed, dz / d * speed, 0.2f, e);
   e->moving = fabsf(ox - e->x) + fabsf(oz - e->z) > 0.0005f;

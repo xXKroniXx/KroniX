@@ -158,6 +158,20 @@ void kxb_enter(const KxSeat *s, const KxFigure *f, float t, KxStance *o) {
   finish(s, o);
 }
 
+void kxb_mix(KxStance *o, const KxStance *a, float w) {
+  if (w <= 0) return;
+  w = w > 1 ? 1 : w;
+  o->hip = lv(o->hip, a->hip, w);
+#define MX(m) o->m = lp(o->m, a->m, w)
+  MX(yaw); MX(lean); MX(roll); MX(spine); MX(twist); MX(headYaw); MX(headPitch); MX(seat); MX(footW); MX(wheelW);
+  for (int k = 0; k < 2; k++) {
+    o->foot[k] = lv(o->foot[k], a->foot[k], w); MX(footYaw[k]); MX(footPitch[k]);
+    if (a->handW[k] > 0.02f) { if (o->handW[k] > 0.02f) { o->hand[k] = lv(o->hand[k], a->hand[k], w); o->bar[k] = v3norm(lv(o->bar[k], a->bar[k], w)); } else { o->hand[k] = a->hand[k]; o->bar[k] = a->bar[k]; } }
+    MX(handW[k]); if (w > 0.5f) o->grip[k] = a->grip[k];
+  }
+#undef MX
+}
+
 void kxb_exit(const KxSeat *s, const KxFigure *f, float t, KxStance *o) {
   memset(o, 0, sizeof *o);
   int st = high(s); float d = dl(s), g = s->ground, an = f->ankH, ga = g + an, sl = s->slide != 0 ? 1 : 0, W = s->slide * s->side;
@@ -221,6 +235,16 @@ static M4 frame2(V3 a, V3 na, V3 b, V3 nb, V3 p, V3 q) {
   M4 R = m4_identity(); const float *x[3] = {&A[0].x, &A[1].x, &A[2].x}, *y[3] = {&B[0].x, &B[1].x, &B[2].x};
   for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) R.m[c * 4 + r] = y[0][r] * x[0][c] + y[1][r] * x[1][c] + y[2][r] * x[2][c];
   return m4_mul(m4_translate(q.x, q.y, q.z), m4_mul(R, m4_translate(-p.x, -p.y, -p.z)));
+}
+V3 kxb_pole(V3 *m, V3 O, V3 T, V3 pole, float dt) {
+  V3 d = v3norm(v3sub(T, O)), n = v3sub(pole, v3mul(d, v3dot(pole, d))); float l = v3len(n) / fmaxf(v3len(pole), 1e-5f);
+  if (v3dot(*m, *m) < 0.5f || dt > 0.3f) return *m = l > 1e-4f ? v3norm(n) : v3(0, -1, 0);
+  V3 o = v3sub(*m, v3mul(d, v3dot(*m, d))); o = v3dot(o, o) > 1e-6f ? v3norm(o) : *m;
+  if (dt > 0 && l > 0.02f) { /* idzie dokładnie za kierunkiem, ale nie szybciej niż 9 rad/s: przeskok zamienia się w ruch łokcia */
+    n = v3norm(n); float a = atan2f(v3dot(v3cross(o, n), d), v3dot(o, n)), m = 9 * dt; a = a > m ? m : a < -m ? -m : a;
+    o = v3add(v3mul(o, cosf(a)), v3mul(v3cross(d, o), sinf(a)));
+  }
+  return *m = o;
 }
 void kxb_limb(M4 *bones, const V3 *piv, int parent, int up, int lo, int end, V3 T, V3 pole, V3 bend) {
   V3 O = m4_point(bones[parent], piv[up]), u0 = v3sub(piv[lo], piv[up]), w0 = v3sub(piv[end], piv[lo]), d = v3sub(T, O);
