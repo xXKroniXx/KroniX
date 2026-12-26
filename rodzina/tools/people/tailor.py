@@ -29,7 +29,7 @@ class Out:
     """zbieracz: wierzchołki i listy trójkątów dla trzech poziomów szczegółu"""
 
     def __init__(self):
-        self.P, self.N, self.uv, self.slot, self.fab, self.sh, self.b1, self.b2, self.w2, self.ed = ([] for _ in range(10))
+        self.P, self.N, self.uv, self.slot, self.fab, self.sh, self.b1, self.b2, self.w2, self.ed, self.b3, self.b4, self.w3, self.w4 = ([] for _ in range(14))
         self.F = [[], [], []]
         self.n = 0
 
@@ -40,7 +40,13 @@ class Out:
         self.slot.append(np.full(n, slot, np.uint8) if np.isscalar(slot) else slot.astype(np.uint8))
         self.fab.append(np.full(n, fab, np.uint8) if np.isscalar(fab) else fab.astype(np.uint8))
         self.sh.append(np.broadcast_to(np.asarray(sh, float), (n,)).copy())
-        self.b1.append(W[0]); self.b2.append(W[1]); self.w2.append(W[2])
+        if len(W) == 2:  # cztery kości: numery (n, 4) i wagi (n, 4)
+            for k, (a, b) in enumerate(((self.b1, None), (self.b2, self.w2), (self.b3, self.w3), (self.b4, self.w4))):
+                a.append(W[0][:, k])
+                if b is not None:
+                    b.append(W[1][:, k])
+        else:
+            z = np.zeros(n); self.b1.append(W[0]); self.b2.append(W[1]); self.w2.append(W[2]); self.b3.append(z); self.b4.append(z); self.w3.append(z); self.w4.append(z)
         if N is None:
             N = vnormals(P, faces[0])
         self.N.append(N)
@@ -50,7 +56,7 @@ class Out:
         self.n += n
 
     def done(self):
-        for a in ('P', 'N', 'uv', 'slot', 'fab', 'sh', 'b1', 'b2', 'w2', 'ed'):
+        for a in ('P', 'N', 'uv', 'slot', 'fab', 'sh', 'b1', 'b2', 'w2', 'ed', 'b3', 'b4', 'w3', 'w4'):
             setattr(self, a, np.concatenate(getattr(self, a)))
         self.F = [np.concatenate(f) if f else np.zeros((0, 3), int) for f in self.F]
         return self

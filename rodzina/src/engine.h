@@ -762,7 +762,7 @@ int streetlife_ride_cam(RCam *cam, float alpha); /* kamera pasażera; 1 = w poci
 void streetlife_draw(void);
 void world_debug_cam(const float *c); /* x y z yaw pitch; NULL = wyłącz */
 float world_draw_dt(void); /* czas od poprzedniej klatki rysowania [s] */
-void world_debug_clip(int clip, float t);
+void world_debug_clip(int clip, float t); void world_debug_hold(int prop, int wpn, float dist); /* rzecz (PR_*) i broń ustawionych postaci */
 void world_debug_man(int type, float yaw);
 void world_debug_drop(float push, float ang, float h);
 void world_debug_raise(void);

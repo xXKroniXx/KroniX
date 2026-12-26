@@ -2,6 +2,26 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## 2.3.0 — szkielet człowieka z prawdziwym zakresem ruchu
+**Nowy moduł `anim/kx_skel`**
+* Dłoń to 19 stawów opisanych 21 kątami. Każda poza przechodzi przez zakres ruchu człowieka (`kxsk_rom`), więc palca nie da się wygiąć w drugą
+  stronę, a mieszanka dwóch póz (`kxsk_mix`, `kxsk_follow`) też zostaje w zakresie.
+* Nadgarstek ma owalny zakres (zgięcie 72°, wyprost 62°, na boki 20° i 34°) z miękkim kresem: `kxsk_wrist_limit`, `kxsk_wrist_fix`.
+  Obrót dłoni wokół własnej osi robi całe przedramię (`kxsk_twist`), tak jak u człowieka.
+* Chwyt z dotyku: `kxsk_grasp` zamyka palce staw po stawie i zatrzymuje je na powierzchni przedmiotu opisanego kilkoma bryłami (`KxShape`:
+  kapsuła, pudło, pierścień); `kxsk_bar` robi to samo dla każdego trzonka. Nowa broń albo narzędzie nie wymaga ręcznego ustawiania palców.
+* `kxsk_arm`, `kxsk_arm_bar`, `kxsk_arm_palm` — ręka całej postaci sięga do przedmiotu. Łokieć sam szuka położenia, w którym nadgarstek
+  jest prosty; gdy to nie wystarcza, dłoń przetacza się wokół trzymanego miejsca, a nadmiar skrętu przejmuje ramię.
+**Skóra**
+* Do czterech kości na wierzchołek (`gm_upload_skin`, `gm_upload_lods(…, skin4)`) i do 100 kości w siatce. `kxsk_half` daje półobrót na zgięciu,
+  więc knykcie i łokcie nie zapadają się i nie rozciągają. `r_draw_skin`: daleka postać nie wysyła kości palców.
+**Zmiany w istniejących funkcjach**
+* `kxh_forearm(g, h, axis, elbow)` — bez kąta maksymalnego, zakres pilnuje sam; zwraca wysiłek nadgarstka.
+* `kxh_rim(g, grip, lo, hi, arm, o)` — jeden chwyt przetaczany wokół rury zamiast zestawu gotowych póz.
+* `kxh_track` zwraca, na ile dłoń jest wolna (`KxHandKey.free`), a `kxh_ease` prostuje wtedy nadgarstek.
+* `kx_board`: dłonie za kwadrans trzecia (`KXB_HOLD`), cztery palce za wieńcem i kciuk od strony kierowcy; `KxSeat.restBar` i `KxStance.rim`
+  mówią, kiedy podczas wsiadania dłoń trzyma już wieniec.
+
 ## 2.2.0 — ręce, które naprawdę kręcą kierownicą
 * Jeden kąt kierownicy dla wieńca, dłoni z oczu i rąk postaci z zewnątrz: `kxb_wheel_turn` (z kąta kół, rusza się razem z nimi, ale szerzej),
   `kxb_wheel_follow` (wygładzenie), `kxb_wheel_at` i `kxb_wheel_grip` (gdzie na wieńcu jest dłoń). Dłoń jedzie z wieńcem i go nie puszcza.

@@ -1,5 +1,5 @@
-/* Rzeczy w dłoniach postaci: gazeta, papieros, parasol, teczka, miotła, skrzypce... Układ wynika z położenia dłoni
- * w bieżącej klatce animacji, więc ten sam rekwizyt pasuje do każdego klipu i każdej budowy ciała. */
+/* Rzeczy w dłoniach postaci: gazeta, papieros, parasol, teczka, miotła, skrzypce... Położenie wynika z dłoni w bieżącej klatce animacji,
+ * więc ten sam rekwizyt pasuje do każdego klipu i każdej budowy ciała, a dłoń dostaje z powrotem opis chwytu i naprawdę go trzyma. */
 #include "engine.h"
 #include "assets.h"
 
@@ -119,48 +119,59 @@ static M4 basis(V3 p, V3 f, V3 u) {
   m.m[0] = x.x; m.m[1] = x.y; m.m[2] = x.z; m.m[4] = y.x; m.m[5] = y.y; m.m[6] = y.z; m.m[8] = f.x; m.m[9] = f.y; m.m[10] = f.z; m.m[12] = p.x; m.m[13] = p.y; m.m[14] = p.z;
   return m;
 }
-/* dłonie (środek chwytu), kierunki przedramion, szyja, głowa: w świecie; s = wzrost postaci */
 V3 g_cane_tip;
-void hand_prop_draw(int prop, V3 hl, V3 hr, V3 dl, V3 dr, V3 neck, V3 head, float yaw, float gy, float s, uint32_t tint) {
-  if (prop <= 0 || prop >= PR_COUNT || !PM[prop].vao) return;
-  V3 up = v3(0, 1, 0), fw = v3(sinf(yaw), 0, cosf(yaw)), rt = v3(-cosf(yaw), 0, sinf(yaw));
-  M4 m;
+/* gdzie leży rzecz i jak trzymają ją dłonie: wszystko w układzie modelu postaci (przód +z, lewa strona +x, ziemia y = 0) */
+void hand_prop_place(int prop, const PropAt *a, PropHold *h, M4 *m) {
+  V3 hr = a->palm[1]; const V3 up = v3(0, 1, 0), fw = v3(0, 0, 1), rt = v3(-1, 0, 0), hl = a->palm[0], dl = a->dir[0], dr = a->dir[1]; m[0] = m[1] = m4_identity();
+#define BAR(k, P, Y, R, OWN) (h[k] = (PropHold){PH_BAR, P, v3norm(Y), R, OWN})
   switch (prop) {
     case PR_PAPER: { /* między dłońmi, druk ku oczom */
-      V3 c = v3mul(v3add(hl, hr), 0.5f), e = v3(head.x, head.y + 0.07f * s, head.z), d = v3sub(c, e);
+      V3 c = v3mul(v3add(a->pinch[0], a->pinch[1]), 0.5f), e = v3(a->head.x, a->head.y + 0.07f, a->head.z), d = v3sub(c, e);
       V3 f = v3norm(v3(d.x, d.y * 0.55f, d.z)), y = v3norm(v3sub(up, v3mul(f, f.y)));
-      m = basis(v3add(c, v3mul(y, -0.085f)), f, up);
+      m[0] = basis(v3add(c, v3mul(y, -0.085f)), f, up);
+      for (int k = 0; k < 2; k++) h[k] = (PropHold){PH_TAKE, m4_point(m[0], v3(k ? -0.140f : 0.140f, 0.072f, -0.026f)), y, 0, 0}; /* za boczne brzegi */
       break;
     }
-    case PR_CIG: m = basis(v3add(hr, v3(rt.x * -0.006f + fw.x * 0.01f, 0.018f, rt.z * -0.006f + fw.z * 0.01f)), v3add(fw, v3(rt.x * 0.4f, 0.25f, rt.z * 0.4f)), up); break;
-    case PR_UMBRELLA: m = basis(hr, v3add(fw, v3(0, -0.10f, 0)), v3add(up, v3mul(rt, -0.12f))); break;
+    case PR_CIG: { /* między palcami; przy ustach filtr trafia do ust, a żar jest po drugiej stronie */
+      V3 mo = v3(a->head.x, a->head.y + 0.028f, a->head.z + 0.070f), d = v3sub(a->cig, mo); float l = v3len(d), w = (0.16f - l) / 0.08f; w = w < 0 ? 0 : w > 1 ? 1 : w;
+      m[0] = basis(a->cig, v3add(v3mul(a->cigD, 1 - w), v3mul(d, w / fmaxf(l, 1e-3f))), up); h[1].pose = PH_CIG; break;
+    }
+    case PR_UMBRELLA: { V3 y = v3norm(v3(0.10f, 1, -0.06f)), p = v3add(a->neck, v3(-0.085f, -0.165f, 0.150f)); m[0] = basis(p, v3cross(v3cross(y, fw), y), y); BAR(1, p, y, 0.0045f, 0); break; } /* przed ramieniem, czasza nad głową */
     case PR_BROOM: { /* trzonek przez obie dłonie do ziemi */
-      V3 a = hl.y > hr.y ? hl : hr, b = hl.y > hr.y ? hr : hl, d = v3sub(b, a);
+      int t0 = hl.y > hr.y ? 0 : 1; V3 p = a->palm[t0], q = a->palm[!t0], d = v3sub(q, p);
       if (d.y > -0.04f) d.y = -0.04f;
-      d = v3norm(d); if (d.y > -0.55f) { d.y = -0.55f; d = v3norm(d); }
-      float t = (gy + 0.015f - b.y) / d.y; V3 g = v3add(b, v3mul(d, t));
-      V3 u = v3mul(d, -1); m = basis(g, v3cross(rt, u), u);
+      d = v3norm(d); float lo = fminf(0.96f, fmaxf(0.55f, (p.y - 0.015f) / 0.75f)); /* koniec trzonka sięga górnej dłoni */
+      if (d.y > -lo) { float h = sqrtf(d.x * d.x + d.z * d.z), k = sqrtf(1 - lo * lo) / fmaxf(h, 1e-3f); d = v3(d.x * k, -lo, d.z * k); }
+      float t = (0.015f - q.y) / d.y; V3 g = v3add(q, v3mul(d, t)), u = v3mul(d, -1); m[0] = basis(g, v3cross(rt, u), u);
+      for (int k = 0; k < 2; k++) BAR(k, v3add(g, v3mul(u, v3dot(v3sub(a->palm[k], g), u))), u, 0.0063f, 0);
       break;
     }
     case PR_VIOLIN: { /* podbródek → lewa dłoń, smyczek z prawej dłoni ku strunom */
-      V3 a = v3add(neck, v3(fw.x * 0.055f - rt.x * 0.045f, 0.030f * s, fw.z * 0.055f - rt.z * 0.045f)), d = v3sub(hl, a);
-      m = basis(a, d, up);
-      V3 st = v3add(a, v3mul(v3norm(d), 0.10f)); st.y += 0.022f;
-      M4 w = basis(hr, v3sub(st, hr), up);
-      r_draw(&bow, &w, tint);
+      V3 p = v3add(a->neck, v3(0.040f, 0.004f, 0.046f)), d = v3sub(hl, p), u = v3norm(v3(d.x * 0.85f, d.y * 0.35f, d.z + 0.30f * v3len(d))); m[0] = basis(p, u, up);
+      V3 st = v3add(p, v3mul(u, 0.10f)); st.y += 0.022f; V3 c = v3sub(st, a->pinch[1]), b = v3add(v3cross(up, u), v3(0, 0.16f, 0)); c = v3sub(c, v3mul(u, v3dot(c, u))); /* smyczek w poprzek strun, ręka jeździ z nim tak daleko, jak w klipie */
+      float l = v3len(c); b = v3norm(v3add(b, v3mul(c, 0.30f / fmaxf(l, 0.05f)))); l = l < 0.06f ? 0.06f : l > 0.30f ? 0.30f : l; V3 g = v3sub(st, v3mul(b, l)); m[1] = basis(g, b, up);
+      V3 n = v3add(p, v3mul(u, 0.232f)); n.y += 0.010f; BAR(0, n, u, 0.0095f, 0); h[1] = (PropHold){PH_TAKE, g, b, 0, 0};
       break;
     }
-    case PR_BAG: m = basis(v3add(v3mul(v3add(hl, v3mul(dl, -0.05f)), 1), v3(fw.x * 0.02f, 0.03f, fw.z * 0.02f)), fw, up); break;
-    case PR_PAPERS: m = basis(v3add(hl, v3add(v3mul(dl, -0.05f), v3(0, 0.022f, 0))), fw, up); break;
-    case PR_SPONGE: m = basis(v3add(hr, v3mul(dr, 0.02f)), fw, up); break;
-    case PR_CANE: { V3 q = v3sub(hr, g_cane_tip), u = v3norm(q); float k = v3len(q) / 0.40f; m = m4_mul(basis(hr, v3cross(rt, u), u), m4_scale(1, k > 0.3f ? k : 0.3f, 1)); break; }
-    case PR_CLIPBOARD: m = basis(v3add(hl, v3add(v3mul(dl, 0.03f), v3add(v3mul(fw, 0.045f), v3(rt.x * 0.015f, 0.022f, rt.z * 0.015f)))), v3add(fw, v3(rt.x * 0.25f, 0.42f, rt.z * 0.25f)), up); break;
-    case PR_LETTER: m = basis(v3add(hl, v3add(v3mul(dl, 0.03f), v3add(v3mul(fw, 0.030f), v3(rt.x * 0.010f, 0.016f, rt.z * 0.010f)))), v3add(fw, v3(rt.x * 0.15f, 0.62f, rt.z * 0.15f)), up); break;
-    case PR_BATON: { V3 d = v3norm(v3add(v3add(v3mul(dr, 0.55f), v3mul(fw, 0.75f)), v3(0, 0.25f, 0))); m = basis(hr, d, up); break; } /* przedłuża przedramię, lekko uniesiona */
-    case PR_TORCH: m = basis(v3add(hr, v3mul(fw, 0.01f)), v3add(fw, v3add(v3mul(dr, 0.45f), v3(0, -0.10f, 0))), up); break;
-    case PR_WHISTLE: m = basis(v3add(hr, v3add(v3mul(dr, 0.02f), v3mul(fw, -0.012f))), fw, up); break;
-    case PR_HANDBAG: m = basis(v3add(hl, v3mul(dl, -0.06f)), fw, up); break;
-    default: m = basis(hr, fw, up); break; /* teczka, butelka, kubek: pionowo z prawej dłoni */
+    case PR_BAG: m[0] = basis(v3add(v3add(hl, v3mul(dl, -0.05f)), v3(0, 0.03f, 0.02f)), fw, up); h[0].pose = PH_CRADLE; break;
+    case PR_PAPERS: m[0] = basis(v3add(hl, v3add(v3mul(dl, -0.05f), v3(0, 0.022f, 0))), fw, up); h[0].pose = PH_CRADLE; break;
+    case PR_SPONGE: m[0] = basis(v3add(hr, v3mul(dr, 0.02f)), fw, up); h[1].pose = PH_CRADLE; break;
+    case PR_CANE: { /* dłoń leży na gałce, palce schodzą z przodu; laska stoi czubkiem na ziemi */
+      V3 q = v3sub(hr, a->tip), u = v3norm(q); float k = v3len(q) / 0.40f; m[0] = m4_mul(basis(hr, v3cross(rt, u), u), m4_scale(1, k > 0.3f ? k : 0.3f, 1)); BAR(1, hr, v3(1, 0, 0), 0.0100f, 0); break;
+    }
+    case PR_CLIPBOARD: m[0] = basis(v3add(hl, v3add(v3mul(dl, 0.03f), v3(-0.015f, 0.022f, 0.045f))), v3(-0.25f, 0.42f, 1), up); h[0].pose = PH_CRADLE; h[1].pose = PH_PINCH; break;
+    case PR_LETTER: { V3 f = v3norm(v3(-0.15f, 0.62f, 1)); m[0] = basis(v3add(a->pinch[0], v3mul(f, 0.018f)), f, up); h[0].pose = PH_PINCH; break; }
+    case PR_BATON: { V3 d = v3norm(v3add(v3add(v3mul(dr, 0.55f), v3mul(fw, 0.75f)), v3(0, 0.25f, 0))); m[0] = basis(hr, d, up); BAR(1, hr, d, 0.0112f, 0.8f); h[1].pose = PH_DIAG; break; } /* przedłuża przedramię, lekko uniesiona */
+    case PR_TORCH: { hr.y = fminf(hr.y, a->neck.y - 0.30f); hr.z *= 0.85f; /* przy biodrze, przedramię lekko w dół */ V3 d = v3norm(v3add(fw, v3add(v3mul(dr, 0.45f), v3(0, -0.10f, 0)))); m[0] = basis(hr, d, up); BAR(1, hr, d, 0.0115f, 1); h[1].pose = PH_DIAG; break; }
+    case PR_WHISTLE: m[0] = basis(a->pinch[1], fw, up); h[1].pose = PH_PINCH; break;
+    case PR_HANDBAG: m[0] = basis(v3add(hl, v3mul(dl, -0.06f)), fw, up); h[0].pose = PH_CRADLE; break;
+    case PR_CASE: m[0] = basis(v3add(hr, v3(0, 0.002f, 0)), fw, up); BAR(1, hr, fw, 0.0050f, 0); break; /* teczka wisi na zgiętych palcach */
+    default: m[0] = basis(hr, fw, up); BAR(1, hr, up, prop == PR_CUP ? 0.0160f : 0.0150f, 0.5f); break; /* butelka, kubek: pionowo z prawej dłoni */
   }
-  r_draw(&PM[prop], &m, tint);
+#undef BAR
+}
+void hand_prop_draw(int prop, const M4 *model, const M4 *m, uint32_t tint) {
+  if (prop <= 0 || prop >= PR_COUNT || !PM[prop].vao) return;
+  M4 w = m4_mul(*model, m[0]); r_draw(&PM[prop], &w, tint);
+  if (prop == PR_VIOLIN) { w = m4_mul(*model, m[1]); r_draw(&bow, &w, tint); }
 }

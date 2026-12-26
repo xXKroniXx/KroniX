@@ -21,6 +21,7 @@ Gry na silniku: **KroniX: Rodzina** (`../rodzina`) — FPP + tycoon mafii, Chica
 | `gfx/kx_director.*` | reżyser kamery: ujęcia rozmów i wstawek | `kx_director.h` (`kxd_*`) |
 | `gfx/kx_minimap.*`, `gfx/kx_trail.*` | minimapa, ślady na ziemi | `kx_minimap.h`, `kx_trail.h` |
 | `anim/` | klipy animacji, mieszanie póz, stopy na ziemi, szmaciana lalka | `kx_anim.h`, `kx_ragdoll.h` |
+| `anim/kx_skel.*` | szkielet człowieka: zakresy ruchu palców i nadgarstków, chwyt, który staje na powierzchni przedmiotu, ręka z naturalnym łokciem | `kx_skel.h` |
 | `anim/kx_board.*`, `kx_head.*`, `kx_hands.*` | wsiadanie do pojazdu, głowa kierowcy, dłonie z widoku oczu | `kx_board.h`, `kx_head.h`, `kx_hands.h` |
 | `core/kx_pak.*`, `gfx/kx_img.*` | pliki wbudowane w `.exe`, zdjęcia JPG, zlib | `kx_pak.h`, `kx_img.h` |
 | `phys/` | bryły sztywne, pojazdy z napędem, wyporność, liny | `kx_phys.h`, `kx_rope.h` |

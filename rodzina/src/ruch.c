@@ -93,6 +93,7 @@ void ruch_cane(const HumanPose *p, const V3 *piv, V3 *tip, V3 *grip) {
   *grip = v3(x + 0.004f, 0.415f + (up * 0.6f - 0.02f * fabsf(tz)) * w + 0.0015f * sinf(p->t * 1.7f + p->seed), 0.085f * (1 - w) + (0.075f + tz * 0.42f) * w);
 }
 int human_clip(const char *name) { return kxa_find(&LIB, name); }
+const char *human_clip_name(int c) { return c >= 0 && c < LIB.nclip ? LIB.clip[c].name : NULL; }
 float human_clip_dur(int c) { return c >= 0 && c < LIB.nclip ? LIB.clip[c].dur : 0; }
 
 static unsigned mix(unsigned h) { h ^= h >> 15; h *= 0x2c1b3c6du; h ^= h >> 12; h *= 0x297a2d39u; return h ^ h >> 15; }

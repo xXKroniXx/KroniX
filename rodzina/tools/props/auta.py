@@ -956,7 +956,7 @@ def dane(out):
         wlew(c, n); y = cab.belt - 0.045; x = d[0] / k + 0.035
         T['HINGE'].append('{%s, %s, %s}' % (f(*d), f(*c.maska), f(*c.klapa))); T['FILLER'].append('{%.3ff, %.3ff, %.3ff, %.2ff}' % c.wlew)
         T['CAB'].append(f(b * k, bio(n, c) * k, c.kier[0] * k, c.kier[1] * k, zd * k))
-        T['DESK'].append(f(c.desk[0] * k, c.desk[1] * k, k)); l = KP.lustro(cab, c.kab, bio(n, c)); T['LUSTRO'].append(f(*(v * k for v in l[:5]), *l[5:])); x = cab.x1 - 0.013; y = cab.belt; T['KOKPIT'].append(f(*(v * k for v in (np.interp(y - 0.06, [y - 0.105, y - 0.040, y - 0.012], [x - 0.0600, x - 0.0660, x - 0.0600]) - 0.0004, y)), k))
+        T['DESK'].append(f(c.desk[0] * k, c.desk[1] * k, k)); l = KP.lustro(cab, c.kab, bio(n, c)); T['LUSTRO'].append(f(*(v * k for v in l[:5]), *l[5:])); zx = cab.x1 - 0.013; zy = cab.belt; T['KOKPIT'].append(f(*(v * k for v in (np.interp(zy - 0.06, [zy - 0.105, zy - 0.040, zy - 0.012], [zx - 0.0600, zx - 0.0660, zx - 0.0600]) - 0.0004, zy)), k))
         T['DOORP'].append(f(*(v * k for v in (x, y, cab.z(y) + 0.012, d[0] / k + 0.105, cab.belt - 0.100, cab.z(cab.belt - 0.1) - 0.030, cab.belt)), cab.sh * k if cab.wind and cab.sh - cab.belt > 0.1 else 9, 0.246 * k, 0.1545 * k, W + 0.006 * k, (cab.x1 - 0.075) * k))
     h = ['/* Plik tworzy tools/props/auta.py (python3 -I auta.py dane): nie poprawiać ręcznie. */', '#ifndef AUTA_DANE_H', '#define AUTA_DANE_H', '#define CARMESH_LIST ' + ', '.join('"%s"' % n for n in ns)]
     for k, v in T.items(): h.append('#define %s_DATA { \\\n  %s}' % (k, ', \\\n  '.join(v)))

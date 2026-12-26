@@ -460,7 +460,11 @@ static void bounds(GMesh *g, const MB *b) {
     }
 }
 
-static GMesh upload(const MB *b, int weld) {
+/* trzecia i czwarta kość leżą w osobnym buforze: zwykłe siatki nic za nie nie płacą */
+static void skin_attrib(unsigned sbo) { glBindBuffer(GL_ARRAY_BUFFER, sbo); glEnableVertexAttribArray(5); glVertexAttribPointer(5, 4, GL_UNSIGNED_BYTE, GL_FALSE, 4, (void *)0); }
+static unsigned skin_buffer(const uint8_t *s4, int nv) { unsigned b; glGenBuffers(1, &b); glBindBuffer(GL_ARRAY_BUFFER, b); glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)nv * 4, s4, GL_STATIC_DRAW); return b; }
+
+static GMesh upload(const MB *b, int weld, const uint8_t *s4) {
   GMesh g;
   memset(&g, 0, sizeof g);
   glGenVertexArrays(1, &g.vao);
@@ -471,7 +475,7 @@ static GMesh upload(const MB *b, int weld) {
   uint32_t cap = 64, nu = 0;
   while (weld && cap < (uint32_t)b->n * 2) cap *= 2;
   uint32_t *slot = (uint32_t *)calloc(cap, 4), *ix = (uint32_t *)malloc(4 * (size_t)(weld ? b->n + 1 : 1));
-  Vert *uq = (Vert *)malloc(sizeof(Vert) * (size_t)(weld ? b->n + 1 : 1));
+  Vert *uq = (Vert *)malloc(sizeof(Vert) * (size_t)(weld ? b->n + 1 : 1)); uint8_t *us = s4 && weld ? (uint8_t *)malloc(4 * (size_t)(b->n + 1)) : NULL;
   if (slot && ix && uq && b->n && weld) {
     for (int i = 0; i < b->n; i++) {
       uint32_t w[sizeof(Vert) / 4], h = 2166136261u;
@@ -479,11 +483,11 @@ static GMesh upload(const MB *b, int weld) {
       for (unsigned k = 0; k < sizeof w / 4; k++) { h = (h ^ w[k]) * 16777619u; h ^= h >> 15; }
       uint32_t s = h & (cap - 1);
       while (slot[s] && memcmp(&uq[slot[s] - 1], &b->v[i], sizeof(Vert))) s = (s + 1) & (cap - 1);
-      if (!slot[s]) { uq[nu] = b->v[i]; slot[s] = ++nu; }
+      if (!slot[s]) { uq[nu] = b->v[i]; if (us) memcpy(us + nu * 4, s4 + i * 4, 4); slot[s] = ++nu; }
       ix[i] = slot[s] - 1;
     }
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)sizeof(Vert) * nu, uq, GL_STATIC_DRAW);
-    setup_attribs();
+    setup_attribs(); if (us) { g.sbo = skin_buffer(us, (int)nu); skin_attrib(g.sbo); }
     glGenBuffers(1, &g.ebo);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g.ebo); /* wiązanie zapamiętuje VAO */
     g.wide = nu > 65535;
@@ -496,14 +500,14 @@ static GMesh upload(const MB *b, int weld) {
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)sizeof(Vert) * (b->n ? b->n : 1), b->n ? b->v : NULL, GL_STATIC_DRAW);
     setup_attribs();
   }
-  free(slot); free(ix); free(uq);
+  free(slot); free(ix); free(uq); free(us);
   glBindVertexArray(0);
   g.n = b->n; g.cap = g.ni ? 0 : b->n;
   bounds(&g, b);
   return g;
 }
-void gm_upload_lods(GMesh *out, int nlod, const Vert *v, int nv, const uint16_t *const *idx, const int *ni) {
-  unsigned vbo;
+void gm_upload_lods(GMesh *out, int nlod, const Vert *v, int nv, const uint16_t *const *idx, const int *ni, const uint8_t *skin4) {
+  unsigned vbo, sbo = skin4 ? skin_buffer(skin4, nv) : 0;
   glGenBuffers(1, &vbo);
   glBindBuffer(GL_ARRAY_BUFFER, vbo);
   glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)sizeof(Vert) * nv, v, GL_STATIC_DRAW);
@@ -514,18 +518,19 @@ void gm_upload_lods(GMesh *out, int nlod, const Vert *v, int nv, const uint16_t 
     glGenVertexArrays(1, &g->vao);
     glBindVertexArray(g->vao);
     glBindBuffer(GL_ARRAY_BUFFER, vbo);
-    setup_attribs();
+    setup_attribs(); if (sbo) skin_attrib(sbo);
     glGenBuffers(1, &g->ebo);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g->ebo);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)ni[k] * 2, idx[k], GL_STATIC_DRAW);
-    g->vbo = k ? 0 : vbo; /* bufor wierzchołków należy do poziomu 0 */
+    g->vbo = k ? 0 : vbo; g->sbo = k ? 0 : sbo; /* bufor wierzchołków należy do poziomu 0 */
     g->n = g->ni = ni[k];
     if (k) { memcpy(g->bmin, out[0].bmin, sizeof g->bmin); memcpy(g->bmax, out[0].bmax, sizeof g->bmax); } else bounds(g, &m);
   }
   glBindVertexArray(0);
 }
-GMesh gm_upload(const MB *b) { return upload(b, 1); }
-GMesh gm_upload_raw(const MB *b) { return upload(b, 0); }
+GMesh gm_upload(const MB *b) { return upload(b, 1, NULL); }
+GMesh gm_upload_skin(const MB *b, const uint8_t *skin4) { return upload(b, 1, skin4); }
+GMesh gm_upload_raw(const MB *b) { return upload(b, 0, NULL); }
 /* Siatka strumieniowana: sklejanie przez małą pamięć podręczną i trójkąty ułożone od największych, więc z daleka albo do mapy cieni
  * rysuje się tylko początek bufora (nmid, nbig). Przygotowanie idzie porcjami, a wysłanie osobno, więc gra rozkłada je na kolejne klatki. */
 static struct { Vert *v; uint32_t *ix, *ox; uint8_t *cl; int cap, nt, cnt[3]; uint32_t nu; float b0[3], b1[3]; } SP;
@@ -611,6 +616,7 @@ void gm_update(GMesh *g, const MB *b) {
 void gm_free(GMesh *g) {
   if (g->vbo) glDeleteBuffers(1, &g->vbo);
   if (g->ebo) glDeleteBuffers(1, &g->ebo);
+  if (g->sbo) glDeleteBuffers(1, &g->sbo);
   if (g->vao) glDeleteVertexArrays(1, &g->vao);
   memset(g, 0, sizeof *g);
 }

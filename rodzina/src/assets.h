@@ -75,14 +75,14 @@ int goods_bookcase(const char *map, int kind);               /* co stoi w biblio
 void goods_counter(MB *dst, int kind, uint32_t seed, M4 tf); /* pod szkłem lady, y = 0 na blacie */
 
 /* postacie */
-#define NBONES 24 /* limit shadera (uBones) */
+#define NBONES 24 /* kości ciała w animacjach; palce i skręty stawów dokłada human.c */
 enum { B_ROOT, B_PELVIS, B_SPINE, B_HEAD, B_ARM_L, B_FORE_L, B_ARM_R, B_FORE_R, B_LEG_L, B_SHIN_L, B_LEG_R, B_SHIN_R, B_GUN, B_HAIR, B_SKIRT_L, B_SKIRT_R,
   B_HAND_L, B_HAND_R, B_FOOT_L, B_FOOT_R, B_JAW, B_LID, B_CHEST, B_NECK };
 enum { AN_IDLE, AN_WALK, AN_RUN, AN_AIM, AN_SHOOT, AN_HIT, AN_DEAD, AN_TALK, AN_SIT, AN_DANCE, AN_PLAY, AN_DRIVE /* patrz human_drive */, AN_CLIP /* dowolny klip z bazy: pole clip */, AN_BODY /* ustawienie z kx_board: patrz human_body */ };
 /* styl ruchu postaci: numery klipów z bazy (assets/people/ruch.bin), dobrane do wieku, budowy i zawodu */
 typedef struct { short walk, run, idle[2], talk[2], sit; float rate; uint8_t mirror, group; } HumanStyle;
 /* pamięć animacji jednej postaci (wystarczy wyzerować): przejścia między klipami, faza kroku z drogi, spojrzenie, szmaciana lalka */
-typedef struct { KxAnimator a; float ly, lp, lw, stopT, wph, lean; float kick, hit, ft[4]; /* odrzut, unoszenie stóp przy obrocie */ V3 elb[2]; float elbT; /* łokcie przy uchwytach */ float cl[2][3], cv[2][3], cyaw; /* sprężynująca tkanina: poły i spódnica */ short rag; } HumanAnim;
+typedef struct { KxAnimator a; float ly, lp, lw, stopT, wph, lean; float kick, hit, ft[4]; /* odrzut, unoszenie stóp przy obrocie */ V3 elb[2]; float elbT; /* łokcie przy uchwytach */ float cl[2][3], cv[2][3], cyaw; /* sprężynująca tkanina: poły i spódnica */ short rag; float ha[2][21], haT; /* kąty palców (kx_skel) */ } HumanAnim;
 typedef struct {
   int anim;
   float t;          /* czas animacji */
@@ -122,7 +122,11 @@ float human_walk_speed(int type, const HumanStyle *s, int run); /* naturalna pr�
 enum { PR_NONE, PR_PAPER, PR_CIG, PR_UMBRELLA, PR_CASE, PR_BROOM, PR_BAG, PR_VIOLIN, PR_PAPERS, PR_BOTTLE, PR_SPONGE, PR_CUP, PR_CANE, PR_HANDBAG, PR_CLIPBOARD, PR_CRATE, PR_LETTER, PR_BATON, PR_TORCH, PR_WHISTLE, PR_COUNT };
 void hand_props_build(void);
 extern V3 g_cane_tip; /* PR_CANE: koniec laski w świecie */
-void hand_prop_draw(int prop, V3 hl, V3 hr, V3 dl, V3 dr, V3 neck, V3 head, float yaw, float gy, float s, uint32_t tint);
+enum { PH_NONE, PH_BAR /* zaciśnięta na pręcie */, PH_DIAG /* jak pręt, ale skosem przez dłoń */, PH_PINCH /* dwoma palcami */, PH_TAKE /* tak samo, ale dłoń idzie do punktu p */, PH_CRADLE /* leży na dłoni */, PH_CIG };
+typedef struct { int pose; V3 p, y; float r, own; } PropHold; /* punkt i kierunek pręta (ku kciukowi), promień; own > 0: rzecz idzie za tą dłonią, a kierunek jest życzeniem tej siły */
+typedef struct { V3 palm[2], pinch[2], dir[2], neck, head, cig, cigD, tip; } PropAt; /* [0] lewa, [1] prawa: środek dłoni, szczypce palców, kierunek przedramienia; tip: koniec laski */
+void hand_prop_place(int prop, const PropAt *a, PropHold *h, M4 *m);
+void hand_prop_draw(int prop, const M4 *model, const M4 *m, uint32_t tint);
 /* gest na górę ciała (np. "wave", "shrug", "hat_fix"); pętla trwa do human_gesture(st, -1, 0) */
 void human_gesture(HumanAnim *st, int clip, int armsOnly);
 /* śmierć albo potrącenie: ciało przejmuje fizyka; vel = prędkość postaci, hit = punkt trafienia, push = pęd uderzenia [jedn./s] */
@@ -136,6 +140,9 @@ int human_count(void);
 const char *human_name(int i);
 void humans_build(void);
 void human_anim_qa(int type);
+int human_joint_qa(int all); /* przegląd stawów: ile ustawień poza zakresem ruchu (0 = wszystko w normie); all = wypisz też dobre */
+void human_joint_watch(int on); /* to samo na żywo, z tego, co gra właśnie rysuje */
+const char *human_clip_name(int clip); /* NULL = nie ma takiego klipu */
 void human_draw(int type, float x, float y, float z, float yaw, const HumanPose *pose, uint32_t tint);
 /* Człowiek w układzie pojazdu (kx_board): siedzi, prowadzi, wsiada albo wysiada. car: macierz auta (y = 0 pod kołami), pre: dodatkowe przekształcenie
  * świata albo NULL; st: przejście z poprzedniej animacji (NULL = sama poza); talk 0..1; eye: widok z oczu (bez głowy), head: macierz głowy w świecie albo NULL */
@@ -146,9 +153,9 @@ void human_figure(int type, KxFigure *f); /* wymiary postaci dla kx_board */
 void human_studio(int on); /* wokół human_draw w r_portrait_*: zawsze najdokładniejsza siatka */
 unsigned human_portrait(int type); /* tekstura 256x256 z głową postaci */
 void humans_portraits_build(void);
-void human_hand_mesh(int type, int hand, float scale, MB *out); /* dłoń z rękawem (bity: 1 lewa, 2 zwinięta pięść zamiast chwytu), środek pięści w (0,0,0), palce ku -z, kciuk ku +y; bit 4: sam rękaw */
+void human_sleeve_mesh(int type, int left, int fist, float scale, MB *out); /* rękaw (z zaciśniętą pięścią, gdy fist), środek dłoni w (0,0,0), palce ku -z, kciuk ku +y */
 float human_elbow_at(int type, float scale); /* gdzie w tej siatce jest łokieć (z) */
-int weapon_part(const char *name, MB *out); /* część broni (COLT, COLT_S zamek, COLT_M magazynek, WIN, WIN_P czółenko, TOMMY, TOMMY_B rączka zamka, TOMMY_D bęben) albo dłoń DLON (siatka z kośćmi, pozy w chwyty.h) */
+int hand_part(MB *out, uint8_t **skin4); int weapon_part(const char *name, MB *out); /* część broni (COLT, COLT_S zamek, COLT_M magazynek, WIN, WIN_P czółenko, TOMMY, TOMMY_B rączka zamka, TOMMY_D bęben) albo dłoń DLON (siatka z kośćmi, pozy w chwyty.h) */
 
 /* broń w widoku FPP */
 void weapons_build(void);

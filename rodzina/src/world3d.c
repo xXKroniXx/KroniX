@@ -895,7 +895,9 @@ void world_eye_set(float y) { camY = y; }
 /* debug: rząd postaci przed kamerą (sprawdzanie modeli i animacji) */
 static int lineup[8], nlineup, lineupAnim, lineupClip = -1;
 static float lineupYaw, lineupT = -1;
+static int lineupProp, lineupWpn; static float lineupD;
 void world_debug_clip(int clip, float t) { lineupClip = clip; lineupT = t; }
+void world_debug_hold(int prop, int wpn, float dist) { lineupProp = prop; lineupWpn = wpn; lineupD = dist; }
 /* debug: postać do prób upadku (drop TYP siła) i wstawania (raise) */
 static struct { int type, clip; float x, z, yaw, t, vx, vz; int anim; HumanAnim an; } dbgMan = {-1, -1, 0, 0, 0, 0, 0, 0, 0, {{0}}};
 void world_debug_go(float yaw, float fwd, float side, int anim) { /* obrót (względem kamery) i prędkość w układzie postaci */
@@ -923,10 +925,10 @@ static void draw_lineup(void) {
   float fx = sinf(W.yaw), fz = cosf(W.yaw), rx = cosf(W.yaw), rz = -sinf(W.yaw);
   for (int i = 0; i < nlineup; i++) {
     float o = (i - (nlineup - 1) * 0.5f) * 0.42f;
-    float dd = nlineup == 1 ? 0.55f : nlineup <= 3 ? 0.85f : nlineup > 5 ? 3.1f : 1.5f;
+    float dd = lineupD > 0 ? lineupD : nlineup == 1 ? 0.55f : nlineup <= 3 ? 0.85f : nlineup > 5 ? 3.1f : 1.5f;
     float x = W.px + fx * dd + rx * o, z = W.pz + fz * dd + rz * o;
     HumanPose hp; memset(&hp, 0, sizeof hp);
-    hp.anim = lineupAnim; hp.t = g_time + i * 0.37f; if (lineupAnim == AN_AIM) hp.weapon = i % 3 + 1;
+    hp.anim = lineupAnim; hp.t = g_time + i * 0.37f; if (lineupAnim == AN_AIM) hp.weapon = i % 3 + 1; if (lineupWpn) hp.weapon = lineupWpn; hp.prop = lineupProp;
     if (lineupClip >= 0) { hp.anim = AN_CLIP; hp.clip = lineupClip; hp.t = lineupT >= 0 ? human_clip_dur(lineupClip) * (nlineup > 1 ? (float)i / nlineup : lineupT) : g_time; }
     human_draw(lineup[i], x, world_ground_at(x, W.gy, z), z, W.yaw + PI_F + lineupYaw, &hp, 0);
   }

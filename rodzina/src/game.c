@@ -242,6 +242,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "raise")) world_debug_raise();
   else if (!strcmp(t[0], "go") && n >= 5) world_debug_go((float)atof(t[1]), (float)atof(t[2]), (float)atof(t[3]), atoi(t[4])); /* obrót, przód, bok, animacja */
   else if (!strcmp(t[0], "clip") && n >= 2) world_debug_clip(human_clip(t[1]), n > 2 ? (float)atof(t[2]) : -1); /* clip NAZWA [0..1]: poza ustawionych postaci */
+  else if (!strcmp(t[0], "hold") && n >= 2) world_debug_hold(atoi(t[1]), n > 2 ? atoi(t[2]) : 0, n > 3 ? (float)atof(t[3]) : 0); /* hold RZECZ [BROŃ [ODLEGŁOŚĆ]] */
   else if (!strcmp(t[0], "reach")) world_reach_test();
   else if (!strcmp(t[0], "lineup") && n >= 4) { /* lineup ANIM YAW typ1 typ2 ... */
     int ty[8], k = 0;
@@ -280,6 +281,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "facecop")) law_face();
   else if (!strcmp(t[0], "kufer")) law_trunk();
   else if (!strcmp(t[0], "animqa")) human_anim_qa(human_find("vincenzo"));
+  else if (!strcmp(t[0], "stawy")) { if (n > 1) human_joint_watch(atoi(t[1])); else human_joint_qa(1); }
   else if (!strcmp(t[0], "slepi")) law_blind(n > 1 ? (float)atof(t[1]) : 10);
   else if (!strcmp(t[0], "blokada")) law_block(n > 1 ? (float)atof(t[1]) : 14);
   else if (!strcmp(t[0], "pilot") && n >= 2) cars_autopilot(atoi(t[1]));
@@ -352,6 +354,7 @@ void testdrv_load(const char *path) {
 
 static int td_probe(const char *n) { /* wartości dla expect i until: stan gry albo zmienna fabuły */
   if (!strcmp(n, "mode")) return g_mode;
+  if (!strcmp(n, "stawy")) return human_joint_qa(0);
   if (!strcmp(n, "kurtyna")) return g_fade;
   if (!strcmp(n, "gold")) return H.gold;
   if (!strcmp(n, "script")) return script_running();

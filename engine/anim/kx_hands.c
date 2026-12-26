@@ -1,5 +1,6 @@
 #include "kx_hands.h"
 #include "kx_anim.h"
+#include "kx_skel.h"
 #include <math.h>
 #include <string.h>
 
@@ -35,16 +36,17 @@ void kxh_blend(const KxHandPose *a, const KxHandPose *b, float w, float f, KxHan
     kxq_nlerp(a->q[i], b->q[i], u < 0 ? 0 : u > 1 ? 1 : u, o->q[i]);
   }
 }
-void kxh_track(const KxHandKey *k, int n, float t, KxHandPose *o) {
-  if (n <= 0) return;
-  if (t <= k[0].t) { *o = k[0].h; return; }
-  if (t >= k[n - 1].t) { *o = k[n - 1].h; return; }
+float kxh_track(const KxHandKey *k, int n, float t, KxHandPose *o) {
+  if (n <= 0) return 0;
+  if (t <= k[0].t) { *o = k[0].h; return k[0].free; }
+  if (t >= k[n - 1].t) { *o = k[n - 1].h; return k[n - 1].free; }
   int i = 0; while (i + 2 < n && t >= k[i + 1].t) i++;
   const KxHandKey *a = &k[i], *b = &k[i + 1], *z = i ? a - 1 : a, *y = i + 2 < n ? b + 1 : b;
   float u = (t - a->t) / fmaxf(b->t - a->t, 1e-4f), s = pace(u, a->stop || !i, b->stop || i + 2 >= n), ca = curl(&a->h), cb = curl(&b->h);
   float f = cb > ca + 0.04f ? u * u * (3 - 2 * u) * (0.35f + 0.65f * u) : pace(fminf(1, u * 1.35f), 1, 1); /* zaciska się dopiero przy celu, puszcza od razu */
   kxh_blend(&a->h, &b->h, s < 0 ? 0 : s > 1 ? 1 : s, f, o);
   for (int c = 0; c < 3; c++) o->p[c] = herm(z->h.p[c], a->h.p[c], b->h.p[c], y->h.p[c], z->t, a->t, b->t, y->t, u, a->stop || !i, b->stop || i + 2 >= n);
+  u = u < 0 ? 0 : u > 1 ? 1 : u; return a->free + (b->free - a->free) * u * u * (3 - 2 * u);
 }
 void kxh_move(const KxMoveKey *k, int n, float t, float *p, float *r) {
   int i = 0; while (i + 2 < n && t >= k[i + 1].t) i++;
@@ -62,16 +64,17 @@ V3 kxh_elbow(V3 sh, V3 wr, float l1, float l2, V3 pole) {
   V3 n = v3sub(pole, v3mul(d, v3dot(pole, d))); float nl = v3len(n);
   return v3add(v3add(sh, v3mul(d, x)), nl > 1e-5f ? v3mul(n, h / nl) : v3(0, 0, 0));
 }
-V3 kxh_rim(const KxHandRig *g, const KxHandPose *set, int n, float lo, float hi, const KxRimArm *r, KxHandPose *o) {
-  V3 w = v3(g->piv[1][0], g->piv[1][1], g->piv[1][2]), e = r->shoulder; *o = set[n / 2];
-  for (int it = 0; it < 3; it++) { /* nadgarstek zależy od pozy, a poza od łokcia: trzy przybliżenia wystarczą */
+V3 kxh_rim(const KxHandRig *g, const KxHandPose *grip, float lo, float hi, const KxRimArm *r, KxHandPose *o) {
+  V3 w = v3(g->piv[1][0], g->piv[1][1], g->piv[1][2]), e = r->shoulder; float roll = 0; const float REST = -0.21f; *o = *grip; /* REST: dłoń trzymająca coś jest w lekkim wyproście */
+  for (int it = 0; it < 4; it++) { /* nadgarstek zależy od przetoczenia, a ono od łokcia: cztery przybliżenia wystarczą */
     V3 p = v3add(kxq_rot(o->r, w), v3(o->p[0], o->p[1], o->p[2])); e = kxh_elbow(r->shoulder, p, r->upper, r->fore, r->pole);
     if (r->sideMax > 0) { float s = v3dot(v3sub(e, r->shoulder), r->side) - r->sideMax; e = v3sub(e, v3mul(r->side, 0.5f * (s + sqrtf(s * s + 0.0004f)))); }
     float dz = e.z - r->clear; e.z = r->clear + 0.5f * (dz + sqrtf(dz * dz + 0.0004f));
-    if (it == 2) break;
-    V3 f = v3norm(v3sub(e, p)); float a = atan2f(-f.x, fmaxf(f.z + 0.50f, 0.05f)), u = n > 1 ? (a - lo) / (hi - lo) * (n - 1) : 0; /* + 0,5: przedramię wzdłuż wieńca nie rzuca dłonią */
-    u = u < 0 ? 0 : u > n - 1 ? (float)(n - 1) : u; int i = (int)u; if (i > n - 2) i = n - 2;
-    if (n > 1) { u -= i; kxh_blend(&set[i], &set[i + 1], u, u, o); }
+    if (it == 3) break;
+    float ir[4] = {-o->r[0], -o->r[1], -o->r[2], o->r[3]}, bend, dev, k; kxsk_wrist_get(g, kxq_rot(ir, v3norm(v3sub(e, p))), &bend, &dev);
+    k = bend - REST + roll; /* tyle trzeba by przetoczyć dłoń, żeby była całkiem wygodna; małe odchyłki bierze nadgarstek */
+    roll = k - 0.42f * tanhf(k / 0.62f); roll = roll < lo ? lo : roll > hi ? hi : roll;
+    float q[4] = {0, -sinf(roll * 0.5f), 0, cosf(roll * 0.5f)}; V3 t = kxq_rot(q, v3(grip->p[0], grip->p[1], grip->p[2])); kxq_mul(q, grip->r, o->r); o->p[0] = t.x; o->p[1] = t.y; o->p[2] = t.z;
   }
   return e;
 }
@@ -84,13 +87,19 @@ V3 kxh_point(const KxHandRig *g, const KxHandPose *h, int bone, V3 p) {
   if (bone == 1) p = m4_point(kxq_mat(h->q[1], v3(g->piv[1][0], g->piv[1][1], g->piv[1][2])), p);
   return v3add(kxq_rot(h->r, p), v3(h->p[0], h->p[1], h->p[2]));
 }
-void kxh_forearm(const KxHandRig *g, KxHandPose *h, V3 axis, V3 elbow, float maxAng) {
+float kxh_forearm(const KxHandRig *g, KxHandPose *h, V3 axis, V3 elbow) {
   float ir[4] = {-h->r[0], -h->r[1], -h->r[2], h->r[3]};
-  V3 w = v3(g->piv[1][0], g->piv[1][1], g->piv[1][2]), e = kxq_rot(ir, v3sub(elbow, v3(h->p[0], h->p[1], h->p[2])));
-  V3 d = v3norm(v3sub(e, w)), a = v3norm(axis), c = v3cross(a, d); float s = v3len(c), ang = atan2f(s, v3dot(a, d));
-  if (s < 1e-5f) { h->q[1][0] = h->q[1][1] = h->q[1][2] = 0; h->q[1][3] = 1; return; }
-  if (ang > maxAng * 0.6f) ang = maxAng * 0.6f + maxAng * 0.4f * tanhf((ang - maxAng * 0.6f) / (maxAng * 0.4f)); /* nadgarstek ma miękki kres */
-  s = sinf(ang / 2) / s; h->q[1][0] = c.x * s; h->q[1][1] = c.y * s; h->q[1][2] = c.z * s; h->q[1][3] = cosf(ang / 2);
+  V3 w = v3(g->piv[1][0], g->piv[1][1], g->piv[1][2]), d = v3norm(v3sub(kxq_rot(ir, v3sub(elbow, v3(h->p[0], h->p[1], h->p[2]))), w)), a = v3norm(axis);
+  float e = kxsk_wrist_limit(g, &d); V3 c = v3cross(a, d); float s = v3len(c), ang = atan2f(s, v3dot(a, d));
+  if (s < 1e-5f) { h->q[1][0] = h->q[1][1] = h->q[1][2] = 0; h->q[1][3] = 1; return e; }
+  s = sinf(ang / 2) / s; h->q[1][0] = c.x * s; h->q[1][1] = c.y * s; h->q[1][2] = c.z * s; h->q[1][3] = cosf(ang / 2); return e;
+}
+void kxh_ease(const KxHandRig *g, KxHandPose *h, V3 elbow, float strain, float w) {
+  if (w <= 0) return;
+  float ir[4] = {-h->r[0], -h->r[1], -h->r[2], h->r[3]}, b, v, q[4]; V3 c = v3(g->piv[1][0], g->piv[1][1], g->piv[1][2]), W = v3add(kxq_rot(h->r, c), v3(h->p[0], h->p[1], h->p[2])), D = v3norm(v3sub(elbow, W)), d = kxq_rot(ir, D);
+  kxsk_wrist_get(g, d, &b, &v); float e = kxsk_wrist_strain(b, v); if (e <= strain) return;
+  float k = 1 + (strain / e - 1) * (w > 1 ? 1 : w); V3 t = kxq_rot(h->r, kxsk_wrist_dir(g, b * k, v * k)), x = v3cross(t, D); float s = v3len(x), a = atan2f(s, v3dot(t, D)); if (s < 1e-6f) return;
+  s = sinf(a / 2) / s; q[0] = x.x * s; q[1] = x.y * s; q[2] = x.z * s; q[3] = cosf(a / 2); kxq_mul(q, h->r, h->r); c = kxq_rot(h->r, c); h->p[0] = W.x - c.x; h->p[1] = W.y - c.y; h->p[2] = W.z - c.z;
 }
 int kxh_bones(const KxHandRig *g, const KxHandPose *h, int mirror, M4 *out) {
   int nb = g->nb; float q[4];

@@ -237,7 +237,7 @@ void icons_flush(void) {
   for (int w = 0; w < WPN_COUNT; w++) {
     if (!wpWant[w] || wpTex[w]) continue;
     mb_reset(&b);
-    if (w) weapon_model(w, &b); else human_hand_mesh(human_find("vincenzo"), 2, 1, &b);
+    if (w) weapon_model(w, &b); else human_sleeve_mesh(human_find("vincenzo"), 0, 1, 1, &b);
     GMesh g = gm_upload(&b);
     V3 c = v3((g.bmin[0] + g.bmax[0]) / 2, (g.bmin[1] + g.bmax[1]) / 2, (g.bmin[2] + g.bmax[2]) / 2);
     float hw = (w ? g.bmax[2] - g.bmin[2] : 0.30f) / 2, dist = hw * 1.06f / tanf(12 * PI_F / 180) / 2.0f;

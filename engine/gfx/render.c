@@ -29,11 +29,13 @@ static const char *VS_WORLD =
   "layout(location=3) in vec4 aCol; layout(location=4) in vec4 aBF;\n"
   "uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uBones[" KX_STR(KX_MAX_BONES) "]; uniform float uTime, uWind; uniform vec3 uNS; uniform vec4 uClip; out float gl_ClipDistance[1];\n"
   "uniform vec4 uGW; uniform float uGX; uniform int uND; uniform vec4 uDP[12]; uniform vec4 uDV[12]; /* wgniecenia (r_deform): środek i promień, przesunięcie i pogniecenie */\n"
+  "/* miękki skinning do czterech kości; numery kości, których nie wysłano, idą na kości zastępcze (daleka postać: palce razem z dłonią) */\n"
+  "layout(location=5) in vec4 aSk; uniform ivec4 uFold;\n"
+  "int bi(float f){ int i = int(f); return i < uFold.x ? i : i < uFold.y ? uFold.z : uFold.w; }\n"
+  "mat4 skin(){ mat4 M = uBones[bi(aBF.x)]; float a = aBF.w, b = aSk.z + aSk.w; if (a + b > 0.0) { M = M*((255.0 - a - b)/255.0) + uBones[bi(aBF.z)]*(a/255.0); if (b > 0.0) M += uBones[bi(aSk.x)]*(aSk.z/255.0) + uBones[bi(aSk.y)]*(aSk.w/255.0); } return M; }\n"
   "out vec3 vPos; out vec3 vNrm; out vec3 vUV; out vec4 vCol; flat out int vFlags;\n"
   "void main(){\n"
-  "  /* miękki skinning: druga kość z wagą aBF.w (0 = sztywno) */\n"
-  "  float w = aBF.w*(1.0/255.0); mat4 M = uBones[int(aBF.x)]; if (w > 0.0) M = M*(1.0 - w) + uBones[int(aBF.z)]*w;\n"
-  "  M = uModel * M;\n"
+  "  mat4 M = uModel * skin();\n"
   "  vec3 p = aPos; int fl = int(aBF.y);\n"
   "  if ((fl & 16) != 0) p.xz += (sin(uTime*1.3 + aPos.y*2.0 + aPos.z)*0.02 + sin(uTime*3.7 + aPos.x*3.0 + aPos.y)*0.012*uWind)*aPos.y*vec2(1.0, 0.4)*(0.6 + uWind*1.6);\n"
   "  vec3 nr = aNrm; float worn = 1.0;\n"
@@ -308,9 +310,13 @@ static const char *VS_SHADOW =
   "#version 330 core\n"
   "layout(location=0) in vec3 aPos; layout(location=2) in vec3 aUV; layout(location=4) in vec4 aBF;\n"
   "uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uBones[" KX_STR(KX_MAX_BONES) "]; uniform float uTime;\n"
+  "/* miękki skinning do czterech kości; numery kości, których nie wysłano, idą na kości zastępcze (daleka postać: palce razem z dłonią) */\n"
+  "layout(location=5) in vec4 aSk; uniform ivec4 uFold;\n"
+  "int bi(float f){ int i = int(f); return i < uFold.x ? i : i < uFold.y ? uFold.z : uFold.w; }\n"
+  "mat4 skin(){ mat4 M = uBones[bi(aBF.x)]; float a = aBF.w, b = aSk.z + aSk.w; if (a + b > 0.0) { M = M*((255.0 - a - b)/255.0) + uBones[bi(aBF.z)]*(a/255.0); if (b > 0.0) M += uBones[bi(aSk.x)]*(aSk.z/255.0) + uBones[bi(aSk.y)]*(aSk.w/255.0); } return M; }\n"
   "out vec3 vUV; flat out int vFlags;\n"
   "void main(){ vec3 p = aPos; int fl = int(aBF.y); if ((fl & 16) != 0) p.x += sin(uTime*1.3 + aPos.y*2.0 + aPos.z) * 0.02 * aPos.y;\n"
-  "  float w = aBF.w*(1.0/255.0); mat4 M = uBones[int(aBF.x)]; if (w > 0.0) M = M*(1.0 - w) + uBones[int(aBF.z)]*w;\n"
+  "  mat4 M = skin();\n"
   "  vUV = aUV; vFlags = fl; gl_Position = uVP * uModel * M * vec4(p, 1.0); }\n";
 static const char *FS_SHADOW =
   "#version 330 core\n"
@@ -600,7 +606,7 @@ static struct {
   unsigned mirFbo, mirTex, mirDepth, mirProg, mirVao, mirVbo; int mirW, mirH, mirOn, mirOk; float mirT; /* lusterko (r_mirror_*) */
   unsigned water, waUnd, waVao, waVbo, waIbo, waMap, waRip, waFbo, waTex, waDep, waQ; int waTier, waGen, waOn, waQon, waSeen, waCopyW, waCopyH; float waAt, waDry[16][4]; int waNd; /* woda (render_woda.h) */
   int smCasc;                  /* bieżąca kaskada + 1 podczas przebiegu cieni */
-  int smModel, smBones;
+  int smModel, smBones, smFold, wFold;
   /* drugi widok w kadrze (r_portal_*) */
   int poOn; unsigned poProg, poVao, poVbo; REnv poEnv; V3 poCam; M4 poView, poProj, poVP; float poRight[3], poUp[3], poK, poNight; int poSky;
 } R;
@@ -726,7 +732,7 @@ static void world_program(void) {
   if (R.world) { glDeleteProgram(R.world); uloc_forget(); }
   R.world = compile(VS_WORLD, fs, "world"); R.worldTier = t; R.nsK = 0; free(fs);
   unsigned w = R.world;
-  R.wVP = uloc(w, "uVP"); R.wModel = uloc(w, "uModel"); R.wNS = uloc(w, "uNS"); R.wBones = uloc(w, "uBones"); R.wTime = uloc(w, "uTime");
+  R.wVP = uloc(w, "uVP"); R.wModel = uloc(w, "uModel"); R.wNS = uloc(w, "uNS"); R.wBones = uloc(w, "uBones"); R.wFold = uloc(w, "uFold"); R.wTime = uloc(w, "uTime");
   R.wTex = uloc(w, "uTex"); R.wCam = uloc(w, "uCam"); R.wNL = uloc(w, "uNL"); R.wLPos = uloc(w, "uLPos"); R.wLCol = uloc(w, "uLCol"); R.wLDir = uloc(w, "uLDir");
   R.wAmbSky = uloc(w, "uAmbSky"); R.wAmbGround = uloc(w, "uAmbGround"); R.wSunDir = uloc(w, "uSunDir"); R.wSunCol = uloc(w, "uSunCol");
   R.wFogCol = uloc(w, "uFogCol"); R.wFogDens = uloc(w, "uFogDens"); R.wWet = uloc(w, "uWet"); R.wExp = uloc(w, "uExposure");
@@ -758,7 +764,7 @@ int r_init(void) {
   R.cone = compile(VS_CONE, FS_CONE, "cone");
   R.puff = compile(VS_PUFF, FS_PUFF, "puff");
   R.shadow = compile(VS_SHADOW, FS_SHADOW, "shadow"); opad_init();
-  R.smModel = uloc(R.shadow, "uModel"); R.smBones = uloc(R.shadow, "uBones");
+  R.smModel = uloc(R.shadow, "uModel"); R.smBones = uloc(R.shadow, "uBones"); R.smFold = uloc(R.shadow, "uFold");
   glGenVertexArrays(1, &R.coneVao);
   glGenBuffers(1, &R.coneVbo);
   glBindVertexArray(R.coneVao);
@@ -1167,7 +1173,7 @@ static void shadow_pass(int c, unsigned fb, int clr, const REnv *env, const RCam
   glUniform1f(uloc(R.shadow, "uTime"), clr ? 0 : g_time); /* zapamiętana mapa: liście bez kołysania, więc cień nie skacze przy odświeżeniu */
   glUniform1i(uloc(R.shadow, "uTex"), 0);
   M4 id = m4_identity();
-  glUniformMatrix4fv(R.smBones, 1, GL_FALSE, id.m);
+  glUniformMatrix4fv(R.smBones, 1, GL_FALSE, id.m); glUniform4i(R.smFold, KX_MAX_BONES, KX_MAX_BONES, 0, 0); glVertexAttrib4f(5, 0, 0, 0, 0);
   glActiveTexture(GL_TEXTURE0);
   glBindTexture(GL_TEXTURE_2D_ARRAY, R.worldTex);
 }
@@ -1276,7 +1282,7 @@ static void view_program(void) { /* program świata z kamerą, środowiskiem i c
   glActiveTexture(GL_TEXTURE0);
   glBindTexture(GL_TEXTURE_2D_ARRAY, R.worldTex);
   M4 id = m4_identity();
-  glUniformMatrix4fv(R.wBones, 1, GL_FALSE, id.m);
+  glUniformMatrix4fv(R.wBones, 1, GL_FALSE, id.m); glUniform4i(R.wFold, KX_MAX_BONES, KX_MAX_BONES, 0, 0); glVertexAttrib4f(5, 0, 0, 0, 0);
   glUniform1i(R.wNL, 0); R.nsK = 0;
 }
 static void view_begin(unsigned fbo, int w, int h, const REnv *env) {
@@ -1452,11 +1458,14 @@ static void glass_flush(void) {
 }
 
 void r_near_cut(float d) { if (!R.smCasc) glUniform1f(R.wNear, d); }
-void r_draw_bones(const GMesh *m, const M4 *model, const M4 *bones, int nb, uint32_t tint) {
+void r_draw_bones(const GMesh *m, const M4 *model, const M4 *bones, int nb, uint32_t tint) { r_draw_skin(m, model, bones, nb, KX_MAX_BONES, 0, 0, tint); }
+void r_draw_skin(const GMesh *m, const M4 *model, const M4 *bones, int nb, int mid, int a, int b, uint32_t tint) {
   if (!m || !m->n) return;
-  int bl = R.smCasc ? R.smBones : R.wBones;
+  int bl = R.smCasc ? R.smBones : R.wBones, fl = R.smCasc ? R.smFold : R.wFold, fold = nb < KX_MAX_BONES && (a || b);
+  if (fold) glUniform4i(fl, nb, mid, a, b);
   glUniformMatrix4fv(bl, nb > KX_MAX_BONES ? KX_MAX_BONES : nb, GL_FALSE, bones[0].m);
   r_draw(m, model, tint);
+  if (fold) glUniform4i(fl, KX_MAX_BONES, KX_MAX_BONES, 0, 0);
   M4 id = m4_identity();
   glUniformMatrix4fv(bl, 1, GL_FALSE, id.m);
 }
@@ -1963,7 +1972,7 @@ void rt_begin(RTarget *t, uint32_t clear) {
   glActiveTexture(GL_TEXTURE0);
   glBindTexture(GL_TEXTURE_2D_ARRAY, R.worldTex);
   M4 id = m4_identity();
-  glUniformMatrix4fv(R.wBones, 1, GL_FALSE, id.m);
+  glUniformMatrix4fv(R.wBones, 1, GL_FALSE, id.m); glUniform4i(R.wFold, KX_MAX_BONES, KX_MAX_BONES, 0, 0); glVertexAttrib4f(5, 0, 0, 0, 0);
 }
 static M4 portraitVP;
 /* portret: kamera patrzy z eye na target, oświetlenie studyjne (klucz + kontra), bez mgły */

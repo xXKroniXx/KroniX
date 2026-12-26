@@ -234,7 +234,10 @@ Struktura: `src/human.c`, `src/ruch.c` (postacie i animacje), `src/city.c`, `src
 
 Testy z obrazem (Linux, OSMesa): `./build/kronix_test --render --script plik.txt` — polecenie `shot x.bmp`
 zapisuje zrzut ekranu; `--wav utwór 30 x.wav` renderuje muzykę do pliku, a `KX_WAV=x.wav` cały dźwięk z testu.
-Wykrywacz skoków animacji: `debug animqa` + `KX_ANIMDBG=1`; kontrola klipów: `python3 tools/people/sprawdz.py`. Inne przełączniki: `engine/README.md`.
+Wykrywacz skoków animacji: `debug animqa` + `KX_ANIMDBG=1`; kontrola klipów: `python3 tools/people/sprawdz.py`.
+Przegląd stawów: `debug stawy` (każdy klip, rzecz i broń na pięciu budowach ciała: nadgarstki, łokcie, palce, rozciąganie skóry; idzie też w
+`tests/run.sh`), `debug stawy 1` … `debug stawy 0` mierzy to samo na żywo. Kości i skórę dłoni liczą `tools/people/kosci.py` i `skora.py`, chwyty broni i
+kierownicy `chwyt.py` (→ `src/chwyty.h`). Inne przełączniki: `engine/README.md`.
 
 Pomiar wydajności: `KX_BENCH=1 ./build/kronix_test --render --script plik.txt` z poleceniem `bench NAZWA KLATKI`.
 

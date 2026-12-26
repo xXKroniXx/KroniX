@@ -11,6 +11,7 @@ import zlib
 import numpy as np
 import trimesh
 
+import kosci
 import tailor as T
 from body import (ARM_L, ARM_R, FORE_L, FORE_R, HAIR, HAND_L, HAND_R, HEAD, JAW, LEG_L, LID, Body, base)
 from heads import WOODB, Head, canon, decimate, head_uv, tris
@@ -240,7 +241,7 @@ def add_skin(o, b, info, budget=(2600, 420, 90)):
         nb = T.smooth(0.026, 0.040, np.abs(P_[:, 0])) * (P_[:, 1] > info['neck'] - 0.03) * (b.G[i][:, [FORE_L, FORE_R, HAND_L, HAND_R]].sum(1) < 0.05)
         P_ = P_ - N * (0.0065 * nb)[:, None] - np.array([0, 0.004, 0]) * nb[:, None]
     hand = b.G[i][:, [HAND_L, HAND_R]].sum(1)
-    o.add(P_, vt, SK, F_SKIN, b.top2(i), [decimate(P_, t, x) for x in n], 1 - 0.0 * hand, N)
+    o.add(P_, vt, SK, F_SKIN, kosci.skin4(b.build, i, b.top2(i)), [decimate(P_, t, x) for x in n], 1 - 0.0 * hand, N)
 
 
 def one_outfit(key, b, fn, kw):
@@ -293,6 +294,7 @@ def part_bytes(o):
     b = struct.pack('<I', len(order)) + put16(pos) + put8(nrm) + put16(uv)
     b += put8(o.slot[order]) + put8(o.fab[order]) + put8(np.round(np.clip(o.sh[order], 0, 1) * 255))
     b += put8(o.b1[order]) + put8(o.b2[order]) + put8(np.round(np.clip(o.w2[order], 0, 0.5) * 255)) + put8(np.round(o.ed[order] * 255))
+    b += put8(o.b3[order]) + put8(o.b4[order]) + put8(np.round(o.w3[order] * 255)) + put8(np.round(o.w4[order] * 255))
     for f in F:
         b += struct.pack('<I', f.size) + put16(m[f].ravel())
     return b
@@ -305,12 +307,13 @@ def fit_key(a):
 
 def job_outfit(a):
     """strój: szycie + zacienienie zagłębień (z neutralną głową)"""
-    b = Body(**BODY[a['body']])
+    b = Body(**BODY[a['body']]); b.build = a['body']
     fn, kw = a['fit']
     o = one_outfit(fit_key(a), b, fn, kw)
     # ręce liczone osobno: cień dłoni wypalony na biodrze zostałby tam, gdy ręka się ruszy
     m = merged(o, b.P, tris(canon()['F']))
-    arm = np.isin(o.b1, [FORE_L, FORE_R, HAND_L, HAND_R]) | (np.isin(o.b1, [ARM_L, ARM_R]) & (o.P[:, 1] < b.piv[ARM_L][1] - 0.05))
+    palm = np.isin(o.b1, [HAND_L, HAND_R]) | (o.b1 >= kosci.HALF)
+    arm = palm | np.isin(o.b1, [FORE_L, FORE_R]) | (np.isin(o.b1, [ARM_L, ARM_R]) & (o.P[:, 1] < b.piv[ARM_L][1] - 0.05))
     va = np.r_[arm, np.zeros(len(m.vertices) - len(arm), bool)][m.faces]
     A = trimesh.Trimesh(m.vertices, m.faces[va.any(1)], process=False)
     B = trimesh.Trimesh(m.vertices, m.faces[~va.all(1)], process=False)
@@ -318,7 +321,7 @@ def job_outfit(a):
     # start promieni nad naszywkami: punkt pod guzikiem czy klapą nie robi ciemnej plamy na sąsiednim materiale
     k[~arm] = ao(o.P[~arm], o.N[~arm], B, off=0.0085)
     k[arm] = ao(o.P[arm], o.N[arm], A, off=0.0060)
-    k = np.where(np.isin(o.b1, [HAND_L, HAND_R]), 0.45 + 0.55 * k, k)
+    k = np.where(palm, 0.45 + 0.55 * k, k)
     o.sh = o.sh * k
     return o, b.piv
 
@@ -396,22 +399,10 @@ def main(only=None):
     for name, k, h, sh, a in chars:
         b += struct.pack('<24sII', name.encode(), k, a['face']) + h.piv.astype('<f4').tobytes()
         b += put16(np.round(h.P[idx] * Q)) + put8(np.round(h.N[idx] * 127)) + put8(np.round(sh * 255)) + part_bytes(h.o)
-    # dłonie: prawa zaciśnięta na rękojeści (dla każdej budowy ciała) i ręce do widoku z oczu
-    gr = {k: Body(**v, grip=1.0) for k, v in BODY.items()}
-    gr['#m1'] = Body(**BODY['m1'], grip=2.0)  # zwinięta pięść bohatera do walki wręcz (widok z oczu)
-    b += struct.pack('<I', len(gr))
-    for k, g in gr.items():
-        o = Out()
-        F = canonbody()
-        f = F[(g.G[:13380, HAND_R] > 0.35)[F].all(1)]
-        i, iv = np.unique(f, return_inverse=True)
-        t = tris(iv.reshape(-1, 4))
-        o.add(g.P[i], np.zeros((len(i), 2)) + g.P[i][:, :2] * 6, SK, F_SKIN, (np.full(len(i), 12),) * 2 + (np.zeros(len(i)),), [decimate(g.P[i], t, x) for x in (1300, 260, 60)], 1.0, vnormals(g.P[i], t))
-        o.done()
-        o.sh = ao(o.P, o.N, trimesh.Trimesh(o.P, o.F[0], process=False), 40)
-        j = g.jt
-        gc = (j['finger2-1.R'] + j['finger4-1.R'] + j['finger2-3.R'] + j['finger4-3.R']) / 4  # środek pięści
-        b += struct.pack('<8s', k.encode()) + g.piv.astype('<f4').tobytes() + gc.astype('<f4').tobytes() + part_bytes(o)
+    # dłonie: stawy, osie i zakresy dla każdej budowy ciała (układ chwytu)
+    b += struct.pack('<I', len(BODY))
+    for k in BODY:
+        b += struct.pack('<8s', k.encode()) + kosci.rig_bytes(k)
     z = zlib.compress(bytes(b), 9)
     open('../../assets/people/ludzie.bin', 'wb').write(struct.pack('<I', len(b)) + z)
     tr = [sum(len(f) for f in o.F[0:1]) for _, _, o in outs]

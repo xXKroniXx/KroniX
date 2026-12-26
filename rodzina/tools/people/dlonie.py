@@ -1,5 +1,6 @@
 """Dłoń bohatera do widoku z oczu: siatka z 17 kośćmi i skóra z paznokciami, zmarszczkami i ścięgnami (siatka CC0 MakeHuman).
 python3 dlonie.py KATALOG_ROBOCZY -> ../../assets/props/dlonie.bin, ../../assets/scans/dlon_{c,n}.jpg
+python3 dlonie.py KATALOG_ROBOCZY kosci -> same wagi kości w istniejącym dlonie.bin (po zmianie skora.py, bez wypalania tekstur)
 Układ jak w bron.py: środek pięści w (0,0,0), palce ku -z, kciuk ku +y, skala widoku z oczu 1,75. Prawa dłoń; lewa to odbicie."""
 import os
 import struct
@@ -21,9 +22,9 @@ OUT, SC = os.path.join(HERE, '..', '..', 'assets', 'props'), os.path.join(HERE, 
 WORK = sys.argv[1] if len(sys.argv) > 1 else '.'
 R, SCALE = 1024, 1.75
 
-def hand():
+def hand(build='m1'):
     """wspólna topologia: ściany dłoni i nadgarstka, wierzchołki, trójkąty"""
-    g = Body(**BODY['m1'], grip=1.0); F = canonbody(); f = F[(g.G[:13380, HAND_R] > 0.30)[F].all(1)]
+    g = Body(**BODY[build], grip=1.0); F = canonbody(); f = F[(g.G[:13380, HAND_R] > 0.30)[F].all(1)]
     i, iv = np.unique(f, return_inverse=True); return g, i, tris(iv.reshape(-1, 4))
 
 
@@ -36,6 +37,18 @@ def vnormals(P, F):
     for k in range(3):
         np.add.at(n, F[:, k], f)
     return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+
+
+def bones4(H, vm):
+    """numery czterech kości i wagi trzech ostatnich (u8), kolumnami"""
+    w = np.round(H.W4[vm] * 255); return b''.join(H.B4[vm][:, k].astype('u1').tobytes() for k in range(4)) + b''.join(w[:, k].astype('u1').tobytes() for k in (1, 2, 3))
+
+
+def reweight():
+    import chwyt
+    vm = np.load(os.path.join(WORK, 'dlonie.npz'))['vm']; p = f'{OUT}/dlonie.bin'; raw = zlib.decompress(open(p, 'rb').read()[4:]); name, la, fl, nv, ni = struct.unpack('<16sIIII', raw[8:40]); assert nv == len(vm)
+    a = 40 + nv * (6 + 3 + 4 + 1); b = a + nv * (7 if fl & 8 else 3); raw = raw[:8] + struct.pack('<16sIIII', name, la, 2 | 8, nv, ni) + raw[40:a] + bones4(chwyt.Hand(), vm) + raw[b:]
+    open(p, 'wb').write(struct.pack('<I', len(raw)) + zlib.compress(raw, 9)); print('dlonie.bin: nowe wagi', nv, 'wierzchołków')
 
 
 def main():
@@ -93,9 +106,9 @@ def main():
     pk = np.clip(palm * 1.5, 0, 1) * (info[:, 1] == 1); p3 = np.stack([(X @ ac) * 1900, (X @ ax) * 1900, np.zeros(len(X))], 1); w2 = np.abs(fbm(p3, 1 / 26.0, 2, 77) - 0.5); cr = np.exp(-(w2 / 0.010) ** 2) * pk; h -= 0.30 * cr; dark += 0.25 * cr
     # faktura skóry
     fine = fbm(mm, 1 / 0.85, 2, 3); mid = fbm(mm, 1 / 5.0, 3, 13); big = fbm(mm, 1 / 17.0, 2, 23); nn = 1 - np.clip(nail, 0, 1); h += (0.13 * (fine - 0.5) + 0.20 * (mid - 0.5)) * nn
-    base = np.array([0.500, 0.345, 0.268]); c = base * (0.88 + 0.24 * mid + 0.10 * (fine - 0.5) * 2)[:, None]; red = np.clip(red + 0.35 * np.clip(palm, 0, 1) + 0.5 * (big - 0.5), 0, 1.3)[:, None]
+    base = np.array([0.610, 0.460, 0.356]); c = base * (0.88 + 0.24 * mid + 0.10 * (fine - 0.5) * 2)[:, None]; red = np.clip(red + 0.35 * np.clip(palm, 0, 1) + 0.5 * (big - 0.5), 0, 1.3)[:, None]
     c = c * (1 - red * np.array([0.02, 0.24, 0.20])); c = c * (1 - 0.07 * vein[:, None] * np.array([1.2, 0.7, 0.3])); c = c * (1 - 0.75 * np.clip(dark, 0, 0.7))[:, None]
-    k = nail[:, None]; c = c * (1 - k) + k * np.array([0.62, 0.43, 0.355]) * (0.95 + 0.1 * mid)[:, None]; c = c * (1 - 0.40 * edge[:, None]); ro = 0.52 + 0.10 * (mid - 0.5) + 0.06 * np.clip(palm, 0, 1); ro = ro * (1 - nail) + 0.27 * nail
+    k = nail[:, None]; c = c * (1 - k) + k * np.array([0.70, 0.52, 0.435]) * (0.95 + 0.1 * mid)[:, None]; c = c * (1 - 0.40 * edge[:, None]); ro = 0.52 + 0.10 * (mid - 0.5) + 0.06 * np.clip(palm, 0, 1); ro = ro * (1 - nail) + 0.27 * nail
     # wysokość (mm) -> normalna: różnice w przestrzeni tekstury na siatce teksel po tekselu
     H, OK = np.zeros((R, R)), np.zeros((R, R), bool); H.ravel()[q] = h; OK.ravel()[q] = 1; H = bron.fill(H[..., None], OK, 4)[..., 0]; px = 1900 / tpu; gx, gy = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) / (2 * px), (np.roll(H, -1, 0) - np.roll(H, 1, 0)) / (2 * px)
     nx, ny = -gx.ravel()[q], gy.ravel()[q]; l = np.sqrt(nx * nx + ny * ny + 1); nx, ny = nx / l, ny / l
@@ -118,10 +131,10 @@ def main():
     sh = 0.40 + 0.60 * np.clip(vis / 96 * 1.1, 0, 1) ** 0.8; V = H.P * chwyt.K; NV = vnormals(V, F); NV = NV if ((V - V.mean(0)) * NV).sum() > 0 else -NV; f = FU
     if (np.cross(V[vm][f[:, 1]] - V[vm][f[:, 0]], V[vm][f[:, 2]] - V[vm][f[:, 0]]) * NV[vm][f[:, 0]]).sum() < 0:
         f = f[:, ::-1]
-    u8 = lambda a: np.round(a).astype('u1').tobytes(); w = np.round(H.w2 * 255); b = [struct.pack('<4sI', b'MOD1', 1), struct.pack('<16sIIII', b'DLON', 0, 2 | 4, len(vm), f.size), np.round(V[vm] * 8192).astype('<i2').tobytes(), np.round(NV[vm] * 127).astype('i1').tobytes(), np.round(np.clip(uv, 0, 1) * 65535).astype('<u2').tobytes(),
-         u8(sh[vm] * 255), u8(H.b1[vm]), u8(H.b2[vm]), u8(w[vm]), f.astype('<u2').tobytes()]
+    u8 = lambda a: np.round(a).astype('u1').tobytes(); b = [struct.pack('<4sI', b'MOD1', 1), struct.pack('<16sIIII', b'DLON', 0, 2 | 8, len(vm), f.size), np.round(V[vm] * 8192).astype('<i2').tobytes(), np.round(NV[vm] * 127).astype('i1').tobytes(), np.round(np.clip(uv, 0, 1) * 65535).astype('<u2').tobytes(),
+         u8(sh[vm] * 255), bones4(H, vm), f.astype('<u2').tobytes()]
     raw = b''.join(b); open(f'{OUT}/dlonie.bin', 'wb').write(struct.pack('<I', len(raw)) + zlib.compress(raw, 9)); print('dlonie.bin', len(raw) // 1024, 'KB')
 
 
 if __name__ == '__main__':
-    main()
+    reweight() if 'kosci' in sys.argv[2:] else main()

@@ -638,18 +638,19 @@ static void baked_open(Baked *k) {
   k->d = d && len > 4 ? kx_inflate(d + 4, len - 4, (int)le32(d) + 64, &k->n) : NULL;
   if (k->d && (k->n != (int)le32(d) || memcmp(k->d, "MOD1", 4))) { kx_jpg_free(k->d); k->d = NULL; }
 }
-/* flagi modelu: 1 = liście z alfą (widać z obu stron), 2 = ósmy kanał to cień własny, nie świecenie, 4 = kości (dwie na wierzchołek i waga drugiej) */
-static int baked_model(Baked *k, const char *name, MB *out) {
+/* flagi modelu: 1 = liście z alfą (widać z obu stron), 2 = ósmy kanał to cień własny, nie świecenie, 8 = cztery kości na wierzchołek i wagi trzech ostatnich (trzecia i czwarta trafiają do *s4, do zwolnienia) */
+static int baked_model(Baked *k, const char *name, MB *out, uint8_t **s4) {
   int found = 0;
   if (!k->open) baked_open(k);
   if (!k->d) return 0;
   for (const unsigned char *p = k->d + 8, *end = k->d + k->n; p + 32 <= end;) {
     int layer = (int)le32(p + 16), fl = (int)le32(p + 20), nv = (int)le32(p + 24), ni = (int)le32(p + 28);
-    const unsigned char *P = p + 32, *N = P + nv * 6, *T = N + nv * 3, *E = T + nv * 4, *B = E + nv, *I = B + (fl & 4 ? nv * 3 : 0), *nx = I + ni * 2;
+    const unsigned char *P = p + 32, *N = P + nv * 6, *T = N + nv * 3, *E = T + nv * 4, *B = E + nv, *I = B + (fl & 8 ? nv * 7 : 0), *nx = I + ni * 2;
     if (nv < 0 || ni < 0 || nx > end) return found;
     if (strncmp((const char *)p, name, 16)) { p = nx; continue; }
     int flat = layer >= 254; uint32_t fc = layer == 254 ? 0xFF2C2E33 : 0xFF5E3820; /* uproszczona broń: jednolity metal albo drewno */
     for (int side = 0; side < (fl & 1 ? 2 : 1); side++) {
+      uint8_t *s = NULL; if (s4 && fl & 8) s = *s4 = (uint8_t *)realloc(*s4, (size_t)(out->n + ni) * 4), s += out->n * 4;
       Vert *v = mb_push(out, ni);
       for (int m = 0; m < ni; m++) {
         int o = side ? m - m % 3 + 2 - m % 3 : m, i = I[o * 2] | I[o * 2 + 1] << 8; Vert *q = &v[m];
@@ -659,15 +660,16 @@ static int baked_model(Baked *k, const char *name, MB *out) {
         q->uv[2] = (float)(flat ? (layer == 254 ? L_METAL : L_WOOD) : k->base + layer);
         for (int c = 0; c < 3; c++) q->c[c] = flat ? (uint8_t)(fc >> (16 - 8 * c)) : fl & 2 ? E[i] : 255;
         q->c[3] = fl & 2 ? 0 : E[i]; q->flags = fl & 1 ? VF_ALPHATEST : 0;
-        if (fl & 4) { q->bone = B[i]; q->bone2 = B[nv + i]; q->w2 = B[nv * 2 + i]; }
+        if (fl & 8) { q->bone = B[i]; q->bone2 = B[nv + i]; q->w2 = B[nv * 4 + i]; if (s) { s[m * 4] = B[nv * 2 + i]; s[m * 4 + 1] = B[nv * 3 + i]; s[m * 4 + 2] = B[nv * 5 + i]; s[m * 4 + 3] = B[nv * 6 + i]; } }
       }
     }
     found = 1; p = nx; /* część może mieć kilka materiałów pod tą samą nazwą */
   }
   return found;
 }
-static int scan_model(const char *name, MB *out) { return baked_model(&BK[0], name, out); }
-int weapon_part(const char *name, MB *out) { return baked_model(&BK[strncmp(name, "DLON", 4) ? 1 : 2], name, out); }
+static int scan_model(const char *name, MB *out) { return baked_model(&BK[0], name, out, NULL); }
+int weapon_part(const char *name, MB *out) { return baked_model(&BK[1], name, out, NULL); }
+int hand_part(MB *out, uint8_t **skin4) { return baked_model(&BK[2], "DLON", out, skin4); } /* dłoń z widoku oczu: 33 kości, cztery na wierzchołek */
 /* Karoserie (tools/props/auta.py): jedna siatka na model, barwę i materiał części nadaje tabela.
  * part: 1 = sam lakier (biały, barwa z r_draw), 2 = reszta bez szyb, 4 = szyby (r_draw_glass); 3 = lakier w kolorze paint i reszta. */
 static unsigned char *carB; static int carBn;

@@ -40,7 +40,7 @@ typedef struct {
 } Vert;
 
 typedef struct { Vert *v; int n, cap; } MB; /* budowniczy siatki */
-typedef struct { unsigned vao, vbo, ebo; int n, cap; int ni, wide; int nmid, nbig; /* gm_stream_*: tyle pierwszych indeksów wystarcza z daleka */ float bmin[3], bmax[3]; } GMesh; /* ni > 0: siatka indeksowana (wide: 32 bity) */
+typedef struct { unsigned vao, vbo, ebo, sbo; int n, cap; int ni, wide; int nmid, nbig; /* gm_stream_*: tyle pierwszych indeksów wystarcza z daleka */ float bmin[3], bmax[3]; } GMesh; /* ni > 0: siatka indeksowana (wide: 32 bity) */
 
 void mb_init(MB *b);
 void mb_free(MB *b);
@@ -86,7 +86,9 @@ void mb_colorize_ao(MB *b, float (*ao)(float x, float y, float z));
 GMesh gm_upload(const MB *b);              /* statyczna: łączy powtórzone wierzchołki i dodaje indeksy (gładkie siatki: ~5x mniej pracy i pamięci GPU) */
 GMesh gm_upload_raw(const MB *b);          /* bez sklejania: do siatek wysyłanych w trakcie gry (strumieniowanie), gdy liczy się czas klatki */
 /* gotowa siatka z indeksami w kilku poziomach szczegółu na wspólnym buforze wierzchołków (postacie, pojazdy z plików) */
-void gm_upload_lods(GMesh *out, int nlod, const Vert *v, int nv, const uint16_t *const *idx, const int *ni);
+void gm_upload_lods(GMesh *out, int nlod, const Vert *v, int nv, const uint16_t *const *idx, const int *ni, const uint8_t *skin4);
+/* skin4: po 4 bajty na wierzchołek (trzecia i czwarta kość, ich wagi 0..255; reszta wagi należy do Vert.bone i bone2); NULL = dwie kości wystarczą */
+GMesh gm_upload_skin(const MB *b, const uint8_t *skin4);
 /* strumieniowanie, krok 1 (sam procesor): szybkie sklejanie + trójkąty od największych. Porcjami po budget wierzchołków: from = 0 zaczyna,
  * potem podawaj zwróconą wartość; gotowe, gdy wynik > b->n */
 int gm_stream_prepare(const MB *b, int from, int budget);
@@ -213,13 +215,15 @@ void r_glass_wet(const RGlassWet *w);
  * (x,y,z) środek, r promień, (dx,dy,dz) przesunięcie w środku, rough 0..1 pogniecenie i otarcie. n = 0 wyłącza.
  * Tablica d musi żyć do końca klatki (szyby rysują się później). */
 typedef struct { float x, y, z, r, dx, dy, dz, rough; } RDent;
-#define KX_MAX_BONES 36 /* kości jednej siatki w r_draw_bones (dłoń z półobrotami stawów: 33) */
+#define KX_MAX_BONES 100 /* kości jednej siatki w r_draw_bones (człowiek z palcami, półobrotami stawów i skrętem ramion: 100) */
 #define R_MAXDENT 12
 void r_deform(const RDent *d, int n);
 void r_water_dry(V3 c, V3 x, V3 y, V3 z, V3 he); /* co klatkę, do 4: wnętrze bez lustra wody (kabina auta): środek, osie, połówki wymiarów */
 void r_water(float at);   /* woda z kx_water: rysuje się po scenie, przed szkłem; at = sekundy od ostatniego kroku logiki */
 void r_near_cut(float d); /* piksele bliżej kamery niż d znikają (własne ciało w widoku z oczu); 0 = wyłącz po narysowaniu */
 void r_draw_bones(const GMesh *m, const M4 *model, const M4 *bones, int nbones, uint32_t tint);
+/* jak wyżej, ale wierzchołki przypięte do kości, których nie podano (numer >= nbones), idą za kością a (numery < mid) albo b: daleka postać nie wysyła palców */
+void r_draw_skin(const GMesh *m, const M4 *model, const M4 *bones, int nbones, int mid, int a, int b, uint32_t tint);
 void r_glow(float x, float y, float z, float size, float r, float g, float b); /* addytywna poświata */
 void r_glow_flush(void);
 void r_rain(float intensity);

@@ -56,7 +56,7 @@ float kxb_wheel_turn(float steer, float maxSteer) {
   float x = maxSteer > 0 ? steer / maxSteer : 0; x = x < -1 ? -1 : x > 1 ? 1 : x; return KXB_LOCK * x * (1.5f - 0.5f * fabsf(x));
 }
 float kxb_wheel_at(int right, float angle) { /* dłoń jedzie z wieńcem; ta, która schodzi na sam dół, czeka i przepuszcza go przez palce */
-  float a = KXB_HOLD + (right ? angle : -angle), lo = -0.82f, r = 0.26f; return a < lo ? lo - r * tanhf((lo - a) / r) : a;
+  float a = KXB_HOLD + (right ? angle : -angle), lo = -0.86f, r = 0.30f; return a < lo ? lo - r * tanhf((lo - a) / r) : a;
 }
 void kxb_wheel_grip(const KxSeat *s, int right, float angle, V3 *p, V3 *bar) {
   float k = right ? 1.0f : -1.0f, a = kxb_wheel_at(right, angle), u = k * cosf(a) * s->wheelR, v = sinf(a) * s->wheelR, ct = cosf(s->wheelTilt), st = sinf(s->wheelTilt);
@@ -72,7 +72,7 @@ static void finish(const KxSeat *s, KxStance *o) {
   for (int k = 0; k < 2; k++) { o->foot[k].z *= m; o->footYaw[k] *= -m; o->hand[k].z *= m; o->bar[k].z *= m; if (o->bar[k].y < 0) o->bar[k] = v3mul(o->bar[k], -1); }
   if (sw) {
 #define SWP(T, a) { T q = a[0]; a[0] = a[1]; a[1] = q; }
-    SWP(V3, o->foot) SWP(float, o->footYaw) SWP(float, o->footPitch) SWP(V3, o->hand) SWP(V3, o->bar) SWP(float, o->handW) SWP(float, o->grip)
+    o->rim = (o->rim & 1) << 1 | o->rim >> 1; SWP(V3, o->foot) SWP(float, o->footYaw) SWP(float, o->footPitch) SWP(V3, o->hand) SWP(V3, o->bar) SWP(float, o->handW) SWP(float, o->grip)
 #undef SWP
   }
   if (s->wheel && o->wheelW > 0) for (int k = 0; k < 2; k++) {
@@ -98,6 +98,8 @@ static void hand_to(KxStance *o, int k, V3 p, V3 bar, float w) {
   if (o->handW[k] < 0.001f) { o->hand[k] = p; o->bar[k] = bar; } else { o->hand[k] = lv(o->hand[k], p, w); o->bar[k] = v3norm(lv(o->bar[k], bar, w)); }
   o->handW[k] = fmaxf(o->handW[k], w); o->grip[k] = w > 0.86f ? 1 : w > 0.10f ? 0 : o->grip[k]; /* w drodze dłoń jest otwarta */
 }
+static int on_rim(const KxSeat *s) { return v3dot(s->restBar, s->restBar) > 0.1f ? 2 : 0; }
+static V3 rest_bar(const KxSeat *s) { return on_rim(s) ? s->restBar : v3(0, 0, 1); }
 static V3 bar_door(const KxSeat *s, float open) { float a = open * s->maxOpen; return v3(cosf(a), 0, -sinf(a)); } /* wzdłuż skrzydła drzwi */
 
 void kxb_enter(const KxSeat *s, const KxFigure *f, float t, KxStance *o) {
@@ -138,7 +140,7 @@ void kxb_enter(const KxSeat *s, const KxFigure *f, float t, KxStance *o) {
   hand_to(o, 0, door_w(s, grip_edge(s), o->door), up, S(t, 0.84f, 1.12f));
   hand_to(o, 0, door_w(s, s->pull, o->door), bar_door(s, o->door), S(t, 1.98f + d, 2.28f + d));
   float re = S(t, 1.10f + (st ? 0.10f : 0), 1.50f + d * 0.8f); V3 rs = s->rest;
-  hand_to(o, 1, rs, v3(0, 0, 1), re);
+  hand_to(o, 1, rs, rest_bar(s), re); o->rim |= on_rim(s);
   float sl = s->slide != 0 ? 1 : 0;
   if (sl > 0) { /* przesiadka na drugi fotel */
     float a = 2.86f + d, k = S(t, a, a + 0.52f), b = hump(t, a, a + 0.2f, a + 0.3f, a + 0.55f);
@@ -175,6 +177,7 @@ void kxb_mix(KxStance *o, const KxStance *a, float w) {
     if (a->handW[k] > 0.02f) { if (o->handW[k] > 0.02f) { o->hand[k] = lv(o->hand[k], a->hand[k], w); o->bar[k] = v3norm(lv(o->bar[k], a->bar[k], w)); } else { o->hand[k] = a->hand[k]; o->bar[k] = a->bar[k]; } }
     MX(handW[k]); if (w > 0.5f) o->grip[k] = a->grip[k];
   }
+  if (w > 0.5f) o->rim = a->rim;
 #undef MX
 }
 
@@ -212,13 +215,13 @@ void kxb_exit(const KxSeat *s, const KxFigure *f, float t, KxStance *o) {
   hand_to(o, 0, door_w(s, s->pull, o->door), bar_door(s, o->door), S(t, 0.0f, 0.24f));
   hand_to(o, 0, door_w(s, grip_edge(s), o->door), v3(0, 1, 0), S(t, 0.62f, 0.92f));
   o->handW[0] *= 1 - S(t, 2.42f + d, 2.74f + d);
-  hand_to(o, 1, s->rest, v3(0, 0, 1), S(t, 0.42f, 0.70f)); o->handW[1] *= 1 - S(t, 1.18f, 1.52f);
+  hand_to(o, 1, s->rest, rest_bar(s), S(t, 0.42f, 0.70f)); o->rim |= on_rim(s); o->handW[1] *= 1 - S(t, 1.18f, 1.52f);
   if (s->wheel) o->wheelW = 1 - (sl > 0 ? S(t0, 0, 0.25f) : 0);
   if (s->wheel && sl <= 0) { /* każda ręka puszcza koło, gdy ma co robić */
     float a = 1 - S(t, 0.0f, 0.20f), b = 1 - S(t, 0.42f, 0.66f); int L = s->side < 0 ? 0 : 1; o->wheelW = 0; finish(s, o);
     for (int k = 0; k < 2; k++) { float w = k == L ? a : b; if (w <= 0) continue; V3 p, r; kxb_wheel_grip(s, k, 0, &p, &r);
       if (o->handW[k] < 0.02f) { o->hand[k] = p; o->bar[k] = r; } else { o->hand[k] = lv(o->hand[k], p, w); o->bar[k] = v3norm(lv(o->bar[k], r, w)); }
-      o->handW[k] = fmaxf(o->handW[k], w); o->grip[k] = w > 0.8f ? 1 : o->grip[k]; }
+      o->handW[k] = fmaxf(o->handW[k], w); o->grip[k] = w > 0.8f ? 1 : o->grip[k]; if (w > 0.5f) o->rim |= 1 << k; }
     return;
   }
   finish(s, o);

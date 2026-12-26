@@ -224,7 +224,7 @@ class Body:
                 for k in range(3):
                     a = np.radians(relax[f][k] * max(1 - grip, 0) + hold[f][k] * min(grip, 1))
                     b = f'finger{f}-{k + 1}{s}'
-                    axis = fl if f > 1 else np.cross(pt(b, 'tail') - pt(b), fl) * 0.7 + fl * 0.6 * np.linalg.norm(pt(b, 'tail') - pt(b))
+                    axis = fl if f > 1 else np.cross(pt(b, 'tail') - pt(b), fl) * (0.7 if s == '.R' else -0.7) + fl * 0.6 * np.linalg.norm(pt(b, 'tail') - pt(b))
                     turn(sub[b], rot_axis(axis, a if f > 1 else a), pt(b))
             # nogi: stopy pod biodrami, palce lekko na zewnątrz
             hip = pt('upperleg01' + s)

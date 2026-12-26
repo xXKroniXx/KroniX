@@ -1,0 +1,3 @@
+log stawy: każdy klip, każda rzecz i broń na pięciu budowach ciała w ludzkim zakresie ruchu, skóra dłoni bez rozciągania
+expect stawy 0
+quit
