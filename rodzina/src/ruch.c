@@ -42,6 +42,8 @@ static const char *const SIT[HG_COUNT] = {"sit_idle sit_rest sit_look sit_relax 
 static short vWalk[HG_COUNT][NV], vRun[HG_COUNT][NV], vIdle[HG_COUNT][NV], vTalk[HG_COUNT][NV], vSit[HG_COUNT][NV], vDance[5];
 static int nWalk[HG_COUNT], nRun[HG_COUNT], nIdle[HG_COUNT], nTalk[HG_COUNT], nSit[HG_COUNT];
 static short cFall, cPiano, cBox;
+#define KXA_MAXCLIP_G 320
+static void fists_init(void);
 
 static int split(const char *s, short *out) {
   int n = 0;
@@ -64,7 +66,19 @@ void ruch_init(void) {
     nWalk[g] = split(WALK[g], vWalk[g]); nRun[g] = split(RUN[g], vRun[g]); nIdle[g] = split(IDLE[g], vIdle[g]); nTalk[g] = split(TALK[g], vTalk[g]); nSit[g] = split(SIT[g], vSit[g]);
   }
   short d5[NV]; split("dance1 dance2 dance3 dance4 dance5", d5); memcpy(vDance, d5, sizeof vDance);
-  cFall = (short)kxa_find(&LIB, "fall_slip"); cPiano = (short)kxa_find(&LIB, "piano"); cBox = (short)kxa_find(&LIB, "box_idle");
+  cFall = (short)kxa_find(&LIB, "fall_slip"); cPiano = (short)kxa_find(&LIB, "piano"); cBox = (short)kxa_find(&LIB, "box_idle"); fists_init();
+}
+/* przy jakich klipach dłonie są zaciśnięte: bójka, chwyt za kołnierz, pukanie, trzymanie za ramię; 1 lewa, 2 prawa */
+static unsigned char fistOf[KXA_MAXCLIP_G];
+static void fists_init(void) {
+  static const struct { const char *n; int m; } F[] = {{"box_idle", 3}, {"box_idle2", 3}, {"box_combo", 3}, {"punch_a", 3}, {"punch_b", 3}, {"punch_c", 3}, {"collar_grab", 3}, {"car_drag", 3}, {"knock", 2}, {"hold_arm", 2}, {"car_pick", 2}};
+  for (unsigned i = 0; i < sizeof F / sizeof F[0]; i++) { int c = kxa_find(&LIB, F[i].n); if (c >= 0 && c < KXA_MAXCLIP_G) fistOf[c] = (unsigned char)F[i].m; }
+}
+int ruch_fists(const HumanPose *p) {
+  int c = p->anim == AN_CLIP ? p->clip : (p->anim == AN_AIM || p->anim == AN_SHOOT) && p->weapon == 0 ? cBox : -1, m = c >= 0 && c < KXA_MAXCLIP_G ? fistOf[c] : 0;
+  if (p->mirror && m && m < 3) m = 3 - m;
+  if (p->st && p->st->a.over > 0 && p->st->a.ow > 0.35f && p->st->a.over <= KXA_MAXCLIP_G) m |= fistOf[p->st->a.over - 1];
+  return m;
 }
 int human_clip(const char *name) { return kxa_find(&LIB, name); }
 float human_clip_dur(int c) { return c >= 0 && c < LIB.nclip ? LIB.clip[c].dur : 0; }

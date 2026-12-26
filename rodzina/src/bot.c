@@ -6,6 +6,7 @@
 #include <string.h>
 #include "kx_coll.h"
 #include "kx_phys.h"
+#include "law_int.h"
 
 int g_bot;
 #define BW 400
@@ -176,10 +177,39 @@ static void sneak(float gx, float gz, float r) {
 static float goX, goZ;
 void bot_go(float x, float z) { goX = x; goZ = z; g_bot = 3; } /* tylko dojście do punktu, ze śladem */
 
+/* pomiar trudności policji: przeciętny gracz ucieka przed pościgiem — biegnie albo jedzie tam, gdzie najmniej niebieskich,
+ * i wyrywa się z opóźnieniem jak człowiek. Wypisuje, czy zwiał, po ilu sekundach i ile razy go złapano. `debug ucieczka ODZNAKI` */
+static struct { int stars, t, grabs, wasGrab, react, goalT, top, hp0, shoves; float gx, gz, dist, ox, oz, held; } Fl;
+void bot_flee(int stars) { memset(&Fl, 0, sizeof Fl); Fl.stars = stars; Fl.top = stars; Fl.hp0 = H.hp + H.armor; Fl.ox = W.px; Fl.oz = W.pz; g_bot = 4; law_wanted(stars); }
+static float flee_cops(float x, float z) { /* odległość najbliższego policjanta albo radiowozu */
+  float b = 1e9f; for (int i = 0; i < NCOP; i++) { Ent *e = patrol_ent(i); if (e) b = fminf(b, (e->x - x) * (e->x - x) + (e->z - z) * (e->z - z)); }
+  for (int i = 0; i < cars_count(); i++) { CarInfo c; if (i != car_player() && cars_info(i, &c) && c.cop) b = fminf(b, (c.x - x) * (c.x - x) + (c.z - z) * (c.z - z)); }
+  return sqrtf(b);
+}
+static void flee_goal(int car) {
+  float best = -1e9f; for (int k = 0; k < 40; k++) {
+    float a = rand() % 628 / 100.0f, r = car ? 45 + rand() % 60 : 18 + rand() % 22, x = W.px + sinf(a) * r, z = W.pz + cosf(a) * r; if (x < 4 || z < 4 || x > S.maps[W.map].w - 4 || z > S.maps[W.map].h - 4 || cell_solid((int)x, (int)z)) continue;
+    float q = fminf(flee_cops(x, z), 60) + fminf(flee_cops(W.px + sinf(a) * 5, W.pz + cosf(a) * 5), 12) * 2.5f - (car ? 0 : 6 * world_los(W.px, W.pz, x, z)); if (q > best) { best = q; Fl.gx = floorf(x) + 0.5f; Fl.gz = floorf(z) + 0.5f; }
+  }
+  Fl.goalT = 0;
+}
+static void flee_frame(void) {
+  int car = car_player() >= 0, st = patrol_stage(0), end = H.hp <= 0 || g_mode == MODE_GAMEOVER ? 3 : st ? 1 : !law_stars() ? 2 : Fl.t > 60 * 180 ? 4 : 0; static const char *const E[] = {"", "ARESZT", "UCIEKŁ", "POSTRZELONY", "TRWA"};
+  Fl.dist += sqrtf((W.px - Fl.ox) * (W.px - Fl.ox) + (W.pz - Fl.oz) * (W.pz - Fl.oz)); Fl.ox = W.px; Fl.oz = W.pz; if (law_stars() > Fl.top) Fl.top = law_stars();
+  if (end) { printf("[ucieczka] odznaki %d (szczyt %d) %s po %.0f s, droga %.0f, chwytów %d, stracone zdrowie %d%s\n", Fl.stars, Fl.top, E[end], Fl.t / 60.0f, Fl.dist, Fl.grabs, Fl.hp0 - H.hp - H.armor, car ? ", w aucie" : ""); fflush(stdout); g_bot = 0; cars_pilot(0, 0, 0); return; }
+  Fl.t++; if (g_mode != MODE_WORLD || W.trans) return;
+  int gr = patrol_stage(2); if (gr && !Fl.wasGrab) { Fl.grabs++; Fl.react = 20 + rand() % 14; } Fl.wasGrab = gr;
+  if (gr) { if (--Fl.react <= 0) { press(BTN_FIRE); Fl.react = 16 + rand() % 12; } return; } /* reakcja po ok. 0,45 s, potem trzy kliknięcia na sekundę */
+  if (!Fl.gx || (car && Fl.goalT > 60 && cars_pilot_there()) || (W.px - Fl.gx) * (W.px - Fl.gx) + (W.pz - Fl.gz) * (W.pz - Fl.gz) < (car ? 64 : 2) || ++Fl.goalT > (car ? 60 * 25 : 60 * 9) || (Fl.goalT % 90 == 0 && !car && flee_cops(W.px, W.pz) < 2.5f)) flee_goal(car);
+  if (KX_ENV("KX_BOTDBG") && Fl.t % 60 == 0) { CarInfo c = {0}; if (car) cars_info(car_player(), &c); printf("[ucieczka] %3d s (%.0f %.0f) v %.1f cel %.0f %.0f glina %.1f hp auta %.0f odznaki %d widzą %.1f szukają %.1f\n", Fl.t / 60, W.px, W.pz, c.speed, Fl.gx, Fl.gz, flee_cops(W.px, W.pz), c.hp, law_stars(), L.seenT, L.searchT); }
+  if (car) cars_pilot(Fl.gx, Fl.gz, 2); else walk(Fl.gx, Fl.gz, 0.6f);
+}
+
 static int helpT;
 void bot_frame(void) {
   MisInfo q;
   memset(in.held, 0, sizeof in.held); memset(in.pressed, 0, sizeof in.pressed); memset(in.rep, 0, sizeof in.rep); in.click = 0;
+  if (g_bot == 4) { flee_frame(); return; }
   mission_info(&q);
   if (g_bot == 3) { if (g_frame % 20 == 0) printf("[bot] %.2f,%.2f yaw %.2f v %.2f,%.2f gy %.2f\n", W.px, W.pz, W.yaw, W.vx, W.vz, W.gy); if (walk(goX, goZ, 0.4f)) g_bot = 0; return; }
   if (g_mode == MODE_GAMEOVER) {

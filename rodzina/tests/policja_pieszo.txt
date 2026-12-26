@@ -1,0 +1,38 @@
+wait 10
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+debug time 13
+debug warp miasto 164 115 1
+debug cash -5000
+wait 60
+log ręce do góry: spokojne zatrzymanie, konwój do radiowozu, krótszy wyrok
+debug auto patrol 8
+wait 20
+debug crime 0
+until stars 1 900
+press n
+until scenap 4 2400
+expect gliny 2
+until scenap 5 600
+until scenap 6 2400 a
+until scenap 7 1500
+until wyrok 7 6000 a
+until wyrok 0 6000 a jump
+expect stars 0
+log szarpanina: funkcjonariusz łapie za kołnierz, gracz się wyrywa, potem areszt
+debug warp miasto 164 115 1
+wait 60
+debug auto patrol 7
+wait 20
+debug crime 0
+debug crime 0
+until chwyt 1 2400
+wait 20
+until chwyt 0 200 fire
+until scenap 4 3000
+until wyrok 7 12000 a
+until wyrok 0 6000 a jump
+expect stars 0
+quit

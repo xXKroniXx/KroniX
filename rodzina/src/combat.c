@@ -98,7 +98,7 @@ static void kill_ent(Ent *e, int byPlayer) {
     hitD = v3(0, 0, 0); }
   e->state = 0;
   sfx_play(SFX_DIE);
-  if (byPlayer && e->cop) law_crime(CR_COPKILL, e->x, e->z);
+  if (byPlayer && e->cop) law_crime(H.weapon == WPN_FISTS && car_player() < 0 ? CR_COPHIT : CR_COPKILL, e->x, e->z); /* pięściami tylko ogłuszony */
   if (byPlayer && e->enemyDef >= 0 && e->hostile) {
     int cash = S.enemies[e->enemyDef].cash;
     if (cash > 0) {
@@ -551,7 +551,8 @@ void combat_draw_view(void) {
   float pt = C.punchT > 0 ? (PUNCH_T - C.punchT + g_alpha) / PUNCH_T : 1, punch = pt < 0.12f ? -pt / 0.12f * 0.6f : pt < 0.36f ? (pt - 0.12f) / 0.24f : pt < 1 ? (1 - pt) / 0.64f : 0;
   if (punch > 0) punch = punch * punch * (3 - 2 * punch);
   WeaponView v = {.weapon = H.weapon, .flash = C.flashT > 0, .bob = W.bobT, .kick = C.kick / 14.0f, .reload = reload, .rounds = C.reloadN, .empty = C.reloadE, .swap = swap, .since = C.since + g_alpha, .clip = H.clip[H.weapon], .raise = C.raise * (1 - low), .guard = C.guard,
-                  .block = C.blockT / 12.0f, .punch = punch, .hand = C.hand, .hook = C.combo % 3 == 0 && C.combo > 0, .aim = C.aim};
+                  .block = C.blockT / 12.0f, .punch = punch, .hand = C.hand, .hook = C.combo % 3 == 0 && C.combo > 0, .aim = C.aim, .up = patrol_hands()};
+  if (patrol_holds()) v.swap = fmaxf(v.swap, patrol_hands() > 0 ? 0 : 1);
   r_viewmodel_begin(52);
   weapon_draw_fpp(&v);
   r_viewmodel_end();

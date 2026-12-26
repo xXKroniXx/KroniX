@@ -58,7 +58,7 @@ static int event_var(EntDef *d) {
 void world_refresh_visibility(void) {
   for (int i = 0; i < W.n; i++) {
     Ent *e = &W.ents[i];
-    if (!e->d) continue;
+    if (!e->d || (e->cop && !e->vis)) continue; /* policjant siedzi w radiowozie */
     int prev = e->vis;
     e->vis = ent_cond(e->d) && (!e->dead || e->d->type == ENT_MOB);
     if (e->d->type == ENT_EVENT && e->d->once) {
@@ -565,6 +565,7 @@ int world_reach_test(void) {
 }
 static void update_player(void) {
   if (station_busy()) { station_control(); return; } /* ręka z pistoletem przy dystrybutorze albo wlewie */
+  if (patrol_scene()) { W.bob = 0; W.ppx = W.px; W.ppz = W.pz; return; } /* zatrzymany: prowadzi go policja */
   if (akcja_active() || domy_busy() || cars_is_captive()) { W.bob = 0; if (!cars_is_captive()) { W.ppx = W.px; W.ppz = W.pz; } return; } /* scena przy aucie albo grzebanie w zamku */
   if (car_player() >= 0) {
     /* za kierownicą: auto prowadzi vehicle.c, tu tylko zdarzenia i menu */
@@ -599,7 +600,7 @@ static void update_player(void) {
   }
   W.crouch += ((in.held[BTN_CROUCH] ? 1.0f : 0.0f) - W.crouch) * 0.22f;
   float careful = fmaxf(combat_guard(), combat_aim()); /* w gardzie i przy celowaniu idzie się powoli */
-  float spd = (in.held[BTN_CROUCH] ? 1.05f : in.held[BTN_RUN] && careful < 0.4f ? 2.9f : 1.7f) / 60.0f * (1 - 0.42f * careful) * g_spaceK;
+  float spd = (in.held[BTN_CROUCH] ? 1.05f : in.held[BTN_RUN] && careful < 0.4f ? 2.9f : 1.7f) / 60.0f * (1 - 0.42f * careful) * g_spaceK * patrol_slow();
   float fx = sinf(W.yaw), fz = cosf(W.yaw);
   float rx = -cosf(W.yaw), rz = sinf(W.yaw);
   float mx = 0, mz = 0;
@@ -635,7 +636,7 @@ static void update_player(void) {
   }
   W.gy = world_ground_at(W.px, W.gy, W.pz);
   /* skok (Spacja): wysokość ok. 45 cm, lądowanie z lekkim ugięciem kamery */
-  if (in.pressed[BTN_JUMP] && !air && !W.seated && W.crouch < 0.3f) { W.vy = 1.55f; W.jumpY = 0.001f; }
+  if (in.pressed[BTN_JUMP] && !patrol_holds() && !air && !W.seated && W.crouch < 0.3f) { W.vy = 1.55f; W.jumpY = 0.001f; }
   if (W.jumpY > 0) {
     W.jumpY += W.vy / 60.0f;
     W.vy -= 5.16f / 60.0f;
@@ -794,7 +795,7 @@ void world_update(void) {
   if (!script_blocking()) {
     update_player();
     if (g_mode != MODE_WORLD) return;
-    if (!W.seated && !W.ride && !akcja_active() && !station_holding()) combat_update();
+    if (!W.seated && !W.ride && !akcja_active() && !station_holding() && !patrol_scene() && !patrol_holds()) combat_update();
   }
   station_update(1 / 60.0f);
   cars_update();
@@ -927,6 +928,7 @@ static void draw_ent(Ent *e) {
     else if (e->talkT > 0) { p.anim = AN_TALK; p.prop = 0; }
     if (e->talkT > 0 && !e->d->lie) { p.look = 1; p.lx = W.px; p.lz = W.pz; p.ly = -0.04f; }
   }
+  if (e->cop) patrol_pose(e, &p);
   scena_pose(e, &p);
   if (p.anim == AN_AIM || p.anim == AN_SHOOT) {
     float d = sqrtf(dx * dx + dz * dz);
@@ -960,7 +962,7 @@ static void draw_scene(int what) {
   if (!(what & 2)) return;
   r_tag("rekwizyty"); city_draw_props();
   r_tag("auta"); cars_draw();
-  akcja_draw(); crew_draw(); kompan_draw(); akcja_trunk_draw();
+  akcja_draw(); crew_draw(); kompan_draw(); patrol_draw(); akcja_trunk_draw();
   r_tag("ulica"); streetlife_draw();
   r_tag("działki"); if (S.maps[W.map].city) { lots_draw(); station_draw(); }
   r_tag("postacie");
@@ -984,7 +986,7 @@ static void draw_scene(int what) {
 
 static void scene_lights(const MapDef *m) {
   int night = m->interior ? m->night : g_nightK > 0.45f;
-  city_lights(g_time); combat_lights(); cars_lights(night); streetlife_lights(night); domy_lights(); wyrok_lights(); scena_lights();
+  city_lights(g_time); combat_lights(); cars_lights(night); streetlife_lights(night); domy_lights(); wyrok_lights(); scena_lights(); patrol_lights();
 }
 void world_draw(void) {
   MapDef *m = M();
@@ -1007,7 +1009,7 @@ void world_draw(void) {
   camY += (target - camY) * (1 - powf(0.75f, dt * 60)); /* wygładzanie krawężników niezależne od FPS */
   float jump = W.jumpY - (W.landT > 0 ? sinf(W.landT * PI_F) * 0.035f : 0); /* skok bez wygładzania (krawężniki wygładzamy) */
   RCam cam = {v3(cx, camY + cb + jump, cz), W.yaw, W.pitch, (float)g_cfg.fov * (1 - 0.24f * combat_aim())};
-  int scene = scena_cam(&cam) || garage_cam(&cam), driving = scene || cars_camera(&cam, a) || streetlife_ride_cam(&cam, a);
+  int scene = (!scena_on() && patrol_cam(&cam)) || scena_cam(&cam) || garage_cam(&cam), driving = scene || cars_camera(&cam, a) || streetlife_ride_cam(&cam, a);
   if (scene) cam.roll = 0;
   if (!scene && akcja_cam(&cam)) driving = 1;
   if (dbgCamOn) { cam.pos = v3(dbgCam[0], dbgCam[1], dbgCam[2]); cam.yaw = dbgCam[3]; cam.pitch = dbgCam[4]; driving = 1; }
@@ -1022,7 +1024,7 @@ void world_draw(void) {
   /* słup światła nad celem misji */
   {
     float mx, mz;
-    if (world_marker_pos(&mx, &mz) && !M()->interior && !scena_on() && !akcja_active()) {
+    if (world_marker_pos(&mx, &mz) && !M()->interior && !scena_on() && !akcja_active() && !patrol_scene()) {
       float p = 0.75f + 0.25f * sinf(g_time * 3.0f);
       /* miękki słup światła (od ziemi w górę, wygasa z wysokością) + poświata u podstawy */
       float mg = world_ground(mx, mz) + 0.05f;
@@ -1047,7 +1049,7 @@ void world_draw(void) {
 int g_hudOff; /* debug: kadry bez HUD-u i broni */
 void world_draw_ui(void) {
   if (g_hudOff) return;
-  if (!script_blocking()) { if (!akcja_active() && !wyrok_active()) hud_draw(); if (g_mode == MODE_WORLD) { wyrok_hud(); mission_hud(); akcja_hud(); domy_hud(); if (S.maps[W.map].city) station_hud(); } } /* scena przy aucie ma własny interfejs */
+  if (!script_blocking()) { if (!akcja_active() && !wyrok_active() && !patrol_scene()) hud_draw(); if (g_mode == MODE_WORLD && !patrol_scene()) { patrol_hud(); wyrok_hud(); mission_hud(); akcja_hud(); domy_hud(); if (S.maps[W.map].city) station_hud(); } } /* scena przy aucie ma własny interfejs */
   if (!script_blocking() && !W.trans && g_mode == MODE_WORLD) {
     Ent *t = look_target(NULL);
     char b[128] = "";
@@ -1084,7 +1086,7 @@ void world_draw_ui(void) {
         else if (!W.seated && world_enemies_alive() == 0 && city_seat_at(W.px, W.pz, sinf(W.yaw), cosf(W.yaw)) >= 0) snprintf(b, sizeof b, "Usiądź");
       }
     }
-    if (car_player() >= 0 || akcja_active() || domy_busy() || wyrok_active()) b[0] = 0;
+    if (car_player() >= 0 || akcja_active() || domy_busy() || wyrok_active() || patrol_scene() || patrol_holds()) b[0] = 0;
     if (W.ride) snprintf(b, sizeof b, "Przewiń przejazd");
     hud_prompt(b);
   } else hud_prompt(NULL);
@@ -1102,5 +1104,5 @@ void world_draw_ui(void) {
     }
     kxu_caps(FONT_BOLD, 12, x + 20, y - 8, "Zapisywanie", 0.16f, kxu_a(UI_CREAM, a));
   }
-  if (!akcja_active()) hud_banner(W.banner, script_active() || domy_busy() ? 0 : W.bannerT, 170);
+  if (!akcja_active() && !patrol_scene()) hud_banner(W.banner, script_active() || domy_busy() ? 0 : W.bannerT, 170);
 }

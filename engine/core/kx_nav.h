@@ -17,6 +17,13 @@ int kxn_grid_path(int (*cost)(void *ctx, int x, int z), void *ctx, int sx, int s
 /* Graf: odległości wszystkich węzłów od punktu leżącego na odcinku `edge` w odległości `s` od jego początku.
  * Odcinki i: (a[i*stride], b[i*stride]) i długość len[i]; indeksy typu short, stride liczony w short-ach. */
 void kxn_graph_dist(int nnode, int nedge, const short *a, const short *b, int stride, const float *len, int edge, float s, float *dist);
+/* Obchodzenie obróconych prostopadłościanów (auta, stoły, skrzynie): najkrótsza droga po ich narożnikach.
+ * Pudła podaje się już powiększone o promień postaci. (fx,fz) = kierunek długiej osi, hl/hw = połowy boków.
+ * Wynik: następny punkt, do którego idzie się w linii prostej (cel, gdy nic nie zasłania). Zwraca 1, gdy droga istnieje;
+ * 0 = cel zamknięty między pudłami (prowadzi możliwie blisko). free(ctx,x,z) = 0 odrzuca narożnik w ścianie (może być NULL). */
+#define KXN_BOXES 10
+typedef struct { float x, z, fx, fz, hl, hw; } KxnBox;
+int kxn_box_step(const KxnBox *b, int n, float sx, float sz, float gx, float gz, int (*free_)(void *ctx, float x, float z), void *ctx, float *nx, float *nz);
 #ifdef __cplusplus
 }
 #endif

@@ -9,5 +9,6 @@ void ruch_init(void);
 /* poza -> macierze skinowania w układzie modelu; x, z, yaw potrzebne do fazy kroku i spojrzenia */
 void ruch_bones(int type, const HumanPose *p, const V3 *piv, float scale, float x, float z, float yaw, M4 *out);
 int ruch_rag_bones(HumanAnim *st, int type, const V3 *piv, const HumanPose *p, M4 *model, M4 *out); /* 0 = brak lalki */
+int ruch_fists(const HumanPose *p); /* które dłonie są zaciśnięte: 1 lewa, 2 prawa */
 void ruch_forget(int type); /* typ dostał nową postać: zapomnij jej styl */
 #endif

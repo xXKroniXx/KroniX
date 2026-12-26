@@ -1,16 +1,36 @@
 # Policja, szpital, salon aut i warsztat.
 
 # ---------------------------------------------------------------- zatrzymanie
+# (scena: bohater już skuty; law free = kajdanki zdjęte, law jail = do radiowozu i na komendę)
+@script s_areszt_0
+as posterunkowy
+"Rozsądnie. Rzadko widuję kogoś, kto sam podnosi ręce."
+"Napiszę w raporcie, że nie sprawiałeś kłopotów. Sędzia to lubi. Chyba że załatwimy to bez raportu."
+menu
+ opt "Ile kosztuje brak raportu? ($40)" lapowka ifgold 40
+ opt "Niech będzie raport." cela
+endmenu
+:lapowka
+cash -40
+as posterunkowy
+"Czterdzieści. Papier dziś drogi. Zmiataj, zanim kapitan tędy przejedzie."
+law free
+end
+:cela
+as posterunkowy
+"W porządku. Głowa nisko przy wsiadaniu, dach jest twardy."
+law jail
+end
+
 @script s_areszt_1
 as posterunkowy
-"Stój! Ręce na maskę. Powoli."
-"No, no. Kto by pomyślał. Za taki numer nocuje się w celi przy State Street."
-"Chyba że... wiesz, mam trójkę dzieci i dziurawe buty. Zima idzie."
+"No i po co było biegać? Siedź spokojnie, kajdanki się zaciskają, jak się szarpiesz."
+"Za taki numer nocuje się w celi przy State Street. Chyba że... wiesz, mam trójkę dzieci i dziurawe buty."
 :pyt
 menu
  opt "Na buty dla dzieci. ($30)" lapowka ifgold 30
  opt "Nic pan ode mnie nie dostanie." cela
- opt "To pomyłka. Szwagier pożyczył mi auto." sciema
+ opt "To pomyłka. Szwagier mi świadkiem." sciema
 endmenu
 :sciema
 as posterunkowy
@@ -19,7 +39,7 @@ goto pyt
 :lapowka
 cash -30
 as posterunkowy
-"Buty będą pierwsza klasa. Niczego nie widziałem. A auto zostaw tam, gdzie stoi."
+"Buty będą pierwsza klasa. Odwróć się, zdejmę ci te bransoletki. Niczego nie widziałem."
 law free
 end
 :cela
@@ -30,10 +50,9 @@ end
 
 @script s_areszt_2
 as posterunkowy
-"Na ziemię! NA ZIEMIĘ! Ręce tak, żebym je widział!"
 "Pół dzielnicy dzwoniło na komendę. Kapitan Doyle obiecał butelkę temu, kto cię przywiezie."
 menu
- opt "Kapitan Doyle lubi dobrą whisky. Ja też umiem obiecywać. ($120)" lapowka ifgold 120
+ opt "Kapitan lubi dobrą whisky. Ja też umiem obiecywać. ($120)" lapowka ifgold 120
  opt "Jedźmy. Adwokat i tak mnie wyciągnie." cela
 endmenu
 :lapowka
@@ -44,14 +63,14 @@ law free
 end
 :cela
 as posterunkowy
-"Adwokat! Słyszeliście? Pakuj się do budy, mecenasie."
+"Adwokat! Słyszeliście? Wstawaj, mecenasie. Idziemy do wozu."
 law jail
 end
 
 @script s_areszt_3
 as posterunkowy
-"Mamy go! Skujcie go, zanim znowu wyciągnie spluwę!"
-"Dziś nawet burmistrz by cię nie wykupił. Zapamiętaj ten wieczór, następny taki zobaczysz przez kraty."
+"Mamy go! Sprawdźcie rękawy i kostki, ten zawsze ma coś schowane!"
+"Dziś nawet burmistrz by cię nie wykupił. Zapamiętaj ten wieczór, następny zobaczysz przez kraty."
 law jail
 end
 

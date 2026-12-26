@@ -3,6 +3,7 @@
  * w pobliżu dostaje ciało, idzie chodnikiem po wyznaczonej drodze, przechodzi na światłach i wchodzi do drzwi. Osobno stoją
  * ludzie z ulicy: gazeciarze, pucybuci, grajkowie, zamiatacze, kościarze, rozmowy przy ścianie, ławki, przystanki. */
 #include "engine.h"
+#include "law_int.h"
 #include "assets.h"
 #include "kx_coll.h"
 #include "kx_nav.h"
@@ -32,7 +33,7 @@ static float (*door)[4];  /* x, z, nx, nz drzwi budynków */
 static short parkX[64], parkZ[64]; static int nPark;
 static short cls[BC_OTHER + 1][CM_BLD]; static int ncls[BC_OTHER + 1];
 
-enum { S_NEWSBOY, S_SHINE, S_BUSK, S_SWEEP, S_LEAN, S_BEG, S_DICE, S_TALK, S_WAIT, S_WINDOW, S_BENCH, S_BREAK, S_TRAFFIC, S_PHOTO, S_DRUNK, S_WORK /* praca.c; h = numer stanowiska */, S_N };
+enum { S_NEWSBOY, S_SHINE, S_BUSK, S_SWEEP, S_LEAN, S_BEG, S_DICE, S_TALK, S_WAIT, S_WINDOW, S_BENCH, S_BREAK, S_TRAFFIC, S_PHOTO, S_DRUNK, S_WORK /* praca.c; h = numer stanowiska */, S_BEAT /* dzielnicowy */, S_N };
 typedef struct { float x, z, yaw, h; uint8_t kind, slot, n, h0, h1; int8_t who; uint8_t dead; } Spot; /* who: indeks w peds albo -1 */
 static Spot spots[NSPOT];
 static int nspot;
@@ -233,6 +234,9 @@ static void make_spots(const CityDef *C) {
   for (int i = 0; i < C->nnode; i++) {
     const CNode *n = &C->node[i];
     unsigned h = hsh(977, (unsigned)i);
+    int bx, bz; /* dzielnicowy na rogu: jeden dniem, drugi nocą */
+    if (n->light && h % 11 == 4 && place_sidewalk(n->x + (n->hx + 1.7f) * (h & 32 ? 1 : -1), n->z + (n->hz + 0.8f) * (h & 64 ? 1 : -1), 2, &bx, &bz))
+      add_spot(S_BEAT, bx + 0.5f, bz + 0.5f, atan2f(n->x - bx - 0.5f, n->z - bz - 0.5f), 0, 1, h & 128 ? 8 : 18, h & 128 ? 20 : 4, 0);
     if (!n->light || h % 5 > 2) continue;
     float sx = h & 8 ? 1 : -1, sz = h & 16 ? 1 : -1;
     int tx, tz;
@@ -436,16 +440,17 @@ static void spot_pose(Ped *p, const Spot *s) { /* wygląd i zajęcie człowieka 
     case S_TRAFFIC: p->clip = clipn(h & 1 ? "traffic" : "traffic2"); break;
     case S_PHOTO: p->clip = clipn("photo"); break;
     case S_WORK: break;
+    case S_BEAT: p->clip = clipn(h % 3 == 0 ? "idle_look" : h % 3 == 1 ? "idle_hip" : "arms_cross"); break;
     case S_DRUNK: p->clip = clipn(h & 1 ? "idle_drunk" : "sit_ground"); p->prop = h & 1 ? PR_BOTTLE : PR_NONE; break;
   }
 }
 static void spawn_spot(int si) {
   Spot *s = &spots[si];
   static const int8_t K[S_N][3] = {{VK_BOY, VK_BOY, VK_BOY}, {VK_GENT, VK_RICH, VK_CLERK}, {VK_GENT, VK_BUM, VK_CLERK}, {VK_WORKER, VK_WORKER, VK_CLERK}, {VK_THUG, VK_WORKER, VK_GENT}, {VK_BUM, VK_BUM, VK_BUM}, {VK_WORKER, VK_THUG, VK_WORKER},
-    {VK_GENT, VK_LADY, VK_WORKER}, {VK_CLERK, VK_LADY, VK_GENT}, {VK_WORKER, VK_WORKER, VK_WORKER}, {VK_GENT, VK_LADY, VK_MATRON}, {VK_WORKER, VK_WORKER, VK_WORKER}, {0, 0, 0}, {VK_LADYRICH, VK_GENT, VK_LADY}, {VK_BUM, VK_THUG, VK_WORKER}, {VK_WORKER, VK_WORKER, VK_WORKER}};
+    {VK_GENT, VK_LADY, VK_WORKER}, {VK_CLERK, VK_LADY, VK_GENT}, {VK_WORKER, VK_WORKER, VK_WORKER}, {VK_GENT, VK_LADY, VK_MATRON}, {VK_WORKER, VK_WORKER, VK_WORKER}, {0, 0, 0}, {VK_LADYRICH, VK_GENT, VK_LADY}, {VK_BUM, VK_THUG, VK_WORKER}, {VK_WORKER, VK_WORKER, VK_WORKER}, {0, 0, 0}};
   static const uint8_t KJ[VK_N] = {J_CLERK, J_CLERK, J_BOSS, J_WORKER, J_THUG, J_BUM, J_HOUSEWIFE, J_NIGHT, J_HOUSEWIFE, J_KID, J_KID};
   /* rano, po południu i wieczorem przychodzą inni ludzie; gazeciarz i żebrak mają stałe miejsca */
-  int shift = s->kind == S_NEWSBOY || s->kind == S_BEG || s->kind == S_BUSK || s->kind == S_TRAFFIC ? 0 : H.day * 8 + H.clock / 180;
+  int shift = s->kind == S_NEWSBOY || s->kind == S_BEG || s->kind == S_BUSK || s->kind == S_TRAFFIC || s->kind == S_BEAT ? 0 : H.day * 8 + H.clock / 180;
   unsigned h = hsh(hsh((unsigned)si, 515), (unsigned)shift);
   if (s->kind == S_BENCH && h % 3 == 0) return;
   if (s->n > 1 && s->kind == S_TALK && hsh(hsh((unsigned)(si - s->slot), 9), (unsigned)shift) % 3 == 0) return; /* nie zawsze ktoś tu gada */
@@ -453,7 +458,7 @@ static void spawn_spot(int si) {
   int kind = s->kind == S_SHINE && s->slot ? VK_BOY : s->kind == S_WORK && s->slot == 2 ? VK_CLERK : K[s->kind][h % 3];
   Ped *p = ped_new(kind, KJ[kind], kind == VK_LADY || kind == VK_LADYRICH || kind == VK_MATRON || kind == VK_GIRL, h | 1);
   if (!p) return;
-  if (s->kind == S_TRAFFIC) { human_variant_free(p->type); p->type = human_find("gliniarz"); human_style(p->type, h, &p->style); }
+  if (s->kind == S_TRAFFIC || s->kind == S_BEAT) { human_variant_free(p->type); p->type = cop_face(-1, (int)(h % 4)); human_style(p->type, h, &p->style); }
   p->x = p->ox = s->x; p->z = p->oz = s->z; p->ang = p->prevAng = s->yaw; p->spot = si; p->job = p->job;
   s->who = (int8_t)(p - peds);
   if (s->kind == S_WORK) { work_join((int)s->h); if (work_pose((int)s->h, &p->wp)) { p->x = p->ox = p->wp.x; p->z = p->oz = p->wp.z; p->ang = p->prevAng = p->wp.ang; p->yy = p->oyy = p->wp.y; } }
@@ -774,10 +779,11 @@ static const char *line_for(Ped *p, unsigned h) {
   static const char *const SHINE_[] = {"Buty jak lustro za pięć centów, szefie!", "Siadaj pan, za minutę będzie się pan w nich przeglądał."};
   static const char *const DICE_[] = {"Stawiasz czy tylko patrzysz?", "Siódemka! Mówiłem, że siódemka!"};
   static const char *const COP[] = {"Przechodzić, nie zatrzymywać się.", "Proszę nie rozpraszać. Kieruję ruchem.", "Widziałem dziś trzy stłuczki, nie chcę czwartej."};
+  static const char *const BEAT[] = {"Spokojna noc. Oby taka została.", "Znam tu każdego. Pana jeszcze nie.", "Dłonie z kieszeni, proszę pana. Lubię je widzieć.", "Gwizdek mam głośny, a nogi szybkie. Tak tylko mówię."};
   static const char *const LOADM[] = {"Osiemnaście skrzyń, plecy jak z drewna. I tak do wieczora.", "Trzydzieści pięć centów za godzinę. Dobrze, że w ogóle.", "Nie stój pan pod burtą, bo spadnie na nogę.", "Podobno w skrzyniach mięso. Lekkie to mięso i brzęczy."};
   static const char *const LOADB[] = {"Wszystko ma się zgadzać co do sztuki. Szef liczy.", "Kierowca czeka, a oni noszą jak na pogrzebie.", "Jak trafi się panu ładunek bez papierów, mogę rzucić okiem.", "Ciężarówka ma wyjechać przed gwizdkiem."};
   static const char *const FAME[] = {"Pan Vitale... Nic nie widziałem, nic nie mówiłem.", "Moje uszanowanie, panie Vitale.", "Niech rodzina panu zdrowa będzie, panie Vitale."};
-  if (p->spot >= 0) switch (spots[p->spot].kind) { case S_NEWSBOY: return PL(PAPER); case S_BUSK: return PL(BUSK_); case S_SHINE: if (spots[p->spot].slot) return PL(SHINE_); break; case S_DICE: return PL(DICE_); case S_TRAFFIC: return PL(COP); case S_WORK: if (spots[p->spot].slot == 2) return PL(LOADB); return PL(LOADM); default: break; }
+  if (p->spot >= 0) switch (spots[p->spot].kind) { case S_NEWSBOY: return PL(PAPER); case S_BUSK: return PL(BUSK_); case S_SHINE: if (spots[p->spot].slot) return PL(SHINE_); break; case S_DICE: return PL(DICE_); case S_TRAFFIC: return PL(COP); case S_BEAT: return PL(BEAT); case S_WORK: if (spots[p->spot].slot == 2) return PL(LOADB); return PL(LOADM); default: break; }
   if (tycoon_active() && tycoon_day() > 12 && h % 3 == 0 && p->kind != VK_THUG) return pickl(FAME, 3, h >> 3);
   if (h % 4 == 0 && g_wx.now.rain > 0.3f) return pickl(RAIN, 3, h >> 3);
   if (h % 4 == 0 && g_wx.snow > 0.3f) return pickl(SNOW, 3, h >> 3);
@@ -801,7 +807,7 @@ static Ped *ped_front(float r) {
 }
 static void ped_name(const Ped *p, char *o, int n) {
   unsigned h = hsh(p->seed, 40);
-  int cop = p->spot >= 0 && spots[p->spot].kind == S_TRAFFIC;
+  int cop = p->spot >= 0 && (spots[p->spot].kind == S_TRAFFIC || spots[p->spot].kind == S_BEAT);
   snprintf(o, (size_t)n, "%s %s, %s", (p->sex ? FN_F : FN_M)[h % 24], SN[(h >> 8) % 30], cop ? "policjant" : JN[p->job][p->sex]);
 }
 int people_talk_near(void) { return active && Say.t <= 0 && ped_front(1.25f) != NULL; }
@@ -818,7 +824,7 @@ int people_talk(void) {
   return 1;
 }
 int people_subtitle(const char **who, const char **line, float *alpha) {
-  if (Say.t <= 0) return 0;
+  if (Say.t <= 0 || scena_on()) return 0;
   *who = Say.who; *line = Say.line; *alpha = CLAMP(fminf(Say.t * 3, (4.2f - Say.t) * 6), 0, 1);
   return 1;
 }
@@ -947,6 +953,20 @@ void streetlife_scare(float x, float z, float r) {
     if (p->panicT <= 0) run_from(p, x, z);
     p->panicT = 8 + rnd(40) / 10.0f;
   }
+}
+static Ped *cop_ped(float x, float z, float r) {
+  Ped *b = NULL; float bd = r * r; if (!active) return NULL;
+  for (int i = 0; i < MAXP; i++) {
+    Ped *p = &peds[i]; if (!p->alive || p->spot < 0 || (spots[p->spot].kind != S_TRAFFIC && spots[p->spot].kind != S_BEAT) || p->st == P_DOWN || p->st == P_RISE) continue;
+    float dx = p->x - x, dz = p->z - z, d = dx * dx + dz * dz; if (d < bd && world_los(p->x, p->z, x, z)) { bd = d; b = p; }
+  }
+  return b;
+}
+int people_cop_sees(float x, float z, float r) { return cop_ped(x, z, r) != NULL; }
+int people_cop_take(float x, float z, float r) {
+  Ped *p = cop_ped(x, z, r); if (!p) return 0;
+  float px = p->x, pz = p->z; int ty = p->type; if (patrol_spawn_type(ty, px, pz) < 0) return 0;
+  spot_quit(p); ped_free(p); sfx_play_at(SFX_WHISTLE, sqrtf((px - W.px) * (px - W.px) + (pz - W.pz) * (pz - W.pz)) * 0.6f); return 1;
 }
 int streetlife_witness(float x, float z, float r) { /* ktoś na ulicy widział zajście */
   if (!active) return 0;

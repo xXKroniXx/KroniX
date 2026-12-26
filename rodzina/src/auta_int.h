@@ -30,6 +30,7 @@ typedef struct {
   float hp, smokeT;   /* stan techniczny 0..100 (zderzenia), dym z silnika */
   int own, show;      /* 0 cudze, 1 własne, 2 kradzione; show = eksponat w salonie (nie wsiadasz) */
   int cop, relocT, idleT, tryN; float tryT;    /* radiowóz: 1 pościg, 2 stoi (policjanci na zewnątrz); po zgubieniu trasy szuka ulicy */
+  float ankX, ankZ; /* radiowóz: skąd ruszył, gdy ostatnio naprawdę się przesunął (idleT = klatki bez postępu) */
   float yield;        /* zjazd na bok przed syreną / wyprzedzanie: przesunięcie toru w prawo */
   int mis, misDone;   /* auto z misji: 1 jedzie spokojnie do celu, 2 ucieka; misDone = dojechało */
   float misV;         /* mnożnik prędkości */
@@ -46,6 +47,7 @@ typedef struct {
   float aimT, panicT; int rolled, chance;
   int load;                      /* skrzynie na pace ciężarówki (VT_TRUCK) */
   int bay;                       /* stoi pod załadunkiem: miejsce + 1 (praca.c) */
+  int out, pass, noPass; float waitT; /* radiowóz: bity foteli, z których wysiedli; skuty bohater obok; jedzie sam kierowca */
   int was; float heat, trip, smk;         /* woda w chłodnicy [F], przejechane mile, odliczanie do następnego kłębu dymu */
 } Car;
 void tyres_draw(void);
@@ -109,6 +111,8 @@ int car_start(Car *c, float v);
 u32 car_tint(const Car *c);
 int cabin_man(const Car *c, int i);
 int car_mats(const Car *c, M4 *body, M4 *pre); /* macierz auta (y = 0 pod kołami); 1 = wnętrze: pre dokłada skalę poziomą */
+int cars_ahead(float dist, float *x, float *z, float *ang, float *hw); /* prosty kawałek jezdni przed graczem */
+void cars_route_here(int i);     /* najbliższa ulica i trasa dla auta, które stało */
 void cars_take(int i);           /* gracz siada za kierownicą (bez animacji) */
 int cars_out_spot(int i, float *x, float *z); /* wolne miejsce obok auta do wysiadania */
 /* auta.c */
@@ -141,6 +145,9 @@ int car_side_free(Car *c, int seat, int side);
 int crew_start(int type, int car, int seat, int side, int exit, int hero, float rate, const HumanAnim *from);
 void crew_from(int k, float x, float z, float yaw);
 int crew_drag(int k, int victimType, int victimHero);
+void crew_hold(int k);
+void crew_cuffed(int k);
+int crew_door(int car, int side);
 int crew_used(int k);
 int crew_done(int k);
 float crew_time(int k);

@@ -37,6 +37,9 @@ static const CharParam CP[] = {
   {"doyle",   SK, C(0x5a,0x3a,0x28), HAT_POLICE, C(0x1c,0x24,0x4a), C(0xe8,0xb0,0x30), TOP_UNIFORM, C(0x22,0x2c,0x5a), C(0x16,0x1e,0x40), 0, C(0xe8,0xb0,0x30), C(0x16,0x1e,0x40), BLK, 1,0,2,0,0},
   {"walsh",   SK, C(0x5a,0x3a,0x28), HAT_FEDORA, C(0x6a,0x52,0x3a), C(0x2a,0x1e,0x14), TOP_COAT, C(0xb0,0x94,0x6a), C(0x8a,0x70,0x4e), C(0x5a,0x2a,0x2a), C(0xe0,0xe0,0xe0), C(0x4a,0x40,0x38), BLK, 0,0,1,0,0},
   {"gliniarz",SK, C(0x5a,0x3a,0x28), HAT_POLICE, C(0x1c,0x24,0x4a), C(0xb8,0xb8,0xc0), TOP_UNIFORM, C(0x26,0x32,0x66), C(0x1a,0x24,0x4c), 0, C(0xb8,0xb8,0xc0), C(0x1a,0x24,0x4c), BLK, 0,0,1,0,0},
+  {"gliniarz2",SK, C(0x3a,0x30,0x2a), HAT_POLICE, C(0x1c,0x24,0x4a), C(0xb8,0xb8,0xc0), TOP_UNIFORM, C(0x26,0x32,0x66), C(0x1a,0x24,0x4c), 0, C(0xb8,0xb8,0xc0), C(0x1a,0x24,0x4c), BLK, 0,0,1,0,0},
+  {"gliniarz3",SK, C(0x2a,0x1c,0x14), HAT_POLICE, C(0x1c,0x24,0x4a), C(0xb8,0xb8,0xc0), TOP_UNIFORM, C(0x26,0x32,0x66), C(0x1a,0x24,0x4c), 0, C(0xb8,0xb8,0xc0), C(0x1a,0x24,0x4c), BLK, 0,0,1,0,0},
+  {"gliniarz4",SK, C(0x8a,0x5a,0x30), HAT_POLICE, C(0x1c,0x24,0x4a), C(0xb8,0xb8,0xc0), TOP_UNIFORM, C(0x26,0x32,0x66), C(0x1a,0x24,0x4c), 0, C(0xb8,0xb8,0xc0), C(0x1a,0x24,0x4c), BLK, 0,0,1,0,0},
   {"zbir",    SK, C(0x1a,0x16,0x14), HAT_FEDORA, C(0x1a,0x18,0x20), C(0x0a,0x0a,0x0e), TOP_SUIT, C(0x2a,0x28,0x32), C(0x1c,0x1a,0x22), C(0x1c,0x1a,0x22), C(0xd8,0xd8,0xd8), C(0x2a,0x28,0x32), BLK, 0,0,1,0,0},
   {"zbir2",   SK, C(0xb8,0x6a,0x3a), HAT_CAP,    C(0x2a,0x4a,0x30), C(0x1a,0x30,0x20), TOP_VEST, C(0x8a,0x8a,0x92), C(0x3a,0x2e,0x24), 0, C(0xd8,0xd0,0xc0), C(0x4a,0x44,0x3e), BLK, 0,0,1,0,0},
   {"dokowiec",SK2, C(0x4a,0x30,0x20), HAT_CAP,   C(0x2a,0x3a,0x6a), C(0x1a,0x24,0x4a), TOP_SHIRT, C(0x9a,0x5a,0x3a), C(0x7a,0x44,0x2a), 0, 0, C(0x2a,0x32,0x5a), BLK, 0,1,2,0,0},
@@ -99,7 +102,7 @@ static const CharParam *cparam(int t) { return t < NCP ? &CP[t] : &VP[t - NCP]; 
 typedef struct { int nv; int16_t *pos, *uv; int8_t *nrm; uint8_t *slot, *fab, *sh, *b1, *b2, *w2, *ed; uint16_t *ix[3]; int ni[3]; } Part;
 typedef struct { char key[49]; V3 piv[NBONES]; Part p; } Outfit;
 typedef struct { char key[9]; V3 piv[NBONES], c; Part p; } Grip;
-typedef struct { GMesh lod[3]; GMesh guns[4][2], fist[2]; V3 piv[NBONES]; int outfit, face, grip; float scale, blink; unsigned portrait; Part acc; int16_t *hpos; int8_t *hnrm; uint8_t *hsh; } HType;
+typedef struct { GMesh lod[3]; GMesh guns[4][2], fist[2], bare[2]; V3 piv[NBONES]; int outfit, face, grip; float scale, blink; unsigned portrait; Part acc; int16_t *hpos; int8_t *hnrm; uint8_t *hsh; } HType;
 static HType HT[sizeof(CP) / sizeof(CP[0]) + NVAR];
 /* głowy mieszkańców (x_<budowa>_<nr><rasa><wiek><kapelusz>): nie są postaciami, tylko materiałem dla human_variant */
 #define NXH 128
@@ -179,7 +182,7 @@ static void palette(const CharParam *p, Pal *o) {
   c[SL_TIE] = p->tie ? p->tie : shirt ? 0xFFA82A2A : p->top == TOP_BARE ? 0xFF8A1A1A : 0xFF141216;
   c[SL_SHIRT] = p->shirt ? p->shirt : 0xFFE8E4DA;
   c[SL_PANTS] = p->pants; c[SL_SHOES] = p->shoes == BLK ? 0xFF1E1816 : p->shoes;
-  c[SL_BLACK] = 0xFF17130F; c[SL_METAL] = one_of(p, " gliniarz ") ? 0xFFC8CAD0 : 0xFFDDB65C; c[SL_EYE] = 0xFFFFFFFF; c[SL_TEETH] = 0xFFD8CCB4;
+  c[SL_BLACK] = 0xFF17130F; c[SL_METAL] = one_of(p, " gliniarz gliniarz2 gliniarz3 gliniarz4 ") ? 0xFFC8CAD0 : 0xFFDDB65C; c[SL_EYE] = 0xFFFFFFFF; c[SL_TEETH] = 0xFFD8CCB4;
   c[SL_WHITE] = 0xFFF2EFE8; c[SL_HAT] = p->hat == HAT_TOQUE ? 0xFFF2F2F2 : p->hatc; c[SL_BAND] = p->band ? p->band : shade(p->hatc, 0.5f);
   c[SL_EMBER] = 0xFFFF7A30; c[SL_WOOD] = 0xFF4A2C1A; c[SL_RED] = 0xFF8A3A34;
   { static const uint8_t S[] = {SL_TOP, SL_TOP2, SL_PANTS, SL_HAT, SL_BAND, SL_TIE};
@@ -318,7 +321,7 @@ static void build_gun(int t, int w) {
 /* grupa ruchu: z niej losowany jest chód, postawa i gesty */
 int human_group(int t) {
   static const char *const G[HG_COUNT] = {"", " zbir zbir2 mafioso ochroniarz triada dokowiec bokser bokser2 marynarz bosman gino sean ", " don kane lucky sal russo silvio walsh kessler ", " feliks fabrizio sedzia mickey bronek ",
-    " lucia pani pani2 pani3 dolores flapper zoska ", " helena mama ", " gazeciarz ", "", " doyle gliniarz agent ", " robotnik robotnik2 piekarz kelner barman santo janek paddy ", " menel "};
+    " lucia pani pani2 pani3 dolores flapper zoska ", " helena mama ", " gazeciarz ", "", " doyle gliniarz gliniarz2 gliniarz3 gliniarz4 agent ", " robotnik robotnik2 piekarz kelner barman santo janek paddy ", " menel "};
   if (t >= NCP) return VP[t - NCP].group;
   char k[32]; snprintf(k, sizeof k, " %s ", CP[t].name);
   for (int g = 1; g < HG_COUNT; g++) if (strstr(G[g], k)) return g;
@@ -480,7 +483,7 @@ int human_variant(int kind, unsigned seed, int cold) {
   HType *t = &HT[NCP + k];
   if (t->lod[0].vao) for (int i = 0; i < 3; i++) gm_free(&t->lod[i]);
   for (int i = 0; i < 4; i++) for (int j = 0; j < 2; j++) if (t->guns[i][j].vao) gm_free(&t->guns[i][j]);
-  for (int j = 0; j < 2; j++) if (t->fist[j].vao) gm_free(&t->fist[j]);
+  for (int j = 0; j < 2; j++) { if (t->fist[j].vao) gm_free(&t->fist[j]); if (t->bare[j].vao) gm_free(&t->bare[j]); }
   *t = x->b;
   t->outfit = of;
   t->scale = (x->body[0] == 'd' ? 0.90f : 0.955f) + (vh(&h) & 255) / 255.0f * (x->body[0] == 'd' ? 0.20f : 0.085f);
@@ -641,6 +644,20 @@ void human_body_drop(int type, const KxStance *b, const M4 *car, HumanAnim *st, 
   M4 bones[NBONES]; BodyOut o; body_solve(type, b, car, NULL, 0, bones, &o); ruch_drop_pose(st, type, bones, &o.root, vel, fall);
 }
 
+/* sama zaciśnięta pięść zamiast rozluźnionej dłoni: siedzi na nadgarstku, kciuk tam, gdzie miała go dłoń */
+static void bare_fist(HType *h, int type, const M4 *model, M4 *bones, int right, uint32_t tint) {
+  Grip *g = &GRIP[h->grip]; for (int i = 0; i < 8; i++) if (GRIP[i].key[0] == '#' && !strcmp(GRIP[i].key + 1, g->key)) { g = &GRIP[i]; break; }
+  int lf = !right, hb = right ? B_HAND_R : B_HAND_L, fb = right ? B_FORE_R : B_FORE_L;
+  if (!h->bare[lf].vao) {
+    Pal pal; palette(cparam(type), &pal);
+    M4 flip = m4_mul(m4_mul(m4_rotx(1.5707963f), m4_roty(3.1415927f)), m4_translate(lf ? g->c.x : -g->c.x, -g->c.y, -g->c.z));
+    MB m; mb_init(&m); part_tris(&m, &g->p, &pal, 0, 0, 9, 0, flip, lf); h->bare[lf] = gm_upload(&m); mb_free(&m);
+  }
+  V3 q = h->piv[hb], W0 = m4_point(bones[hb], q), Fw = v3norm(v3add(v3norm(v3sub(W0, m4_point(bones[fb], h->piv[fb]))), v3mul(m_dir(&bones[hb], v3(0, -1, 0)), 0.8f)));
+  V3 Y = m_dir(&bones[hb], v3(0, 0, 1)); Y = v3norm(v3sub(Y, v3mul(Fw, v3dot(Y, Fw)))); V3 Z = v3mul(Fw, -1), X = v3cross(Y, Z);
+  float wd = g->piv[B_HAND_R].y - g->c.y; M4 f = m4_mul(*model, fist_mat(v3add(W0, v3mul(Fw, wd)), X, Y, Z)); r_draw(&h->bare[lf], &f, tint);
+  bones[hb] = m4_mul(bones[hb], m4_mul(m4_translate(q.x, q.y + 0.012f, q.z), m4_mul(m4_scale(0.001f, 0.001f, 0.001f), m4_translate(-q.x, -q.y, -q.z))));
+}
 static int portraitPass;
 void human_draw(int type, float x, float y, float z, float yaw, const HumanPose *pose, uint32_t tint) {
   if (type < 0 || type >= NTYPES || !HT[type].lod[0].vao) return;
@@ -697,6 +714,7 @@ void human_draw(int type, float x, float y, float z, float yaw, const HumanPose 
     V3 w = m4_point(model, c); M4 m = m4_mul(m4_translate(w.x, w.y, w.z), m4_mul(m4_scale(sk, 1, sk), m4_roty(yaw + cwy)));
     crate_draw(&m, 0, tint);
   }
+  if (!rag && !armed && !crate && lod < 2) { int fm = ruch_fists(&ps); if (fm & 1) bare_fist(h, type, &model, bones, 0, tint); if (fm & 2) bare_fist(h, type, &model, bones, 1, tint); }
   r_draw_bones(&h->lod[lod], &model, bones, NBONES, tint);
   if (armed) r_draw_bones(&h->guns[w][lod > 0], &model, bones, NBONES, tint);
   if (ps.prop && ps.prop != PR_CRATE && lod < 2) {

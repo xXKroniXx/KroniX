@@ -284,8 +284,19 @@ static void draw_fists(const WeaponView *v, const M4 *cw) {
   }
 }
 
+static void draw_surrender(const WeaponView *v, const M4 *cw) { /* otwarte dłonie po bokach głowy, wnętrzem od siebie */
+  float u = v->up; KxHandPose h = HAND_POSE[HP_LUZ];
+  for (int b = 5; b < KXH_MAXB; b++) kxq_nlerp(HAND_POSE[HP_PIESC].q[b], HAND_POSE[HP_LUZ].q[b], 1.72f, h.q[b]); /* palce prostsze niż w luźnej dłoni: dalej od pięści */
+  for (int k = 0; k < 2; k++) {
+    float s = k ? -1.0f : 1.0f, br = sinf(g_time * 1.7f + k * 0.6f) * 0.0035f;
+    V3 t = v3(s * (0.285f - 0.06f * (1 - u)), 0.010f + br - 0.42f * (1 - u), -0.43f);
+    M4 m = m4_mul(m4_translate(t.x, t.y, t.z), m4_mul(m4_rotz(-s * 0.16f), m4_mul(m4_roty(-s * 1.40f), m4_rotx(1.74f - 0.7f * (1 - u)))));
+    arm(cw, &m, h, k, 0);
+  }
+}
 void weapon_draw_fpp(const WeaponView *v) {
   M4 cw = r_cam_to_world();
+  if (v->up > 0.01f) { draw_surrender(v, &cw); return; }
   int w = v->weapon;
   if (w == WPN_FISTS) { draw_fists(v, &cw); return; }
   static float ly, lp, sy, sp; /* bezwładność: broń nieco spóźnia się za obrotem głowy */

@@ -57,6 +57,8 @@ int scena_frozen(void) { return Rv.on || (Z.on && script_blocking()); }
 /* ---------------------------------------------------------------- widoczność dla kamery */
 static int camOwnCar;
 static float room_ceil(void) { const MapDef *m = &S.maps[W.map]; return m->city ? 0 : m->ceil > 0.5f ? m->ceil : 1.6f; }
+static float clear_ray(void *ctx, V3 a, V3 b);
+float scena_clear(V3 a, V3 b) { return clear_ray(NULL, a, b); }
 static float clear_ray(void *ctx, V3 a, V3 b) {
   (void)ctx;
   int city = S.maps[W.map].city != NULL;
@@ -258,7 +260,7 @@ static int resolve(int sp) {
     Ent *e = &W.ents[i];
     if (!is_human(e) || !e->vis || e->dead) continue;
     float d = dist2p(e) * (strcmp(e->d->id, S.speakers[sp].id) ? 1.0f : 0.2f);
-    if (strcmp(e->d->id, S.speakers[sp].id) && e->htype != ty) continue;
+    if (strcmp(e->d->id, S.speakers[sp].id) && e->htype != ty && !(e->cop && !strcmp(S.speakers[sp].id, "posterunkowy"))) continue;
     if (e->hostile && !e->ally) d += 3;
     if (d < bd) { bd = d; b = e; }
   }
@@ -706,6 +708,7 @@ void scena_hero_draw(void) { /* w ujęciach z zewnątrz widać bohatera */
   if (r) p.prop = r->prop;
   float g = world_ground_at(W.px, W.gy, W.pz) + (W.seated ? W.seatEye - 0.59f : 0);
   pose_common(NULL, &p, W.px, W.pz, g + 0.78f);
+  if (patrol_cuffed()) { p.anim = AN_CLIP; p.clip = human_clip("hands_back"); p.clipT = 0; p.prop = 0; } /* skuty: ręce za plecami przez całą rozmowę */
   human_draw(hero_type(), W.px, g, W.pz, W.yaw, &p, 0);
 }
 float scena_seat_talk(int seat) { int k = seat ? C_SEAT : C_HERO; return Z.on && Z.sp >= 0 && cast[Z.sp].kind == k && Z.sayT < Z.sayLen ? 1.0f : 0; }

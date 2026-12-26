@@ -119,7 +119,7 @@ float human_clip_dur(int clip);
 void human_style(int type, unsigned seed, HumanStyle *o);  /* styl dla typu; seed wybiera wariant (0 = stały styl postaci) */
 float human_walk_speed(int type, const HumanStyle *s, int run); /* naturalna prędkość klipu [jedn./s] */
 /* rzeczy trzymane w dłoniach */
-enum { PR_NONE, PR_PAPER, PR_CIG, PR_UMBRELLA, PR_CASE, PR_BROOM, PR_BAG, PR_VIOLIN, PR_PAPERS, PR_BOTTLE, PR_SPONGE, PR_CUP, PR_CANE, PR_HANDBAG, PR_CLIPBOARD, PR_CRATE, PR_LETTER, PR_COUNT };
+enum { PR_NONE, PR_PAPER, PR_CIG, PR_UMBRELLA, PR_CASE, PR_BROOM, PR_BAG, PR_VIOLIN, PR_PAPERS, PR_BOTTLE, PR_SPONGE, PR_CUP, PR_CANE, PR_HANDBAG, PR_CLIPBOARD, PR_CRATE, PR_LETTER, PR_BATON, PR_TORCH, PR_WHISTLE, PR_COUNT };
 void hand_props_build(void);
 void hand_prop_draw(int prop, V3 hl, V3 hr, V3 dl, V3 dr, V3 neck, V3 head, float yaw, float gy, float s, uint32_t tint);
 /* gest na górę ciała (np. "wave", "shrug", "hat_fix"); pętla trwa do human_gesture(st, -1, 0) */
@@ -163,6 +163,7 @@ typedef struct {
   float punch;  /* 0..1 wyprost ręki, ujemne = zamach */
   int hand, hook; /* bijąca ręka: 0 prawa, 1 lewa; sierpowy zamiast prostego */
   float aim;    /* celowanie przez przyrządy */
+  float up;     /* puste dłonie w górze (poddanie się) */
 } WeaponView;
 void weapon_draw_fpp(const WeaponView *v);
 int weapon_reload_frames(int w, int rounds, int empty); /* ile trwa przeładowanie */

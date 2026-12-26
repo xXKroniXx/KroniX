@@ -378,6 +378,25 @@ static void gen(int id, int v, KxBuf *b, unsigned *rp) {
       kx_fx_norm(b, 0.8f);
       break;
     }
+    case SFX_WHISTLE: { /* gwizdek z kulką: dwa bliskie tony, trel i syk powietrza; długi gwizd i dwa krótkie */
+      d = kx_fx_new(b, 1.45f);
+      static const float ON[3][2] = {{0, 0.72f}, {0.84f, 0.17f}, {1.08f, 0.28f}};
+      float ph = 0, ph2 = 0, bp = 0, bl = 0;
+      for (int i = 0; i < b->n; i++) {
+        float t = i / (float)AUDIO_RATE, e = 0; for (int k = 0; k < 3; k++) { float u = t - ON[k][0]; if (u > 0 && u < ON[k][1]) e = fminf(1, u / 0.018f) * fminf(1, (ON[k][1] - u) / 0.035f); }
+        float tr = sinf(6.2832f * 41 * t), f = 2380 + 70 * tr + 130 * fminf(1, e * 1.4f); ph += f / AUDIO_RATE; ph2 += f * 1.187f / AUDIO_RATE; ph -= floorf(ph); ph2 -= floorf(ph2);
+        float n = kx_fx_rand(&r), q; bl += 0.33f * bp; q = n - bl - 0.25f * bp; bp += 0.33f * q; /* syk w paśmie gwizdka */
+        d[i] = e * ((sinf(6.2832f * ph) * 0.60f + sinf(6.2832f * ph2) * 0.36f + sinf(12.566f * ph) * 0.08f) * (0.66f + 0.34f * tr) + bp * 0.16f);
+      }
+      kx_fx_norm(b, 0.62f);
+      break;
+    }
+    case SFX_CUFFS: { /* kajdanki: zapadka przeskakuje po ząbkach, raz na każdym nadgarstku */
+      d = kx_fx_new(b, 1.05f);
+      for (int h = 0; h < 2; h++) { float t0 = 0.05f + h * 0.52f; for (int k = 0; k < 9; k++) kx_fx_click(d, b->n, t0 + k * (0.026f - k * 0.0011f), 3100 + 140 * k, 0.34f, 0.010f, &r); kx_fx_click(d, b->n, t0 + 0.215f, 2300, 0.95f, 0.050f, &r); kx_fx_thump(d, b->n, t0 + 0.215f, 520, 300, 0.25f, 0.03f); }
+      kx_fx_norm(b, 0.8f);
+      break;
+    }
     case SFX_CAR: { /* silnik auta z lat 30. — odjazd */
       d = kx_fx_new(b, 2.5f);
       float ph = 0, lp = 0;

@@ -21,12 +21,15 @@ void wyrok_note(int kind, int proof) {
   u8 *p = proof == WYK_POLICJA ? &A[kind].sure : proof == WYK_SWIADEK ? &A[kind].maybe : &A[kind].none;
   if (*p < 40) (*p)++;
 }
-void wyrok_clear(void) { memset(A, 0, sizeof A); }
+static int soft; /* sam podniósł ręce: sędzia to widzi */
+void wyrok_soft(void) { soft = 1; }
+void wyrok_clear(void) { memset(A, 0, sizeof A); soft = 0; }
 void wyrok_evaded(void) { for (int k = 0; k < CR_COUNT; k++) if (k != CR_TICKET) { int s = A[k].sure; A[k].sure = 0; A[k].maybe = (u8)MIN(40, A[k].maybe + s); } }
 static float weight(int n, int d) { return n <= 0 ? 0 : d * (1 + (n - 1) * 0.5f); }
 static int days_of(float sureK, float maybeK) {
   float s = 0;
   for (int k = 0; k < CR_COUNT; k++) { float a = weight(A[k].sure, DAYS[k]), b = weight(A[k].sure + A[k].maybe, DAYS[k]) - a; s += a * sureK + b * maybeK; }
+  if (soft) s *= 0.75f;
   return CLAMP((int)(s + 0.5f), 0, 60);
 }
 static int open_cases(void) { int n = 0; for (int k = 0; k < CR_COUNT; k++) n += A[k].sure + A[k].maybe; return n; }

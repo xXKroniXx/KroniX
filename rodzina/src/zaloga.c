@@ -4,11 +4,11 @@
 #include "auta_int.h"
 #include "kx_ui.h"
 
-#define NCREW 6
+#define NCREW 14
 #define PULL_T 1.03f  /* chwila, w której drzwi są już otwarte, a noga jeszcze nie weszła do środka */
 typedef struct {
   int used, type, car, side, exit, seat, hero, mode, latch, shut; /* mode: 1 wyciągany siłą, 2 wyciąga innego */
-  float t, rate, end, u; int mate;                                /* mate: kogo wyciąga (numer + 1) */
+  int cuff; float t, rate, end, u; int mate;                                /* mate: kogo wyciąga (numer + 1) */
   KxSeat s; KxFigure f; KxStance b; HumanAnim an;
   V3 off; float offYaw;                                           /* z miejsca, w którym stał: znika w pierwszych chwilach */
 } Crew;
@@ -48,6 +48,9 @@ int crew_drag(int k, int victimType, int victimHero) { /* k otwiera drzwi i wyci
   if (v < 0) return -1;
   crew[v].mode = 1; crew[v].t = -9; w->mate = v + 1; return v;
 }
+void crew_hold(int k) { if (k >= 0) crew[k].mode = 2; }      /* tylko otwiera drzwi i czeka przy nich (crew_drag poda, kogo wyciągnąć) */
+void crew_cuffed(int k) { if (k >= 0) crew[k].cuff = 1; }    /* wsiada z rękami skutymi za plecami: drzwi otwiera i zamyka mu ktoś inny */
+int crew_door(int car, int side) { for (int k = 0; k < NCREW; k++) if (crew[k].used && crew[k].car == car && crew[k].side == side) return 1; return 0; }
 int crew_used(int k) { return k >= 0 && k < NCREW && crew[k].used; }
 int crew_done(int k) { return !crew_used(k) || crew[k].t >= crew[k].end; }
 float crew_time(int k) { return crew_used(k) ? crew[k].t : 0; }
@@ -55,7 +58,7 @@ float crew_left(int k) { return crew_used(k) ? (crew[k].end - crew[k].t) / crew[
 int crew_opened(int k) { return crew_used(k) && crew[k].b.door > 0.8f; }
 HumanAnim *crew_anim(int k) { return crew_used(k) ? &crew[k].an : NULL; }
 void crew_free(int k) { if (k >= 0 && k < NCREW) crew[k].used = 0; }
-int crew_hides(int car, int seat) { for (int k = 0; k < NCREW; k++) if (crew[k].used && crew[k].car == car && crew[k].seat == seat) return 1; return 0; } /* ktoś się tu rusza: nie rysuj go w fotelu */
+int crew_hides(int car, int seat) { for (int k = 0; k < NCREW; k++) if (crew[k].used && crew[k].mode != 2 && crew[k].car == car && crew[k].seat == seat) return 1; return 0; } /* ktoś się tu rusza: nie rysuj go w fotelu */
 void crew_reset(void) { memset(crew, 0, sizeof crew); }
 /* gdzie stoi i dokąd patrzy (świat) */
 int crew_where(int k, float *x, float *z, float *yaw) {
@@ -81,6 +84,7 @@ static void crew_step(Crew *w, float dt) {
   if (!c->alive || c->burnt || fabsf(c->speed) > 1.5f) { if (!w->hero) w->used = 0; return; }
   int dr = w->side < 0 ? DR_L : DR_R; float a, z; kxb_events(&w->s, w->exit, &a, &z);
   if (w->mode == 1) { if (w->t > -5) w->t = fminf(w->end, w->t + dt * 1.75f); kxb_exit(&w->s, &w->f, fmaxf(0, w->t), &w->b); }
+  else if (w->mode == 2 && !w->mate) { w->t = fminf(PULL_T - 0.001f, w->t + dt * w->rate); kxb_enter(&w->s, &w->f, w->t, &w->b); }
   else if (w->mode == 2 && w->t + dt * w->rate >= PULL_T && w->u < 1.36f) {
     w->t = PULL_T; w->u += dt * fminf(w->rate, 1.25f); Crew *v = &crew[w->mate - 1];
     if (w->u > 0.30f && v->used && v->t < -5) { v->t = 0.52f; c->ai = 0; }
@@ -91,6 +95,7 @@ static void crew_step(Crew *w, float dt) {
     float k = ease((w->t - 0.55f) / 0.4f); b->handW[0] *= 1 - k; b->handW[1] *= 1 - k; b->grip[0] = b->grip[1] = 0; b->spine += 0.22f * k; b->roll += 0.10f * w->side * k; b->hip.z += w->side * 0.12f * k; b->hip.y -= 0.03f * k;
   } else {
     if (!w->exit && r > 0) { b->hip.x += w->off.x * r; b->hip.z += w->off.z * r; b->yaw += w->offYaw * r; for (int q = 0; q < 2; q++) { float rq = 1 - ease((w->t - 0.10f * q) / 0.30f); b->foot[q].x += w->off.x * rq; b->foot[q].z += w->off.z * rq; b->footYaw[q] += w->offYaw * rq; b->foot[q].y += 0.022f * sinf(3.14159f * rq) * (fabsf(w->off.x) + fabsf(w->off.z) + fabsf(w->offYaw) > 0.12f); } }
+    if (w->cuff) { float cy = cosf(b->yaw), sy = sinf(b->yaw); for (int q = 0; q < 2; q++) { float s_ = q ? 0.022f : -0.022f; b->hand[q] = v3(b->hip.x - cy * 0.085f - sy * s_, b->hip.y + 0.030f, b->hip.z - sy * 0.085f + cy * s_); b->handW[q] = 1; b->grip[q] = 0; b->bar[q] = v3(0, 1, 0); } if (w->t < z - 0.35f) b->door = fmaxf(b->door, 1); }
     if (!(c->gone >> (w->side < 0 ? CP_DOORL : CP_DOORR) & 1)) { c->open[dr] = b->door; c->openV[dr] = 0; c->openTo[dr] = w->t >= w->end ? 0 : b->door; c->loose &= ~(1u << dr); }
     V3 p = car_to_world(c, v3(0, 0.5f, 0)); float d = w->hero ? 0 : sqrtf((p.x - W.px) * (p.x - W.px) + (p.z - W.pz) * (p.z - W.pz));
     if (!w->latch && w->t >= a) { w->latch = 1; sfx_play_at(SFX_CARDOOR, d); }

@@ -277,6 +277,9 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "dom")) domy_debug(n > 1 ? t[1] : "", n > 2 ? t[2] : "0", n > 3 ? t[3] : "0"); /* dom KTÓRE NUMER [piętro|mieszkanie], dom test */
   else if (!strcmp(t[0], "event") && n >= 2) printf("event %s: %d\n", t[1], events_force(t[1]));
   else if (!strcmp(t[0], "facecop")) law_face();
+  else if (!strcmp(t[0], "kufer")) law_trunk();
+  else if (!strcmp(t[0], "slepi")) law_blind(n > 1 ? (float)atof(t[1]) : 10);
+  else if (!strcmp(t[0], "blokada")) law_block(n > 1 ? (float)atof(t[1]) : 14);
   else if (!strcmp(t[0], "pilot") && n >= 2) cars_autopilot(atoi(t[1]));
   else if (!strcmp(t[0], "place") && n >= 2) { float x, z, a; if (cars_curb_spot(W.px, W.pz, &x, &z, &a)) { cars_place(atoi(t[1]), 1, x, z, a, 0); W.px = W.ppx = x + sinf(a) * -1.1f; W.pz = W.ppz = z - cosf(a) * 1.1f; } }
   else if (!strcmp(t[0], "garage") && n >= 2) garage_open(atoi(t[1]));
@@ -308,6 +311,7 @@ void game_debug(const char *cmdline) {
       printf("|\n");
     }
   else if (!strcmp(t[0], "botgo") && n >= 3) bot_go((float)atof(t[1]), (float)atof(t[2]));
+  else if (!strcmp(t[0], "ucieczka") && n >= 2) bot_flee(atoi(t[1]));
   else if (!strcmp(t[0], "bot") && n >= 2) bot_set(atoi(t[1]));
   else if (!strcmp(t[0], "dump")) {
     printf("[dump] mapa=%s pos=%.1f,%.1f tryb=%d hp=%d $=%d skrypt=%d wrogowie=%d\n", S.maps[W.map].id, W.px, W.pz, g_mode, H.hp, H.gold, script_running(), world_enemies_alive());
@@ -353,6 +357,10 @@ static int td_probe(const char *n) { /* wartości dla expect i until: stan gry a
   if (!strcmp(n, "hp")) return H.hp;
   if (!strcmp(n, "stars")) return law_stars();
   if (!strcmp(n, "kontrola")) return law_stopping();
+  if (!strcmp(n, "scenap")) return patrol_stage(0); /* zatrzymanie: 1 wyciąganie … 5 rozmowa, 6 do wozu … */
+  if (!strcmp(n, "gliny")) return patrol_stage(1);
+  if (!strcmp(n, "chwyt")) return patrol_stage(2);
+  if (!strcmp(n, "blokada")) return patrol_stage(3);
   if (!strcmp(n, "auto")) return car_player() >= 0;
   if (!strcmp(n, "kompan")) return kompan_state(); /* 1 czeka, 2 idzie, 3 wsiada, 4 siedzi obok, 5 wysiada, 6 idzie za bohaterem */
   if (!strcmp(n, "wyrok")) return wyrok_state();
@@ -617,7 +625,7 @@ void kx_game_draw(void) {
     case MODE_COURT: wyrok_ui_draw(); break;
   }
   if (g_fade > 0) d2_rect(-400, -400, UI_W + 800, UI_H + 800, WITH_A(0x000000, g_fade));
-  if (g_mode != MODE_WORLD || !mission_title_draw()) ui_toast_draw();
+  if ((g_mode != MODE_WORLD || !mission_title_draw()) && !patrol_scene()) ui_toast_draw();
   if (g_prof_show) d2_prof_overlay(14, UI_H - 200);
   if (g_mode != MODE_WORLD || script_blocking()) ui_cursor();
   d2_end();

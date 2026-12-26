@@ -54,7 +54,7 @@ enum { SFX_BLIP, SFX_OK, SFX_CANCEL, SFX_HIT, SFX_CRIT, SFX_FIRE, SFX_HEAL, SFX_
        SFX_PISTOL, SFX_TOMMY, SFX_SHOTGUN, SFX_PUNCH, SFX_RELOAD, SFX_EMPTY, SFX_STEP, SFX_HURT,
        SFX_HORN, SFX_PHONE, SFX_GLASS, SFX_BELL, SFX_TYPE, SFX_PAPER, SFX_CAR, SFX_TRAIN, SFX_SIREN, SFX_EXPLOSION, SFX_THUNDER,
        SFX_SWING, SFX_BLOCK, SFX_CARDOOR, SFX_CARDOOR2 /* zatrzaśnięcie */, SFX_STARTER, SFX_LOCK, SFX_LOCKOK, SFX_SLIDE, SFX_TICK,
-       SFX_MAGOUT, SFX_MAGIN, SFX_RACK, SFX_SHELL, SFX_PUMP, SFX_NOZZLE, SFX_FLOW, SFX_GALLON, SFX_CRATE, SFX_COUNT };
+       SFX_MAGOUT, SFX_MAGIN, SFX_RACK, SFX_SHELL, SFX_PUMP, SFX_NOZZLE, SFX_FLOW, SFX_GALLON, SFX_CRATE, SFX_WHISTLE, SFX_CUFFS, SFX_COUNT };
 void game_audio_setup(void); /* sounds.c: rejestruje utwory i efekty w silniku */
 int art_exists(const char *name);
 extern int g_carview;   /* kamera w aucie: 1 z kabiny, 0 zza auta (C przełącza, zapamiętane) */
@@ -428,7 +428,7 @@ void cars_paint(int i, int col);
 void cars_remove(int i);
 void cars_damage(int i, float d);
 void cars_cop_set(int i, int st);
-void cars_chase(int want, float x, float y, float z);   /* pościg: ile radiowozów i dokąd */
+void cars_chase(int lvl, float x, float y, float z);   /* pościg: odznaki 0..5 (ile radiowozów i jak ostro) i dokąd */
 #define CORNER_POLE 0.72f /* słup sygnalizacji i tablic: odsunięty od krawężnika, żeby skręcające auta o niego nie zahaczały */
 int cars_curb_spot(float x, float z, float *ox, float *oz, float *oang);
 void cars_curb_facing(float x, float z); /* następne miejsce przy krawężniku: przodem ku trasie do (x,z); 0,0 wyłącza */
@@ -494,14 +494,33 @@ int law_hidden(void);                                    /* policja straciła gr
 void law_clear(void);
 void law_debug(void);
 void law_face(void);
+void law_block(float dist);
+void law_blind(float s);
+void law_trunk(void);
 void law_draw_hud(float y);
 void law_blips(float cx, float cy, float ts, float ca, float sa, float lim);
 void combat_move(Ent *e, float tx, float tz, float speed);
 void combat_kill(Ent *e);
+/* patrol.c: zatrzymanie jako scena, szarpanina, ręce do góry */
+int patrol_scene(void);                                  /* trwa aresztowanie: gracz nie steruje */
+int patrol_holds(void);                                  /* policjant trzyma gracza albo gracz stoi z rękami w górze: bez broni */
+float patrol_slow(void);                                 /* ile z kroku zostaje w uścisku */
+float patrol_hands(void);                                /* 0..1 uniesione ręce (widok z oczu) */
+int patrol_cam(RCam *cam);
+void patrol_draw(void);
+void patrol_pose(Ent *e, HumanPose *p);
+void patrol_lights(void);
+void patrol_hud(void);
+int patrol_cuffed(void);                /* bohater ma ręce skute z tyłu */
+int patrol_stage(int what);             /* testy: 0 etap sceny, 1 ilu policjantów na nogach, 2 uścisk */
+int patrol_out(int car, int seat);                       /* z tego fotela ktoś już wysiadł */
+int patrol_man(int car, int seat);                       /* kto siedzi w radiowozie; seat 1: -1 = nikt */
+int patrol_busy(int car);                                /* załoga jest na zewnątrz: auto czeka */
 int law_ent_update(Ent *e);                              /* policjant: 1 = ruch obsłużony (aresztowanie), 0 = walczy */
 const char *law_crime_name(int k);
 int law_minor(int kind);
 int law_stopping(void);
+int law_stay_in(void);                                   /* kontrola drogowa: pierwsze E tylko ostrzega; 1 = można wysiąść */
 void law_warp_police(void);
 void law_fire(void);                                     /* padły strzały: policja odpowiada ogniem */
 int law_flee(const char *msg);                           /* ucieczka przed kontrolą albo wykryte auto z listy */
@@ -515,6 +534,7 @@ void wyrok_note(int kind, int proof);
 void wyrok_evaded(void);                                 /* policja zgubiła gracza: z dowodów robią się poszlaki */
 void wyrok_clear(void);                                  /* teczka wpadła za szafę */
 void wyrok_new(void);
+void wyrok_soft(void);                                   /* poddał się dobrowolnie: łagodniejszy wyrok */
 int wyrok_state(void);
 int wyrok_active(void);                                  /* gracz w rękach sądu: bez zapisu, menu i ekwipunku */
 void wyrok_start(int stars, int hurt);
@@ -590,6 +610,7 @@ void kompan_draw(void);
 int kompan_state(void);
 void crew_draw(void);
 float scena_seat_talk(int seat);
+float scena_clear(V3 a, V3 b);           /* czy z punktu a widać b: 0..1 (własne ujęcia kamery) */
 void scena_pose(const Ent *e, HumanPose *p); /* mowa, spojrzenie i klip narzucony przez scenę */
 void mission_map_leaving(void);
 void mission_map_loaded(void);
@@ -617,6 +638,8 @@ int cars_coming(float x, float z, float t); /* czy jadące auto dojedzie tu w ci
 void streetlife_flee(float x, float z, float ang);         /* ktoś wyskakuje z auta i ucieka */
 void streetlife_scare(float x, float z, float r);         /* strzały: przechodnie uciekają */
 int streetlife_witness(float x, float z, float r);
+int people_cop_sees(float x, float z, float r);            /* policjant na chodniku (ruch, obchód) widzi to miejsce */
+int people_cop_take(float x, float z, float r);            /* rusza w pościg pieszo: przechodzi do patrol.c; 1 = był taki */
 int streetlife_shot(float ox, float oz, float dx, float dz, float maxT, float *hitT); /* kula trafia przechodnia */
 int streetlife_ped_near(float x, float z, float r); /* przechodzień w promieniu r (dla kierowców) */
 void cars_debug(void);
@@ -750,6 +773,7 @@ int script_has_bg(void); /* misja w tle pod bieżącym skryptem */
 extern int g_bot;
 void bot_set(int on);
 void bot_go(float x, float z);
+void bot_flee(int stars);
 void bot_frame(void);
 float script_reading(void); /* szacowany czas czytania bieżącej kwestii [s], liczony raz na kwestię */
 void cars_pilot(float x, float z, float v); /* prowadzi auto gracza do celu; v = 0 wyłącza */
