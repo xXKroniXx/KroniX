@@ -938,7 +938,8 @@ static void ai_drive(int i) {
   if (Ld > 7 && c->cop) c->relocT = 1;
   else if (Ld > 7) { c->stuckT = 1000; } /* wypchnięty daleko z trasy: do usunięcia poza kadrem */
   /* zakleszczenie po zderzeniu: cofnij z odwrotnym skrętem */
-  if (c->avoidT < 0) { c->avoidT = fminf(0, c->avoidT + 1.0f / 60); v->throttle = -0.7f; v->brakeIn = 0; v->steerIn = -steer; v->handbrake = 0; return; }
+  if (c->avoidT < 0) { /* cofa; komu się spieszy, robi porządny nawrót: czas wrzucania wstecznego się nie liczy, a stojąc bokiem do drogi cofa dalej, aż przód obróci się w jej stronę */
+    int hur = c->cop || (i == drive && pilotV > 1); c->avoidT = fminf(0, c->avoidT + (hur ? c->speed > -0.4f ? 0.45f : fabsf(da) > 0.7f ? 0.7f : 1 : 1) / 60); v->throttle = hur ? -1 : -0.7f; v->brakeIn = 0; v->steerIn = -steer; v->handbrake = 0; return; }
   if (c->avoidT > 0) c->avoidT = fmaxf(0, c->avoidT - 1.0f / 60); /* dokładnie do zera: poniżej zaczyna się cofanie */
   /* przeszkody na własnym torze jazdy */
   int block = 0;
@@ -1581,10 +1582,10 @@ void cars_draw(void) {
     if (d2 < (r_shadow_active() ? 12 * 12 : 45 * 45))
       for (int w = 0; w < 4; w++) {
         V3 m = v->mount[w];
-        float wy = m.y - (v->rest - v->compress[w]);
-        if (!v->ground[w]) wy = m.y - v->rest;
+        float wy = kxp_body(v->body)->sleeping || ld > 24 * 24 || r_shadow_active() ? m.y - (v->ground[w] ? v->rest - v->compress[w] : v->rest) : kxv_wheel_y(v, w); /* z bliska dokładnie, z daleka z ostatniego kroku fizyki */
         float st = w < 2 ? v->steer : 0;
         M4 wm = m4_mul(bm, m4_mul(m4_translate(m.x, wy, m.z + (m.z > 0 ? 0.02f : -0.02f)), m4_mul(m4_roty(st), m4_mul(m4_rotz(-v->spin[w]), m4_scale(ws, ws, 1)))));
+        if (KX_ENV("KX_WHEELDBG") && !r_shadow_active()) { V3 lo = m4_point(bm, v3(m.x, wy, m.z)); fprintf(stderr, "kolo auto %d typ %d w%d spod-ziemia %.4f compress %.4f rest %.3f ai %d sp %.1f\n", i, c->type, w, (lo.y - world_ground_at(lo.x, lo.y, lo.z)) * bm.m[5] - vs->wr, v->compress[w], v->rest, c->ai, c->speed); }
         r_draw(&wheelMesh[car_work(c->type) || c->type == VT_AMBUL ? 1 : c->type == VT_TUDOR ? 2 : 0][lod], &wm, 0);
         if (w > 1 && car_heavy(c->type) && lod < 2) { wm = m4_mul(wm, m4_translate(0, 0, m.z > 0 ? -0.115f : 0.115f)); r_draw(&wheelMesh[1][1], &wm, 0); } /* bliźniacze koła z tyłu */
       }

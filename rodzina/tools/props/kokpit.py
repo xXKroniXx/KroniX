@@ -162,7 +162,7 @@ def kokpit(c, h, s):
     if s.get('medal'): c.lathe([(0.0008, 0.0100), (-0.0012, 0.0100), (-0.0018, 0.0090), (-0.0012, 0.0080), (-0.0012, 0.0003)], MOS, (xf - 0.0015, bl - 0.0400, 0.0930), 'x', 24, out=-1); c.lathe([(-0.0012, 0.0062), (-0.0022, 0.0040), (-0.0026, 0.0003)], MOS, (xf - 0.0015, bl - 0.0410, 0.0930), 'x', 16, out=-1)  # medalik świętego Krzysztofa
     c.kok = (xf, bl)
     # kolumna kierownicy: mosiężny kołnierz i dźwigienki zapłonu i gazu ręcznego
-    ys = bl - 0.005 + (0.0 if cab.wind else 0.020); q = np.array([xw + 0.004, ys, zd]); e = np.array([x1 - 0.002, ys - 0.082, zd]); d = (e - q) / np.linalg.norm(e - q); c.tube([q + d * t for t in (0.012, 0.020, 0.034, 0.040)], [0.0105, 0.0125, 0.0125, 0.0100], CHR, 14); c.tube([q + d * t for t in (0.040, 0.085)], 0.0098, BLO, 14)
+    ys = bl - 0.005 + (0.0 if cab.wind else 0.020); q = np.array([h.kier[0] + 0.004, h.kier[1], zd]); e = np.array([x1 - 0.002, ys - 0.082, zd]); d = (e - q) / np.linalg.norm(e - q); c.tube([q + d * t for t in (0.012, 0.020, 0.034, 0.040)], [0.0105, 0.0125, 0.0125, 0.0100], CHR, 14); c.tube([q + d * t for t in (0.040, 0.085)], 0.0098, BLO, 14)
     for sd, a in ((-1, 0.030), (1, 0.030)): t = q + d * a; c.tube([t, t + [-0.004, 0.006, sd * 0.030], t + [-0.006, 0.007, sd * 0.040]], [0.0022, 0.0020, 0.0018], CHR, 6); c.lathe([(-0.004, 0.0003), (-0.003, 0.0042), (0.0, 0.0052), (0.003, 0.0042), (0.004, 0.0003)], s['gal'], tuple(t + [-0.006, 0.007, sd * 0.043]), 'z', 10)
     # podłoga: guma z żeberkami, pedały, lewarek z gałką i hamulec ręczny
     fl = 0.246; xt = x1 - 0.045

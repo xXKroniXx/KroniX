@@ -140,6 +140,7 @@ void patrol_walk(int k, float tx, float tz, float v) {
 static void face_player(Ent *e) { float a = atan2f(W.px - e->x, W.pz - e->z), d = wrap_pi(a - e->ang); e->ang = wrap_pi(e->ang + CLAMP(d, -0.14f, 0.14f)); }
 
 /* ---------------------------------------------------------------- ręce do góry */
+int patrol_surrender(void) { return Su.on && Su.t > 0.7f && drive < 0; }
 int patrol_holds(void) { return G.k >= 0 || Su.on; }
 float patrol_slow(void) { return Su.on ? 0 : G.k >= 0 ? 0.10f : 1; }
 float patrol_hands(void) { return R.st ? 0 : ease(Su.up); }

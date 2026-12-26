@@ -123,8 +123,10 @@ int kxp_query_sphere(V3 c, float r, int skip);
 
 int kxv_create(V3 pos, float yaw, V3 he, float mass, const KxVehicle *tmpl);
 KxVehicle *kxv(int id);
+float kxv_wheel_y(const KxVehicle *v, int i); /* wysokość środka koła w układzie nadwozia, do rysowania */
 float kxv_steer_limit(const KxVehicle *v, float speed); /* największy skręt kół przy tej prędkości (dla AI) */
 void kxv_remove(int id);
+void kxv_settle(int id);              /* od razu w spoczynku na podłożu (robi to kxv_create): pochylenie, ugięcie resorów, koła na ziemi; wołaj też po przestawieniu śpiącego auta */
 void kxv_tune(KxVehicle *v, const KxCarSpec *s, float mass, float g, float unit); /* silnik, skrzynia, hamulce i opór z danych auta; najpierw ustaw wheelR i mount; unit = metrów w jednostce */
 float kxv_torque(const KxVehicle *v, float rpm); /* krzywa momentu 0..1 */
 int kxv_shift(KxVehicle *v, int dir);            /* skrzynia ręczna */

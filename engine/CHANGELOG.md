@@ -2,6 +2,12 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## 2.1.1 — koła zawsze na ziemi
+* `kxv_settle` — auto od razu w spoczynku: nadwozie równolegle do podłoża, resory ugięte pod ciężarem, każde koło na ziemi.
+  Robi to samo `kxv_create`, więc zaparkowane (uśpione) auta nie zapadają się w jezdnię; wołaj po przestawieniu śpiącego auta.
+* Na pochyłości odległość koła od ziemi liczona jest wzdłuż resoru, a nie w pionie (auta na zboczach nie siedzą za nisko).
+* `kxv_wheel_y` — wysokość środka koła do rysowania, z bieżącego położenia nadwozia.
+
 ## 2.1.0 — jazda, deszcz, woda, reżyser kamery i Mac
 **Jazda i pojazdy**
 * `phys/kx_drive` — zespół napędowy z danych auta (`KxCarSpec` + `kxv_tune`): krzywa momentu, sprzęgło, skrzynia, mechanizm różnicowy,

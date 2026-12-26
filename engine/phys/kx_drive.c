@@ -91,6 +91,53 @@ static float powertrain(KxVehicle *v, float win, int nd, float dt, float *Iw) {
 /* siła (część przyczepności) dla poślizgu znormalizowanego: rośnie do 1 przy rho = 1, potem łagodnie opada do ślizgu */
 static float grip_curve(float q, float slide) { return q < 1 ? q * (1.5f - 0.5f * q * q) : slide + (1 - slide) * expf((1 - q) * 0.9f); }
 
+/* podłoże pod kołem: koło jest okręgiem, więc krawężnik „wtacza się” łagodnie (próbki przed i za stykiem obniżone o strzałkę łuku) */
+static float wheel_ground(const KxPhysWorld *W, V3 mp, V3 f0, float R) {
+  float g0 = W->ground ? W->ground(W->ctx, mp.x, mp.y, mp.z) : 0;
+  for (int k = -2; k <= 2; k++) {
+    if (!k) continue;
+    float d = R * 0.42f * k, sag = R - sqrtf(fmaxf(0, R * R - d * d)), gk = (W->ground ? W->ground(W->ctx, mp.x + f0.x * d, mp.y, mp.z + f0.z * d) : 0) - sag; if (gk > g0) g0 = gk;
+  }
+  return g0;
+}
+/* odległość mocowania od podłoża wzdłuż resoru; na pochyłości promień trafia w ziemię gdzie indziej niż pionowo pod mocowaniem, stąd druga próbka (sieczna: na płaszczyźnie dokładnie) */
+static float wheel_ray(const KxPhysWorld *W, V3 mp, V3 up, V3 f0, float R) {
+  float g0 = wheel_ground(W, mp, f0, R), t = (mp.y - g0) / up.y, f = mp.y - g0;
+  if (up.y > 0.9995f || !W->ground || t < 0.01f) return t;
+  float gc = W->ground(W->ctx, mp.x, mp.y, mp.z), g2 = W->ground(W->ctx, mp.x - up.x * t, mp.y, mp.z - up.z * t), h = sqrtf(up.x * up.x + up.z * up.z) * t;
+  if (fabsf(g2 - gc) > 0.7f * h) return t; /* to nie pochyłość, tylko próg (krawężnik obok koła): bez poprawki, inaczej koło by na nim podskakiwało */
+  float e = mp.y - up.y * t - (g2 + g0 - gc), k = f / (f - e); /* e: ile nad ziemią jest koniec promienia */
+  return t * cl(k, 0.7f, 1.4f);
+}
+/* auto od razu w położeniu spoczynkowym: nadwozie równolegle do podłoża, resory ugięte pod ciężarem, każde koło na ziemi.
+ * Bez tego auto wstawione i uśpione (zaparkowane) nie ma policzonego ugięcia i jest rysowane z kołami pod jezdnią. */
+void kxv_settle(int id) {
+  KxVehicle *v = kxv(id); if (!v) return;
+  KxBody *b = kxp_body(v->body); const KxPhysWorld *W = kxp_world(); if (!b || v->k <= 0) return;
+  float yaw = kxp_yaw(v->body), R = v->wheelR, st = v->rest - fminf(v->rest, b->mass * fabsf(W->gravity.y) * 0.25f / v->k), h[4], c = cosf(yaw), s = sinf(yaw); V3 f = v3(c, 0, -s);
+  for (int pass = 0; pass < 2; pass++) { /* drugi raz, bo po pochyleniu koła stoją odrobinę gdzie indziej */
+    float sum = 0;
+    for (int i = 0; i < 4; i++) { V3 m = pass ? kxp_dir(v->body, v->mount[i]) : v3(v->mount[i].x * c + v->mount[i].z * s, v->mount[i].y, -v->mount[i].x * s + v->mount[i].z * c); h[i] = wheel_ground(W, v3add(b->p, m), f, R); sum += h[i] * 0.25f; }
+    float wb = v->mount[0].x - v->mount[2].x, tr = v->mount[1].z - v->mount[0].z, y = sum + R + st - (v->mount[0].y + v->mount[2].y) * 0.5f;
+    if (fabsf(y - b->p.y) > R + v->rest || wb < 0.01f || tr < 0.01f) return; /* wstawione w powietrzu: niech spadnie */
+    float pitch = atanf((h[0] + h[1] - h[2] - h[3]) * 0.5f / wb), roll = -atanf((h[1] + h[3] - h[0] - h[2]) * 0.5f / tr); if (fabsf(pitch) > 0.45f || fabsf(roll) > 0.45f) return;
+    float cy = cosf(yaw / 2), sy = sinf(yaw / 2), cz = cosf(pitch / 2), sz = sinf(pitch / 2), cx = cosf(roll / 2), sx = sinf(roll / 2), q[4] = {sy * sz, sy * cz, cy * sz, cy * cz}; /* yaw * pitch * roll */
+    b->q[0] = q[3] * sx + q[0] * cx; b->q[1] = q[1] * cx + q[2] * sx; b->q[2] = q[2] * cx - q[1] * sx; b->q[3] = q[3] * cx - q[0] * sx; b->p.y = y;
+  }
+  V3 up = kxp_dir(v->body, v3(0, 1, 0)); float t = 0; f = kxp_dir(v->body, v3(1, 0, 0));
+  for (int i = 0; i < 4; i++) t += 0.25f * wheel_ray(W, v3add(b->p, kxp_dir(v->body, v->mount[i])), up, f, R);
+  b->p.y += (R + st - t) / up.y;
+  for (int i = 0; i < 4; i++) { float len = wheel_ray(W, v3add(b->p, kxp_dir(v->body, v->mount[i])), up, f, R) - R; v->compress[i] = v->prevComp[i] = cl(v->rest - len, 0, v->rest); v->ground[i] = len < v->rest; }
+}
+
+/* środek koła (y w układzie nadwozia) do rysowania: liczony z bieżącego położenia auta, więc opona styka się z jezdnią także na pochyłości i przy hamowaniu
+ * (compress pochodzi z początku podkroku i jest o ułamek kroku spóźnione) */
+float kxv_wheel_y(const KxVehicle *v, int i) {
+  V3 up = kxp_dir(v->body, v3(0, 1, 0)), f = kxp_dir(v->body, v3(1, 0, 0)), mp = v3add(kxp_body(v->body)->p, kxp_dir(v->body, v->mount[i])); float len = v->rest;
+  if (up.y > 0.3f) len = cl(wheel_ray(kxp_world(), mp, up, f, v->wheelR) - v->wheelR, -0.03f, v->rest); /* dobite resory: koło chowa się jeszcze trochę w nadkole */
+  return v->mount[i].y - len;
+}
+
 void kxv_forces(KxVehicle *v, float dt) {
   KxBody *b = kxp_body(v->body); const KxPhysWorld *W = kxp_world();
   V3 up = kxp_dir(v->body, v3(0, 1, 0)), fwd = kxp_dir(v->body, v3(1, 0, 0)), f0 = fwd; float G = fabsf(W->gravity.y), quarter = b->mass * 0.25f;
@@ -107,13 +154,7 @@ void kxv_forces(KxVehicle *v, float dt) {
     v->ground[i] = 0; v->slip[i] = 0;
     int air = down.y > -0.3f; float x = 0, t = 0; /* na boku albo na dachu koła wiszą */
     if (!air) {
-      /* koło jest okręgiem, więc krawężnik „wtacza się” łagodnie: próbki przed i za stykiem obniżone o strzałkę łuku */
-      float g0 = W->ground ? W->ground(W->ctx, mp.x, mp.y, mp.z) : 0;
-      for (int k = -2; k <= 2; k++) {
-        if (!k) continue;
-        float d = R * 0.42f * k, sag = R - sqrtf(fmaxf(0, R * R - d * d)), gk = (W->ground ? W->ground(W->ctx, mp.x + f0.x * d, mp.y, mp.z + f0.z * d) : 0) - sag; if (gk > g0) g0 = gk;
-      }
-      t = (mp.y - g0) / -down.y; float len = t - R; if (len > v->rest) air = 1; else x = fminf(v->rest, v->rest - len);
+      t = wheel_ray(W, mp, up, f0, R); float len = t - R; if (len > v->rest) air = 1; else x = fminf(v->rest, v->rest - len);
     }
     if (air) { /* w powietrzu: kręci się swobodnie */
       v->compress[i] = v->prevComp[i] = 0; v->omega[i] += T / I * dt; float bd = (Tb + 0.002f * I) / I * dt; v->omega[i] = fabsf(v->omega[i]) > bd ? v->omega[i] - (v->omega[i] > 0 ? bd : -bd) : 0; v->spin[i] += v->omega[i] * dt; v->fy[i] = 0; continue;

@@ -563,6 +563,10 @@ void auta_debug(const char *w, float a) {
   Car *c = &cars[i];
   if (!strcmp(w, "cam")) { /* kadry testowe wokół drzwi: 1 z tyłu, 2 z przodu, 3 z góry, 4 przez przednią szybę; ujemne = prawa strona, 0 = zwykła kamera */
     int k = abs((int)a); float s = a < 0 ? 1 : -1, dx = (HINGE[c->type].door[0] + HINGE[c->type].door[1]) / 2; if (!k) { world_debug_cam(NULL); return; }
+    if (k > 4) { /* 5, 6: przy ziemi obok przedniego i tylnego koła */
+      float wx = k == 5 ? VS[c->type].wfx : VS[c->type].wrx; V3 p = car_to_world(c, v3(wx + 0.25f, 0.20f, s * (VS[c->type].W + 0.75f))), t = car_to_world(c, v3(wx, 0.10f, s * VS[c->type].W));
+      float v[5] = {p.x, p.y, p.z, atan2f(t.x - p.x, t.z - p.z), atan2f(t.y - p.y, sqrtf((t.x - p.x) * (t.x - p.x) + (t.z - p.z) * (t.z - p.z)))}; world_debug_cam(v); return;
+    }
     V3 P[5] = {{0, 0, 0}, {dx - 0.95f, 0.85f, s * 1.45f}, {dx + 1.25f, 0.95f, s * 1.35f}, {dx - 0.1f, 1.75f, s * 1.25f}, {dx + 1.05f, 0.85f, -s * 0.10f}}, p = car_to_world(c, P[k > 4 ? 4 : k]), t = car_to_world(c, v3(dx - 0.05f, 0.47f, s * 0.36f));
     float v[5] = {p.x, p.y, p.z, atan2f(t.x - p.x, t.z - p.z), atan2f(t.y - p.y, sqrtf((t.x - p.x) * (t.x - p.x) + (t.z - p.z) * (t.z - p.z)))}; world_debug_cam(v); return;
   }

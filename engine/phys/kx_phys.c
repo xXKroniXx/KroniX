@@ -305,6 +305,7 @@ int kxv_create(V3 pos, float yaw, V3 he, float mass, const KxVehicle *t) {
   b->tag = 1; b->user = &VH[vi];
   if (VH[vi].gripScale <= 0) VH[vi].gripScale = 1;
   if (VH[vi].power <= 0) VH[vi].power = 1;
+  kxv_settle(vi);
   return vi;
 }
 KxVehicle *kxv(int id) { return id >= 0 && id < KXP_MAXVEH && VH[id].used ? &VH[id] : NULL; }

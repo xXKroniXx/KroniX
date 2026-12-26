@@ -22,7 +22,7 @@ EB, ECH, EG, EM, EA, ER, EX, ED, EI, EZ = 1, 2, 4, 5, 6, 7, 8, 9, 10, 11  # mate
 
 class Car:
     def __init__(self, q):
-        self.q, self.P, self.N, self.F, self.S, self.n, self.part = q, [], [], [], [], 0, 0; self.mrok = []
+        self.q, self.P, self.N, self.F, self.S, self.n, self.part = q, [], [], [], [], 0, 0; self.skala = 1.0; self.mrok = []
 
     def on(self, part):
         """with c.on(DLE): ... — wszystko w środku należy do tej części"""
@@ -477,12 +477,12 @@ def bench(c, b, h, yb, yf=0.246, ys=0.325, slot=WNE, zc=0.0):
 
 def inside(c, cab, benches, xw, slot=WNE, zd=-0.15, crank=(), up=0.0):
     """kabina: podłoga, kanapy, deska z zegarami, kolumna kierownicy, pedały, dźwignie, lusterko; kierowca po lewej (z < 0)"""
-    hw, x1, bl = cab.hw - 0.03, cab.x1 - 0.013, cab.belt; c.cab, c.kab = cab, (benches[0], up, xw, zd); c.box(cab.x0 + 0.03, 0.236, -hw, x1 + 0.004, 0.246, hw, GUM)
+    hw, x1, bl = cab.hw - 0.03, cab.x1 - 0.013, cab.belt; c.cab, c.kab = cab, (benches[0], up, xw, zd); c.kier = xk, yk = kolo_kier(c, cab, benches[0], up, xw); c.box(cab.x0 + 0.03, 0.236, -hw, x1 + 0.004, 0.246, hw, GUM)
     for b in benches: bench(c, b, hw - 0.012, min(bl + 0.055, 0.61 + up), 0.246 + up, 0.325 + up, slot=slot)
     zs = np.linspace(-hw + 0.004, hw - 0.004, 5); P = [(x1, bl + 0.006), (x1 - 0.035, bl + 0.004), (x1 - 0.060, bl - 0.012), (x1 - 0.066, bl - 0.040), (x1 - 0.060, bl - 0.105), (x1 - 0.045, bl - 0.118), (x1, bl - 0.118)]; P = spline(P, 19) if c.q else P
-    c.surf(np.array([[(x, y, z) for z in zs] for x, y in P]), DRE, flip=False); c.tube([(xw + 0.004, 0.0 + s_wheel(cab), zd), (x1 - 0.002, s_wheel(cab) - 0.082, zd)], 0.008, CIE, 8)
+    c.surf(np.array([[(x, y, z) for z in zs] for x, y in P]), DRE, flip=False); c.tube([(xk + 0.004, yk, zd), (x1 - 0.002, s_wheel(cab) - 0.082, zd)], 0.008, CIE, 8)
     if not c.q: return
-    b_ = c.bio_ if getattr(c, 'bio_', None) else 0.362 + up; e = np.array([benches[0] + 0.115, b_ + 0.300]); w = np.array([xw, s_wheel(cab)]) + np.array([np.sin(0.68), np.cos(0.68)]) * 0.046; xd = x1 - 0.046; d = (w - e) / (w - e)[0]
+    b_ = c.bio_ if getattr(c, 'bio_', None) else 0.362 + up; e = np.array([benches[0] + 0.115, b_ + 0.300]); w = np.array([xk, yk]) + np.array([np.sin(0.68), np.cos(0.68)]) * 0.046; xd = x1 - 0.046; d = (w - e) / (w - e)[0]
     c.desk = (xd, float(np.clip(e[1] + d[1] * (xd - e[0]), bl + 0.031, bl + 0.052)))  # środek puszki zegarów (kokpit.py): tam, gdzie kierowca patrzy nad piastą, pod wieńcem
     for x in crank:  # korbki szyb, podłokietniki
         for sd in (1, -1):
@@ -492,6 +492,12 @@ def inside(c, cab, benches, xw, slot=WNE, zd=-0.15, crank=(), up=0.0):
 
 
 def s_wheel(cab): return cab.belt - 0.005 + (0.0 if cab.wind else 0.020)  # w kabriolecie wyżej, żeby wieniec nie przecinał zegarów
+
+
+def kolo_kier(c, cab, b, up, xw):
+    """środek kierownicy (x, y): zawsze przed puszką zegarów (lico przy x1 - 0.046), z miejscem na palce, i na takiej wysokości, żeby kierowca widział małe zegary pod górą wieńca, a nie przez nią"""
+    k = c.skala; xd = cab.x1 - 0.013 - 0.046; x = min(xw, xd - 0.080); y0 = s_wheel(cab); ex, ey = b + 0.115 / k, (getattr(c, 'bio_', None) or 0.362 + up) + 0.300 / k  # kierownica i kierowca nie rosną z ciężarówką
+    xt, yt = xd + 0.010, cab.belt + 0.031 + 0.034; y = ey + (yt - ey) * (x + 0.0418 / k - ex) / (xt - ex) - 0.0517 / k; return x, y0 + float(np.clip((y - y0) * 0.75, 0.0, 0.034))
 
 
 def steering(c):
@@ -887,7 +893,7 @@ def bio(n, c): return BIODRA.get(n, 0.362 + c.kab[1] if n not in HEAVY else 0.40
 
 
 def kokpit_(n):
-    def f(c): h = Car(True); MODELS[n](h); h.bio = bio(n, h); KP.kokpit(c, h, KP.STYL.get(n, KP.CIEZKI)); c.maska = c.klapa = (0, 0, 0, 0)
+    def f(c): h = Car(True); h.skala = c.skala; MODELS[n](h); h.bio = bio(n, h); KP.kokpit(c, h, KP.STYL.get(n, KP.CIEZKI)); c.maska = c.klapa = (0, 0, 0, 0)
     return f
 
 
@@ -913,7 +919,7 @@ def ao(P, N, F, wheels, rays=56, far=0.55, at=None):
 
 
 def make(name, q):
-    c = Car(q); MODELS[name](c)
+    c = Car(q); c.skala = SK if name.replace('D_', '') in HEAVY else 1.0; MODELS[name](c)
     if name.replace('D_', '') in HEAVY: c.P = [p * SK for p in c.P]; c.maska, c.klapa = (tuple(SK * v for v in t) for t in (c.maska, c.klapa))
     if q and name in WLEW: wlew(c, name)
     P, N, F, S = c.done(); PT, S = S // 16, S % 16; wh = []; b = ~(np.linalg.norm(N, axis=1) > 0.5)
@@ -945,11 +951,11 @@ def dane(out):
     """src/auta_dane.h: wszystko, co gra musi wiedzieć o kształcie auta (zawiasy, wlew, kabina, klamka, próg), prosto z modeli"""
     ns = [n for n in MODELS if n in DOORS]; T = {k: [] for k in ('HINGE', 'FILLER', 'CAB', 'DOORP', 'DESK', 'LUSTRO', 'KOKPIT')}; f = lambda *v: '{' + ', '.join('%.3ff' % x for x in v) + '}'
     for n in ns:
-        c = Car(True); MODELS[n](c); k = SK if n in HEAVY else 1.0; cab = c.cab; d = DOORS[n]; W = DIM[n][0]; b, up, xw, zd = c.kab
+        c = Car(True); c.skala = k = SK if n in HEAVY else 1.0; MODELS[n](c); cab = c.cab; d = DOORS[n]; W = DIM[n][0]; b, up, xw, zd = c.kab
         if k != 1: c.P = [p * k for p in c.P]; c.maska, c.klapa = (tuple(k * v for v in t) for t in (c.maska, c.klapa))
         wlew(c, n); y = cab.belt - 0.045; x = d[0] / k + 0.035
         T['HINGE'].append('{%s, %s, %s}' % (f(*d), f(*c.maska), f(*c.klapa))); T['FILLER'].append('{%.3ff, %.3ff, %.3ff, %.2ff}' % c.wlew)
-        T['CAB'].append(f(b * k, bio(n, c) * k, xw * k, s_wheel(cab) * k, zd * k))
+        T['CAB'].append(f(b * k, bio(n, c) * k, c.kier[0] * k, c.kier[1] * k, zd * k))
         T['DESK'].append(f(c.desk[0] * k, c.desk[1] * k, k)); l = KP.lustro(cab, c.kab, bio(n, c)); T['LUSTRO'].append(f(*(v * k for v in l[:5]), *l[5:])); x = cab.x1 - 0.013; y = cab.belt; T['KOKPIT'].append(f(*(v * k for v in (np.interp(y - 0.06, [y - 0.105, y - 0.040, y - 0.012], [x - 0.0600, x - 0.0660, x - 0.0600]) - 0.0004, y)), k))
         T['DOORP'].append(f(*(v * k for v in (x, y, cab.z(y) + 0.012, d[0] / k + 0.105, cab.belt - 0.100, cab.z(cab.belt - 0.1) - 0.030, cab.belt)), cab.sh * k if cab.wind and cab.sh - cab.belt > 0.1 else 9, 0.246 * k, 0.1545 * k, W + 0.006 * k, (cab.x1 - 0.075) * k))
     h = ['/* Plik tworzy tools/props/auta.py (python3 -I auta.py dane): nie poprawiać ręcznie. */', '#ifndef AUTA_DANE_H', '#define AUTA_DANE_H', '#define CARMESH_LIST ' + ', '.join('"%s"' % n for n in ns)]

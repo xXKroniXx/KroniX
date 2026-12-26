@@ -319,6 +319,7 @@ void law_update(void) {
   int seen = !inside && !W.ride && W.time % 6 == 0 ? cop_sees(W.px, W.gy, W.pz, 0) : -1;
   if (patrol_raid()) seen = 1; /* wiedzą, w którym budynku siedzisz */
   if (seen == 1) { if (L.seenT > 2.5f && L.stars && car_look() != L.look) ui_toast("Rozpoznali cię!"); L.look = car_look(); L.lx = W.px; L.lz = W.pz; L.ly = W.gy; L.seenT = 0; L.searchT = 0; }
+  else if (patrol_surrender() && !inside) { L.lx = W.px; L.lz = W.pz; L.ly = W.gy; L.seenT += dt; } /* stoi z rękami w górze: czeka na nich, a ludzie na ulicy pokazują, gdzie */
   else { L.seenT += dt; if (L.seenT > 1.5f) L.searchT += dt * (inside || W.ride ? 1.6f : cop_there() ? 1 : 0.6f); } /* zegar poszukiwań rusza na dobre, gdy ktoś dojedzie na miejsce */
   if (L.seenT < 1.5f) { L.lx = W.px; L.lz = W.pz; L.ly = W.gy; } /* przez chwilę wiedzą, dokąd pobiegłeś */
   L.limit = 8 + 3.6f * L.stars;

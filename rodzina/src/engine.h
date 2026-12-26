@@ -554,6 +554,7 @@ void combat_move(Ent *e, float tx, float tz, float speed);
 void combat_kill(Ent *e);
 /* patrol.c: zatrzymanie jako scena, szarpanina, ręce do góry */
 int patrol_scene(void);                                  /* trwa aresztowanie: gracz nie steruje */
+int patrol_surrender(void);                              /* gracz stoi z rękami w górze i czeka na policję */
 int patrol_holds(void);                                  /* policjant trzyma gracza albo gracz stoi z rękami w górze: bez broni */
 float patrol_slow(void);                                 /* ile z kroku zostaje w uścisku */
 float patrol_hands(void);                                /* 0..1 uniesione ręce (widok z oczu) */

@@ -82,6 +82,7 @@ int auto_ = kxv_create(v3(12, 0.4f, 8), 0, v3(1.05f, 0.25f, 0.42f), 1400, &t);
 kxv(auto_)->throttle = 1; kxv(auto_)->steerIn = 0.3f;
 kxp_step(1.0f / 60);
 M4 m = kxp_matrix(kxv(auto_)->body);    /* do rysowania nadwozia */
+float y = kxv_wheel_y(kxv(auto_), 0);     /* do rysowania koła: jego środek w układzie nadwozia, opona zawsze na ziemi */
 ```
 
 Postać to kinematyczna kula: `kxp_push_sphere(środek, r, prędkość, masa)` przepycha lekkie
