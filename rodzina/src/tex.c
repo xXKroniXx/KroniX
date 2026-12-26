@@ -1257,6 +1257,7 @@ static const Mat MT[] = {
   {L_BRASS, NULL, 0, 0, 1, 0, 1, 0, MK_METAL, 0},
   {L_CARPAINT, NULL, 0, 0, 1, 0, 1, 0, MK_COAT, 0},
   {L_CHROME, NULL, 0, 0, 1, 0, 1, 0, MK_METAL, 0},
+  {L_ENGTURN, NULL, 0, 0, 1, 0, 1, 0, MK_METAL, 0},
   {L_SHOPWIN + 0, "wit_00", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 1, "wit_01", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 2, "wit_02", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 3, "wit_03", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f},
   {L_SHOPWIN + 4, "wit_04", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 5, "wit_05", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 6, "wit_06", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 7, "wit_07", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f},
   {L_SHOPWIN + 8, "wit_08", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 9, "wit_09", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 10, "wit_10", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 11, "wit_11", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f},
@@ -1336,6 +1337,7 @@ void tex_generate(void) {
       case L_SIGNS2: t_signs(16); break;
       case L_SIGNS3: t_signs(32); break;
       case L_LIVERY: t_livery(); break;
+      case L_DIAL: case L_DIAL + 1: case L_DIAL + 2: case L_ENGTURN: kokpit_tex(L - L_DIAL); break;
       case L_NEON: t_neon(); break;
       case L_TABLECLOTH: t_tablecloth(); break;
       case L_LEATHER: t_leather(); break;

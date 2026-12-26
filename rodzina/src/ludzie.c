@@ -999,7 +999,7 @@ void people_draw(void) {
     if (!p->alive) continue;
     float x = p->ox + (p->x - p->ox) * al, z = p->oz + (p->z - p->oz) * al, dx = x - c.x, dz = z - c.z, d2 = dx * dx + dz * dz;
     if (d2 > 44 * 44 || (sh && d2 > 26 * 26)) continue;
-    if (d2 > 4 && dx * fx + dz * fz < -2) continue; /* za plecami */
+    if (sh != 3 && d2 > 4 && dx * fx + dz * fz < -2) continue; /* za plecami (w lusterku właśnie tam się patrzy) */
     int work = p->st == P_SPOT && p->spot >= 0 && spots[p->spot].kind == S_WORK;
     float gy = work ? p->oyy + (p->yy - p->oyy) * al : world_ground(x, z);
     if (!r_visible_sphere(x, gy + 0.9f, z, 1.0f)) continue;

@@ -46,6 +46,7 @@ typedef struct {
   float aimT, panicT; int rolled, chance;
   int load;                      /* skrzynie na pace ciężarówki (VT_TRUCK) */
   int bay;                       /* stoi pod załadunkiem: miejsce + 1 (praca.c) */
+  int was; float heat, trip, smk;         /* woda w chłodnicy [F], przejechane mile, odliczanie do następnego kłębu dymu */
 } Car;
 void tyres_draw(void);
 typedef struct { KxCarSpec s; KxMotorSpec m; } CarDrive;
@@ -70,6 +71,11 @@ typedef struct { float b, y, wx, wy, z; } CabSpec; /* oparcie (x), wysokość bi
 typedef struct { float hx, hy, hz, px, py, pz, belt, roof, floor, stepY, stepZ, dash; } DoorSpec; /* klamka, uchwyt od środka, dolna krawędź szyby, góra otworu, podłoga, stopień, deska */
 extern const DoorSpec DOORP[VT_N];
 extern const CabSpec CAB[VT_N];
+void kokpit_draw(const Car *c, int i, const M4 *body, float d2); /* kokpit.c */
+void kokpit_build(void);
+int kokpit_mirror(const RCam *cam, RMirror *m);
+void kokpit_read(float o[5]);
+int car_smoke_stage(const Car *c); /* 0 sprawny, 1 para z chłodnicy, 2 gęsta para, 3 ciemny dym, 4 czarny dym i płomyki */
 extern const float DESK[VT_N][3]; /* tarcza zegarów na desce: x, y, skala */
 #define DOOR_ANG 1.15f /* pełne otwarcie drzwi */
 #define EYE_X 0.115f /* oczy kierowcy względem oparcia i bioder */

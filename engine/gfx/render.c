@@ -101,8 +101,8 @@ static const char *FS_WORLD =
   "vec2 drops(vec2 p){ vec2 g = vec2(0.0); for (int k = 0; k < 2; k++) { p = p*1.31 + 5.7; vec2 c = floor(p), f = fract(p) - 0.5; float h = hash(c + float(k)*19.0), t = fract(uTime*(0.9 + 0.5*h) + h*7.0);\n"
   "  if (hash(c + floor(uTime*(0.9 + 0.5*h) + h*7.0)*3.1) > uRain*1.3) continue; f -= (vec2(h, fract(h*17.0)) - 0.5)*0.4; float r = length(f), w = r - t*0.42; g += f/max(r, 1e-3)*sin(w*48.0)*smoothstep(0.09, 0.0, abs(w))*(1.0 - t); } return g; }\n"
   "/* co widać w szybie: niebo nad dachami, niżej ciemne kamienice po drugiej stronie ulicy (zmyślone, ale stoją w miejscu) */\n"
-  "vec3 street(vec3 P, vec3 R){ float k = 11.0/max(length(R.xz), 0.05); vec3 q = P + R*k; vec2 c = floor(q.xz/4.0); float h = P.y + 2.0 + 4.5*hash(c), y = abs(R.y)*k + P.y;\n"
-  "  float w = step(0.42, fract(y*0.95))*step(0.38, fract((q.x + q.z)*0.85)); vec3 wall = (uAmbSky*0.30 + uSunCol*0.05)*(0.5 + 0.5*hash(c + 5.0))*vec3(1.0, 0.88, 0.78)*(1.0 - 0.22*w) + vec3(1.0, 0.62, 0.26)*w*uNight*0.05*step(0.6, hash(floor(vec2(y*0.95, (q.x + q.z)*0.85))));\n"
+  "vec3 street(vec3 P, vec3 R){ vec2 ar = abs(R.xz); bool sx = ar.x > ar.y; float k = 11.0/max(max(ar.x, ar.y), 0.05); vec3 q = P + R*k; float u = sx ? q.z : q.x, c = floor(u/5.0) + (sx ? 31.0 : 0.0) + ((sx ? R.x : R.z) > 0.0 ? 57.0 : 0.0), h = P.y + 2.2 + 4.2*hash(vec2(c, 3.0)), y = abs(R.y)*k + P.y;\n"
+  "  vec2 fw = fract(vec2(y*0.95, u*0.85)); float w = smoothstep(0.36, 0.48, fw.x)*smoothstep(1.0, 0.92, fw.x)*smoothstep(0.32, 0.44, fw.y)*smoothstep(1.0, 0.92, fw.y); vec3 wall = (uAmbSky*0.30 + uSunCol*0.05)*(0.5 + 0.5*hash(vec2(c, 5.0)))*vec3(1.0, 0.88, 0.78)*(1.0 - 0.13*w) + vec3(1.0, 0.62, 0.26)*w*uNight*0.05*step(0.6, hash(floor(vec2(y*0.95, u*0.85))));\n"
   "  return mix(wall, skyc(vec3(R.x, abs(R.y), R.z)), smoothstep(-0.2, 0.2, y - h)); }\n"
   "/* włos: dwa przesunięte odblaski wzdłuż pasma (biały z łuski, barwny z wnętrza), pasma rozbijają je szumem */\n"
   "vec3 hairSpec(vec3 T, vec3 N, vec3 V, vec3 L, vec3 alb, float n){ vec3 H = normalize(L + V + vec3(0.0, 1e-4, 0.0)); float k = (n - 0.80)*0.7;\n"
@@ -531,9 +531,9 @@ static const char *FS_CONE =
 #define MARKMAX 480 /* odcinki śladów na ziemi w jednej klatce */
 static const char *VS_PUFF =
   "#version 330 core\n"
-  "layout(location=0) in vec3 aPos; layout(location=1) in vec2 aCorner; layout(location=2) in vec4 aCol; layout(location=3) in float aSize;\n"
+  "layout(location=0) in vec3 aPos; layout(location=1) in vec2 aCorner; layout(location=2) in vec4 aCol; layout(location=3) in float aSize; layout(location=4) in float aSeed;\n"
   "uniform mat4 uVP; uniform vec3 uRight, uUp; out vec2 vC; out vec4 vCol; out float vSeed;\n"
-  "void main(){ vC = aCorner; vCol = aCol; vSeed = aSize < 0.0 ? -1.0 : fract(aPos.x*1.7+aPos.z*3.1); vec3 p = aPos + (uRight*aCorner.x + uUp*aCorner.y)*max(aSize, 0.0); gl_Position = uVP*vec4(p,1.0); }\n";
+  "void main(){ vC = aCorner; vCol = aCol; vSeed = aSize < 0.0 ? -1.0 : aSeed; vec3 p = aPos + (uRight*aCorner.x + uUp*aCorner.y)*max(aSize, 0.0); gl_Position = uVP*vec4(p,1.0); }\n";
 static const char *FS_PUFF =
   "#version 330 core\n"
   "in vec2 vC; in vec4 vCol; in float vSeed; uniform float uTime; out vec4 frag;\n"
@@ -541,9 +541,12 @@ static const char *FS_PUFF =
   "float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }\n"
   "void main(){\n"
   "  if (vSeed < 0.0) { float w = abs(vC.x), k = (1.0 - smoothstep(0.62, 1.0, w)) * (0.62 + 0.38*vn(vec2(vC.x*5.0, vC.y*1.6))) * (0.75 + 0.25*vn(vec2(vC.x*2.0, vC.y*9.0))); frag = vec4(vCol.rgb, k*vCol.a); return; }\n" /* ślad na ziemi */
+  "  if (vSeed >= 2.0) { float s = vSeed*13.7, y = vC.y*0.5 + 0.5, t = uTime*(2.6 + fract(s)), n = vn(vec2(vC.x*1.7 + s, vC.y*1.3 - t))*0.62 + vn(vec2(vC.x*3.6 - s, vC.y*2.6 - t*1.7))*0.38;\n" /* język ognia: zwęża się ku górze, szum płynie w górę i wyrywa strzępy */
+  "    float x = vC.x + (vn(vec2(s, y*2.0 - t*0.8)) - 0.5)*0.9*y, w = mix(0.62, 0.16, y)*smoothstep(0.0, 0.16, y), f = 1.0 - abs(x)/max(w, 1e-3) - y*0.55 + (n - 0.45)*1.5; if (f <= 0.0) discard;\n"
+  "    vec3 c = mix(vec3(0.55,0.05,0.01), vec3(1.0,0.36,0.05), smoothstep(0.0, 0.42, f)); c = mix(c, vec3(1.0,0.80,0.36), smoothstep(0.45, 1.05, f)); frag = vec4(c*vCol.rgb, smoothstep(0.0, 0.30, f)*vCol.a); return; }\n"
   "  float r = length(vC); if (r > 1.0) discard;\n"
   "  float n = vn(vC*2.5 + vec2(vSeed*7.0, uTime*0.4)) * 0.6 + vn(vC*5.0 - vec2(uTime*0.3, vSeed*3.0)) * 0.4;\n"
-  "  float e = 1.0 - r, a = smoothstep(0.0, 0.75, e*(0.55 + n*1.15) - 0.10) * vCol.a; frag = vec4(vCol.rgb, clamp(a, 0.0, 1.0)); }\n";
+  "  float e = 1.0 - r, a = smoothstep(0.0, 0.75, e*(0.55 + n*1.15) - 0.10) * vCol.a; frag = vec4(vCol.rgb*(0.80 + 0.20*vC.y + (n - 0.5)*0.9), clamp(a, 0.0, 1.0)); }\n"; /* kłęby: góra jaśniejsza, wgłębienia ciemniejsze */
 
 char g_glError[1024];
 static void gl_err(const char *what, const char *name, const char *log) {
@@ -604,7 +607,7 @@ static struct {
   unsigned rainVao, rainVbo;
   /* stożki światła i kłęby pary */
   unsigned coneVao, coneVbo, puffVao, puffVbo, markVao, markVbo;
-  float coneBuf[48 * 72 * 10], puffBuf[256 * 6 * 10], markBuf[MARKMAX * 6 * 10];
+  float coneBuf[48 * 72 * 10], puffBuf[256 * 6 * 11], puffTmp[256 * 6 * 11], markBuf[MARKMAX * 6 * 10];
   int ncone, npuff, nmark;
   int ready;
   REnv env;
@@ -613,6 +616,7 @@ static struct {
   /* cienie słońca */
   unsigned smFbo[3], smTex[3]; /* 0 blisko (świat + ruchome), 1 daleko, 2 blisko sam świat (zapamiętany) */
   int smIn, worldTier; float smFloor;
+  unsigned mirFbo, mirTex, mirDepth, mirProg, mirVao, mirVbo; int mirW, mirH, mirOn, mirOk; float mirT; /* lusterko (r_mirror_*) */
   int smSize, smCasc;          /* rozmiar mapy; bieżąca kaskada + 1 podczas przebiegu cieni */
   int smModel, smBones;
   M4 smVP[2];
@@ -780,10 +784,11 @@ int r_init(void) {
   glBindVertexArray(R.puffVao);
   glBindBuffer(GL_ARRAY_BUFFER, R.puffVbo);
   glBufferData(GL_ARRAY_BUFFER, sizeof R.puffBuf, NULL, GL_DYNAMIC_DRAW);
-  glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 40, (void *)0);
-  glEnableVertexAttribArray(1); glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 40, (void *)12);
-  glEnableVertexAttribArray(2); glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, 40, (void *)20);
-  glEnableVertexAttribArray(3); glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, 40, (void *)36);
+  glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 44, (void *)0);
+  glEnableVertexAttribArray(1); glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 44, (void *)12);
+  glEnableVertexAttribArray(2); glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, 44, (void *)20);
+  glEnableVertexAttribArray(3); glVertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, 44, (void *)36);
+  glEnableVertexAttribArray(4); glVertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, 44, (void *)40);
   glGenVertexArrays(1, &R.markVao);
   glGenBuffers(1, &R.markVbo);
   glBindVertexArray(R.markVao);
@@ -1136,7 +1141,7 @@ static void shadow_targets(int size) {
   R.smOk[0] = R.smOk[1] = 0;
   R.smSize = size;
 }
-int r_shadow_active(void) { return R.smCasc; }
+int r_shadow_active(void) { return R.smCasc ? R.smCasc : R.mirOn ? 3 : 0; }
 void r_shadow_dirty(void) { R.smOk[0] = R.smOk[1] = 0; }
 /* wspólny stan przebiegu cieni; fb: bufor docelowy, clr: czyść (inaczej rysuj na skopiowanej mapie) */
 static void shadow_pass(int c, unsigned fb, int clr, const REnv *env, const RCam *cam) {
@@ -1227,30 +1232,16 @@ static void shadow_uniforms(void) {
   glActiveTexture(GL_TEXTURE0);
 }
 
-void r_frame_begin(const RCam *cam, const REnv *env) {
-  lastDraws = stDraws; lastTris = stTris; stDraws = stTris = 0;
-  gpu_query_begin();
-  world_program(); tex_level();
-  R.env = *env;
-  if (R.env.exposure <= 0) R.env.exposure = 1;
-  g_camPos = cam->pos;
-  float aspect = (float)R.rw / R.rh;
-  g_proj = m4_perspective(cam->fov * 3.14159265f / 180.0f, aspect, 0.045f, g_viewFar);
-  /* kamera: przód f=(sin yaw, 0, cos yaw), pitch w górę dodatni */
-  M4 rot = m4_mul(m4_rotx(-cam->pitch), m4_roty(3.14159265f - cam->yaw)); if (cam->roll != 0) rot = m4_mul(m4_rotz(cam->roll), rot);
-  g_view = m4_mul(rot, m4_mul(m4_scale(1 / g_spaceK, 1, 1 / g_spaceK), m4_translate(-cam->pos.x, -cam->pos.y, -cam->pos.z)));
-  g_vp = m4_mul(g_proj, g_view);
+/* stan karty na początku widoku: cel, czyszczenie, program świata z kamerą, środowiskiem i cieniami (g_view, g_proj i g_vp już policzone) */
+static void view_begin(unsigned fbo, int w, int h, const REnv *env) {
   frustum_extract(&g_vp);
   g_invVP = m4_inverse(g_vp);
   g_camToWorld = m4_inverse(g_view);
-  camRight[0] = rot.m[0] * g_spaceK; camRight[1] = rot.m[4]; camRight[2] = rot.m[8] * g_spaceK;
-  camUp[0] = rot.m[1] * g_spaceK; camUp[1] = rot.m[5]; camUp[2] = rot.m[9] * g_spaceK;
   nLightsAll = 0;
   R.nglow = 0;
   vmActive = 0; gmScene = 0;
-
-  glBindFramebuffer(GL_FRAMEBUFFER, R.msaaActive ? R.msFbo : R.hdrFbo);
-  glViewport(0, 0, R.rw, R.rh);
+  glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+  glViewport(0, 0, w, h);
   gmark(-1);
   glDisable(GL_SCISSOR_TEST);
   glDepthMask(GL_TRUE);
@@ -1265,10 +1256,10 @@ void r_frame_begin(const RCam *cam, const REnv *env) {
   glCullFace(GL_BACK);
   glUseProgram(R.world);
   glUniformMatrix4fv(R.wVP, 1, GL_FALSE, g_vp.m);
-  glUniform3f(R.wCam, cam->pos.x, cam->pos.y, cam->pos.z);
+  glUniform3f(R.wCam, g_camPos.x, g_camPos.y, g_camPos.z);
   glUniform1i(R.wTex, 0);
   glUniform1i(R.wVM, 0);
-  if (!R.smSize) { shadow_targets(16); glBindFramebuffer(GL_FRAMEBUFFER, R.msaaActive ? R.msFbo : R.hdrFbo); }
+  if (!R.smSize) { shadow_targets(16); glBindFramebuffer(GL_FRAMEBUFFER, fbo); }
   world_uniforms_env();
   shadow_uniforms();
   glActiveTexture(GL_TEXTURE0);
@@ -1276,6 +1267,23 @@ void r_frame_begin(const RCam *cam, const REnv *env) {
   M4 id = m4_identity();
   glUniformMatrix4fv(R.wBones, 1, GL_FALSE, id.m);
   glUniform1i(R.wNL, 0);
+}
+void r_frame_begin(const RCam *cam, const REnv *env) {
+  lastDraws = stDraws; lastTris = stTris; stDraws = stTris = 0;
+  gpu_query_begin();
+  world_program(); tex_level();
+  R.env = *env;
+  if (R.env.exposure <= 0) R.env.exposure = 1;
+  g_camPos = cam->pos;
+  float aspect = (float)R.rw / R.rh;
+  g_proj = m4_perspective(cam->fov * 3.14159265f / 180.0f, aspect, 0.045f, g_viewFar);
+  /* kamera: przód f=(sin yaw, 0, cos yaw), pitch w górę dodatni */
+  M4 rot = m4_mul(m4_rotx(-cam->pitch), m4_roty(3.14159265f - cam->yaw)); if (cam->roll != 0) rot = m4_mul(m4_rotz(cam->roll), rot);
+  g_view = m4_mul(rot, m4_mul(m4_scale(1 / g_spaceK, 1, 1 / g_spaceK), m4_translate(-cam->pos.x, -cam->pos.y, -cam->pos.z)));
+  g_vp = m4_mul(g_proj, g_view);
+  camRight[0] = rot.m[0] * g_spaceK; camRight[1] = rot.m[4]; camRight[2] = rot.m[8] * g_spaceK;
+  camUp[0] = rot.m[1] * g_spaceK; camUp[1] = rot.m[5]; camUp[2] = rot.m[9] * g_spaceK;
+  view_begin(R.msaaActive ? R.msFbo : R.hdrFbo, R.rw, R.rh, env);
 }
 
 void r_light(float x, float y, float z, float r, float g, float b, float radius) {
@@ -1450,7 +1458,16 @@ static void puff_flush(void) {
   }
   glBindVertexArray(R.puffVao);
   glBindBuffer(GL_ARRAY_BUFFER, R.puffVbo);
-  if (R.npuff) glBufferSubData(GL_ARRAY_BUFFER, 0, R.npuff * 6 * 10 * 4, R.puffBuf);
+  if (R.npuff) { /* od najdalszych, żeby ogień i dym dobrze się przesłaniały */
+    static float key[256]; static short ord[256]; int n = R.npuff;
+    for (int i = 0; i < n; i++) {
+      const float *q = &R.puffBuf[i * 66]; float dx = q[0] - g_camPos.x, dy = q[1] - g_camPos.y, dz = q[2] - g_camPos.z, d = dx * dx + dy * dy + dz * dz; int j = i;
+      while (j > 0 && key[j - 1] < d) { key[j] = key[j - 1]; ord[j] = ord[j - 1]; j--; }
+      key[j] = d; ord[j] = (short)i;
+    }
+    for (int i = 0; i < n; i++) memcpy(&R.puffTmp[i * 66], &R.puffBuf[ord[i] * 66], 66 * sizeof(float));
+    glBufferSubData(GL_ARRAY_BUFFER, 0, n * 66 * 4, R.puffTmp);
+  }
   glDrawArrays(GL_TRIANGLES, 0, R.npuff * 6);
   glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
   glDepthMask(GL_TRUE);
@@ -1506,17 +1523,20 @@ void r_cone(float x, float y, float z, float topR, float botR, float h, float r,
   R.ncone++;
 }
 
-void r_puff(float x, float y, float z, float size, float r, float g, float b, float a) {
+static void puff_add(float x, float y, float z, float size, float r, float g, float b, float a, float seed) {
   if (R.npuff >= 256 || R.smCasc) return;
   static const float C[6][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}};
-  float *v = &R.puffBuf[R.npuff * 6 * 10];
+  float *v = &R.puffBuf[R.npuff * 6 * 11];
   for (int i = 0; i < 6; i++) {
-    v[i * 10 + 0] = x; v[i * 10 + 1] = y; v[i * 10 + 2] = z;
-    v[i * 10 + 3] = C[i][0]; v[i * 10 + 4] = C[i][1];
-    v[i * 10 + 5] = r; v[i * 10 + 6] = g; v[i * 10 + 7] = b; v[i * 10 + 8] = a; v[i * 10 + 9] = size;
+    v[i * 11 + 0] = x; v[i * 11 + 1] = y; v[i * 11 + 2] = z;
+    v[i * 11 + 3] = C[i][0]; v[i * 11 + 4] = C[i][1];
+    v[i * 11 + 5] = r; v[i * 11 + 6] = g; v[i * 11 + 7] = b; v[i * 11 + 8] = a; v[i * 11 + 9] = size; v[i * 11 + 10] = seed;
   }
   R.npuff++;
 }
+void r_puff(float x, float y, float z, float size, float r, float g, float b, float a) { float s = x * 1.7f + z * 3.1f; puff_add(x, y, z, size, r, g, b, a, s - floorf(s)); }
+void r_puff_seed(float x, float y, float z, float size, float r, float g, float b, float a, float seed) { puff_add(x, y, z, size, r, g, b, a, seed - floorf(seed)); }
+void r_flame(float x, float y, float z, float size, float heat, float a, float seed) { puff_add(x, y, z, size, heat, heat, heat, a, 2 + seed - floorf(seed)); }
 
 void r_mark(const V3 q[4], const float *rgb, float a0, float a1, float u) {
   if (R.nmark >= MARKMAX || R.smCasc) return;
@@ -1584,6 +1604,58 @@ void r_glow_flush(void) {
   R.nglow = 0;
   glUseProgram(R.world);
 }
+
+/* ---------------------------------------------------------------- lusterko: drugi, wąski widok tej samej klatki */
+static const char *VS_MIR = "#version 330 core\nlayout(location=0) in vec3 aPos; layout(location=1) in vec2 aUV; uniform mat4 uVP; out vec2 vUV;\nvoid main(){ vUV = aUV; gl_Position = uVP*vec4(aPos, 1.0); }\n";
+static const char *FS_MIR = "#version 330 core\nin vec2 vUV; out vec4 frag; uniform sampler2D uSrc; uniform vec4 uSky; uniform vec3 uTint;\n"
+  "void main(){ vec3 c = mix(texture(uSrc, vUV).rgb, uSky.rgb*(0.35 + 0.65*vUV.y), uSky.a); vec2 e = min(vUV, 1.0 - vUV); float k = smoothstep(0.0, 0.10, min(e.x*4.0, e.y)); frag = vec4(c*uTint*mix(0.45, 1.0, k), 0.0); }\n";
+int r_mirror_begin(V3 eye, const REnv *env, const RMirror *q) {
+  if (!R.ready || g_cfg.tier < 1 || R.smCasc || KX_ENV("KX_NOMIRROR")) { R.mirOk = 0; return 0; }
+  V3 n = v3cross(q->u, q->v), d = v3sub(q->c, eye); float dist = -v3dot(d, n); /* oko przed taflą: dist > 0 */
+  if (dist < 0.03f) return 0;
+  float age = g_time - R.mirT; if (R.mirOk && age >= 0 && age < 0.030f) return 0; /* połowa klatek: w wąskim lusterku tego nie widać */
+  R.mirT = g_time;
+  if (!R.mirFbo) {
+    R.mirW = 512; R.mirH = 128;
+    glGenFramebuffers(1, &R.mirFbo); glBindFramebuffer(GL_FRAMEBUFFER, R.mirFbo);
+    R.mirTex = make_tex(R.mirW, R.mirH, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, R.mirTex, 0);
+    R.mirDepth = make_tex(R.mirW, R.mirH, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, GL_NEAREST); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, R.mirDepth, 0);
+  }
+  world_program(); tex_level();
+  R.env = *env; if (R.env.exposure <= 0) R.env.exposure = 1;
+  /* oko odbite za taflą patrzy przez nią jak przez okno: ukośny ostrosłup, którego bliska płaszczyzna leży na tafli */
+  V3 e = v3add(eye, v3mul(n, -2 * dist)); g_camPos = e;
+  V3 w = v3mul(q->u, -1); /* prawa strona widoku zza tafli to lewa patrzącego */
+  float cx = v3dot(v3sub(q->c, e), w), cy = v3dot(v3sub(q->c, e), q->v), l = cx - q->hw, r = cx + q->hw, b = cy - q->hh, t = cy + q->hh, zn = dist, zf = q->range;
+  M4 rot = m4_identity(); rot.m[0] = w.x; rot.m[4] = w.y; rot.m[8] = w.z; rot.m[1] = q->v.x; rot.m[5] = q->v.y; rot.m[9] = q->v.z; rot.m[2] = -n.x; rot.m[6] = -n.y; rot.m[10] = -n.z;
+  M4 p = m4_identity(); p.m[0] = 2 * zn / (r - l); p.m[5] = 2 * zn / (t - b); p.m[8] = (r + l) / (r - l); p.m[9] = (t + b) / (t - b); p.m[10] = -(zf + zn) / (zf - zn); p.m[11] = -1; p.m[14] = -2 * zf * zn / (zf - zn); p.m[15] = 0;
+  g_proj = p; g_view = m4_mul(rot, m4_translate(-e.x, -e.y, -e.z)); g_vp = m4_mul(g_proj, g_view);
+  camRight[0] = rot.m[0]; camRight[1] = rot.m[4]; camRight[2] = rot.m[8]; camUp[0] = rot.m[1]; camUp[1] = rot.m[5]; camUp[2] = rot.m[9];
+  view_begin(R.mirFbo, R.mirW, R.mirH, env); R.mirOn = 1;
+  return 1;
+}
+void r_mirror_end(void) {
+  nGlass = 0; r_glow_flush(); R.mirOn = 0; R.mirOk = 1; nLightsAll = 0; R.nglow = R.ncone = R.npuff = R.nmark = 0;
+}
+void r_mirror_draw(const RMirror *q) {
+  if (R.smCasc || R.mirOn) return;
+  if (!R.mirProg) {
+    R.mirProg = compile(VS_MIR, FS_MIR, "mirror"); glGenVertexArrays(1, &R.mirVao); glGenBuffers(1, &R.mirVbo); glBindVertexArray(R.mirVao); glBindBuffer(GL_ARRAY_BUFFER, R.mirVbo);
+    glBufferData(GL_ARRAY_BUFFER, 34 * 5 * 4, NULL, GL_DYNAMIC_DRAW); glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 20, (void *)0); glEnableVertexAttribArray(1); glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 20, (void *)12);
+  }
+  float v[34 * 5]; int n = 0;
+  for (int i = -1; i < 33; i++) { /* wachlarz: prostokąt o zaokrąglonych rogach */
+    float x = 0, y = 0;
+    if (i >= 0) { int k = (i & 31) / 8; float a = ((i & 31) % 8 / 7.0f + k) * 1.5707963f, sx = k == 0 || k == 3 ? 1 : -1, sy = k < 2 ? 1 : -1; x = sx * (q->hw - q->r) + cosf(a) * q->r; y = sy * (q->hh - q->r) + sinf(a) * q->r; }
+    V3 p = v3add(q->c, v3add(v3mul(q->u, x), v3mul(q->v, y))); float *o = &v[n++ * 5]; o[0] = p.x; o[1] = p.y; o[2] = p.z; o[3] = 0.5f - 0.5f * x / q->hw; o[4] = 0.5f + 0.5f * y / q->hh;
+  }
+  glUseProgram(R.mirProg); glUniformMatrix4fv(uloc(R.mirProg, "uVP"), 1, GL_FALSE, g_vp.m);
+  const REnv *e = &R.env; glUniform4f(uloc(R.mirProg, "uSky"), e->skyHorizon[0] * 0.6f + e->ambSky[0] * 0.3f, e->skyHorizon[1] * 0.6f + e->ambSky[1] * 0.3f, e->skyHorizon[2] * 0.6f + e->ambSky[2] * 0.3f, R.mirOk ? 0 : 1); glUniform3f(uloc(R.mirProg, "uTint"), 0.80f, 0.83f, 0.82f);
+  glUniform1i(uloc(R.mirProg, "uSrc"), 0); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, R.mirTex);
+  glDisable(GL_CULL_FACE); glBindVertexArray(R.mirVao); glBindBuffer(GL_ARRAY_BUFFER, R.mirVbo); glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof v, v); glDrawArrays(GL_TRIANGLE_FAN, 0, n);
+  glEnable(GL_CULL_FACE); glBindTexture(GL_TEXTURE_2D_ARRAY, R.worldTex); glUseProgram(R.world);
+}
+void r_mirror_lost(void) { R.mirOk = 0; }
 
 static void precip(int mode, float k, float nearCut) {
   if (k <= 0.01f) return;

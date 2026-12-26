@@ -383,6 +383,7 @@ void cars_draw(void);
 void cars_lights(int night);
 void cars_hud(void);
 int cars_camera(RCam *cam, float alpha);
+int cars_mirror(const RCam *cam, RMirror *m); /* lusterko wsteczne w kadrze z kabiny */
 int cars_near(void);
 int cars_enter(void);
 int cars_place(int type, int col, float x, float z, float ang, int keep); /* postaw auto; keep = nie znika z daleka */

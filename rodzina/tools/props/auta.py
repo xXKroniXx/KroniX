@@ -9,6 +9,8 @@ import zlib
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import kokpit as KP  # noqa: E402  szczegółowe kokpity (D_...)
 OUT = os.path.join(HERE, '..', '..', 'assets', 'props', 'auta.bin')
 LAK, BLO, CHR, SZY, GUM, CIE, WNE, REF, TYL, DRE, BIA, DAC, KLO, CZE, TAP, ZEG = range(16)
 # ruchome części (górne 4 bity numeru materiału): gra rysuje je osobno, gdy coś jest otwarte, urwane albo stłuczone
@@ -440,33 +442,8 @@ def inside(c, cab, benches, xw, slot=WNE, zd=-0.15, crank=(), up=0.0):
     zs = np.linspace(-hw + 0.004, hw - 0.004, 5); P = [(x1, bl + 0.006), (x1 - 0.035, bl + 0.004), (x1 - 0.060, bl - 0.012), (x1 - 0.066, bl - 0.040), (x1 - 0.060, bl - 0.105), (x1 - 0.045, bl - 0.118), (x1, bl - 0.118)]; P = spline(P, 19) if c.q else P
     c.surf(np.array([[(x, y, z) for z in zs] for x, y in P]), DRE, flip=False); c.tube([(xw + 0.004, 0.0 + s_wheel(cab), zd), (x1 - 0.002, s_wheel(cab) - 0.082, zd)], 0.008, CIE, 8)
     if not c.q: return
-    xd, yd, n0 = x1 - 0.050, bl + 0.024, len(c.P); c.desk = (xd, yd)  # puszka zegarów za kierownicą, pochylona do oczu: paliwo, prędkość, silnik; wskazówki rysuje gra (vehicle.c: cabin_dials)
-    a = np.linspace(0, 2 * np.pi, 45); hz, hy = 0.080, 0.030; O = np.stack([hz * np.sign(np.cos(a)) * np.abs(np.cos(a)) ** 0.55, hy * np.sign(np.sin(a)) * np.abs(np.sin(a)) ** 0.62], -1)  # obrys (z, y)
-    ring = lambda k, x, dy=0.0: np.stack([np.full(45, xd + x), yd + dy + O[:, 1] * k, zd + O[:, 0] * k], -1)
-    c.surf(np.stack([ring(0.001, 0.0), ring(0.5, 0.0), ring(0.97, 0.0)]), DRE, flip=True); c.surf(np.stack([ring(0.97, 0.0), ring(0.975, -0.004), ring(1.0, -0.0055), ring(1.025, -0.003), ring(1.03, 0.002)]), CHR, flip=True); c.surf(np.stack([ring(1.03, 0.002), ring(1.03, 0.016), ring(1.0, 0.036), ring(0.9, 0.044)]), BLO, flip=True)
-    def kreski(z, pts, w, slot=CIE):  # łamana na tarczy, punkty (w prawo, w górę)
-        for (a0, b0), (a1, b1) in zip(pts[:-1], pts[1:]):
-            d = np.array([0, b1 - b0, a1 - a0]); d /= np.linalg.norm(d); q = np.array([0, d[2], -d[1]]) * w; p0, p1 = np.array([xd - 0.0078, yd + b0, z + a0]) - d * w, np.array([xd - 0.0078, yd + b1, z + a1]) + d * w
-            A = [p0 + q, p1 + q, p1 - q, p0 - q]; g = np.cross(A[1] - A[0], A[3] - A[0])[0]; c.quad(*(A if g < 0 else A[::-1]), slot)
-    CYF = {'0': [(0, 0), (0, 1), (.6, 1), (.6, 0), (0, 0)], '2': [(0, 1), (.6, 1), (.6, .5), (0, .5), (0, 0), (.6, 0)], '4': [(.5, 0), (.5, 1), (0, .35), (.7, .35)], '6': [(.6, 1), (0, 1), (0, 0), (.6, 0), (.6, .5), (0, .5)], '8': [(0, 0), (0, 1), (.6, 1), (.6, 0), (0, 0), (0, .5), (.6, .5)],
-           'F': [(0, 0), (0, 1), (.6, 1), (0, 1), (0, .5), (.5, .5)], 'E': [(.6, 0), (0, 0), (0, 1), (.6, 1), (0, 1), (0, .5), (.5, .5)], 'H': [(0, 0), (0, 1), (0, .5), (.6, .5), (.6, 1), (.6, 0)], 'C': [(.6, 1), (0, 1), (0, 0), (.6, 0)]}
-    for z, r, a0, sw, n, zn in ((zd - 0.0525, 0.0195, 2.75, 2.36, 4, 'E   F'), (zd, 0.0275, 3.93, 4.71, 16, None), (zd + 0.0525, 0.0195, 2.75, 2.36, 4, 'C   H')):
-        c.lathe([(0.004, r * 1.14), (-0.006, r * 1.12), (-0.009, r * 1.04), (-0.006, r * 0.97)], CHR, (xd, yd, z), 'x', 22, out=-1); c.lathe([(-0.0065, r * 0.99), (-0.0065, 0.0005)], ZEG, (xd, yd, z), 'x', 22, out=-1); oy = 0 if zn is None else -r * 0.35
-        for k in range(n + 1):
-            a = a0 - sw * k / n; d = (np.cos(a), np.sin(a)); big = k % (4 if zn is None else 2) == 0; kreski(z, [(d[0] * r * (0.74 if big else 0.82), d[1] * r * (0.74 if big else 0.82) + oy * 0.5), (d[0] * r * 0.92, d[1] * r * 0.92 + oy * 0.5)], 0.0006 if big else 0.0003)
-            t = (str(k * 5) if zn is None else zn[k]) if big or zn else ''; h = r * (0.20 if zn is None else 0.24); w = h * (0.85 * len(t) - 0.25)
-            for m, ch in enumerate(t):
-                if ch in CYF: kreski(z, [(d[0] * r * 0.55 - w / 2 + (m * 0.85 + u) * h, d[1] * r * 0.55 + oy * 0.5 - h / 2 + v * h) for u, v in CYF[ch]], 0.00038)
-    ct, st = np.cos(0.30), np.sin(0.30); T_ = np.array([[ct, st, 0], [-st, ct, 0], [0, 0, 1]]); pv = np.array([xd, yd, 0])
-    for q in range(n0, len(c.P)): c.P[q] = (c.P[q] - pv) @ T_.T + pv; c.N[q] = c.N[q] @ T_.T
-    xd = x1 - 0.0665
-    for y0, y1, z0, z1 in ((bl - 0.092, bl - 0.022, 0.135, 0.272),):  # schowek
-        for a, b in (((y0, z0), (y0, z1)), ((y1, z0), (y1, z1)), ((y0, z0), (y1, z0)), ((y0, z1), (y1, z1))): c.tube([(xd + 0.001, a[0], a[1]), (xd + 0.001, b[0], b[1])], 0.0014, CIE, 5)
-    for z in (0.203, -0.235, -0.205): c.lathe([(0.004, 0.004), (-0.010, 0.0045), (-0.013, 0.007), (-0.018, 0.0065), (-0.020, 0.001)], CHR, (xd, bl - 0.032, z), 'x', 12, out=-1)
-    for z in (-0.055, 0.0, 0.055): c.box(x1 - 0.055, 0.268, zd + z - 0.013, x1 - 0.049, 0.300, zd + z + 0.013, GUM); c.tube([(x1 - 0.05, 0.284, zd + z), (x1 - 0.005, 0.300, zd + z)], 0.004, CIE, 6)
-    c.tube(spline([(xw - 0.015, 0.246, 0.0), (xw - 0.035, 0.34, -0.004), (xw - 0.085, 0.425, -0.022)], 8), 0.0045, CHR, 8); c.lathe([(-0.013, 0.001), (-0.010, 0.009), (0.0, 0.0125), (0.010, 0.009), (0.013, 0.001)], BLO, (xw - 0.088, 0.436, -0.024), 'y', 14); c.lathe([(0, 0.026), (0.010, 0.022), (0.026, 0.008), (0.03, 0.005)], GUM, (xw - 0.015, 0.246, 0), 'y', 14)
-    c.tube([(xw - 0.0, 0.246, 0.045), (xw - 0.07, 0.375, 0.05)], 0.004, CHR, 6)  # hamulec ręczny
-    if cab.wind: c.box(x1 - 0.034, cab.sh - 0.040, -0.052, x1 - 0.026, cab.sh - 0.014, 0.052, BLO); c.quad((x1 - 0.0345, cab.sh - 0.038, -0.050), (x1 - 0.0345, cab.sh - 0.038, 0.050), (x1 - 0.0345, cab.sh - 0.016, 0.050), (x1 - 0.0345, cab.sh - 0.016, -0.050), CHR); c.tube([(x1 - 0.026, cab.sh - 0.024, 0), (x1 - 0.004, cab.sh - 0.004, 0)], 0.0035, CHR, 6)
+    b_ = c.bio_ if getattr(c, 'bio_', None) else 0.362 + up; e = np.array([benches[0] + 0.115, b_ + 0.300]); w = np.array([xw, s_wheel(cab)]) + np.array([np.sin(0.68), np.cos(0.68)]) * 0.046; xd = x1 - 0.046; d = (w - e) / (w - e)[0]
+    c.desk = (xd, float(np.clip(e[1] + d[1] * (xd - e[0]), bl + 0.031, bl + 0.052)))  # środek puszki zegarów (kokpit.py): tam, gdzie kierowca patrzy nad piastą, pod wieńcem
     for x in crank:  # korbki szyb, podłokietniki
         for sd in (1, -1):
             c.part = (DPR if sd > 0 else DLE) if cab.door and cab.door[0] < x < cab.door[1] else 0; z = sd * (cab.z(bl - 0.06) - 0.014); c.lathe([(0, 0.009), (sd * -0.005, 0.009), (sd * -0.007, 0.004)], CHR, (x, bl - 0.055, z), 'z', 12, out=-sd); c.tube([(x, bl - 0.055, z - sd * 0.006), (x - 0.030, bl - 0.070, z - sd * 0.010)], 0.0028, CHR, 6); c.tube([(x - 0.030, bl - 0.070, z - sd * 0.008), (x - 0.030, bl - 0.070, z - sd * 0.024)], 0.004, BLO, 8)
@@ -474,14 +451,21 @@ def inside(c, cab, benches, xw, slot=WNE, zd=-0.15, crank=(), up=0.0):
     c.part = 0
 
 
-def s_wheel(cab): return cab.belt - 0.005
+def s_wheel(cab): return cab.belt - 0.005 + (0.0 if cab.wind else 0.020)  # w kabriolecie wyżej, żeby wieniec nie przecinał zegarów
 
 
 def steering(c):
-    """sama kierownica: oś +x (w grze pochylana i obracana), promień 0.088"""
-    R = 0.088; f = np.linspace(0, 2 * np.pi, 11 if c.q else 5); c.lathe([(0.0062 * np.cos(t), R + 0.0062 * np.sin(t)) for t in f], BLO, seg=52 if c.q else 30)
-    for k in range(4): t = k * np.pi / 2 + 0.785; c.tube([(0.004, 0.012 * np.sin(t), 0.012 * np.cos(t)), (0, R * np.sin(t), R * np.cos(t))], 0.0032, CHR, 6)
-    c.lathe([(0.016, 0.010), (0.004, 0.017), (-0.006, 0.016), (-0.012, 0.008), (-0.013, 0.001)], BLO, (0, 0, 0), 'x', 16); c.lathe([(-0.0125, 0.009), (-0.0145, 0.006), (-0.015, 0.001)], CHR, (0, 0, 0), 'x', 12)
+    """sama kierownica: oś +x (w grze pochylana i obracana), promień 0.088; trzy ramiona ze sprężystych drutów („banjo”), górna połowa wolna, więc widać zegary"""
+    R = 0.088; f = np.linspace(0, 2 * np.pi, 11 if c.q else 5); c.lathe([(0.0062 * np.cos(t), R + 0.0062 * np.sin(t)) for t in f], BLO, seg=64 if c.q else 30)
+    for t in (0.0, np.pi, 1.5 * np.pi):
+        u, v = np.array([0, np.sin(t), np.cos(t)]), np.array([0, np.cos(t), -np.sin(t)])
+        for k in ((-1.5, -0.5, 0.5, 1.5) if c.q else (0,)): c.tube([u * 0.016 + v * k * 0.0052 + [0.004, 0, 0], u * 0.055 + v * k * 0.0060 + [0.001, 0, 0], u * (R - 0.001) + v * k * 0.0068], 0.0013 if c.q else 0.004, CHR, 6)
+        if c.q: c.tube([u * (R - 0.0100) + v * k for k in (-0.0125, -0.006, 0.006, 0.0125)], [0.0022, 0.0032, 0.0032, 0.0022], CHR, 8)
+    if c.q:  # żłobki pod palce
+        for t in np.linspace(0, 2 * np.pi, 37)[:-1]:
+            if min(abs((t - s_ + np.pi) % (2 * np.pi) - np.pi) for s_ in (0.0, np.pi, 1.5 * np.pi)) > 0.2: a = np.linspace(-0.9, 0.9, 5); c.tube([((-0.0066) * np.cos(b), (R + 0.0066 * np.sin(b)) * np.sin(t), (R + 0.0066 * np.sin(b)) * np.cos(t)) for b in a], 0.0007, CIE, 4)
+    c.lathe([(0.018, 0.012), (0.006, 0.0215), (-0.004, 0.0215), (-0.009, 0.0185), (-0.0105, 0.0160)], CHR, (0, 0, 0), 'x', 28); c.lathe([(-0.0095, 0.0162), (-0.0120, 0.0135), (-0.0138, 0.0080), (-0.0142, 0.0003)], BLO, (0, 0, 0), 'x', 24, out=-1)  # klakson
+    if c.q: c.lathe([(-0.0118, 0.0142), (-0.0128, 0.0136), (-0.0126, 0.0128)], CHR, (0, 0, 0), 'x', 24, out=-1)
 
 
 def sedan(c, kind='sedan'):
@@ -490,7 +474,6 @@ def sedan(c, kind='sedan'):
     inside(c, cab, [-0.12, -0.70], 0.20, crank=(0.13, -0.20))
     if c.q: c.tube([(0.315, 0.80, 0.05), (0.32, 0.60, 0.16)], 0.0018, CIE, 5); c.box(0.30, 0.745, -0.30, 0.345, 0.760, 0.30, DAC)
     if kind == 'taxi':
-        if c.q: c.box(0.225, 0.545, 0.05, 0.262, 0.600, 0.115, CHR); c.quad((0.2245, 0.560, 0.057), (0.2245, 0.560, 0.108), (0.2245, 0.592, 0.108), (0.2245, 0.592, 0.057), ZEG)  # taksometr
         n = 26
         for r in range(2):
             for k, xa, xb in [(k, a, b) for k in range(n) for g in (sorted({-0.72 + 0.985 * k / n, -0.72 + 0.985 * (k + 1) / n} | {v for v in (-0.045, 0.245) if -0.72 + 0.985 * k / n < v < -0.72 + 0.985 * (k + 1) / n}),) for a, b in zip(g[:-1], g[1:])]:
@@ -702,7 +685,21 @@ def wlew(c, name):
     c.n += L.n; c.wlew = (o[0], o[1], o[2], np.arctan2(w[1], -w[2]))
 
 
+BIODRA = {'COUPE': 0.345, 'LIMO': 0.372, 'VAN': 0.372}  # wysokość bioder kierowcy, gdy inna niż 3,7 cm (0.037) nad siedziskiem
+
+
+def bio(n, c): return BIODRA.get(n, 0.362 + c.kab[1] if n not in HEAVY else 0.402)
+
+
+def kokpit_(n):
+    def f(c): h = Car(True); MODELS[n](h); h.bio = bio(n, h); KP.kokpit(c, h, KP.STYL.get(n, KP.CIEZKI)); c.maska = c.klapa = (0, 0, 0, 0)
+    return f
+
+
 MODELS = {'SEDAN': sedan, 'COUPE': coupe, 'ROADSTER': roadster, 'LIMO': limo, 'TAXI': lambda c: sedan(c, 'taxi'), 'POLICE': lambda c: sedan(c, 'police'), 'VAN': van, 'PICKUP': pickup, 'TRUCK': truck, 'COAL': coal, 'TANKER': tanker, 'BOXTRUCK': furgon, 'KIER': steering, 'KOLO': lambda c: tyre(c, (0, 0, 0), 0.17), 'KOLO2': lambda c: tyre(c, (0, 0, 0), 0.17, wire=False, white=False)}
+for _n, _f in list(MODELS.items()):
+    if _n in BIODRA: MODELS[_n] = (lambda f, b: lambda c: (setattr(c, 'bio_', b), f(c))[1])(_f, BIODRA[_n])
+MODELS.update({'D_' + n: kokpit_(n) for n in ('SEDAN', 'COUPE', 'ROADSTER', 'LIMO', 'TAXI', 'POLICE', 'VAN', 'PICKUP', 'TRUCK')})
 DOORS = {'SEDAN': (-0.045, 0.245, 0.225, 0.345), 'COUPE': (-0.11, 0.215, 0.225, 0.335), 'ROADSTER': (-0.10, 0.17, 0.225, 0.325), 'LIMO': (0.04, 0.36, 0.225, 0.370), 'VAN': (0.0, 0.305, 0.225, 0.375), 'PICKUP': (-0.035, 0.245, 0.225, 0.355)}; DOORS['TAXI'] = DOORS['POLICE'] = DOORS['SEDAN']; HEAVY = ('TRUCK', 'COAL', 'TANKER', 'BOXTRUCK'); DOORS.update({k: tuple(SK * v for v in (0.10, 0.44, 0.255, 0.355)) for k in HEAVY})  # tył, przód (zawias), dół, bok
 DIM = {'SEDAN': (0.42, 0.17, 0.62, -0.62), 'COUPE': (0.41, 0.17, 0.58, -0.58), 'ROADSTER': (0.40, 0.18, 0.57, -0.57), 'LIMO': (0.45, 0.18, 0.88, -0.82), 'TAXI': (0.42, 0.17, 0.62, -0.62), 'POLICE': (0.42, 0.17, 0.62, -0.62), 'VAN': (0.47, 0.19, 0.72, -0.68), 'PICKUP': (0.44, 0.18, 0.70, -0.66)}; DIM.update({k: tuple(SK * v for v in (0.455, 0.195, 0.89, -0.74)) for k in HEAVY})
 
@@ -722,7 +719,7 @@ def ao(P, N, F, wheels, rays=56, far=0.55, at=None):
 
 def make(name, q):
     c = Car(q); MODELS[name](c)
-    if name in HEAVY: c.P = [p * SK for p in c.P]; c.maska, c.klapa = (tuple(SK * v for v in t) for t in (c.maska, c.klapa))
+    if name.replace('D_', '') in HEAVY: c.P = [p * SK for p in c.P]; c.maska, c.klapa = (tuple(SK * v for v in t) for t in (c.maska, c.klapa))
     if q and name in WLEW: wlew(c, name)
     P, N, F, S = c.done(); PT, S = S // 16, S % 16; wh = []; b = ~(np.linalg.norm(N, axis=1) > 0.5)
     if b.any():  # środki wachlarzy: normalna z przyległej ścianki
@@ -734,6 +731,7 @@ def make(name, q):
         for grp, bez in ((SIL, (MLE, MPR)), (SCH, (KLA, KL2))):  # wnętrze maski i bagażnika widać tylko po otwarciu
             w = PT == grp
             if w.any(): A[w] = ao(P, N, F[ok & ~np.isin(fp, bez)], wh, at=w)
+    elif name[:2] == 'D_': k = SK if name[2:] in HEAVY else 1.0; A = 0.25 + 0.75 * ao(P, N, F, [(c.extra[0] * k, c.extra[1])], far=0.22)
     else: A = np.ones(len(P)) if name == 'KIER' else ao(P, N, F, []) * 0.5 + 0.5
     A = np.where(S == BIA, np.maximum(A, 0.7), A)  # pola na szyldy: narożniki leżą pod listwą
     K = np.round(np.c_[P * 8192, N * 100, S + 16 * PT, A * 60]).astype(int); _, i, inv = np.unique(K, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); F = inv[F]; F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
@@ -745,19 +743,18 @@ def make(name, q):
 def job(a): return make(*a)
 
 
-BIODRA = {'COUPE': 0.345, 'LIMO': 0.372, 'VAN': 0.372}  # wysokość bioder kierowcy, gdy inna niż 3,7 cm (0.037) nad siedziskiem
 
 
 def dane(out):
     """src/auta_dane.h: wszystko, co gra musi wiedzieć o kształcie auta (zawiasy, wlew, kabina, klamka, próg), prosto z modeli"""
-    ns = [n for n in MODELS if n in DOORS]; T = {k: [] for k in ('HINGE', 'FILLER', 'CAB', 'DOORP', 'DESK')}; f = lambda *v: '{' + ', '.join('%.3ff' % x for x in v) + '}'
+    ns = [n for n in MODELS if n in DOORS]; T = {k: [] for k in ('HINGE', 'FILLER', 'CAB', 'DOORP', 'DESK', 'LUSTRO', 'KOKPIT')}; f = lambda *v: '{' + ', '.join('%.3ff' % x for x in v) + '}'
     for n in ns:
         c = Car(True); MODELS[n](c); k = SK if n in HEAVY else 1.0; cab = c.cab; d = DOORS[n]; W = DIM[n][0]; b, up, xw, zd = c.kab
         if k != 1: c.P = [p * k for p in c.P]; c.maska, c.klapa = (tuple(k * v for v in t) for t in (c.maska, c.klapa))
         wlew(c, n); y = cab.belt - 0.045; x = d[0] / k + 0.035
         T['HINGE'].append('{%s, %s, %s}' % (f(*d), f(*c.maska), f(*c.klapa))); T['FILLER'].append('{%.3ff, %.3ff, %.3ff, %.2ff}' % c.wlew)
-        T['CAB'].append(f(b * k, BIODRA.get(n, (0.362 + up if k == 1 else 0.402)) * k, xw * k, s_wheel(cab) * k, zd * k))
-        T['DESK'].append(f(c.desk[0] * k, c.desk[1] * k, k))
+        T['CAB'].append(f(b * k, bio(n, c) * k, xw * k, s_wheel(cab) * k, zd * k))
+        T['DESK'].append(f(c.desk[0] * k, c.desk[1] * k, k)); l = KP.lustro(cab, c.kab, bio(n, c)); T['LUSTRO'].append(f(*(v * k for v in l[:5]), *l[5:])); x = cab.x1 - 0.013; y = cab.belt; T['KOKPIT'].append(f(*(v * k for v in (np.interp(y - 0.06, [y - 0.105, y - 0.040, y - 0.012], [x - 0.0600, x - 0.0660, x - 0.0600]) - 0.0004, y)), k))
         T['DOORP'].append(f(*(v * k for v in (x, y, cab.z(y) + 0.012, d[0] / k + 0.105, cab.belt - 0.100, cab.z(cab.belt - 0.1) - 0.030, cab.belt)), cab.sh * k if cab.wind and cab.sh - cab.belt > 0.1 else 9, 0.246 * k, 0.1545 * k, W + 0.006 * k, (cab.x1 - 0.075) * k))
     h = ['/* Plik tworzy tools/props/auta.py (python3 -I auta.py dane): nie poprawiać ręcznie. */', '#ifndef AUTA_DANE_H', '#define AUTA_DANE_H', '#define CARMESH_LIST ' + ', '.join('"%s"' % n for n in ns)]
     for k, v in T.items(): h.append('#define %s_DATA { \\\n  %s}' % (k, ', \\\n  '.join(v)))
@@ -798,7 +795,7 @@ if __name__ == '__main__':
         for m in ms: print(m[0], len(m[3]), 'tr', len(m[1]), 'w', np.round(m[1].min(0), 3), np.round(m[1].max(0), 3))
         preview(ms, sys.argv[k + 1]); sys.exit()
     dane(DANE)
-    with Pool(4) as p: ms = p.map(job, [(n, q) for n in MODELS for q in (True, False)], 1)
+    with Pool(4) as p: ms = p.map(job, [(n, q) for n in MODELS for q in ((True,) if n[:2] == 'D_' else (True, False))], 1)
     b = [struct.pack('<4sI', b'AUT1', sum(len(m[3]) for m in ms))]
     for nm, P, N, F, S, A in ms:
         assert len(P) < 65536; b += [nm.encode().ljust(16, b'\0'), struct.pack('<IIII', 0, 0, len(P), F.size), np.round(P * 8192).astype('<i2').tobytes(), np.round(N * 127).astype('i1').tobytes(), np.round(np.clip(A, 0, 1) * 255).astype('u1').tobytes(), S.astype('u1').tobytes(), F.astype('<u2').tobytes()]; print(nm, len(F), 'tr', len(P), 'w')

@@ -45,7 +45,6 @@ static int dbgShow; /* debug carshow: ludzie także w stojących autach */
 static int cockpit; /* widok z kabiny (C); poza jazdą = g_carview */
 static KxHead eyeH; static KxWheelHands eyeW;
 static void cabin_head(const Car *c, const KxVehicle *v, float dt);
-static GMesh needleMesh;
 static int lookK, lookPit; static float lookA; /* rozmowa przez okno: głowa sama zwraca się ku policjantowi */
 static int captive, capHold, capEmpty, limMph; /* gracz wieziony na tylnej kanapie radiowozu; konwój stoi */
 static int copSoft; /* zatrzymanie do kontroli: patrol trzyma się z tyłu, nie taranuje */
@@ -617,9 +616,7 @@ static void car_up(GMesh *g, const char *base, int lod, int part) {
 }
 void cars_build(void) {
   auta_build();
-  { MB b; mb_init(&b); mb_paint(0xFFC8321E, L_CARPAINT); /* wskazówka: długość 1 wzdłuż +z */
-    mb_box(&b, v3(-0.0007f, -0.028f, -0.22f), v3(0.0007f, 0.028f, 0.5f)); mb_box(&b, v3(-0.0007f, -0.016f, 0.5f), v3(0.0007f, 0.016f, 0.80f)); mb_paint(0xFF1A1614, L_CARPAINT); mb_cyl_x(&b, v3(-0.0008f, 0, 0), 0.10f, 0.0022f, 12, 1);
-    needleMesh = gm_upload(&b); mb_free(&b); }
+  kokpit_build();
   for (int t = 0; t < VT_N; t++) for (int k = 0; k < 4; k++) { MB b; mb_init(&b); car_signs(CARMESH[t], t == VT_VAN ? 1 : t == VT_BOXTRUCK ? 2 : t == VT_TANKER ? 3 : 0, k, &b); carSign[t][k] = gm_upload(&b); mb_free(&b); }
   for (int l = 0; l < 3; l++) {
     for (int t = 0; t < VT_N; t++) { car_up(&carPaint[t][l], CARMESH[t], l, 1); car_up(&carRest[t][l], CARMESH[t], l, 2); car_up(&carGlass[t][l], CARMESH[t], l, 4); }
@@ -1309,6 +1306,7 @@ int cars_far_spot(float x, float z, float dmin, float dmax, float *ox, float *oz
   *ox = Gr->node[n].x; *oz = Gr->node[n].z; return 1;
 }
 /* ---- przepisy: prędkość, czerwone światło, jazda po chodniku; o mandacie decyduje law.c (musi to widzieć patrol) */
+int cars_mirror(const RCam *cam, RMirror *m) { return drive >= 0 && cockpit && !captive && !scena_on() ? kokpit_mirror(cam, m) : 0; }
 int cars_limit(void) { return limMph; }
 /* głowa kierowcy: bezwładność w kabinie i spojrzenie w zakręt */
 static void cabin_head(const Car *c, const KxVehicle *v, float dt) {
@@ -1432,20 +1430,11 @@ static void seat_draw(const Car *c, int type, int seat, float steer, const M4 *b
   if (seat == 2) { float rb = c->type == VT_LIMO ? -0.95f : -0.70f; if (c->type != VT_POLICE) s.hip.x = rb + 0.085f; } /* tylna kanapa */
   human_figure(type, &f); kxb_seated(&s, &f, steer, &b); b.headYaw = head; human_body(type, &b, body, pre, NULL, talk, lod, eye, NULL);
 }
-/* zegary na desce: paliwo, prędkość, temperatura silnika; w kabinie zastępują wskaźniki na ekranie */
-static void cabin_dials(const Car *c, const M4 *body, float volt) {
-  static float show[3], lastT; float dt = CLAMP(g_time - lastT, 0, 1); lastT = g_time; const float *q = DESK[c->type]; float mph = fabsf(c->speed) * 1.9f * 2.237f, v[3] = {c->fuel / 100 * volt, mph / 80, (c->eng >= 1 ? 0.45f : 0.06f) + 0.5f * (1 - c->hp / 100)};
-  static const float Z[3] = {-0.0525f, 0, 0.0525f}, R[3] = {0.0195f, 0.0275f, 0.0195f}, A0[3] = {2.75f, 3.93f, 2.75f}, SW[3] = {2.36f, 4.71f, 2.36f};
-  for (int k = 0; k < 3; k++) {
-    show[k] += (CLAMP(v[k], 0, 1.04f) - show[k]) * (1 - expf(-dt * (k == 1 ? 14.0f : 3.0f))); float r = R[k] * q[2], a = A0[k] - SW[k] * show[k];
-    M4 m = m4_mul(*body, m4_mul(m4_mul(m4_translate(q[0], q[1], CAB[c->type].z), m4_mul(m4_rotz(-0.30f), m4_translate(-0.0102f * q[2], k == 1 ? 0 : -0.175f * r, Z[k] * q[2]))), m4_mul(m4_rotx(-a), m4_scale(q[2], r, r)))); r_draw(&needleMesh, &m, 0);
-  }
-}
 static void cabin_draw(const Car *c, int i, const M4 *body, const M4 *phys, const M4 *pre, float steer, float d2) {
   int t = c->type, sc = scena_on(), lod = d2 > 5 * 5, eye = i == drive && cockpit && !captive && !sc, ps = kompan_seated(i);
   M4 wm = m4_mul(*body, m4_mul(m4_translate(CAB[t].wx, CAB[t].wy, CAB[t].z), m4_mul(m4_rotz(-WHEEL_TILT), m4_rotx(-steer * 3.2f))));
   r_draw(&steerMesh[lod], &wm, 0);
-  if (i == drive && d2 < 4 * 4) cabin_dials(c, body, c->eng > 0 ? 1.0f : 0.0f);
+  kokpit_draw(c, i, body, d2);
   if (!c->ai && i != drive && !dbgShow && ps < 0) return;
   if ((i == drive && captive && capEmpty) || (c->mis == 3 && capEmpty)) return; /* konwojenci wysiedli do walki */
   int l = d2 < 5 * 5 ? 0 : d2 < 13 * 13 ? 1 : 2;
@@ -1564,11 +1553,11 @@ void cars_hud(void) {
   float mph = fabsf(c->speed) * 1.9f * 2.237f, cx = UI_W - 122, cy = UI_H - 112, R = 78, a0 = -2.25f, sw = 4.5f;
   float v = kxu_to(kxu_id("mph", 0), mph, mph, 14), k = fminf(1, v / 80);
   char b[32]; int show = limMph && Gr && !S.maps[W.map].interior, over = mph > limMph + 4, blink = mph > limMph + 9 && fmodf(g_time, 0.5f) < 0.25f;
-  if (cockpit) { /* z kabiny wystarczą zegary na desce; na ekranie zostaje mała tabliczka: prędkość, ograniczenie i ostrzeżenia */
-    float x = UI_W - 34, y = UI_H - 40; snprintf(b, sizeof b, "%d", (int)(mph + 0.5f));
-    if (show) { float sx = x - 14; d2_shadow(sx - 15, y - 34, 30, 38, 4, 8, 0x90000000); d2_rrect(sx - 15, y - 34, 30, 38, 4, over ? (blink ? 0xFFFF8A74 : 0xFFE8644E) : 0xFFF2EADA); d2_rrect_line(sx - 13, y - 32, 26, 34, 3, 1.1f, 0xFF1C1512); char l[16]; snprintf(l, sizeof l, "%d", limMph); kxu_caps_c(FONT_BOLD, 6, sx, y - 29, "limit", 0.1f, 0xFF1C1512); d2_text_c(FONT_COND, 21, sx, y - 23, l, 0xFF1C1512); x -= 44; }
-    kxu_caps_r(FONT_BOLD, 11, x, y - 10, "mph", 0.18f, UI_CREAM); float w = kxu_caps_w(FONT_BOLD, 11, "mph", 0.18f); d2_text_sh(FONT_COND, 34, x - w - 7 - d2_text_w(FONT_COND, 34, b), y - 31, b, over ? 0xFFFF9A84 : UI_CREAM);
-    int lowF = c->fuel < 12, lowE = c->hp < 30; if ((lowF || lowE) && fmodf(g_time, 1.0f) < 0.7f) kxu_caps_r(FONT_BOLD, 12, UI_W - 34, y - 58, lowE ? "silnik ledwo zipie" : "rezerwa paliwa", 0.14f, UI_RED);
+  static int limL; static float limT; if (limMph != limL) { limL = limMph; limT = g_time; }
+  if (cockpit) { /* z kabiny patrzy się na zegary na desce; na ekranie tylko tabliczka z ograniczeniem: przez chwilę po zmianie ulicy i gdy jedziesz za szybko */
+    float e = kxu_to(kxu_id("limit", 0), show && (over || g_time - limT < 4) ? 1 : 0, 0, 7), sx = UI_W - 48, y = UI_H - 40 + (1 - e) * 14; if (e < 0.02f) return;
+    d2_shadow(sx - 15, y - 34, 30, 38, 4, 8, kxu_a(0x90000000, e)); d2_rrect(sx - 15, y - 34, 30, 38, 4, kxu_a(over ? (blink ? 0xFFFF8A74 : 0xFFE8644E) : 0xFFF2EADA, e)); d2_rrect_line(sx - 13, y - 32, 26, 34, 3, 1.1f, kxu_a(0xFF1C1512, e));
+    snprintf(b, sizeof b, "%d", limMph); kxu_caps_c(FONT_BOLD, 6, sx, y - 29, "limit", 0.1f, kxu_a(0xFF1C1512, e)); d2_text_c(FONT_COND, 21, sx, y - 23, b, kxu_a(0xFF1C1512, e));
     return;
   }
   d2_shadow(cx - R, cy - R, R * 2, R * 2, R, 16, 0xA0000000);
@@ -1586,16 +1575,13 @@ void cars_hud(void) {
   snprintf(b, sizeof b, "%d", (int)(mph + 0.5f));
   d2_text_c(FONT_COND, 24, cx, cy + 24, b, 0xFFFFF4DA);
   kxu_caps_c(FONT_BOLD, 10, cx, cy + 52, "mph", 0.2f, UI_GREY);
-  { /* paliwo i stan silnika: dwa małe zegary po lewej */
-    float gx = cx - R - 34, r = 26;
-    for (int q = 0; q < 2; q++) {
-      float gy = cy + 34 - q * 60, val = (q ? c->hp : c->fuel) / 100, vv = kxu_to(kxu_id("autozegar", q), val, val, 5), b0 = -1.25f, bs = 2.5f, an2 = b0 + bs * vv; int low = val < (q ? 0.30f : 0.12f);
-      d2_circle(gx, gy, r, 0xE0140E0B); d2_arc(gx, gy, r, 1.6f, 0, 7, low && fmodf(g_time, 0.8f) < 0.4f ? UI_RED : UI_GOLD);
-      d2_arc(gx, gy, r - 6, 3, b0, bs, 0x503A2E22); d2_arc(gx, gy, r - 6, 3, b0, bs * (q ? 0.30f : 0.12f), 0xFFB03A28);
-      for (int i = 0; i <= 4; i++) { float a = b0 + bs * i / 4; d2_line(gx + sinf(a) * (r - 5), gy - cosf(a) * (r - 5), gx + sinf(a) * (r - 10), gy - cosf(a) * (r - 10), 1.2f, 0xFFF0E7D4); }
-      d2_line(gx, gy, gx + sinf(an2) * (r - 7), gy - cosf(an2) * (r - 7), 2, 0xFFD8402E); d2_circle(gx, gy, 3, UI_GOLD);
-      kxu_caps_c(FONT_BOLD, 8, gx, gy + 9, q ? "silnik" : "bak", 0.12f, low ? UI_RED : UI_GREY);
-    }
+  { /* paliwo: mały zegar po lewej; stan silnika widać i czuć (dym spod maski), a nie na ekranie */
+    float gx = cx - R - 34, r = 26, gy = cy + 34, val = c->fuel / 100, vv = kxu_to(kxu_id("autozegar", 0), val, val, 5), b0 = -1.25f, bs = 2.5f, an2 = b0 + bs * vv; int low = val < 0.12f;
+    d2_circle(gx, gy, r, 0xE0140E0B); d2_arc(gx, gy, r, 1.6f, 0, 7, low && fmodf(g_time, 0.8f) < 0.4f ? UI_RED : UI_GOLD);
+    d2_arc(gx, gy, r - 6, 3, b0, bs, 0x503A2E22); d2_arc(gx, gy, r - 6, 3, b0, bs * 0.12f, 0xFFB03A28);
+    for (int i = 0; i <= 4; i++) { float a = b0 + bs * i / 4; d2_line(gx + sinf(a) * (r - 5), gy - cosf(a) * (r - 5), gx + sinf(a) * (r - 10), gy - cosf(a) * (r - 10), 1.2f, 0xFFF0E7D4); }
+    d2_line(gx, gy, gx + sinf(an2) * (r - 7), gy - cosf(an2) * (r - 7), 2, 0xFFD8402E); d2_circle(gx, gy, 3, UI_GOLD);
+    kxu_caps_c(FONT_BOLD, 8, gx, gy + 9, "bak", 0.12f, low ? UI_RED : UI_GREY);
   }
   if (show) { /* ograniczenie na tej ulicy: tabliczka jak przy drodze */
     float sx = cx + R - 6, sy = cy - R - 4;

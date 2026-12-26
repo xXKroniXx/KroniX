@@ -672,11 +672,16 @@ int weapon_part(const char *name, MB *out) { return baked_model(&BK[strncmp(name
  * part: 1 = sam lakier (biały, barwa z r_draw), 2 = reszta bez szyb, 4 = szyby (r_draw_glass); 3 = lakier w kolorze paint i reszta. */
 static unsigned char *carB; static int carBn;
 int car_part(const char *name, int part, uint32_t paint, unsigned mask, MB *out) {
-  static const struct { uint32_t col; int layer; float emis; } SL[32] = {
+  typedef struct { uint32_t col; int layer; float emis; } Mt;
+  static const Mt SD[16] = { /* kokpity D_*: kolejność jak na początku tools/props/kokpit.py */
+    {0xFFFFFFFF, L_CARPAINT, 0}, {0xFF131315, L_CARPAINT, 0}, {0xFFE8ECF2, L_CHROME, 0}, {0xFF141A20, L_CARPAINT, 0}, {0xFF232221, L_WHITE, 0}, {0xFF0C0C0C, L_WHITE, 0}, {0xFFFFFFFF, L_LEATHER, 0}, {0xFFE6D9B8, L_CARPAINT, 0},
+    {0xFF43200F, L_CARPAINT, 0}, {0xFFD8B8A0, L_WOOD, 0}, {0xFFFFFFFF, L_ENGTURN, 0}, {0xFFC8A050, L_BRASS, 0}, {0xFFFFF2DC, L_WHITE, 0.04f}, {0xFF9A1410, L_CARPAINT, 0}, {0xFFA89878, L_CLOTH, 0}, {0xFFE8DCB8, L_WHITE, 0}};
+  static const Mt SC[32] = {
     {0xFFFFFFFF, L_CARPAINT, 0}, {0xFF121214, L_CARPAINT, 0}, {0xFFE8ECF2, L_CHROME, 0}, {0xFF141A20, L_CARPAINT, 0}, {0xFF262523, L_WHITE, 0}, {0xFF121212, L_WHITE, 0}, {0xFFFFFFFF, L_LEATHER, 0},
     {0xFFFFF6DC, L_CARPAINT, 0.03f}, {0xFF9A1210, L_CARPAINT, 0.03f}, {0xFFFFFFFF, L_WOOD_LIGHT, 0}, {0xFFE6E0D0, L_CARPAINT, 0}, {0xFF26262A, L_CLOTH, 0}, {0xFFF0C468, L_CARPAINT, 0.10f}, {0xFFB01410, L_CARPAINT, 0.05f}, {0xFFA89878, L_CLOTH, 0}, {0xFFE8DCB8, L_WHITE, 0.03f},
     [16 + 1] = {0xFF1E1D1C, L_METAL, 0}, {0xFFE8ECF2, L_CHROME, 0}, {0xFF242424, L_METAL, 0}, {0xFF1C1B1A, L_WHITE, 0}, {0xFFC09A4C, L_BRASS, 0}, {0xFFB8BABC, L_METAL, 0}, {0xFF8E2418, L_CLOTH, 0},
     {0xFF7A5038, L_METAL, 0}, {0xFF2A2521, L_WHITE, 0}, {0xFF565A5C, L_METAL, 0}, {0xFF3E5348, L_CARPAINT, 0}};
+  int dash = name[0] == 'D' && name[1] == '_'; const Mt *SL = dash ? SD : SC;
   if (!carB) {
     int len = 0; const unsigned char *d = kx_asset("auta.bin", &len);
     carB = d && len > 4 ? kx_inflate(d + 4, len - 4, (int)le32(d) + 64, &carBn) : NULL;
@@ -689,14 +694,14 @@ int car_part(const char *name, int part, uint32_t paint, unsigned mask, MB *out)
     if (strncmp((const char *)p, name, 16)) { p = nx; continue; }
     for (int k = 0; k < ni; k += 3) {
       int s = M[I[k * 2] | I[k * 2 + 1] << 8], pn = s >> 4; s &= 15; if (!(mask >> pn & 1) || !(part & (pn == CP_ENGINE ? 2 : s == 0 ? 1 : s == 3 ? 4 : 2))) continue;
-      if (pn == CP_ENGINE) s += 16;
+      if (pn == CP_ENGINE && !dash) s += 16;
       Vert *v = mb_push(out, 3); uint32_t c = s == 0 ? paint : SL[s].col;
       int ax = 0; { float n[3] = {0}; for (int j = 0; j < 3; j++) { int i = I[(k + j) * 2] | I[(k + j) * 2 + 1] << 8; for (int e = 0; e < 3; e++) n[e] += (int8_t)N[i * 3 + e]; } for (int e = 1; e < 3; e++) if (fabsf(n[e]) > fabsf(n[ax])) ax = e; }
       for (int j = 0; j < 3; j++) {
         int i = I[(k + j) * 2] | I[(k + j) * 2 + 1] << 8; Vert *q = &v[j]; memset(q, 0, sizeof *q);
         for (int e = 0; e < 3; e++) { q->p[e] = (int16_t)(P[i * 6 + e * 2] | P[i * 6 + e * 2 + 1] << 8) / 8192.0f; q->n[e] = (int8_t)N[i * 3 + e] / 127.0f; }
         float ao = sqrtf(A[i] / 255.0f); ao = 0.12f + 0.88f * ao;
-        if (SL[s].layer == L_CHROME) { q->uv[0] = 0.1f; q->uv[1] = 0.02f; } else { float us = s == 14 ? 15.0f : SL[s].layer == L_CLOTH ? 6.0f : SL[s].layer == L_LEATHER ? 1.6f : 3.0f; q->uv[0] = q->p[ax == 0 ? 2 : 0] * us; q->uv[1] = q->p[ax == 1 ? 2 : 1] * us; }
+        if (SL[s].layer == L_CHROME) { q->uv[0] = 0.1f; q->uv[1] = 0.02f; } else { float us = s == 14 ? 15.0f : SL[s].layer == L_ENGTURN ? 9.0f : dash && SL[s].layer == L_WOOD ? 4.0f : SL[s].layer == L_CLOTH ? 6.0f : SL[s].layer == L_LEATHER ? 3.6f : 3.0f; q->uv[0] = q->p[ax == 0 ? 2 : 0] * us; q->uv[1] = q->p[ax == 1 ? 2 : 1] * us; }
         q->uv[2] = (float)SL[s].layer; for (int e = 0; e < 3; e++) q->c[e] = (uint8_t)(((c >> (16 - 8 * e)) & 255) * ao); q->c[3] = (uint8_t)(SL[s].emis * 255);
       }
     }

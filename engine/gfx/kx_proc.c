@@ -121,6 +121,8 @@ void kxp_layer_store(int L) {
   for (int i = 0; i < N * N; i++) kxp_hgt[i] = 1;
 }
 unsigned kxp_layers_finish(const char *dumpPpm) {
+  { const char *one = getenv("KX_DUMP_LAYER"); /* KX_DUMP_LAYER=numer: cała warstwa 1:1 do pliku podanego w dumpPpm */
+    if (dumpPpm && one && atoi(one) < nlayers) { FILE *f = fopen(dumpPpm, "wb"); if (f) { fprintf(f, "P6 %d %d 255\n", N, N); const uint8_t *q = layers + (size_t)atoi(one) * N * N * 4; for (int i = 0; i < N * N; i++) fwrite(q + i * 4, 1, 3, f); fclose(f); } dumpPpm = NULL; } }
   if (dumpPpm) { /* podgląd: wszystkie warstwy w siatce 8 kolumn, pomniejszone 4x */
     int cols = 8, rows = (nlayers + 7) / 8, s = N / 4;
     FILE *f = fopen(dumpPpm, "wb");

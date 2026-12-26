@@ -982,6 +982,10 @@ static void draw_scene(int what) {
   r_tag("inne");
 }
 
+static void scene_lights(const MapDef *m) {
+  int night = m->interior ? m->night : g_nightK > 0.45f;
+  city_lights(g_time); combat_lights(); cars_lights(night); streetlife_lights(night); domy_lights(); wyrok_lights(); scena_lights();
+}
 void world_draw(void) {
   MapDef *m = M();
   clock_update_env();
@@ -1009,15 +1013,10 @@ void world_draw(void) {
   if (dbgCamOn) { cam.pos = v3(dbgCam[0], dbgCam[1], dbgCam[2]); cam.yaw = dbgCam[3]; cam.pitch = dbgCam[4]; driving = 1; }
   if (KX_ENV("KX_CAM")) fprintf(stderr, "cam %.4f %.4f %.4f fov %.1f dt %.4f\n", cam.pos.x, cam.pos.y, cam.pos.z, cam.fov, dt);
   for (int k = RSH_STATIC; k <= RSH_FAR; k++) if (r_shadow_begin(&cam, &env, k)) { draw_scene(k == RSH_DYN ? 2 : 1); r_shadow_end(); }
+  RMirror mir; if (cars_mirror(&cam, &mir) && r_mirror_begin(cam.pos, &env, &mir)) { scene_lights(m); r_lights_commit(); draw_scene(3); r_mirror_end(); }
   r_frame_begin(&cam, &env);
-  city_lights(g_time);
-  combat_lights();
   if (!driving) r_light(cx, camY + 0.3f, cz, 0.22f, 0.2f, 0.18f, 4.0f); /* delikatne doświetlenie wokół gracza */
-  cars_lights(m->interior ? m->night : g_nightK > 0.45f);
-  streetlife_lights(m->interior ? m->night : g_nightK > 0.45f);
-  domy_lights();
-  wyrok_lights();
-  scena_lights();
+  scene_lights(m);
   r_lights_commit();
   draw_scene(3);
   /* słup światła nad celem misji */

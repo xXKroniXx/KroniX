@@ -24,10 +24,12 @@ enum {
   L_SIGNS3, L_WP_FLORAL, L_WP_DAMASK, L_WP_STRIPE, L_HEXTILE, /* jasne tapety i mozaika podłogowa: barwę nadaje styl wnętrza (wnetrze.c) */
   L_GUN0, L_GUN_LAST = L_GUN0 + 5, L_HAND, /* broń, pistolet dystrybutora i dłonie z widoku z oczu (tools/props/bron.py, tools/people/dlonie.py) */
   L_LIVERY, /* napisy na burtach, tablice rejestracyjne, boki skrzyń (car_signs, praca.c) */
+  L_DIAL, L_DIAL_LAST = L_DIAL + 2, L_ENGTURN, /* tarcze zegarów, cyfry i tabliczki na deskach aut; blacha giloszowana (kokpit.c) */
   L_FACE0, L_FACE_LAST = L_FACE0 + 8, /* twarze: 5 męskich, 3 kobiece, dziecko */
   L_COUNT
 };
 
+void kokpit_tex(int k); /* tarcze zegarów (kokpit.c) */
 void tex_generate(void);          /* tworzy tablicę tekstur i ustawia ją w rendererze */
 #define NSIGNS 48
 extern const char *SIGN_TEXT[NSIGNS]; /* szyldy (po 8 rzędów x 2 w warstwach L_SIGNS, L_SIGNS2 i L_SIGNS3) */

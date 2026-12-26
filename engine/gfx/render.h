@@ -161,7 +161,16 @@ enum { RSH_STATIC, RSH_DYN, RSH_FAR };
 int r_shadow_begin(const RCam *cam, const REnv *env, int pass);
 void r_shadow_dirty(void); /* nieruchomy świat się zmienił (nowa mapa, przebudowany pokój) */
 void r_shadow_end(void);
-int r_shadow_active(void); /* 1 = trwa przebieg cieni (gra może pominąć animacje zależne od czasu) */
+int r_shadow_active(void); /* 1, 2 = trwa przebieg cieni, 3 = widok do lusterka: gra pomija animacje zależne od czasu i bierze uproszczone siatki */
+/* Lusterko (monitor, wizjer): prawdziwe odbicie w płaskiej tafli, liczone co drugą klatkę do małej tekstury. Wąski ostrosłup odrzuca prawie cały świat, więc kosztuje niewiele.
+ *   RMirror m = {środek, oś w prawo i w górę widziane od patrzącego, pół szerokości, pół wysokości, promień rogów, zasięg};
+ *   if (r_mirror_begin(oko, &env, &m)) { światła; r_lights_commit(); rysuj_świat(); r_mirror_end(); }  -- po cieniach, przed r_frame_begin
+ *   r_mirror_draw(&m);  -- wśród zwykłych obiektów kadru. Na najniższym poziomie jakości tafla odbija samo niebo. */
+typedef struct { V3 c, u, v; float hw, hh, r, range; } RMirror;
+int r_mirror_begin(V3 eye, const REnv *env, const RMirror *m);
+void r_mirror_end(void);
+void r_mirror_draw(const RMirror *m);
+void r_mirror_lost(void); /* inne auto, nowa mapa: stary obraz do kosza */
 void r_light(float x, float y, float z, float r, float g, float b, float radius);
 void r_spot(float x, float y, float z, float dx, float dy, float dz, float cosOuter, float r, float g, float b, float radius); /* światło stożkowe (reflektory, latarki) */
 void r_lights_commit(void);
@@ -201,6 +210,10 @@ void r_precip(float rain, float snow, float nearCut); /* deszcz i śnieg wokół
 void r_cone(float x, float y, float z, float topR, float botR, float h, float r, float g, float b);
 /* kłąb pary/dymu (miękka, półprzezroczysta chmurka); a = krycie 0..1 */
 void r_puff(float x, float y, float z, float size, float r, float g, float b, float a);
+/* kłąb, który się porusza: stałe ziarno (0..1) trzyma ten sam kształt przez całe życie cząstki */
+void r_puff_seed(float x, float y, float z, float size, float r, float g, float b, float a, float seed);
+/* język ognia (środek w połowie wysokości, size = pół wysokości); heat: jasność HDR, np. 2..4 */
+void r_flame(float x, float y, float z, float size, float heat, float a, float seed);
 /* ślad na ziemi: czworokąt q (początek lewy/prawy, koniec prawy/lewy), krycie na początku i końcu, u = droga dla faktury; patrz kx_trail */
 void r_mark(const V3 q[4], const float *rgb, float a0, float a1, float u);
 /* skala pozioma świata (1 = zwykła): k > 1 zwęża obraz siatki x/z, więc pomieszczenia zbudowane z dużych kafli wyglądają na k razy mniejsze.

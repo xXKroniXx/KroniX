@@ -173,7 +173,7 @@ void nozzle_draw(const M4 *pose, const M4 *cam, const M4 *hand, float grip, floa
 void wheel_hands_draw(const M4 *wheel, float r, const KxWheelHands *hs, const M4 *cam, float pitch) {
   const float WS = 0.57f; const float *C = cam->m; M4 cw = m4_mul(*cam, m4_scale(WS, WS, WS));
   for (int k = 0; k < 2; k++) { /* 0 lewa, 1 prawa */
-    float a = (k ? 0.36f : PI_F - 0.36f) + hs->off[k], u = cosf(a), v = sinf(a), s = k ? 1.0f : -1.0f; /* kąt od prawej strony w górę, jak widzi kierowca */
+    float a = (k ? 0.10f : PI_F - 0.10f) + hs->off[k], u = cosf(a), v = sinf(a), s = k ? 1.0f : -1.0f; /* kąt od prawej strony w górę, jak widzi kierowca; „za piętnaście trzecia”, żeby dłonie nie zasłaniały zegarów */
     /* układ chwytu: x od osi koła (lewa: odbity), y wzdłuż wieńca w górę, z ku kierowcy */
     V3 X = v3(0, v * s, u * s), Y = v3(0, u * s, -v * s), Z = v3(-1, 0, 0), P = v3(0, v * r, u * r); M4 f = m4_identity();
     const V3 *ax[3] = {&X, &Y, &Z}; for (int c = 0; c < 3; c++) { f.m[c * 4] = ax[c]->x; f.m[c * 4 + 1] = ax[c]->y; f.m[c * 4 + 2] = ax[c]->z; } f.m[12] = P.x; f.m[13] = P.y; f.m[14] = P.z;

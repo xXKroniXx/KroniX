@@ -190,7 +190,7 @@ const char *auta_prompt(void) {
   if (z == Z_NONE) return NULL;
   Car *c = &cars[i];
   if (c->ai) { if (fabsf(c->speed) > 1.5f) return NULL; return c->type == VT_POLICE ? "Wskocz do radiowozu" : "Wyciągnij kierowcę"; }
-  if (z == Z_HOOD) { if (c->hp < 70) { snprintf(b, sizeof b, "Podnieś maskę  \xe2\x80\x94  silnik %d%%", (int)c->hp); return b; } return "Podnieś maskę"; }
+  if (z == Z_HOOD) return "Podnieś maskę";
   if (z == Z_TRUNK) return c->own || c->trInit || c->keys ? "Otwórz bagażnik" : "Bagażnik  \xe2\x80\x94  zamknięty na klucz";
   if (c->own) { snprintf(b, sizeof b, "Wsiądź  \xe2\x80\x94  %s", VS[c->type].name); return b; }
   return c->locked ? "Kradnij  \xe2\x80\x94  drzwi zamknięte" : "Kradnij  \xe2\x80\x94  drzwi otwarte";
