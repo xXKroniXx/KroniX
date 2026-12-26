@@ -95,7 +95,7 @@ int kxs_update(KxStream *s, float x, float z, float r, int maxNew) {
       if (maxNew < 8) return changes;
     }
     double t0 = kx_time_now();
-    if (s->gpu && s->tmp.n) { c->hi = gm_stream_upload(); if (kxs_dist(s, bx, bz, x, z) < 44) r_shadow_dirty(); }
+    if (s->gpu && s->tmp.n) { c->hi = gm_stream_upload(); if (kxs_dist(s, bx, bz, x, z) < 44) r_shadow_dirty(0); }
     s->msUpload = fmaxf(s->msUpload, (float)((kx_time_now() - t0) * 1000));
     s->pend = -1;
     c->loaded = 1;

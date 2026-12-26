@@ -56,7 +56,7 @@ Gry na silniku: **KroniX: Rodzina** (`../rodzina`) — FPP + tycoon mafii, Chica
   (`g_cfg.tier`, `texLow`, `shadows`, `detail`, skala renderu).
 * Duże siatki budowane w trakcie gry: `gm_stream_prepare(b, od, porcja)` aż wynik przekroczy liczbę wierzchołków, potem
   `gm_stream_upload()` w następnej klatce i rysowanie przez `r_draw_cut`.
-* Cienie: rysuj świat w `RSH_STATIC` i `RSH_FAR`, ruchome rzeczy w `RSH_DYN`; po przebudowie świata `r_shadow_dirty()`.
+* Cienie: rysuj świat w `RSH_STATIC` i `RSH_FAR`, ruchome rzeczy w `RSH_DYN`; po przebudowie świata `r_shadow_dirty(zestaw)` (0 = plener, 1 i 2 = pokoje; zestaw wybiera `REnv.interior`).
 * Kwartały/obiekty przed rysowaniem: `r_visible_box/r_visible_sphere`, `r_fog_far()`.
 
 ## Fizyka (phys/kx_phys.h)

@@ -7,7 +7,8 @@
 #include "kx_coll.h"
 #include "kx_phys.h"
 
-World W;
+static Ent entsA[MAX_ENTS], entsB[MAX_ENTS]; /* ludzie bieżącego miejsca i ci po drugiej stronie drzwi */
+World W = {.ents = entsA};
 
 static MapDef *M(void) { return &S.maps[W.map]; }
 int tile_at(int x, int z) {
@@ -159,20 +160,17 @@ void world_audio(void) {
   audio_ambience(amb, rain, space);
 }
 
-void world_load_map(int map, int tx, int ty, int dir) {
-  humans_physics_reset();
-  if (map < 0 || map >= S.nmaps) return;
-  garage_map_leaving();
-  mission_map_leaving();
-  scena_reset();
-  for (int i = 0; i < W.n; i++) if (W.ents[i].variant > 0) human_variant_free(W.ents[i].variant);
-  if (domy_slot(map) >= 0) domy_commit(&tx, &ty, &dir);
-  W.map = map;
+/* ---- druga strona drzwi: przygotowany pokój (jeszcze go nie ma) albo pokój, z którego właśnie wychodzimy (już tylko obraz) */
+static struct { int on, pre, built, map, slot, tx, ty, dir, n; Ent *e; } Sd; static int keepSide;
+static struct { int map, n; Ent *e; } sdOld;
+static Ent *spare(void) { return W.ents == entsA ? entsB : entsA; }
+static void side_push(void) { sdOld.map = W.map; sdOld.n = W.n; sdOld.e = W.ents; W.map = Sd.map; W.n = Sd.n; W.ents = Sd.e; city_side(&S.maps[Sd.map], Sd.slot); }
+static void side_pop(void) { W.map = sdOld.map; W.n = sdOld.n; W.ents = sdOld.e; city_side_back(); }
+static void variants_free(Ent *e, int n) { for (int i = 0; i < n; i++) if (e[i].variant > 0) human_variant_free(e[i].variant); }
+void world_drop_side(void) { if (Sd.on) variants_free(Sd.e, Sd.n); Sd.on = 0; }
+void world_keep_side(void) { keepSide = 1; }
+static void ents_build(MapDef *m) {
   W.n = 0;
-  nspawn = 0;
-  MapDef *m = M();
-  city_build(m);
-  r_adapt_snap();
   for (int i = 0; i < m->nents && W.n < MAX_ENTS; i++) {
     Ent *e = &W.ents[W.n++];
     memset(e, 0, sizeof *e);
@@ -199,6 +197,38 @@ void world_load_map(int map, int tx, int ty, int dir) {
         e->x = e->homeX = e->d->x - D[k][0] * (1 - 0.42f * g_spaceK) + 0.5f; e->z = e->homeZ = e->d->y - D[k][1] * (1 - 0.42f * g_spaceK) + 0.5f;
       }
   }
+}
+void world_prepare(int map, int *tx, int *ty, int *dir) {
+  world_drop_side();
+  if (domy_slot(map) >= 0) domy_commit(tx, ty, dir);
+  Sd.map = map; Sd.e = spare(); Sd.n = 0; Sd.on = Sd.pre = 1; Sd.built = 0; Sd.tx = *tx; Sd.ty = *ty; Sd.dir = *dir;
+}
+void world_prepare_build(void) {
+  if (!Sd.on || !Sd.pre || Sd.built) return;
+  Sd.slot = city_prepare(&S.maps[Sd.map]); Sd.built = 1;
+  side_push(); ents_build(M()); world_refresh_visibility(); Sd.n = W.n; side_pop();
+}
+
+void world_load_map(int map, int tx, int ty, int dir) {
+  humans_physics_reset();
+  if (map < 0 || map >= S.nmaps) return;
+  garage_map_leaving();
+  mission_map_leaving();
+  scena_reset();
+  int pre = Sd.on && Sd.pre && Sd.map == map, keep = keepSide && !M()->city, door = pre || keep; keepSide = 0;
+  if (!pre) world_drop_side();
+  int om = W.map, os = city_slot(), on = W.n; Ent *oe = W.ents;
+  if (keep) { city_freeze(); for (int i = 0; i < W.n; i++) W.ents[i].moving = 0; } else variants_free(W.ents, W.n);
+  if (pre) { tx = Sd.tx; ty = Sd.ty; dir = Sd.dir; } else if (domy_slot(map) >= 0) domy_commit(&tx, &ty, &dir);
+  W.map = map;
+  nspawn = 0;
+  MapDef *m = M();
+  city_build(m);
+  if (!door) r_adapt_snap();
+  if (pre && Sd.built) { W.ents = Sd.e; W.n = Sd.n; Sd.on = 0; } else {
+    if (pre) Sd.on = 0;
+    if (keep) W.ents = spare(); ents_build(m); }
+  if (keep) { Sd.on = 1; Sd.pre = 0; Sd.map = om; Sd.slot = os; Sd.e = oe; Sd.n = on; }
   W.seated = 0;
   W.vx = W.vz = W.vy = W.jumpY = W.crouch = 0;
   W.px = tx + 0.5f; W.pz = ty + 0.5f;
@@ -215,7 +245,7 @@ void world_load_map(int map, int tx, int ty, int dir) {
   world_refresh_visibility();
   station_map();
   cars_init_map();
-  streetlife_map();
+  g_people_warm = keep ? 300 : 900; streetlife_map();
   law_map_changed();
   garage_map_loaded();
   mission_map_loaded();
@@ -459,7 +489,6 @@ int shop_enter(int sign, float x, float z, float yaw) {
   W.retMap = W.map; W.retX = x; W.retZ = z; W.retYaw = yaw;
   W.trans = 1; W.tExact = 0;
   W.tMap = m; W.tX = ex; W.tY = ey; W.tDir = dir;
-  sfx_play(SFX_DOOR);
   return 1;
 }
 
@@ -471,11 +500,9 @@ static void start_warp(EntDef *d) {
     if (W.retMap < 0 || W.retMap >= S.nmaps) { W.trans = 0; return; }
     W.tMap = W.retMap; W.tX = (int)floorf(W.retX); W.tY = (int)floorf(W.retZ); W.tDir = DIR_DOWN;
     W.tExact = 1; W.tPx = W.retX; W.tPz = W.retZ; W.tYaw = W.retYaw;
-    sfx_play(SFX_DOOR);
     return;
   }
   W.tMap = d->toMap; W.tX = d->toX; W.tY = d->toY; W.tDir = d->toDir;
-  sfx_play(SFX_DOOR);
 }
 
 static int lastTileX = -1, lastTileZ = -1;
@@ -563,7 +590,9 @@ int world_reach_test(void) {
   printf("[dojście] razem problemów: %d\n", bad);
   return bad;
 }
+void world_door_done(void) { lastTileX = (int)floorf(W.px); lastTileZ = (int)floorf(W.pz); }
 static void update_player(void) {
+  if (przejscie_active()) { W.bob = 0; przejscie_update(1.0f / 60); return; }
   if (station_busy()) { station_control(); return; } /* ręka z pistoletem przy dystrybutorze albo wlewie */
   if (patrol_scene()) { W.bob = 0; W.ppx = W.px; W.ppz = W.pz; return; } /* zatrzymany: prowadzi go policja */
   if (akcja_active() || domy_busy() || cars_is_captive()) { W.bob = 0; if (!cars_is_captive()) { W.ppx = W.px; W.ppz = W.pz; } return; } /* scena przy aucie albo grzebanie w zamku */
@@ -770,6 +799,8 @@ void world_update(void) {
       world_audio();
     }
   }
+  if (W.trans == 1 && g_fade <= 0) { if (przejscie_begin()) W.trans = 3; else sfx_play(SFX_DOOR); } /* drzwi po obu stronach: wchodzimy bez ściemnienia */
+  przejscie_tick(1.0f / 60);
   if (W.trans == 1) {
     g_fade += 24;
     if (g_fade >= 255) {
@@ -795,7 +826,7 @@ void world_update(void) {
   if (!script_blocking()) {
     update_player();
     if (g_mode != MODE_WORLD) return;
-    if (!W.seated && !W.ride && !akcja_active() && !station_holding() && !patrol_scene() && !patrol_holds()) combat_update();
+    if (!W.seated && !W.ride && !akcja_active() && !przejscie_active() && !station_holding() && !patrol_scene() && !patrol_holds()) combat_update();
   }
   station_update(1 / 60.0f);
   cars_update();
@@ -826,7 +857,7 @@ static REnv env_for_map(const MapDef *m) {
   memset(&e, 0, sizeof e);
   e.exposure = 1.14f;
   if (m->interior) {
-    e.interior = 1;
+    e.interior = 1 + city_slot();
     float f[3] = {0.045f, 0.036f, 0.031f};
     memcpy(e.fogCol, f, sizeof f);
     e.fogDensity = 0.018f;
@@ -843,7 +874,8 @@ static REnv env_for_map(const MapDef *m) {
   return e;
 }
 
-static float drawDt = 1.0f / 60;
+static float drawDt = 1.0f / 60, camY, gradeDay;
+void world_eye_set(float y) { camY = y; }
 /* debug: rząd postaci przed kamerą (sprawdzanie modeli i animacji) */
 static int lineup[8], nlineup, lineupAnim, lineupClip = -1;
 static float lineupYaw, lineupT = -1;
@@ -957,6 +989,14 @@ static void draw_ent(Ent *e) {
 }
 
 /* świat (1) i ruchome postacie, auta, rekwizyty (2): te same funkcje w kadrze i w przebiegach cieni */
+static void draw_ents(void) {
+  for (int i = 0; i < W.n; i++) {
+    Ent *e = &W.ents[i];
+    if (!e->vis && !(e->dead && e->d->type == ENT_MOB)) continue;
+    if (e->d->type == ENT_WARP || e->d->type == ENT_EVENT) continue;
+    draw_ent(e);
+  }
+}
 static void draw_scene(int what) {
   if (what & 1) { r_tag("miasto"); city_draw(); }
   if (!(what & 2)) return;
@@ -975,18 +1015,31 @@ static void draw_scene(int what) {
     if (dbgMan.clip >= 0 && g_time - dbgMan.t < human_clip_dur(dbgMan.clip)) { hp.anim = AN_CLIP; hp.clip = dbgMan.clip; }
     human_draw(dbgMan.type, dbgMan.x, world_ground_at(dbgMan.x, W.gy, dbgMan.z), dbgMan.z, dbgMan.yaw, &hp, 0);
   }
-  for (int i = 0; i < W.n; i++) {
-    Ent *e = &W.ents[i];
-    if (!e->vis && !(e->dead && e->d->type == ENT_MOB)) continue;
-    if (e->d->type == ENT_WARP || e->d->type == ENT_EVENT) continue;
-    draw_ent(e);
-  }
+  draw_ents();
   r_tag("inne");
 }
 
 static void scene_lights(const MapDef *m) {
   int night = m->interior ? m->night : g_nightK > 0.45f;
   city_lights(g_time); combat_lights(); cars_lights(night); streetlife_lights(night); domy_lights(); wyrok_lights(); scena_lights(); patrol_lights();
+}
+/* pokój po drugiej stronie drzwi (po side_push): bez fizyki, więc rzeczy stoją tam, gdzie je zostawiono */
+static void side_scene(int what) {
+  if (what & 1) { r_tag("miasto"); city_draw(); }
+  if (what & 2) { r_tag("postacie"); city_draw_frozen(); domy_draw(); draw_ents(); r_tag("inne"); }
+}
+static void side_lights(const RCam *c) { r_light(c->pos.x, c->pos.y + 0.3f, c->pos.z, 0.22f, 0.2f, 0.18f, 4.0f); city_lights(g_time); domy_lights(); r_lights_commit(); }
+static void side_shadows(const RCam *c) { REnv e = env_for_map(M()); for (int k = RSH_STATIC; k <= RSH_FAR; k++) if (r_shadow_begin(c, &e, k)) { side_scene(k == RSH_DYN ? 2 : 1); r_shadow_end(); } }
+static void marker_draw(void) { /* słup światła nad celem misji */
+  float mx, mz;
+  if (world_marker_pos(&mx, &mz) && !M()->interior && !scena_on() && !akcja_active() && !patrol_scene()) {
+    float p = 0.75f + 0.25f * sinf(g_time * 3.0f);
+    /* miękki słup światła (od ziemi w górę, wygasa z wysokością) + poświata u podstawy */
+    float mg = world_ground(mx, mz) + 0.05f;
+    r_cone(mx, mg, mz, 0.34f, 0.22f, -10.0f, 2.6f * p, 1.8f * p, 0.55f * p);
+    r_cone(mx, mg, mz, 0.12f, 0.08f, -10.0f, 2.0f * p, 1.6f * p, 0.7f * p);
+    r_glow(mx, mg + 0.1f, mz, 0.9f, 0.5f * p, 0.34f * p, 0.1f * p);
+  }
 }
 void world_draw(void) {
   MapDef *m = M();
@@ -998,7 +1051,6 @@ void world_draw(void) {
   if (fabsf(W.px - W.ppx) + fabsf(W.pz - W.ppz) > 1.0f) a = 1;
   float cx = W.ppx + (W.px - W.ppx) * a, cz = W.ppz + (W.pz - W.ppz) * a, cb = W.pbob + (W.bob - W.pbob) * a;
   float gy = world_ground_at(cx, W.gy, cz);
-  static float camY;
   static double lastT;
   float target = W.seated ? gy + W.seatEye : gy + 0.78f - 0.33f * W.crouch;
   if (fabsf(camY - target) > 0.5f) camY = target;
@@ -1014,25 +1066,44 @@ void world_draw(void) {
   if (!scene && akcja_cam(&cam)) driving = 1;
   if (dbgCamOn) { cam.pos = v3(dbgCam[0], dbgCam[1], dbgCam[2]); cam.yaw = dbgCam[3]; cam.pitch = dbgCam[4]; driving = 1; }
   if (KX_ENV("KX_CAM")) fprintf(stderr, "cam %.4f %.4f %.4f fov %.1f dt %.4f\n", cam.pos.x, cam.pos.y, cam.pos.z, cam.fov, dt);
+  RCam oth; RPortal po; float cut[4]; int pz = scene || dbgCamOn ? PZ_NIC : przejscie_view(a, &cam, &oth, &po, cut);
+  { static float dn, ex; static int lm = -1; float d1 = m->interior ? 0 : 1 - g_nightK, k = lm != W.map && !pz ? 1 : fminf(1, dt * 3.5f); lm = W.map; dn += (d1 - dn) * k; ex += (env.exposure - ex) * k; env.exposure = ex; gradeDay = dn; } /* oko przyzwyczaja się do pokoju */
+  if (pz == PZ_WYJSCIE || pz == PZ_WYJSCIE_ZAMK) { /* stoimy jeszcze w pokoju, choć świat już jest tym za drzwiami */
+    for (int k = RSH_STATIC; k <= RSH_FAR; k++) if (r_shadow_begin(&oth, &env, k)) { draw_scene(k == RSH_DYN ? 2 : 1); r_shadow_end(); }
+    side_push(); side_shadows(&cam);
+    REnv es = env_for_map(M()); es.exposure = env.exposure; r_set_night(1.0f);
+    r_frame_begin(&cam, &es); side_lights(&cam); side_scene(3);
+    if (pz == PZ_WYJSCIE && r_portal_begin(&po, &oth, &env, m->interior ? g_spaceK : 1, m->interior ? 1.0f : g_nightK)) {
+      side_pop();
+      r_light(oth.pos.x, oth.pos.y + 0.3f, oth.pos.z, 0.22f, 0.2f, 0.18f, 4.0f); scene_lights(m); r_lights_commit();
+      r_clip(cut); draw_scene(3); r_clip(NULL);
+      marker_draw(); city_glows(); if (!m->interior) town_dynamic_draw();
+      r_glow_flush(); if (!m->interior) r_precip(env.rain, env.snowfall, 0);
+      side_push(); r_portal_end();
+    }
+    przejscie_draw(0); city_glows(); r_glow_flush();
+    if (!g_hudOff) combat_draw_view();
+    side_pop();
+    r_grade(0.96f + 0.06f * gradeDay, 0.8f - 0.45f * gradeDay, 0.80f - 0.35f * gradeDay, 0); r_frame_end();
+    return;
+  }
   for (int k = RSH_STATIC; k <= RSH_FAR; k++) if (r_shadow_begin(&cam, &env, k)) { draw_scene(k == RSH_DYN ? 2 : 1); r_shadow_end(); }
+  if (pz == PZ_WEJSCIE) { side_push(); side_shadows(&oth); side_pop(); }
   RMirror mir; if (cars_mirror(&cam, &mir) && r_mirror_begin(cam.pos, &env, &mir)) { scene_lights(m); r_lights_commit(); draw_scene(3); r_mirror_end(); }
   r_frame_begin(&cam, &env);
-  if (!driving) r_light(cx, camY + 0.3f, cz, 0.22f, 0.2f, 0.18f, 4.0f); /* delikatne doświetlenie wokół gracza */
+  if (!driving) r_light(cx, cam.pos.y + 0.3f, cz, 0.22f, 0.2f, 0.18f, 4.0f); /* delikatne doświetlenie wokół gracza */
   scene_lights(m);
   r_lights_commit();
+  if (pz == PZ_ZA) r_clip(cut); /* mur wokół drzwi jest jeszcze przed oczami */
   draw_scene(3);
-  /* słup światła nad celem misji */
-  {
-    float mx, mz;
-    if (world_marker_pos(&mx, &mz) && !M()->interior && !scena_on() && !akcja_active() && !patrol_scene()) {
-      float p = 0.75f + 0.25f * sinf(g_time * 3.0f);
-      /* miękki słup światła (od ziemi w górę, wygasa z wysokością) + poświata u podstawy */
-      float mg = world_ground(mx, mz) + 0.05f;
-      r_cone(mx, mg, mz, 0.34f, 0.22f, -10.0f, 2.6f * p, 1.8f * p, 0.55f * p);
-      r_cone(mx, mg, mz, 0.12f, 0.08f, -10.0f, 2.0f * p, 1.6f * p, 0.7f * p);
-      r_glow(mx, mg + 0.1f, mz, 0.9f, 0.5f * p, 0.34f * p, 0.1f * p);
-    }
+  r_clip(NULL);
+  if (pz == PZ_WEJSCIE) {
+    side_push(); REnv es = env_for_map(M()); float sk = g_spaceK; side_pop();
+    if (r_portal_begin(&po, &oth, &es, sk, 1.0f)) { side_push(); side_lights(&oth); r_clip(cut); side_scene(3); r_clip(NULL); city_glows(); r_glow_flush(); side_pop(); r_portal_end(); }
   }
+  if (pz) przejscie_draw(pz >= PZ_ZA);
+  lom_draw();
+  marker_draw();
   combat_draw_world();
   city_glows();
   city_steam(g_time);
@@ -1041,7 +1112,7 @@ void world_draw(void) {
   if (!m->interior && !W.ride) r_precip(env.rain, env.snowfall, scena_on() ? 1.7f : driving ? 1.2f : 0);
   if (!script_blocking() && g_mode == MODE_WORLD && !driving && !W.seated && !W.ride && !g_hudOff) combat_draw_view();
   float hurt = W.hurtT / 18.0f;
-  { float dn = env.interior ? 0 : 1 - g_nightK; r_grade(0.96f + 0.06f * dn, 0.8f - 0.45f * dn, 0.80f - 0.35f * dn + hurt * 0.8f, 0); }
+  { float dn = gradeDay; r_grade(0.96f + 0.06f * dn, 0.8f - 0.45f * dn, 0.80f - 0.35f * dn + hurt * 0.8f, 0); }
   r_frame_end();
 }
 

@@ -29,11 +29,22 @@ typedef void GLvoid;
 #define GL_TRUE 1
 #define GL_DEPTH_BUFFER_BIT 0x00000100
 #define GL_COLOR_BUFFER_BIT 0x00004000
+#define GL_STENCIL_BUFFER_BIT 0x00000400
+#define GL_STENCIL_TEST 0x0B90
+#define GL_KEEP 0x1E00
+#define GL_REPLACE 0x1E01
+#define GL_CLIP_DISTANCE0 0x3000
+#define GL_DEPTH_STENCIL 0x84F9
+#define GL_UNSIGNED_INT_24_8 0x84FA
+#define GL_DEPTH24_STENCIL8 0x88F0
+#define GL_DEPTH_STENCIL_ATTACHMENT 0x821A
 #define GL_TRIANGLES 0x0004
 #define GL_LINES 0x0001
 #define GL_NEVER 0x0200
 #define GL_LESS 0x0201
 #define GL_LEQUAL 0x0203
+#define GL_EQUAL 0x0202
+#define GL_ALWAYS 0x0207
 #define GL_SRC_ALPHA 0x0302
 #define GL_ONE_MINUS_SRC_ALPHA 0x0303
 #define GL_ONE 1
@@ -121,6 +132,9 @@ typedef void GLvoid;
   X(void, glClearColor, (GLfloat, GLfloat, GLfloat, GLfloat)) \
   X(void, glViewport, (GLint, GLint, GLsizei, GLsizei)) \
   X(void, glScissor, (GLint, GLint, GLsizei, GLsizei)) \
+  X(void, glStencilFunc, (GLenum, GLint, GLuint)) \
+  X(void, glStencilOp, (GLenum, GLenum, GLenum)) \
+  X(void, glStencilMask, (GLuint)) \
   X(void, glEnable, (GLenum)) \
   X(void, glDisable, (GLenum)) \
   X(void, glBlendFunc, (GLenum, GLenum)) \

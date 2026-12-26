@@ -310,6 +310,12 @@ desc "Hartowana stal, skórzane etui. Zapadki w zamku chodzą wolniej."
 type key
 price 140
 
+@item lom
+name "Łom"
+desc "Dwie stopy kutej stali. Otwiera każde drzwi raz, a dozorcę na zawsze."
+type key
+price 9
+
 @item koperta
 name "Koperta z haraczem"
 desc "Pieniądze z Małej Italii dla Dona."

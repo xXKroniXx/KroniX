@@ -22,7 +22,7 @@ typedef struct {
   float ground;                   /* ziemia przy drzwiach w układzie auta */
   int wheel; V3 wheelC; float wheelR, wheelTilt; /* kierownica przed fotelem docelowym */
 } KxSeat;
-typedef struct { float hipH, ankH, hipW, torso; V3 sit[2]; } KxFigure; /* biodra i kostka nad ziemią, pół rozstawu nóg, biodra–czubek głowy; stopy siedzącego względem bioder (x przód, y, z w prawo) */
+typedef struct { float hipH, ankH, hipW, torso; V3 sit[2]; V3 sho; float arm; } KxFigure; /* sho: bark względem bioder (x przód, y, |z|), arm: bark–zaciśnięta dłoń */ /* biodra i kostka nad ziemią, pół rozstawu nóg, biodra–czubek głowy; stopy siedzącego względem bioder (x przód, y, z w prawo) */
 typedef struct {
   V3 hip; float yaw;              /* biodra; yaw 0 = przodem do przodu auta, + w prawo */
   float lean, roll, spine, twist; /* miednica w przód i w prawo, dodatkowe zgięcie pleców, skręt klatki w prawo */
@@ -38,6 +38,7 @@ float kxb_enter_time(const KxSeat *s);
 float kxb_exit_time(const KxSeat *s);
 void kxb_enter(const KxSeat *s, const KxFigure *f, float t, KxStance *o);
 void kxb_exit(const KxSeat *s, const KxFigure *f, float t, KxStance *o);
+float kxb_reach(const KxStance *b, const KxFigure *f); /* o ile przysunąć biodra do przodu (+x), żeby obie ręce dosięgły swoich celów (0 = już sięgają) */
 void kxb_mix(KxStance *o, const KxStance *from, float w); /* o := mieszanka, w = udział `from`: przejście, gdy etap zaczyna się od środka (ktoś został złapany, puszczony); drzwi zostają z o */
 void kxb_seated(const KxSeat *s, const KxFigure *f, float steer, KxStance *o);     /* siedzi i (przy kierownicy) prowadzi */
 void kxb_stand(const KxSeat *s, int out, float *x, float *z, float *yaw);        /* gdzie stanąć przed wsiadaniem albo gdzie kończy się wysiadanie */

@@ -84,6 +84,9 @@ void item_mesh(const char *id, MB *out) {
     pt(0xFFF0E4C8, L_LINEN); bx(-0.13f, 0.24f, 0.12f, 0.13f, 0.36f, 0.140f, 0.004f);
     pt(0xFF84221A, L_CARPAINT); mb_cyl_x(B, v3(-0.03f, 0.72f, 0), 0.026f, 0.30f, 12, 3); bx(-0.19f, 0.61f, -0.022f, -0.145f, 0.735f, 0.022f, 0.006f); bx(0.085f, 0.61f, -0.022f, 0.13f, 0.735f, 0.022f, 0.006f);
     pt(0xFFC9A050, L_BRASS); cy(0.20f, 0.60f, 0, 0.055f, 0.055f, 0.09f, 3);
+  } else if (IS("lom")) {
+    pt(0xFF7A3026, L_METAL); mb_cyl_x(B, v3(0.0f, 0.045f, 0), 0.034f, 0.86f, 6, 3); pt(0xFF9AA0A4, L_METAL); bx(-0.60f, 0.030f, -0.050f, -0.42f, 0.060f, 0.050f, 0.004f);
+    mb_arch_z(B, v3(0.42f, 0.145f, 0), 0.10f, 0.034f, 0.034f, -PI_F / 2, PI_F * 0.42f, 14);
   } else if (IS("wytrychy")) {
     pt(0xFF5A3A22, L_LEATHER); bx(-0.42f, 0, -0.24f, 0.42f, 0.035f, 0.24f, 0.012f); pt(0xFF7A5232, L_LEATHER); bx(-0.42f, 0.03f, -0.02f, 0.42f, 0.055f, 0.10f, 0.010f);
     for (int k = 0; k < 6; k++) { float x = -0.33f + k * 0.13f; pt(0xFFC4CACE, L_CHROME); mb_cyl_z(B, v3(x, 0.060f, 0.0f), 0.013f, 0.40f, 10, 3); bx(x - 0.02f, 0.05f, -0.215f + 0.01f * (k % 3), x + 0.013f, 0.072f, -0.190f + 0.01f * (k % 3), 0.003f); pt(0xFF2A2420, L_LEATHER); bx(x - 0.022f, 0.045f, 0.10f, x + 0.022f, 0.078f, 0.215f, 0.008f); }

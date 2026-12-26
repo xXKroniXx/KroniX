@@ -130,7 +130,7 @@ typedef struct {
   float exposure;
   float roomShadow, roomFloor; /* wnętrze: siła miękkich cieni od góry (0 = brak) i wysokość podłogi */
   float adaptKey; /* średnia jasność, do której dąży oko (0 = domyślna 0.14); niżej = ciemniejszy nastrój */
-  int interior;     /* bez nieba */
+  int interior;     /* 0 na dworze; 1 lub 2: pomieszczenie bez nieba (numer = własna mapa cieni, żeby dwa pokoje mogły być w jednym kadrze) */
   float moon;       /* 0..1 widoczność księżyca */
   float stars;
   float clouds;     /* 0..1 zachmurzenie (niebo proceduralne) */
@@ -159,7 +159,8 @@ void r_frame_begin(const RCam *cam, const REnv *env);
  * Zwraca 0, gdy cienie są wyłączone, słońce za słabe albo mapa jest jeszcze aktualna. */
 enum { RSH_STATIC, RSH_DYN, RSH_FAR };
 int r_shadow_begin(const RCam *cam, const REnv *env, int pass);
-void r_shadow_dirty(void); /* nieruchomy świat się zmienił (nowa mapa, przebudowany pokój) */
+void r_shadow_dirty(int interior); /* nieruchomy świat się zmienił: 0 na dworze, 1 lub 2 pomieszczenie (REnv.interior). Każde ma własną mapę,
+ * więc przejście przez drzwi niczego nie przelicza od nowa */
 void r_shadow_end(void);
 int r_shadow_active(void); /* 1, 2 = trwa przebieg cieni, 3 = widok do lusterka: gra pomija animacje zależne od czasu i bierze uproszczone siatki */
 /* Lusterko (monitor, wizjer): prawdziwe odbicie w płaskiej tafli, liczone co drugą klatkę do małej tekstury. Wąski ostrosłup odrzuca prawie cały świat, więc kosztuje niewiele.
@@ -171,6 +172,15 @@ int r_mirror_begin(V3 eye, const REnv *env, const RMirror *m);
 void r_mirror_end(void);
 void r_mirror_draw(const RMirror *m);
 void r_mirror_lost(void); /* inne auto, nowa mapa: stary obraz do kosza */
+/* Portal: w tym samym kadrze widać przez otwór (otwarte drzwi, okno) inne miejsce, z własną kamerą, światłem, mgłą, niebem i skalą. Pełna jakość:
+ * rysuje się prosto do kadru pod maską (stencil), z głębią ciągłą z resztą, a świat spoza prostokąta otworu odpada przed rysowaniem.
+ *   RPortal q = {środek otworu, oś w prawo i w górę, pół szerokości, pół wysokości};     -- we współrzędnych bieżącego widoku
+ *   if (r_portal_begin(&q, &kamera_po_drugiej_stronie, &env2, skala2, noc2)) { światła; r_lights_commit(); r_clip(płaszczyzna progu); rysuj_drugi_świat(); r_portal_end(); }
+ * Wołaj po narysowaniu nieprzezroczystej części kadru, przed poświatami. Zwraca 0, gdy otworu nie widać (nic nie kosztuje). */
+typedef struct { V3 c, u, v; float hw, hh; } RPortal;
+int r_portal_begin(const RPortal *q, const RCam *cam, const REnv *env, float spaceK, float night);
+void r_portal_end(void);
+void r_clip(const float *plane); /* siatki i szkło za płaszczyzną {a, b, c, d} (a*x + b*y + c*z + d < 0) znikają; NULL = wyłącz */
 void r_light(float x, float y, float z, float r, float g, float b, float radius);
 void r_spot(float x, float y, float z, float dx, float dy, float dz, float cosOuter, float r, float g, float b, float radius); /* światło stożkowe (reflektory, latarki) */
 void r_lights_commit(void);

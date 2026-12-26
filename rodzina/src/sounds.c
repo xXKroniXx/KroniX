@@ -145,7 +145,7 @@ static const KxSfxDef SFX[SFX_COUNT] = {
   {"type", 0.4f, 1, 0.02f, 0}, {"paper", 0.4f, 1, 0.02f, 0}, {"car", 0.5f, 1, 0.02f, 0},
   {"train", 0.7f, 2, 0.04f, 0}, {"siren", 0.5f, 1, 0.01f, 0}, {"explosion", 1.0f, 2, 0.05f, 0},
   {"thunder", 1.0f, 2, 0.02f, 0},
-  {"swing", 0.5f, 3, 0.06f, 0}, {"block", 0.7f, 2, 0.06f, 0}, {"cardoor", 0.55f, 1, 0.04f, 0}, {"cardoor2", 0.7f, 2, 0.04f, 0},
+  {"swing", 0.5f, 3, 0.06f, 0}, {"block", 0.7f, 2, 0.06f, 0}, {"cardoor", 0.55f, 1, 0.04f, 0}, {"cardoor2", 0.7f, 2, 0.04f, 0}, {"doorshut", 0.6f, 2, 0.04f, 0}, {"pry", 0.8f, 3, 0.07f, 0}, {"burst", 0.95f, 1, 0.02f, 0},
   {"starter", 0.6f, 2, 0.02f, 0}, {"lock", 0.5f, 3, 0.05f, 0}, {"lockok", 0.6f, 1, 0.01f, 0}, {"slide", 0.32f, 2, 0.03f, 0}, {"tick", 0.30f, 2, 0.02f, 0},
   {"magout", 0.6f, 2, 0.03f, 0}, {"magin", 0.7f, 2, 0.03f, 0}, {"rack", 0.7f, 2, 0.03f, 0}, {"shell", 0.6f, 3, 0.05f, 0}, {"pump", 0.75f, 2, 0.03f, 0},
   {"nozzle", 0.6f, 3, 0.05f, 0}, {"flow", 0.42f, 3, 0.05f, 0}, {"gallon", 0.35f, 1, 0.01f, 0}, {"crate", 0.62f, 3, 0.06f, 0},
@@ -207,6 +207,29 @@ static void gen(int id, int v, KxBuf *b, unsigned *rp) {
       d = kx_fx_new(b, 1.0f);
       kx_fx_vibe(d, b->n, 0, 523, 0.35f); kx_fx_vibe(d, b->n, 0.08f, 659, 0.35f); kx_fx_vibe(d, b->n, 0.16f, 784, 0.35f);
       break;
+    case SFX_PRY: { /* łom w szczelinie: drewno jęczy pod dźwignią i pęka włókno po włóknie */
+      d = kx_fx_new(b, 0.75f);
+      float ph = 0, lp = 0;
+      for (int i = 0; i < (int)(0.42f * AUDIO_RATE); i++) {
+        float t = i / (float)AUDIO_RATE, k = t / 0.42f, f = (70 + 95 * k + 22 * sinf(t * 31)) * jit;
+        ph += f / AUDIO_RATE; if (ph > 1) ph -= 1;
+        float x = (ph < 0.12f ? 1.0f : -0.14f) * (0.55f + 0.45f * kx_fx_sin(t * 53)); lp += (x - lp) * 0.32f;
+        d[i] += lp * k * (1 - k) * 1.5f;
+      }
+      for (int k = 0; k < 7; k++) kx_fx_click(d, b->n, 0.24f + k * 0.031f * jit, 900 + 370 * (k * 5 % 4), 0.22f + 0.05f * k, 110, &r);
+      kx_fx_click(d, b->n, 0.47f, 620 * jit, 0.8f, 46, &r); kx_fx_thump(d, b->n, 0.47f, 190, 85, 0.6f, 24);
+      break;
+    }
+    case SFX_BURST: /* zamek wyrwany z futryny, skrzydło wali w ścianę */
+      d = kx_fx_new(b, 1.0f);
+      kx_fx_thump(d, b->n, 0.0f, 160, 46, 1.0f, 15); kx_fx_click(d, b->n, 0, 520, 1.0f, 34, &r);
+      for (int k = 0; k < 9; k++) kx_fx_click(d, b->n, 0.02f + k * 0.017f, 800 + 410 * (k * 7 % 5), 0.40f - k * 0.03f, 90, &r);
+      kx_fx_thump(d, b->n, 0.20f, 130, 55, 0.9f, 20); kx_fx_click(d, b->n, 0.20f, 380, 0.6f, 40, &r); kx_fx_click(d, b->n, 0.33f, 2300, 0.18f, 120, &r); kx_fx_click(d, b->n, 0.45f, 1900, 0.10f, 130, &r);
+      break;
+    case SFX_DOORSHUT: /* skrzydło wraca do ościeżnicy: głuche uderzenie drewna i zapadka zamka */
+      d = kx_fx_new(b, 0.6f);
+      kx_fx_thump(d, b->n, 0.05f, 150, 62, 0.75f, 26); kx_fx_click(d, b->n, 0.05f, 700, 0.35f, 70, &r); kx_fx_click(d, b->n, 0.10f, 1900, 0.28f, 150, &r); kx_fx_click(d, b->n, 0.125f, 1300, 0.16f, 160, &r);
+      break;
     case SFX_DOOR: {
       d = kx_fx_new(b, 0.95f);
       /* skrzypnięcie zawiasów */
@@ -218,10 +241,10 @@ static void gen(int id, int v, KxBuf *b, unsigned *rp) {
         if (ph > 1) ph -= 1;
         float x = (ph < 0.15f ? 1.0f : -0.18f) * (0.6f + 0.4f * kx_fx_sin(t * 37));
         lp += (x - lp) * 0.2f;
-        d[i] += lp * sinf(3.14159f * t / 0.5f) * 0.25f;
+        d[i] += lp * sinf(3.14159f * t / 0.5f) * 0.20f;
       }
-      kx_fx_click(d, b->n, 0.55f, 900, 0.5f, 90, &r);
-      kx_fx_thump(d, b->n, 0.55f, 140, 70, 0.8f, 25);
+      kx_fx_click(d, b->n, 0.0f, 1700, 0.40f, 150, &r); kx_fx_click(d, b->n, 0.035f, 950, 0.45f, 90, &r); /* zapadka */
+      kx_fx_thump(d, b->n, 0.035f, 170, 90, 0.35f, 34);
       break;
     }
     case SFX_CHEST: /* kasa fiskalna */

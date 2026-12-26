@@ -24,7 +24,7 @@ static const char *VS_WORLD =
   "#version 330 core\n"
   "layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec3 aUV;\n"
   "layout(location=3) in vec4 aCol; layout(location=4) in vec4 aBF;\n"
-  "uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uBones[" KX_STR(KX_MAX_BONES) "]; uniform float uTime, uWind; uniform vec3 uNS;\n"
+  "uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uBones[" KX_STR(KX_MAX_BONES) "]; uniform float uTime, uWind; uniform vec3 uNS; uniform vec4 uClip; out float gl_ClipDistance[1];\n"
   "uniform int uND; uniform vec4 uDP[12]; uniform vec4 uDV[12]; /* wgniecenia (r_deform): środek i promień, przesunięcie i pogniecenie */\n"
   "out vec3 vPos; out vec3 vNrm; out vec3 vUV; out vec4 vCol; flat out int vFlags;\n"
   "void main(){\n"
@@ -43,7 +43,7 @@ static const char *VS_WORLD =
   "  vec4 wp = M * vec4(p, 1.0);\n"
   "  vPos = wp.xyz; vNrm = mat3(M) * (uND > 0 ? normalize(nr) : nr) * uNS; /* uNS: skala pozioma pomieszczeń (g_spaceK) */ vUV = aUV;\n"
   "  vCol = vec4(pow(aCol.rgb, vec3(2.2))*worn, aCol.a); vFlags = fl;\n"
-  "  gl_Position = uVP * wp;\n"
+  "  gl_Position = uVP * wp; gl_ClipDistance[0] = dot(uClip, wp);\n"
   "}\n";
 
 static const char *FS_WORLD =
@@ -614,16 +614,20 @@ static struct {
   float grade[4];
   int msaaActive;
   /* cienie słońca */
-  unsigned smFbo[3], smTex[3]; /* 0 blisko (świat + ruchome), 1 daleko, 2 blisko sam świat (zapamiętany) */
-  int smIn, worldTier; float smFloor;
+  struct ShadowSet { /* osobno na dworze [0] i dla dwóch pomieszczeń [1], [2]: dwa widoki mogą być w jednym kadrze (r_portal_begin) */
+    unsigned smFbo[3], smTex[3]; /* 0 blisko (świat + ruchome), 1 daleko, 2 blisko sam świat (zapamiętany) */
+    int smSize, smAge[2], smOk[2]; float smFloor, smK; /* rozmiar mapy; siła cieni (słabnie z zachodem) */
+    M4 smVP[2]; V3 smC[2], smDir[2];
+  } sh[3];
+  int smSet, worldTier;
   unsigned mirFbo, mirTex, mirDepth, mirProg, mirVao, mirVbo; int mirW, mirH, mirOn, mirOk; float mirT; /* lusterko (r_mirror_*) */
-  int smSize, smCasc;          /* rozmiar mapy; bieżąca kaskada + 1 podczas przebiegu cieni */
+  int smCasc;                  /* bieżąca kaskada + 1 podczas przebiegu cieni */
   int smModel, smBones;
-  M4 smVP[2];
-  V3 smC[2], smDir[2];
-  int smAge[2], smOk[2];
-  float smK;                   /* siła cieni (słabnie z zachodem) */
+  /* drugi widok w kadrze (r_portal_*) */
+  int poOn; unsigned poProg, poVao, poVbo; REnv poEnv; V3 poCam; M4 poView, poProj, poVP; float poRight[3], poUp[3], poK, poNight; int poSky;
 } R;
+#define SH R.sh[R.smSet]
+static int sm_set(int interior) { return interior < 0 ? 0 : interior > 2 ? 2 : interior; }
 static const float SM_R[2] = {21.0f, 84.0f}; /* połówki zasięgu kaskad */
 
 typedef struct { float x, y, z, r, cr, cg, cb, d2, dx, dy, dz, cosOut; } LightRec;
@@ -673,8 +677,8 @@ static void create_targets(void) {
   glBindFramebuffer(GL_FRAMEBUFFER, R.hdrFbo);
   R.hdrTex = make_tex(R.rw, R.rh, GL_RGBA16F, GL_RGBA, GL_HALF_FLOAT, GL_LINEAR);
   glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, R.hdrTex, 0);
-  R.hdrDepth = make_tex(R.rw, R.rh, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, GL_NEAREST);
-  glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, R.hdrDepth, 0);
+  R.hdrDepth = make_tex(R.rw, R.rh, GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, GL_NEAREST);
+  glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, R.hdrDepth, 0);
   if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) fprintf(stderr, "HDR FBO niekompletny\n");
   /* wynik przebiegu SSR/SSAO */
   glGenFramebuffers(1, &R.postFbo);
@@ -696,8 +700,8 @@ static void create_targets(void) {
       glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, R.msColor);
       glGenRenderbuffers(1, &R.msDepth);
       glBindRenderbuffer(GL_RENDERBUFFER, R.msDepth);
-      glRenderbufferStorageMultisample(GL_RENDERBUFFER, s, GL_DEPTH_COMPONENT24, R.rw, R.rh);
-      glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, R.msDepth);
+      glRenderbufferStorageMultisample(GL_RENDERBUFFER, s, GL_DEPTH24_STENCIL8, R.rw, R.rh);
+      glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, R.msDepth);
       if (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) R.msaaActive = 1;
       else { glDeleteFramebuffers(1, &R.msFbo); R.msFbo = 0; }
     }
@@ -1125,39 +1129,40 @@ void r_env_lerp(const REnv *a, const REnv *b, float t, REnv *out) {
 
 /* ---------------------------------------------------------------- cienie słońca */
 static void shadow_targets(int size) {
-  if (R.smSize == size) return;
+  if (SH.smSize == size) return;
   for (int k = 0; k < 3; k++) {
-    if (R.smFbo[k]) { glDeleteFramebuffers(1, &R.smFbo[k]); glDeleteTextures(1, &R.smTex[k]); }
-    glGenFramebuffers(1, &R.smFbo[k]);
-    glBindFramebuffer(GL_FRAMEBUFFER, R.smFbo[k]);
-    R.smTex[k] = make_tex(size, size, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, GL_LINEAR);
+    if (SH.smFbo[k]) { glDeleteFramebuffers(1, &SH.smFbo[k]); glDeleteTextures(1, &SH.smTex[k]); }
+    glGenFramebuffers(1, &SH.smFbo[k]);
+    glBindFramebuffer(GL_FRAMEBUFFER, SH.smFbo[k]);
+    int sz = k == 1 && R.smSet ? 16 : size; /* pokój nie ma dalekiej kaskady */
+    SH.smTex[k] = make_tex(sz, sz, GL_DEPTH_COMPONENT24, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, GL_LINEAR);
     if (k < 2) {
       glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
       glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
     }
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, R.smTex[k], 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, SH.smTex[k], 0);
     glDrawBuffer(GL_NONE); glReadBuffer(GL_NONE);
   }
-  R.smOk[0] = R.smOk[1] = 0;
-  R.smSize = size;
+  SH.smOk[0] = SH.smOk[1] = 0;
+  SH.smSize = size;
 }
 int r_shadow_active(void) { return R.smCasc ? R.smCasc : R.mirOn ? 3 : 0; }
-void r_shadow_dirty(void) { R.smOk[0] = R.smOk[1] = 0; }
+void r_shadow_dirty(int interior) { struct ShadowSet *s = &R.sh[sm_set(interior)]; s->smOk[0] = s->smOk[1] = 0; }
 /* wspólny stan przebiegu cieni; fb: bufor docelowy, clr: czyść (inaczej rysuj na skopiowanej mapie) */
 static void shadow_pass(int c, unsigned fb, int clr, const REnv *env, const RCam *cam) {
   R.smCasc = c + 1; gmark(-1);
   R.env = *env;
   g_camPos = cam->pos;
-  frustum_extract(&R.smVP[c]);
+  frustum_extract(&SH.smVP[c]);
   glBindFramebuffer(GL_FRAMEBUFFER, fb);
-  glViewport(0, 0, R.smSize, R.smSize);
+  glViewport(0, 0, SH.smSize, SH.smSize);
   glDisable(GL_SCISSOR_TEST); glDisable(GL_BLEND);
   glEnable(GL_DEPTH_TEST); glDepthMask(GL_TRUE); glDepthFunc(GL_LEQUAL);
   if (clr) glClear(GL_DEPTH_BUFFER_BIT);
   glEnable(GL_CULL_FACE); glCullFace(GL_BACK);
   glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(1.6f, 3.0f);
   glUseProgram(R.shadow);
-  glUniformMatrix4fv(uloc(R.shadow, "uVP"), 1, GL_FALSE, R.smVP[c].m);
+  glUniformMatrix4fv(uloc(R.shadow, "uVP"), 1, GL_FALSE, SH.smVP[c].m);
   glUniform1f(uloc(R.shadow, "uTime"), clr ? 0 : g_time); /* zapamiętana mapa: liście bez kołysania, więc cień nie skacze przy odświeżeniu */
   glUniform1i(uloc(R.shadow, "uTex"), 0);
   M4 id = m4_identity();
@@ -1166,33 +1171,34 @@ static void shadow_pass(int c, unsigned fb, int clr, const REnv *env, const RCam
   glBindTexture(GL_TEXTURE_2D_ARRAY, R.worldTex);
 }
 int r_shadow_begin(const RCam *cam, const REnv *env, int pass) {
+  R.smSet = sm_set(env->interior);
   if (pass == RSH_DYN) { /* kopia zapamiętanej mapy świata, na niej postacie i auta */
-    if (R.smK <= 0 || !R.smOk[0]) return 0;
+    if (SH.smK <= 0 || !SH.smOk[0]) return 0;
     glDisable(GL_SCISSOR_TEST);
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, R.smFbo[2]);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, R.smFbo[0]);
-    glBlitFramebuffer(0, 0, R.smSize, R.smSize, 0, 0, R.smSize, R.smSize, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
-    shadow_pass(0, R.smFbo[0], 0, env, cam);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, SH.smFbo[2]);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, SH.smFbo[0]);
+    glBlitFramebuffer(0, 0, SH.smSize, SH.smSize, 0, 0, SH.smSize, SH.smSize, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+    shadow_pass(0, SH.smFbo[0], 0, env, cam);
     return 1;
   }
   int c = pass == RSH_FAR; static int fresh; /* blisko odświeżone w tej klatce: daleka kaskada zaczeka na następną */
   float lum = (env->sunCol[0] + env->sunCol[1] + env->sunCol[2]) / 3;
-  if (c == 0) { R.smK = env->interior || !g_cfg.shadows ? 0 : fmaxf(0, fminf(1, (lum - 0.22f) / 0.35f)); fresh = 0; }
-  if (c == 0 && env->interior && g_cfg.shadows) R.smK = env->roomShadow;
-  if (R.smK <= 0 || !R.shadow || (c && env->interior)) { R.smOk[c] = 0; return 0; }
+  if (c == 0) { SH.smK = env->interior || !g_cfg.shadows ? 0 : fmaxf(0, fminf(1, (lum - 0.22f) / 0.35f)); fresh = 0; }
+  if (c == 0 && env->interior && g_cfg.shadows) SH.smK = env->roomShadow;
+  if (SH.smK <= 0 || !R.shadow || (c && env->interior)) { SH.smOk[c] = 0; return 0; }
   shadow_targets(g_cfg.shadows > 1 ? 2048 : 1024);
   V3 sd = v3norm(v3(env->sunDir[0], env->sunDir[1], env->sunDir[2]));
   float r = env->interior ? 11 : SM_R[c], fw = c ? 0.45f : env->interior ? 0.6f : 0.55f, cp = env->interior ? 1 : cosf(cam->pitch);
   V3 ctr = v3(cam->pos.x + sinf(cam->yaw) * cp * r * fw, cam->pos.y, cam->pos.z + cosf(cam->yaw) * cp * r * fw);
-  float mv = v3len(v3sub(ctr, R.smC[c]));
-  R.smAge[c]++;
-  if (R.smOk[c] && R.smIn == env->interior && mv < (c ? 5.0f : env->interior ? 1.6f : 3.2f) && R.smAge[c] < (c ? 45 : 120) &&
-      (env->interior ? fabsf(R.smFloor - env->roomFloor) < 0.01f : v3dot(sd, R.smDir[c]) > (c ? 0.99999f : 0.999995f))) return 0;
-  if (c && fresh && R.smOk[1] && mv < 9) return 0;
-  if (!c) { fresh = 1; if (R.smIn != env->interior) R.smOk[1] = 0; R.smIn = env->interior; R.smFloor = env->roomFloor; }
+  float mv = v3len(v3sub(ctr, SH.smC[c]));
+  SH.smAge[c]++;
+  if (SH.smOk[c] && mv < (c ? 5.0f : env->interior ? 1.6f : 3.2f) && SH.smAge[c] < (c ? 45 : 120) &&
+      (env->interior ? fabsf(SH.smFloor - env->roomFloor) < 0.01f : v3dot(sd, SH.smDir[c]) > (c ? 0.99999f : 0.999995f))) return 0;
+  if (c && fresh && SH.smOk[1] && mv < 9) return 0;
+  if (!c) { fresh = 1; SH.smFloor = env->roomFloor; }
   /* układ światła, środek przyciągnięty do siatki tekseli (cień nie migocze przy ruchu kamery) */
   V3 z = sd, x = v3norm(v3cross(fabsf(z.y) > 0.98f ? v3(1, 0, 0) : v3(0, 1, 0), z)), y = v3cross(z, x);
-  float px = 2 * r / R.smSize, cx = floorf(v3dot(ctr, x) / px + 0.5f) * px, cy = floorf(v3dot(ctr, y) / px + 0.5f) * px, cz = v3dot(ctr, z);
+  float px = 2 * r / SH.smSize, cx = floorf(v3dot(ctr, x) / px + 0.5f) * px, cy = floorf(v3dot(ctr, y) / px + 0.5f) * px, cz = v3dot(ctr, z);
   float zf = c ? 160.0f : 110.0f, zn = c ? 110.0f : 50.0f; /* w stronę słońca (wysokie budynki) i od słońca */
   M4 m = m4_identity();
   m.m[0] = x.x / r; m.m[4] = x.y / r; m.m[8] = x.z / r; m.m[12] = -cx / r;
@@ -1200,14 +1206,14 @@ int r_shadow_begin(const RCam *cam, const REnv *env, int pass) {
   float d = 2 / (zf + zn);
   if (env->interior) { /* pokój: rzut z góry, lekko pochylony; sufit i belki leżą nad płaszczyzną bliską */
     float R0 = 11, kx = 0.16f, kz = 0.10f, top = env->roomFloor + 1.32f, lo = env->roomFloor - 0.6f, h = top - lo;
-    px = 2 * R0 / R.smSize; cx = floorf(ctr.x / px) * px; cy = floorf(ctr.z / px) * px;
+    px = 2 * R0 / SH.smSize; cx = floorf(ctr.x / px) * px; cy = floorf(ctr.z / px) * px;
     m = m4_identity();
     m.m[0] = 1 / R0; m.m[4] = -kx / R0; m.m[8] = 0; m.m[12] = (-cx + kx * env->roomFloor) / R0;
     m.m[1] = 0; m.m[5] = kz / R0; m.m[9] = -1 / R0; m.m[13] = (cy - kz * env->roomFloor) / R0;
     m.m[2] = 0; m.m[6] = -2 / h; m.m[10] = 0; m.m[14] = (top + lo) / h;
   } else { m.m[2] = -z.x * d; m.m[6] = -z.y * d; m.m[10] = -z.z * d; m.m[14] = cz * d + (zf - zn) / (zf + zn); }
-  R.smVP[c] = m; R.smC[c] = ctr; R.smDir[c] = sd; R.smAge[c] = 0; R.smOk[c] = 1;
-  shadow_pass(c, R.smFbo[c ? 1 : 2], 1, env, cam);
+  SH.smVP[c] = m; SH.smC[c] = ctr; SH.smDir[c] = sd; SH.smAge[c] = 0; SH.smOk[c] = 1;
+  shadow_pass(c, SH.smFbo[c ? 1 : 2], 1, env, cam);
   return 1;
 }
 void r_shadow_end(void) {
@@ -1217,22 +1223,56 @@ void r_shadow_end(void) {
 }
 static void shadow_uniforms(void) {
   unsigned w = R.world;
-  int on = R.smK > 0 && R.smOk[0] && (R.env.interior || R.smOk[1]);
-  if (!R.smSize) shadow_targets(16); /* próbniki muszą mieć poprawną teksturę także bez cieni */
+  int on = SH.smK > 0 && SH.smOk[0] && (R.env.interior || SH.smOk[1]);
+  if (!SH.smSize) shadow_targets(16); /* próbniki muszą mieć poprawną teksturę także bez cieni */
   glUniform1f(uloc(w, "uOut"), R.env.interior ? 0.0f : 1.0f);
   glUniform3f(uloc(w, "uSkyTop"), R.env.skyTop[0], R.env.skyTop[1], R.env.skyTop[2]);
   glUniform3f(uloc(w, "uSkyHor"), R.env.skyHorizon[0], R.env.skyHorizon[1], R.env.skyHorizon[2]);
-  glUniform1f(uloc(w, "uShadow"), on ? R.smK : 0.0f);
+  glUniform1f(uloc(w, "uShadow"), on ? SH.smK : 0.0f);
   glUniform1f(uloc(w, "uSoft"), g_cfg.shadows > 2 ? 1.0f : 0.0f);
   glUniform1i(uloc(w, "uSM0"), 5); glUniform1i(uloc(w, "uSM1"), 6);
-  glUniformMatrix4fv(uloc(w, "uSM"), 2, GL_FALSE, R.smVP[0].m);
-  glUniform4f(uloc(w, "uSMi"), 2 * SM_R[0] / R.smSize, R.env.interior ? 0.24f / 22 : 2 * SM_R[1] / R.smSize, 1.0f / R.smSize, 1.0f / R.smSize);
-  glActiveTexture(GL_TEXTURE0 + 5); glBindTexture(GL_TEXTURE_2D, R.smTex[0]);
-  glActiveTexture(GL_TEXTURE0 + 6); glBindTexture(GL_TEXTURE_2D, R.smTex[1]);
+  glUniformMatrix4fv(uloc(w, "uSM"), 2, GL_FALSE, SH.smVP[0].m);
+  glUniform4f(uloc(w, "uSMi"), 2 * SM_R[0] / SH.smSize, R.env.interior ? 0.24f / 22 : 2 * SM_R[1] / SH.smSize, 1.0f / SH.smSize, 1.0f / SH.smSize);
+  glActiveTexture(GL_TEXTURE0 + 5); glBindTexture(GL_TEXTURE_2D, SH.smTex[0]);
+  glActiveTexture(GL_TEXTURE0 + 6); glBindTexture(GL_TEXTURE_2D, SH.smTex[1]);
   glActiveTexture(GL_TEXTURE0);
 }
 
 /* stan karty na początku widoku: cel, czyszczenie, program świata z kamerą, środowiskiem i cieniami (g_view, g_proj i g_vp już policzone) */
+static void cam_setup(const RCam *cam) {
+  g_camPos = cam->pos;
+  float aspect = (float)R.rw / R.rh;
+  g_proj = m4_perspective(cam->fov * 3.14159265f / 180.0f, aspect, 0.045f, g_viewFar);
+  /* kamera: przód f=(sin yaw, 0, cos yaw), pitch w górę dodatni */
+  M4 rot = m4_mul(m4_rotx(-cam->pitch), m4_roty(3.14159265f - cam->yaw)); if (cam->roll != 0) rot = m4_mul(m4_rotz(cam->roll), rot);
+  g_view = m4_mul(rot, m4_mul(m4_scale(1 / g_spaceK, 1, 1 / g_spaceK), m4_translate(-cam->pos.x, -cam->pos.y, -cam->pos.z)));
+  g_vp = m4_mul(g_proj, g_view);
+  camRight[0] = rot.m[0] * g_spaceK; camRight[1] = rot.m[4]; camRight[2] = rot.m[8] * g_spaceK;
+  camUp[0] = rot.m[1] * g_spaceK; camUp[1] = rot.m[5]; camUp[2] = rot.m[9] * g_spaceK;
+}
+static int clipOn;
+static void clip_gl(int on) { if (clipOn) { if (on) glEnable(GL_CLIP_DISTANCE0); else glDisable(GL_CLIP_DISTANCE0); } }
+/* wszystko za tą płaszczyzną (a*x + b*y + c*z + d < 0) znika; NULL = bez cięcia. Dotyczy tylko zwykłych siatek i szkła. */
+void r_clip(const float *pl) {
+  if (R.smCasc) return;
+  if (!pl) { if (clipOn) { glDisable(GL_CLIP_DISTANCE0); glUseProgram(R.world); glUniform4f(uloc(R.world, "uClip"), 0, 0, 0, 1); } clipOn = 0; return; }
+  glUseProgram(R.world); glUniform4f(uloc(R.world, "uClip"), pl[0], pl[1], pl[2], pl[3]); clipOn = 1; clip_gl(1);
+}
+static void view_program(void) { /* program świata z kamerą, środowiskiem i cieniami bieżącego widoku */
+  R.smSet = sm_set(R.env.interior);
+  glUseProgram(R.world);
+  glUniformMatrix4fv(R.wVP, 1, GL_FALSE, g_vp.m);
+  glUniform3f(R.wCam, g_camPos.x, g_camPos.y, g_camPos.z);
+  glUniform1i(R.wTex, 0);
+  glUniform1i(R.wVM, 0);
+  world_uniforms_env();
+  shadow_uniforms();
+  glActiveTexture(GL_TEXTURE0);
+  glBindTexture(GL_TEXTURE_2D_ARRAY, R.worldTex);
+  M4 id = m4_identity();
+  glUniformMatrix4fv(R.wBones, 1, GL_FALSE, id.m);
+  glUniform1i(R.wNL, 0); R.nsK = 0;
+}
 static void view_begin(unsigned fbo, int w, int h, const REnv *env) {
   frustum_extract(&g_vp);
   g_invVP = m4_inverse(g_vp);
@@ -1246,7 +1286,7 @@ static void view_begin(unsigned fbo, int w, int h, const REnv *env) {
   glDisable(GL_SCISSOR_TEST);
   glDepthMask(GL_TRUE);
   glClearColor(env->fogCol[0], env->fogCol[1], env->fogCol[2], 0);
-  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
   R.ncone = R.npuff = R.nmark = 0;
   glDisable(GL_BLEND);
   skyDone = env->interior; /* niebo rysuje się po scenie: tylko tam, gdzie naprawdę je widać */
@@ -1254,19 +1294,9 @@ static void view_begin(unsigned fbo, int w, int h, const REnv *env) {
   glDepthFunc(GL_LEQUAL);
   glEnable(GL_CULL_FACE);
   glCullFace(GL_BACK);
-  glUseProgram(R.world);
-  glUniformMatrix4fv(R.wVP, 1, GL_FALSE, g_vp.m);
-  glUniform3f(R.wCam, g_camPos.x, g_camPos.y, g_camPos.z);
-  glUniform1i(R.wTex, 0);
-  glUniform1i(R.wVM, 0);
-  if (!R.smSize) { shadow_targets(16); glBindFramebuffer(GL_FRAMEBUFFER, fbo); }
-  world_uniforms_env();
-  shadow_uniforms();
-  glActiveTexture(GL_TEXTURE0);
-  glBindTexture(GL_TEXTURE_2D_ARRAY, R.worldTex);
-  M4 id = m4_identity();
-  glUniformMatrix4fv(R.wBones, 1, GL_FALSE, id.m);
-  glUniform1i(R.wNL, 0);
+  R.smSet = sm_set(env->interior);
+  if (!SH.smSize) { shadow_targets(16); glBindFramebuffer(GL_FRAMEBUFFER, fbo); }
+  view_program();
 }
 void r_frame_begin(const RCam *cam, const REnv *env) {
   lastDraws = stDraws; lastTris = stTris; stDraws = stTris = 0;
@@ -1274,15 +1304,7 @@ void r_frame_begin(const RCam *cam, const REnv *env) {
   world_program(); tex_level();
   R.env = *env;
   if (R.env.exposure <= 0) R.env.exposure = 1;
-  g_camPos = cam->pos;
-  float aspect = (float)R.rw / R.rh;
-  g_proj = m4_perspective(cam->fov * 3.14159265f / 180.0f, aspect, 0.045f, g_viewFar);
-  /* kamera: przód f=(sin yaw, 0, cos yaw), pitch w górę dodatni */
-  M4 rot = m4_mul(m4_rotx(-cam->pitch), m4_roty(3.14159265f - cam->yaw)); if (cam->roll != 0) rot = m4_mul(m4_rotz(cam->roll), rot);
-  g_view = m4_mul(rot, m4_mul(m4_scale(1 / g_spaceK, 1, 1 / g_spaceK), m4_translate(-cam->pos.x, -cam->pos.y, -cam->pos.z)));
-  g_vp = m4_mul(g_proj, g_view);
-  camRight[0] = rot.m[0] * g_spaceK; camRight[1] = rot.m[4]; camRight[2] = rot.m[8] * g_spaceK;
-  camUp[0] = rot.m[1] * g_spaceK; camUp[1] = rot.m[5]; camUp[2] = rot.m[9] * g_spaceK;
+  cam_setup(cam);
   view_begin(R.msaaActive ? R.msFbo : R.hdrFbo, R.rw, R.rh, env);
 }
 
@@ -1312,23 +1334,24 @@ static int light_cmp(const void *a, const void *b) {
   return wx < wy ? -1 : wx > wy;
 }
 
+typedef struct { float pos[64], col[64], dir[64]; int n; } LightSet;
+static LightSet LU, LUsave; /* światła wysłane do karty; portal po sobie przywraca poprzednie */
+static void lights_send(void) {
+  glUseProgram(R.world);
+  glUniform1i(R.wNL, LU.n);
+  if (LU.n) { glUniform4fv(R.wLPos, LU.n, LU.pos); glUniform4fv(R.wLCol, LU.n, LU.col); glUniform4fv(R.wLDir, LU.n, LU.dir); }
+}
 void r_lights_commit(void) {
   qsort(lightsAll, nLightsAll, sizeof(LightRec), light_cmp);
   int n = nLightsAll < g_cfg.maxLights ? nLightsAll : g_cfg.maxLights;
   if (n > 16) n = 16;
-  float pos[64], col[64], dir[64];
+  float *pos = LU.pos, *col = LU.col, *dir = LU.dir;
   for (int i = 0; i < n; i++) {
     pos[i * 4] = lightsAll[i].x; pos[i * 4 + 1] = lightsAll[i].y; pos[i * 4 + 2] = lightsAll[i].z; pos[i * 4 + 3] = lightsAll[i].r;
     col[i * 4] = lightsAll[i].cr; col[i * 4 + 1] = lightsAll[i].cg; col[i * 4 + 2] = lightsAll[i].cb; col[i * 4 + 3] = lightsAll[i].cosOut;
     dir[i * 4] = lightsAll[i].dx; dir[i * 4 + 1] = lightsAll[i].dy; dir[i * 4 + 2] = lightsAll[i].dz; dir[i * 4 + 3] = 0;
   }
-  glUseProgram(R.world);
-  glUniform1i(R.wNL, n);
-  if (n) {
-    glUniform4fv(R.wLPos, n, pos);
-    glUniform4fv(R.wLCol, n, col);
-    glUniform4fv(R.wLDir, n, dir);
-  }
+  LU.n = n; lights_send();
 }
 
 static void set_tint(uint32_t tint) {
@@ -1579,11 +1602,11 @@ static void sky_draw(void) {
 }
 void r_glow_flush(void) {
   if (!gmScene) { gmScene = 1; gmark(GM_SCENE); }
-  sky_draw();
-  glass_flush();
-  puff_flush();
+  clip_gl(0); sky_draw();
+  clip_gl(1); glass_flush();
+  clip_gl(0); puff_flush();
   cone_flush();
-  if (!R.nglow) return;
+  if (!R.nglow) { clip_gl(1); return; }
   glUseProgram(R.glow);
   glUniformMatrix4fv(uloc(R.glow, "uVP"), 1, GL_FALSE, g_vp.m);
   glUniform3f(uloc(R.glow, "uRight"), camRight[0], camRight[1], camRight[2]);
@@ -1602,7 +1625,61 @@ void r_glow_flush(void) {
   glDisable(GL_BLEND);
   glEnable(GL_CULL_FACE);
   R.nglow = 0;
-  glUseProgram(R.world);
+  glUseProgram(R.world); clip_gl(1);
+}
+
+/* ---------------------------------------------------------------- portal: drugi świat widziany przez otwór (otwarte drzwi, okno) */
+static const char *VS_PO = "#version 330 core\nlayout(location=0) in vec3 aPos; uniform mat4 uVP;\nvoid main(){ gl_Position = uVP*vec4(aPos, 1.0); }\n";
+static const char *FS_PO = "#version 330 core\nout vec4 frag; uniform vec3 uC;\nvoid main(){ frag = vec4(uC, 0.0); }\n";
+static void po_quad(void) { glBindVertexArray(R.poVao); glDrawArrays(GL_TRIANGLES, 0, 6); }
+int r_portal_begin(const RPortal *q, const RCam *cam, const REnv *env, float spaceK, float night) {
+  if (!R.ready || R.smCasc || R.mirOn || R.poOn) return 0;
+  /* otwór na ekranie: przycięty do bliskiej płaszczyzny, prostokąt do nożyczek i węższego ostrosłupa odrzucania */
+  float P[4][4], x0 = 1, y0 = 1, x1 = -1, y1 = -1; int in = 0; V3 w[4];
+  for (int i = 0; i < 4; i++) {
+    w[i] = v3add(q->c, v3add(v3mul(q->u, i == 0 || i == 3 ? -q->hw : q->hw), v3mul(q->v, i < 2 ? -q->hh : q->hh)));
+    for (int r = 0; r < 4; r++) P[i][r] = g_vp.m[r] * w[i].x + g_vp.m[4 + r] * w[i].y + g_vp.m[8 + r] * w[i].z + g_vp.m[12 + r];
+  }
+  for (int i = 0; i < 4; i++) {
+    const float *a = P[i], *b = P[(i + 1) & 3]; const float zn = 0.045f;
+    if (a[3] > zn) { float x = a[0] / a[3], y = a[1] / a[3]; x0 = fminf(x0, x); x1 = fmaxf(x1, x); y0 = fminf(y0, y); y1 = fmaxf(y1, y); in++; }
+    if ((a[3] > zn) != (b[3] > zn)) { float t = (zn - a[3]) / (b[3] - a[3]), x = (a[0] + (b[0] - a[0]) * t) / zn, y = (a[1] + (b[1] - a[1]) * t) / zn; x0 = fminf(x0, x); x1 = fmaxf(x1, x); y0 = fminf(y0, y); y1 = fmaxf(y1, y); in++; }
+  }
+  x0 = fmaxf(x0, -1); y0 = fmaxf(y0, -1); x1 = fminf(x1, 1); y1 = fminf(y1, 1);
+  if (!in || x1 - x0 < 1e-3f || y1 - y0 < 1e-3f) return 0;
+  r_glow_flush(); r_clip(NULL);
+  if (!R.poProg) {
+    R.poProg = compile(VS_PO, FS_PO, "portal"); glGenVertexArrays(1, &R.poVao); glGenBuffers(1, &R.poVbo); glBindVertexArray(R.poVao); glBindBuffer(GL_ARRAY_BUFFER, R.poVbo);
+    glBufferData(GL_ARRAY_BUFFER, 72, NULL, GL_DYNAMIC_DRAW); glEnableVertexAttribArray(0); glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 12, (void *)0);
+  }
+  V3 t[6] = {w[0], w[1], w[2], w[0], w[2], w[3]};
+  glBindVertexArray(R.poVao); glBindBuffer(GL_ARRAY_BUFFER, R.poVbo); glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof t, t);
+  glUseProgram(R.poProg); glUniformMatrix4fv(uloc(R.poProg, "uVP"), 1, GL_FALSE, g_vp.m); glUniform3f(uloc(R.poProg, "uC"), env->fogCol[0], env->fogCol[1], env->fogCol[2]);
+  glDisable(GL_CULL_FACE); glEnable(GL_STENCIL_TEST); glStencilMask(0xFF);
+  /* 1: gdzie otwór naprawdę widać; 2: w tym miejscu czysta głębia i tło drugiego świata */
+  glStencilFunc(GL_ALWAYS, 1, 0xFF); glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE); glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE); glDepthMask(GL_FALSE); po_quad();
+  glStencilFunc(GL_EQUAL, 1, 0xFF); glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP); glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE); glDepthMask(GL_TRUE); glDepthFunc(GL_ALWAYS); glDepthRange(1, 1); po_quad();
+  glDepthRange(0, 1); glDepthFunc(GL_LEQUAL); glEnable(GL_CULL_FACE);
+  glEnable(GL_SCISSOR_TEST); { int a = (int)floorf((x0 * 0.5f + 0.5f) * R.rw), b = (int)floorf((y0 * 0.5f + 0.5f) * R.rh); glScissor(a, b, (int)ceilf((x1 * 0.5f + 0.5f) * R.rw) - a, (int)ceilf((y1 * 0.5f + 0.5f) * R.rh) - b); }
+  R.poEnv = R.env; R.poCam = g_camPos; R.poView = g_view; R.poProj = g_proj; R.poVP = g_vp; R.poK = g_spaceK; R.poNight = nightK; R.poSky = skyDone; memcpy(R.poRight, camRight, 12); memcpy(R.poUp, camUp, 12); LUsave = LU;
+  R.env = *env; if (R.env.exposure <= 0) R.env.exposure = 1;
+  R.env.exposure = R.poEnv.exposure; g_spaceK = spaceK; nightK = night;
+  cam_setup(cam); g_invVP = m4_inverse(g_vp); g_camToWorld = m4_inverse(g_view);
+  { M4 n = g_vp; frustum_extract(&n); /* boczne ściany ostrosłupa tylko tak szerokie, jak widać otwór */
+    for (int c = 0; c < 4; c++) { float *a = &g_vp.m[c * 4]; frPl[0][c] = a[0] - x0 * a[3]; frPl[1][c] = x1 * a[3] - a[0]; frPl[2][c] = a[1] - y0 * a[3]; frPl[3][c] = y1 * a[3] - a[1]; }
+    for (int i = 0; i < 4; i++) { float l = sqrtf(frPl[i][0] * frPl[i][0] + frPl[i][1] * frPl[i][1] + frPl[i][2] * frPl[i][2]); if (l > 1e-8f) for (int c = 0; c < 4; c++) frPl[i][c] /= l; } }
+  nLightsAll = 0; skyDone = env->interior; R.poOn = 1;
+  if (!R.sh[sm_set(env->interior)].smSize) { R.smSet = sm_set(env->interior); shadow_targets(16); glBindFramebuffer(GL_FRAMEBUFFER, R.msaaActive ? R.msFbo : R.hdrFbo); }
+  view_program();
+  return 1;
+}
+void r_portal_end(void) {
+  if (!R.poOn) return;
+  r_glow_flush(); r_clip(NULL); R.poOn = 0;
+  glDisable(GL_STENCIL_TEST); glDisable(GL_SCISSOR_TEST);
+  R.env = R.poEnv; g_camPos = R.poCam; g_view = R.poView; g_proj = R.poProj; g_vp = R.poVP; g_spaceK = R.poK; nightK = R.poNight; skyDone = R.poSky; memcpy(camRight, R.poRight, 12); memcpy(camUp, R.poUp, 12);
+  g_invVP = m4_inverse(g_vp); g_camToWorld = m4_inverse(g_view); frustum_extract(&g_vp);
+  view_program(); LU = LUsave; lights_send(); nLightsAll = 0;
 }
 
 /* ---------------------------------------------------------------- lusterko: drugi, wąski widok tej samej klatki */
@@ -1914,10 +1991,10 @@ void r_portrait_begin(RTarget *t, V3 eye, V3 target, float fov) {
   glUniformMatrix4fv(R.wVP, 1, GL_FALSE, vp.m);
   glUniform3f(R.wCam, eye.x, eye.y, eye.z);
   glUniform1f(uloc(R.world, "uOut"), 0); glUniform1f(uloc(R.world, "uShadow"), 0);
-  if (!R.smSize) { shadow_targets(16); glBindFramebuffer(GL_FRAMEBUFFER, t->fbo); }
+  if (!SH.smSize) { shadow_targets(16); glBindFramebuffer(GL_FRAMEBUFFER, t->fbo); }
   glUniform1i(uloc(R.world, "uSM0"), 5); glUniform1i(uloc(R.world, "uSM1"), 6);
-  glActiveTexture(GL_TEXTURE0 + 5); glBindTexture(GL_TEXTURE_2D, R.smTex[0]);
-  glActiveTexture(GL_TEXTURE0 + 6); glBindTexture(GL_TEXTURE_2D, R.smTex[1]);
+  glActiveTexture(GL_TEXTURE0 + 5); glBindTexture(GL_TEXTURE_2D, SH.smTex[0]);
+  glActiveTexture(GL_TEXTURE0 + 6); glBindTexture(GL_TEXTURE_2D, SH.smTex[1]);
   glActiveTexture(GL_TEXTURE0);
   glUniform1i(R.wTex, 0);
   glUniform1i(R.wVM, 2);

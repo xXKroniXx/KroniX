@@ -563,10 +563,11 @@ static V3 to_model(const M4 *rot, const M4 *car, V3 hw, float s, float hy, V3 p)
 #define SEAT_K 0.92f /* siedzący jest odrobinę mniejszy: kabiny są ciasne */
 static float hip_y(const HType *h) { return (h->piv[B_LEG_L].y + h->piv[B_LEG_R].y) * 0.5f; }
 void human_figure(int type, KxFigure *f) {
-  static KxFigure def = {0.47f, 0.045f, 0.052f, 0.46f, {{0.30f, -0.12f, -0.07f}, {0.30f, -0.12f, 0.07f}}};
+  static KxFigure def = {0.47f, 0.045f, 0.052f, 0.46f, {{0.30f, -0.12f, -0.07f}, {0.30f, -0.12f, 0.07f}}, {0.012f, 0.242f, 0.095f}, 0.313f};
   if (type < 0 || type >= NTYPES || !HT[type].lod[0].vao) { *f = def; return; }
   const HType *h = &HT[type]; const V3 *p = h->piv; float s = h->scale, hy = hip_y(h), k = s * SEAT_K;
   f->hipH = hy * s; f->ankH = p[B_FOOT_L].y * s; f->hipW = fabsf(p[B_FOOT_L].x) * s; f->torso = (0.925f - hy) * s;
+  { const Grip *g = &GRIP[h->grip]; f->sho = v3(p[B_ARM_R].z * s, (p[B_ARM_R].y - hy) * s, fabsf(p[B_ARM_R].x) * s); f->arm = (v3len(v3sub(p[B_FORE_R], p[B_ARM_R])) + v3len(v3sub(p[B_HAND_R], p[B_FORE_R])) + g->piv[B_HAND_R].y - g->c.y) * s; }
   KxStance b; memset(&b, 0, sizeof b); b.seat = 1; b.wheelW = 1; HumanPose ps; memset(&ps, 0, sizeof ps); ps.anim = AN_BODY; ps.body = &b;
   M4 m[NBONES]; ruch_bones(type, &ps, p, s, 0, 0, 0, m);
   for (int i = 0; i < 2; i++) { V3 a = m4_point(m[i ? B_FOOT_R : B_FOOT_L], p[i ? B_FOOT_R : B_FOOT_L]); f->sit[i] = v3(a.z * k, (a.y - hy) * k, -a.x * k); }
@@ -617,11 +618,18 @@ void human_body(int type, const KxStance *b, const M4 *car, const M4 *pre, Human
   HType *h = &HT[type]; const V3 *piv = h->piv; const Grip *gr = &GRIP[h->grip]; M4 bones[NBONES]; BodyOut o; body_solve(type, b, car, st, talk, bones, &o); M4 model = o.model;
   if (st && !pre && !r_shadow_active()) { V3 hw = m4_point(*car, b->hip); ruch_watch_body(type, b, st, piv, hw.x, hw.z, atan2f(model.m[8], model.m[10]), bones); }
   if (headM) *headM = m4_mul(model, m4_mul(bones[B_HEAD], m4_translate(piv[B_HEAD].x, piv[B_HEAD].y, piv[B_HEAD].z)));
+  M4 chestZ = bones[B_CHEST];
+  if (eye > 1) { /* same ręce: ani krawat, ani kolana nie wchodzą w kadr (drzwi) */
+    static const int LB[] = {B_PELVIS, B_LEG_L, B_SHIN_L, B_FOOT_L, B_SKIRT_L, B_LEG_R, B_SHIN_R, B_FOOT_R, B_SKIRT_R}; V3 q = piv[B_PELVIS]; M4 z = m4_mul(m4_translate(q.x, q.y, q.z), m4_mul(m4_scale(0.001f, 0.001f, 0.001f), m4_translate(-q.x, -q.y, -q.z)));
+    for (unsigned i = 0; i < sizeof LB / sizeof LB[0]; i++) bones[LB[i]] = m4_mul(bones[B_PELVIS], z);
+    chestZ = m4_mul(bones[B_CHEST], m4_mul(m4_translate(0, -0.02f, -0.11f), m4_scale(1, 1, 0.35f))); /* spłaszczony i cofnięty za oczy: rękawy zostają całe */
+  }
   if (eye) { /* głowa znika w kołnierzu */
     V3 q = piv[B_NECK];
     M4 z = m4_mul(m4_translate(q.x, q.y - 0.03f, q.z - 0.02f), m4_mul(m4_scale(0.001f, 0.001f, 0.001f), m4_translate(-q.x, -q.y, -q.z)));
     static const int HB[] = {B_NECK, B_HEAD, B_HAIR, B_JAW, B_LID};
     for (unsigned i = 0; i < sizeof HB / sizeof HB[0]; i++) bones[HB[i]] = m4_mul(bones[B_CHEST], z);
+    if (eye > 1) bones[B_CHEST] = chestZ;
   }
   int noarm = eye && g_body_noarms; g_body_noarms = 0;
   if (noarm) { static const int AB[2][3] = {{B_ARM_L, B_FORE_L, B_HAND_L}, {B_ARM_R, B_FORE_R, B_HAND_R}}; for (int k = 0; k < 2; k++) { V3 q = piv[AB[k][0]]; M4 z = m4_mul(m4_translate(q.x * 0.8f, q.y - 0.05f, q.z - 0.03f), m4_mul(m4_scale(0.001f, 0.001f, 0.001f), m4_translate(-q.x, -q.y, -q.z))); for (int i = 0; i < 3; i++) bones[AB[k][i]] = m4_mul(bones[B_CHEST], z); } }

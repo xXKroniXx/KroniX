@@ -395,6 +395,11 @@ void testdrv_frame(void) {
     }
     if (!strcmp(cmd, "mouse")) { int fr = 10; sscanf(arg, "%f %f %d", &tdMouseX, &tdMouseY, &fr); g_mouse_dx = tdMouseX; g_mouse_dy = tdMouseY; tdWait = fr; return; }
     if (!strcmp(cmd, "shot")) { if (g_render) { kx_game_draw(); r_screenshot(arg); } continue; }
+    if (!strcmp(cmd, "keep")) { /* keep PRZYCISK KLATKI: trzyma i idzie dalej ze skryptem (zdjęcia w trakcie) */
+      char bn[48]; int fr = 10; sscanf(arg, "%47s %d", bn, &fr);
+      for (char *q = strtok(bn, "+"); q; q = strtok(NULL, "+")) { int b = btn_parse(q); if (b >= 0) { tdHold[b] = fr; g_btn_raw[b] = 1; } }
+      continue;
+    }
     if (!strcmp(cmd, "film")) { /* film PLIK.mp4 [ILE RAZY WOLNIEJ] | film stop */
       char p[300] = ""; int sl = 1; sscanf(arg, "%299s %d", p, &sl); if (g_headless) kx_film(strcmp(p, "stop") ? p : NULL, sl); continue;
     }

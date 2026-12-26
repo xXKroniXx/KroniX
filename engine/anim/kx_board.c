@@ -158,6 +158,17 @@ void kxb_enter(const KxSeat *s, const KxFigure *f, float t, KxStance *o) {
   finish(s, o);
 }
 
+float kxb_reach(const KxStance *b, const KxFigure *f) {
+  float need = 0, ln = b->lean + b->spine * 0.7f, tw = b->yaw + b->twist;
+  for (int k = 0; k < 2; k++) {
+    float w = b->handW[k]; if (w <= 0.01f) continue;
+    float sd = (k ? 1 : -1) * f->sho.z, px = f->sho.x * cosf(ln) + f->sho.y * sinf(ln); /* bark po skłonie i skręcie */
+    V3 s = v3(b->hip.x + px * cosf(tw) - sd * sinf(tw), b->hip.y + f->sho.y * cosf(ln) - f->sho.x * sinf(ln), b->hip.z + px * sinf(tw) + sd * cosf(tw)), t = b->hand[k];
+    float r = f->arm * 0.965f, dy = t.y - s.y, dz = t.z - s.z, q = r * r - dy * dy - dz * dz, dx = q > 1e-4f ? sqrtf(q) : 0.01f; /* 3,5% zapasu: łokieć nigdy całkiem prosty */
+    float n = (t.x - s.x - dx) * w; if (n > need) need = n;
+  }
+  return need;
+}
 void kxb_mix(KxStance *o, const KxStance *a, float w) {
   if (w <= 0) return;
   w = w > 1 ? 1 : w;

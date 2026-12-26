@@ -41,7 +41,7 @@ static struct { int bld, flat, day; } hotel = {-1, -1, -1};             /* wynaj
 /* bieżąca scena */
 static struct {
   int crime; float doorX, doorZ; char crimeAdr[40]; /* zgłoszenie czeka, aż wyjdziemy na ulicę */
-  LockGame lk; int lock; EntDef *lockE; int lockBld; float sus;       /* zamek: encja drzwi albo budynek od ulicy */
+  LockGame lk; int lock; EntDef *lockE; int lockBld, loud; float sus, kt;       /* zamek: encja drzwi albo budynek od ulicy */
   int srch; float srchT; Ent *srchE;               /* przeszukiwanie */
   int ask, askFlat, day; float robT;
 } D;
@@ -229,7 +229,7 @@ typedef struct { u8 sign; const char *name, *say; const char *const *plan; u8 th
 enum { EF_NONE, EF_HEAL, EF_HIDE, EF_LOCK, EF_QUIET, EF_POOL, EF_FENCE, EF_MUSIC };
 static const Skl SK[] = {
   {2, "Fryzjer", "Siadaj pan. Golenie, strzyżenie, a plotki gratis.", S1, TH_SALON, GD_KOSMETYKI, 0, 8, 19, {0}, "Golenie i strzyżenie", 2, EF_HIDE},
-  {4, "Artykuły żelazne", "Gwoździe na funty, zamki na sztuki. Czego trzeba?", S0, TH_HARDWARE, GD_NARZEDZIA, 0, 8, 18, {"narzedzia", "kanister", "wytrychy"}, 0, 0, 0},
+  {4, "Artykuły żelazne", "Gwoździe na funty, zamki na sztuki. Czego trzeba?", S0, TH_HARDWARE, GD_NARZEDZIA, 0, 8, 18, {"narzedzia", "kanister", "wytrychy", "lom"}, 0, 0, 0},
   {5, "Pralnia", "Krochmalimy, prasujemy i nie pytamy, skąd te plamy.", S0, TH_SHOP, GD_TKANINY, 1, 7, 19, {0}, "Czysta koszula i wyprasowany garnitur", 3, EF_HIDE},
   {8, "Trattoria Bella Napoli", "Benvenuto! Makaron dziś taki, że mama by płakała.", S2, TH_RESTAURANT, GD_ALKOHOL, 0, 11, 23, {"spaghetti", "zupa", "stek", "kawa", "whisky"}, 0, 0, 0},
   {11, "Krawiec", "Dla pana dwurzędowy, prążek. Na jutro? Na zaraz, jeśli trzeba.", S4, TH_ATELIER, GD_TKANINY, 0, 9, 18, {"kamizelka"}, "Nowy garnitur na miarę", 25, EF_HIDE},
@@ -392,11 +392,11 @@ static void from_street(int b, int sign, float x, float z, float yaw, int intr) 
     if (st == BS_TENEMENT) p.per = (u8)(2 + C->b[b].seed % 3); else if (st == BS_TWOFLAT) p.nfl = (u8)CLAMP(fl, 1, 3); else if (st == BS_HOTEL) p.per = 8; else p.per = 1;
     if (p.kind == PL_DOM || p.kind == PL_WILLA) p.nfl = 1;
   } else { p.kind = PL_SKLEP; p.sign = (u8)sign; p.seed = hh((unsigned)(int)(x * 2) * 733u + (unsigned)(int)(z * 2), (unsigned)sign) | 1; address(-1, x, z, p.adr, sizeof p.adr); }
-  go(0, &p, FR_DOOR); sfx_play(SFX_DOOR);
+  go(0, &p, FR_DOOR);
 }
 static void to_flat(int flat, int intr) { /* z klatki albo korytarza hotelowego do środka */
   Pl p = slotP[0]; p.kind = p.kind == PL_HPIETRO ? PL_POKOJ : PL_MIESZK; p.flat = (short)flat; p.intr = (u8)intr; p.seed = flat_key(p.bld, flat);
-  go(1, &p, FR_DOOR); sfx_play(SFX_DOOR);
+  go(1, &p, FR_DOOR);
 }
 static void floor_to(int fl, int from) {
   Pl p = slotP[0]; p.fl = (u8)fl;
@@ -423,8 +423,10 @@ void domy_commit(int *tx, int *ty, int *dir) {
   if (pend.slot == 1) { backA.x = (int)floorf(W.px); backA.y = (int)floorf(W.pz); backA.dir = fabsf(sinf(W.yaw)) > fabsf(cosf(W.yaw)) ? (sinf(W.yaw) > 0 ? DIR_LEFT : DIR_RIGHT) : cosf(W.yaw) > 0 ? DIR_UP : DIR_DOWN; }
   gen(&pend.p, pend.from, tx, ty, dir);
 }
+static Lok *lokator(const Ent *e);
 void domy_loaded(void) {
   D.lock = D.srch = 0; D.sus = 0;
+  if (D.loud) { D.loud = 0; for (int i = 0; i < W.n; i++) { Lok *l = lokator(&W.ents[i]); if (l) l->noise += 0.9f; } } /* huk wyważonych drzwi obudził domowników */
   if (S.maps[W.map].city) {
     doors_scan();
     if (D.crime) { D.crime = 0; law_report(CR_BURGLARY, 5.0f); ui_toast("Ktoś wezwał policję. Lepiej stąd zniknąć"); }
@@ -504,8 +506,8 @@ void domy_warp(EntDef *d) {
     case DA_UP: floor_to(slotP[0].fl + 1, FR_BELOW); sfx_play(SFX_STEP); break;
     case DA_DOWN: floor_to(slotP[0].fl - 1, FR_ABOVE); sfx_play(SFX_STEP); break;
     case DA_LIFT: lift_menu(); break;
-    case DA_SALA: { static const char *const o[2] = {"Bilet za dolara", "Nie teraz"}; Hak *t = NULL; for (int i = 0; i < nhak[0]; i++) if (hak[0][i].kind == HK_BILETY) t = &hak[0][i]; if (t && !t->done) { (void)o; ui_toast("Najpierw bilet. Kasa jest przy ladzie"); break; } Pl p = slotP[0]; p.kind = PL_SALA; go(1, &p, FR_DOOR); sfx_play(SFX_DOOR); break; }
-    case DA_BACK: pend.on = 0; W.trans = 1; W.tExact = 0; W.tMap = slotM[0]; W.tX = backA.x; W.tY = backA.y; W.tDir = backA.dir; sfx_play(SFX_DOOR); break;
+    case DA_SALA: { static const char *const o[2] = {"Bilet za dolara", "Nie teraz"}; Hak *t = NULL; for (int i = 0; i < nhak[0]; i++) if (hak[0][i].kind == HK_BILETY) t = &hak[0][i]; if (t && !t->done) { (void)o; ui_toast("Najpierw bilet. Kasa jest przy ladzie"); break; } Pl p = slotP[0]; p.kind = PL_SALA; go(1, &p, FR_DOOR); break; }
+    case DA_BACK: pend.on = 0; W.trans = 1; W.tExact = 0; W.tMap = slotM[0]; W.tX = backA.x; W.tY = backA.y; W.tDir = backA.dir; break;
   }
 }
 
@@ -662,33 +664,62 @@ static void people_react(float dt) { /* domownicy i stróże wobec intruza */
 static int pins_of(int kind) { return kind == PL_WILLA || kind == PL_BANK ? 5 : kind == PL_HOL || kind == PL_BIURO || kind == PL_HALA || kind == PL_SKLEP || kind == PL_KINO ? 4 : kind == PL_KLATKA || kind == PL_SZOPA ? 2 : 3; }
 static void lock_start(EntDef *e, int bld, int pins) { lock_begin(&D.lk, pins, inv("wytrychy") > 0 || var_of("ZAMKI_NAUKA"), "Zamek w drzwiach"); if (var_of("ZAMKI_NAUKA")) D.lk.sp *= 0.85f; D.lock = 1; D.lockE = e; D.lockBld = bld; D.sus = 0; W.vx = W.vz = 0; }
 static float shopX, shopZ, shopY; static int shopS = -1;
+static int kpins;
+static void keys_start(EntDef *e, int bld, int pins) { /* krótko R: wytrych, przytrzymane: łom (gdy jest) */
+  if (inv("lom") <= 0) { lock_start(e, bld, pins); return; }
+  D.lock = 2; D.kt = 0; D.sus = 0; D.lockE = e; D.lockBld = bld; kpins = pins; W.vx = W.vz = 0;
+}
+static const char *lock_hint(void) { return inv("lom") > 0 ? "   (R: wytrych, przytrzymaj: łom)" : "   (R: wytrych)"; }
 static int closed_bld(int b) { int st = city()->b[b].style; return !open_h(BK[st].o, BK[st].c % 24 ? BK[st].c : 24); }
 int domy_keys(Ent *door) { /* R: wytrych w drzwi */
   if (world_enemies_alive() || D.lock || g_autoplay) return 0;
   if (door && here() == 0 && K_from(door->d)) {
     if (K_.f.vacant || (K_.f.own >= 0 && !own[K_.f.own].let) || (hotel.bld == K_.p.bld && hotel.flat == K_.flat)) return 0;
-    lock_start(door->d, -1, K_.p.per == 1 ? 3 : 2 + (int)(K_.f.seed % 2)); return 1;
+    keys_start(door->d, -1, K_.p.per == 1 ? 3 : 2 + (int)(K_.f.seed % 2)); return 1;
   }
   if (door || !S.maps[W.map].city) return 0;
   int b = door_ahead(), sg, si;
   if (b >= 0) {
     if (dr[b].kind == PL_DOM || dr[b].kind == PL_WILLA) { K_house(b); if (K_.f.vacant || (K_.f.own >= 0 && !own[K_.f.own].let)) return 0; } else if (!closed_bld(b)) return 0;
-    lock_start(NULL, b, pins_of(dr[b].kind)); return 1;
+    keys_start(NULL, b, pins_of(dr[b].kind)); return 1;
   }
-  if ((si = city_shop_at(W.px, W.pz, sinf(W.yaw), cosf(W.yaw), &sg)) >= 0 && !shop_interior(sg) && skl(sg) && !open_h(skl(sg)->o, skl(sg)->c % 24 ? skl(sg)->c : 24)) { float nx, nz; city_shop_spot(si, &shopX, &shopZ, &nx, &nz); shopY = atan2f(nx, nz); shopS = sg; lock_start(NULL, -1, 4); return 1; }
+  if ((si = city_shop_at(W.px, W.pz, sinf(W.yaw), cosf(W.yaw), &sg)) >= 0 && !shop_interior(sg) && skl(sg) && !open_h(skl(sg)->o, skl(sg)->c % 24 ? skl(sg)->c : 24)) { float nx, nz; city_shop_spot(si, &shopX, &shopZ, &nx, &nz); shopY = atan2f(nx, nz); shopS = sg; keys_start(NULL, -1, 4); return 1; }
   return 0;
 }
-static void lock_tick(float dt) {
-  int street = S.maps[W.map].city != NULL, r = lock_step(&D.lk, dt); static float t; static int seen;
-  if (street) { if ((t -= dt) <= 0) { t = 0.4f; seen = streetlife_witness(W.px, W.pz, g_nightK > 0.5f ? 6.0f : 9.0f); } D.sus = CLAMP(D.sus + (seen ? dt * 0.09f : -dt * 0.05f) + (r == LOCK_SLIP ? 0.04f : 0), 0, 1); }
-  else if (r == LOCK_SLIP) { int home = 0; for (int i = 0; i < K_.f.n; i++) if (people_at(&K_.f.o[i]) == AT_HOME) home += people_asleep(&K_.f.o[i]) ? 1 : 3; D.sus = fminf(1, D.sus + 0.05f * home); }
-  if (D.sus >= 1) { D.lock = 0; if (street) { ui_toast("Ktoś cię zauważył przy zamku!"); law_crime(CR_BURGLARY, W.px, W.pz); } else { person_say(&K_.f.o[0], "Kto grzebie w zamku?! Dzwonię po policję!"); D.crime = 1; remember(K_.f.seed, 2); } return; }
-  if (r == LOCK_QUIT) D.lock = 0;
-  if (r != LOCK_OPEN) return;
-  D.lock = 0; sfx_play(SFX_DOOR);
+static void lock_opened(void) {
+  D.lock = 0;
   if (D.lockE) to_flat(K_.flat, 1);
   else if (D.lockBld >= 0) from_street(D.lockBld, 0, W.px, W.pz, W.yaw + PI_F, 1);
   else if (shopS >= 0) from_street(-1, shopS, shopX, shopZ, shopY, 1);
+}
+static int lock_caught(void) {
+  if (D.sus < 1) return 0;
+  int lom = D.lock == 3; D.lock = 0;
+  if (S.maps[W.map].city) { ui_toast(lom ? "Ktoś zobaczył, jak wyważasz drzwi!" : "Ktoś cię zauważył przy zamku!"); law_crime(CR_BURGLARY, W.px, W.pz); }
+  else { person_say(&K_.f.o[0], lom ? "Wyważają nam drzwi! Policja! Policja!" : "Kto grzebie w zamku?! Dzwonię po policję!"); D.crime = 1; remember(K_.f.seed, 2); }
+  return 1;
+}
+static int home_ears(void) { int h = 0; for (int i = 0; i < K_.f.n; i++) if (people_at(&K_.f.o[i]) == AT_HOME) h += people_asleep(&K_.f.o[i]) ? 1 : 3; return h; }
+static void lom_tick(float dt) { /* szybko i na siłę, ale słychać to w całym domu */
+  int r = lom_step(dt, in.held[BTN_RELOAD] && !in.pressed[BTN_B]);
+  if (r < 0) { D.lock = 0; return; }
+  if (r >= 1) { if (S.maps[W.map].city) D.sus = fminf(1, D.sus + (streetlife_witness(W.px, W.pz, g_nightK > 0.5f ? 9.0f : 14.0f) ? 0.34f : 0)); else D.sus = fminf(1, D.sus + 0.07f * home_ears()); }
+  if (lock_caught()) { while (lom_step(1, 0) >= 0) {} return; }
+  if (r == 2) { D.loud = 1; lock_opened(); }
+}
+static void lock_tick(float dt) {
+  if (D.lock == 2) { /* jeszcze nie wiadomo: wytrych czy łom */
+    if (!in.held[BTN_RELOAD]) lock_start(D.lockE, D.lockBld, kpins);
+    else if ((D.kt += dt) > 0.24f) { D.lock = 3; if (!lom_begin(kpins <= 2 ? 2 : kpins <= 4 ? 3 : 4)) { lock_start(D.lockE, D.lockBld, kpins); } }
+    return;
+  }
+  if (D.lock == 3) { lom_tick(dt); return; }
+  int street = S.maps[W.map].city != NULL, r = lock_step(&D.lk, dt); static float t; static int seen;
+  if (street) { if ((t -= dt) <= 0) { t = 0.4f; seen = streetlife_witness(W.px, W.pz, g_nightK > 0.5f ? 6.0f : 9.0f); } D.sus = CLAMP(D.sus + (seen ? dt * 0.09f : -dt * 0.05f) + (r == LOCK_SLIP ? 0.04f : 0), 0, 1); }
+  else if (r == LOCK_SLIP) D.sus = fminf(1, D.sus + 0.05f * home_ears());
+  if (lock_caught()) return;
+  if (r == LOCK_QUIT) D.lock = 0;
+  if (r == LOCK_OPEN) lock_opened();
 }
 int domy_busy(void) { return D.lock || D.srch; }
 
@@ -739,7 +770,7 @@ const char *domy_prompt(Ent *t, Ent *door) {
     if (door->d->toMap == WARP_BACK && here() == 0) return "Wyjdź na ulicę";
     if (door->d->toMap != WARP_DOM) return NULL;
     switch (door->d->toX) {
-      case DA_FLAT: { static EntDef *last; static int lt = -1; static char lab[128]; if (last != door->d || lt != H.clock) { last = door->d; lt = H.clock; if (K_from(door->d)) { char q[80]; flat_label(&K_.p, K_.flat, &K_.f, q, sizeof q); int mine = K_.f.own >= 0 && !own[K_.f.own].let; snprintf(lab, sizeof lab, "%s%s", q, mine || K_.f.vacant ? "" : "   (R: wytrych)"); } } return lab; }
+      case DA_FLAT: { static EntDef *last; static int lt = -1; static char lab[160]; if (last != door->d || lt != H.clock) { last = door->d; lt = H.clock; if (K_from(door->d)) { char q[80]; flat_label(&K_.p, K_.flat, &K_.f, q, sizeof q); int mine = K_.f.own >= 0 && !own[K_.f.own].let; snprintf(lab, sizeof lab, "%s%s", q, mine || K_.f.vacant ? "" : lock_hint()); } } return lab; }
       case DA_UP: snprintf(b, sizeof b, "Schody w górę  \xe2\x80\x94  %d. piętro", slotP[0].fl + 1); return b;
       case DA_DOWN: if (slotP[0].fl == 1) return "Schody w dół  \xe2\x80\x94  parter"; snprintf(b, sizeof b, "Schody w dół  \xe2\x80\x94  %d. piętro", slotP[0].fl - 1); return b;
       case DA_LIFT: return "Winda"; case DA_SALA: return "Sala kinowa"; default: return slotP[0].kind == PL_KINO ? "Wyjdź do holu" : "Wyjdź na korytarz";
@@ -749,15 +780,15 @@ const char *domy_prompt(Ent *t, Ent *door) {
   int sg;
   if (city_shop_at(W.px, W.pz, sinf(W.yaw), cosf(W.yaw), &sg) >= 0) {
     const Skl *s = shop_interior(sg) ? NULL : skl(sg); if (!s) return NULL;
-    if (open_h(s->o, s->c % 24 ? s->c : 24)) snprintf(b, sizeof b, "Wejdź  \xe2\x80\x94  %s  (do %d:00)", s->name, s->c % 24); else snprintf(b, sizeof b, "%s  \xe2\x80\x94  zamknięte (%d:00–%d:00)   (R: wytrych)", s->name, s->o, s->c % 24);
+    if (open_h(s->o, s->c % 24 ? s->c : 24)) snprintf(b, sizeof b, "Wejdź  \xe2\x80\x94  %s  (do %d:00)", s->name, s->c % 24); else snprintf(b, sizeof b, "%s  \xe2\x80\x94  zamknięte (%d:00–%d:00)%s", s->name, s->o, s->c % 24, lock_hint());
     return b;
   }
   int i = door_ahead(); if (i < 0) return NULL;
   static int li = -1, lc = -1; static char lab[128];
   if (li != i || lc != H.clock) {
     li = i; lc = H.clock; int st = city()->b[i].style; char a[40]; address(i, dr[i].x, dr[i].z, a, sizeof a);
-    if (dr[i].kind == PL_DOM || dr[i].kind == PL_WILLA) { K_house(i); char q[80]; flat_label(&K_.p, 0, &K_.f, q, sizeof q); snprintf(lab, sizeof lab, "%s%s", q, K_.f.vacant || (K_.f.own >= 0 && !own[K_.f.own].let) ? "" : "   (R: wytrych)"); }
-    else if (closed_bld(i)) snprintf(lab, sizeof lab, "%s  \xe2\x80\x94  zamknięte (%d:00–%d:00)   (R: wytrych)", BK[st].name, BK[st].o, BK[st].c % 24);
+    if (dr[i].kind == PL_DOM || dr[i].kind == PL_WILLA) { K_house(i); char q[80]; flat_label(&K_.p, 0, &K_.f, q, sizeof q); snprintf(lab, sizeof lab, "%s%s", q, K_.f.vacant || (K_.f.own >= 0 && !own[K_.f.own].let) ? "" : lock_hint()); }
+    else if (closed_bld(i)) snprintf(lab, sizeof lab, "%s  \xe2\x80\x94  zamknięte (%d:00–%d:00)%s", BK[st].name, BK[st].o, BK[st].c % 24, lock_hint());
     else snprintf(lab, sizeof lab, "Wejdź  \xe2\x80\x94  %s, %s", BK[st].name, a);
   }
   return lab;
@@ -792,7 +823,7 @@ void domy_hud(void) {
   if (D.lock) {
     float x = UI_W / 2 - 110, y = UI_H - 336;
     if (D.sus > 0.02f) { d2_rrect(x, y, 220, 10, 5, 0xB0000000); d2_rrect(x + 2, y + 2, 216 * D.sus, 6, 3, kxu_mix(UI_GOLD, 0xFFD03A2A, D.sus)); kxu_caps_c(FONT_BOLD, 11, UI_W / 2, y - 14, S.maps[W.map].city ? "Podejrzenia" : "Hałas", 0.16f, UI_CREAM); }
-    lock_hud(&D.lk, "E|zablokuj zapadkę|Esc|odejdź");
+    if (D.lock == 1) lock_hud(&D.lk, "E|zablokuj zapadkę|Esc|odejdź");
   }
   if (D.srch) { float w = 240, x = UI_W / 2 - w / 2, y = UI_H - 190; Hak *h = hk(D.srchE); kxu_caps_c(FONT_BOLD, 13, UI_W / 2, y - 24, "Przeszukujesz", 0.16f, UI_CREAM); (void)h; d2_rrect(x, y, w, 12, 6, 0xB0000000); d2_rrect_grad(x + 2, y + 2, (w - 4) * D.srchT, 8, 4, 0xFFF0C868, 0xFFB0802C); }
 }
@@ -924,6 +955,10 @@ void domy_debug(const char *a, const char *b, const char *c) {
     return;
   }
   if (!strcmp(a, "stan")) { int vv = var_find("TEST_DOMY", 1); if (vv >= 0) H.vars[vv] = nown * 100 + here() + 1; printf("[domy] mieszkań %d, wnętrze %d, mapa %s %.1f,%.1f schowek %d\n", nown, here(), S.maps[W.map].id, W.px, W.pz, nown ? own[0].box.cash : 0); return; }
+  if (!strcmp(a, "moje")) { /* drzwi mieszkania przed nami stają się nasze */
+    Ent *d = NULL; float bd = 4; for (int i = 0; i < W.n; i++) { Ent *e = &W.ents[i]; float q = (e->x - W.px) * (e->x - W.px) + (e->z - W.pz) * (e->z - W.pz); if (e->d->type == ENT_WARP && e->d->toMap == WARP_DOM && e->d->toX == DA_FLAT && q < bd) { bd = q; d = e; } }
+    if (d && K_from(d->d)) own_add(4, 300); else printf("[domy] brak drzwi mieszkania\n"); return;
+  }
   if (!strcmp(a, "own")) { memset(&K_, 0, sizeof K_); K_.p = slotP[here() < 0 ? 0 : here()]; K_.flat = K_.p.flat; flat_info(&K_.p, K_.flat, &K_.f); if (own_add(atoi(b), 300)) own[nown - 1].box.cash = 77; return; }
   if (!strcmp(a, "lock")) { K_.f.n = 0; lock_start(NULL, -1, atoi(b)); shopS = -1; return; }
   int k = 0; for (int i = 1; i < (int)(sizeof N / sizeof *N); i++) if (!strcmp(a, N[i])) k = i;
@@ -931,7 +966,7 @@ void domy_debug(const char *a, const char *b, const char *c) {
   if (k == PL_SKLEP) { from_street(-1, nth, W.px, W.pz, W.yaw, v); return; }
   for (int i = 0, n = 0; i < ndr; i++) if (dr[i].kind == want && n++ == nth) { bl = i; break; }
   if (!k || bl < 0) { printf("[domy] nie ma: %s %s\n", a, b); return; }
-  if (k == PL_KLATKA && v < 0) { W.trans = 1; W.tExact = 1; W.tMap = W.map; W.tPx = dr[bl].x + dr[bl].nx * 0.3f; W.tPz = dr[bl].z + dr[bl].nz * 0.3f; W.tYaw = atan2f(-dr[bl].nx, -dr[bl].nz); W.tX = (int)W.tPx; W.tY = (int)W.tPz; return; }
+  if (v < 0 && k == want) { W.trans = 1; W.tExact = 1; W.tMap = W.map; W.tPx = dr[bl].x + dr[bl].nx * 0.3f; W.tPz = dr[bl].z + dr[bl].nz * 0.3f; W.tYaw = atan2f(-dr[bl].nx, -dr[bl].nz); W.tX = (int)W.tPx; W.tY = (int)W.tPz; return; }
   from_street(bl, 0, dr[bl].x + dr[bl].nx * 0.4f, dr[bl].z + dr[bl].nz * 0.4f, atan2f(dr[bl].nx, dr[bl].nz), 0);
   if (strchr(b, '!')) pend.p.intr = 1; /* numer z ! = włamanie */
   Pl *p = &pend.p; if (k != want || k == PL_KLATKA) { slotP[0] = *p; p->kind = (u8)k; if (k == PL_MIESZK || k == PL_POKOJ) { p->flat = (short)v; p->fl = (u8)(v / p->per); p->seed = flat_key(p->bld, v); } else p->fl = (u8)v; if (k == PL_MIESZK || k == PL_POKOJ || k == PL_SALA) { pend.slot = 1; W.tMap = slotM[1]; } }

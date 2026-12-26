@@ -474,6 +474,7 @@ static void spot_quit(Ped *p) {
 }
 
 /* ---------------------------------------------------------------- budowa miasta */
+int g_people_warm = 900;
 void people_map(void) {
   MapDef *m = &S.maps[W.map];
   for (int i = 0; i < MAXP; i++) if (peds[i].alive) human_variant_free(peds[i].type);
@@ -508,7 +509,7 @@ void people_map(void) {
   for (int i = 0; i < nspot; i++) { spots[i].who = -1; spots[i].dead = 0; }
   spawnT = 0; scan = 0;
   for (int i = 0; i < 90; i++) people_spawn_step(1);
-  for (int i = 0; i < 900; i++) for (int k = 0; k < MAXP; k++) { /* ulica od razu w ruchu: pierwsze sekundy odegrane przed wejściem gracza */
+  for (int i = 0; i < g_people_warm; i++) for (int k = 0; k < MAXP; k++) { /* ulica od razu w ruchu: pierwsze sekundy odegrane przed wejściem gracza */
     if (!k) planUsed = 0;
     Ped *p = &peds[(k + i) % MAXP]; if (p->alive && p->spot < 0) ped_update(p, 1.0f / 30);
   }

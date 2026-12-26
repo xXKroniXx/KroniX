@@ -21,7 +21,7 @@ Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego 
 
 **Wydajność**
 * Cienie w trzech przebiegach (`RSH_STATIC` pamiętany między klatkami, `RSH_DYN` postacie i auta, `RSH_FAR`);
-  po zmianie nieruchomego świata wołaj `r_shadow_dirty()`.
+  po zmianie nieruchomego świata wołaj `r_shadow_dirty(zestaw)`.
 * Shader świata w trzech wersjach (`g_cfg.tier`), tekstury w połowie rozmiaru (`texLow`), gęstość szczegółów (`detail`),
   wyostrzanie przy obniżonej skali.
 * **Automatyczna jakość**: `r_auto_level(poziom, min, max)` — gra dostaje decyzję „lżej / ładniej” po ustabilizowaniu pomiaru.

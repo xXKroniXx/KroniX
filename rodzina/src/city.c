@@ -95,15 +95,27 @@ typedef struct { float x, z, yaw, h; } Seat;
 #define MAXSHOP 1200
 #define MAXDYN 400
 #define MAXSEAT 1200
+#define MAXDOOR 900
 typedef struct {
   CLight l[MAXCL]; int nl;
   ShopSpot sh[MAXSHOP]; int nsh;
   Seat se[MAXSEAT]; int nse;
   DynProp dy[MAXDYN]; int ndy;
   float ve[MAXVENT][3]; int nve;
+  DoorSpot dr[MAXDOOR]; int ndr;
   KxColl *co;
 } CityReg;
-static CityReg regTown, regRoom, *R = &regRoom;
+/* pomieszczenie zbudowane w pamięci: jedno bieżące, drugie po drugiej stronie otwartych drzwi (przejscie.c) */
+typedef struct {
+  MapDef *m; GMesh mesh, glass; /* glass: szyby gablot (przezroczyste) */
+  CityReg reg;
+  struct { float x, z, yaw; } bed[12]; int nbed;
+  int goods;   /* branża wnętrza: co stoi na regałach */
+  int windows; /* wnętrze ma okna na ulicę (nie: piwnice, magazyny, spelunki) */
+  M4 pose[MAXDYN]; int posed; /* city_freeze: gdzie stały ruchome rzeczy, gdy gracz wychodził */
+} Room;
+static Room rooms[2], *RM = &rooms[0];
+static CityReg regTown, *R = &rooms[0].reg;
 #define clights R->l
 #define nclights R->nl
 #define shops R->sh
@@ -114,10 +126,13 @@ static CityReg regTown, regRoom, *R = &regRoom;
 #define ndyn R->ndy
 #define coll R->co
 static int curTag = -1, physReady;
-static GMesh cityMesh, glassMesh; /* glassMesh: szyby gablot (przezroczyste) */
 static MB mb, mbg;
 static int interior;
 #define ROOM_K 1.5f /* ile razy kafel pomieszczenia jest większy niż metry świata */
+#define DOOR_S0 0.15f /* otwór drzwi w kaflu 'D': 0,89 m szerokości */
+#define DOOR_S1 0.85f
+#define DOOR_H 1.05f
+#define DOOR_REC 0.1f
 KxColl *city_coll(void) { return coll; }
 int city_tile(int x, int z) { return Mp ? tile(x, z) : 'x'; }
 void city_tag(int tag) { curTag = tag; }
@@ -134,6 +149,7 @@ void add_vent(float x, float z) {
 void city_drop_tag(int tag) {
   for (int i = 0; i < nclights;) if (clights[i].tag == tag) clights[i] = clights[--nclights]; else i++;
   for (int i = 0; i < R->nve;) if ((int)R->ve[i][2] == tag) { R->nve--; memcpy(R->ve[i], R->ve[R->nve], sizeof R->ve[0]); } else i++;
+  for (int i = 0; i < R->ndr;) if (R->dr[i].tag == tag) R->dr[i] = R->dr[--R->ndr]; else i++;
   for (int i = 0; i < ndyn;) if (dyn[i].tag == tag) { if (physReady && dyn[i].body >= 0) kxp_remove(dyn[i].body); dyn[i] = dyn[--ndyn]; } else i++;
 }
 
@@ -217,9 +233,8 @@ int city_seat(int i, float *x, float *z, float *yaw, float *h) {
   *x = seats[i].x; *z = seats[i].z; *yaw = seats[i].yaw; *h = seats[i].h;
   return 1;
 }
-static struct { float x, z, yaw; } beds[12]; static int nbeds;
 int city_bed_near(float x, float z, float *bx, float *bz, float *yaw, float *h) { /* środek materaca i kierunek od wezgłowia */
-  for (int i = 0; i < nbeds; i++) if (fabsf(beds[i].x - x) < 1.1f && fabsf(beds[i].z - z) < 1.1f) { *bx = beds[i].x; *bz = beds[i].z; *yaw = beds[i].yaw; *h = 0.262f; return 1; }
+  for (int i = 0; i < RM->nbed; i++) if (fabsf(RM->bed[i].x - x) < 1.1f && fabsf(RM->bed[i].z - z) < 1.1f) { *bx = RM->bed[i].x; *bz = RM->bed[i].z; *yaw = RM->bed[i].yaw; *h = 0.262f; return 1; }
   return 0;
 }
 int city_seat_near(float x, float z, float r) { /* najbliższe wolne siedzenie */
@@ -230,6 +245,27 @@ int city_seat_near(float x, float z, float r) { /* najbliższe wolne siedzenie *
     if (!busy && d < bd) { bd = d; best = i; }
   }
   return best;
+}
+/* drzwi na fasadach (tylko w kwartałach wczytanych szczegółowo): skrzydło, które można naprawdę otworzyć */
+void add_door(const Face *f, float s0, float s1, float y0, float y1, float d, uint32_t col, int flip) {
+  if (curTag < 0 || R->ndr >= MAXDOOR) return;
+  V3 c = fp(f, (s0 + s1) * 0.5f, y0, d);
+  R->dr[R->ndr++] = (DoorSpot){c.x, c.y, c.z, f->nx, f->nz, (s1 - s0) * 0.5f, y1 - y0, fmaxf(0, -d), col, flip, curTag};
+}
+int city_door_near(float x, float z, float r, DoorSpot *o) { /* najbliższe drzwi od ulicy, przed którymi leży punkt */
+  int best = -1; float bd = r * r;
+  for (int i = 0; i < regTown.ndr; i++) {
+    const DoorSpot *q = &regTown.dr[i]; float dx = x - q->x, dz = z - q->z, d = dx * dx + dz * dz;
+    if (d < bd && dx * q->nx + dz * q->nz > 0.05f) { bd = d; best = i; }
+  }
+  if (best >= 0) *o = regTown.dr[best];
+  return best >= 0;
+}
+int city_room_door(const MapDef *m, int tx, int tz, int dx, int dz, DoorSpot *o) { /* drzwi pokoju w kaflu 'D', od strony kafla (tx+dx, tz+dz) */
+  if (tx < 0 || tz < 0 || tx >= m->w || tz >= m->h || m->tiles[tz][tx] != 'D') return 0;
+  float d = 0.5f - DOOR_REC * ROOM_K;
+  *o = (DoorSpot){tx + 0.5f + dx * d, 0, tz + 0.5f + dz * d, (float)dx, (float)dz, (DOOR_S1 - DOOR_S0) * 0.5f / ROOM_K, DOOR_H, DOOR_REC, 0xFFFFFFFF, 0, 0};
+  return 1;
 }
 /* witryny z szyldem = sklepy, do których można podejść i coś kupić */
 void add_shop(float x, float z, float nx, float nz, int sign) { if (nshops < MAXSHOP) shops[nshops++] = (ShopSpot){x, z, nx, nz, sign}; }
@@ -256,7 +292,7 @@ int city_shop_find(int sign, float *x, float *z, float *yaw) {
   return 0;
 }
 static void door_unit(const Face *f, int wallL, uint32_t wcol) {
-  const float s0 = 0.25f, s1 = 0.75f, y1 = 1.05f, dep = 0.1f, ch = Mp->ceil;
+  const float s0 = DOOR_S0, s1 = DOOR_S1, y1 = DOOR_H, dep = DOOR_REC, ch = Mp->ceil;
   mb_paint(wcol, wallL);
   fquad(f, 0, s0, 0, ch, 0);
   fquad(f, s1, 1, 0, ch, 0);
@@ -275,8 +311,6 @@ static void door_unit(const Face *f, int wallL, uint32_t wcol) {
 
 /* ---------------------------------------------------------------- wnętrza */
 static void furn(int md, float x, float y, float z, float yaw); /* mebel w skali pomieszczenia */
-static int goodsKind;   /* branża wnętrza: co stoi na regałach */
-static int roomWindows; /* wnętrze ma okna na ulicę (nie: piwnice, magazyny, spelunki) */
 /* okno w ścianie wnętrza: widok na kamienice naprzeciwko, rama, zasłony albo krata; jasność według pory dnia przy wejściu */
 static void room_window(const Face *f, uint32_t h, int barred) {
   float day = 1 - clock_night(H.clock), wet = g_rainK;
@@ -353,7 +387,7 @@ static void interior_face(const Face *f, int c, int tx, int tz) {
     door_unit(f, plain && nl == L_ROOF ? L_CONCRETE : ns ? rs->wall : nl, ns ? rs->wallC : 0xFFFFFFFF);
     if (plain) return;
     for (int k = 0; k < 2; k++) {
-      float a = k ? 0.79f : 0, b = k ? 1 : 0.21f;
+      float a = k ? DOOR_S1 + 0.04f : 0, b = k ? 1 : DOOR_S0 - 0.04f;
       wainscot(f, rs, a, b);
       mb_paint(rs->railC, rs->wain ? L_PAINT : L_WOOD); fbox(f, a, b, 0.42f, 0.46f, 0, 0.04f); fbox(f, a, b, 0, 0.06f, 0, 0.03f);
     }
@@ -363,7 +397,7 @@ static void interior_face(const Face *f, int c, int tx, int tz) {
   if (c == DR_LIFT) { lift_face(f, rs, ch); return; }
   if (c == 'g') { /* witraż */
     mb_paint(0xFFFFFFFF, L_STONE); fquad(f, 0, 1, 0, ch, 0);
-    if (goodsKind == GD_AKTA || room_theme(Mp) == TH_JAIL) { room_window(f, H32(tx, tz, 5), 1); return; } /* komenda: małe okno z kratą */
+    if (RM->goods == GD_AKTA || room_theme(Mp) == TH_JAIL) { room_window(f, H32(tx, tz, 5), 1); return; } /* komenda: małe okno z kratą */
     mb_paint(0xFFFFFFFF, L_STAINED); P_.emis = 0.45f;
     fquad_uv(f, 0.2f, 0.8f, 0.6f, ch - 0.3f, 0.01f, 0, 0, 1, 1);
     return;
@@ -388,7 +422,7 @@ static void interior_face(const Face *f, int c, int tx, int tz) {
   uint32_t h = H32(tx, tz, (int)(f->nx * 3 + f->nz * 7));
   int ix = tx + (int)f->nx, iz = tz + (int)f->nz, tall = tile_prop_height(tile(ix, iz)) > 0.9f; /* przed ścianą stoi szafa albo regał */
   if (room_theme(Mp) == TH_JAIL) return; /* gołe ściany; okna z kratą mają własny kafel */
-  if (roomWindows && !tall && room_wall_window(Mp, tx, tz, (int)f->nx, (int)f->nz)) {
+  if (RM->windows && !tall && room_wall_window(Mp, tx, tz, (int)f->nx, (int)f->nz)) {
     room_window(f, h, 0);
     if (td(ix, iz)->kind == K_FLOOR) { V3 p = fp(f, 0.5f, 0, 0.075f); furn(MD_RADIATOR, p.x, 0, p.z, atan2f(-f->nx, -f->nz)); } /* kaloryfer pod oknem */
     return;
@@ -678,16 +712,16 @@ static void prop_tile(int x, int z, int c) {
       for (int i = 0; i < n; i++) {
         pt[i].yaw = yaw; if (n == 1) { pt[i].x = X; pt[i].z = Z; pt[i].sx = 1; } /* lada łączy się z sąsiadami, więc trzyma się swoich kafli */
         uint32_t q = H32(x + i, z, 41); float sx = pt[i].x + fx * 0.55f * K, sz = pt[i].z + fz * 0.55f * K;
-        put_model(MD_BAR, &pt[i], 0); GOODS(goods_bar(&mb, goodsKind, q, goods_tf(&pt[i], 0.6f, 0)));
+        put_model(MD_BAR, &pt[i], 0); GOODS(goods_bar(&mb, RM->goods, q, goods_tf(&pt[i], 0.6f, 0)));
         if (isfloor((int)floorf(sx), (int)floorf(sz)) && !door_near((int)floorf(sx), (int)floorf(sz)) && q % 4) { furn(MD_STOOL, sx, 0, sz, 0); add_seat(sx, sz, yaw + 3.14159f, 0.36f); }
       }
       break;
     }
     case 'S': face_dir_open(x, z, &yaw); n = run_put(MD_SHELF, x, z, yaw, 1, 0, pt, 32);
-      for (int i = 0; i < n; i++) { put_model(MD_SHELF, &pt[i], 0); GOODS(goods_shelf(&mb, goodsKind, H32(x + i, z + i, 41), goods_tf(&pt[i], 0, 0))); put_solid(MD_SHELF, &pt[i]); }
+      for (int i = 0; i < n; i++) { put_model(MD_SHELF, &pt[i], 0); GOODS(goods_shelf(&mb, RM->goods, H32(x + i, z + i, 41), goods_tf(&pt[i], 0, 0))); put_solid(MD_SHELF, &pt[i]); }
       break;
     case 'u': face_dir_open(x, z, &yaw); n = run_put(MD_BOOKCASE, x, z, yaw, 1, 0, pt, 32);
-      for (int i = 0; i < n; i++) { put_model(MD_BOOKCASE, &pt[i], 0); GOODS(goods_shelf(&mb, goods_bookcase(Mp->id, goodsKind), H32(x + i, z + i, 41) + 9, goods_tf(&pt[i], 0, 0))); put_solid(MD_BOOKCASE, &pt[i]); }
+      for (int i = 0; i < n; i++) { put_model(MD_BOOKCASE, &pt[i], 0); GOODS(goods_shelf(&mb, goods_bookcase(Mp->id, RM->goods), H32(x + i, z + i, 41) + 9, goods_tf(&pt[i], 0, 0))); put_solid(MD_BOOKCASE, &pt[i]); }
       break;
     case 'd': face_dir_open(x, z, &yaw); n = run_put(MD_DESK, x, z, yaw, 0, 1, pt, 32); for (int i = 0; i < n; i++) put_model(MD_DESK, &pt[i], 0); break;
     case 'f': case 'P': case 'B': case '1': case '2': case '3': case '4': case '5': case '6': { /* pojedyncze meble plecami do ściany */
@@ -696,7 +730,7 @@ static void prop_tile(int x, int z, int c) {
       face_dir_open(x, z, &yaw);
       float fx = sinf(yaw), fz = cosf(yaw);
       Put p = wall_put(FM[q].md, x, z, yaw, isblock(x - (int)lroundf(fx), z - (int)lroundf(fz)));
-      if (c == 'B') { /* łóżko: model ma wezgłowie po stronie -z */ float bk = 0.495f + model_bb(MD_BED)[1] * K; p.yaw = yaw; p.x += -fx * bk + (X - p.x) * fabsf(fx); p.z += -fz * bk + (Z - p.z) * fabsf(fz); if (nbeds < 12) { beds[nbeds].x = p.x; beds[nbeds].z = p.z; beds[nbeds++].yaw = yaw; } }
+      if (c == 'B') { /* łóżko: model ma wezgłowie po stronie -z */ float bk = 0.495f + model_bb(MD_BED)[1] * K; p.yaw = yaw; p.x += -fx * bk + (X - p.x) * fabsf(fx); p.z += -fz * bk + (Z - p.z) * fabsf(fz); if (RM->nbed < 12) { RM->bed[RM->nbed].x = p.x; RM->bed[RM->nbed].z = p.z; RM->bed[RM->nbed++].yaw = yaw; } }
       if (c == '5' && h % 2) p.yaw += (h >> 4) % 2 ? 0.35f : -0.35f;
       put_model(FM[q].md, &p, 0); if (c != 'B') put_solid(FM[q].md, &p);
       if (c == '4') for (int s = -1; s <= 1; s += 2) add_seat(p.x + s * fz * 0.19f * p.sx + fx * 0.07f, p.z - s * fx * 0.19f * p.sx + fz * 0.07f, yaw, 0.21f);
@@ -732,17 +766,17 @@ static void prop_tile(int x, int z, int c) {
         #undef BAR3
         #undef GP
       }
-      if (goodsKind != GD_AKTA && h % 6 == 0) { float u_ = mb_uvXZ; mb_uvXZ = 1; cash_register(&mb, m4_mul(m4_translate(X, 0.697f, Z), m4_mul(m4_roty(yaw + SHELF_TURN), r_space()))); mb_uvXZ = u_; } /* kasa na ladzie */
+      if (RM->goods != GD_AKTA && h % 6 == 0) { float u_ = mb_uvXZ; mb_uvXZ = 1; cash_register(&mb, m4_mul(m4_translate(X, 0.697f, Z), m4_mul(m4_roty(yaw + SHELF_TURN), r_space()))); mb_uvXZ = u_; } /* kasa na ladzie */
       /* towar w gablocie: kolorowe pudełka i słoiki, rozłożone wzdłuż całego ciągu */
       int dx = along, dz = !along, w = 1;
       if (tile(x - dx, z - dz) == 'K') break;
       while (tile(x + dx * w, z + dz * w) == 'K') w++;
       int m = (int)lroundf(w / K); if (m < 1) m = 1;
-      for (int i = 0; i < m; i++) { float s = (i + 0.5f) * w / m - 0.5f; Put p = {X + dx * s, Z + dz * s, along ? SHELF_TURN : 1.5708f, fminf(K, (float)w / m)}; GOODS(goods_counter(&mb, goodsKind, H32(x + i, z + i, 41), put_tf(&p, 0.53f))); }
+      for (int i = 0; i < m; i++) { float s = (i + 0.5f) * w / m - 0.5f; Put p = {X + dx * s, Z + dz * s, along ? SHELF_TURN : 1.5708f, fminf(K, (float)w / m)}; GOODS(goods_counter(&mb, RM->goods, H32(x + i, z + i, 41), put_tf(&p, 0.53f))); }
       break;
     }
     case 'm':
-      if (goodsKind == GD_AKTA) { face_dir_open(x, z, &yaw); n = run_put(MD_CABINET, x, z, yaw, 1, 0, pt, 32); for (int i = 0; i < n; i++) put_model(MD_CABINET, &pt[i], 0); break; }
+      if (RM->goods == GD_AKTA) { face_dir_open(x, z, &yaw); n = run_put(MD_CABINET, x, z, yaw, 1, 0, pt, 32); for (int i = 0; i < n; i++) put_model(MD_CABINET, &pt[i], 0); break; }
       furn(MD_MACHINE, X, 0, Z, (h % 4) * 1.57f); break;
     case 'Y': model_add(&mb, MD_RING, X, 0, Z, 0, 1.0f, 0); break;
     case 'F': case 'I': {
@@ -771,23 +805,46 @@ static void bb_tile(int x, int z, int c) {
 
 /* ---------------------------------------------------------------- budowa */
 /* minęło kilka godzin (sen): widok i światło w oknach wnętrza od nowa; tylko gdy nie ma w nim ruchomych brył */
-void city_relight(void) { if (Mp && !Mp->city && ndyn == 0 && roomWindows) city_build(Mp); }
-void city_build(MapDef *m) {
-  Mp = m; Mw = m->w; Mh = m->h;
-  interior = m->interior;
+void city_relight(void) { if (Mp && !Mp->city && ndyn == 0 && RM->windows) city_build(Mp); }
+static void look_at(MapDef *m, Room *r) { /* na co wskazują liczniki tego pliku: miasto albo jeden z dwóch pokoi */
+  Mp = m; Mw = m->w; Mh = m->h; interior = m->interior;
   g_spaceK = interior && !m->city ? ROOM_K : 1; mb_uvXZ = 1; /* wnętrza: kafel to 1,27 m, a nie 1,9 m */
-  goodsKind = m->goods ? m->goods - 1 : goods_kind(m->id);
-  roomWindows = room_windows(m);
+  RM = r; R = m->city ? &regTown : &r->reg;
+}
+static struct { MapDef *m; Room *r; } sideOld; static Room *ready;
+int city_slot(void) { return (int)(RM - rooms); }
+void city_side(MapDef *m, int slot) { sideOld.m = Mp; sideOld.r = RM; look_at(m, &rooms[slot]); } /* na chwilę: rysowanie albo budowa drugiej strony drzwi */
+void city_side_back(void) { look_at(sideOld.m, sideOld.r); }
+static void room_build(void);
+int city_prepare(MapDef *m) { /* buduje pokój w wolnym miejscu; najbliższe city_build(m) tylko go podstawi */
+  Room *r = RM == &rooms[0] ? &rooms[1] : &rooms[0];
+  city_side(m, (int)(r - rooms)); room_build(); city_side_back(); ready = r;
+  return (int)(r - rooms);
+}
+static M4 rest_pose(const DynProp *d) { return m4_mul(m4_translate(d->x, d->y + d->he.y + 0.002f, d->z), m4_roty(d->yaw)); }
+void city_freeze(void) { /* gracz wychodzi: rzeczy zostają tam, gdzie je przesunął (fizyka zaraz zniknie) */
+  for (int i = 0; i < ndyn; i++) RM->pose[i] = physReady && kxp_body(dyn[i].body) ? kxp_matrix(dyn[i].body) : rest_pose(&dyn[i]);
+  RM->posed = 1;
+}
+void city_build(MapDef *m) {
+  Room *r = RM; tdef_init();
   physReady = 0;
-  tdef_init();
   if (m->city) { /* miasto: budowane raz, potem tylko strumieniowane */
-    R = &regTown;
+    look_at(m, RM);
     if (!coll) coll = kxc_create(Mw, Mh);
     town_build(m, coll);
     return;
   }
-  R = &regRoom;
-  nclights = nshops = nseats = ndyn = nbeds = 0;
+  if (ready && ready->m == m) { look_at(m, ready); ready = NULL; return; }
+  if (r->m != m || Mp != m) r = r == &rooms[0] ? &rooms[1] : &rooms[0]; /* poprzedni pokój zostaje: może być jeszcze widoczny za progiem */
+  ready = NULL; look_at(m, r); room_build();
+}
+static void room_build(void) {
+  MapDef *m = Mp;
+  tdef_init(); RM->m = m; RM->posed = 0;
+  RM->goods = m->goods ? m->goods - 1 : goods_kind(m->id);
+  RM->windows = room_windows(m);
+  nclights = nshops = nseats = ndyn = RM->nbed = 0;
   R->nve = 0;
   curTag = -1;
   if (coll) kxc_free(coll);
@@ -853,13 +910,13 @@ void city_build(MapDef *m) {
         addlight(x + 0.5f, Mp->ceil - 0.25f, z + 1.6f, r, g, b, 4.5f, 0);
       }
   if (g_render) {
-    if (cityMesh.vao) gm_free(&cityMesh);
-    r_shadow_dirty();
+    if (RM->mesh.vao) gm_free(&RM->mesh);
+    r_shadow_dirty(1 + city_slot());
     double t0 = kx_time_now();
-    cityMesh = gm_upload(&mb);
-    if (glassMesh.vao) { gm_free(&glassMesh); memset(&glassMesh, 0, sizeof glassMesh); }
-    if (mbg.n) glassMesh = gm_upload(&mbg);
-    if (KX_ENV("KX_MESHSTAT")) printf("[siatka] %-14s trójkąty %6d, wierzchołki %6d, światła %d, wysłanie %.1f ms\n", Mp->id, mb.n / 3, cityMesh.n, nclights, (kx_time_now() - t0) * 1000);
+    RM->mesh = gm_upload(&mb);
+    if (RM->glass.vao) { gm_free(&RM->glass); memset(&RM->glass, 0, sizeof RM->glass); }
+    if (mbg.n) RM->glass = gm_upload(&mbg);
+    if (KX_ENV("KX_MESHSTAT")) printf("[siatka] %-14s trójkąty %6d, wierzchołki %6d, światła %d, wysłanie %.1f ms\n", Mp->id, mb.n / 3, RM->mesh.n, nclights, (kx_time_now() - t0) * 1000);
   }
   mb_paint(0xFFFFFFFF, L_WHITE); mb_uvXZ = 1;
 }
@@ -913,5 +970,14 @@ void city_steam(float time) {
 
 void city_draw(void) {
   if (Mp && Mp->city) town_draw(fminf(400.0f, r_fog_far())); /* za gęstą mgłą i tak nic nie widać */
-  else { r_draw(&cityMesh, NULL, 0); if (glassMesh.vao) r_draw_glass(&glassMesh, NULL, 0x22FFFFFF); }
+  else { r_draw(&RM->mesh, NULL, 0); if (RM->glass.vao) r_draw_glass(&RM->glass, NULL, 0x22FFFFFF); }
+}
+void city_draw_frozen(void) { /* ruchome rzeczy pokoju, który nie ma teraz fizyki */
+  if (Mp->city) return;
+  for (int i = 0; i < ndyn; i++) {
+    const DynProp *d = &dyn[i]; M4 p = RM->posed ? RM->pose[i] : rest_pose(d); V3 b = v3(p.m[12], p.m[13], p.m[14]);
+    M4 m = m4_mul(p, m4_mul(m4_translate(0, -d->he.y, 0), m4_scale(d->scale, d->scale, d->scale)));
+    if (g_spaceK != 1) m = m4_mul(m4_translate(b.x, b.y, b.z), m4_mul(r_space(), m4_mul(m4_translate(-b.x, -b.y, -b.z), m)));
+    r_draw(&MODELS[d->md], &m, 0);
+  }
 }

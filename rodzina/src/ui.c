@@ -433,7 +433,7 @@ static int shopIds[MAX_ARGS], shopN, shopCur;
 static char shopTitle[48];
 void ui_shop_title(const char *t) { snprintf(shopTitle, sizeof shopTitle, "%s", t); }
 /* sklepy uliczne: szyld witryny (SIGN_TEXT) → nazwa i asortyment */
-static const struct { int sign; const char *name, *map; const char *items[7]; } SHOPS[] = {
+static const struct { int sign; const char *name, *map; const char *items[8]; } SHOPS[] = {
   {0, "Piekarnia", "s_piekarnia", {"chleb", "kawa"}},
   {1, "Delikatesy", "s_delikatesy", {"kanapka", "chleb", "kawa", "whisky"}},
   {3, "Lombard", "s_lombard", {"naboje_p", "naboje_s", "naboje_t", "kamizelka", "pistolet", "strzelba", "wytrychy"}},
@@ -444,7 +444,7 @@ static const struct { int sign; const char *name, *map; const char *items[7]; } 
   {12, "Sklep spożywczy", "s_delikatesy", {"chleb", "kanapka", "kawa"}},
   {13, "Bar chop suey", "s_chopsuey", {"ryz", "herbata"}},
   {14, "Herbaciarnia", "s_herbaciarnia", {"herbata", "ryz"}},
-  {15, "Narzędzia i broń Gina", "s_lombard", {"narzedzia", "kanister", "wytrychy", "naboje_p", "naboje_s", "kamizelka"}},
+  {15, "Narzędzia i broń Gina", "s_lombard", {"narzedzia", "kanister", "wytrychy", "lom", "naboje_p", "naboje_s", "kamizelka"}},
   {30, "Stacja benzynowa", "s_stacja", {"kanister", "narzedzia", "kawa", "kanapka"}},
 };
 const char *shop_interior(int sign) {
@@ -459,7 +459,7 @@ int shop_open_sign(int sign) {
   for (int i = 0; i < (int)(sizeof SHOPS / sizeof SHOPS[0]); i++) {
     if (SHOPS[i].sign != sign) continue;
     int n = 0;
-    while (n < 7 && SHOPS[i].items[n]) n++;
+    while (n < 8 && SHOPS[i].items[n]) n++;
     ui_open_shop((const char **)SHOPS[i].items, n);
     snprintf(shopTitle, sizeof shopTitle, "%s", SHOPS[i].name);
     return 1;
