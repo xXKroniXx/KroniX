@@ -2,6 +2,16 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## W przygotowaniu
+**macOS**
+* `platform/macos.c` — okno, OpenGL core, mysz, klawiatura, pad i dźwięk na Macu (Apple Silicon i Intel) w czystym C: biblioteki
+  systemowe ładują się przy starcie, więc aplikację można zbudować także z Linuksa (`zig cc`), bez SDK Apple.
+* `platform/macos_atrapa.c` — udawany system Apple na Linuksie: scenariusz klawiszy i myszy, zrzuty, kontrola typów wywołań.
+* `kx_pak_open` — zasoby obok programu (na Macu w `Contents/Resources`), gdzie indziej dalej wtopione w plik.
+* `g_cfg.maxPix` — limit pikseli świata 3D na ekranach Retina/4K; interfejs zostaje w pełnej ostrości.
+* Pomiar czasu karty bez liczników GPU (`glFinish` co kilkanaście klatek), także gdy sterownik zwraca same zera.
+* Kontrola zgodności: `KX_GLCHECK=1` (każde rysowanie: `glValidateProgram`, bufor, `glGetError`), `KX_DUMP_SHADERS=katalog` (shadery do `glslangValidator`).
+
 ## 2.0.0 — skany, prawdziwi ludzie, pogoda i lekkość
 **Obraz**
 * Materiały PBR ze skanów: tablice kolorów i normalnych, `r_set_material(warstwa, …)`, odbicia nieba i ulicy,

@@ -93,7 +93,7 @@ int main(int argc, char **argv) {
   /* pomiary (skrypt: „bench NAZWA KLATEK”): KX_BENCH=cpu — bez kosztu karty graficznej, KX_BENCH=gpu — każdy etap rysowania osobno */
   const char *bench = getenv("KX_BENCH");
   int cpuOnly = bench && g_render && !strcmp(bench, "cpu");
-  if (cpuOnly) gl_null_draws();
+  if (cpuOnly) gl_null_draws(); else if (g_render && KX_ENV("KX_GLCHECK")) gl_check_draws();
   for (long f = 0; f < maxFrames && !g_quit; f++) {
     g_mouse_dx = g_mouse_dy = 0;
     kx_prof_begin(KXP_UPDATE);

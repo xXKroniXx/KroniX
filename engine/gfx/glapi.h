@@ -221,11 +221,13 @@ GL_FUNCS(GLFN)
   X(void, glBeginQuery, (GLenum, GLuint)) \
   X(void, glEndQuery, (GLenum)) \
   X(void, glGetQueryObjectiv, (GLuint, GLenum, GLint *)) \
-  X(void, glGetQueryObjectui64v, (GLuint, GLenum, unsigned long long *))
+  X(void, glGetQueryObjectui64v, (GLuint, GLenum, unsigned long long *)) \
+  X(void, glValidateProgram, (GLuint))
 GL_FUNCS_OPT(GLFN)
 #undef GLFN
 
 /* zwraca 0 przy powodzeniu, inaczej nazwę brakującej funkcji przez *missing */
+void gl_check_draws(void); /* KX_GLCHECK=1: przed każdym rysowaniem glValidateProgram, po nim glGetError; łapie to, co karta w PC wybacza, a macOS nie */
 void gl_null_draws(void); /* atrapy rysowania: pomiar czasu CPU bez karty graficznej */
 int gl_load(void *(*getproc)(const char *), const char **missing);
 

@@ -2249,7 +2249,7 @@ static void draw_over(void) {
   for (int i = from; i < T.nlog; i++) {
     char lines[3][256];
     int n = text_wrap(T.log[i], 216, lines, 3);
-    for (int k = 0; k < n && y < CY + CH - 10; k++) { text_draw(248 + (k ? 6 : 0), y, lines[k], T.log[i][0] == 0xE2 ? pal('z') : pal('m')); y += 10; }
+    for (int k = 0; k < n && y < CY + CH - 10; k++) { text_draw(248 + (k ? 6 : 0), y, lines[k], (unsigned char)T.log[i][0] == 0xE2 ? pal('z') : pal('m')); y += 10; }
   }
   (void)from;
 }

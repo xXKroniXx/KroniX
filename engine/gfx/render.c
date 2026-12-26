@@ -556,6 +556,8 @@ static void gl_err(const char *what, const char *name, const char *log) {
 
 static unsigned compile(const char *vs, const char *fs, const char *name) {
   unsigned p = glCreateProgram();
+  if (KX_ENV("KX_DUMP_SHADERS")) for (int i = 0; i < 2; i++) { /* do sprawdzenia glslangValidatorem: sterowniki bywają bardziej wyrozumiałe niż norma */
+    char f[400]; snprintf(f, sizeof f, "%s/%s.%s", KX_ENV("KX_DUMP_SHADERS"), name, i ? "frag" : "vert"); FILE *o = fopen(f, "w"); if (o) { fputs(i ? fs : vs, o); fclose(o); } }
   const char *src[2] = {vs, fs};
   GLenum ty[2] = {GL_VERTEX_SHADER, GL_FRAGMENT_SHADER};
   for (int i = 0; i < 2; i++) {
@@ -669,7 +671,8 @@ static unsigned make_tex(int w, int h, GLenum ifmt, GLenum fmt, GLenum type, int
 static void create_targets(void) {
   destroy_targets();
   int sc = g_cfg.scale < 40 ? 40 : g_cfg.scale > 100 ? 100 : g_cfg.scale;
-  R.rw = g_winW * sc / 100; R.rh = g_winH * sc / 100;
+  float q = sc / 100.0f, px = (float)g_winW * g_winH; if (g_cfg.maxPix > 0 && px > g_cfg.maxPix) q *= sqrtf(g_cfg.maxPix / px);
+  R.rw = (int)(g_winW * q); R.rh = (int)(g_winH * q);
   if (R.rw < 64) R.rw = 64;
   if (R.rh < 64) R.rh = 64;
   /* HDR (rozwiązany) */
@@ -1042,16 +1045,30 @@ static void gmark(int id) {
   if (!gmOn) return;
   glFinish(); double t = kx_time_now(); if (id >= 0) kx_prof_add(id, (t - gmT) * 1000.0); gmT = t;
 }
+/* Bez liczników czasu na karcie (macOS, stare sterowniki) co kilkanaście klatek mierzymy jedną zegarem procesora:
+ * od pierwszego polecenia do glFinish. Tak samo, gdy liczniki są, ale zwracają same zera. */
+static int gpuProbe, gpuProbeN, gpuZero; static double gpuProbeT;
+static void gpu_probe_begin(void) { gpuProbeT = ++gpuProbeN % 15 == 0 ? kx_time_now() : 0; }
+static void gpu_probe_end(void) {
+  if (gpuProbeT <= 0) return;
+  glFinish(); double ms = (kx_time_now() - gpuProbeT) * 1000; gpuProbeT = 0; if (ms > 200) return;
+  dynGpu += (ms - dynGpu) * 0.35; kx_prof_add(KXP_GPU, ms);
+}
 static void gpu_query_begin(void) {
   if (gpuQok < 0) {
     gpuQok = glGenQueries && glBeginQuery && glEndQuery && glGetQueryObjectiv && glGetQueryObjectui64v && !getenv("KX_NOGPUTIMER");
-    if (gpuQok) glGenQueries(4, gpuQ);
+#ifdef __APPLE__
+    gpuQok = 0; /* OpenGL nad Metalem: liczniki czasu są niewiarygodne */
+#endif
+    if (gpuQok) glGenQueries(4, gpuQ); else gpuProbe = 1, gpuQok = 1;
   }
-  if (!gpuQok || gpuQn >= 4) return;
+  if (gpuProbe) { gpu_probe_begin(); return; }
+  if (gpuQn >= 4) return;
   glBeginQuery(GL_TIME_ELAPSED, gpuQ[(gpuQi + gpuQn) & 3]);
   gpuOpen = 1;
 }
 static void gpu_query_end(void) {
+  if (gpuProbe) { gpu_probe_end(); return; }
   if (!gpuOpen) return;
   glEndQuery(GL_TIME_ELAPSED);
   gpuOpen = 0;
@@ -1064,6 +1081,7 @@ static void gpu_query_end(void) {
     unsigned long long ns = 0;
     glGetQueryObjectui64v(gpuQ[gpuQi], GL_QUERY_RESULT, &ns);
     double ms = ns / 1e6;
+    if (ns) gpuZero = 0; else if (++gpuZero > 60) { gpuProbe = 1; gpuQn = 0; return; }
     kx_prof_add(KXP_GPU, ms);
     dynGpu += (ms - dynGpu) * 0.1;
     gpuQi = (gpuQi + 1) & 3;
@@ -1920,7 +1938,7 @@ void r_frame_end(void) {
   glUniform1f(uloc(R.final, "uFlash"), R.grade[3]);
   glUniform2f(uloc(R.final, "uRes"), (float)g_winW, (float)g_winH);
   glUniform1f(uloc(R.final, "uFxaa"), g_cfg.fxaa && !R.msaaActive ? 1.0f : 0.0f);
-  glUniform1f(uloc(R.final, "uSharp"), g_cfg.scale >= 100 ? 0.0f : fminf(1.1f, (100 - g_cfg.scale) * 0.03f));
+  glUniform1f(uloc(R.final, "uSharp"), R.rw >= g_winW ? 0.0f : fminf(1.1f, (100 - 100.0f * R.rw / g_winW) * 0.03f));
   glBindTexture(GL_TEXTURE_2D, src);
   for (int i = 1; i <= 3; i++) {
     glActiveTexture(GL_TEXTURE0 + i);

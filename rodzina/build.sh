@@ -1,5 +1,5 @@
 #!/bin/sh
-# Buduje grę: KroniX_Rodzina.exe (Windows) oraz kronix_test (Linux, testy).
+# Buduje grę: KroniX_Rodzina.exe (Windows) oraz kronix_test (Linux, testy). „sh build.sh mac” — KroniX_Rodzina_Mac.zip.
 # Silnik KroniX Engine jest w ../engine (wspólny dla gier KroniX).
 set -e
 cd "$(dirname "$0")"
@@ -24,19 +24,36 @@ compile() { # compile KATALOG KOMPILATOR "FLAGI" PLIKI... -> build/KATALOG/*.o
     printf '%s: %s build.sh %s\n\t@%s %s -MMD -c %s -o %s\n-include %s\n' "$o" "$f" "$extra" "$cc" "$fl" "$f" "$o" "${o%.o}.d" >> "$mk"
   done
   printf 'all:%s\n' "$objs" >> "$mk"
-  make -s -j"$JOBS" -f "$mk" all
+  make -s $KX_MAKE -j"$JOBS" -f "$mk" all
   OBJS=$objs
 }
-if [ "$1" != "win" ]; then
+if [ "$1" != "win" ] && [ "$1" != "mac" ] && [ "$1" != "atrapa" ]; then
   OSM=$(ls /usr/lib/x86_64-linux-gnu/libOSMesa.so* 2>/dev/null | head -1)
   compile o_linux gcc "$CFLAGS -g" $SRC $KX_PLAT_LINUX
   gcc $OBJS $OSM -lm -o build/kronix_test
 fi
-if [ "$1" != "linux" ] && command -v x86_64-w64-mingw32-gcc >/dev/null; then
+if [ "$1" != "linux" ] && [ "$1" != "mac" ] && [ "$1" != "atrapa" ] && command -v x86_64-w64-mingw32-gcc >/dev/null; then
   x86_64-w64-mingw32-windres res/kronix.rc -O coff -o build/kronix_res.o
   compile o_win x86_64-w64-mingw32-gcc "$CFLAGS" $SRC $KX_PLAT_WIN
   x86_64-w64-mingw32-gcc -mwindows -static $OBJS build/kronix_res.o $KX_LIBS_WIN -o build/KroniX_Rodzina.exe
   x86_64-w64-mingw32-strip build/KroniX_Rodzina.exe
   cp build/KroniX_Rodzina.exe KroniX_Rodzina.exe
+fi
+# Mac: na Macu zwykły clang, na innym systemie zig cc (zmienna ZIG albo pip install ziglang).
+if [ "$1" = "mac" ]; then
+  MF="$CFLAGS -DKX_APP_NAME='\"KroniX Rodzina\"' -DKX_APP_TITLE='\"KroniX: Rodzina\"'"
+  if [ "$(uname)" = "Darwin" ]; then CA="clang -arch arm64 -mmacosx-version-min=11.0"; CI="clang -arch x86_64 -mmacosx-version-min=10.14"
+  else Z=${ZIG:-"python3 -m ziglang"}; CA="$Z cc -target aarch64-macos.11.0 -fno-sanitize=undefined"; CI="$Z cc -target x86_64-macos.11.0 -fno-sanitize=undefined"; fi
+  compile o_mac_arm "$CA" "$MF" $SRC $KX_PLAT_MAC; $CA $OBJS -o build/mac_arm64
+  compile o_mac_intel "$CI" "$MF" $SRC $KX_PLAT_MAC; $CI $OBJS -o build/mac_x86_64
+  python3 tools/mac_app.py build/mac_arm64 build/mac_x86_64 build/assets.pak KroniX_Rodzina_Mac.zip
+fi
+# Atrapa macOS: warstwa platform/macos.c uruchomiona na Linuksie (patrz engine/platform/macos_atrapa.c)
+if [ "$1" = "atrapa" ]; then
+  OSM=$(ls /usr/lib/x86_64-linux-gnu/libOSMesa.so* 2>/dev/null | head -1)
+  compile o_linux gcc "$CFLAGS -g" $SRC; O1=$OBJS
+  compile o_atrapa gcc "$CFLAGS -g -D_GNU_SOURCE -DKX_APP_NAME='\"KroniX Rodzina\"' -Ddlopen=atrapa_dlopen -Ddlsym=atrapa_dlsym -Ddlerror=atrapa_dlerror" $KX_PLAT_MAC
+  O1="$O1 $OBJS"; compile o_atrapa2 gcc "$CFLAGS -g" $KX_ROOT/platform/macos_atrapa.c
+  gcc $O1 $OBJS $OSM -lm -o build/kronix_mac_atrapa
 fi
 echo "OK"

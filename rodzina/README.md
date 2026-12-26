@@ -2,7 +2,7 @@
 
 Gra 3D z widokiem z pierwszej osoby (FPP) + **tycoon mafii**. Chicago, Illinois, 1932–1934 — prohibicja,
 Wielki Kryzys, Wystawa Światowa i koniec ery gangsterów.
-Własny silnik w czystym C na **OpenGL 3.3** (bez zewnętrznych bibliotek), jeden plik `.exe` na Windows.
+Własny silnik w czystym C na **OpenGL 3.3** (bez zewnętrznych bibliotek): jeden plik `.exe` na Windows i aplikacja na Maca.
 
 **Obraz:** skany prawdziwych cegieł, betonu, drewna i tkanin, ludzie na anatomicznych siatkach z nagranym ruchem,
 zmienna pogoda (słońce, mgła, ulewa, śnieg, kałuże, które schną), neony i latarnie, cienie i odbicia.
@@ -17,6 +17,15 @@ klaksony, gwar w lokalach, zegar w gabinecie, syrena mgłowa w dokach.
 1. Pobierz `KroniX_Rodzina.exe` (ten folder) na komputer z Windows.
 2. Kliknij dwa razy. Jeśli Windows SmartScreen zapyta — „Więcej informacji” → „Uruchom mimo to”.
 3. Zapis gry trafia do pliku `kronix_rodzina_zapis.txt` obok .exe, ustawienia do `kronix_rodzina_ustawienia.txt`.
+
+### Mac (macOS 11 lub nowszy, Apple Silicon i Intel)
+1. Pobierz `KroniX_Rodzina_Mac.zip` (ten folder) i kliknij dwa razy, żeby rozpakować.
+2. Kliknij dwa razy „KroniX Rodzina”. Za pierwszym razem macOS zatrzyma niesprawdzoną aplikację: kliknij „Gotowe”, potem
+   **Ustawienia systemowe → Prywatność i ochrona → Otwórz mimo to**. Pyta tylko raz.
+3. Gdyby pisał, że aplikacja jest uszkodzona: w Terminalu wpisz `xattr -dr com.apple.quarantine ` (ze spacją na końcu),
+   przeciągnij ikonę gry do okna i wciśnij Enter.
+4. Różnice w sterowaniu: celowanie i garda także klawiszem **Option**, pełny ekran **Ctrl+Cmd+F**, wyjście **Cmd+Q**.
+5. Zapisy, ustawienia i dziennik błędów (`kronix_log.txt`): `~/Library/Application Support/KroniX Rodzina`.
 4. Wymagana karta graficzna z OpenGL 3.3 (praktycznie każda od 2010 r.). **Jakość grafiki jest domyślnie automatyczna**:
    gra mierzy, jak radzi sobie komputer, i sama dobiera poziom, żeby było płynnie. W Opcjach możesz ustawić ją na
    stałe (Niska / Średnia / Wysoka / Ultra), zmienić pole widzenia i czułość myszy. F3 pokazuje FPS i czasy klatki.
@@ -42,6 +51,8 @@ https://github.com/xXKroniXx/KroniX/archive/refs/heads/claude/procedural-game-le
 | towar na półkach, meble mieszkań | `rodzina/src/goods.c`, `rodzina/src/furniture.c` |
 | kod gry (C) | `rodzina/src/*.c` |
 | silnik (grafika, dźwięk, kolizje) | `engine/` |
+
+**Na Macu** wystarczy dwuklik w `build_mac.command` (za pierwszym razem poprosi o instalację narzędzi Apple).
 
 **Zbudowanie .exe po zmianach** (jednorazowa instalacja, potem już tylko dwuklik):
 1. Pobierz **w64devkit** (kompilator C, bez instalacji): https://github.com/skeeto/w64devkit/releases
@@ -194,6 +205,8 @@ Pad Xbox: lewa gałka — ruch, prawa — rozglądanie, RT — strzał, LT — k
 
 ```sh
 ./build.sh          # build/kronix_test (Linux, testy) + KroniX_Rodzina.exe (mingw-w64)
+./build.sh mac      # KroniX_Rodzina_Mac.zip: na Macu clang, gdzie indziej zig cc (pip install ziglang albo ZIG=…; podpis: RCODESIGN=…)
+./build.sh atrapa   # build/kronix_mac_atrapa: warstwa macOS sprawdzana na Linuksie (scenariusz w KX_ATRAPA)
 sh tests/run.sh     # walidacja fabuły, obie ścieżki prologu, symulacja tycoona
 python3 tools/maps.py   # regeneracja data/10_mapy.txt
 # silnik: ../engine (README tam), przykład: ../engine/examples/demo

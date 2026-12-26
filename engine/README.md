@@ -1,7 +1,7 @@
 # KroniX Engine
 
 Wspólny silnik gier KroniX — czyste C99, OpenGL 3.3, zero zewnętrznych bibliotek.
-Jedna gra = jeden plik `.exe` na Windows. Silnik rozwijamy z każdą kolejną grą:
+Jedna gra = jeden plik `.exe` na Windows i jedna aplikacja `.app` na Maca. Silnik rozwijamy z każdą kolejną grą:
 to, co nowa gra wymyśli i co da się użyć ponownie, trafia tutaj (patrz `CHANGELOG.md`).
 
 Gry na silniku: **KroniX: Rodzina** (`../rodzina`) — FPP + tycoon mafii, Chicago 1932–34.
@@ -23,7 +23,7 @@ Gry na silniku: **KroniX: Rodzina** (`../rodzina`) — FPP + tycoon mafii, Chica
 | `core/kx_nav.*`, `core/kx_coll.*`, `core/kx_prof.*` | szukanie drogi, kolizje, profiler | — |
 | `third_party/` | stb_image (domena publiczna / MIT) | — |
 | `audio/` | syntezator muzyki (MML), efekty, tło dźwiękowe, pogłos, silnik auta | `kx_audio.h` |
-| `platform/` | `win32.c` (gra), `headless.c` (testy na Linuksie, OSMesa) | — |
+| `platform/` | `win32.c` (Windows), `macos.c` (Mac: Cocoa z czystego C, bez SDK), `headless.c` (testy na Linuksie, OSMesa), `macos_atrapa.c` (sprawdzanie `macos.c` na Linuksie) | — |
 | `tools/` | `make_fonts.py` — generator atlasu czcionek SDF | — |
 | `examples/demo/` | minimalna gra: od tego zaczynasz nowy projekt | — |
 

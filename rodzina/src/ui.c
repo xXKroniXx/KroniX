@@ -371,9 +371,16 @@ static void view_journal(float px, float py, float pw, float ph) {
   d2_noclip();
   if (!H.nq) d2_text(FONT_HAND, 27, x, y, "Na razie pusto. Coś się zaraz wydarzy.", 0xFF44506A);
 }
+#ifdef __APPLE__ /* gładzik nie ma wygodnego prawego przycisku, a F11 zabiera system */
+#define KEY_AIM "PPM||Option"
+#define KEY_FULL "Ctrl||Cmd||F"
+#else
+#define KEY_AIM "PPM"
+#define KEY_FULL "F11"
+#endif
 static const char *const CONTROLS[][2] = {
-  {"W||A||S||D|ruch|Shift|bieg|Ctrl|kucanie|Spacja|skok", "LPM|cios / strzał|PPM|garda / celowanie|R|przeładuj|KOL|zmiana broni"},
-  {"E|rozmowa, drzwi, auto|H|ulecz się|Tab|ekwipunek|K|Księga Rodziny", "M|plan miasta|N|koniec dnia|C|kamera w aucie|F11|pełny ekran"},
+  {"W||A||S||D|ruch|Shift|bieg|Ctrl|kucanie|Spacja|skok", "LPM|cios / strzał|" KEY_AIM "|garda / celowanie|R|przeładuj|KOL|zmiana broni"},
+  {"E|rozmowa, drzwi, auto|H|ulecz się|Tab|ekwipunek|K|Księga Rodziny", "M|plan miasta|N|koniec dnia|C|kamera w aucie|" KEY_FULL "|pełny ekran"},
 };
 static void view_options(void) {
   static const char *const names[NOPTS] = {"Głośność", "Czułość myszy", "Jakość grafiki", "Pole widzenia", "Kołysanie kamery", "Kamera w aucie (C)", "Dynamiczna rozdzielczość", "Licznik FPS (F3)", "Pełny ekran (F11)"};

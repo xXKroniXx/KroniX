@@ -1,5 +1,5 @@
 /* KroniX Engine — profiler klatki (patrz kx_prof.h). */
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__)
 #define _POSIX_C_SOURCE 199309L /* clock_gettime w trybie -std=c99 */
 #endif
 #include "kx_prof.h"

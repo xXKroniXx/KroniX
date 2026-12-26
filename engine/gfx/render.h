@@ -111,6 +111,7 @@ typedef struct {
   int texLow;      /* 1 = tekstury o połowę mniejsze: szybciej na zintegrowanych kartach; pamięć zwalnia się po ponownym starcie */
   float detail;    /* mnożnik odległości, w których znikają drobiazgi (1 = zwykłe) */
   int shadows;     /* cienie słońca: 0 brak, 1 = mapa 1024, 2 = 2048, 3 = 2048 z miększą krawędzią */
+  int maxPix;      /* najwięcej pikseli świata 3D przy skali 100 (0 = bez limitu): na ekranach Retina i 4K ostry zostaje interfejs, a karta nie liczy tego, czego nie widać */
 } RCfg;
 extern RCfg g_cfg;
 

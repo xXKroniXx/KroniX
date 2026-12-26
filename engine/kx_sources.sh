@@ -6,3 +6,4 @@ KX_PAK="$KX_ROOT/core/kx_pak.c" # opcjonalnie: zasoby z build/assets.pak
 KX_PLAT_LINUX="$KX_ROOT/platform/headless.c"
 KX_PLAT_WIN="$KX_ROOT/platform/win32.c"
 KX_LIBS_WIN="-lopengl32 -lgdi32 -lwinmm -luser32"
+KX_PLAT_MAC="$KX_ROOT/platform/macos.c" # bez bibliotek przy łączeniu: Cocoa i OpenGL ładują się przy starcie

@@ -56,7 +56,7 @@ static void t_eyes(void) {
     for (int y = 0; y < 128; y++)
       for (int x = 0; x < 128; x++) {
         float dx = (x - 64) / 25.0f, dy = (y - 62) / 64.0f, d = sqrtf(dx * dx + dy * dy);
-        C4 c = mixc(rgb(0xF4F0EA), rgb(0xD8A8A0), fminf(1, fabsf(x - 64) / 64.0f) * 0.4f);
+        C4 c = mixc(rgb(0xF4F0EA), rgb(0xD8A8A0), fminf(1, fabsf(x - 64.0f) / 64.0f) * 0.4f);
         if (d < 1) {
           c = mulc(rgb(IR[q]), 0.75f + 0.75f * d + 0.25f * (rnd01((int)(atan2f(dy, dx) * 14 + 50), q, 65) - 0.5f));
           if (d > 0.86f) c = mulc(c, 0.5f);

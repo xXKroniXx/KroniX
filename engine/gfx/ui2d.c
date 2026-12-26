@@ -67,11 +67,13 @@ static unsigned compile2(const char *vs, const char *fs) {
     glCompileShader(s);
     GLint ok;
     glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
-    if (!ok) { char log[1024]; glGetShaderInfoLog(s, 1024, NULL, log); fprintf(stderr, "ui shader: %s\n", log); }
+    if (!ok) { char log[900]; glGetShaderInfoLog(s, sizeof log, NULL, log); fprintf(stderr, "ui shader: %s\n", log); if (!g_glError[0]) snprintf(g_glError, 1024, "shader ui:\n%s", log); }
     glAttachShader(p, s);
     glDeleteShader(s);
   }
   glLinkProgram(p);
+  GLint ok = 0; glGetProgramiv(p, GL_LINK_STATUS, &ok);
+  if (!ok && !g_glError[0]) { char log[900]; glGetProgramInfoLog(p, sizeof log, NULL, log); snprintf(g_glError, 1024, "link ui:\n%s", log); }
   return p;
 }
 

@@ -257,6 +257,7 @@ void game_debug(const char *cmdline) {
     else if (!strcmp(t[1], "scale")) r_set_quality_scale(v);
     else if (!strcmp(t[1], "detail")) g_cfg.detail = v / 100.0f; /* w procentach */
     else if (!strcmp(t[1], "auto")) g_cfg.autoq = g_cfg.dynres = v;
+    else if (!strcmp(t[1], "jakosc")) quality_apply(v); /* 0 niska .. 3 ultra */
   }
   else if (!strcmp(t[0], "mark") && n >= 3) world_marker_set(W.map, atoi(t[1]), atoi(t[2]), NULL);
   else if (!strcmp(t[0], "night") && n >= 2) { H.clock = atoi(t[1]) ? 23 * 60 : 12 * 60; clock_weather_rain(n > 2 ? (float)atof(t[2]) : 0.0f); }
