@@ -261,7 +261,8 @@ float world_ground(float x, float z);
 float world_ground_at(float x, float y, float z); /* y rozstrzyga: na wiadukcie czy pod nim */
 /* town.c: duże miasto */
 void city_stream(float x, float z, int sync);     /* wczytaj kwartały wokół punktu (sync: od razu wszystkie) */
-int town_wide(void);   /* bieżąca mapa to nowe miasto 5 x 5 km */
+int town_wide(void);
+const char *miasto_street(int i);   /* bieżąca mapa to nowe miasto 5 x 5 km */
 int town_active(void);
 int town_level(float x, float y, float z);        /* 1 = na wiadukcie (nie dotyczą kafle pod spodem) */
 int town_barrier(float x, float y, float z, float r, float *nx, float *nz, float *depth);

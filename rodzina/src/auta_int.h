@@ -23,6 +23,7 @@ typedef struct {
   float s, q;
   int park, keep;     /* zaparkowane: indeks miejsca + 1; keep = nie usuwaj (auto gracza) */
   int stuckT, hornT;
+  int stopN, waitN;   /* przed którym skrzyżowaniem (numer + 1) stanął na znaku STOP; ile klatek ustępuje */
   float shockT;       /* kierowca po stłuczce: stoi na hamulcu, zanim ruszy dalej */
   float crashT, avoidT, missT, stallT; float creepT;
   int misHold;                   /* auto fabularne czeka, aż gracz ruszy */

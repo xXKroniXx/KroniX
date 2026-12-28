@@ -110,7 +110,7 @@ static void t_sidewalk(void) {
       if (e2 < e) e = e2;
       if (e < 1) { c = mulc(c, 0.74f); h = 0.6f; }
       else if (e < 3) c = mulc(c, 0.93f);
-      c.a = 0.2f + (st > 0.66f ? 0.45f : 0);
+      c.a = 0.2f;
       PX(x, y) = c;
       HX(x, y) = h;
     }
@@ -1156,26 +1156,50 @@ static void t_ghost(void) {
       p->a = w > 0.62f || (y % 32 < 2 && w > 0.4f) ? 0.0f : 0.9f;
     }
 }
+const char *miasto_street(int i); /* miasto.c */
 static const char *STREETS[] = {"Grand Avenue", "Chicago Avenue", "Kinzie Street", "Fulton Street", "Wacker Drive", "Lake Street", "Taylor Street",
   "Jackson Boulevard", "Roosevelt Road", "Cermak Road", "35th Street", "Ashland Avenue", "Halsted Street", "Wells Street", "State Street", "Wabash Avenue",
   "Michigan Avenue", "Packers Avenue", "Western Avenue", "Paulina Street", "Racine Avenue",
   "Grand", "Quincy", "Chinatown", "Ashland", "Halsted", "State/Lake", "Roosevelt"}; /* stacje kolejki */
+#define NSTR ((int)(sizeof STREETS / sizeof STREETS[0]))
+/* k-ta nazwa: najpierw stara lista (wiersz = numer), potem ulice nowego miasta; 64 na warstwę, w trzeciej 48 */
+static const char *street_name(int k) { return k < NSTR ? STREETS[k] : k < 32 ? NULL : miasto_street(k - 32); }
+int street_sign_uv(const char *name, int *layer, float uv[4]) {
+  for (int k = 32; k < 176; k++) { const char *s = street_name(k); if (!s) break; if (strcmp(s, name)) continue;
+    int l = k / 64, q = k % 64; *layer = l == 0 ? L_STREETS : l == 1 ? L_STREETS2 : L_STREETS3; uv[0] = (q >> 5) * 0.5f; uv[2] = uv[0] + 0.5f; uv[1] = (q & 31) / 32.0f; uv[3] = uv[1] + 1 / 32.0f;
+    if (l == 2) { uv[0] = q / 24 * 0.5f; uv[2] = uv[0] + 0.5f; uv[1] = (q % 24) / 32.0f; uv[3] = uv[1] + 1 / 32.0f; } return 1; }
+  return 0;
+}
 int street_sign_row(const char *name) {
   for (int i = 0; i < (int)(sizeof STREETS / sizeof STREETS[0]); i++) if (!strcmp(STREETS[i], name)) return i;
   return -1;
 }
-static void t_streets(void) { /* 32 wiersze po 16 px, tekst na połowie szerokości rozciągnięty w UV */
+static void znaki(void) { /* STOP, ograniczenia prędkości, parking, blacha od tyłu */
+  for (int y = 384; y < 512; y++) for (int x = 0; x < 512; x++) {
+    int k = x / 128; float u = (x % 128 + 0.5f) / 64 - 1, v = (y - 384 + 0.5f) / 64 - 1, a = fmaxf(fmaxf(fabsf(u), fabsf(v)), (fabsf(u) + fabsf(v)) * 0.7071f), n = fbm(x / 512.0f, y / 512.0f, 20, 3, 77); C4 c = rgb(0xF0ECDE);
+    if (k == 0 || k == 3) { c = k ? rgb(0x8A8C8E) : a > 0.90f || a < 0.84f ? rgb(0xE8B428) : rgb(0x1A1814); c = mulc(c, 0.9f + 0.15f * n); c.a = a < 0.97f ? 0.9f : 0; }
+    else if (k == 2) { float e = fmaxf(fabsf(u), fabsf(v)); c = e > 0.93f || e < 0.86f ? rgb(0x1E4A8A) : rgb(0xF0ECDE); c.a = 0.6f; }
+    else { float fx = fmodf(x - 128, 128 / 3.0f) / (128 / 3.0f), fy = fmodf((float)(y - 384), 64) / 64; float e = fminf(fminf(fx, 1 - fx) * 42.7f, fminf(fy, 1 - fy) * 64); c = e < 1.5f || e > 3.0f ? rgb(0xF0ECDE) : rgb(0x1A1814); c = mulc(c, 0.92f + 0.12f * n); c.a = 0.6f; }
+    PX(x, y) = c;
+  }
+  text_center(FONT_BOLD, 44, 64, 384 + 80, "STOP", rgb(0x1A1814), 1, 0.05f); text_center(FONT_SERIF, 118, 320, 384 + 104, "P", rgb(0xF4F0E4), 0, 0.05f);
+  static const char *V[6] = {"15", "20", "30", "35", "40", "50"};
+  for (int k = 0; k < 6; k++) { float cx = 128 + (k % 3 + 0.5f) * 128 / 3.0f; int y0 = 384 + k / 3 * 64; text_center(FONT_BOLD, 11, cx, y0 + 16, "SPEED", rgb(0x1A1814), 0, 0.02f); text_center(FONT_BOLD, 11, cx, y0 + 27, "LIMIT", rgb(0x1A1814), 0, 0.02f); text_center(FONT_BOLD, 34, cx, y0 + 55, V[k], rgb(0x1A1814), 0, 0.03f); }
+}
+static void t_streets(int lay) { /* 32 wiersze po 16 px w dwóch kolumnach, tekst na połowie szerokości rozciągnięty w UV */
   C4 bg = rgb(0x16261E);
   bg.a = 0.5f;
   fill(bg, 0.5f);
-  for (int i = 0; i < (int)(sizeof STREETS / sizeof STREETS[0]); i++) {
+  if (lay == 2) znaki();
+  for (int q = 0; q < (lay == 2 ? 48 : 64); q++) {
+    const char *STR = street_name(lay * 64 + q); int i = lay == 2 ? q % 24 : q & 31, kol = lay == 2 ? q / 24 : q >> 5; if (!STR) continue;
     char b[32];
     int n = 0;
-    for (const char *p = STREETS[i]; *p && n < 31; p++) b[n++] = (char)(*p >= 'a' && *p <= 'z' ? *p - 32 : *p);
+    for (const char *p = STR; *p && n < 31; p++) b[n++] = (char)(*p >= 'a' && *p <= 'z' ? *p - 32 : *p);
     b[n] = 0;
     float sz = 15;
     while (text_w(FONT_BOLD, sz, b, 1) > 248) sz -= 0.5f;
-    text_center(FONT_BOLD, sz, 128, i * 16 + 13, b, rgb(0xF4F0E4), 1, 0.05f);
+    text_center(FONT_BOLD, sz, 128 + kol * 256, i * 16 + 13, b, rgb(0xF4F0E4), 1, 0.05f);
   }
 }
 /* elewacje z daleka (LOD): 1 kratka = 1 przęsło x 1 piętro; 8 x 8 przęseł w warstwie */
@@ -1384,7 +1408,9 @@ void tex_generate(void) {
       case L_MULLION: t_mullion(); break;
       case L_GARAGE: t_garage(); break;
       case L_GHOST: t_ghost(); break;
-      case L_STREETS: t_streets(); break;
+      case L_STREETS: t_streets(0); break;
+      case L_STREETS2: t_streets(1); break;
+      case L_STREETS3: t_streets(2); break;
       case L_FAR_BRICK: t_far(0); break;
       case L_FAR_STONE: t_far(1); break;
       case L_FAR_DECO: t_far(2); break;

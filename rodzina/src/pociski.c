@@ -52,7 +52,7 @@ static int layer_mat(int l) {
     case L_TIRE: return M_RUBBER;
     case L_GRASS: case L_WILDGRASS: case L_DIRT: return M_EARTH;
     case L_SAND: case L_GRAVEL: return M_SAND;
-    case L_ASPHALT: case L_SIDEWALK: case L_COBBLE: case L_STREETS: return M_ROAD;
+    case L_ASPHALT: case L_SIDEWALK: case L_COBBLE: return M_ROAD;
     case L_PLASTER: case L_WALLPAPER_RED: case L_WALLPAPER_GREEN: case L_WP_FLORAL: case L_WP_DAMASK: case L_WP_STRIPE: case L_CARPET: return M_PLASTER;
   }
   if (l >= L_PROP0 && l <= L_PROP_LAST) return M_WOOD;

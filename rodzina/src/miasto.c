@@ -24,12 +24,23 @@ static short *siatka16(Sek s, int gn) { /* młodsze bajty, potem starsze; różn
   return o;
 }
 static float roadh(void *ctx, float x, float z) { (void)ctx; return mi_terrain(x, z); }
+static u8 *Raw; static int RawN; /* rozpakowany plik: trzymany od pierwszego użycia do wczytania mapy */
+static u8 *surowe(int *n) {
+  int len = 0, hint; if (Raw || Md) { *n = RawN; return Raw; }
+  const u8 *d = kx_asset("miasto.bin", &len); if (!d || len < 16) return NULL;
+  memcpy(&hint, d + 4, 4); Raw = kx_inflate(d + 8, len - 8, hint, &RawN);
+  if (!Raw || RawN != hint || memcmp(Raw, "KXM1", 4)) { kx_jpg_free(Raw); Raw = NULL; return NULL; }
+  *n = RawN; return Raw;
+}
+const char *miasto_street(int i) { /* i-ta nazwa ulicy (bez powtórzeń) albo NULL; działa już przed wczytaniem mapy (tekstury tabliczek) */
+  static const char *nm[200]; static char buf[6000]; static int n = -1;
+  if (n < 0) { n = 0; int rl = 0, bn = 0; u8 *raw = surowe(&rl); if (!raw) return NULL; Sek o = sek(raw, rl, "ODCI"), t = sek(raw, rl, "NAPI");
+    for (int e = 0; e < o.n / 16 && n < 200; e++) { u16 q; memcpy(&q, o.p + e * 16 + 6, 2); if (q >= t.n) continue; const char *s = (const char *)t.p + q; int k = 0, l = (int)strlen(s); while (k < n && strcmp(nm[k], s)) k++; if (k < n || !l || bn + l + 1 > (int)sizeof buf) continue; memcpy(buf + bn, s, (size_t)l + 1); nm[n++] = buf + bn; bn += l + 1; } }
+  return i >= 0 && i < n ? nm[i] : NULL;
+}
 int miasto_load(void) {
-  int len = 0, rl = 0, hint; const u8 *d = kx_asset("miasto.bin", &len);
   if (Md) return 1;
-  if (!d || len < 16 || S.nmaps >= MAX_MAPS) return 0;
-  memcpy(&hint, d + 4, 4);
-  u8 *raw = kx_inflate(d + 8, len - 8, hint, &rl); if (!raw || rl != hint || memcmp(raw, "KXM1", 4)) { kx_jpg_free(raw); return 0; }
+  int rl = 0; u8 *raw = surowe(&rl); if (!raw || S.nmaps >= MAX_MAPS) return 0;
   Miasto *m = Md = (Miasto *)calloc(1, sizeof *m); int nag[4]; Sek s = sek(raw, rl, "NAGL"); memcpy(nag, s.p, 16);
   m->w = nag[0]; m->h = nag[1]; m->c = nag[2]; m->gn = nag[3];
   m->hy = siatka16(sek(raw, rl, "WYSO"), m->gn); m->wl = siatka16(sek(raw, rl, "POZW"), m->gn);
@@ -74,7 +85,7 @@ int miasto_load(void) {
     float f[7]; u16 q[2]; memcpy(f, s.p + i * 32, 28); memcpy(q, s.p + i * 32 + 28, 4); CDeco *o = &g->deco[i];
     o->kind = (u8)q[0]; o->x = f[0]; o->z = f[1]; o->yaw = f[5]; o->s = f[6] > 0 ? f[6] : 1; int k = CELL(o->x, o->z); m->dnext[i] = m->dcell[k]; m->dcell[k] = i;
   }
-  kx_jpg_free(raw);
+  kx_jpg_free(raw); Raw = NULL;
   if (!m->hy || !m->wl || !m->tile || !m->sd) { S.nmaps--; free(m); Md = NULL; return 0; }
   kxr_init(r);
   for (int i = 0; i < r->nbr; i++) { KxrBridge *b = &r->br[i]; float x, z, dx, dz; kxr_pt(r, b->e, b->s0, &x, &z, &dx, &dz); b->y0 = mi_terrain(x, z); kxr_pt(r, b->e, b->s1, &x, &z, &dx, &dz); b->y1 = mi_terrain(x, z); }
@@ -207,7 +218,7 @@ static void ground(float x0, float z0, float x1, float z1, int st, int lod) {
 }
 
 /* ---------------------------------------------------------------- ulice */
-static void road_style(void *ctx, const KxRoads *r, int e, KxrStyle *s) {
+void mi_road_style(void *ctx, const KxRoads *r, int e, KxrStyle *s) {
   (void)ctx; const KxrEdge *E = &r->edge[e]; float x, z, dx, dz; kxr_pt(r, e, E->len * 0.5f, &x, &z, &dx, &dz); int t = ztyp(x, z), p = E->prof;
   s->road = L_ASPHALT; s->walk = L_SIDEWALK; s->curb = L_GRANITE; s->lawn = L_GRASS; s->paint = L_PAINT; s->med = L_GRASS;
   s->croad = 0xFFFFFFFF; s->cwalk = 0xFFFFFFFF; s->ccurb = 0xFFF0ECE4; s->clawn = 0xFFF4F6E8; s->cline = 0xFFD8D4C8; s->caxis = 0xFFD8B45A; s->uroad = 0.45f; s->uwalk = 0.5f; s->wear = 120; s->zebra = 1;
@@ -216,6 +227,7 @@ static void road_style(void *ctx, const KxRoads *r, int e, KxrStyle *s) {
   if (p == 0) { s->road = bruk || t == DT_LOOP || t == DT_OBRZEZE ? L_COBBLE : L_GRAVEL; s->croad = 0xFFD8D0C4; s->uroad = 0.7f; }
   else if (p == 7) { s->road = L_DIRT; s->croad = 0xFFFFFFFF; s->uroad = 0.4f; }
   else if (p == 1 && bruk) { s->road = L_COBBLE; s->croad = 0xFFD4CCC4; s->uroad = 0.8f; }
+  if (r->prof[p].walk <= 0) { s->walk = p == 7 ? L_DIRT : L_GRAVEL; s->cwalk = p == 7 ? 0xFFB8A890 : 0xFFD8CCB8; s->uwalk = 0.5f; }
   if (p >= 2 && p <= 4) s->zebra = 2;
   if (p == 1 || p == 2) switch (t) { case DT_ZACHOD: case DT_ZACHODB: case DT_POLUDNIE: case DT_KENWOOD: case DT_GOLD: case DT_OLDTOWN: case DT_BEVERLY: case DT_WILLE: case DT_MIASTECZKO: s->lawnw = p == 1 ? 0.75f : 0.9f; break; default: break; }
 }
@@ -254,7 +266,19 @@ static void trees(float x0, float z0, float x1, float z1, int lev) {
   }
   for (int z = (int)z0; z < (int)z1; z++) for (int x = (int)x0; x < (int)x1; x++) {
     float X, Z; int k; uint32_t h; if (!mi_tree(x, z, &X, &Z, &k, &h)) continue;
-    int d = Md->las[gi(X, Z)] & 127; tree_add(X, mi_terrain(X, Z) - 0.03f, Z, k, lev ? (d > 5 ? 2 : 1) : 0, h);
+    int d = Md->las[gi(X, Z)] & 127; tree_add(X, mi_terrain(X, Z) - 0.03f, Z, k, lev ? (d > 5 ? 2 : 1) : d > 4 && (h >> 25 & 3) ? 3 : 0, h);
+  }
+}
+
+static void grass(float x0, float z0, float x1, float z1) { /* kępy trawy, paprocie i krzewy tuż przy graczu */
+  for (int z = (int)z0; z < (int)z1; z++) for (int x = (int)x0; x < (int)x1; x++) {
+    int c = tl(x, z); if (c != ';' && c != '{' && c != '"' && c != '(') continue; uint32_t h = H32(x, z, 311); int pole = c == '('; if (h % 9 >= (c == '"' ? 2u : pole ? 9u : 4u)) continue;
+    int big = !pole && c != '"' && h % 23 == 0, qd = big ? 2 : h >> 23 & 1; float cx = x + 0.15f + (h >> 16 & 7) * 0.1f, cz = z + 0.15f + (h >> 19 & 7) * 0.1f; KxrHit q; if (kxr_query(&Md->road, cx, cz, &q) || mi_sd(cx, cz) > -0.4f) continue;
+    float qu = (qd & 1) * 0.5f, qv = (qd >> 1) * 0.5f, a = (h >> 5 & 31) * 0.2f, r = 0.17f + (h >> 10 & 7) * 0.016f, hh = 0.12f + (h >> 13 & 7) * 0.018f, y = mi_terrain(cx, cz) - 0.02f;
+    if (big) { r *= 2.2f; hh *= 3.0f; } else if (pole) { r *= 1.3f; hh *= 2.1f; } else if (c == '{') hh *= 1.3f;
+    mb_paint(big ? 0xFFA0B084 : pole ? 0xFFF0D898 : c == '"' ? 0xFFDCE8B8 : c == '{' ? 0xFFB0BC88 : 0xFFE4DEA8, L_FOLIAGE); P_.flags = VF_ALPHATEST | VF_FOLIAGE; int n0 = O->n;
+    for (int k = 0; k < (big ? 3 : 2); k++) { float dx = cosf(a + k * (big ? 1.05f : 1.57f)) * r, dz = sinf(a + k * (big ? 1.05f : 1.57f)) * r; mb_quad(O, v3(cx - dx, y, cz - dz), v3(cx + dx, y, cz + dz), v3(cx + dx, y + hh, cz + dz), v3(cx - dx, y + hh, cz - dz), qu, qv, qu + 0.5f, qv + 0.5f); mb_quad(O, v3(cx + dx, y, cz + dz), v3(cx - dx, y, cz - dz), v3(cx - dx, y + hh, cz - dz), v3(cx + dx, y + hh, cz + dz), qu + 0.5f, qv, qu, qv + 0.5f); }
+    for (int k = n0; k < O->n; k++) { O->v[k].n[0] *= 0.25f; O->v[k].n[1] = 0.97f; O->v[k].n[2] *= 0.25f; } /* świecą się jak murawa pod nimi */
   }
 }
 
@@ -293,7 +317,7 @@ static void bld_colls(KxColl *c) {
 }
 static void houses(float x0, float z0, float x1, float z1, int lev) {
   for (int cz = (int)(z0 / 16); cz < (int)(z1 / 16 + 0.99f) && cz < Md->bcw; cz++) for (int cx = (int)(x0 / 16); cx < (int)(x1 / 16 + 0.99f) && cx < Md->bcw; cx++) {
-    for (int i = Md->bcell[cz * Md->bcw + cx]; i >= 0; i = Md->bnext[i]) if (lev == 0) bld_build(i); else if (lev == 1) bld_far(i); else bld_box(i);
+    for (int i = Md->bcell[cz * Md->bcw + cx]; i >= 0; i = Md->bnext[i]) { if (lev == 0) bld_build(i); else if (lev == 1) bld_far(i); else bld_box(i); ul_yard(i, lev); }
     for (int i = Md->dcell[cz * Md->bcw + cx]; i >= 0; i = Md->dnext[i]) if (lev < 2 || G->deco[i].kind == DK_CHIMNEY || G->deco[i].kind == DK_GASHOLDER || G->deco[i].kind == DK_WATERTOWER || G->deco[i].kind == DK_SILO || G->deco[i].kind == DK_FERRIS) deco_build(i, lev ? 1 : 0);
   }
 }
@@ -302,13 +326,15 @@ static void houses(float x0, float z0, float x1, float z1, int lev) {
 static void cell_build(void *ctx, int lev, float x0, float z0, float x1, float z1, MB *out) {
   (void)ctx; O = out;
   int id = kxwd_cell(&Wd, x0 + 1, z0 + 1);
-  if (!lev) city_tag(Wd.rebuild ? TAG_MESHONLY : id);
+  if (!lev) { city_tag(Wd.rebuild ? TAG_MESHONLY : id); if (!Wd.rebuild) brk_repair(x0, z0, x1, z1); }
   if (g_render) {
     ground(x0, z0, x1, z1, lev == 0 ? 1 : lev == 1 ? 2 : 12, lev);
-    kxr_emit(&Md->road, O, x0, z0, x1, z1, lev, road_style, NULL);
+    kxr_emit(&Md->road, O, x0, z0, x1, z1, lev, mi_road_style, NULL);
     trees(x0, z0, x1, z1, lev);
+    if (!lev && g_cfg.detail >= 0.7f) grass(x0, z0, x1, z1);
     walls(x0, z0, x1, z1, lev);
   }
+  ul_build(x0, z0, x1, z1, lev);
   houses(x0, z0, x1, z1, lev);
   if (!lev) city_tag(-1);
 }
@@ -330,13 +356,14 @@ int town_wide(void) { return Mi && town_active(); }
 static KxColl *collFor;
 void mi_build(MapDef *m, KxColl *coll) {
   Mi = m->city->mi; G = m->city;
-  if (collFor != coll) { collFor = coll; bld_colls(coll); Tcoll = coll; Tscan = 1; for (int i = 0; i < G->ndeco; i++) deco_scan(i); Tscan = 0; Tcoll = NULL; }
+  if (collFor != coll) { collFor = coll; ul_init(); brk_clear(coll); ul_scan(coll); bld_colls(coll); Tcoll = coll; Tscan = 1; for (int i = 0; i < G->ndeco; i++) deco_scan(i); Tscan = 0; Tcoll = NULL; }
   if (built) return;
   built = 1;
   double t0 = kx_time_now();
   water(); trees_init(); clump_init();
   static const float SZ[3] = {16, 48, 192};
   kxwd_init(&Wd, 3, SZ, (float)Mi->w, (float)Mi->h, cell_build, cell_event, NULL, g_render); Wd.rays = 1; Wd.raySkip = town_ray_skip();
+  if (KX_ENV("KX_STAT") && g_render) { int tree_tris(int, int); for (int k = 0; k < 3; k++) fprintf(stderr, "drzewo %d: %d / %d / %d / %d trójkątów\n", k, tree_tris(k, 0), tree_tris(k, 3), tree_tris(k, 1), tree_tris(k, 2)); }
   if (KX_ENV("KX_STAT")) fprintf(stderr, "chicago: przygotowanie %.0f ms\n", (kx_time_now() - t0) * 1000);
 }
 static void zasieg(float r[3]) { int lo = g_cfg.detail < 0.7f; r[0] = lo ? 34 : 46; r[1] = lo ? 150 : 250; r[2] = lo ? 700 : 1500; }

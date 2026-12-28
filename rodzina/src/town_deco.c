@@ -1,6 +1,6 @@
 /* Obiekty miasta: drzewa, kolejka „L” na łamanych torach ze stacjami, sygnalizacja z tabliczkami ulic,
  * ogrodzenia, wyposażenie chodników oraz duże obiekty (kominy, zbiorniki, wagony, dźwig, fontanna, latarnia morska...). */
-#include "town_int.h"
+#include "miasto.h"
 
 static MB T_; /* obiekt w układzie lokalnym */
 static MB *saveO;
@@ -21,7 +21,7 @@ static void quad2n(V3 a, V3 b, V3 c, V3 d, float u0, float v0, float u1, float v
 
 /* ---------------------------------------------------------------- drzewa */
 #define TREEV 3
-static MB treeMB[3][TREEV][3];
+static MB treeMB[3][TREEV][4];
 /* karta liści: środek c, oś „góry” karty d, obrót a wokół niej; q = ćwiartka tekstury */
 static void card(V3 c, V3 d, float a, float r, int q, V3 ctr) {
   V3 s0 = v3norm(v3cross(fabsf(d.y) > 0.9f ? v3(1, 0, 0) : v3(0, 1, 0), d)), s1 = v3cross(d, s0);
@@ -57,8 +57,8 @@ void trees_init(void) {
   MB *keep = O;
   for (int kind = 0; kind < 3; kind++)
     for (int q = 0; q < TREEV; q++)
-      for (int lod = 0; lod < 3; lod++) { /* 0 z bliska, 1 z daleka, 2 las z daleka: trzy karty */
-        MB *m = &treeMB[kind][q][lod];
+      for (int lv = 0; lv < 4; lv++) { /* 0 z bliska, 1 z daleka, 2 las z daleka: trzy karty, 3 gęsty las z bliska: ta sama sylwetka, trzecia część liści */
+        int lod = lv == 3 ? 0 : lv, mid = lv == 3; MB *m = &treeMB[kind][q][lv];
         mb_init(m);
         O = m;
         if (kind == 1) { /* świerk */
@@ -69,16 +69,16 @@ void trees_init(void) {
             mb_paint(leafcol(0.92f, 0), L_FIR); P_.flags = VF_ALPHATEST | VF_FOLIAGE;
             for (int k = 0; k < 3; k++) { V3 c = v3(0, H * 0.53f, 0); float a = k * 1.047f, w = R * 1.12f; V3 s = v3(cosf(a) * w, 0, sinf(a) * w), t = v3(0, H * 0.49f, 0); quad2n(v3sub(v3sub(c, s), t), v3sub(v3add(c, s), t), v3add(v3add(c, s), t), v3add(v3sub(c, s), t), 0.5f, 0.5f, 1, 1, v3(0, H * 0.3f, 0), 0.3f); }
           } else {
-            int tiers = 12, n = 0;
+            int tiers = mid ? 9 : 12, n = 0;
             for (int t = 0; t < tiers; t++) {
               float f = (float)t / tiers, y = 0.42f + f * (H - 1.25f), r = R * (1 - f * 0.80f) * (0.90f + 0.2f * RT(t));
-              int k1 = t < 8 ? 6 : 5;
+              int k1 = mid ? 5 : t < 8 ? 6 : 5;
               for (int k = 0; k < k1; k++, n++) {
                 float a = k * 6.2832f / k1 + t * 1.13f + (RT(n + 40) - 0.5f) * 0.5f, l = r * (0.84f + 0.3f * RT(n + 200)), yy = y + (RT(n + 90) - 0.5f) * 0.18f;
                 mb_paint(leafcol(0.72f + 0.26f * RT(n + 300) + 0.10f * f, 0.05f), L_FIR); P_.flags = VF_ALPHATEST | VF_FOLIAGE;
                 V3 b = v3(cosf(a) * 0.03f, yy, sinf(a) * 0.03f), c = v3(0, yy - 0.5f, 0);
                 bough(b, a, l, 0.10f - 0.10f * f, l * 0.52f, n % 3, 0, c);
-                bough(v3(b.x, b.y - l * 0.06f, b.z), a, l * 0.96f, 0.10f - 0.10f * f, l * 0.30f, (n + 1) % 3, 1, c);
+                if (!mid || t % 3 == 0) bough(v3(b.x, b.y - l * 0.06f, b.z), a, l * 0.96f, 0.10f - 0.10f * f, l * 0.30f, (n + 1) % 3, 1, c);
               }
             }
             mb_paint(leafcol(0.95f, 0.03f), L_FIR); P_.flags = VF_ALPHATEST | VF_FOLIAGE; /* czubek */
@@ -101,10 +101,10 @@ void trees_init(void) {
           for (int k = 0; k <= nl; k++) {
             float a = k * 2.399f + RT(3), up = k == nl ? 1.0f : 0.15f + 0.75f * RT(10 + k), rr = k == nl ? 0.12f : sqrtf(1 - up * up * 0.72f);
             V3 e = v3(ctr.x + cosf(a) * rr * R * 0.66f, ctr.y - R * 0.28f + up * R * 0.92f, ctr.z + sinf(a) * rr * R * 0.66f);
-            V3 mid = v3(lean.x + (e.x - lean.x) * 0.42f + (RT(20 + k) - 0.5f) * 0.14f, lean.y + (e.y - lean.y) * 0.58f, lean.z + (e.z - lean.z) * 0.42f + (RT(30 + k) - 0.5f) * 0.14f);
+            V3 kn = v3(lean.x + (e.x - lean.x) * 0.42f + (RT(20 + k) - 0.5f) * 0.14f, lean.y + (e.y - lean.y) * 0.58f, lean.z + (e.z - lean.z) * 0.42f + (RT(30 + k) - 0.5f) * 0.14f);
             mb_paint(street ? 0xFFC8BCAA : 0xFFB4A694, L_BARK);
-            if (!lod) { limb(v3(lean.x, lean.y - 0.05f - 0.03f * (k & 3), lean.z), mid, tw * 0.55f, tw * 0.33f, 6); limb(mid, e, tw * 0.33f, tw * 0.10f, 5); }
-            int nc = lod ? 1 : 3;
+            if (!lod) { limb(v3(lean.x, lean.y - 0.05f - 0.03f * (k & 3), lean.z), kn, tw * 0.55f, tw * 0.33f, mid ? 4 : 6); if (!mid) limb(kn, e, tw * 0.33f, tw * 0.10f, 5); }
+            int nc = lod ? 1 : mid ? 2 : 3;
             for (int j = 0; j < nc; j++, id++) {
               float ja = RT(50 + id) * 6.28f, jr = lod ? 0 : R * 0.30f, s = lod ? R * 0.62f : R * (0.36f + 0.09f * RT(80 + id));
               V3 c = v3(e.x + cosf(ja) * jr, e.y + (RT(110 + id) - 0.5f) * R * 0.42f, e.z + sinf(ja) * jr), out = v3sub(c, ctr);
@@ -112,8 +112,8 @@ void trees_init(void) {
               V3 d = v3norm(v3(out.x * 0.8f + (RT(140 + id) - 0.5f) * 0.5f, 0.55f * R + out.y, out.z * 0.8f + (RT(170 + id) - 0.5f) * 0.5f));
               mb_paint(leafcol(CLAMP(0.56f + 0.34f * dep + 0.18f * low + 0.10f * RT(200 + id), 0.45f, 1), 0.02f + 0.08f * RT(230 + id)), L_LEAF); P_.flags = VF_ALPHATEST | VF_FOLIAGE;
               float a0 = RT(260 + id) * 3.14f;
-              for (int x = 0; x < (lod ? 2 : 3); x++) card(c, d, a0 + x * (lod ? 1.571f : 1.047f), s, (id + x) & 3, ctr);
-              if (!lod) card(v3add(c, v3mul(d, s * 0.15f)), v3norm(v3(d.z + 0.2f, 0.15f, -d.x)), 1.45f, s * 0.95f, (id + 2) & 3, ctr); /* z góry i z dołu też widać liście */
+              for (int x = 0; x < (lod || mid ? 2 : 3); x++) card(c, d, a0 + x * (lod || mid ? 1.571f : 1.047f), mid ? s * 1.18f : s, (id + x) & 3, ctr);
+              if (!lod && !mid) card(v3add(c, v3mul(d, s * 0.15f)), v3norm(v3(d.z + 0.2f, 0.15f, -d.x)), 1.45f, s * 0.95f, (id + 2) & 3, ctr); /* z góry i z dołu też widać liście */
             }
           }
         }
@@ -122,7 +122,7 @@ void trees_init(void) {
 }
 #undef RT
 void tree_add(float x, float y, float z, int kind, int lod, uint32_t h) {
-  MB *m = &treeMB[kind][h % TREEV][lod < 0 ? 0 : lod > 2 ? 2 : lod];
+  MB *m = &treeMB[kind][h % TREEV][lod < 0 ? 0 : lod > 3 ? 2 : lod];
   float s = (kind == 2 ? 0.95f : 0.85f) + (h >> 8 & 15) * 0.024f;
   int n0 = O->n;
   mb_append_tf(O, m, m4_mul(m4_translate(x, y, z), m4_mul(m4_roty((h >> 12 & 31) * 0.2f), m4_scale(s, s * (0.92f + (h >> 17 & 7) * 0.025f), s))));
@@ -428,7 +428,8 @@ static void pole_geom(float x, float z, float fy) { /* słup telefoniczny ze skr
 }
 void town_post_mesh(int kind, float x, float z, MB *out) {
   MB *k = O; O = out;
-  if (kind == BRK_POLE) pole_geom(x, z, brk_draw_yaw(x, z));
+  if (Mi) ul_post_mesh(x, z);
+  else if (kind == BRK_POLE) pole_geom(x, z, brk_draw_yaw(x, z));
   else for (int i = 0; i < G->nnode; i++) {
     const CNode *n = &G->node[i];
     if (fabsf(fabsf(n->x - x) - n->hx - CORNER_POLE) + fabsf(fabsf(n->z - z) - n->hz - CORNER_POLE) < 0.05f) { signal_geom(n, (x > n->x) | (z > n->z) << 1, x, z); break; }
@@ -751,3 +752,4 @@ void deco_dynamic(void) {
     }
   }
 }
+int tree_tris(int kind, int lod) { return treeMB[kind][0][lod].n / 3; } /* do statystyk */

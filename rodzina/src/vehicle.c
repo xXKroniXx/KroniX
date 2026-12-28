@@ -14,6 +14,7 @@ extern KxWeather g_wx;
 int city_tile(int x, int z);
 
 #include "auta_int.h"
+#include "graf.h"
 #include "woda.h"
 #include "kx_water.h"
 #include "law_int.h"
@@ -204,65 +205,10 @@ int cars_block(float x, float z, float r) {
 }
 
 /* ---------------------------------------------------------------- graf ulic: pasy, łuki, światła */
-static float edgeL[CM_EDGE];
+/* geometria sieci: graf.c; tu tylko to, co wie konkretne auto */
 static float edge_len(int e) { return edgeL[e]; }
-static int lanes_of(char t) { return t == 'B' || t == 'H' ? 2 : 1; }
-static float lane_off(char t, int l) {
-  switch (t) { case 'B': return l ? 2.5f : 0.9f; case 'H': return l ? 2.6f : 0.95f; case 'M': return 0.8f; case 'R': return 0.8f; default: return 0.75f; }
-}
-static float lane_speed(char t, int l) { switch (t) { case 'H': return l ? 9.0f : 11.0f; case 'B': return 7.2f; case 'M': return 6.2f; case 'R': return 6.0f; default: return 4.8f; } }
-/* punkt osi odcinka w odległości s od początku jazdy (dir 0: a→b, 1: b→a) z kierunkiem */
-static void edge_pt(int e, int dir, float s, float *x, float *y, float *z, float *dx, float *dz) {
-  const CEdge *E = &Gr->edge[e];
-  if (E->path >= 0) {
-    float L = edgeL[e];
-    town_path_pt(E->path, dir ? L - s : s, x, y, z, dx, dz);
-    if (dir) { *dx = -*dx; *dz = -*dz; }
-    if (s < 0 || s > L) { float o = s < 0 ? s : s - L; *x += *dx * o; *z += *dz * o; }
-    return;
-  }
-  const CNode *A = &Gr->node[dir ? E->b : E->a], *B = &Gr->node[dir ? E->a : E->b];
-  float L = edgeL[e];
-  *dx = (B->x - A->x) / L; *dz = (B->z - A->z) / L;
-  *x = A->x + *dx * s; *z = A->z + *dz * s; *y = 0;
-}
-static void lane_pt(int e, int dir, int lane, float s, float *x, float *y, float *z) {
-  float dx, dz, o = lane_off(Gr->edge[e].typ, lane);
-  edge_pt(e, dir, s, x, y, z, &dx, &dz);
-  *x += -dz * o; *z += dx * o;
-}
-static int edge_end(int e, int dir) { return dir ? Gr->edge[e].a : Gr->edge[e].b; }
-static short nodeE[CM_NODE][6]; static u8 nodeN[CM_NODE];
-static struct { short car, ban; int t, banT; } nodeLock[CM_NODE]; /* ban: kto przetrzymał skrzyżowanie, ustępuje innym */
-typedef struct { float p0[2], p1[2], p2[2], sT, s0, len; int straight, right; } Turn; /* łuk przez skrzyżowanie (krzywa Béziera) */
-static void turn_make(const Car *c, Turn *T) {
-  float x, y, z, ux, uz, vx, vz, L = edge_len(c->e);
-  edge_pt(c->e, c->dir, L, &x, &y, &z, &ux, &uz);
-  float X = x, Z = z;
-  edge_pt(c->ne, c->nd, 0, &x, &y, &z, &vx, &vz);
-  float o1 = lane_off(Gr->edge[c->e].typ, c->lane), o2 = lane_off(Gr->edge[c->ne].typ, c->nlane);
-  float cr = ux * vz - uz * vx, dt = ux * vx + uz * vz;
-  T->straight = dt > 0 && fabsf(cr) < 0.35f;
-  T->right = !T->straight && cr > 0.2f;
-  if (T->straight || fabsf(cr) < 0.2f) {
-    float R = dt > 0 ? 3.0f : 2.5f;
-    T->p0[0] = X - ux * R - uz * o1; T->p0[1] = Z - uz * R + ux * o1;
-    T->p2[0] = X + vx * R - vz * o2; T->p2[1] = Z + vz * R + vx * o2;
-    T->p1[0] = dt > 0 ? (T->p0[0] + T->p2[0]) * 0.5f : X + ux * 2.5f; T->p1[1] = dt > 0 ? (T->p0[1] + T->p2[1]) * 0.5f : Z + uz * 2.5f;
-    T->sT = L - R; T->s0 = R;
-  } else {
-    /* przecięcie osi pasów: A + u*t1 = B + v*t2 */
-    float ax = X - uz * o1, az = Z + ux * o1, bx = X - vz * o2, bz = Z + vx * o2, wx = bx - ax, wz = bz - az;
-    float t1 = (wx * vz - wz * vx) / cr, t2 = (wx * uz - wz * ux) / cr, R = cr > 0 ? 2.35f : 3.0f; /* w prawo ciaśniej, żeby nie ścinać rogu chodnika */
-    T->p1[0] = ax + ux * t1; T->p1[1] = az + uz * t1;
-    T->p0[0] = T->p1[0] - ux * R; T->p0[1] = T->p1[1] - uz * R;
-    T->p2[0] = T->p1[0] + vx * R; T->p2[1] = T->p1[1] + vz * R;
-    T->sT = L + t1 - R; T->s0 = t2 + R;
-  }
-  float px = T->p0[0], pz = T->p0[1];
-  T->len = 0;
-  for (int k = 1; k <= 8; k++) { float t = k / 8.0f, u = 1 - t, qx = u * u * T->p0[0] + 2 * u * t * T->p1[0] + t * t * T->p2[0], qz = u * u * T->p0[1] + 2 * u * t * T->p1[1] + t * t * T->p2[1]; T->len += sqrtf((qx - px) * (qx - px) + (qz - pz) * (qz - pz)); px = qx; pz = qz; }
-}
+static struct { short car, ban; int t, banT; } nodeLock[GR_N]; /* ban: kto przetrzymał skrzyżowanie, ustępuje innym */
+static void turn_make(const Car *c, Turn *T) { gr_turn(T, c->e, c->dir, c->lane, c->ne, c->nd, c->nlane); }
 /* punkt trasy w odległości d przed autem (odcinek → łuk → następny odcinek) */
 static void route_pt(const Car *c, const Turn *T, float d, float *x, float *y, float *z) {
   float r;
@@ -270,86 +216,84 @@ static void route_pt(const Car *c, const Turn *T, float d, float *x, float *y, f
     if (c->s + d <= T->sT) { lane_pt(c->e, c->dir, c->lane, c->s + d, x, y, z); return; }
     r = c->s + d - T->sT;
   } else r = c->q * T->len + d;
-  if (r <= T->len) {
-    float t = r / T->len, u = 1 - t;
-    *x = u * u * T->p0[0] + 2 * u * t * T->p1[0] + t * t * T->p2[0]; *z = u * u * T->p0[1] + 2 * u * t * T->p1[1] + t * t * T->p2[1]; *y = c->y;
-    return;
-  }
+  if (r <= T->len) { gr_turn_at(T, r, x, z); *y = c->y; return; }
   lane_pt(c->ne, c->nd, c->nlane, T->s0 + r - T->len, x, y, z);
 }
 /* ---- pościg: odległości po ulicach od miejsca, gdzie ostatnio widziano gracza */
-static float nodeDist[CM_NODE], chX, chY, chZ, chS;
+static float nodeDist[GR_N], chX, chY, chZ, chS;
 static int chE = -1, chT = -9999, copWant;
-static int graph_nearest(float x, float y, float z, int *E, float *S) {
-  float best = 1e9f;
-  *E = -1;
-  for (int e = 0; e < Gr->nedge; e++) {
-    float L = edgeL[e], step = Gr->edge[e].path >= 0 ? 2.0f : fmaxf(L, 0.1f), qx, qy, qz, dx, dz;
-    for (float s0 = 0; s0 < L; s0 += step) {
-      edge_pt(e, 0, s0, &qx, &qy, &qz, &dx, &dz);
-      float t = CLAMP((x - qx) * dx + (z - qz) * dz, 0, fminf(step, L - s0)), ex = qx + dx * t - x, ez = qz + dz * t - z;
-      float d = ex * ex + ez * ez + (fabsf(qy - y) > 1.5f ? 900 : 0); /* droga na innym poziomie (estakada) tylko w ostateczności */
-      if (d < best) { best = d; *E = e; *S = s0 + t; }
-    }
-  }
-  return *E >= 0;
-}
 static void chase_dist(void) {
   if (W.time - chT < 20 && W.time >= chT) return;
   chT = W.time;
   if (!graph_nearest(chX, chY, chZ, &chE, &chS)) return;
-  kxn_graph_dist(Gr->nnode, Gr->nedge, &Gr->edge[0].a, &Gr->edge[0].b, (int)(sizeof(CEdge) / sizeof(short)), edgeL, chE, chS, nodeDist);
+  gr_dist(chE, chS, nodeDist);
 }
 /* cele jazdy: 0 — auto fabularne, 1 — autopilot auta gracza (test); osobne pola odległości po sieci ulic */
-static float misDist_[2][CM_NODE], misS_[2], pilotV;
+static float misDist_[2][GR_N], misS_[2], pilotV;
 static int misE_[2] = {-1, -1}, pilotDone;
 #define MSLOT(c) ((c) == &cars[0] + drive)
-static int mis_route_next(Car *c, int n) {
-  int q = MSLOT(c), misE = misE_[q];
-  float misS = misS_[q], *misDist = misDist_[q];
-  float bw = 1e9f;
-  int best = -1;
-  for (int k = 0; k < nodeN[n]; k++) {
-    int e = nodeE[n][k], d = Gr->edge[e].a == n ? 0 : 1;
-    float w = e == misE ? (d ? edgeL[e] - misS : misS) : edgeL[e] + misDist[edge_end(e, d)];
-    if (e == c->e) w += 200;
-    if (w < bw) { bw = w; best = k; }
-  }
-  return best;
-}
-static int cop_route_next(Car *c, int n) { /* najkrótsza droga do celu pościgu */
-  float bw = 1e9f;
-  int best = -1;
-  for (int k = 0; k < nodeN[n]; k++) {
-    int e = nodeE[n][k], d = Gr->edge[e].a == n ? 0 : 1;
-    float w = e == chE ? (d ? edgeL[e] - chS : chS) : edgeL[e] + nodeDist[edge_end(e, d)];
-    if (e == c->e) w += 60;
-    if (w < bw) { bw = w; best = k; }
-  }
-  return best;
+static int mis_route_next(Car *c, int n) { int q = MSLOT(c); return gr_next(n, misE_[q], misS_[q], misDist_[q], c->e, 200); }
+static int cop_route_next(Car *c, int n) { return gr_next(n, chE, chS, nodeDist, c->e, 60); } /* najkrótsza droga do celu pościgu */
+static int lane_free(const Car *c, int lane) { /* na sąsiednim pasie nikt nie jedzie obok */
+  float x, y, z; lane_pt(c->e, c->dir, lane, c->s, &x, &y, &z);
+  for (int j = 0; j < ncars; j++) { const Car *o = &cars[j]; if (o == c || !o->alive) continue; float dx = o->x - x, dz = o->z - z; if (dx * dx + dz * dz < 4.2f * 4.2f) return 0; }
+  return 1;
 }
 static void route_next(Car *c) { /* wybór dalszej drogi na końcu odcinka */
-  int n = edge_end(c->e, c->dir), best = -1;
+  int n = edge_end(c->e, c->dir), best = -1, nl = lanes_of(c->e), forced = 0;
   float x, y, z, ux, uz, vx, vz, bw = -1;
   edge_pt(c->e, c->dir, edge_len(c->e), &x, &y, &z, &ux, &uz);
   for (int k = 0; k < nodeN[n]; k++) {
     int e = nodeE[n][k];
     if (e == c->e && nodeN[n] > 1) continue;
-    int d = Gr->edge[e].a == n ? 0 : 1;
+    int d = gr_out(e, n); char ty = gr_typ(e);
     if (nodeN[edge_end(e, d)] < 2 && nodeN[n] > 2) continue; /* nie w ślepe zakończenie ulicy */
     edge_pt(e, d, 0, &x, &y, &z, &vx, &vz);
-    float dt = ux * vx + uz * vz, w = (dt > 0.5f ? 1.6f : dt < -0.7f ? 0.1f : 0.8f) * (0.2f + (rand() % 1000) / 1000.0f) * (Gr->edge[e].typ == 'H' ? 1.5f : Gr->edge[e].typ == 'R' ? 0.4f : 1);
-    if (w > bw) { bw = w; best = k; }
+    float dt = ux * vx + uz * vz, cr = ux * vz - uz * vx, w = (dt > 0.5f ? 1.6f : dt < -0.7f ? 0.1f : 0.8f) * (0.2f + (rand() % 1000) / 1000.0f) * (ty == 'H' ? 1.5f : ty == 'R' ? 0.4f : ty == 'N' ? 0.04f : ty == 'S' && gr_typ(c->e) != 'S' ? 0.6f : 1);
+    if (nl > 1 && dt < 0.86f && (cr > 0 ? c->lane == 0 : c->lane == nl - 1)) w *= 0.05f; /* skręca się z właściwego pasa: w lewo z lewego, w prawo z prawego */
+    if (w > bw) { bw = w; best = e; }
   }
-  if (c->cop) { int k = cop_route_next(c, n); if (k >= 0) best = k; }
-  else if (c->mis || (pilotV > 0 && MSLOT(c))) { int k = mis_route_next(c, n); if (k >= 0) best = k; }
-  if (c == &cars[drive >= 0 ? drive : 0] && drive >= 0 && pilotV > 0) /* autopilot w pościgu: na tym samym odcinku skręca tam, gdzie ścigany */
-    for (int j = 0; j < ncars; j++) if (cars[j].alive && cars[j].mis && j != drive && cars[j].e == c->e && cars[j].dir == c->dir) for (int k = 0; k < nodeN[n]; k++) if (nodeE[n][k] == cars[j].ne && cars[j].ne != c->e) best = k;
-  c->ne = best >= 0 ? nodeE[n][best] : c->e;
-  c->nd = Gr->edge[c->ne].a == n ? 0 : 1;
+  if (c->cop) { int k = cop_route_next(c, n); if (k >= 0) best = k, forced = 1; }
+  else if (c->mis || (pilotV > 0 && MSLOT(c))) { int k = mis_route_next(c, n); if (k >= 0) best = k, forced = 1; }
+  if (c == &cars[0] + drive && drive >= 0 && pilotV > 0) /* autopilot w pościgu: na tym samym odcinku skręca tam, gdzie ścigany */
+    for (int j = 0; j < ncars; j++) if (cars[j].alive && cars[j].mis && j != drive && cars[j].e == c->e && cars[j].dir == c->dir) for (int k = 0; k < nodeN[n]; k++) if (nodeE[n][k] == cars[j].ne && cars[j].ne != c->e) best = nodeE[n][k];
+  c->ne = best >= 0 ? best : c->e;
+  c->nd = gr_out(c->ne, n);
   if (c->ne == c->e) c->nd = !c->dir;
-  int nl = lanes_of(Gr->edge[c->ne].typ);
-  c->nlane = nl > 1 ? (lanes_of(Gr->edge[c->e].typ) > 1 ? c->lane : rand() % nl) : 0;
+  edge_pt(c->ne, c->nd, 0, &x, &y, &z, &vx, &vz);
+  float dt = ux * vx + uz * vz, cr = ux * vz - uz * vx; int side = dt > 0.86f ? 0 : cr > 0 ? 1 : -1, nn = lanes_of(c->ne);
+  if (nl > 1 && !c->turn) { /* zawczasu na właściwy pas, ale tylko gdy jest wolny */
+    int wl = side > 0 ? nl - 1 : side < 0 ? 0 : nn < nl ? 0 : c->lane; (void)forced;
+    if (wl != c->lane && edge_len(c->e) - c->s > 12 && lane_free(c, wl)) { c->yield += lane_off(c->e, c->lane) - lane_off(c->e, wl); c->lane = wl; }
+  }
+  c->nlane = nn > 1 ? (side > 0 ? nn - 1 : side < 0 ? 0 : nl > 1 ? c->lane : rand() % nn) : 0;
+}
+/* ---- skrzyżowanie: czy tor drugiego auta przetnie mój, zanim z niego zjadę */
+static int paths_cross(const Turn *a, const Turn *b) {
+  float P[2][7][2]; for (int k = 0; k < 7; k++) { gr_turn_at(a, a->len * k / 6, &P[0][k][0], &P[0][k][1]); gr_turn_at(b, b->len * k / 6, &P[1][k][0], &P[1][k][1]); }
+  for (int i = 0; i < 7; i++) for (int j = 0; j < 7; j++) { float dx = P[0][i][0] - P[1][j][0], dz = P[0][i][1] - P[1][j][1]; if (dx * dx + dz * dz < 1.45f * 1.45f) return 1; }
+  return 0;
+}
+/* wolno wjechać: rule jak gr_rule; zwraca 0, gdy trzeba ustąpić */
+static int cross_clear(int i, const Car *c, const Turn *T, int n, int rule) {
+  float nx, nz; gr_node(n, &nx, &nz);
+  for (int j = 0; j < ncars; j++) {
+    const Car *o = &cars[j]; if (j == i || !o->alive || fabsf(o->y - c->y) > 1.5f) continue;
+    float dx = nx - o->x, dz = nz - o->z, d = sqrtf(dx * dx + dz * dz); if (d > 34) continue;
+    if (o->e == c->ne && o->dir == c->nd && !o->turn && o->ai && o->s < T->s0 + VS[o->type].L + 2 * VS[c->type].L + 0.5f && o->speed < 1.0f && gr_rule(c->e, c->dir) != 0) return 0; /* za skrzyżowaniem korek: nie wjeżdża na środek */
+    if (j == drive || !o->ai) { /* gracz: nie wiadomo, dokąd skręci, więc liczy się, że nadjeżdża */
+      if (fabsf(o->speed) < 0.8f) continue;
+      float to = (fwdx(o->ang) * dx + fwdz(o->ang) * dz) / fmaxf(d, 0.1f) * (o->speed < 0 ? -1 : 1), ax = c->x - o->x, az = c->z - o->z;
+      if (rule && to > 0.75f && d / fabsf(o->speed) < 3.2f && !((ax * fwdx(o->ang) + az * fwdz(o->ang)) > 0 && fabsf(-ax * fwdz(o->ang) + az * fwdx(o->ang)) < 1.0f && d > sqrtf((nx - c->x) * (nx - c->x) + (nz - c->z) * (nz - c->z)))) return 0;
+      continue;
+    }
+    if (edge_end(o->e, o->dir) != n || (o->e == c->e && o->dir == c->dir)) continue;
+    Turn B; turn_make(o, &B);
+    if (o->turn) { if (o->q < 0.8f && paths_cross(T, &B)) return 0; continue; }
+    int ro = gr_rule(o->e, o->dir); float left = B.sT - o->s, sp = fmaxf(o->speed, 0.5f);
+    if (rule == 1 ? ro != 1 && left / sp < 3.6f && o->speed > 0.8f : T->left && !B.left && ro == rule && (rule != 2 || gr_light(o->e, o->dir) == 2) && left / sp < 3.0f && (o->speed > 0.8f || left < 6)) { if (paths_cross(T, &B)) return 0; }
+  }
+  return 1;
 }
 
 /* ---------------------------------------------------------------- tworzenie */
@@ -358,9 +302,13 @@ static const struct { u8 type, w[4]; } MIX[] = {
   {VT_SEDAN, {20, 11, 16, 12}}, {VT_COUPE, {10, 9, 5, 12}}, {VT_ROADSTER, {4, 9, 2, 12}}, {VT_LIMO, {4, 12, 0, 6}}, {VT_TAXI, {14, 14, 3, 8}}, {VT_POLICE, {4, 4, 4, 4}},
   {VT_VAN, {8, 3, 7, 3}}, {VT_PICKUP, {5, 0, 14, 4}}, {VT_TUDOR, {12, 2, 27, 5}}, {VT_WAGON, {6, 5, 11, 4}}, {VT_AERO, {5, 13, 2, 8}}, {VT_SPEEDSTER, {1, 6, 0, 7}},
   {VT_SPECIAL, {1, 0, 4, 11}}, {VT_PHAETON, {3, 10, 0, 4}}, {VT_HEARSE, {1, 1, 2, 0}}, {VT_AMBUL, {2, 1, 3, 0}}};
+static int okolica(float x, float z) { /* wiersz tabeli wyżej: 0 miasto, 1 bogato, 2 robotniczo, 3 rozrywka */
+  int d = mi_zone(x, z); if (d < 0) return 2;
+  int t = Mi->zone[d].typ, k = Mi->zone[d].kl; return t == DT_LEVEE ? 3 : k >= 3 ? 1 : k <= 1 ? 2 : 0;
+}
 static int car_pick(float x, float z, unsigned h, int parked) {
   static const struct { const char *id; u8 k; } R[] = {{"villa", 1}, {"michigan", 1}, {"outerdrive", 1}, {"lincolnpark", 1}, {"grantpark", 1}, {"gory", 2}, {"bungalowy", 2}, {"lotnisko", 2}, {"southside", 2}, {"stockyards", 2}, {"huta", 2}, {"polonia", 2}, {"doki", 2}, {"hawthorne", 3}, {"whitecity", 3}};
-  int r = region_at(W.map, x, z), k = 0, sum = 0;
+  int r = Mi ? -1 : region_at(W.map, x, z), k = Mi ? okolica(x, z) : 0, sum = 0;
   for (unsigned i = 0; r >= 0 && i < sizeof R / sizeof R[0]; i++) if (!strcmp(S.regions[r].id, R[i].id)) k = R[i].k;
 #define MIXN ((int)(sizeof MIX / sizeof MIX[0]))
 #define MIXW(i) (parked && (MIX[i].type == VT_TAXI || MIX[i].type == VT_POLICE || MIX[i].type >= VT_HEARSE) ? 0 : MIX[i].w[k])
@@ -370,7 +318,7 @@ static int car_pick(float x, float z, unsigned h, int parked) {
   return VT_SEDAN;
 }
 #define MAXPARK 420
-static struct { float x, z, ang; u8 type, col, taken, bay; } parks[MAXPARK];
+static struct { float x, z, ang; u8 type, col, taken, bay; int key; } parks[MAXPARK]; /* key: stały numer miejsca w nowym mieście, gdzie lista obejmuje tylko okolicę */
 static int nparks;
 #define MAXCAND 2600
 static struct { short e; u8 dir; float s; float x, y, z; } cand[MAXCAND]; /* punkty pojawiania się ruchu */
@@ -387,11 +335,13 @@ Car *car_new(void) {
   return &cars[i];
 }
 void car_drop(int i) {
-  if (cars[i].park) parks[cars[i].park - 1].taken = 0;
+  if (cars[i].park && !Mi) parks[cars[i].park - 1].taken = 0;
   if (cars[i].veh >= 0) kxv_remove(cars[i].veh);
   cars[i].alive = 0; cars[i].veh = -1;
   while (ncars > 0 && !cars[ncars - 1].alive) ncars--;
 }
+/* pomiar ruchu: patrz ruch_pomiar */
+static struct { int on, frames, wjazdy, czerwone, stopy, stluczki, utkniete; double dev, n; float devMax; } Rs;
 static int near_car(float x, float z, float r, int skip) {
   for (int j = 0; j < ncars; j++) if (j != skip && cars[j].alive) { float dx = cars[j].x - x, dz = cars[j].z - z; if (dx * dx + dz * dz < r * r) return 1; }
   return 0;
@@ -406,20 +356,48 @@ int car_start(Car *c, float v) {
   auto_init(c);
   return 1;
 }
+/* nowe miasto: punkty ruchu i miejsca postojowe liczone dla okolicy gracza, na nowo co kilkanaście jednostek drogi */
+static float nearX = -1e9f, nearZ;
+static void park_add(int key, float x, float z, float ang, unsigned h) {
+  if (nparks >= MAXPARK) return;
+  float dx = x - W.px, dz = z - W.pz; if (dx * dx + dz * dz > 72 * 72) return;
+  parks[nparks].x = x; parks[nparks].z = z; parks[nparks].ang = ang; parks[nparks].key = key; parks[nparks].bay = parks[nparks].taken = 0;
+  h ^= h >> 13; h *= 2654435761u; h ^= h >> 16; parks[nparks].type = (u8)car_pick(x, z, h, 1); parks[nparks++].col = (u8)((h >> 9) % NCOL);
+}
+static void near_lists(void) {
+  if (fabsf(W.px - nearX) + fabsf(W.pz - nearZ) < 14) return;
+  nearX = W.px; nearZ = W.pz; nparks = ncand = 0; float X = W.px, Z = W.pz;
+  static const u8 GE[5] = {18, 30, 42, 40, 30}; /* ile aut stoi przy krawężniku na sto miejsc: klasa dzielnicy */
+  for (int e = 0; e < grE; e++) {
+    const KxrEdge *E = &Mi->road.edge[e]; const KxrProf *p = &Mi->road.prof[E->prof]; float ax, az, L = E->len; gr_node(E->a, &ax, &az);
+    if (hypotf(ax - X, az - Z) > L + 95) continue;
+    float x, y, z, dx, dz; edge_pt(e, 0, L * 0.5f, &x, &y, &z, &dx, &dz); if (hypotf(x - X, z - Z) > L * 0.6f + 95) continue;
+    if (E->prof && nodeN[E->a] > 1 && nodeN[E->b] > 1) for (int d = 0; d < 2; d++) for (float s = E->ta + 3; s < L - E->tb - 4 && ncand < MAXCAND; s += 7) {
+      lane_pt(e, d, 0, s, &x, &y, &z); if (hypotf(x - X, z - Z) > 90) continue;
+      cand[ncand].e = (short)e; cand[ncand].dir = (u8)d; cand[ncand].s = s; cand[ncand].x = x; cand[ncand].y = y; cand[ncand].z = z; ncand++;
+    }
+    if (p->park < 0.9f || !E->prof) continue;
+    float h = kxr_half(p); int zn = mi_zone(x, z), kl = zn < 0 ? 0 : Mi->zone[zn].kl, ge = GE[CLAMP(kl, 0, 4)] + (E->prof == 2 ? 14 : 0), k = 0;
+    for (float s = E->ta + 5.5f; s < L - E->tb - 5.5f; s += 3.2f, k++) for (int sd = -1; sd <= 1; sd += 2) {
+      unsigned q = H32(e, k * 2 + (sd > 0), 401); if ((int)(q % 100) >= ge || !mi_curb(e, s, sd) || kxr_bridge(&Mi->road, e, s)) continue;
+      edge_pt(e, 0, s, &x, &y, &z, &dx, &dz); float o = sd * (h - 0.60f); park_add(1 + e * 128 + k * 2 + (sd > 0), x - dz * o, z + dx * o, sd > 0 ? atan2f(-dz, dx) : atan2f(dz, -dx), q >> 7);
+    }
+  }
+  for (int l = 0; l < Mi->npark; l++) { const MPark *P = &Mi->park[l]; if (hypotf(P->x - X, P->z - Z) > 90) continue; float x, z, a; for (int k = 0; mi_stall(l, k, &x, &z, &a); k++) { unsigned q = H32(l, k, 77); if (q % 100 < 55) park_add(400000 + l * 512 + k, x, z, q >> 9 & 3 ? a : a + PI_F, q >> 11); } }
+  for (int j = (int)((Z - 74) / 16); j <= (int)((Z + 74) / 16); j++) for (int i = (int)((X - 74) / 16); i <= (int)((X + 74) / 16); i++) {
+    if (i < 0 || j < 0 || i >= Mi->bcw || j >= Mi->bcw) continue;
+    for (int b = Mi->bcell[j * Mi->bcw + i]; b >= 0; b = Mi->bnext[b]) { float x, z, a; uint32_t q; if (mi_driveway(b, &x, &z, &a, &q) && q % 100 < 45) park_add(500000 + b, x, z, a, q >> 8); }
+  }
+  for (int i = 0; i < ncars; i++) if (cars[i].alive && cars[i].park) for (int k = 0; k < nparks; k++) if (parks[k].key == cars[i].park) parks[k].taken = 1;
+}
 static void graph_init(const MapDef *m) {
-  Gr = m->city;
+  Gr = m->city; gr_init(Gr);
   nparks = ncand = 0;
   if (!Gr) return;
-  memset(nodeN, 0, sizeof nodeN); memset(nodeLock, 0, sizeof nodeLock);
-  for (int i = 0; i < CM_NODE; i++) nodeLock[i].car = nodeLock[i].ban = -1;
-  for (int e = 0; e < Gr->nedge; e++) {
-    const CEdge *E = &Gr->edge[e];
-    const CNode *A = &Gr->node[E->a], *B = &Gr->node[E->b];
-    edgeL[e] = E->path >= 0 ? town_path_len(E->path) : sqrtf((A->x - B->x) * (A->x - B->x) + (A->z - B->z) * (A->z - B->z));
-    if (nodeN[E->a] < 6) nodeE[E->a][nodeN[E->a]++] = (short)e;
-    if (nodeN[E->b] < 6) nodeE[E->b][nodeN[E->b]++] = (short)e;
-  }
-  for (int e = 0; e < Gr->nedge; e++)
+  memset(nodeLock, 0, sizeof nodeLock);
+  for (int i = 0; i < GR_N; i++) nodeLock[i].car = nodeLock[i].ban = -1;
+  if (Mi) { nearX = -1e9f; near_lists(); return; }
+  for (int e = 0; e < grE; e++)
     for (int d = 0; d < 2; d++) {
       if (nodeN[edge_end(e, d)] < 2 || nodeN[edge_end(e, !d)] < 2) continue;
       for (float s = 5; s < edgeL[e] - 7 && ncand < MAXCAND; s += 7) {
@@ -456,7 +434,7 @@ static void cop_reloc(Car *c) { /* najbliższa ulica i kierunek ku celowi */
   int e;
   chase_dist();
   if (!graph_nearest(c->x, c->y, c->z, &e, &s)) return;
-  float L = edgeL[e], w0 = L - s + nodeDist[Gr->edge[e].b], w1 = s + nodeDist[Gr->edge[e].a];
+  float L = edgeL[e], w0 = L - s + nodeDist[gr_b(e)], w1 = s + nodeDist[gr_a(e)];
   int d = e == chE ? chS < s : w1 < w0;
   if (fabsf(c->speed) > 1.2f || e != chE) { float x, y, z, dx, dz; edge_pt(e, d, d ? L - s : s, &x, &y, &z, &dx, &dz); if (dx * fwdx(c->ang) + dz * fwdz(c->ang) < -0.3f && (e == chE ? fabsf(chS - s) < 9 : fabsf(w0 - w1) < 26)) d = !d; } /* zawraca tylko, gdy to się naprawdę opłaca */
   c->e = e; c->dir = d; c->s = d ? L - s : s; c->lane = 0; c->turn = 0; c->q = 0;
@@ -495,7 +473,7 @@ static void cops_stream(void) {
     if (!c) return;
     float dx2, dz2;
     c->e = cand[k].e; c->dir = cand[k].dir; c->s = cand[k].s; c->ai = 1; c->cop = 1; c->relocT = 1; c->type = VT_POLICE;
-    { chase_dist(); float L = edgeL[c->e], sf = c->dir ? L - c->s : c->s; int d = L - sf + nodeDist[Gr->edge[c->e].b] > sf + nodeDist[Gr->edge[c->e].a]; if (c->e != chE && d != c->dir) { c->dir = d; c->s = L - c->s; } } /* posiłki od razu jadą w dobrą stronę */
+    { chase_dist(); float L = edgeL[c->e], sf = c->dir ? L - c->s : c->s; int d = L - sf + nodeDist[gr_b(c->e)] > sf + nodeDist[gr_a(c->e)]; if (c->e != chE && d != c->dir) { c->dir = d; c->s = L - c->s; } } /* posiłki od razu jadą w dobrą stronę */
     edge_pt(c->e, c->dir, c->s, &c->x, &c->y, &c->z, &dx2, &dz2);
     lane_pt(c->e, c->dir, 0, c->s, &c->x, &c->y, &c->z);
     c->ang = atan2f(-dz2, dx2);
@@ -506,6 +484,7 @@ static void cops_stream(void) {
 }
 /* okolice, w których się pracuje: doki, rzeźnie, huta z gazownią */
 int cars_industrial(float x, float z) {
+  if (Mi) { int d = mi_zone(x, z), t = d < 0 ? DT_NIC : Mi->zone[d].typ; return t == DT_FABRYKI || t == DT_RZEZNIE || t == DT_HUTA; }
   int r = region_at(W.map, x, z);
   return r >= 0 && (!strcmp(S.regions[r].id, "stockyards") || !strcmp(S.regions[r].id, "huta") || !strcmp(S.regions[r].id, "doki"));
 }
@@ -516,6 +495,7 @@ static int traffic_type(float x, float z) { /* ciężarówki jeżdżą głównie
 }
 static void traffic_stream(int init) {
   if (!Gr) return;
+  if (Mi) near_lists();
   if (!init) cops_stream();
   int nai = 0;
   for (int i = 0; i < ncars; i++) {
@@ -535,7 +515,7 @@ static void traffic_stream(int init) {
     if (d2 > 56 * 56 || (!init && d2 < 30 * 30) || near_car(parks[k].x, parks[k].z, 2.4f, -1)) continue;
     Car *c = car_new();
     if (!c) break;
-    c->x = parks[k].x; c->z = parks[k].z; c->ang = parks[k].ang; c->type = parks[k].type; c->col = parks[k].col; c->park = k + 1; c->bay = parks[k].bay;
+    c->x = parks[k].x; c->z = parks[k].z; c->ang = parks[k].ang; c->type = parks[k].type; c->col = parks[k].col; c->park = Mi ? parks[k].key : k + 1; c->bay = parks[k].bay;
     parks[k].taken = 1;
     if (!car_start(c, 0)) { car_drop((int)(c - cars)); break; }
     nlive++;
@@ -555,7 +535,7 @@ static void traffic_stream(int init) {
       if (!c) return;
       float dx2, dz2;
       c->e = cand[k].e; c->dir = cand[k].dir; c->s = cand[k].s; c->ai = 1;
-      c->lane = rand() % lanes_of(Gr->edge[c->e].typ);
+      c->lane = rand() % lanes_of(c->e);
       edge_pt(c->e, c->dir, c->s, &c->x, &c->y, &c->z, &dx2, &dz2);
       lane_pt(c->e, c->dir, c->lane, c->s, &c->x, &c->y, &c->z);
       c->ang = atan2f(-dz2, dx2);
@@ -625,7 +605,7 @@ void cars_occupant_hit(int i, int seat, float dmg, int byPlayer) {
   if (c->hurt[seat] < (cop ? 80 : 55)) { if (!seat && !cop && !c->mis && c->ai) { c->panicT = 9; c->aimT = 0; } return; }
   c->slump[seat] = 0.01f; if (byPlayer && cop) law_crime(CR_COPKILL, c->x, c->z);
   if (seat) { c->noPass = 1; return; }
-  for (int n = 0; Gr && n < Gr->nnode; n++) if (nodeLock[n].car == i) nodeLock[n].car = -1;
+  for (int n = 0; n < grN; n++) if (nodeLock[n].car == i) nodeLock[n].car = -1;
   if (c->mis) c->hp = fminf(c->hp, 12);
   c->ai = 0; c->cop = 0; c->keys = 1; c->locked = 0; c->panicT = c->aimT = 0; c->idleT = 0;
   if (cop && !c->noPass && !c->pass && law_stars()) patrol_exit(i, 1, O_ORDER);
@@ -643,18 +623,29 @@ void cars_chase_soft(int on) { copSoft = on; }
 static float faceX, faceZ;
 void cars_curb_facing(float x, float z) { faceX = x; faceZ = z; }
 static int route_dir(float x, float z, float *dx, float *dz) {
-  static float dist[CM_NODE];
+  static float dist[GR_N];
   float s, gs, a, b, c;
   int e, ge;
   if (!Gr || (!faceX && !faceZ) || !graph_nearest(x, world_ground(x, z), z, &e, &s) || !graph_nearest(faceX, world_ground(faceX, faceZ), faceZ, &ge, &gs)) return 0;
-  kxn_graph_dist(Gr->nnode, Gr->nedge, &Gr->edge[0].a, &Gr->edge[0].b, (int)(sizeof(CEdge) / sizeof(short)), edgeL, ge, gs, dist);
-  int d = e == ge ? gs < s : s + dist[Gr->edge[e].a] < edgeL[e] - s + dist[Gr->edge[e].b];
+  gr_dist(ge, gs, dist);
+  int d = gr_via(e, 1, s, ge, gs, dist) < gr_via(e, 0, s, ge, gs, dist);
   edge_pt(e, d, d ? edgeL[e] - s : s, &a, &b, &c, dx, dz);
   return 1;
 }
 int cars_curb_spot(float x, float z, float *ox, float *oz, float *oang) {
   float best = 1e9f, rdx = 0, rdz = 0;
   route_dir(x, z, &rdx, &rdz);
+  if (Mi) { /* wzdłuż krawężnika najbliższej ulicy, z dala od skrzyżowań i podjazdów */
+    float s, l; int e = kxr_near_mask(&Mi->road, x, z, 60, 0x17Eu, &s, &l); if (e < 0) e = kxr_near(&Mi->road, x, z, 400, &s, &l);
+    if (e < 0) return 0;
+    const KxrEdge *E = &Mi->road.edge[e]; const KxrProf *p = &Mi->road.prof[E->prof]; float h = p->park > 0.9f ? kxr_half(p) - 0.60f : kxr_half(p) - 0.45f;
+    for (int k = 0; k < 40; k++) for (int sd = -1; sd <= 1; sd += 2) {
+      float q = s + (k & 1 ? -1 : 1) * ((k + 1) / 2) * 1.3f, X, Y, Z, dx, dz; if (q < E->ta + 3.5f || q > E->len - E->tb - 3.5f || !mi_curb(e, q, sd)) continue;
+      edge_pt(e, 0, q, &X, &Y, &Z, &dx, &dz); X -= dz * h * sd; Z += dx * h * sd; float d = (X - x) * (X - x) + (Z - z) * (Z - z); if ((rdx * dx + rdz * dz) * sd < -0.5f) d += 60;
+      if (d < best && !near_car(X, Z, 2.7f, -1)) { best = d; *ox = X; *oz = Z; *oang = sd > 0 ? atan2f(-dz, dx) : atan2f(dz, -dx); }
+    }
+    return best < 1e8f;
+  }
   static const int D[4][2] = {{-1, 0}, {1, 0}, {0, 1}, {0, -1}};
   static const float A[4] = {-PI_F / 2, PI_F / 2, 0, PI_F};
   for (int tz = (int)z - 9; tz <= (int)z + 9; tz++)
@@ -721,7 +712,7 @@ void cars_take(int i) { /* za kierownicę, bez animacji */
   Car *c = &cars[i];
   if (!c->own && !c->ai) law_crime(c->type == VT_POLICE ? CR_COPCAR : CR_THEFT, c->x, c->z);
   if (!c->own) c->own = 2;
-  if (c->park) { parks[c->park - 1].taken = 1; c->park = 0; }
+  if (c->park) { if (!Mi) parks[c->park - 1].taken = 1; c->park = 0; }
   if (g_autoplay) { c->keys = 1; c->eng = 1; }
   c->ai = 0; c->locked = 0; c->loose &= ~(1u << DR_L);
   drive = i;
@@ -805,7 +796,7 @@ static void car_vs_world(int i) {
     else if (i == drive && o >= 0 && cars[o].ai && !captive) law_crime(CR_BUMP, c->x, c->z);
     if (i == drive && dv > 6 && !captive && !g_autoplay) world_hurt_player((int)fminf((dv - 6) * 3, fminf(28, H.hp - 1))); /* bez pasów: mocne uderzenie boli */
     /* kierowca po stłuczce: hamuje, dochodzi do siebie, trąbi na winowajcę */
-    if (c->ai && !c->cop && c->mis != 2 && i != drive) { c->shockT = fmaxf(c->shockT, CLAMP(dv * 0.55f, 0.8f, 4)); if (o == drive && drive >= 0 && c->hornT <= 0 && pd < 16) { sfx_play_at(SFX_HORN, pd + 2); c->hornT = 200; } }
+    if (c->ai && !c->cop && c->mis != 2 && i != drive) { if (Rs.on && c->shockT <= 0) { Rs.stluczki++; if (Rs.on > 1) printf("stłuczka: auto %d (%d) dv%.1f e%d %.1f,%.1f turn%d\n", i, o, dv, c->e, c->x, c->z, c->turn); } c->shockT = fmaxf(c->shockT, CLAMP(dv * 0.55f, 0.8f, 4)); if (o == drive && drive >= 0 && c->hornT <= 0 && pd < 16) { sfx_play_at(SFX_HORN, pd + 2); c->hornT = 200; } }
     auto_hit(i, b->impactP, dv);
     c->crashT = 0.35f;
   }
@@ -861,6 +852,29 @@ static float post_side(const Car *c, float reach) {
   }
   return CLAMP(o, -0.8f, 0.8f);
 }
+/* pomiar ruchu (test „ruch”): czy kierowcy trzymają się przepisów i pasów */
+static void ruch_wjazd(const Car *c) {
+  if (!Rs.on || c->cop || c->mis || c->panicT > 0) return;
+  int n = edge_end(c->e, c->dir), ru = gr_rule(c->e, c->dir); if (nodeN[n] < 3) return;
+  Rs.wjazdy++; if (ru == 2 && c->speed > 2.0f && gr_light(c->e, c->dir) == 0) { Rs.czerwone++; if (Rs.on > 1) printf("czerwone: auto %d e%d v%.1f %.1f,%.1f\n", (int)(c - cars), c->e, c->speed, c->x, c->z); }
+  if (ru == 1 && c->stopN != n + 1 && c->speed > 2.0f) { Rs.stopy++; if (Rs.on > 1) printf("stop: auto %d e%d v%.1f %.1f,%.1f\n", (int)(c - cars), c->e, c->speed, c->x, c->z); }
+}
+static void ruch_pomiar(void) {
+  if (!Rs.on) return;
+  Rs.frames++;
+  for (int i = 0; i < ncars; i++) {
+    Car *c = &cars[i]; if (!c->alive || !c->ai || c->cop || c->mis || i == drive) continue;
+    if (c->stuckT == 2400 || c->waitN == 1500) { Rs.utkniete++; if (Rs.on > 1) printf("utknął: auto %d e%d s%.1f/%.1f turn%d %.1f,%.1f stuck%d wait%d\n", i, c->e, c->s, edge_len(c->e), c->turn, c->x, c->z, c->stuckT, c->waitN); }
+    if (c->turn || c->s < 4 || fabsf(c->yield) > 0.05f || c->avoidT != 0) continue;
+    float x, y, z, dx, dz; edge_pt(c->e, c->dir, c->s, &x, &y, &z, &dx, &dz); float o = (c->x - x) * -dz + (c->z - z) * dx - lane_off(c->e, c->lane); o = fabsf(o); Rs.dev += o; Rs.n++; if (o > Rs.devMax) { Rs.devMax = o; if (Rs.on > 1 && o > 0.6f) printf("poza pasem %.2f: auto %d e%d s%.1f %.1f,%.1f v%.1f\n", o, i, c->e, c->s, c->x, c->z, c->speed); }
+  }
+}
+void cars_ruch(int on) { /* 1 cicho, 2 z opisem zdarzeń; 0 = wynik */
+  if (on) { memset(&Rs, 0, sizeof Rs); Rs.on = on; return; }
+  int n = 0, p = 0; for (int i = 0; i < ncars; i++) if (cars[i].alive) { if (cars[i].ai) n++; else p++; }
+  printf("[ruch] %d s, aut w ruchu %d, stojących %d, wjazdów na skrzyżowania %d, na czerwonym %d, bez zatrzymania na STOP %d, stłuczek %d, zakleszczeń %d, od środka pasa średnio %.0f cm, najwięcej %.0f cm\n", Rs.frames / 60, n, p, Rs.wjazdy, Rs.czerwone, Rs.stopy, Rs.stluczki, Rs.utkniete, Rs.n ? Rs.dev / Rs.n * 190 : 0, Rs.devMax * 190);
+  Rs.on = 0;
+}
 static void ai_drive(int i) {
   Car *c = &cars[i];
   KxVehicle *v = kxv(c->veh);
@@ -870,24 +884,25 @@ static void ai_drive(int i) {
   float x, y, z, dx, dz, sp = fabsf(c->speed), L = VS[c->type].L;
   /* postęp wzdłuż trasy: rzut położenia na odcinek albo na łuk */
   if (!c->turn) {
+    float s0 = c->s;
     for (int k = 0; k < 2; k++) { edge_pt(c->e, c->dir, c->s, &x, &y, &z, &dx, &dz); c->s += CLAMP((c->x - x) * dx + (c->z - z) * dz, -1.0f, 1.0f); }
+    if (Rs.on) { float ln = gr_stop(c->e, c->dir) - L + 0.35f; if (s0 < ln && c->s >= ln) ruch_wjazd(c); }
     if (c->s >= T.sT) { c->turn = 1; c->q = 0; }
   }
   if (c->turn) {
     float best = 1e9f, bt = c->q;
-    for (int k = 0; k <= 10; k++) { float t = fminf(1, c->q + k * 0.05f), u = 1 - t, qx = u * u * T.p0[0] + 2 * u * t * T.p1[0] + t * t * T.p2[0], qz = u * u * T.p0[1] + 2 * u * t * T.p1[1] + t * t * T.p2[1], d = (qx - c->x) * (qx - c->x) + (qz - c->z) * (qz - c->z); if (d < best) { best = d; bt = t; } }
+    for (int k = 0; k <= 10; k++) { float t = fminf(1, c->q + k * 0.05f), qx, qz; gr_turn_at(&T, t * T.len, &qx, &qz); float d = (qx - c->x) * (qx - c->x) + (qz - c->z) * (qz - c->z); if (d < best) { best = d; bt = t; } }
     c->q = bt;
     if (c->q >= 0.97f) {
       int n = edge_end(c->e, c->dir);
       if (nodeLock[n].car == i) nodeLock[n].car = -1;
-      c->e = c->ne; c->dir = c->nd; c->lane = c->nlane; c->s = T.s0; c->turn = 0; c->q = 0;
+      c->e = c->ne; c->dir = c->nd; c->lane = c->nlane; c->s = T.s0; c->turn = 0; c->q = 0; c->stopN = 0; c->waitN = 0;
       route_next(c);
       turn_make(c, &T);
     }
   }
   if (i == drive && pilotV > 0 && !c->turn && T.sT - c->s > 1.5f && W.time % 15 == 0) { route_next(c); turn_make(c, &T); } /* cel mógł w międzyczasie skręcić */
-  char typ = Gr->edge[c->e].typ;
-  float target = lane_speed(typ, c->lane) * (0.92f + (i % 5) * 0.04f), yieldTo = 0;
+  float target = lane_speed(c->e, c->lane) * (0.92f + (i % 5) * 0.04f), yieldTo = 0;
   if (c->shockT > 0) { c->shockT -= 1.0f / 60; v->throttle = 0; v->brakeIn = 0.8f; v->handbrake = 0; c->stuckT = 0; c->stallT = 0; return; } /* tuż po zderzeniu */
   if (c->aimT > 0) { v->throttle = c->speed > 0.15f ? -1 : 0; v->brakeIn = c->speed > 0.15f ? 0.4f : 1; v->steerIn = 0; v->handbrake = 0; return; } /* ma lufę przed nosem */
   int convoy = (i == drive && captive) || c->mis == 3;
@@ -914,6 +929,7 @@ static void ai_drive(int i) {
     route_pt(c, &T, 1.0f, &x1, &y, &z1); route_pt(c, &T, 3.5f, &x2, &y, &z2); route_pt(c, &T, 6.0f, &x3, &y, &z3);
     float a1 = atan2f(z2 - z1, x2 - x1), a2 = atan2f(z3 - z2, x3 - x2), da = fabsf(wrap_pi(a2 - a1));
     if (da > 0.03f) target = fminf(target, fmaxf(2.7f, sqrtf(3.4f * 2.5f / da)));
+    if (sp > 6) { route_pt(c, &T, 9.0f, &x1, &y, &z1); route_pt(c, &T, 13.0f, &x2, &y, &z2); a1 = atan2f(z1 - z3, x1 - x3); a2 = atan2f(z2 - z1, x2 - x1); da = fabsf(wrap_pi(a2 - a1)); if (da > 0.03f) target = fminf(target, fmaxf(4.0f, sqrtf(3.4f * 3.5f / da))); } /* szybka droga: patrzy dalej */
   }
   float vt = i == drive && pilotV > 0 ? (pilotV > 1 ? 3.9f : 3.1f) : rush ? 3.7f : 2.6f; vt *= sqrtf(CLAMP(v->gripScale, 0.35f, 1)); /* na mokrym wolniej w zakręt */
   if (c->turn && !T.straight) target = fminf(target, vt - (T.right && !rush ? 0.5f : 0));
@@ -933,13 +949,19 @@ static void ai_drive(int i) {
   /* światła i pierwszeństwo: linia zatrzymania przed przejściem */
   int n = edge_end(c->e, c->dir), hold = 0;
   if (!c->turn && nodeN[n] > 2) {
-    edge_pt(c->e, c->dir, edge_len(c->e), &x, &y, &z, &dx, &dz);
-    int ns = fabsf(dz) > fabsf(dx);
-    float stop = edge_len(c->e) - (ns ? Gr->node[n].hz : Gr->node[n].hx) - 1.35f - L, dist = stop - c->s;
+    int rule = gr_rule(c->e, c->dir);
+    float stop = gr_stop(c->e, c->dir) - L, dist = stop - c->s;
     if (stop > T.sT - 0.05f) { dist = T.sT - 0.05f - c->s; }
-    if (dist > -0.4f && dist < 16) {
-      int go;
-      if (Gr->node[n].light) { int st = town_light_state(n, ns); go = st == 2 || (st == 1 && dist < sp * sp / 9.0f); }
+    if ((dist > -0.4f || (rule != 3 && sp < 1.3f && dist > -2.5f)) && dist < 16) {
+      int go, late = c->waitN > 540; /* dziewięć sekund ustępowania wszystkim: w końcu powoli wjeżdża */
+      if (rule != 3) {
+        go = 1;
+        if (rule == 2) { int st = gr_light(c->e, c->dir); go = st == 2 || (st == 1 && dist < sp * sp / 6.0f); }
+        else if (rule == 1 && c->stopN != n + 1) { go = 0; if (dist < 0.7f && sp < 0.25f && ++c->waitN > 40) { c->stopN = n + 1; c->waitN = 0; } } /* STOP: koła muszą stanąć */
+        if (go && dist < 5 && !rush && !late && !cross_clear(i, c, &T, n, rule)) go = 0;
+        if (!go && dist < 1 && sp < 0.3f && (rule == 2 ? gr_light(c->e, c->dir) == 2 : rule == 1 ? c->stopN == n + 1 : 1)) c->waitN++; /* ile czeka mimo wolnej drogi według znaków */
+        if (rule == 1 && dist < 6) target = fminf(target, 3.4f);
+      }
       else { /* bez świateł: skrzyżowanie zajmuje jedno auto naraz */
         int lk = nodeLock[n].car;
         if (lk >= 0 && (lk >= ncars || !cars[lk].alive || !cars[lk].ai || W.time - nodeLock[n].t > 420)) lk = -1;
@@ -953,7 +975,7 @@ static void ai_drive(int i) {
         if (dist < 5) target = fminf(target, 3.6f);
       }
       if (rush) { go = 1; if (dist < 6) target = fminf(target, 7.5f); } /* na sygnale: przez skrzyżowanie bez czekania */
-      if (!go) { hold = 1; target = fminf(target, dist < 0.25f ? 0 : sqrtf(2 * 2.6f * (dist - 0.15f))); }
+      if (!go) { hold = 1; target = fminf(target, dist < 0.35f ? 0 : sqrtf(2 * 2.2f * (dist - 0.3f))); }
     }
   }
   float look = c->turn && T.right ? 1.05f + sp * 0.12f : 1.3f + sp * 0.28f, ax, ay, az;
@@ -990,8 +1012,8 @@ static void ai_drive(int i) {
   if (c->avoidT > 0) c->avoidT = fmaxf(0, c->avoidT - 1.0f / 60); /* dokładnie do zera: poniżej zaczyna się cofanie */
   /* przeszkody na własnym torze jazdy */
   int block = 0;
-  float fx = fwdx(c->ang), fz = fwdz(c->ang), reach = 1.6f + sp * 0.75f;
-  for (int k = 0; k < 6 && !block; k++) {
+  float fx = fwdx(c->ang), fz = fwdz(c->ang), reach = 1.6f + sp * 0.75f + (rush ? 0 : sp * sp / 7);
+  for (int k = 0; k < 14 && !block; k++) {
     float d = L + 0.75f + k * 0.85f;
     if (d > L + reach) break;
     route_pt(c, &T, d, &x, &y, &z);
@@ -1005,21 +1027,23 @@ static void ai_drive(int i) {
       if (fabsf(lx) > VS[o->type].L + 0.4f || fabsf(lz) > VS[o->type].W + 0.4f) continue;
       if (c->avoidT > 0 && o->ai) continue;
       float same = fwdx(o->ang) * fx + fwdz(o->ang) * fz;
+      if (!rush && k > 1 && (same > 0.7f || fabsf(o->speed) < 0.6f)) { float vo = same > 0.7f ? fmaxf(0, o->speed) : 0; target = fminf(target, sqrtf(vo * vo + 2 * 2.4f * fmaxf(0, d - L - 1.35f))); continue; } /* płynnie zwalnia za poprzednikiem */
       if (same > 0.7f && o->speed > 0.6f) { target = fminf(target, fmaxf(0, o->speed + (d - L - 1.6f) * 0.8f)); if (k > 1) continue; }
       block = o->ai || j == drive ? 1 : 3;
       break;
     }
     if (drive < 0 && fabsf(W.gy - c->y) < 1) { float ox = W.px - x, oz = W.pz - z; if (ox * ox + oz * oz < 0.75f * 0.75f) block = 2; }
-    if (!block && k < 4) {
+    if (!block && (k < 4 || !rush)) {
       for (int q = 0; q < W.n && !block; q++) {
         Ent *e = &W.ents[q];
         if (!e->vis || e->dead || (e->d->type != ENT_NPC && e->d->type != ENT_MOB)) continue;
         if ((e->x - x) * (e->x - x) + (e->z - z) * (e->z - z) < 0.7f * 0.7f) block = 2;
       }
-      if (!block && c->y < 1 && streetlife_ped_near(x, z, 0.62f)) block = 2;
+      if (!block && streetlife_ped_near(x, z, 0.62f)) block = 2;
     }
+    if (block == 2 && k > 1 && !rush) { block = 0; target = fminf(target, sqrtf(2 * 2.4f * fmaxf(0, d - L - 1.3f))); break; } /* człowiek dalej na pasie: zwalnia zawczasu */
   }
-  if (!block && c->y < 1 && fabsf(c->speed) < 1.6f) for (int q = -1; q <= 1 && !block; q += 2) if (streetlife_ped_near(c->x + fwdx(c->ang) * (L + 0.30f) - fwdz(c->ang) * q * 0.24f, c->z + fwdz(c->ang) * (L + 0.30f) + fwdx(c->ang) * q * 0.24f, 0.42f)) block = 2; /* rusza dopiero, gdy nikt nie stoi tuż przed maską */
+  if (!block && fabsf(c->speed) < 1.6f) for (int q = -1; q <= 1 && !block; q += 2) if (streetlife_ped_near(c->x + fwdx(c->ang) * (L + 0.30f) - fwdz(c->ang) * q * 0.24f, c->z + fwdz(c->ang) * (L + 0.30f) + fwdx(c->ang) * q * 0.24f, 0.42f)) block = 2; /* rusza dopiero, gdy nikt nie stoi tuż przed maską */
   if (c->creepT > 0) { c->creepT -= 1.0f / 60; if (block == 2 && drive >= 0) { block = 0; target = fminf(target, 0.7f); } }
   else if (block == 2 && c->stuckT > 240 && drive >= 0) { c->creepT = 2.5f; c->stuckT = 0; } /* ktoś stoi na pasie: trąbi, a potem powoli go omija */
   if (block == 2 && c->panicT > 0) block = 0; /* w panice nie patrzy, kto stoi na drodze */
@@ -1046,13 +1070,13 @@ static void ai_drive(int i) {
     } }
     else c->stallT = 0;
   }
-  if (KX_ENV("KX_CAR") && atoi(KX_ENV("KX_CAR")) == i && W.time % 12 == 0) fprintf(stderr, "SLAD %d %.2f,%.2f a%.2f v%.2f tgt%.2f e%d d%d s%.2f/%.2f turn%d q%.2f prawo%d cel %.2f,%.2f st%.2f thr%.2f lane%d->%d ne%d p0 %.1f,%.1f p1 %.1f,%.1f p2 %.1f,%.1f y%.2f av%.1f\n", W.time, c->x, c->z, c->ang, c->speed, target, c->e, c->dir, c->s, T.sT, c->turn, c->q, T.right, ax, az, steer, thr, c->lane, c->nlane, c->ne, T.p0[0], T.p0[1], T.p1[0], T.p1[1], T.p2[0], T.p2[1], c->yield, c->avoidT);
+  if (KX_ENV("KX_CAR") && atoi(KX_ENV("KX_CAR")) == i && W.time % 12 == 0) fprintf(stderr, "SLAD %d %.2f,%.2f a%.2f v%.2f tgt%.2f e%d d%d s%.2f/%.2f turn%d q%.2f prawo%d cel %.2f,%.2f st%.2f thr%.2f lane%d->%d ne%d y%.2f av%.1f\n", W.time, c->x, c->z, c->ang, c->speed, target, c->e, c->dir, c->s, T.sT, c->turn, c->q, T.right, ax, az, steer, thr, c->lane, c->nlane, c->ne, c->yield, c->avoidT);
   if (KX_ENV("KX_COPDBG") && c->stallT > 1.0f && W.time % 40 == 0) {
     fprintf(stderr, "ZATOR %d typ%d %.2f,%.2f y%.2f a%.2f thr%.2f br%.2f st%.2f:", i, c->type, c->x, c->z, c->y, c->ang, thr, v->brakeIn, v->steerIn);
     for (int b = 0; b < 400; b++) { KxBody *o = kxp_body(b); if (o && b != v->body && fabsf(o->p.x - c->x) < 2.6f && fabsf(o->p.z - c->z) < 2.6f) fprintf(stderr, " [%d m%.0f %.2f,%.2f y%.2f he%.2f/%.2f]", b, o->mass, o->p.x, o->p.z, o->p.y, o->he.x, o->he.z); }
     fprintf(stderr, " kol:%d\n", kxc_overlap(city_coll(), c->x + fwdx(c->ang) * 1.05f, c->z + fwdz(c->ang) * 1.05f, 0.45f, KXC_SOLID));
   }
-  if (KX_ENV("KX_COPDBG") && ((c->cop && sp < 0.8f) || i == drive || (drive >= 0 && sp < 0.5f && fabsf(c->x - cars[drive].x) + fabsf(c->z - cars[drive].z) < 14)) && W.time % 120 == 0) fprintf(stderr, "COP %.1f,%.1f a%.2f %d e%d s%.1f/%.1f turn%d q%.2f blk%d tgt%.1f yield%.2f avoid%.2f stuck%d stall%.1f Ld%.1f da%.2f thr%.2f hold%d v%.2f misE%d/%.1f wezel%d swiatlo%d zajety%d od%d blokada%d czas%d zakret%d->%d r%d\n", c->x, c->z, c->ang, i, c->e, c->s, edge_len(c->e), c->turn, c->q, block, target, c->yield, c->avoidT, c->stuckT, c->stallT, Ld, da, thr, hold, c->speed, misE, misS_[ms], n, Gr->node[n].light, nodeLock[n].car, nodeLock[n].t, nodeLock[n].ban, W.time, c->ne, c->nd, rush);
+  if (KX_ENV("KX_COPDBG") && ((c->cop && sp < 0.8f) || i == drive || (drive >= 0 && sp < 0.5f && fabsf(c->x - cars[drive].x) + fabsf(c->z - cars[drive].z) < 14)) && W.time % 120 == 0) fprintf(stderr, "COP %.1f,%.1f a%.2f %d e%d s%.1f/%.1f turn%d q%.2f blk%d tgt%.1f yield%.2f avoid%.2f stuck%d stall%.1f Ld%.1f da%.2f thr%.2f hold%d v%.2f misE%d/%.1f wezel%d swiatlo%d zajety%d od%d blokada%d czas%d zakret%d->%d r%d\n", c->x, c->z, c->ang, i, c->e, c->s, edge_len(c->e), c->turn, c->q, block, target, c->yield, c->avoidT, c->stuckT, c->stallT, Ld, da, thr, hold, c->speed, misE, misS_[ms], n, gr_rule(c->e, c->dir), nodeLock[n].car, nodeLock[n].t, nodeLock[n].ban, W.time, c->ne, c->nd, rush);
   if (convoy && capHold) block = 1;
   if (target < 0.15f && sp < 0.6f) block = 1;
   v->throttle = block && sp < 0.2f ? 0 : thr; v->brakeIn = block ? 1.0f : 0.0f; v->steerIn = steer; v->handbrake = 0;
@@ -1127,14 +1151,14 @@ int cars_mission(int type, int col, float x, float z, float tx, float tz, int fl
   float s, dx, dz, y = world_ground(x, z), *misDist = misDist_[0], misS;
   int e, misE;
   if (!Gr || !graph_nearest(tx, world_ground(tx, tz), tz, &misE, &misS)) return -1;
-  kxn_graph_dist(Gr->nnode, Gr->nedge, &Gr->edge[0].a, &Gr->edge[0].b, (int)(sizeof(CEdge) / sizeof(short)), edgeL, misE, misS, misDist);
+  gr_dist(misE, misS, misDist);
   misE_[0] = misE; misS_[0] = misS;
   if (!graph_nearest(x, y, z, &e, &s)) return -1;
   Car *c = car_new();
   if (!c) { for (int i = 0; i < ncars; i++) if (cars[i].alive && cars[i].ai && !cars[i].keep && i != drive) { car_drop(i); break; } c = car_new(); if (!c) return -1; }
   c->alive = 1; /* zajmuje miejsce, zanim car_drop poniżej skróci tablicę */
-  float L = edgeL[e], w0 = L - s + misDist[Gr->edge[e].b], w1 = s + misDist[Gr->edge[e].a];
-  c->dir = e == misE ? misS < s : w1 < w0;
+  float L = edgeL[e];
+  c->dir = gr_via(e, 1, s, misE, misS, misDist) < gr_via(e, 0, s, misE, misS, misDist);
   c->e = e; c->s = c->dir ? L - s : s; c->ai = 1; c->keep = 1; c->mis = flee ? 2 : 1; c->misV = speed;
   for (int j = 0; j < ncars; j++) if (cars + j != c && cars[j].alive && j != drive && !cars[j].keep && (cars[j].x - x) * (cars[j].x - x) + (cars[j].z - z) * (cars[j].z - z) < 4.0f * 4.0f) car_drop(j);
   edge_pt(c->e, c->dir, c->s, &c->x, &c->y, &c->z, &dx, &dz);
@@ -1149,8 +1173,8 @@ int cars_mission_roam(int i) {
   Car *c = &cars[i];
   int n = -1;
   float bw = -1;
-  for (int k = 0; k < Gr->nnode; k++) {
-    float d = sqrtf((Gr->node[k].x - c->x) * (Gr->node[k].x - c->x) + (Gr->node[k].z - c->z) * (Gr->node[k].z - c->z));
+  for (int k = 0; k < grN; k++) {
+    float nx, nz; gr_node(k, &nx, &nz); float d = hypotf(nx - c->x, nz - c->z);
     if (nodeN[k] < 3 || d < 70 || d > 190) continue;
     float w = (float)(rand() % 1000);
     if (w > bw) { bw = w; n = k; }
@@ -1158,7 +1182,7 @@ int cars_mission_roam(int i) {
   if (n < 0) return 0;
   int e = nodeE[n][0];
   misE_[0] = e; misS_[0] = edgeL[e] * 0.5f;
-  kxn_graph_dist(Gr->nnode, Gr->nedge, &Gr->edge[0].a, &Gr->edge[0].b, (int)(sizeof(CEdge) / sizeof(short)), edgeL, e, misS_[0], misDist_[0]);
+  gr_dist(e, misS_[0], misDist_[0]);
   c->misDone = 0;
   if (!c->turn) route_next(c);
   return 1;
@@ -1168,28 +1192,22 @@ int cars_is_mission(int i) { return i >= 0 && i < ncars && cars[i].alive && cars
 int cars_mission_done(int i) { return i >= 0 && i < ncars && cars[i].alive && cars[i].misDone; }
 /* trasa po ulicach od (x,z) do (tx,tz) jako łamana — nawigacja na minimapie i planie; zwraca liczbę punktów */
 int cars_route(float x, float y, float z, float tx, float tz, float (*pt)[2], int max) {
-  static float dist[CM_NODE];
+  static float dist[GR_N];
   float s, gs;
   int e, ge, n = 0;
   if (!Gr || !graph_nearest(x, y, z, &e, &s) || !graph_nearest(tx, world_ground(tx, tz), tz, &ge, &gs)) return 0;
-  kxn_graph_dist(Gr->nnode, Gr->nedge, &Gr->edge[0].a, &Gr->edge[0].b, (int)(sizeof(CEdge) / sizeof(short)), edgeL, ge, gs, dist);
+  gr_dist(ge, gs, dist);
   float qx, qy, qz, dx, dz;
-  int d = e == ge ? gs < s : s + dist[Gr->edge[e].a] < edgeL[e] - s + dist[Gr->edge[e].b];
+  int d = gr_via(e, 1, s, ge, gs, dist) < gr_via(e, 0, s, ge, gs, dist);
   float a = d ? edgeL[e] - s : s;
-  for (int guard = 0; guard < 80 && n < max; guard++) {
-    float end = e == ge ? (d ? edgeL[e] - gs : gs) : edgeL[e], st = Gr->edge[e].path >= 0 ? 3.0f : 1e9f;
+  for (int guard = 0; guard < 160 && n < max; guard++) {
+    float end = e == ge ? (d ? edgeL[e] - gs : gs) : edgeL[e], st = gr_curvy(e) ? 3.0f : 1e9f;
     for (; a < end && n < max - 1; a += st) { edge_pt(e, d, a, &qx, &qy, &qz, &dx, &dz); pt[n][0] = qx; pt[n++][1] = qz; }
     edge_pt(e, d, end, &qx, &qy, &qz, &dx, &dz); pt[n][0] = qx; pt[n++][1] = qz;
     if (e == ge) break;
-    int nd = edge_end(e, d), best = -1;
-    float bw = 1e8f;
-    for (int k = 0; k < nodeN[nd]; k++) {
-      int e2 = nodeE[nd][k], d2 = Gr->edge[e2].a == nd ? 0 : 1;
-      float w = e2 == ge ? (d2 ? edgeL[e2] - gs : gs) : edgeL[e2] + dist[edge_end(e2, d2)];
-      if (w < bw) { bw = w; best = k; }
-    }
+    int nd = edge_end(e, d), best = gr_next(nd, ge, gs, dist, -1, 0);
     if (best < 0) break;
-    e = nodeE[nd][best]; d = Gr->edge[e].a == nd ? 0 : 1; a = 0;
+    e = best; d = gr_out(e, nd); a = 0;
   }
   return n;
 }
@@ -1242,7 +1260,7 @@ void cars_pilot(float x, float z, float v) {
   if (fabsf(x - gx) + fabsf(z - gz) > 4) {
     gx = x; gz = z; pilotDone = 0;
     if (!graph_nearest(x, world_ground(x, z), z, &misE_[1], &misS_[1])) return;
-    kxn_graph_dist(Gr->nnode, Gr->nedge, &Gr->edge[0].a, &Gr->edge[0].b, (int)(sizeof(CEdge) / sizeof(short)), edgeL, misE_[1], misS_[1], misDist_[1]);
+    gr_dist(misE_[1], misS_[1], misDist_[1]);
     if (pilot == 2 && !cars[drive].turn) route_next(&cars[drive]);
   }
   if (!pilot) pilot = 1;
@@ -1297,6 +1315,7 @@ static void oko_step(void);
 void cars_update(void) {
   oko_step();
   float dt = 1.0f / 60;
+  ruch_pomiar();
   if (Gr && W.time % 6 == 0) traffic_stream(0);
   float grip = S.maps[W.map].interior ? 1.0f : kxw_grip(&g_wx); /* mokro, kałuże, śnieg */
   for (int i = 0; i < ncars; i++) {
@@ -1430,13 +1449,13 @@ int cars_ahead(float dist, float *ox, float *oz, float *oang, float *ohw) { /* w
   edge_pt(e, 0, s, &x, &y, &z, &dx, &dz); float sg = c->speed < 0 ? -1 : 1, fx = fwdx(c->ang) * sg, fz = fwdz(c->ang) * sg; int d = dx * fx + dz * fz < 0; float at_ = d ? edgeL[e] - s : s;
   for (int g = 0; g < 14; g++) {
     float Le = edgeL[e], left = Le - at_;
-    if (dist < left - 5 && Gr->edge[e].path < 0 && Le > 13) {
+    if (dist < left - 5 && (Mi || !gr_curvy(e)) && Le > 13) {
       float q = fmaxf(at_ + dist, 6); if (q > Le - 6) return 0;
       edge_pt(e, d, q, ox, &y, oz, &dx, &dz); if (town_level(*ox, y, *oz)) return 0;
-      *oang = atan2f(-dz, dx); float w = 0.5f; while (w < 5 && road_tile(city_tile((int)floorf(*ox - dz * w), (int)floorf(*oz + dx * w)))) w += 0.25f; *ohw = w; return 1;
+      *oang = atan2f(-dz, dx); if (Mi) { *ohw = gr_half(e); return !kxr_bridge(&Mi->road, e, q); } float w = 0.5f; while (w < 5 && road_tile(city_tile((int)floorf(*ox - dz * w), (int)floorf(*oz + dx * w)))) w += 0.25f; *ohw = w; return 1;
     }
     dist -= left; at_ = 0; int n = edge_end(e, d), b = -1, bd = 0; float bw = 0.2f, x0, z0; edge_pt(e, d, Le, &x0, &y, &z0, &fx, &fz);
-    for (int k = 0; k < nodeN[n]; k++) { int q = nodeE[n][k], dd = Gr->edge[q].a == n ? 0 : 1; if (q == e) continue; edge_pt(q, dd, 0, &x, &y, &z, &dx, &dz); float w = dx * fx + dz * fz; if (w > bw) { bw = w; b = q; bd = dd; } }
+    for (int k = 0; k < nodeN[n]; k++) { int q = nodeE[n][k], dd = gr_out(q, n); if (q == e) continue; edge_pt(q, dd, 0, &x, &y, &z, &dx, &dz); float w = dx * fx + dz * fz; if (w > bw) { bw = w; b = q; bd = dd; } }
     if (b < 0) return 0;
     e = b; d = bd; if (dist < 6) dist = 6;
   }
@@ -1445,13 +1464,13 @@ int cars_ahead(float dist, float *ox, float *oz, float *oang, float *ohw) { /* w
 int cars_far_spot(float x, float z, float dmin, float dmax, float *ox, float *oz) { /* skrzyżowanie w podanej odległości */
   if (!Gr) return 0;
   int n = -1; float bw = -1;
-  for (int k = 0; k < Gr->nnode; k++) {
-    float d = sqrtf((Gr->node[k].x - x) * (Gr->node[k].x - x) + (Gr->node[k].z - z) * (Gr->node[k].z - z)), w = (float)(rand() % 1000);
+  for (int k = 0; k < grN; k++) {
+    float nx, nz; gr_node(k, &nx, &nz); float d = hypotf(nx - x, nz - z), w = (float)(rand() % 1000);
     if (nodeN[k] < 3 || d < dmin || d > dmax || w < bw) continue;
     bw = w; n = k;
   }
   if (n < 0) return 0;
-  *ox = Gr->node[n].x; *oz = Gr->node[n].z; return 1;
+  gr_node(n, ox, oz); return 1;
 }
 /* ---- przepisy: prędkość, czerwone światło, jazda po chodniku; o mandacie decyduje law.c (musi to widzieć patrol) */
 int cars_mirror(const RCam *cam, RMirror *m) { return drive >= 0 && cockpit && !captive && !scena_on() ? kokpit_mirror(cam, m) : 0; }
@@ -1468,17 +1487,17 @@ static void traffic_watch(Car *c) {
   if (captive || !Gr || g_autoplay || S.maps[W.map].interior || W.trans) { limMph = 0; return; }
   float sp = fabsf(c->speed), mph = sp * 1.9f * 2.237f, s;
   int e;
-  if (W.time % 20 == 0 && graph_nearest(c->x, c->y, c->z, &e, &s)) { char t = Gr->edge[e].typ; limMph = t == 'H' ? 50 : t == 'B' ? 35 : t == 'M' || t == 'R' ? 30 : 25; }
+  if (W.time % 20 == 0 && graph_nearest(c->x, c->y, c->z, &e, &s)) limMph = gr_limit(e);
   if (!limMph) return;
   over = mph > limMph + 9 ? over + 1.0f / 60 : 0;
   if (over > 0.9f) { over = 0.2f; law_crime(CR_SPEED, c->x, c->z); }
-  char t = city_tile((int)floorf(c->x), (int)floorf(c->z));
-  walk = sp > 2.4f && t == ',' && c->y < 1 ? walk + 1.0f / 60 : 0;
+  int onw; if (Mi) { KxrHit q; onw = kxr_query(&Mi->road, c->x, c->z, &q) && q.kind == KXR_WALK && q.d > 0.45f; } else onw = city_tile((int)floorf(c->x), (int)floorf(c->z)) == ',' && c->y < 1;
+  walk = sp > 2.4f && onw ? walk + 1.0f / 60 : 0;
   if (walk > 0.6f) { walk = 0; law_crime(CR_WALK, c->x, c->z); }
   if (W.time % 3) return;
-  int now = -1;
-  for (int k = 0; k < Gr->nnode && now < 0; k++) if (Gr->node[k].light && fabsf(c->x - Gr->node[k].x) < Gr->node[k].hx + 0.2f && fabsf(c->z - Gr->node[k].z) < Gr->node[k].hz + 0.2f) now = k;
-  if (now >= 0 && now != inNode && sp > 1.6f && town_light_state(now, fabsf(fwdz(c->ang)) > fabsf(fwdx(c->ang))) == 0) law_crime(CR_RED, c->x, c->z);
+  static int lastE = -1, lastD; int now = gr_node_at(c->x, c->z);
+  if (now >= 0 && now != inNode && sp > 1.6f && lastE >= 0 && edge_end(lastE, lastD) == now && gr_rule(lastE, lastD) == 2 && gr_light(lastE, lastD) == 0) law_crime(CR_RED, c->x, c->z);
+  if (now < 0 && graph_nearest(c->x, c->y, c->z, &e, &s)) { float x, y, z, dx, dz; edge_pt(e, 0, s, &x, &y, &z, &dx, &dz); lastE = e; lastD = (dx * fwdx(c->ang) + dz * fwdz(c->ang)) * (c->speed < 0 ? -1 : 1) < 0; }
   inNode = now;
 }
 

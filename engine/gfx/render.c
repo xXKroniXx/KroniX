@@ -28,7 +28,7 @@ static const char *VS_WORLD =
   "#version 330 core\n"
   "layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec3 aUV;\n"
   "layout(location=3) in vec4 aCol; layout(location=4) in vec4 aBF;\n"
-  "uniform mat4 uVP; uniform mat4 uModel; uniform mat4 uBones[" KX_STR(KX_MAX_BONES) "]; uniform float uTime, uWind; uniform vec3 uNS; uniform vec4 uClip; out float gl_ClipDistance[1];\n"
+  "uniform mat4 uVP; uniform vec3 uOrg; uniform mat4 uModel; uniform mat4 uBones[" KX_STR(KX_MAX_BONES) "]; uniform float uTime, uWind; uniform vec3 uNS; uniform vec4 uClip; out float gl_ClipDistance[1];\n"
   "uniform vec4 uGW; uniform float uGX; uniform int uND; uniform vec4 uDP[12]; uniform vec4 uDV[12]; /* wgniecenia (r_deform): środek i promień, przesunięcie i pogniecenie */\n"
   "/* miękki skinning do czterech kości; numery kości, których nie wysłano, idą na kości zastępcze (daleka postać: palce razem z dłonią) */\n"
   "layout(location=5) in vec4 aSk; uniform ivec4 uFold;\n"
@@ -46,10 +46,10 @@ static const char *VS_WORLD =
   "    float cr = 1.0 + ru*(0.6*sin(a) + 0.4*sin(b)), f = k*k; vec3 g = -4.0*k*i2*cr*q + f*ru*(0.6*cos(a)*w1 + 0.4*cos(b)*w2);\n"
   "    p += v*f*cr; nr -= g*dot(v, nr)/max(0.35, 1.0 + dot(v, g)); worn *= 1.0 - 0.45*f*min(1.0, ru*2.0);\n"
   "  }\n"
-  "  vec4 wp = M * vec4(p, 1.0);\n"
+  "  vec4 wr = M * vec4(p, 1.0), wp = vec4(wr.xyz + uOrg, 1.0); /* wr: względem oka, dokładne także kilometry od początku układu */\n"
   "  vPos = wp.xyz; vNrm = mat3(M) * (uND > 0 ? normalize(nr) : nr) * uNS; /* uNS: skala pozioma pomieszczeń (g_spaceK) */ vUV = aUV; if (uGW.x > 0.0) vUV.xy = abs(aNrm.x) > 0.5 ? aPos.zy + vec2(aPos.x > uGX ? 0.0 : 9.0, 0.0) : aPos.xy + vec2(18.0, 0.0);\n"
   "  vCol = vec4(pow(aCol.rgb, vec3(2.2))*worn, aCol.a); vFlags = fl;\n"
-  "  gl_Position = uVP * wp; gl_ClipDistance[0] = dot(uClip, wp);\n"
+  "  gl_Position = uVP * wr; gl_ClipDistance[0] = dot(uClip, wp);\n"
   "}\n";
 
 static const char *FS_WORLD =
@@ -300,9 +300,9 @@ static const char *FS_SHADOW =
 static const char *VS_GLOW =
   "#version 330 core\n"
   "layout(location=0) in vec3 aPos; layout(location=1) in vec2 aCorner; layout(location=2) in vec4 aCol;\n"
-  "uniform mat4 uVP; uniform vec3 uRight, uUp;\n"
+  "uniform mat4 uVP; uniform vec3 uRight, uUp, uOrg;\n"
   "out vec2 vC; out vec4 vCol;\n"
-  "void main(){ vC = aCorner; vCol = aCol; vec3 p = aPos + (uRight*aCorner.x + uUp*aCorner.y) * aCol.a; gl_Position = uVP*vec4(p,1.0); }\n";
+  "void main(){ vC = aCorner; vCol = aCol; vec3 p = aPos + (uRight*aCorner.x + uUp*aCorner.y) * aCol.a; gl_Position = uVP*vec4(p - uOrg,1.0); }\n";
 static const char *FS_GLOW =
   "#version 330 core\n"
   "in vec2 vC; in vec4 vCol; out vec4 frag;\n"
@@ -476,7 +476,7 @@ static const char *VS_CONE =
   "layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec4 aCol;\n"
   "uniform mat4 uVP; uniform vec3 uCam; out vec4 vCol; out float vF;\n"
   "void main(){ vec3 V = normalize(uCam - aPos); vF = pow(abs(dot(normalize(aNrm), V)), 1.6); vCol = aCol;\n"
-  "  float dc = length(uCam - aPos); vF *= smoothstep(1.6, 4.5, dc) * exp(-dc*0.02); gl_Position = uVP*vec4(aPos,1.0); }\n";
+  "  float dc = length(uCam - aPos); vF *= smoothstep(1.6, 4.5, dc) * exp(-dc*0.02); gl_Position = uVP*vec4(aPos - uCam,1.0); }\n";
 static const char *FS_CONE =
   "#version 330 core\n"
   "in vec4 vCol; in float vF; out vec4 frag;\n"
@@ -487,8 +487,8 @@ static const char *FS_CONE =
 static const char *VS_PUFF =
   "#version 330 core\n"
   "layout(location=0) in vec3 aPos; layout(location=1) in vec2 aCorner; layout(location=2) in vec4 aCol; layout(location=3) in float aSize; layout(location=4) in float aSeed;\n"
-  "uniform mat4 uVP; uniform vec3 uRight, uUp; out vec2 vC; out vec4 vCol; out float vSeed;\n"
-  "void main(){ vC = aCorner; vCol = aCol; vSeed = aSize < 0.0 ? aSize : aSeed; vec3 p = aPos + (uRight*aCorner.x + uUp*aCorner.y)*max(aSize, 0.0); gl_Position = uVP*vec4(p,1.0); }\n";
+  "uniform mat4 uVP; uniform vec3 uRight, uUp, uOrg; out vec2 vC; out vec4 vCol; out float vSeed;\n"
+  "void main(){ vC = aCorner; vCol = aCol; vSeed = aSize < 0.0 ? aSize : aSeed; vec3 p = aPos + (uRight*aCorner.x + uUp*aCorner.y)*max(aSize, 0.0); gl_Position = uVP*vec4(p - uOrg,1.0); }\n";
 static const char *FS_PUFF =
   "#version 330 core\n"
   "in vec2 vC; in vec4 vCol; in float vSeed; uniform float uTime; out vec4 frag;\n"
@@ -555,7 +555,7 @@ static struct {
   unsigned frameNo; V3 eye, eyeV; unsigned world, sky, glow, rain, bright, blur, down, final, post, cone, puff, shadow, dof;
   /* uniformy świata */
   float nsK; /* ostatnio ustawione uNS */
-  int wNear, wVP, wModel, wNS, wBones, wTime, wTex, wCam, wNL, wLPos, wLCol, wLDir, wAmbSky, wAmbGround, wSunDir, wSunCol, wFogCol, wFogDens, wWet, wExp, wTint, wVM, wGlass, wND, wDP, wDV;
+  int wNear, wVP, wOrg, wModel, wNS, wBones, wTime, wTex, wCam, wNL, wLPos, wLCol, wLDir, wAmbSky, wAmbGround, wSunDir, wSunCol, wFogCol, wFogDens, wWet, wExp, wTint, wVM, wGlass, wND, wDP, wDV;
   unsigned worldTex, worldNrm;
   float mat[R_MAXMAT][4];           /* tabela materiałów (r_set_materials) */
   /* bufory */
@@ -721,7 +721,7 @@ static void world_program(void) {
   if (R.world) { glDeleteProgram(R.world); uloc_forget(); }
   R.world = compile(VS_WORLD, fs, "world"); R.worldTier = t; R.nsK = 0; free(fs);
   unsigned w = R.world;
-  R.wVP = uloc(w, "uVP"); R.wModel = uloc(w, "uModel"); R.wNS = uloc(w, "uNS"); R.wBones = uloc(w, "uBones"); R.wFold = uloc(w, "uFold"); R.wTime = uloc(w, "uTime");
+  R.wVP = uloc(w, "uVP"); R.wOrg = uloc(w, "uOrg"); R.wModel = uloc(w, "uModel"); R.wNS = uloc(w, "uNS"); R.wBones = uloc(w, "uBones"); R.wFold = uloc(w, "uFold"); R.wTime = uloc(w, "uTime");
   R.wTex = uloc(w, "uTex"); R.wCam = uloc(w, "uCam"); R.wNL = uloc(w, "uNL"); R.wLPos = uloc(w, "uLPos"); R.wLCol = uloc(w, "uLCol"); R.wLDir = uloc(w, "uLDir");
   R.wAmbSky = uloc(w, "uAmbSky"); R.wAmbGround = uloc(w, "uAmbGround"); R.wSunDir = uloc(w, "uSunDir"); R.wSunCol = uloc(w, "uSunCol");
   R.wFogCol = uloc(w, "uFogCol"); R.wFogDens = uloc(w, "uFogDens"); R.wWet = uloc(w, "uWet"); R.wExp = uloc(w, "uExposure");
@@ -919,6 +919,13 @@ unsigned r_tex2d(int w, int h, const uint8_t *rgba, int filter) {
 
 /* ---------------------------------------------------------------- klatka */
 static M4 g_camToWorld;
+/* Geometria liczona względem oka: przesunięcie macierzy widoku i modelu znosi się przed mnożeniem, więc kilometry od początku
+ * układu cienkie warstwy (szyby na ścianach, napisy na szyldach) dalej wygrywają z tym, na czym leżą. */
+static V3 orgW;
+static M4 vp_rel(const M4 *proj, const M4 *view) { M4 v = *view; v.m[12] = v.m[13] = v.m[14] = 0; return m4_mul(*proj, v); }
+static void vp_send(unsigned prog) { M4 m = vp_rel(&g_proj, &g_view); glUniformMatrix4fv(uloc(prog, "uVP"), 1, GL_FALSE, m.m); glUniform3f(uloc(prog, "uOrg"), g_camPos.x, g_camPos.y, g_camPos.z); }
+static void vp_world(const M4 *proj, const M4 *view, V3 eye) { M4 m = vp_rel(proj, view); orgW = eye; glUniformMatrix4fv(R.wVP, 1, GL_FALSE, m.m); glUniform3f(R.wOrg, eye.x, eye.y, eye.z); }
+static void model_send(const M4 *m) { M4 q = *m; q.m[12] -= orgW.x; q.m[13] -= orgW.y; q.m[14] -= orgW.z; glUniformMatrix4fv(R.wModel, 1, GL_FALSE, q.m); }
 M4 r_cam_to_world(void) { return g_camToWorld; }
 static float camRight[3], camUp[3];
 static int vmActive;
@@ -1263,7 +1270,7 @@ void r_clip(const float *pl) {
 static void view_program(void) { /* program świata z kamerą, środowiskiem i cieniami bieżącego widoku */
   R.smSet = sm_set(R.env.interior);
   glUseProgram(R.world);
-  glUniformMatrix4fv(R.wVP, 1, GL_FALSE, g_vp.m);
+  vp_world(&g_proj, &g_view, g_camPos);
   glUniform3f(R.wCam, g_camPos.x, g_camPos.y, g_camPos.z);
   glUniform1i(R.wTex, 0);
   glUniform1i(R.wVM, 0);
@@ -1402,7 +1409,7 @@ void r_draw(const GMesh *m, const M4 *model, uint32_t tint) {
     draw_mesh(m);
     return;
   }
-  glUniformMatrix4fv(R.wModel, 1, GL_FALSE, model ? model->m : id.m);
+  model_send(model ? model : &id);
   { float q = model && g_spaceK != 1 ? 1 / (g_spaceK * g_spaceK) : 1; if (q != R.nsK) { R.nsK = q; glUniform3f(R.wNS, q, 1, q); } }
   set_tint(tint);
   draw_mesh(m);
@@ -1448,7 +1455,7 @@ static void glass_flush(void) {
   } else wetp = 0;
   for (int i = 0; i < nGlass; i++) {
     glUniform1f(R.wGlass, fmaxf(0.02f, (glassQ[i].tint >> 24) / 255.0f));
-    glUniformMatrix4fv(R.wModel, 1, GL_FALSE, glassQ[i].tf.m);
+    model_send(&glassQ[i].tf);
     { float q = 1 / (g_spaceK * g_spaceK); if (q != R.nsK) { R.nsK = q; glUniform3f(R.wNS, q, 1, q); } }
     set_tint(glassQ[i].tint | 0xFF000000u);
     if (glassQ[i].gw != gw) { gw = glassQ[i].gw; if (gw < 0) { glUniform4f(uloc(R.world, "uGW"), 0, 0, 0, 0); glEnable(GL_CULL_FACE); } else { glDisable(GL_CULL_FACE); /* krople widać też od środka */ const RGlassWet *w = &paneQ[gw]; glUniform4f(uloc(R.world, "uGW"), w->wet, w->flow, w->speed, w->phase); glUniform4f(uloc(R.world, "uGP"), w->px, w->py, w->len, w->amp); glUniform1f(uloc(R.world, "uGX"), w->front); } }
@@ -1491,7 +1498,7 @@ void r_glow(float x, float y, float z, float size, float r, float g, float b) {
 static void puff_flush(void) {
   if (!R.npuff && !R.nmark) return;
   glUseProgram(R.puff);
-  glUniformMatrix4fv(uloc(R.puff, "uVP"), 1, GL_FALSE, g_vp.m);
+  vp_send(R.puff);
   glUniform3f(uloc(R.puff, "uRight"), camRight[0], camRight[1], camRight[2]);
   glUniform3f(uloc(R.puff, "uUp"), camUp[0], camUp[1], camUp[2]);
   glUniform1f(uloc(R.puff, "uTime"), g_time);
@@ -1529,7 +1536,7 @@ static void puff_flush(void) {
 static void cone_flush(void) {
   if (!R.ncone) return;
   glUseProgram(R.cone);
-  glUniformMatrix4fv(uloc(R.cone, "uVP"), 1, GL_FALSE, g_vp.m);
+  vp_send(R.cone);
   glUniform3f(uloc(R.cone, "uCam"), g_camPos.x, g_camPos.y, g_camPos.z);
   glEnable(GL_BLEND);
   glBlendFunc(GL_ONE, GL_ONE);
@@ -1617,7 +1624,7 @@ void r_glow_flush(void) {
   cone_flush();
   if (!R.nglow) { clip_gl(1); return; }
   glUseProgram(R.glow);
-  glUniformMatrix4fv(uloc(R.glow, "uVP"), 1, GL_FALSE, g_vp.m);
+  vp_send(R.glow);
   glUniform3f(uloc(R.glow, "uRight"), camRight[0], camRight[1], camRight[2]);
   glUniform3f(uloc(R.glow, "uUp"), camUp[0], camUp[1], camUp[2]);
   glEnable(GL_BLEND);
@@ -1638,7 +1645,7 @@ void r_glow_flush(void) {
 }
 
 /* ---------------------------------------------------------------- portal: drugi świat widziany przez otwór (otwarte drzwi, okno) */
-static const char *VS_PO = "#version 330 core\nlayout(location=0) in vec3 aPos; uniform mat4 uVP;\nvoid main(){ gl_Position = uVP*vec4(aPos, 1.0); }\n";
+static const char *VS_PO = "#version 330 core\nlayout(location=0) in vec3 aPos; uniform mat4 uVP; uniform vec3 uOrg;\nvoid main(){ gl_Position = uVP*vec4(aPos - uOrg, 1.0); }\n";
 static const char *FS_PO = "#version 330 core\nout vec4 frag; uniform vec3 uC;\nvoid main(){ frag = vec4(uC, 0.0); }\n";
 static void po_quad(void) { glBindVertexArray(R.poVao); glDrawArrays(GL_TRIANGLES, 0, 6); }
 int r_portal_begin(const RPortal *q, const RCam *cam, const REnv *env, float spaceK, float night) {
@@ -1663,7 +1670,7 @@ int r_portal_begin(const RPortal *q, const RCam *cam, const REnv *env, float spa
   }
   V3 t[6] = {w[0], w[1], w[2], w[0], w[2], w[3]};
   glBindVertexArray(R.poVao); glBindBuffer(GL_ARRAY_BUFFER, R.poVbo); glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof t, t);
-  glUseProgram(R.poProg); glUniformMatrix4fv(uloc(R.poProg, "uVP"), 1, GL_FALSE, g_vp.m); glUniform3f(uloc(R.poProg, "uC"), env->fogCol[0], env->fogCol[1], env->fogCol[2]);
+  glUseProgram(R.poProg); vp_send(R.poProg); glUniform3f(uloc(R.poProg, "uC"), env->fogCol[0], env->fogCol[1], env->fogCol[2]);
   glDisable(GL_CULL_FACE); glEnable(GL_STENCIL_TEST); glStencilMask(0xFF);
   /* 1: gdzie otwór naprawdę widać; 2: w tym miejscu czysta głębia i tło drugiego świata */
   glStencilFunc(GL_ALWAYS, 1, 0xFF); glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE); glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE); glDepthMask(GL_FALSE); po_quad();
@@ -1692,7 +1699,7 @@ void r_portal_end(void) {
 }
 
 /* ---------------------------------------------------------------- lusterko: drugi, wąski widok tej samej klatki */
-static const char *VS_MIR = "#version 330 core\nlayout(location=0) in vec3 aPos; layout(location=1) in vec2 aUV; uniform mat4 uVP; out vec2 vUV;\nvoid main(){ vUV = aUV; gl_Position = uVP*vec4(aPos, 1.0); }\n";
+static const char *VS_MIR = "#version 330 core\nlayout(location=0) in vec3 aPos; layout(location=1) in vec2 aUV; uniform mat4 uVP; uniform vec3 uOrg; out vec2 vUV;\nvoid main(){ vUV = aUV; gl_Position = uVP*vec4(aPos - uOrg, 1.0); }\n";
 static const char *FS_MIR = "#version 330 core\nin vec2 vUV; out vec4 frag; uniform sampler2D uSrc; uniform vec4 uSky; uniform vec3 uTint;\n"
   "void main(){ vec3 c = mix(texture(uSrc, vUV).rgb, uSky.rgb*(0.35 + 0.65*vUV.y), uSky.a); vec2 e = min(vUV, 1.0 - vUV); float k = smoothstep(0.0, 0.10, min(e.x*4.0, e.y)); frag = vec4(c*uTint*mix(0.45, 1.0, k), 0.0); }\n";
 int r_mirror_begin(V3 eye, const REnv *env, const RMirror *q) {
@@ -1735,7 +1742,7 @@ void r_mirror_draw(const RMirror *q) {
     if (i >= 0) { int k = (i & 31) / 8; float a = ((i & 31) % 8 / 7.0f + k) * 1.5707963f, sx = k == 0 || k == 3 ? 1 : -1, sy = k < 2 ? 1 : -1; x = sx * (q->hw - q->r) + cosf(a) * q->r; y = sy * (q->hh - q->r) + sinf(a) * q->r; }
     V3 p = v3add(q->c, v3add(v3mul(q->u, x), v3mul(q->v, y))); float *o = &v[n++ * 5]; o[0] = p.x; o[1] = p.y; o[2] = p.z; o[3] = 0.5f - 0.5f * x / q->hw; o[4] = 0.5f + 0.5f * y / q->hh;
   }
-  glUseProgram(R.mirProg); glUniformMatrix4fv(uloc(R.mirProg, "uVP"), 1, GL_FALSE, g_vp.m);
+  glUseProgram(R.mirProg); vp_send(R.mirProg);
   const REnv *e = &R.env; glUniform4f(uloc(R.mirProg, "uSky"), e->skyHorizon[0] * 0.6f + e->ambSky[0] * 0.3f, e->skyHorizon[1] * 0.6f + e->ambSky[1] * 0.3f, e->skyHorizon[2] * 0.6f + e->ambSky[2] * 0.3f, R.mirOk ? 0 : 1); glUniform3f(uloc(R.mirProg, "uTint"), 0.80f, 0.83f, 0.82f);
   glUniform1i(uloc(R.mirProg, "uSrc"), 0); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, R.mirTex);
   glDisable(GL_CULL_FACE); glBindVertexArray(R.mirVao); glBindBuffer(GL_ARRAY_BUFFER, R.mirVbo); glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof v, v); glDrawArrays(GL_TRIANGLE_FAN, 0, n);
@@ -1753,8 +1760,7 @@ void r_viewmodel_begin(float fov) {
   M4 proj = m4_perspective(fov * 3.14159265f / 180.0f, aspect, 0.01f, 10.0f);
   glUseProgram(R.world);
   /* broń w przestrzeni świata (model = kamera->świat * lokalna), osobna projekcja */
-  M4 vp = m4_mul(proj, g_view);
-  glUniformMatrix4fv(R.wVP, 1, GL_FALSE, vp.m);
+  vp_world(&proj, &g_view, g_camPos);
   vmActive = 1;
   glUniform1i(R.wVM, 1);
 }
@@ -1762,7 +1768,7 @@ void r_viewmodel_begin(float fov) {
 void r_viewmodel_end(void) {
   glDepthRange(0.0, 1.0);
   glUseProgram(R.world);
-  glUniformMatrix4fv(R.wVP, 1, GL_FALSE, g_vp.m);
+  vp_world(&g_proj, &g_view, g_camPos);
   glUniform1i(R.wVM, 0);
   vmActive = 0;
 }
@@ -1973,7 +1979,7 @@ void r_portrait_begin(RTarget *t, V3 eye, V3 target, float fov) {
   M4 view = m4_mul(rot, m4_translate(-eye.x, -eye.y, -eye.z));
   M4 vp = m4_mul(proj, view);
   portraitVP = vp;
-  glUniformMatrix4fv(R.wVP, 1, GL_FALSE, vp.m);
+  vp_world(&proj, &view, eye);
   glUniform3f(R.wCam, eye.x, eye.y, eye.z);
   glUniform1f(uloc(R.world, "uOut"), 0); glUniform1f(uloc(R.world, "uShadow"), 0);
   if (!SH.smSize) { shadow_targets(16); glBindFramebuffer(GL_FRAMEBUFFER, t->fbo); }

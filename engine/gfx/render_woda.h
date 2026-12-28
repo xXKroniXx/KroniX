@@ -25,7 +25,7 @@ static const char *VS_WATER =
   "out vec3 vPos;\n"
   "void main(){ float a = uGrid.x + aQ.x*uGrid.y, r = uGrid.z*exp(uGrid.w*aQ.y); vec2 p = uCam.xz + r*vec2(sin(a), cos(a)); vec4 A = wmap(p, 0.0), B = wmap(p, 1.0);\n"
   "  float fp = r*max(uGrid.w/160.0, uGrid.y/64.0), sf = B.z*10.0 - 2.0, h = waves(p, A.z, fp).x, e = surfE(sf, B.w); if (e > 0.0) { float c = 0.5 + 0.5*cos(surfPh(p, sf)); h += e*(c*c*1.7 - 0.55); }\n"
-  "  vPos = vec3(p.x, uWlR.x + uWlR.y*textureLod(uWl, (p - uWmA.xy)*uWmA.zw, 0.0).r + h, p.y); gl_Position = uVP*vec4(vPos, 1.0); gl_ClipDistance[0] = dot(uClip, vec4(vPos, 1.0)); }\n";
+  "  vPos = vec3(p.x, uWlR.x + uWlR.y*textureLod(uWl, (p - uWmA.xy)*uWmA.zw, 0.0).r + h, p.y); gl_Position = uVP*vec4(vPos - uCam, 1.0); gl_ClipDistance[0] = dot(uClip, vec4(vPos, 1.0)); }\n";
 
 /* dopisywane za wspólną częścią FS_WORLD (światła, cienie, niebo, szum) */
 static const char *FS_WATER =
@@ -276,7 +276,7 @@ static void water_flush(void) {
   if (dive) wa_under(w, copy); if (mainv) { wasIn = in; if (in) R.waSeen = 1; }
   if (dive && R.mirOn) { glUseProgram(R.world); return; } /* w lusterku pod wodą widać tylko toń */
   unsigned p = R.water; const REnv *e = &R.env; glUseProgram(p);
-  glUniformMatrix4fv(uloc(p, "uVP"), 1, GL_FALSE, g_vp.m); glUniformMatrix4fv(uloc(p, "uView"), 1, GL_FALSE, g_view.m); glUniformMatrix4fv(uloc(p, "uProj"), 1, GL_FALSE, g_proj.m);
+  vp_send(p); glUniformMatrix4fv(uloc(p, "uView"), 1, GL_FALSE, g_view.m); glUniformMatrix4fv(uloc(p, "uProj"), 1, GL_FALSE, g_proj.m);
   glUniform3f(uloc(p, "uCam"), g_camPos.x, g_camPos.y, g_camPos.z); glUniform4fv(uloc(p, "uGrid"), 1, grid); glUniform4f(uloc(p, "uClip"), 0, 0, 0, 1); /* w portalu wystarczają nożyczki i maska */
   glUniform3fv(uloc(p, "uAmbSky"), 1, e->ambSky); glUniform3fv(uloc(p, "uAmbGround"), 1, e->ambGround); glUniform3fv(uloc(p, "uSunCol"), 1, e->sunCol); glUniform3fv(uloc(p, "uFogCol"), 1, e->fogCol);
   { V3 s = v3norm(v3(e->sunDir[0], e->sunDir[1], e->sunDir[2])); glUniform3f(uloc(p, "uSunDir"), s.x, s.y, s.z); }

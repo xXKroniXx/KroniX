@@ -12,6 +12,7 @@ static const BrkSpec BS[BRK_N] = {
   [BRK_HYDRANT] = {{0.09f, 0.19f, 0.09f}, 90, 3.4f, 0.10f, 0, 0, 0.06f, MD_HYDRANT},
   [BRK_MAILBOX] = {{0.14f, 0.30f, 0.13f}, 70, 2.0f, 0, 0.15f, 0.14f, 0.06f, MD_MAILBOX},
   [BRK_BENCH] = {{0.48f, 0.20f, 0.13f}, 45, 1.6f, 0, 0.50f, 0.14f, 0, MD_BENCH},
+  [BRK_SIGN] = {{0.05f, 0.72f, 0.05f}, 35, 1.4f, 0.05f, 0, 0, 0.06f, -1},
   [BRK_KIOSK] = {{0.32f, 0.45f, 0.22f}, 90, 2.2f, 0, 0.33f, 0.24f, 0.06f, MD_NEWSSTAND},
 };
 typedef struct { float x, z, y, yaw, drawYaw; short kind, day; int next; } Brk;

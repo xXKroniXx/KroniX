@@ -146,7 +146,8 @@ static float seg_lat(const KxRoads *r, int i, float x, float z, float *s) {
   float d = hypotf(ex, ez);
   return -az * ex + ax * ez < 0 ? -d : d;
 }
-int kxr_near(const KxRoads *r, float x, float z, float maxd, float *s, float *lat) {
+int kxr_near(const KxRoads *r, float x, float z, float maxd, float *s, float *lat) { return kxr_near_mask(r, x, z, maxd, 0xFFFFFFFFu, s, lat); }
+int kxr_near_mask(const KxRoads *r, float x, float z, float maxd, uint32_t profs, float *s, float *lat) {
   int best = -1; float bd = maxd;
   int R = (int)(maxd / r->cs) + 1, cx = (int)floorf(x / r->cs), cz = (int)floorf(z / r->cs);
   for (int k = 0; k <= R; k++) { /* pierścienie kratek od środka: blisko drogi wystarcza jeden */
@@ -156,7 +157,7 @@ int kxr_near(const KxRoads *r, float x, float z, float maxd, float *s, float *la
       if (i < 0 || j < 0 || i >= r->cw || j >= r->ch) continue;
       int c = j * r->cw + i;
       for (int q = r->cell[c]; q < r->cell[c + 1]; q++) {
-        if (r->list[q * 2] < 0) continue;
+        if (r->list[q * 2] < 0 || !(profs >> r->edge[r->list[q * 2]].prof & 1)) continue;
         float ss, l = seg_lat(r, r->list[q * 2 + 1], x, z, &ss);
         if (fabsf(l) < bd) { bd = fabsf(l); best = r->list[q * 2]; if (s) *s = ss; if (lat) *lat = l; }
       }
@@ -352,7 +353,7 @@ static void edge_emit(Em *m) {
         band(m, c0, c1, 0, 0.1f, s0, s1, 0.8f, st->curb, st->ccurb, st->ccurb);
         V3 l0 = at(m, &a, sd * g, -cu), l1 = at(m, &b, sd * g, -cu), u0 = at(m, &a, sd * g, 0.01f), u1 = at(m, &b, sd * g, 0.01f);
         mb_paint(mulc(st->ccurb, 0.9f), st->curb);
-        if (sd > 0) mb_quad(m->o, l1, l0, u0, u1, s1 * 0.8f, 0, s0 * 0.8f, 0.1f); else mb_quad(m->o, l0, l1, u1, u0, s0 * 0.8f, 0, s1 * 0.8f, 0.1f);
+        if (sd < 0) mb_quad(m->o, l1, l0, u0, u1, s1 * 0.8f, 0, s0 * 0.8f, 0.1f); else mb_quad(m->o, l0, l1, u1, u0, s0 * 0.8f, 0, s1 * 0.8f, 0.1f);
       }
     }
     for (int sd = -1; sd <= 1; sd += 2) {
@@ -364,7 +365,7 @@ static void edge_emit(Em *m) {
           BAND(h, in, 0, 0, 0.8f, st->curb, st->ccurb);
           V3 l0 = at(m, &a, sd * h, -cu), l1 = at(m, &b, sd * h, -cu), u0 = at(m, &a, sd * h, 0), u1 = at(m, &b, sd * h, 0);
           mb_paint(mulc(st->ccurb, 0.86f), st->curb);
-          if (sd > 0) mb_quad(m->o, l0, l1, u1, u0, s0 * 0.8f, 0, s1 * 0.8f, 0.1f); else mb_quad(m->o, l1, l0, u0, u1, s1 * 0.8f, 0, s0 * 0.8f, 0.1f);
+          if (sd < 0) mb_quad(m->o, l0, l1, u1, u0, s0 * 0.8f, 0, s1 * 0.8f, 0.1f); else mb_quad(m->o, l1, l0, u0, u1, s1 * 0.8f, 0, s0 * 0.8f, 0.1f);
           BAND(h - 0.2f, h, -cu + 0.004f, -cu + 0.004f, 0.8f, st->curb, mulc(st->ccurb, 0.72f)); /* ściek */
         }
         if (m->lod) in = h;
@@ -376,7 +377,7 @@ static void edge_emit(Em *m) {
       { V3 u0 = at(m, &a, sd * f, 0), u1 = at(m, &b, sd * f, 0), l0 = u0, l1 = u1; float dp = m->lod ? 0.9f : 0.5f;
         l0.x -= a.dz * sd * 0.1f; l0.z += a.dx * sd * 0.1f; l1.x -= b.dz * sd * 0.1f; l1.z += b.dx * sd * 0.1f; l0.y -= dp; l1.y -= dp;
         mb_paint(mulc(st->cwalk, 0.8f), st->walk);
-        if (sd > 0) mb_quad(m->o, l1, l0, u0, u1, s1 * 0.5f, 0, s0 * 0.5f, 0.3f); else mb_quad(m->o, l0, l1, u1, u0, s0 * 0.5f, 0, s1 * 0.5f, 0.3f); }
+        if (sd < 0) mb_quad(m->o, l1, l0, u0, u1, s1 * 0.5f, 0, s0 * 0.5f, 0.3f); else mb_quad(m->o, l0, l1, u1, u0, s0 * 0.5f, 0, s1 * 0.5f, 0.3f); }
     }
     const KxrBridge *br = kxr_bridge(r, m->e, (s0 + s1) * 0.5f);
     if (br) {
@@ -384,7 +385,7 @@ static void edge_emit(Em *m) {
       mb_paint(br->kind == 0 ? 0xFF6E5844 : br->kind == 1 ? 0xFFB8B2A4 : 0xFF5A2A24, br->kind == 1 ? st->curb : st->paint); P_.uvs = 0.5f;
       for (int sd = -1; sd <= 1; sd += 2) {
         V3 u0 = at(m, &a, sd * g, 0.02f), u1 = at(m, &b, sd * g, 0.02f), l0 = u0, l1 = u1; l0.y -= th; l1.y -= th;
-        if (sd > 0) mb_quad(m->o, l1, l0, u0, u1, s1 * 0.5f, 0, s0 * 0.5f, 0.3f); else mb_quad(m->o, l0, l1, u1, u0, s0 * 0.5f, 0, s1 * 0.5f, 0.3f);
+        if (sd < 0) mb_quad(m->o, l1, l0, u0, u1, s1 * 0.5f, 0, s0 * 0.5f, 0.3f); else mb_quad(m->o, l0, l1, u1, u0, s0 * 0.5f, 0, s1 * 0.5f, 0.3f);
         V3 c0[2] = {at(m, &a, sd > 0 ? f : -g, 0.02f), at(m, &a, sd > 0 ? g : -f, 0.02f)}, c1[2] = {at(m, &b, sd > 0 ? f : -g, 0.02f), at(m, &b, sd > 0 ? g : -f, 0.02f)};
         mb_quad(m->o, c0[0], c0[1], c1[1], c1[0], 0, 0, 0.1f, 1);
       }

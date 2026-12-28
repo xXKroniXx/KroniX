@@ -238,6 +238,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "auto")) auta_debug(n > 1 ? t[1] : "", n > 2 ? (float)atof(t[2]) : 0);
   else if (!strcmp(t[0], "drive")) printf("drive: %d\n", cars_enter());
   else if (!strcmp(t[0], "car")) cars_debug();
+  else if (!strcmp(t[0], "ruch")) { void cars_ruch(int); cars_ruch(n > 1 ? atoi(t[1]) : 0); }
   else if (!strcmp(t[0], "man") && n >= 3) world_debug_man(human_find(t[1]), (float)atof(t[2]));
   else if (!strcmp(t[0], "drop") && n >= 4) world_debug_drop((float)atof(t[1]), (float)atof(t[2]), (float)atof(t[3])); /* siła, kierunek, wysokość */
   else if (!strcmp(t[0], "raise")) world_debug_raise();
@@ -265,7 +266,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "night") && n >= 2) { H.clock = atoi(t[1]) ? 23 * 60 : 12 * 60; clock_weather_rain(n > 2 ? (float)atof(t[2]) : 0.0f); }
   else if (!strcmp(t[0], "time") && n >= 2) { H.clock = (int)(atof(t[1]) * 60) % 1440; }
   else if (!strcmp(t[0], "rain") && n >= 2) clock_weather_rain((float)atof(t[1]));
-  else if (!strcmp(t[0], "wx") && n >= 2) clock_weather(kxw_find(t[1]), 1); /* wx clear|fair|overcast|fog|drizzle|rain|storm|snow|blizzard|auto */
+  else if (!strcmp(t[0], "wx") && n >= 2) { extern KxWeather g_wx; int k = kxw_find(t[1]); if (k == KXW_CLEAR || k == KXW_FAIR) g_wx.wet = g_wx.puddle = g_wx.snow = 0; clock_weather(k, 1); } /* wx clear|fair|overcast|fog|drizzle|rain|storm|snow|blizzard|auto */
   else if (!strcmp(t[0], "day") && n >= 2) { H.day = atoi(t[1]); clock_update_env(); }
   else if (!strcmp(t[0], "brk")) { extern void brk_debug(int, float, int); brk_debug(atoi(t[1]), n > 2 ? (float)atof(t[2]) : 8, n > 3 ? atoi(t[3]) : 0); }
   else if (!strcmp(t[0], "flash")) { extern KxWeather g_wx; g_wx.flash = 1; g_wx.flashT = 0.54f; g_wx.thunderV = g_wx.boltV = 1; g_wx.boltSeed = W.time * 0.37f; g_wx.boltAz = n > 1 ? (float)atof(t[1]) : 0; }
@@ -295,9 +296,10 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "garage") && n >= 2) garage_open(atoi(t[1]));
   else if (!strcmp(t[0], "kto")) cars_who(n > 1 ? atoi(t[1]) : 0, n > 2 ? human_find(t[2]) : -1); /* kto 0|1 POSTAĆ: kto siedzi w aucie gracza */
   else if (!strcmp(t[0], "oko")) { float v[5]; for (int i = 0; i < 5; i++) v[i] = n > i + 1 ? (float)atof(t[i + 1]) : 0; cars_oko(n > 5 ? v : NULL); }
-  else if (!strcmp(t[0], "cam")) { /* cam X Y Z YAW PITCH (kwartały wokół kamery) albo samo cam = wyłącz */
+  else if (!strcmp(t[0], "cam") || !strcmp(t[0], "eye")) { /* eye: Y liczone od gruntu; cam X Y Z YAW PITCH (kwartały wokół kamery) albo samo cam = wyłącz */
     float c[5];
     for (int i = 0; i < 5; i++) c[i] = i + 1 < n ? (float)atof(t[i + 1]) : 0;
+    if (t[0][0] == 'e') c[1] += world_ground(c[0], c[2]);
     world_debug_cam(n > 1 ? c : NULL);
     if (n > 1) { W.px = W.ppx = c[0]; W.pz = W.ppz = c[2]; W.gy = world_ground(c[0], c[2]); city_stream(c[0], c[2], 1); }
   }

@@ -24,12 +24,15 @@ enum {
   L_PROP0, L_PROP_LAST = L_PROP0 + 13, /* wypalone tekstury mebli i rekwizytów ze skanów (tools/props/bake.py) */
   L_SIGNS3, L_WP_FLORAL, L_WP_DAMASK, L_WP_STRIPE, L_HEXTILE, /* jasne tapety i mozaika podłogowa: barwę nadaje styl wnętrza (wnetrze.c) */
   L_GUN0, L_GUN_LAST = L_GUN0 + 5, L_HAND, /* broń, pistolet dystrybutora i dłonie z widoku z oczu (tools/props/bron.py, tools/people/dlonie.py) */
+  L_STREETS2, L_STREETS3, /* dalsze nazwy ulic; dolna ćwiartka trzeciej warstwy: znaki drogowe */
   L_LIVERY, /* napisy na burtach, tablice rejestracyjne, boki skrzyń (car_signs, praca.c) */
   L_DIAL, L_DIAL_LAST = L_DIAL + 4, L_ENGTURN, L_LEATHER_PALE, /* jasna skóra: barwę dają odcienie w modelach (kanapy aut) */ /* tarcze zegarów, cyfry i tabliczki na deskach aut; blacha giloszowana (kokpit.c) */
   L_FACE0, L_FACE_LAST = L_FACE0 + 8, /* twarze: 5 męskich, 3 kobiece, dziecko */
   L_COUNT
 };
 
+int street_sign_row(const char *name);
+int street_sign_uv(const char *name, int *layer, float uv[4]); /* tabliczka z nazwą ulicy: warstwa i prostokąt u0 v0 u1 v1 */
 void kokpit_tex(int k); /* tarcze zegarów (kokpit.c) */
 void tex_generate(void);          /* tworzy tablicę tekstur i ustawia ją w rendererze */
 #define NSIGNS 48

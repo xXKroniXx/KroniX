@@ -13,6 +13,14 @@ Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego 
 * Krople stoją w świecie w trzech strefach do 32 jednostek, za każdym razem spadają w inne miejsce i zacinają zgodnie z ruchem kamery.
   Zamiast obrazków rozbryzgów lecą po łuku małe odpryski, a na ziemi zostaje krąg.
 * Krople na szybie załamują prawdziwy obraz ulicy, a warstwa wody go rozmazuje. Spływ zawsze idzie w dół.
+**Świat wielkości miasta (`kx_road`, `kx_world`)**
+* `kx_road`: sieć ulic jako krzywe z przekrojem. Z jednego opisu powstaje siatka jezdni, krawężników i chodników, zaokrąglone narożniki, linie i
+  przejścia, tor każdego pasa, łuki skrętów i wysokość gruntu pod kołem, więc pasy zawsze zgadzają się z tym, co widać.
+* `kx_world`: komórki na kilku poziomach szczegółowości. Czas klatki zależy od zasięgu widzenia, nie od wielkości mapy (sprawdzone na 5 × 5 km).
+* `MK_FACADE`: tysiące okien na odległość bez geometrii, z roletami i światłami wieczorem. `VB_BLEND`: płynne przejścia faktur gruntu.
+  Duże powierzchnie nie pokazują już powtarzającego się wzoru.
+* Rysowanie względem kamery: kilometry od początku układu nic nie drga i nie migocze.
+* `KxWaterField`: morze, jezioro i rzeka z jednej mapy odległości od brzegu.
 **Pociski (`kx_bullet`, `kx_ray`)**
 * Każdy nabój leci przez świat z własną prędkością, opadem i oporem powietrza. Materiał (`KxblMat`) decyduje, czy go zatrzyma, przepuści
   osłabionego, czy odbije pod małym kątem. Seria to jeden strzał z opóźnieniem, a `kxbl_lead` liczy wyprzedzenie ruchomego celu.

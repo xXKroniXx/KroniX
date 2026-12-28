@@ -94,7 +94,7 @@ void lot_build(int i, int lod);
 void lot_lights(const CDeco *d, float gy);
 void sign_quad(const Face *f, float c, float w, float y0, float y1, float d, int sg); /* szyld na ścianie */
 /* lamane.c: rzeczy uliczne, które auto zrywa z podstawy */
-enum { BRK_LAMP, BRK_SIGNAL, BRK_POLE, BRK_HYDRANT, BRK_MAILBOX, BRK_BENCH, BRK_KIOSK, BRK_N };
+enum { BRK_LAMP, BRK_SIGNAL, BRK_POLE, BRK_HYDRANT, BRK_MAILBOX, BRK_BENCH, BRK_KIOSK, BRK_SIGN /* znak na słupku */, BRK_N };
 void brk_clear(KxColl *c);
 void brk_add(int kind, float x, float y, float z, float yaw, float drawYaw); /* w przebiegu wstępnym: dodaje też kolizję */
 int brk_gone(float x, float z);        /* 1 = zerwane, nie rysuj */

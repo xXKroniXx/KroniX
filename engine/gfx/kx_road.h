@@ -63,6 +63,7 @@ float kxr_full(const KxrProf *p);           /* pół pasa drogowego (z chodnikie
 void kxr_pt(const KxRoads *r, int e, float s, float *x, float *z, float *dx, float *dz); /* oś odcinka; kierunek a -> b, gładki */
 float kxr_y(const KxRoads *r, int e, float s, float lat);   /* poziom terenu (chodnika) na drodze, z mostami */
 int kxr_near(const KxRoads *r, float x, float z, float maxd, float *s, float *lat); /* najbliższy odcinek albo -1 */
+int kxr_near_mask(const KxRoads *r, float x, float z, float maxd, uint32_t profs, float *s, float *lat); /* tylko odcinki o przekrojach z maski (bit = numer przekroju) */
 int kxr_query(const KxRoads *r, float x, float z, KxrHit *q);  /* 0 = poza drogą */
 const KxrBridge *kxr_bridge(const KxRoads *r, int e, float s);
 /* ruch */

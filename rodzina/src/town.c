@@ -878,6 +878,7 @@ void town_draw(float maxD) {
 }
 void town_dynamic_draw(void) {
   if (!town_active()) return;
+  if (Mi) { ul_draw(); deco_dynamic(); return; }
   V3 c = g_camPos;
   /* sygnalizacja: świecące soczewki na słupach (słupy są w kwartałach) */
   for (int i = 0; i < G->nnode; i++) {

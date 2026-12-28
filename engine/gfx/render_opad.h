@@ -67,7 +67,7 @@
   GLSL_RAINLIT \
   "out vec2 vC; out vec4 vK; flat out vec2 vS;\n" \
   "float gust(vec2 p){ return 0.5 + 0.25*(sin(p.x*0.31 + uTime*(0.7 + 2.0*uWind) + 1.7*sin(p.y*0.17)) + sin(p.y*0.43 - uTime*0.9 + 1.3*sin(p.x*0.23 + uTime*0.4))); }\n" \
-  "void streak(vec3 p, vec3 m, float w, vec2 s){ vec3 rt = cross(m, uCam - p); rt /= max(length(rt), 1e-5); gl_Position = uVP*vec4(p + rt*s.x*w + m*(s.y*0.5), 1.0); }\n" \
+  "void streak(vec3 p, vec3 m, float w, vec2 s){ vec3 rt = cross(m, uCam - p); rt /= max(length(rt), 1e-5); gl_Position = uVP*vec4(p + rt*s.x*w + m*(s.y*0.5) - uCam, 1.0); }\n" \
   "void main(){\n" \
   "  int c = gl_VertexID % 6, id = gl_VertexID/6; vec2 s = vec2((c == 1 || c == 2 || c == 4) ? 1.0 : -1.0, (c == 2 || c == 4 || c == 5) ? 1.0 : -1.0);\n" \
   "  vC = s; vK = vec4(0.0); vS = vec2(0.0); gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n" \
@@ -75,13 +75,13 @@
   "    int part = id % 4; float g = float(id/4); vec4 h = fract(sin(vec4(g*12.9898, g*78.233, g*37.719, g*4.581) + 1.0)*43758.5453);\n" \
   "    float q = uTime*(2.0 + h.w) + h.w*17.0, n = floor(q), ta = fract(q)/(2.0 + h.w), life = part == 0 ? 0.20 : 0.26; if (ta > life) return; h = fract(h + n*vec4(0.6180340, 0.7548777, 0.5698403, 0.8191725));\n" \
   "    vec3 p; p.xz = uCam.xz + mod(h.xz*13.0 - uCam.xz + 6.5, 13.0) - 6.5; p.y = uCam.y - 0.8; for (int k = 0; k < 3; k++) p.y = topY(p); float dist = length(uCam - p); if (p.y > uCam.y + 1.2 || p.y < uCam.y - 7.0 || dist < uNear + 0.3 || dist > 6.5) return;\n" \
-  "    float t = ta/life, k = 1.0 - smoothstep(3.6, 6.5, dist); if (part == 0) { float r = 0.004 + 0.018*sqrt(t)*(0.5 + 0.9*h.y); k *= smoothstep(0.35, 1.4, r/(dist*uPx)); p += vec3(s.x*r, 0.004, s.y*r); vS = vec2(2.0, 0.0); vK = vec4(lit(p, 0.6), (1.0 - t)*k*0.13); gl_Position = uVP*vec4(p, 1.0); return; }\n" \
+  "    float t = ta/life, k = 1.0 - smoothstep(3.6, 6.5, dist); if (part == 0) { float r = 0.004 + 0.018*sqrt(t)*(0.5 + 0.9*h.y); k *= smoothstep(0.35, 1.4, r/(dist*uPx)); p += vec3(s.x*r, 0.004, s.y*r); vS = vec2(2.0, 0.0); vK = vec4(lit(p, 0.6), (1.0 - t)*k*0.13); gl_Position = uVP*vec4(p - uCam, 1.0); return; }\n" \
   "    float a = (h.w + float(part)*0.37)*6.2831853, e = fract(h.y*7.0 + float(part)*0.618); vec3 v = vec3(cos(a)*(0.10 + 0.24*e), 0.26 + 0.34*fract(e*5.3), sin(a)*(0.10 + 0.24*e)), u = v - vec3(0.0, 5.16*ta, 0.0); float y = v.y*ta - 2.58*ta*ta; if (y < 0.0) return; p += vec3(v.x*ta, y + 0.003, v.z*ta);\n" \
   "    float w0 = 0.0011 + 0.0011*e, w = max(w0, dist*uPx*0.6); vS = vec2(1.0, 0.0); vK = vec4(lit(p, 1.6)*1.15, min(1.0, w0/w*1.6)*k*0.75); streak(p, u*0.016 + normalize(u)*w*2.0, w, s); return; }\n" \
   "  vec2 kx = uRnB.xy;\n" \
   "  if (uMode > 0.5) { /* płatek śniegu */ float v = 0.62 + aSeed.w*0.55, box = 13.0, hgt = 7.0; vec3 p = aSeed.xyz*vec3(box, hgt, box) + vec3(kx.x*(1.2 + 6.0*uWind), -v, kx.y*(1.2 + 6.0*uWind))*uTime; p.x += sin(uTime*(0.8 + aSeed.w) + aSeed.x*40.0)*0.28; p.z += cos(uTime*(0.7 + aSeed.w*0.8) + aSeed.z*40.0)*0.28;\n" \
   "    p.xz = uCam.xz + mod(p.xz - uCam.xz + box*0.5, box) - box*0.5; float lo = uCam.y - hgt*0.40; p.y = lo + mod(p.y - lo, hgt); vec3 toC = uCam - p; float dist = length(toC); if (dist > 6.4 || dist < uNear || p.y < topY(p)) return;\n" \
-  "    float k = (1.0 - smoothstep(3.5, 6.4, dist))*smoothstep(max(uNear, 0.30), max(uNear, 0.30) + 0.7, dist); vec3 z = toC/max(dist, 1e-3), rt = normalize(cross(vec3(0.0, 1.0, 0.0), z)), up = cross(z, rt), lc = lit(p, 0.5); float w = max(0.0040 + 0.0055*fract(aSeed.w*7.3), dist*uPx*0.8); p += (rt*s.x + up*s.y)*w; vK = vec4(lc, k*0.9); gl_Position = uVP*vec4(p, 1.0); return; }\n" \
+  "    float k = (1.0 - smoothstep(3.5, 6.4, dist))*smoothstep(max(uNear, 0.30), max(uNear, 0.30) + 0.7, dist); vec3 z = toC/max(dist, 1e-3), rt = normalize(cross(vec3(0.0, 1.0, 0.0), z)), up = cross(z, rt), lc = lit(p, 0.5); float w = max(0.0040 + 0.0055*fract(aSeed.w*7.3), dist*uPx*0.8); p += (rt*s.x + up*s.y)*w; vK = vec4(lc, k*0.9); gl_Position = uVP*vec4(p - uCam, 1.0); return; }\n" \
   "  /* kropla: stoi w świecie, nie przy kamerze; trzy strefy (blisko, ulica, daleko); po każdym upadku spada w innym miejscu */\n" \
   "  int ly = id % 3; float box = ly == 0 ? 10.0 : ly == 1 ? 27.0 : 64.0, hgt = ly == 0 ? 6.5 : ly == 1 ? 13.0 : 24.0, sz = fract(aSeed.w*7.7), v = uFall*(0.80 + 0.40*sz), lo = uCam.y - hgt*0.40, y = aSeed.y*hgt - v*uTime, n = floor((y - lo)/hgt); y -= n*hgt;\n" \
   "  vec3 p = vec3(0.0, y, 0.0); p.xz = fract(aSeed.xz - n*vec2(0.6180340, 0.7548777))*box - kx*y; p.xz = uCam.xz + mod(p.xz - uCam.xz + box*0.5, box) - box*0.5;\n" \
@@ -173,7 +173,7 @@ const char *const KX_VS_RAIN = VS_RAIN_SRC, *const KX_FS_RAIN = FS_RAIN_SRC;
 /* ---------------------------------------------------------------- rysowanie */
 static void opad_program(unsigned p, const float *col) {
   const REnv *e = &R.env; glUseProgram(p);
-  glUniformMatrix4fv(uloc(p, "uVP"), 1, GL_FALSE, g_vp.m); glUniform3f(uloc(p, "uCam"), g_camPos.x, g_camPos.y, g_camPos.z);
+  vp_send(p); glUniform3f(uloc(p, "uCam"), g_camPos.x, g_camPos.y, g_camPos.z);
   glUniform1f(uloc(p, "uTime"), g_time); glUniform1f(uloc(p, "uWind"), e->wind); glUniform3f(uloc(p, "uCol"), col[0], col[1], col[2]);
   glUniform1i(uloc(p, "uNL"), LU.n); if (LU.n) { glUniform4fv(uloc(p, "uLPos"), LU.n, LU.pos); glUniform4fv(uloc(p, "uLCol"), LU.n, LU.col); glUniform4fv(uloc(p, "uLDir"), LU.n, LU.dir); }
   opad_uniforms(p, 8);
