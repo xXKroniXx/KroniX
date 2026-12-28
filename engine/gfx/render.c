@@ -33,8 +33,9 @@ static const char *VS_WORLD =
   "/* miękki skinning do czterech kości; numery kości, których nie wysłano, idą na kości zastępcze (daleka postać: palce razem z dłonią) */\n"
   "layout(location=5) in vec4 aSk; uniform ivec4 uFold;\n"
   "int bi(float f){ int i = int(f); return i < uFold.x ? i : i < uFold.y ? uFold.z : uFold.w; }\n"
-  "mat4 skin(){ if (aBF.x > 254.5) return uBones[0]; mat4 M = uBones[bi(aBF.x)]; float a = aBF.w, b = aSk.z + aSk.w; if (a + b > 0.0) { M = M*((255.0 - a - b)/255.0) + uBones[bi(aBF.z)]*(a/255.0); if (b > 0.0) M += uBones[bi(aSk.x)]*(aSk.z/255.0) + uBones[bi(aSk.y)]*(aSk.w/255.0); } return M; }\n"
+  "mat4 skin(){ if (aBF.x > 253.5) return uBones[0]; mat4 M = uBones[bi(aBF.x)]; float a = aBF.w, b = aSk.z + aSk.w; if (a + b > 0.0) { M = M*((255.0 - a - b)/255.0) + uBones[bi(aBF.z)]*(a/255.0); if (b > 0.0) M += uBones[bi(aSk.x)]*(aSk.z/255.0) + uBones[bi(aSk.y)]*(aSk.w/255.0); } return M; }\n"
   "out vec3 vPos; out vec3 vNrm; out vec3 vUV; out vec4 vCol; flat out int vFlags; flat out float vL2; out float vMx; /* grunt: druga warstwa i jej udział (VB_BLEND) */\n"
+  "uniform float uPix; out vec4 vLn; /* linia na jezdni (VB_LINE): wzór wzdłuż, odległość od osi, pół szerokości, wypełnienie */\n"
   "void main(){\n"
   "  mat4 M = uModel * skin(); vL2 = aBF.z; vMx = aBF.x > 254.5 ? aBF.w/255.0 : 0.0;\n"
   "  vec3 p = aPos; int fl = int(aBF.y);\n"
@@ -49,13 +50,19 @@ static const char *VS_WORLD =
   "  vec4 wr = M * vec4(p, 1.0), wp = vec4(wr.xyz + uOrg, 1.0); /* wr: względem oka, dokładne także kilometry od początku układu */\n"
   "  vPos = wp.xyz; vNrm = mat3(M) * (uND > 0 ? normalize(nr) : nr) * uNS; /* uNS: skala pozioma pomieszczeń (g_spaceK) */ vUV = aUV; if (uGW.x > 0.0) vUV.xy = abs(aNrm.x) > 0.5 ? aPos.zy + vec2(aPos.x > uGX ? 0.0 : 9.0, 0.0) : aPos.xy + vec2(18.0, 0.0);\n"
   "  vCol = vec4(pow(aCol.rgb, vec3(2.2))*worn, aCol.a); vFlags = fl;\n"
+  "  vLn = vec4(0.0);\n"
+  "  if (aBF.x > 253.5 && aBF.x < 254.5) { /* linia poszerza się o piksel z każdej strony, a prawdziwą szerokość odtwarza pokrycie piksela: nie migocze i nie znika w oddali */\n"
+  "    float q = abs(aNrm.y), hw = floor(q), P = fract(q)*16.0, sg = 1.0, us = aBF.w; if (hw > 4095.5) { hw -= 4096.0; sg = -1.0; } hw *= 0.001; if (us > 127.5) us -= 128.0;\n"
+  "    vec3 l = vec3(aNrm.x, 0.0, aNrm.z); float d = max(length(wr.xyz), 0.01), f = length(l - wr.xyz*(dot(l, wr.xyz)/(d*d))), w = hw + min(0.9*uPix*d/max(f, 0.012), 1.6);\n"
+  "    wr.xyz += l*(w*sg); wp.xyz = wr.xyz + uOrg; vPos = wp.xyz; vNrm = vec3(0.0, 1.0, 0.0); bool tr = aNrm.y < 0.0; vec2 rc = aUV.xy + (tr ? vec2(0.0, w*sg) : vec2(w*sg, 0.0));\n"
+  "    vUV.xy = vec2(rc.x, -rc.y)*(us*0.01); vLn = vec4((tr ? rc.x : rc.y)/P - aBF.z/255.0, w*sg, hw, aCol.a); vCol.a = 0.0; vMx = aBF.w > 127.5 ? -2.0 : -1.0; }\n"
   "  gl_Position = uVP * wr; gl_ClipDistance[0] = dot(uClip, wp);\n"
   "}\n";
 
 static const char *FS_WORLD =
   "#version 330 core\n"
   "#if TIER == 0\n#define NRS 4.0\n#elif TIER == 1\n#define NRS 7.0\n#else\n#define NRS 12.0\n#endif\n"
-  "in vec3 vPos; in vec3 vNrm; in vec3 vUV; in vec4 vCol; flat in int vFlags; flat in float vL2; in float vMx;\n"
+  "in vec3 vPos; in vec3 vNrm; in vec3 vUV; in vec4 vCol; flat in int vFlags; flat in float vL2; in float vMx; in vec4 vLn;\n"
   "uniform sampler2DArray uTex, uNrm; uniform vec3 uCam; uniform int uNL;\n"
   "uniform vec4 uLPos[16]; uniform vec4 uLCol[16]; uniform vec4 uLDir[16];\n"
   "uniform vec4 uMat[160]; /* na warstwę: mnożnik uv, siła normalnych, rodzaj (1 metal, 2 skóra, 3 tkanina, 4 włosy), zmienność makro */\n"
@@ -119,7 +126,7 @@ static const char *FS_WORLD =
   "  int LY = clamp(int(vUV.z + 0.5), 0, 159); vec4 mat = uMat[LY]; int kind = int(mat.z + 0.5);\n"
   "  bool okno = kind == 6 && mat.x > 1.5; vec3 uv = vec3(okno ? vUV.xy : vUV.xy*mat.x, vUV.z);\n"
   "  if ((vFlags & 8) != 0) uv.xy += vec2(uTime*0.03, uTime*0.017);\n"
-  "  vec4 t = texture(uTex, uv); vec3 dp1 = dFdx(vPos), dp2 = dFdy(vPos); vec2 d1 = dFdx(uv.xy), d2 = dFdy(uv.xy); float mx = 0.0; vec4 m2 = vec4(0.0); vec2 uv2 = vec2(0.0);\n"
+  "  vec4 t = texture(uTex, uv); vec3 dp1 = dFdx(vPos), dp2 = dFdy(vPos); vec2 d1 = dFdx(uv.xy), d2 = dFdy(uv.xy), lnw = fwidth(vLn.xy); float mx = 0.0; vec4 m2 = vec4(0.0); vec2 uv2 = vec2(0.0);\n"
   "  if (vMx > 0.004) { /* przejście między dwoma rodzajami gruntu: granicę rozrywa szum i jasność obu faktur (trawa wchodzi między kamyki) */\n"
   "    int L2 = clamp(int(vL2 + 0.5), 0, 159); m2 = uMat[L2]; uv2 = vPos.xz*m2.x*0.5; vec4 s = textureGrad(uTex, vec3(uv2, vL2), dp1.xz*m2.x*0.5, dp2.xz*m2.x*0.5); float sg = float(LY) < vL2 ? 1.0 : -1.0;\n"
   "    float n = (vnoise(vPos.xz*1.9)*0.55 + vnoise(vPos.xz*6.7)*0.45 - 0.5)*0.75 + (dot(s.rgb, vec3(0.33))*sg - dot(t.rgb, vec3(0.33))*sg)*0.5;\n"
@@ -130,6 +137,11 @@ static const char *FS_WORLD =
   "    t = mix(t, s, smoothstep(0.42, 0.58, n + (dot(s.rgb, vec3(0.33)) - dot(t.rgb, vec3(0.33)))*0.35)*(1.0 - mx)); }\n"
   "#endif\n"
   "  if (kind != 6) mat.w = fract(mat.w);\n"
+  "  if (vLn.z > 0.0) { /* farba na jezdni: pokrycie piksela liczone z szerokości linii i długości kreski, starta tam, gdzie jeżdżą koła */\n"
+  "    float fw = lnw.y + 1e-5, cv = clamp((min(vLn.y + fw*0.5, vLn.z) - max(vLn.y - fw*0.5, -vLn.z))/fw, 0.0, 1.0);\n"
+  "    if (vLn.w < 0.995) { float fs = lnw.x + 1e-5, a = vLn.x - fs*0.5, b = vLn.x + fs*0.5; cv *= clamp((floor(b) + min(fract(b)/vLn.w, 1.0) - floor(a) - min(fract(a)/vLn.w, 1.0))*vLn.w/fs, 0.0, 1.0); }\n"
+  "    float wn = vnoise(vPos.xz*2.3)*0.6 + vnoise(vPos.xz*11.0)*0.4; cv *= 0.93 - 0.55*smoothstep(0.52, 0.80, wn) - 0.25*(1.0 - smoothstep(0.10, 0.35, t.g));\n"
+  "    vec3 pc = vMx < -1.5 ? vec3(0.62, 0.41, 0.085) : vec3(0.62, 0.60, 0.53); t.rgb = mix(t.rgb, pc/max(vCol.rgb, vec3(0.05)), clamp(cv, 0.0, 1.0)); mat.y *= 1.0 - 0.5*cv; }\n"
   "  float frm = 0.0;\n"
   "  if (kind == 6) { /* relief wystawy: promień wzroku idzie w głąb, aż trafi na towar */\n"
   "    vec4 fr = okno ? texture(uTex, vec3(uv.xy, mat.x)) : vec4(0.0); if (fr.a > 0.5) { kind = 0; t = vec4(fr.rgb, 0.42); uv.z = mat.x; frm = 1.0; } /* okno: rama z osobnej warstwy bierze zwykłe światło i barwę wierzchołka */\n"
@@ -245,7 +257,7 @@ static const char *FS_WORLD =
   "  }\n"
   "  if (kind == 3) col += alb*amb*pow(1.0 - nv, 3.0)*0.9; /* meszek tkaniny */\n"
   "  if (!leaf) { vec3 R = reflect(-V, N), ec; float up1 = smoothstep(0.5, 0.85, Ng.y);\n"
-  "    if (uOut > 0.5) { ec = mix(skyc(vec3(R.x, abs(R.y), R.z)), uAmbGround, smoothstep(0.02, -0.35, R.y)*(water ? 0.0 : 1.0)); ec = mix(ec, amb, rough*rough); ec *= 0.45 + 0.55*sh; if (uViewModel == 0 && (glass > 0.5 || ((kind == 7 || kind == 1) && rough < 0.32))) { ec = TIER > 0 ? street(vPos, R) : mix(uAmbGround*0.30 + uAmbSky*0.10, ec, smoothstep(0.05, 0.65, R.y)); if (kind != 6 && glass < 0.5) ec = mix(ec, uAmbGround*0.24 + uSunCol*0.025*sh, smoothstep(0.03, -0.10, R.y)); }\n"
+  "    if (uOut > 0.5) { ec = mix(skyc(vec3(R.x, abs(R.y), R.z)), uAmbGround, smoothstep(0.02, -0.35, R.y)*(water ? 0.0 : 1.0)); ec = mix(ec, amb, water ? 0.0 : smoothstep(0.10, 0.52, rough)); /* matowa powierzchnia nie pokazuje kształtu chmur */ ec *= 0.45 + 0.55*sh; if (uViewModel == 0 && (glass > 0.5 || ((kind == 7 || kind == 1) && rough < 0.32))) { ec = TIER > 0 ? street(vPos, R) : mix(uAmbGround*0.30 + uAmbSky*0.10, ec, smoothstep(0.05, 0.65, R.y)); if (kind != 6 && glass < 0.5) ec = mix(ec, uAmbGround*0.24 + uSunCol*0.025*sh, smoothstep(0.03, -0.10, R.y)); }\n"
   "      if (wet > 0.0 && uViewModel == 0 && glass < 0.5 && kind != 7 && kind != 1) { vec3 we = uSSRon > 0.5 || TIER == 0 ? wetEnv(R) : street(vPos, vec3(R.x, abs(R.y), R.z)); ec = mix(ec, mix(we, amb*0.6, rough*rough), wet*up1); } /* mokra ulica nisko odbija kamienice, nie samo niebo */\n"
   "    } /* lakier i chrom: ulica, niebo i jezdnia */\n"
   "    else { float w = R.y*0.5 + 0.5; ec = mix(uAmbGround, uAmbSky, w)*(0.75 + 1.4*(1.0 - rough)*smoothstep(0.2, 0.9, w))*(0.25 + 0.75*rsh)*vec3(1.02, 0.86, 0.66); } /* odbija się ciepły sufit i ściany */\n"
@@ -287,7 +299,7 @@ static const char *VS_SHADOW =
   "/* miękki skinning do czterech kości; numery kości, których nie wysłano, idą na kości zastępcze (daleka postać: palce razem z dłonią) */\n"
   "layout(location=5) in vec4 aSk; uniform ivec4 uFold;\n"
   "int bi(float f){ int i = int(f); return i < uFold.x ? i : i < uFold.y ? uFold.z : uFold.w; }\n"
-  "mat4 skin(){ if (aBF.x > 254.5) return uBones[0]; mat4 M = uBones[bi(aBF.x)]; float a = aBF.w, b = aSk.z + aSk.w; if (a + b > 0.0) { M = M*((255.0 - a - b)/255.0) + uBones[bi(aBF.z)]*(a/255.0); if (b > 0.0) M += uBones[bi(aSk.x)]*(aSk.z/255.0) + uBones[bi(aSk.y)]*(aSk.w/255.0); } return M; }\n"
+  "mat4 skin(){ if (aBF.x > 253.5) return uBones[0]; mat4 M = uBones[bi(aBF.x)]; float a = aBF.w, b = aSk.z + aSk.w; if (a + b > 0.0) { M = M*((255.0 - a - b)/255.0) + uBones[bi(aBF.z)]*(a/255.0); if (b > 0.0) M += uBones[bi(aSk.x)]*(aSk.z/255.0) + uBones[bi(aSk.y)]*(aSk.w/255.0); } return M; }\n"
   "out vec3 vUV; flat out int vFlags;\n"
   "void main(){ vec3 p = aPos; int fl = int(aBF.y); if ((fl & 16) != 0) p.x += sin(uTime*1.3 + aPos.y*2.0 + aPos.z) * 0.02 * aPos.y;\n"
   "  mat4 M = skin();\n"
@@ -924,7 +936,7 @@ static M4 g_camToWorld;
 static V3 orgW;
 static M4 vp_rel(const M4 *proj, const M4 *view) { M4 v = *view; v.m[12] = v.m[13] = v.m[14] = 0; return m4_mul(*proj, v); }
 static void vp_send(unsigned prog) { M4 m = vp_rel(&g_proj, &g_view); glUniformMatrix4fv(uloc(prog, "uVP"), 1, GL_FALSE, m.m); glUniform3f(uloc(prog, "uOrg"), g_camPos.x, g_camPos.y, g_camPos.z); }
-static void vp_world(const M4 *proj, const M4 *view, V3 eye) { M4 m = vp_rel(proj, view); orgW = eye; glUniformMatrix4fv(R.wVP, 1, GL_FALSE, m.m); glUniform3f(R.wOrg, eye.x, eye.y, eye.z); }
+static void vp_world(const M4 *proj, const M4 *view, V3 eye) { M4 m = vp_rel(proj, view); orgW = eye; glUniform1f(uloc(R.world, "uPix"), 2.0f / (fmaxf(fabsf(proj->m[5]), 0.05f) * (float)(R.rh > 0 ? R.rh : 720))); glUniformMatrix4fv(R.wVP, 1, GL_FALSE, m.m); glUniform3f(R.wOrg, eye.x, eye.y, eye.z); }
 static void model_send(const M4 *m) { M4 q = *m; q.m[12] -= orgW.x; q.m[13] -= orgW.y; q.m[14] -= orgW.z; glUniformMatrix4fv(R.wModel, 1, GL_FALSE, q.m); }
 M4 r_cam_to_world(void) { return g_camToWorld; }
 static float camRight[3], camUp[3];

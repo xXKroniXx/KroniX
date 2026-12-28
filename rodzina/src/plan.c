@@ -2,6 +2,9 @@
  * cel misji i własny znacznik. Ten sam ekran służy do wyboru stacji docelowej przy wejściu na peron. */
 #include "engine.h"
 #include "kx_ui.h"
+#include "kx_plan.h"
+#include "kx_prof.h"
+#include "miasto.h"
 #include <string.h>
 
 #define PX 4 /* piksele tekstury na kafel */
@@ -81,12 +84,92 @@ static void plan_make(int map) {
   texMap = map;
 }
 
+/* ---------------------------------------------------------------- plan nowego miasta: podkład z terenu i wody, ulice i domy wektorowo */
+static const Miasto *mi_of(void) { return cityMap >= 0 && S.maps[cityMap].city ? (const Miasto *)S.maps[cityMap].city->mi : NULL; }
+static u32 grunt(int c) {
+  switch (c) {
+    case '"': return 0xFFCBD3A2; case ';': return 0xFFD0CFA0; case '{': return 0xFFA3B580; case 'v': return 0xFFEFE2B4; case 'l': return 0xFFD9C8A0; case 'o': case ':': return 0xFFDBCDAB;
+    case '/': return 0xFFE4D7B2; case 'U': return 0xFFD8BE96; case '~': return 0xFFB9C9A0; default: return 0xFFE9DDBC;
+  }
+}
+static void plan_make_mi(const Miasto *q, int map) {
+  double t0 = kx_time_now(); u32 lut[256]; for (int i = 0; i < 256; i++) lut[i] = grunt(i);
+  tw = q->w / 2; th = q->h / 2; uint8_t *p = (uint8_t *)malloc((size_t)tw * th * 4); if (!p) return;
+  int sn = q->w / 2;
+  #define HY(x, z) q->hy[CLAMP(z, 0, q->gn - 1) * q->gn + CLAMP(x, 0, q->gn - 1)]
+  for (int y = 0; y < th; y++) for (int x = 0; x < tw; x++) {
+    float c[3] = {0, 0, 0}, k; const u8 *t = &q->tile[(size_t)y * 2 * q->w + x * 2]; u32 a[4] = {lut[t[0]], lut[t[1]], lut[t[q->w]], lut[t[q->w + 1]]};
+    for (int i = 0; i < 4; i++) for (int j = 0; j < 3; j++) c[j] += ((a[i] >> (16 - 8 * j)) & 255) * 0.25f;
+    int gx = x / 2, gz = y / 2; float fx = (x & 1) * 0.5f, fz = (y & 1) * 0.5f; /* wzgórza: światło z północnego zachodu */
+    float h0 = (HY(gx, gz) * (1 - fx) + HY(gx + 1, gz) * fx) * (1 - fz) + (HY(gx, gz + 1) * (1 - fx) + HY(gx + 1, gz + 1) * fx) * fz, h1 = (HY(gx + 1, gz + 1) * (1 - fx) + HY(gx + 2, gz + 1) * fx) * (1 - fz) + (HY(gx + 1, gz + 2) * (1 - fx) + HY(gx + 2, gz + 2) * fx) * fz;
+    k = 1 + CLAMP((h0 - h1) / 256 * 0.13f, -0.20f, 0.12f);
+    float sd = q->sd[(size_t)y * sn + x] / 8.0f, w = CLAMP(sd / 2 + 0.5f, 0, 1); /* woda: ciemniejszy brzeg i pasek płycizny */
+    if (w > 0) { static const float B[3] = {158, 190, 198}; float s = 1 - 0.20f * CLAMP(1 - sd / 3, 0, 1) - 0.05f * CLAMP(1 - fabsf(sd - 9) / 1.2f, 0, 1); for (int j = 0; j < 3; j++) c[j] = c[j] * k * (1 - w) + B[j] * s * w; k = 1; }
+    k *= 0.975f + ((x * 7919 ^ y * 104729) >> 3 & 7) * 0.005f; /* faktura papieru */
+    uint8_t *o = p + ((size_t)y * tw + x) * 4; for (int j = 0; j < 3; j++) o[j] = (uint8_t)CLAMP(c[j] * k, 0, 255);
+    o[3] = 255;
+  }
+  #undef HY
+  if (g_render) tex = r_tex2d(tw, th, p, 1);
+  free(p); texMap = map;
+  if (KX_ENV("KX_STAT")) fprintf(stderr, "plan miasta: %.0f ms\n", (kx_time_now() - t0) * 1000);
+}
+static void label_c(int prio, int font, float size, float x, float y, const char *s, u32 col);
+/* znak na planie: kółko z literą albo krzyżem */
+static void znak(float X, float Y, float r, u32 c, const char *t) {
+  d2_circle(X, Y, r + 1.6f, 0xFF2A1C18); d2_circle(X, Y, r, c);
+  if (*t == '+') { d2_rect(X - r * 0.62f, Y - r * 0.2f, r * 1.24f, r * 0.4f, 0xFFF8F0DC); d2_rect(X - r * 0.2f, Y - r * 0.62f, r * 0.4f, r * 1.24f, 0xFFF8F0DC); } else d2_text_c(FONT_BOLD, r * 1.5f, X, Y - r * 0.95f, t, 0xFFF8F0DC);
+}
+static void plan_mi(const Miasto *q, float x0, float y0, float w, float h) {
+  const CityDef *C = S.maps[cityMap].city; KxPlan v = {vx, vy, vs, x0, y0, x0 + w, y0 + h};
+  if (vs > 0.45f) for (int i = 0; i < C->nb; i++) { const CBld *b = &C->b[i]; kxpl_box(&v, b->cx, b->cz, b->yaw, b->fw, b->fd, b->style == BS_POLICE ? 0xFF8FA0BC : b->style == BS_HOSPITAL ? 0xFFCF9A90 : b->style == BS_CHURCH || b->style == BS_CIVIC || b->style == BS_SCHOOL ? 0xFFAE8C74 : 0xFFC4A07A); }
+  /* najpierw obrysy wszystkich ulic, potem środki: najmniejsze pod spodem */
+  static const struct { u32 mask; float px; u32 c; } R[3] = {{1u << 0 | 1u << 7, 0.5f, 0xFFF3E9CF}, {1u << 1 | 1u << 6 | 1u << 8, 0.9f, 0xFFFBF5E4}, {1u << 2 | 1u << 3 | 1u << 4 | 1u << 5, 1.8f, 0xFFF6DFA0}};
+  int n0 = vs > 0.45f ? 0 : 1;
+  if (vs > 0.45f) for (int k = n0; k < 3; k++) kxpl_roads(&v, &q->road, R[k].mask, R[k].px, 0.9f, 0xFFA88C66, 0xFFA88C66);
+  else kxpl_roads(&v, &q->road, R[2].mask, R[2].px, 0.7f, 0xFFB09468, 0xFFB09468);
+  for (int k = n0; k < 3; k++) kxpl_roads(&v, &q->road, R[k].mask, R[k].px, 0, 0, R[k].c);
+  for (int pass = 0; pass < 2; pass++) for (int i = 0; i < q->nrail; i++) kxpl_line(&v, q->rp[q->rail[i].p0], 3, q->rail[i].n, pass ? 0.9f : 2.4f, pass ? 4 : 0, pass ? 0xFFF4E8D0 : 0xFF3A2C28);
+  /* napisy: dzielnice, ulice, ważne miejsca */
+  static float zc[64][3]; static const Miasto *zf; if (zf != q) { zf = q; memset(zc, 0, sizeof zc); for (int j = 0; j < q->gn; j++) for (int i = 0; i < q->gn; i++) { int d = q->dz[j * q->gn + i]; if (d < q->nzone && d < 64) { zc[d][0] += i * q->c; zc[d][1] += j * q->c; zc[d][2]++; } } }
+  if (vs < 1.2f) for (int i = 0; i < q->nzone && i < 64; i++) if (zc[i][2] > 40) label_c(1, FONT_SERIF, vs > 0.4f ? 21 : 13, vx + zc[i][0] / zc[i][2] * vs, vy + zc[i][1] / zc[i][2] * vs - 10, q->txt + q->zone[i].name, 0xFF5A2A20);
+  /* nazwa ulicy raz na kawałek planu: ta sama nie wraca bliżej niż co 300 pikseli */
+  static struct { float x, y; int nm; } us[256]; int nu = 0;
+  if (vs > 0.45f) for (int pass = 0; pass < 2; pass++) for (int e = 0; e < q->road.nedge; e++) {
+    const char *nm = q->txt + q->ename[e]; int p = q->road.edge[e].prof, big = p >= 2 && p <= 5; float o[4][2]; if (!*nm || p == 0 || q->road.edge[e].len < 20 || (!big && vs < 1.0f) || big == pass) continue;
+    int n = kxpl_street(&q->road, e, 260 / vs, o, 4);
+    for (int i = 0; i < n; i++) { float X = vx + o[i][0] * vs, Y = vy + o[i][1] * vs; if (X < x0 + 30 || X > x0 + w - 30 || Y < y0 + 8 || Y > y0 + h - 8) continue;
+      int rep = 0; for (int k = 0; k < nu && !rep; k++) rep = us[k].nm == q->ename[e] && hypotf(us[k].x - X, us[k].y - Y) < 300;
+      if (rep || nu >= 256) continue;
+      us[nu].x = X; us[nu].y = Y; us[nu++].nm = q->ename[e]; label_c(big ? 2 : 3, FONT_SANS, big ? 13 : 12, X, Y - 8, nm, big ? 0xFF6A4A30 : 0xFF806248); }
+  }
+  static const struct { const char *id, *t; u32 c; } Z[] = {{"stek", "R", 0xFFA0522A}, {"kawiarnia", "R", 0xFFA0522A}, {"trattoria", "R", 0xFFA0522A}, {"pierogarnia", "R", 0xFFA0522A}, {"jadlodajnia", "R", 0xFFA0522A}, {"chinska", "R", 0xFFA0522A}, {"herbaciarnia", "R", 0xFFA0522A}, {"gospoda", "R", 0xFFA0522A}, {"zajazd", "R", 0xFFA0522A},
+    {"odziez_loop", "U", 0xFF6A3A7A}, {"kapelusze", "U", 0xFF6A3A7A}, {"odziez_gold", "U", 0xFF6A3A7A}, {"krawiec", "U", 0xFF6A3A7A}, {"odziez_poludnie", "U", 0xFF6A3A7A}, {"dom_towarowy", "U", 0xFF6A3A7A}, {"salon_aut", "A", 0xFF2A7A4A}, {"uzywane", "A", 0xFF2A7A4A}, {"warsztat_gino", "W", 0xFF7A5A20}};
+  for (int i = 0; i < q->npl; i++) {
+    const MPlace *m = &q->pl[i]; if (m->typ != 0 || m->idx < 0 || m->idx >= C->nb) continue;
+    const CBld *b = &C->b[m->idx]; float X = vx + b->cx * vs, Y = vy + b->cz * vs, r = vs > 0.45f ? 9 : 5.5f; if (X < x0 || X > x0 + w || Y < y0 || Y > y0 + h) continue;
+    const char *t = b->style == BS_POLICE ? "K" : b->style == BS_HOSPITAL ? "+" : NULL; u32 c = t ? *t == 'K' ? 0xFF2A4A8A : 0xFFB02020 : 0;
+    for (int k = 0; !t && k < (int)(sizeof Z / sizeof Z[0]); k++) if (!strcmp(Z[k].id, q->txt + m->id)) { t = Z[k].t; c = Z[k].c; }
+    if (t) znak(X, Y, r, c, t);
+    if (vs > (t ? 0.45f : 1.0f)) label_c(t ? 0 : 1, FONT_BOLD, 13, X, Y + (t ? 11 : -8), q->txt + m->name, t ? c : 0xFF5A3A28);
+  }
+}
+
+static void legenda(float x, float y) {
+  static const struct { const char *t, *s; u32 c; } L[] = {{"K", "Komisariat policji", 0xFF2A4A8A}, {"+", "Szpital", 0xFFB02020}, {"B", "Stacja benzynowa", 0xFFC25A18}, {"P", "Parking", 0xFF2A5A9A}, {"R", "Restauracja", 0xFFA0522A}, {"U", "Ubrania", 0xFF6A3A7A}, {"A", "Salon samochodowy", 0xFF2A7A4A}, {"W", "Warsztat", 0xFF7A5A20}};
+  int n = (int)(sizeof L / sizeof L[0]); float w = 206, h = 84 + n * 26;
+  d2_shadow(x, y, w, h, 3, 10, 0x60301808); d2_rrect(x, y, w, h, 3, 0xFFF3E9CF); d2_rrect_line(x + 5, y + 5, w - 10, h - 10, 2, 1, 0xFF8A6A3A);
+  d2_text_c(FONT_SERIF, 19, x + w / 2, y + 12, "Objaśnienia", 0xFF5A2A20);
+  for (int i = 0; i < n; i++) { znak(x + 27, y + 52 + i * 26, 8, L[i].c, L[i].t); d2_text(FONT_SANS, 14, x + 46, y + 43 + i * 26, L[i].s, 0xFF3A2A20); }
+  float km = 1000 / 1.9f * vs, yy = y + h - 26; /* skala: 1 jednostka to około 1,9 m */
+  d2_rect(x + 18, yy, km, 3, 0xFF3A2A20); for (int k = 0; k < 3; k++) d2_rect(x + 18 + km * k / 2 - 1, yy - 4, 2, 10, 0xFF3A2A20);
+  d2_text(FONT_SANS, 13, x + 26 + km, yy - 7, "1 km", 0xFF3A2A20);
+}
 static void plan_open(void) {
-  cityMap = -1;
-  for (int i = 0; i < S.nmaps; i++) if (S.maps[i].city) cityMap = i;
+  cityMap = W.map >= 0 && S.maps[W.map].city ? W.map : -1;
   if (cityMap < 0 || W.map != cityMap) { ui_toast("Plan miasta działa tylko na ulicy."); sfx_play(SFX_CANCEL); return; }
-  if (texMap != cityMap) plan_make(cityMap);
-  zoom = station >= 0 ? 1 : 2.2f;
+  if (texMap != cityMap) { if (mi_of()) plan_make_mi(mi_of(), cityMap); else plan_make(cityMap); }
+  zoom = station >= 0 ? 1 : mi_of() ? 3 : 2.2f;
   cxz = W.px / S.maps[cityMap].w; czz = W.pz / S.maps[cityMap].h;
   game_set_mode(MODE_PLAN);
   sfx_play(SFX_OK);
@@ -151,7 +234,7 @@ void plan_update(void) {
   if (in.pressed[BTN_B] || in.pressed[BTN_MAP]) { sfx_play(SFX_CANCEL); game_set_mode(MODE_WORLD); return; }
   if (in.pressed[BTN_WNEXT] || in.pressed[BTN_JUMP]) {
     if (in.mx >= 0) { cxz = CLAMP((in.mx - vx) / (m->w * vs), 0, 1); czz = CLAMP((in.my - vy) / (m->h * vs), 0, 1); }
-    zoom = zoom > 3 ? 1 : zoom > 1.5f ? 4.0f : 2.2f;
+    if (mi_of()) zoom = zoom > 5 ? 1 : zoom > 2 ? 8 : 3; else zoom = zoom > 3 ? 1 : zoom > 1.5f ? 4.0f : 2.2f;
     sfx_play(SFX_BLIP);
   }
   float sp = 0.012f / zoom;
@@ -201,7 +284,9 @@ void plan_draw(void) {
   d2_shadow(x0, 84, w, h, 4, 18, 0xC0000000);
   d2_rect(x0, 84, w, h, 0xFFE4D6B4);
   d2_clip(x0, 84, w, h);
+  if (mi_of()) { d2_rect(x0, 84, vx - x0, h, 0xFFD3D0A6); d2_rect(vx + m->w * vs - 1, 84, x0 + w - vx - m->w * vs + 1, h, 0xFF9CBBC3); }
   d2_image(tex, vx, vy, m->w * vs, m->h * vs, 0, 0, 1, 1, 0xFFFFFFFF);
+  if (mi_of()) plan_mi(mi_of(), x0, 84, w, h);
   /* nazwy ulic wzdłuż osi (tylko w zbliżeniu) i dzielnic */
   if (vs > 5) for (int i = 0; i < G->nst; i++) {
     const CStreet *s = &G->st[i];
@@ -242,11 +327,12 @@ void plan_draw(void) {
         if (zoom > 1.5f) label_c(0, FONT_BOLD, 14, X, Y + 8, POI[k].txt, POI[k].c);
       }
     }
+    int near_ = mi_of() ? vs > 0.45f : zoom > 2.2f;
     static const struct { int kind; const char *t, *txt; u32 c; } PL[2] = {{DK_GASSTATION, "B", "Benzyna", 0xFFC25A18}, {DK_PARKROW, "P", "Parking", 0xFF2A5A9A}};
     for (int q = 0; q < 2; q++) { float gx, gz; for (int i = 0; town_place(i, PL[q].kind, &gx, &gz); i++) {
-      float X = vx + gx * vs, Y = vy + gz * vs, r = zoom > 1.5f ? 10 : 7;
+      float X = vx + gx * vs, Y = vy + gz * vs, r = zoom > 1.5f ? 10 : 7; if (mi_of()) { if (q && !near_) continue; r = near_ ? 8 : 5; }
       d2_circle(X, Y, r + 1.5f, 0xFF2A1C18); d2_circle(X, Y, r, PL[q].c); d2_text_c(FONT_BOLD, r * 1.5f, X, Y - r * 0.95f, PL[q].t, 0xFFF8F0DC);
-      if (zoom > 2.2f) label_c(0, FONT_BOLD, 13, X, Y + 10, PL[q].txt, PL[q].c);
+      if (near_ && !mi_of()) label_c(0, FONT_BOLD, 13, X, Y + 10, PL[q].txt, PL[q].c);
     } }
     float ox, oz;
     for (int k = 0, r; (r = garage_marker(k, &ox, &oz)) != 0; k++) {
@@ -272,6 +358,7 @@ void plan_draw(void) {
     d2_circle(X, Y, 10, 0xFF2A1C18); d2_circle(X, Y, 8, 0xFFB02020);
     d2_line(X - fx * 5, Y - fy * 5, X + fx * 14, Y + fy * 14, 3.5f, 0xFF2A1C18); d2_line(X - fx * 4, Y - fy * 4, X + fx * 12, Y + fy * 12, 2, 0xFFFFF0D0);
   }
+  if (mi_of() && station < 0 && vx - x0 > 230) legenda(x0 + 26, 108);
   d2_noclip();
   d2_hgrad(x0, 84, 40, h, 0x38301808, 0x00301808); d2_hgrad(x0 + w - 40, 84, 40, h, 0x00301808, 0x38301808); d2_grad(x0, 84, w, 26, 0x30301808, 0x00301808); d2_grad(x0, 84 + h - 40, w, 40, 0x00301808, 0x40301808);
   for (int k = 1; k < 4; k++) { float X = x0 + w * k / 4; d2_hgrad(X - 9, 84, 9, h, 0x00301808, 0x20301808); d2_hgrad(X, 84, 7, h, 0x28FFFFFF, 0x00FFFFFF); } /* zagięcia składanego planu */
@@ -289,6 +376,7 @@ void plan_draw(void) {
       int r = region_at(cityMap, x, z);
       char b[128] = "";
       if (ns && ew) snprintf(b, sizeof b, "%s / %s", ns, ew); else if (ns || ew) snprintf(b, sizeof b, "%s", ns ? ns : ew); else if (r >= 0) snprintf(b, sizeof b, "%s", S.regions[r].name);
+      const char *zn = mi_of() ? mi_zone_name(x, z) : NULL; if (zn) { size_t l = strlen(b); snprintf(b + l, sizeof b - l, "%s%s", l ? " — " : "", zn); }
       if (b[0]) d2_text_r(FONT_BOLD, 18, UI_W - 40, 40, b, UI_CREAM);
     }
   }

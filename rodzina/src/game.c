@@ -304,6 +304,7 @@ void game_debug(const char *cmdline) {
     if (n > 1) { W.px = W.ppx = c[0]; W.pz = W.ppz = c[2]; W.gy = world_ground(c[0], c[2]); city_stream(c[0], c[2], 1); }
   }
   else if (!strcmp(t[0], "people")) people_debug();
+  else if (!strcmp(t[0], "tlum") && n >= 2) g_pedBudget = atoi(t[1]);
   else if (!strcmp(t[0], "obst") && n >= 3) people_debug_map((float)atof(t[1]), (float)atof(t[2]));
   else if (!strcmp(t[0], "spot") && n >= 2) people_debug_spot(t[1]);
   else if (!strcmp(t[0], "baygo") && n >= 3) work_debug_go(atoi(t[1]), atoi(t[2])); /* baygo NR 0 | ŁADUNEK */

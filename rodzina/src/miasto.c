@@ -114,6 +114,14 @@ static int gi(float x, float z) { return CLAMP((int)(z / C4 + 0.5f), 0, Md->gn -
 int mi_wall(float x, float z) { return Md->las[gi(x, z)] >> 7; }
 int mi_zone(float x, float z) { int d = Md->dz[CLAMP((int)(z / C4), 0, Md->gn - 1) * Md->gn + CLAMP((int)(x / C4), 0, Md->gn - 1)]; return d < Md->nzone ? d : -1; }
 static int ztyp(float x, float z) { int d = mi_zone(x, z); return d < 0 ? DT_NIC : Md->zone[d].typ; }
+const char *mi_zone_name(float x, float z) { int d = Md ? mi_zone(x, z) : -1; return d < 0 ? NULL : Md->txt + Md->zone[d].name; }
+const char *mi_street(float x, float z, int k) {
+  float s, l; int e = Md ? kxr_near(&Md->road, x, z, 9, &s, &l) : -1; if (e < 0) return NULL;
+  const char *n = Md->txt + Md->ename[e]; if (!k) return *n ? n : NULL;
+  for (int end = 0; end < 2; end++) { const KxrEdge *E = &Md->road.edge[e]; const KxrNode *N = &Md->road.node[end ? E->b : E->a]; if (hypotf(N->x - x, N->z - z) > 14) continue;
+    for (int i = 0; i < N->deg; i++) { const char *q = Md->txt + Md->ename[Md->road.arm[N->c0 + i].e]; if (*q && strcmp(q, n)) return q; } }
+  return NULL;
+}
 const MPlace *mi_place(const char *id) { for (int i = 0; Md && i < Md->npl; i++) if (!strcmp(Md->txt + Md->pl[i].id, id)) return &Md->pl[i]; return NULL; }
 static int tl(int x, int z) { return x < 0 || z < 0 || x >= Md->w || z >= Md->h ? 'x' : Md->tile[(size_t)z * Md->w + x]; }
 
@@ -351,6 +359,36 @@ static void water(void) {
   free(sd); free(lv); free(k);
 }
 
+/* ---------------------------------------------------------------- gdzie stoi woda po deszczu */
+/* mapa kałuż jedzie za graczem: 192 x 192 jednostki, po kawałku na klatkę; rynsztok przy krawężniku, koleiny, suchy garb jezdni, dołki w gruncie */
+enum { KQ = 2, KN = 384 };
+static struct { u8 *b; int row, ok; float x0, z0, ax, az; } Ka = {.row = -1};
+static void kaluza(float x, float z, u8 *o) {
+  KxrHit q; float k = 0.30f; int dir = 0;
+  if (kxr_query(&Md->road, x, z, &q)) {
+    const KxrProf *p = &Md->road.prof[Md->road.edge[q.edge].prof]; float d = -q.d;
+    if (q.kind == KXR_WALK) k = q.d < 0.15f ? 0.05f : 0.27f;
+    else if (q.kind == KXR_SHOULDER) k = 0.50f;
+    else if (q.kind == KXR_MEDIAN) k = 0.12f;
+    else if (!p->lanes) k = 0.50f; /* zaułek i droga gruntowa: kałuże środkiem */
+    else {
+      k = q.kind == KXR_JUNCTION ? 0.31f : 0.25f;
+      if (q.kind != KXR_JUNCTION) { float u = fmodf(fmaxf(fabsf(q.lat) - p->med * 0.5f, 0), p->lane) / p->lane; k += 0.24f * (fmaxf(0, 1 - fabsf(u - 0.27f) / 0.15f) + fmaxf(0, 1 - fabsf(u - 0.73f) / 0.15f)); }
+      if (p->curb && d < 0.5f) { k = fmaxf(k, d < 0.27f ? 0.95f : 0.62f); if (d < 0.27f) { int fl = (int)(q.s / 28 + q.edge) & 1; dir = fabsf(q.dx) > fabsf(q.dz) ? fl ? 1 : 2 : fl ? 3 : 4; } }
+    }
+  } else switch (tl((int)x, (int)z)) { case 'c': k = 0.42f; break; case 'l': case '}': k = 0.56f; break; case '/': k = 0.46f; break; case ':': k = 0.42f; break; case 'v': case '~': k = 0; break; case '"': case ';': case '{': case '(': k = 0.13f; break; default: k = 0.36f; }
+  o[0] = (u8)(k * 255); o[1] = (u8)(dir ? dir * 64 - 1 : 0);
+}
+static void kaluze(float x, float z, int all) {
+  if (!g_render) return;
+  if (!Ka.b) Ka.b = (u8 *)malloc(KN * KN * 2);
+  if (Ka.row < 0 && (all || !Ka.ok || fmaxf(fabsf(x - Ka.ax), fabsf(z - Ka.az)) > 26)) { Ka.row = 0; Ka.ax = x; Ka.az = z; Ka.x0 = floorf(x) - KN / KQ / 2; Ka.z0 = floorf(z) - KN / KQ / 2; }
+  if (Ka.row < 0) return;
+  int to = all ? KN : Ka.row + 5; if (to > KN) to = KN;
+  for (; Ka.row < to; Ka.row++) for (int i = 0; i < KN; i++) kaluza(Ka.x0 + (i + 0.5f) / KQ, Ka.z0 + (Ka.row + 0.5f) / KQ, Ka.b + (Ka.row * KN + i) * 2);
+  if (to == KN) { r_ground_map(Ka.b, KN, KN, Ka.x0, Ka.z0, KQ); Ka.row = -1; Ka.ok = 1; }
+}
+
 /* ---------------------------------------------------------------- interfejs dla town.c */
 int town_wide(void) { return Mi && town_active(); }
 static KxColl *collFor;
@@ -368,7 +406,10 @@ void mi_build(MapDef *m, KxColl *coll) {
 }
 static void zasieg(float r[3]) { int lo = g_cfg.detail < 0.7f; r[0] = lo ? 34 : 46; r[1] = lo ? 150 : 250; r[2] = lo ? 700 : 1500; }
 void mi_stream(float x, float z, int sync) {
+  static float lx, lz; if (fmaxf(fabsf(x - lx), fabsf(z - lz)) > 90) sync = 1; /* skok w inne miejsce: od razu cała okolica, a nie po kawałku */
+  lx = x; lz = z;
   float r[3]; zasieg(r); double t0 = kx_time_now(); int n = 0;
+  kaluze(x, z, sync && fmaxf(fabsf(x - Ka.ax), fabsf(z - Ka.az)) > 40);
   if (sync) n = kxwd_update(&Wd, x, z, r, 1);
   else for (int k = 0; k < 4; k++) { kxwd_update(&Wd, x, z, r, 0); if ((kx_time_now() - t0) * 1000 > 1.5) break; }
   if (sync && KX_ENV("KX_STAT")) {

@@ -21,6 +21,11 @@ Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego 
   Duże powierzchnie nie pokazują już powtarzającego się wzoru.
 * Rysowanie względem kamery: kilometry od początku układu nic nie drga i nie migocze.
 * `KxWaterField`: morze, jezioro i rzeka z jednej mapy odległości od brzegu.
+* `kx_walk`: piesi na tej samej sieci ulic. Trasa prowadzi chodnikami i przez pasy (A* po narożnikach), a `kxwk_round` daje spacer wokół kwartału.
+* `kx_plan`: plan miasta rysowany z ulic w dowolnym powiększeniu, z nazwami wzdłuż ulic. Ten sam rysunek zasila minimapę.
+* `mb_line` (`VB_LINE`): linie na jezdni liczone w shaderze, więc są ostre z bliska i nie migoczą z daleka, a przerywane i starte nie kosztują siatki.
+* `kx_minimap`: okno 1024 px odświeżane po kawałku, bez skoku czasu klatki przy przesuwaniu.
+* Matowe powierzchnie nie odbijają już ostrych chmur, a mur wysoko nad ziemią nie osłania jej przed deszczem.
 **Pociski (`kx_bullet`, `kx_ray`)**
 * Każdy nabój leci przez świat z własną prędkością, opadem i oporem powietrza. Materiał (`KxblMat`) decyduje, czy go zatrzyma, przepuści
   osłabionego, czy odbije pod małym kątem. Seria to jeden strzał z opóźnieniem, a `kxbl_lead` liczy wyprzedzenie ruchomego celu.

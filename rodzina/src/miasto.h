@@ -41,6 +41,8 @@ float mi_sd(float x, float z);
 int mi_zone(float x, float z);                /* numer dzielnicy albo -1 */
 int mi_wall(float x, float z);                /* brzeg w tym miejscu jest murem */
 const MPlace *mi_place(const char *id);
+const char *mi_street(float x, float z, int k); /* k-ta nazwa ulicy w tym miejscu (na skrzyżowaniu są dwie) albo NULL */
+const char *mi_zone_name(float x, float z);
 void mi_rebuild(float x, float z);
 int mi_stale(float x, float z);
 int mi_ray(V3 a, V3 b, KxRayHit *h);
@@ -54,6 +56,7 @@ void ul_build(float x0, float z0, float x1, float z1, int lev);
 void ul_yard(int i, int lev);
 void ul_draw(void);
 void ul_post_mesh(float x, float z);
+void ul_near(int kind, float x, float z, float r, void (*cb)(void *ctx, float x, float z, float yaw), void *ctx);
 int mi_arm(int e, int end);                   /* numer ramienia odcinka przy jego końcu (0 = a, 1 = b) */
 int mi_rule(int e, int end);                  /* wjazd na skrzyżowanie: 0 pierwszeństwo, 1 stop, 2 światła */
 int mi_curb(int e, float s, int side);        /* przy krawężniku (side > 0: prawy, patrząc od a do b) wolno stać: brak podjazdu i bramy */

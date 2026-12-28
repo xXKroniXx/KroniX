@@ -1,0 +1,9 @@
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+debug time 12
+debug god
+autoplay 0
+debug cfg auto 0
+debug wx fair

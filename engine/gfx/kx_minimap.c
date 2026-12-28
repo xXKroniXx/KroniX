@@ -16,12 +16,15 @@ void kxm_stroke(KxMinimap *m, float x0, float z0, float x1, float z1, float widt
   float ax = (x0 - m->nx) * KXM_PX, ay = (z0 - m->nz) * KXM_PX, bx = (x1 - m->nx) * KXM_PX, by = (z1 - m->nz) * KXM_PX, r = width * 0.5f * KXM_PX, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, al = (float)(col >> 24) / 255.0f;
   int i0 = (int)floorf(fminf(ax, bx) - r - 1), i1 = (int)ceilf(fmaxf(ax, bx) + r + 1), j0 = (int)floorf(fminf(ay, by) - r - 1), j1 = (int)ceilf(fmaxf(ay, by) + r + 1);
   if (i0 < 0) i0 = 0;
-  if (j0 < 0) j0 = 0;
+  if (j0 < m->c0) j0 = m->c0;
   if (i1 > KXM_N) i1 = KXM_N;
-  if (j1 > KXM_N) j1 = KXM_N;
+  if (j1 > m->c1) j1 = m->c1;
+  int solid = al >= 1; uint8_t C[4] = {(uint8_t)(col >> 16), (uint8_t)(col >> 8), (uint8_t)col, 255}; float in2 = r - 0.5f; in2 = in2 > 0 ? in2 * in2 : -1;
   for (int j = j0; j < j1; j++) for (int i = i0; i < i1; i++) {
     float px = i + 0.5f - ax, py = j + 0.5f - ay, t = l2 > 0 ? (px * dx + py * dy) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
-    float ex = px - dx * t, ey = py - dy * t, d = r + 0.5f - sqrtf(ex * ex + ey * ey);
+    float ex = px - dx * t, ey = py - dy * t, e2 = ex * ex + ey * ey; if (e2 >= (r + 0.5f) * (r + 0.5f)) continue;
+    if (solid && e2 <= in2) { memcpy(m->buf + (j * KXM_N + i) * 4, C, 4); continue; }
+    float d = r + 0.5f - sqrtf(e2);
     if (d > 0) put(m->buf + (j * KXM_N + i) * 4, col, (d > 1 ? 1 : d) * al);
   }
 }
@@ -30,6 +33,10 @@ static void rows(KxMinimap *m, int a, int b) {
     int tz = y / KXM_PX, fy = y % KXM_PX, sy = fy < KXM_PX / 2 ? -1 : 1; float ey = sy < 0 ? fy + 0.5f : KXM_PX - fy - 0.5f; /* odległość od bliższej krawędzi kafla */
     uint8_t *q = m->buf + y * KXM_N * 4;
     for (int x = 0; x < KXM_N; x++, q += 4) {
+      if (x % KXM_PX == 0) { /* kafel z takimi samymi sąsiadami to jednolity kwadrat */
+        const KxmTile *t = &m->tl[(tz + 1) * TW + x / KXM_PX + 1]; int same = t[-1].kind == t->kind && t[1].kind == t->kind && t[-TW].kind == t->kind && t[TW].kind == t->kind;
+        if (same) { uint8_t C[4] = {(uint8_t)(t->col >> 16), (uint8_t)(t->col >> 8), (uint8_t)t->col, 255}; for (int k = 0; k < KXM_PX; k++) memcpy(q + k * 4, C, 4); x += KXM_PX - 1; q += (KXM_PX - 1) * 4; continue; }
+      }
       int tx = x / KXM_PX, fx = x % KXM_PX, sx = fx < KXM_PX / 2 ? -1 : 1; float ex = sx < 0 ? fx + 0.5f : KXM_PX - fx - 0.5f;
       const KxmTile *t = &m->tl[(tz + 1) * TW + tx + 1], *h = t + sx, *v = t + sy * TW; float k = 1, mixv = 0;
       if (t->round && h->kind != t->kind && v->kind != t->kind) { /* zewnętrzny narożnik: poza łukiem jest już sąsiad */
@@ -58,12 +65,12 @@ void kxm_update(KxMinimap *m, const void *map, float x, float z, KxmTileFn fn, K
   }
   int cx = (int)floorf(x + 0.5f), cz = (int)floorf(z + 0.5f), now = m->map != map || !m->ready || abs(cx - m->ox - NT / 2) > NT / 3 || abs(cz - m->oz - NT / 2) > NT / 3;
   if (now) { m->map = map; begin(m, cx, cz, fn, ctx); }
-  else if (m->row < 0 && (abs(cx - m->ox - NT / 2) > 4 || abs(cz - m->oz - NT / 2) > 4)) begin(m, cx, cz, fn, ctx);
+  else if (m->row < 0 && (abs(cx - m->ox - NT / 2) > NT / 10 || abs(cz - m->oz - NT / 2) > NT / 10)) begin(m, cx, cz, fn, ctx);
   if (m->row < 0) return;
   int to = now ? KXM_N : m->row + KXM_ROWS; if (to > KXM_N) to = KXM_N;
-  rows(m, m->row, to); m->row = to;
-  if (to < KXM_N) return;
+  rows(m, m->row, to); m->c0 = m->row; m->c1 = to; m->row = to;
   if (deco) deco(ctx, m);
+  if (to < KXM_N) return;
   d2_flush(); glBindTexture(GL_TEXTURE_2D, m->tex); glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, KXM_N, KXM_N, GL_RGBA, GL_UNSIGNED_BYTE, m->buf); glGenerateMipmap(GL_TEXTURE_2D);
   m->ox = m->nx; m->oz = m->nz; m->row = -1; m->ready = 1;
 }

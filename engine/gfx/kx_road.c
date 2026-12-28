@@ -264,29 +264,47 @@ static void band(const Em *m, const V3 *a, const V3 *b, float l0, float l1, floa
   mb_quad(m->o, a[0], a[1], b[1], b[0], l0 * us, -s1 * us, l1 * us, -s0 * us);
   if (c0 != c1) { Vert *v = m->o->v + n; col(v + 1, c1); col(v + 2, c1); col(v + 4, c1); }
 }
-static void line(const Em *m, float lat, float w, float s0, float s1, float on, float off, uint32_t c) {
-  float y = m->lod ? 0.03f : 0.008f, cu = m->r->prof[m->r->edge[m->e].prof].curb ? KXR_CURB : 0;
-  for (float s = s0; s < s1 - 0.1f; s += on + off) {
-    float e = fminf(s1, s + on); int k = (int)((e - s) / 2.2f) + 1;
-    for (int i = 0; i < k; i++) {
-      float a = s + (e - s) * i / k, b = s + (e - s) * (i + 1) / k;
-      Fr f = frame(m, a), g = frame(m, b);
-      if (!inside(m, (f.x + g.x) * 0.5f, (f.z + g.z) * 0.5f)) continue;
-      V3 p[2] = {at(m, &f, lat - w, y - cu), at(m, &f, lat + w, y - cu)}, q[2] = {at(m, &g, lat - w, y - cu), at(m, &g, lat + w, y - cu)};
-      band(m, p, q, lat - w, lat + w, a, b, 0.8f, m->st->paint, c, c);
-    }
-    if (off <= 0) break;
+/* barwa jezdni w poprzek: starta w koleinach, jaśniejsza między pasami; te same punkty biorą jezdnia i farba na niej */
+static int shades(const Em *m, float *L, uint32_t *C) {
+  const KxrProf *p = PR(m->r, m->e); const KxrStyle *st = m->st; float h = kxr_half(p), w = st->wear / 255.0f * 0.22f; int k = 0;
+#define COL(l, c) do { L[k] = (l); C[k++] = (c); } while (0)
+  if (m->lod || !p->lanes) { COL(-h, st->croad); COL(0, st->croad); COL(h, st->croad); return k; }
+  uint32_t dk = mulc(st->croad, 1 - w), lt = mulc(st->croad, 1 + w * 0.35f);
+  if (p->park > 0) COL(-h, mulc(st->croad, 1 - w * 0.5f));
+  for (int q = p->lanes - 1; q >= 0; q--) { float o = p->med * 0.5f + p->lane * q; COL(-o - p->lane, lt); COL(-o - p->lane * 0.5f, dk); }
+  if (p->med > 0) COL(-p->med * 0.5f, lt);
+  COL(p->med * 0.5f, lt);
+  for (int q = 0; q < p->lanes; q++) { float o = p->med * 0.5f + p->lane * q; COL(o + p->lane * 0.5f, dk); COL(o + p->lane, lt); }
+  if (p->park > 0) COL(h, mulc(st->croad, 1 - w * 0.5f));
+#undef COL
+  return k;
+}
+static uint32_t shade(const Em *m, float lat) {
+  float L[24]; uint32_t C[24]; int k = shades(m, L, C), q = 0; while (q < k - 2 && lat > L[q + 1]) q++;
+  float t = cl((lat - L[q]) / (L[q + 1] - L[q] + 1e-6f), 0, 1); uint32_t r = 0;
+  for (int i = 0; i < 24; i += 8) r |= (uint32_t)((C[q] >> i & 255) * (1 - t) + (C[q + 1] >> i & 255) * t + 0.5f) << i;
+  return r | 0xFF000000u;
+}
+static int zolta(uint32_t c) { return (c & 255) < 0x90; }
+static float over_y(const Em *m) { return (m->lod ? 0.03f : 0.008f) - (PR(m->r, m->e)->curb ? KXR_CURB : 0); }
+static void line(const Em *m, float lat, float w, float s0, float s1, float on, float off, uint32_t c) { /* wzdłuż jezdni, przerywana gdy off > 0 */
+  float y = over_y(m), P = off > 0 ? on + off : 2, len = s1 - s0, ds = m->lod ? 4.0f : 2.0f; if (len < 0.1f) return;
+  if (off > 0) { int n = (int)((len + off) / P + 0.5f); if (n < 1) n = 1; P = (len + off) / n; if (P > 15) P = 15; } /* pełna liczba kresek: pierwsza i ostatnia całe */
+  int k = (int)ceilf(len / ds); uint32_t sh = shade(m, lat);
+  for (int i = 0; i < k; i++) {
+    float a = len * i / k, b = len * (i + 1) / k; Fr f = frame(m, s0 + a), g = frame(m, s0 + b);
+    if (!inside(m, (f.x + g.x) * 0.5f, (f.z + g.z) * 0.5f)) continue;
+    float ua[2] = {lat, s0 + a}, ub[2] = {lat, s0 + b}, mx = (f.dx + g.dx) * 0.5f, mz = (f.dz + g.dz) * 0.5f, q = hypotf(mx, mz) + 1e-6f;
+    mb_line(m->o, at(m, &f, lat, y), at(m, &g, lat, y), v3(-mz / q, 0, mx / q), w, ua, ub, m->st->uroad, m->st->road, sh, sh, 0, P, off > 0 ? on / (on + off) : 1, s0 / P, zolta(c));
   }
 }
-static void across(const Em *m, float s, float w, float l0, float l1, uint32_t c) { /* linia w poprzek jezdni */
-  Fr f = frame(m, s - w), g = frame(m, s + w);
-  if (!inside(m, f.x, f.z)) return;
-  float y = 0.008f - (m->r->prof[m->r->edge[m->e].prof].curb ? KXR_CURB : 0);
-  int n = (int)(fabsf(l1 - l0) / 1.5f) + 1;
+/* w poprzek jezdni między l0 a l1; g > 0: pasy zebry co g jednostek */
+static void across(const Em *m, float s, float w, float l0, float l1, uint32_t c, float g) {
+  Fr f = frame(m, s); if (!inside(m, f.x, f.z)) return;
+  float y = over_y(m); int n = (int)(fabsf(l1 - l0) / 1.5f) + 1;
   for (int i = 0; i < n; i++) {
-    float a = l0 + (l1 - l0) * i / n, b = l0 + (l1 - l0) * (i + 1) / n;
-    V3 p[2] = {at(m, &f, a, y), at(m, &f, b, y)}, q[2] = {at(m, &g, a, y), at(m, &g, b, y)};
-    band(m, p, q, a, b, s - w, s + w, 0.8f, m->st->paint, c, c);
+    float a = l0 + (l1 - l0) * i / n, b = l0 + (l1 - l0) * (i + 1) / n, ua[2] = {a, s}, ub[2] = {b, s};
+    mb_line(m->o, at(m, &f, a, y), at(m, &f, b, y), v3(f.dx, 0, f.dz), w, ua, ub, m->st->uroad, m->st->road, shade(m, a), shade(m, b), 1, g > 0 ? g : 2, g > 0 ? 0.5f : 1, g > 0 ? fminf(l0, l1) / g + 0.25f : 0, zolta(c));
   }
 }
 static void railing(const Em *m, const Fr *f, const Fr *g, float lat, int kind) {
@@ -313,7 +331,7 @@ static void edge_emit(Em *m) {
   if (t1 <= t0) return;
   float ds = m->lod == 0 ? 2.0f : m->lod == 1 ? 4.0f : 8.0f;
   int n = (int)ceilf((t1 - t0) / ds); if (n < 1) n = 1;
-  float w = st->wear / 255.0f * 0.22f, us = st->uroad;
+  float us = st->uroad;
   for (int i = 0; i < n; i++) {
     float s0 = t0 + (t1 - t0) * i / n, s1 = t0 + (t1 - t0) * (i + 1) / n;
     Fr a = frame(m, s0), b = frame(m, s1);
@@ -325,18 +343,7 @@ static void edge_emit(Em *m) {
       band(m, q0, q1, -g, g, s0, s1, us, st->road, st->croad, st->croad);
       continue;
     }
-    float L[24]; uint32_t C[24]; int k = 0;
-#define COL(l, c) do { L[k] = (l); C[k++] = (c); } while (0)
-    if (m->lod || !p->lanes) { COL(-h, st->croad); COL(0, st->croad); COL(h, st->croad); }
-    else {
-      uint32_t dk = mulc(st->croad, 1 - w), lt = mulc(st->croad, 1 + w * 0.35f);
-      if (p->park > 0) COL(-h, mulc(st->croad, 1 - w * 0.5f));
-      for (int q = p->lanes - 1; q >= 0; q--) { float o = p->med * 0.5f + p->lane * q; COL(-o - p->lane, lt); COL(-o - p->lane * 0.5f, dk); }
-      if (p->med > 0) COL(-p->med * 0.5f, lt); 
-      COL(p->med * 0.5f, lt);
-      for (int q = 0; q < p->lanes; q++) { float o = p->med * 0.5f + p->lane * q; COL(o + p->lane * 0.5f, dk); COL(o + p->lane, lt); }
-      if (p->park > 0) COL(h, mulc(st->croad, 1 - w * 0.5f));
-    }
+    float L[24]; uint32_t C[24]; int k = shades(m, L, C);
     V3 A[24], B[24];
     for (int q = 0; q < k; q++) { A[q] = at(m, &a, L[q], -cu); B[q] = at(m, &b, L[q], -cu); }
     int med = p->med > 0 && s0 > t0 + 1.6f + CROSSW && s1 < t1 - 1.6f - CROSSW;
@@ -404,7 +411,6 @@ static void edge_emit(Em *m) {
     if (p->paint == 2) { line(m, -0.075f, 0.032f, a0, a1, a1 - a0, 0, st->caxis); line(m, 0.075f, 0.032f, a0, a1, a1 - a0, 0, st->caxis); }
     else line(m, 0, 0.032f, a0 + 0.8f, a1 - 0.8f, 1.6f, 2.2f, st->caxis);
   }
-  if (m->lod) return;
   for (int q = 1; q < p->lanes; q++) for (int sd = -1; sd <= 1; sd += 2) {
     float o = sd * (p->med * 0.5f + p->lane * q), c = fminf(9, (a1 - a0) * 0.3f); /* przy skrzyżowaniu nie zmienia się pasa */
     float i0 = sd < 0 && ca ? a0 + c : a0, i1 = sd > 0 && cb ? a1 - c : a1;
@@ -412,16 +418,14 @@ static void edge_emit(Em *m) {
     if (i0 > a0) line(m, o, 0.03f, a0, i0, i0 - a0, 0, st->cline);
     if (i1 < a1) line(m, o, 0.03f, i1, a1, a1 - i1, 0, st->cline);
   }
-  if (p->park > 0) for (int sd = -1; sd <= 1; sd += 2) for (float s = a0 + 4.5f; s < a1 - 4.4f; s += 3.6f) across(m, s, 0.028f, sd * h, sd * (h - p->park * 0.9f), st->cline);
+  if (p->park > 0 && !m->lod) for (int sd = -1; sd <= 1; sd += 2) for (float s = a0 + 4.5f; s < a1 - 4.4f; s += 3.6f) across(m, s, 0.028f, sd * h, sd * (h - p->park * 0.9f), st->cline, 0);
   if (p->sh > 0 && p->lanes) for (int sd = -1; sd <= 1; sd += 2) line(m, sd * (h - 0.09f), 0.03f, a0, a1, a1 - a0, 0, st->cline);
   for (int k = 0; k < 2; k++) if (k ? cb : ca) {
     float s = k ? t1 : t0, d = k ? -1 : 1;
     float l0 = k ? p->med * 0.5f + 0.1f : -h + 0.1f, l1 = k ? h - 0.1f : -p->med * 0.5f - 0.1f;
-    across(m, s + d * (CROSSW + 0.28f), 0.07f, l0, l1, st->cline);
-    if (st->zebra == 2) {
-      int nz = (int)(2 * h / 0.62f); float g = 2 * h / nz;
-      for (int i = 0; i < nz; i++) { float l = -h + g * (i + 0.5f); line(m, l, g * 0.25f, fminf(s + d * 0.15f, s + d * (CROSSW - 0.15f)), fmaxf(s + d * 0.15f, s + d * (CROSSW - 0.15f)), CROSSW, 0, st->cline); }
-    } else if (st->zebra) { across(m, s + d * 0.12f, 0.045f, -h + 0.05f, h - 0.05f, st->cline); across(m, s + d * (CROSSW - 0.12f), 0.045f, -h + 0.05f, h - 0.05f, st->cline); }
+    across(m, s + d * (CROSSW + 0.28f), 0.07f, l0, l1, st->cline, 0);
+    if (st->zebra == 2) { int nz = (int)(2 * h / 0.62f); across(m, s + d * CROSSW * 0.5f, CROSSW * 0.5f - 0.15f, -h, h, st->cline, 2 * h / nz); }
+    else if (st->zebra) { across(m, s + d * 0.12f, 0.045f, -h + 0.05f, h - 0.05f, st->cline, 0); across(m, s + d * (CROSSW - 0.12f), 0.045f, -h + 0.05f, h - 0.05f, st->cline, 0); }
   }
 }
 /* tory tramwajowe: bruk między szynami, stalowe główki */
@@ -468,6 +472,11 @@ static int corner_pts(const KxRoads *r, const KxrNode *N, int i, int seg, JP *in
       in[n] = jp(r, N->x + (rx * c - a->ux * s) * hi, N->z + (rz * c - a->uz * s) * hi, c0); ou[n] = jp(r, N->x + (rx * c - a->ux * s) * fi, N->z + (rz * c - a->uz * s) * fi, 0); n++; }
   } else for (int k = 1; k < 3; k++) { float t = k / 3.0f; in[n] = jp(r, p0.x + (p1.x - p0.x) * t, p0.z + (p1.z - p0.z) * t, c0 + (c1 - c0) * t); ou[n] = jp(r, q0.x + (q1.x - q0.x) * t, q0.z + (q1.z - q0.z) * t, 0); n++; }
   in[n] = p1; ou[n++] = q1;
+  return n;
+}
+int kxr_corner(const KxRoads *r, int arm, float f, KxrPt *out) {
+  JP in[24], ou[24]; int nd = r->arm[arm].end ? r->edge[r->arm[arm].e].b : r->edge[r->arm[arm].e].a, n = corner_pts(r, &r->node[nd], arm - r->node[nd].c0, 2, in, ou);
+  for (int i = 0; i < n; i++) out[i] = (KxrPt){in[i].x + (ou[i].x - in[i].x) * f, in[i].z + (ou[i].z - in[i].z) * f};
   return n;
 }
 static void tri(MB *o, V3 a, V3 b, V3 c, float us) { /* zawsze przodem do góry */

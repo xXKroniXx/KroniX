@@ -10,10 +10,11 @@
 #define GLSL_OPAD \
   "uniform sampler2D uRn, uGd; uniform vec4 uRnA, uRnB, uGdA; /* A: środek, 1/bok, włączona; B: skos deszczu, góra, zasięg w dół */\n" \
   "/* 1 = nad punktem jest niebo, 0 = dach */\n" \
+  "float cover(vec2 u, float z){ float d = (z - texture(uRn, u).r)*uRnB.w; return d <= 0.0 ? 1.0 : smoothstep(6.0, 11.0, d); } /* wysoka ściana obok nie osłania: zacina pod nią wiatr */\n" \
   "float openSky(vec3 P, float a){ if (uRnA.w < 0.5) return 1.0; vec2 u = (P.xz + uRnB.xy*P.y - uRnA.xy)*uRnA.z + 0.5, e = abs(u - 0.5)*2.0; float m = max(e.x, e.y); if (m > 0.99) return 1.0;\n" \
   "  float z = (uRnB.z - P.y)/uRnB.w - 0.0005;\n" \
-  "#if TIER == 0\n  float s = step(z, texture(uRn, u).r);\n#else\n" \
-  "  vec2 c = vec2(cos(a), sin(a))*0.16*uRnA.z, d = vec2(-c.y, c.x)*0.6; float s = (step(z, texture(uRn, u + c).r) + step(z, texture(uRn, u - c).r) + step(z, texture(uRn, u + d).r) + step(z, texture(uRn, u - d).r))*0.25;\n#endif\n" \
+  "#if TIER == 0\n  float s = cover(u, z);\n#else\n" \
+  "  vec2 c = vec2(cos(a), sin(a))*0.16*uRnA.z, d = vec2(-c.y, c.x)*0.6; float s = (cover(u + c, z) + cover(u - c, z) + cover(u + d, z) + cover(u - d, z))*0.25;\n#endif\n" \
   "  return mix(s, 1.0, smoothstep(0.86, 0.99, m)); }\n" \
   "/* woda na nawierzchni: x = lustro kałuży, y = mokry brzeg, z = kierunek spływu */\n" \
   "vec3 puddle(vec2 p, float lum, float up){ vec2 g = uGdA.z > 0.0 ? texture(uGd, (p - uGdA.xy)*uGdA.zw).rg : vec2(0.36, 0.0); if (g.x < 0.02) return vec3(0.0);\n" \

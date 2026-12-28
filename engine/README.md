@@ -15,6 +15,8 @@ Gry na silniku: **KroniX: Rodzina** (`../rodzina`) — FPP + tycoon mafii, Chica
 | `gfx/kx_stream.*` | strumieniowanie dużych map: kwartały szczegółowe przy graczu, LOD w oddali | `kx_stream.h` |
 | `gfx/kx_world.*` | świat na kilka kilometrów: komórki na 2–4 poziomach szczegółu, bez dziur i skoków | `kx_world.h` (`kxwd_*`) |
 | `gfx/kx_road.*` | ulice jako krzywe z przekrojem: siatka, skrzyżowania, linie, pasy ruchu, „co jest w tym punkcie” | `kx_road.h` (`kxr_*`) |
+| `gfx/kx_walk.*` | piesi na sieci ulic: chodniki, narożniki, przejścia, trasa i spacer wokół kwartału | `kx_walk.h` (`kxwk_*`) |
+| `gfx/kx_plan.*` | plan miasta rysowany z ulic, z nazwami; także pod minimapę | `kx_plan.h` (`kxpl_*`) |
 | `gfx/kx_proc.*` | proceduralne tekstury: szum, relief, napisy, tablica warstw | `kx_proc.h` |
 | `gfx/ui2d.c`, `font_data.*` | UI 2D, czcionki SDF z polskimi znakami | `render.h` (`d2_*`) |
 | `gfx/kx_ui.*` | animowany interfejs: panele, klawisze, mierniki, przejścia | `kx_ui.h` (`kxu_*`) |

@@ -4,19 +4,20 @@
 #define KX_MINIMAP_H
 #include <stdint.h>
 
-#define KXM_N 640   /* bok tekstury */
-#define KXM_PX 8    /* pikseli na kafel: okno 80 x 80 kafli */
-#define KXM_ROWS 160 /* tyle wierszy na klatkę */
+#define KXM_N 1024  /* bok tekstury */
+#define KXM_PX 8    /* pikseli na kafel: okno 128 x 128 kafli */
+#define KXM_ROWS 96 /* tyle wierszy na klatkę */
 
 /* kind: różne rodzaje oddziela cienka krawędź; round: narożniki ścięte łukiem o tylu pikselach (0..8); edge: przyciemnienie krawędzi 0..255 */
 typedef struct { uint32_t col; uint8_t kind, round, edge; } KxmTile;
 typedef void (*KxmTileFn)(void *ctx, int x, int z, KxmTile *out);
 struct KxMinimap;
-typedef void (*KxmDecoFn)(void *ctx, struct KxMinimap *m); /* linie i znaki na gotowym tle: kxm_stroke, kxm_disc */
+typedef void (*KxmDecoFn)(void *ctx, struct KxMinimap *m); /* linie i znaki na gotowym tle: kxm_stroke, kxm_disc; wołane dla każdego kawałka okna, kolejność rysowania zostaje */
 
 typedef struct KxMinimap {
   unsigned tex; uint8_t *buf; KxmTile *tl;
   int ox, oz, nx, nz, row, ready; /* początek okna: gotowego i budowanego */
+  int c0, c1; /* wiersze pikseli budowane w tej klatce: tylko w nich rysują kxm_stroke i kxm_disc */
   const void *map;
 } KxMinimap;
 

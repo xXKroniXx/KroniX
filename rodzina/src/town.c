@@ -27,7 +27,7 @@ int town_active(void) { return Tm && &S.maps[W.map] == Tm; }
 
 const char *town_street_name(float x, float z, int ns) {
   int ix = (int)floorf(x), iz = (int)floorf(z);
-  if (Mi) return NULL;
+  if (Mi) return mi_street(x, z, ns ? 0 : 1);
   if (!Tm || ix < 0 || iz < 0 || ix >= Tm->w || iz >= Tm->h) return NULL;
   int k = (ns ? sNS : sEW)[iz][ix] - 1;
   return k >= 0 ? G->st[k].name : NULL;

@@ -65,6 +65,7 @@ float kxr_y(const KxRoads *r, int e, float s, float lat);   /* poziom terenu (ch
 int kxr_near(const KxRoads *r, float x, float z, float maxd, float *s, float *lat); /* najbliższy odcinek albo -1 */
 int kxr_near_mask(const KxRoads *r, float x, float z, float maxd, uint32_t profs, float *s, float *lat); /* tylko odcinki o przekrojach z maski (bit = numer przekroju) */
 int kxr_query(const KxRoads *r, float x, float z, KxrHit *q);  /* 0 = poza drogą */
+int kxr_corner(const KxRoads *r, int arm, float f, KxrPt *out); /* chodnik za rogiem, od ramienia arm do następnego: do 8 punktów; f: 0 krawężnik, 1 ściany */
 const KxrBridge *kxr_bridge(const KxRoads *r, int e, float s);
 /* ruch */
 int kxr_lanes(const KxRoads *r, int e);      /* pasy w jedną stronę (co najmniej 1) */

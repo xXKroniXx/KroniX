@@ -3,6 +3,8 @@
 #include "engine.h"
 #include "kx_ui.h"
 #include "kx_minimap.h"
+#include "kx_plan.h"
+#include "miasto.h"
 
 #define MX 116.0f
 #define MY (UI_H - 118.0f)
@@ -43,10 +45,11 @@ static void mini_tile(void *ctx, int x, int z, KxmTile *t) {
 }
 static void mini_deco(void *ctx, KxMinimap *mm) {
   const MapDef *m = (const MapDef *)ctx; const CityDef *G = m->city; if (!G) return;
+  if (G->mi) { kxpl_mini(mm, &((const Miasto *)G->mi)->road, ~0u, 0xFF5A5046, 0xFF85796A, 0xC0B9A989); return; }
   for (int i = 0; i < G->nst; i++) { /* oś jezdni */
     const CStreet *s = &G->st[i]; float c = s->pos + (s->sw * 2 + s->rw) * 0.5f;
-    if (s->rw < 3 || c < (s->ns ? mm->nx : mm->nz) || c > (s->ns ? mm->nx : mm->nz) + 80) continue;
-    for (float t = s->a + 0.5f; t < s->b; t += 3) { float o = t - (s->ns ? mm->nz : mm->nx); if (o < -2 || o > 81) continue; int tx = (int)(s->ns ? c : t + 0.7f), tz = (int)(s->ns ? t + 0.7f : c); if (tx < 0 || tz < 0 || tx >= m->w || tz >= m->h || TL(m, tx, tz) == '+') continue;
+    if (s->rw < 3 || c < (s->ns ? mm->nx : mm->nz) || c > (s->ns ? mm->nx : mm->nz) + KXM_N / KXM_PX) continue;
+    for (float t = s->a + 0.5f; t < s->b; t += 3) { float o = t - (s->ns ? mm->nz : mm->nx); if (o < -2 || o > KXM_N / KXM_PX + 1) continue; int tx = (int)(s->ns ? c : t + 0.7f), tz = (int)(s->ns ? t + 0.7f : c); if (tx < 0 || tz < 0 || tx >= m->w || tz >= m->h || TL(m, tx, tz) == '+') continue;
       if (s->ns) kxm_stroke(mm, c, t, c, t + 1.3f, 0.16f, 0xC0B9A989); else kxm_stroke(mm, t, c, t + 1.3f, c, 0.16f, 0xC0B9A989); }
   }
   for (int i = 0; i < G->npath; i++) { const CPath *c = &G->path[i]; float w = c->typ == 'H' ? 4.6f : 2.4f; /* autostrada i droga górska nad resztą */
@@ -55,7 +58,7 @@ static void mini_deco(void *ctx, KxMinimap *mm) {
 }
 static void minimap(float al) {
   MapDef *m = &S.maps[W.map]; CarInfo ci; int me = car_player(), car = me >= 0 && cars_info(me, &ci);
-  float sp = car ? fabsf(ci.speed) : 0, want = !m->city ? 8.6f : car ? 4.3f - 1.7f * CLAMP((sp - 2) / 12, 0, 1) : 6.2f;
+  float sp = car ? fabsf(ci.speed) : 0, want = !m->city ? 8.6f : car ? 3.4f - 1.5f * CLAMP((sp - 2) / 12, 0, 1) : 4.6f; /* pieszo widać około 65 m, w szybkim aucie 80 m w każdą stronę */
   static int lastMap = -1; if (lastMap != W.map) { lastMap = W.map; TS = want; }
   TS += (want - TS) * 0.04f; mapYaw = W.yaw; ca = cosf(mapYaw); sa = sinf(mapYaw);
   d2_shadow(MX - MR, MY - MR, MR * 2, MR * 2, MR, 16, kxu_a(0xA0000000, al));

@@ -116,6 +116,7 @@ void human_hair_step(HairState *h, float speed, float turn, float dt);
  * po odejściu postaci human_variant_free oddaje miejsce. cold: ubranie na chłód */
 enum { VK_GENT, VK_CLERK, VK_RICH, VK_WORKER, VK_THUG, VK_BUM, VK_LADY, VK_LADYRICH, VK_MATRON, VK_BOY, VK_GIRL, VK_N };
 int human_variant(int kind, unsigned seed, int cold);
+int human_variant_far(int kind, unsigned seed, int cold); /* wygląd z daleka: pożyczony od podobnej, już wczytanej postaci */
 void human_variant_free(int type);
 int human_is_variant(int type);
 int human_clip(const char *name);                          /* -1, gdy brak */

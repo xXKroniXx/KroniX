@@ -161,10 +161,10 @@ void quality_apply(int q) {
   /* Niska: zintegrowane karty (lekki shader, bez cieni, mniejsze tekstury); Średnia: 1024 cienie i mapy normalnych;
    * Wysoka: wszystko poza MSAA; Ultra: MSAA 4x, miękkie cienie, dalsze szczegóły */
   static const struct { int msaa, bloom, scale, lights, fxaa, shadows, ssr, ssao, tier, texLow, people; float detail; } Q[4] = {
-    {0, 0,  75,  5, 1, 0, 0, 0, 0, 1, 26, 0.55f},
-    {0, 1,  85,  8, 1, 1, 0, 0, 1, 0, 38, 0.80f},
-    {0, 1, 100, 12, 1, 2, 1, 1, 2, 0, 52, 1.00f},
-    {4, 1, 100, 16, 0, 3, 1, 1, 2, 0, 60, 1.40f}};
+    {0, 0,  75,  5, 1, 0, 0, 0, 0, 1, 30, 0.55f},
+    {0, 1,  85,  8, 1, 1, 0, 0, 1, 0, 46, 0.80f},
+    {0, 1, 100, 12, 1, 2, 1, 1, 2, 0, 64, 1.00f},
+    {4, 1, 100, 16, 0, 3, 1, 1, 2, 0, 78, 1.40f}};
   g_quality = q < 0 ? 0 : q > 3 ? 3 : q;
   g_cfg.msaa = Q[g_quality].msaa; g_cfg.bloom = Q[g_quality].bloom; g_cfg.scale = Q[g_quality].scale; g_cfg.maxLights = Q[g_quality].lights;
   g_cfg.fxaa = Q[g_quality].fxaa; g_cfg.shadows = Q[g_quality].shadows; g_cfg.ssr = Q[g_quality].ssr; g_cfg.ssao = Q[g_quality].ssao;

@@ -247,7 +247,8 @@ int mi_stall(int lotN, int k, float *x, float *z, float *ang) { /* k-te stanowis
 }
 static void park_build(int i, int lev) {
   const MPark *p = &Mi->park[i]; float zr[4]; int fac[4], nr = rows(p, zr, fac), nx = (int)((p->w - 0.6f) / STALL); float up = lev ? 0.05f : 0.016f; CBld b; memset(&b, 0, sizeof b); b.cx = p->x; b.cz = p->z; b.yaw = p->yaw;
-  if (!lev) for (int r = 0; r < nr; r++) for (int q = 0; q <= nx; q++) { float lx = (q - nx * 0.5f) * STALL; if (gate(p, r, nr, lx - STALL * 0.5f) && gate(p, r, nr, lx + STALL * 0.5f)) continue; strip(&b, lx, zr[r] - 1.35f, lx, zr[r] + 1.35f, 0.03f, up, L_PAINT, 0xFFD0CCC0); }
+  if (lev < 2) for (int r = 0; r < nr; r++) for (int q = 0; q <= nx; q++) { float lx = (q - nx * 0.5f) * STALL; if (gate(p, r, nr, lx - STALL * 0.5f) && gate(p, r, nr, lx + STALL * 0.5f)) continue; V3 e0 = ploc(p, lx, zr[r] - 1.35f), e1 = ploc(p, lx, zr[r] + 1.35f); e0.y += up; e1.y += up;
+    const float ua[2] = {0, 0}, ub[2] = {0, 2.7f}; mb_line(O, e0, e1, v3(cosf(p->yaw), 0, -sinf(p->yaw)), 0.032f, ua, ub, 0.5f, L_ASPHALT, 0xFFE0DCD8, 0xFFE0DCD8, 0, 2, 1, 0, 0); }
   /* murek z betonowych bloczków dookoła, wolny wjazd, budka i latarnie */
   float X = p->w * 0.5f, Z = p->d * 0.5f; V3 c[4] = {ploc(p, -X, Z), ploc(p, -X, -Z), ploc(p, X, -Z), ploc(p, X, Z)}; mb_paint(0xFFD0CCC4, L_CONCRETE); P_.uvs = 0.6f;
   for (int k = 0; k < 4; k++) { V3 a = c[k], e = c[(k + 1) & 3]; float L = hypotf(e.x - a.x, e.z - a.z); int n = (int)(L / (lev ? 6 : 2) + 0.5f); for (int q = 0; q < n; q++) { float t0 = (float)q / n, t1 = (float)(q + 1) / n, m = (t0 + t1) * 0.5f * L; if (k == 3 && fabsf(m - L * 0.5f) < 2.4f) continue; V3 s0 = v3lerp(a, e, t0), s1 = v3lerp(a, e, t1); s0.y = mi_terrain(s0.x, s0.z); s1.y = mi_terrain(s1.x, s1.z); if (on_road(s0.x, s0.z) || on_road(s1.x, s1.z)) continue; bar(s0, s1, 0, 0.09f, -0.1f, 0.10f, lev ? 5 : 13); } }
@@ -271,6 +272,12 @@ void ul_init(void) {
     if (m == 0) add(U_LAMP, 0, X, Y, Z, yw, -1); else if (m == 3) add(U_TRASH, 0, X, Y, Z, yw, -1); else add(U_BENCH, 1, X, Y, Z, yw + PI_F, -1);
   }
   if (KX_ENV("KX_STAT")) { int k[U_N] = {0}; for (int i = 0; i < nit; i++) k[it[i].kind]++; fprintf(stderr, "ulice: %d rzeczy (latarnie %d, drzewa %d, sygnalizatory %d, stopy %d, słupy %d, ławki %d)\n", nit, k[U_LAMP], k[U_TREE], k[U_SIGNAL], k[U_STOP], k[U_POLE], k[U_BENCH]); }
+}
+void ul_near(int kind, float X, float Z, float rad, void (*cb)(void *, float, float, float), void *ctx) { /* rzeczy jednego rodzaju w okolicy */
+  for (int j = (int)((Z - rad) / 16); j <= (int)((Z + rad) / 16); j++) for (int i = (int)((X - rad) / 16); i <= (int)((X + rad) / 16); i++) {
+    if (i < 0 || j < 0 || i >= icw || j >= icw) continue;
+    for (int q = icell[j * icw + i]; q >= 0; q = it[q].next) if (it[q].kind == kind && fabsf(it[q].x - X) < rad && fabsf(it[q].z - Z) < rad) cb(ctx, it[q].x, it[q].z, it[q].yaw + (kind == U_BENCH ? PI_F : 0));
+  }
 }
 static const signed char BRK[U_N] = {[U_LAMP] = BRK_LAMP, [U_SIGNAL] = BRK_SIGNAL, [U_STOP] = BRK_SIGN, [U_NAME] = BRK_SIGN, [U_LIMIT] = BRK_SIGN, [U_PARKSIGN] = BRK_SIGN, [U_HYDRANT] = BRK_HYDRANT, [U_MAILBOX] = BRK_MAILBOX, [U_TRASH] = -1, [U_BENCH] = BRK_BENCH, [U_POLE] = BRK_POLE, [U_KIOSK] = BRK_KIOSK, [U_TREE] = -1};
 void ul_scan(KxColl *c) {

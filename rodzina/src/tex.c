@@ -101,9 +101,7 @@ static void t_sidewalk(void) {
       int slab = sx + sy * 4;
       C4 c = mixc(rgb(0x85817A), rgb(0x9C978E), fbm(u, v, 10, 4, 21));
       c = mulc(c, 0.95f + 0.1f * rnd01(slab, 0, 22));
-      float st = fbm(u, v, 3, 3, 23);
-      if (st > 0.6f) c = mulc(c, 1 - fminf(0.13f, (st - 0.6f) * 1.6f));
-      float cr = worley(u, v, 3, 24, &f2, NULL);
+      float cr = worley(u, v, 3, 24, &f2, NULL); /* bez dużych plam: na długiej ulicy widać, że się powtarzają */
       if (f2 - cr < 0.012f && rnd01(slab, 1, 25) > 0.55f) c = mulc(c, 0.78f);
       float h = 1;
       int e = ex < ey ? ex : ey, e2 = 127 - (ex > ey ? ex : ey);

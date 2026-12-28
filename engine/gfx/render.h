@@ -39,6 +39,7 @@ typedef struct {
   uint8_t bone, flags, bone2, w2; /* druga kość i jej waga (0..255): miękkie zgięcia */
 } Vert;
 #define VB_BLEND 255 /* bone siatki gruntu: bone2 to druga warstwa tekstury (ta sama w całym trójkącie), w2 jej udział; uv drugiej warstwy = pozycja * 0,5 * mnożnik materiału */
+#define VB_LINE 254 /* bone linii malowanej na jezdni: rysuje ją mb_line */
 
 typedef struct { Vert *v; int n, cap; } MB; /* budowniczy siatki */
 typedef struct { unsigned vao, vbo, ebo, sbo; int n, cap; int ni, wide; int nmid, nbig; /* gm_stream_*: tyle pierwszych indeksów wystarcza z daleka */ float bmin[3], bmax[3]; } GMesh; /* ni > 0: siatka indeksowana (wide: 32 bity) */
@@ -46,6 +47,10 @@ typedef struct { unsigned vao, vbo, ebo, sbo; int n, cap; int ni, wide; int nmid
 void mb_init(MB *b);
 void mb_free(MB *b);
 void mb_reset(MB *b);
+/* linia na jezdni, wygładzona na każdą odległość: a, b = końce na osi linii, side = kierunek jej szerokości (poziomy, jednostkowy), hw = pół szerokości.
+ * uva, uvb = położenie obu końców w układzie drogi {lat, s}, takie jak faktury jezdni; us = skala tej faktury, c0, c1 = barwa jezdni na końcach.
+ * across = 1: linia biegnie w poprzek (wzdłuż lat). Kreska zajmuje duty okresu P (poniżej 16 jednostek) i zaczyna się w ułamku okresu phase; duty >= 1 = ciągła. yellow: żółta zamiast białej. */
+void mb_line(MB *o, V3 a, V3 b, V3 side, float hw, const float uva[2], const float uvb[2], float us, int layer, uint32_t c0, uint32_t c1, int across, float P, float duty, float phase, int yellow);
 Vert *mb_push(MB *b, int n);
 /* Uproszczona kopia siatki na dal: wierzchołki z jednej kratki (bok cell) schodzą do ich środka ciężkości, znikają trójkąty, które się przy tym zapadły
  * albo powtórzyły. Bryła się nie dziurawi, więc nadaje się też do cieni. out musi być zainicjowane; dopisuje na końcu. */

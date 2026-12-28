@@ -1,6 +1,7 @@
 /* Place i atrakcje miasta: stacje benzynowe, parkingi, lotnisko z samolotami, tor wyścigów z końmi, wesołe miasteczko.
  * Obiekty stoją w opisie mapy jako „deco” (tools/miasto.py). Lokalnie: front ku +z, x w prawo; wysokości w kaflach (1 = ok. 1,9 m). */
 #include "town_int.h"
+#include "miasto.h"
 
 static void box(float x0, float y0, float z0, float x1, float y1, float z1) { mb_box_faces(O, v3(x0, y0, z0), v3(x1, y1, z1), 63 & ~4); }
 static void boxa(float x0, float y0, float z0, float x1, float y1, float z1) { mb_box(O, v3(x0, y0, z0), v3(x1, y1, z1)); }
@@ -144,6 +145,7 @@ int town_pumps(float x, float z, float r, TownPump out[2]) {
 int town_place(int i, int kind, float *x, float *z) { /* i-ty obiekt danego rodzaju (plan miasta, minimapa) */
   if (!G) return 0;
   for (int k = 0; k < G->ndeco; k++) if (G->deco[k].kind == kind && i-- == 0) { *x = G->deco[k].x; *z = G->deco[k].z; return 1; }
+  if (Mi && kind == DK_PARKROW && i < Mi->npark) { *x = Mi->park[i].x; *z = Mi->park[i].z; return 1; }
   return 0;
 }
 

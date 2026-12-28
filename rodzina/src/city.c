@@ -52,6 +52,7 @@ static int tile_exact(int c) { return (c > DR_FILL && c != DR_LIFT) || (c >= '1'
 int tile_move_solid(int c) {
   tdef_init();
   if (c <= 0 || c >= 256 || !tdef[c]) return 1;
+  if (c == 'U' && town_wide()) return 0; /* nowe miasto: domy stoją dowolnie obrócone, ich ściany są w siatce kolizji */
   int k = tdef[c]->kind;
   return k != K_FLOOR && k != K_BB && c != 'X' && c != 'k' && !tile_exact(c); /* skrzynie i beczki są ruchome (fizyka) */
 }

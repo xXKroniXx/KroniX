@@ -92,7 +92,7 @@ static const CharParam CP[] = {
   {"marynarz",SK, C(0x5a,0x3a,0x28), HAT_CAP, C(0x1a,0x22,0x3a), C(0x10,0x14,0x22), TOP_COAT, C(0x1a,0x22,0x3a), C(0x10,0x14,0x22), 0, C(0xe8,0xe8,0xe8), C(0x1a,0x1a,0x22), BLK, 0,1,2,0,0},
 };
 #define NCP ((int)(sizeof(CP) / sizeof(CP[0])))
-#define NVAR 68              /* tylu różnych przechodniów naraz w pamięci karty */
+#define NVAR 96              /* tylu różnych przechodniów naraz w pamięci karty */
 #define NTYPES (NCP + NVAR)
 static CharParam VP[NVAR];
 static const CharParam *cparam(int t) { return t < NCP ? &CP[t] : &VP[t - NCP]; }
@@ -623,6 +623,12 @@ int human_variant(int kind, unsigned seed, int cold) {
   build_type(NCP + k);
   ruch_forget(NCP + k);
   return NCP + k;
+}
+int human_variant_far(int kind, unsigned seed, int cold) { /* ktoś w głębi ulicy: pożycza wygląd już zbudowanej postaci tego rodzaju; z bliska dostanie własny (human_variant) */
+  int c[NVAR], n = 0; cold = cold > 0;
+  for (int i = 0; i < NVAR; i++) if (VS[i].used && VS[i].kind == kind && VS[i].cold == cold) c[n++] = i;
+  if (n < 4) return human_variant(kind, seed, cold);
+  int i = c[(seed >> 3) % (unsigned)n]; VS[i].ref++; VS[i].used = ++vclock; return NCP + i;
 }
 void human_variant_free(int type) { if (type >= NCP && type < NTYPES && VS[type - NCP].ref > 0) VS[type - NCP].ref--; }
 int human_is_variant(int type) { return type >= NCP; }
