@@ -5,6 +5,7 @@
 #include "law_int.h"
 #include "kx_ui.h"
 #include "kx_nav.h"
+#include "kx_coll.h"
 
 typedef struct {
   int st, car, seat, crew, ent, type, side, next, warned; /* ent: indeks w W.ents albo -1 */
@@ -112,7 +113,7 @@ int patrol_sees(float x, float z, float kr) {
 int patrol_raid(void) { return Rd.st; }
 
 /* droga policjanta do celu: auta obchodzi po narożnikach (kxn_box_step), ściany omija siatką kafli (combat_move) */
-static int foot_free(void *ctx, float x, float z) { (void)ctx; return !world_solid_at(x, z); }
+static int foot_free(void *ctx, float x, float z) { (void)ctx; return !world_solid_at(x - 0.15f, z - 0.15f) && !world_solid_at(x + 0.15f, z - 0.15f) && !world_solid_at(x - 0.15f, z + 0.15f) && !world_solid_at(x + 0.15f, z + 0.15f); }
 void patrol_walk(int k, float tx, float tz, float v) {
   Ent *e = patrol_ent(k); if (!e) return;
   Of *o = &of[k]; float nx = tx, nz = tz;
@@ -124,6 +125,7 @@ void patrol_walk(int k, float tx, float tz, float v) {
         Car *c = &cars[i]; if (!c->alive || fabsf(c->speed) > 2.5f) continue; float dx = c->x - e->x, dz = c->z - e->z, d = dx * dx + dz * dz; if (d > 36 || (d < 9) == r) continue;
         b[n++] = (KxnBox){c->x, c->z, fwdx(c->ang), fwdz(c->ang), VS[c->type].L + 0.17f, VS[c->type].W + 0.14f};
       }
+      if (n) { KxcNear s[8]; int m = kxc_near(city_coll(), e->x, e->z, 2.6f, KXC_SOLID, s, 8); for (int i = 0; i < m && n < KXN_BOXES; i++) b[n++] = (KxnBox){s[i].x, s[i].z, s[i].fx, s[i].fz, s[i].hx + 0.20f, s[i].hz + 0.20f}; } /* latarnia przy zderzaku zamyka przejście tak samo jak auto */
       kxn_box_step(b, n, e->x, e->z, tx, tz, foot_free, NULL, &nx, &nz);
       /* dwie drogi prawie równej długości: raz wybranego narożnika trzyma się, aż do niego dojdzie */
       int direct = nx == tx && nz == tz; float ax = o->nx - e->x, az = o->nz - e->z, ca = (nx - o->nx) * (nx - o->nx) + (nz - o->nz) * (nz - o->nz);

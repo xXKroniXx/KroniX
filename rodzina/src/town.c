@@ -640,13 +640,16 @@ static void ground_tile(int x, int z) {
   }
 }
 static int in_chunk(float x, float z, int cx, int cz) { return (int)floorf(x / CHS) == cx && (int)floorf(z / CHS) == cz; }
+void town_rebuild(float x, float z) { kxs_invalidate(&Ts, x, z); }
+int town_stale(float x, float z) { return kxs_stale(&Ts, x, z); }
 static void town_chunk(void *ctx, int cx, int cz, int lod, MB *out) {
   (void)ctx;
   O = out;
   int x0 = cx * (int)CHS, z0 = cz * (int)CHS, x1 = x0 + (int)CHS, z1 = z0 + (int)CHS;
   if (x1 > Tm->w) x1 = Tm->w;
   if (z1 > Tm->h) z1 = Tm->h;
-  if (!lod) city_tag(cz * Ts.cols + cx);
+  if (!lod) city_tag(Ts.rebuild ? TAG_MESHONLY : cz * Ts.cols + cx);
+  if (!lod && !Ts.rebuild) brk_repair((float)x0, (float)z0, (float)x1, (float)z1);
   if (!g_render) { /* testy bez grafiki: tylko ruchome rekwizyty */
     for (int z = z0; z < z1; z++) for (int x = x0; x < x1; x++) furniture_tile(x, z);
     city_tag(-1);
@@ -825,7 +828,7 @@ void town_build(MapDef *m, KxColl *coll) {
   static MB scratch;
   if (!scratch.v) mb_init(&scratch);
   O = &scratch;
-  Tcoll = coll; Tscan = 1;
+  Tcoll = coll; Tscan = 1; brk_clear(coll);
   city_tag(-1);
   for (int z = 0; z < m->h; z++)
     for (int x = 0; x < m->w; x++) {
@@ -876,6 +879,7 @@ void town_dynamic_draw(void) {
     for (int k = 0; k < 4; k++) {
       float sx = k & 1 ? 1 : -1, sz = k & 2 ? 1 : -1;
       float px = n->x + sx * (n->hx + CORNER_POLE), pz = n->z + sz * (n->hz + CORNER_POLE);
+      if (brk_gone(px, pz)) continue;
       int ns = town_light_state(i, 1), ew = town_light_state(i, 0);
       /* czoła: ku osi N–S i ku osi W–E */
       r_glow(px, 1.62f - (2 - ns) * 0.0f + (ns == 0 ? 0.13f : ns == 2 ? -0.13f : 0), pz + sz * 0.1f, 0.14f, C3[ns][0], C3[ns][1], C3[ns][2]);

@@ -155,6 +155,7 @@ typedef struct {
   float tint[3];             /* barwa światła wnętrza (0,0,0 = domyślna) */
   int goods;                 /* towar na regałach: GD_* + 1 (0 = według nazwy) */
   int theme, seed, dressed;  /* urządzanie wnętrz (wnetrze.c): rodzaj TH_* (0 = według nazwy), ziarno, już urządzone */
+  int sen;                   /* mieszkanie bohatera: w tym łóżku wolno spać */
   int ex, ey, edir; /* punkt wejścia przy podróży (-1 = brak) */
   u8 tiles[MAX_MAP_H][MAX_MAP_W];
   EntDef ents[MAX_ENTS];
@@ -537,6 +538,10 @@ void stash_open(CarTrunk *t, const char *title);         /* przekładanie rzeczy
 enum { CR_THEFT, CR_CARJACK, CR_COPCAR, CR_HIT, CR_SHOT, CR_RAM, CR_COPHIT, CR_COPKILL, CR_BURGLARY,
        CR_SPEED, CR_RED, CR_BUMP, CR_WALK, /* wykroczenia drogowe: jedna gwiazdka, patrol zatrzymuje i wypisuje mandat */
        CR_FLEE, CR_TICKET, CR_BRIBE, CR_ESCAPE, CR_COUNT };
+int sen_can(void); int sen_use(int any); int sen_active(void); void sen_update(void); void sen_reset(void); int sen_cam(RCam *c); int sen_under(float *x, float *z, float *yaw); /* sen.c */
+float camY_(void); /* wysokość oczu gracza */
+void brk_draw(void); /* lamane.c */
+void combat_burst(V3 p, V3 dir, int n, int kind); /* combat.c: iskry 0, szkło 1, pył 2 */
 void law_crime(int kind, float x, float z);
 void law_report(int kind, float delay);                   /* ktoś już zadzwonił: patrol za tyle sekund */
 void law_update(void);

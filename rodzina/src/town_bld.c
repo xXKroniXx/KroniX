@@ -313,6 +313,11 @@ static void storefront(const Face *f, const Look *l, const Unit *u, float H, int
     mb_paint(AC[(h >> 5) % 4], L_AWNING); P_.flags = VF_ALPHATEST;
     float uu = (u->b - u->a) * 0.9f;
     mb_quad(O, fp(f, u->a + 0.06f, 0.98f, 0.72f), fp(f, u->b - 0.06f, 0.98f, 0.72f), fp(f, u->b - 0.06f, tr + 0.03f, 0.08f), fp(f, u->a + 0.06f, tr + 0.03f, 0.08f), 0, 0, uu, 1);
+    /* od spodu i po bokach to też płótno: w cieniu, z prześwitującymi pasami */
+    mb_paint((AC[(h >> 5) % 4] & 0xFEFEFE) >> 1 | 0xFF282420, L_AWNING); P_.flags = VF_ALPHATEST;
+    mb_quad(O, fp(f, u->b - 0.06f, 0.972f, 0.715f), fp(f, u->a + 0.06f, 0.972f, 0.715f), fp(f, u->a + 0.06f, tr + 0.018f, 0.08f), fp(f, u->b - 0.06f, tr + 0.018f, 0.08f), uu, 0, 0, 1);
+    for (int q = 0; q < 4; q++) { float s = q & 2 ? u->b - 0.062f : u->a + 0.062f, s2 = s + ((q & 1) ? 0.003f : -0.003f); V3 lo = fp(f, s2, 1.0f, 0.70f), hi = fp(f, s2, tr + 0.02f, 0.08f), in = fp(f, s2, 1.0f, 0.08f); int out = (q & 1) == 0; /* policzki */
+      if (out) mb_quad(O, in, lo, hi, hi, 0, 0.2f, 0.4f, 0.9f); else mb_quad(O, lo, in, hi, hi, 0, 0.2f, 0.4f, 0.9f); }
     mb_paint(0xFF22252A, L_METAL);
     for (int q = 0; q < 2; q++) { float s = q ? u->b - 0.08f : u->a + 0.08f; mb_beam(O, fp(f, s, 1.0f, 0.02f), fp(f, s, 1.0f, 0.7f), 0.012f); }
   }

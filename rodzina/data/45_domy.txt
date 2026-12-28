@@ -69,8 +69,14 @@ quest dom "Masz dom nad jeziorem przy Michigan Avenue."
 save
 end
 
+@script s_dom_radio
+sfx blip
+music bar
+toast "Radio trzeszczy, potem łapie orkiestrę z hotelu Drake"
+end
+
 @script s_dom_sen
-"Łóżko. Do której chcesz spać?"
+"Do której chcesz spać?"
 menu
  opt "Do rana (7:00)" rano
  opt "Do południa (12:00)" poludnie

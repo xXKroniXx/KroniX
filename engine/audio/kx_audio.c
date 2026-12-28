@@ -1003,7 +1003,7 @@ void audio_engine(float rpm, float gain) {
 }
 
 /* renderuje n ramek stereo (przeplatane L,P) */
-void audio_render(int16_t *out, int n) {
+static void render_n(int16_t *out, int n) {
   float master = g_volume / 10.0f;
   float musL = 0, musR = 0;
   static float vinLp, vinHum;
@@ -1073,3 +1073,16 @@ void audio_render(int16_t *out, int n) {
     out[i * 2 + 1] = (int16_t)(R * 30000);
   }
 }
+/* Wygasające filtry schodzą do liczb zdenormalizowanych, które procesor liczy kilkadziesiąt razy wolniej: na czas miksowania traktujemy je jak zero. */
+#if defined(__SSE2__)
+#include <xmmintrin.h>
+static unsigned fz_on(void) { unsigned c = _mm_getcsr(); _mm_setcsr(c | 0x8040u); return c; }
+static void fz_off(unsigned c) { _mm_setcsr(c); }
+#elif defined(__aarch64__)
+static unsigned long long fz_on(void) { unsigned long long c; __asm__ __volatile__("mrs %0, fpcr" : "=r"(c)); __asm__ __volatile__("msr fpcr, %0" : : "r"(c | 1ull << 24)); return c; }
+static void fz_off(unsigned long long c) { __asm__ __volatile__("msr fpcr, %0" : : "r"(c)); }
+#else
+static unsigned fz_on(void) { return 0; }
+static void fz_off(unsigned c) { (void)c; }
+#endif
+void audio_render(int16_t *out, int n) { __typeof__(fz_on()) c = fz_on(); render_n(out, n); fz_off(c); }

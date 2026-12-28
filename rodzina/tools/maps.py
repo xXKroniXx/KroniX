@@ -52,7 +52,8 @@ add('dom', ['ambient room', 'name "Mieszkanie Vitale"', 'music polonia', 'night 
     'npc mama 7 3 mama left s_mama',
     'obj zdjecie 3 3 papers down s_zdjecie',
     'npc lucia_d 3 4 lucia up - if _SC_MAMA_LUCIA',
-    'obj radio_dom 2 1 radio down s_dom_sen',
+    'nocleg',
+    'obj radio_dom 2 1 radio down s_dom_radio',
     'warp 4 6 polonia 5 2 down',
 ])
 
@@ -563,7 +564,8 @@ add('pracownia', ['ambient room', 'name "Zakład zegarmistrzowski E. Vitale"', '
     'warp 5 8 @pracownia',
     'obj zegar_sc 5 1 clock down s_zegar',
     'obj notatki 2 3 papers down s_notatki',
-    'obj klepsydra 2 5 radio down s_dom_sen',
+    'nocleg',
+    'obj klepsydra 2 5 radio down s_dom_radio',
     'npc lucia_p 7 4 lucia left - if _SC_PRAC_LUCIA',
     'npc mama_p 7 5 mama left - if _SC_PRAC_MAMA',
 ])
@@ -659,7 +661,8 @@ put(g, 1, 4, 'u_____f')
 put(g, 1, 5, '8_____7')
 put(g, 0, 6, 'iiiiDiiii')
 add('mieszkanie', ['ambient room', 'name "Mieszkanie przy Halsted"', 'music noc', 'night 120', 'interior 1.5', 'bg wood'], g, [
-    'obj radio_m 2 1 radio down s_dom_sen',
+    'nocleg',
+    'obj radio_m 2 1 radio down s_dom_radio',
     'warp 4 6 @halsted',
 ])
 g = grid(13, 9, '=')
@@ -672,7 +675,8 @@ put(g, 1, 6, 'f_rr_______')
 put(g, 1, 7, '7_45___p__8')
 put(g, 0, 8, 'jjjjjjDjjjjjj')
 add('apartament', ['ambient room', 'name "Apartament w Loopie"', 'music noc', 'night 120', 'interior 1.6', 'bg wood'], g, [
-    'obj radio_a 2 1 radio down s_dom_sen',
+    'nocleg',
+    'obj radio_a 2 1 radio down s_dom_radio',
     'obj gramofon_a 10 7 gramophone left s_dom_gramofon',
     'warp 6 8 @loop',
 ])
@@ -696,7 +700,8 @@ put(g, 2, 7, 'p_______p')
 put(g, 1, 8, '745__8______5')
 put(g, 0, 9, 'iiiiiiiDiiiiiii')
 add('willa', ['ambient room', 'name "Dom nad jeziorem"', 'music noc', 'night 120', 'interior 1.7', 'bg wood'], g, [
-    'obj radio_w 2 1 radio down s_dom_sen',
+    'nocleg',
+    'obj radio_w 2 1 radio down s_dom_radio',
     'obj gramofon_w 12 7 gramophone left s_dom_gramofon',
     'obj sejf_w 13 1 safe down s_dom_sejf',
     'warp 7 9 @willa',

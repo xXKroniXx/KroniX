@@ -375,7 +375,7 @@ as vincenzo
 "Zegarek w kieszeni. Zegar na ścianie. Ta sama minuta. To nie woda, tato."
 set PODEJRZENIE 1
 set PRACOWNIA_OK 1
-toast "Pracownia jest twoja: możesz tu spać (klepsydra na ladzie) i wracać, kiedy chcesz"
+toast "Pracownia jest twoja: możesz tu spać (łóżko w kącie) i wracać, kiedy chcesz"
 as vincenzo
 "{s}Wziąłem klucz, zamknąłem drzwi i po raz pierwszy od trzech lat byłem w domu.{-}"
 set M_DOKI 1

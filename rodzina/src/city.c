@@ -138,13 +138,14 @@ int city_tile(int x, int z) { return Mp ? tile(x, z) : 'x'; }
 void city_tag(int tag) { curTag = tag; }
 
 void addlight(float x, float y, float z, float r, float g, float b, float rad, int kind) {
-  if (nclights >= MAXCL) return;
+  if (nclights >= MAXCL || curTag == TAG_MESHONLY) return;
   clights[nclights++] = (CLight){x, y, z, r, g, b, rad, kind, curTag, (x * 3.7f + z * 1.3f)};
 }
 void add_vent(float x, float z) {
-  if (R->nve >= MAXVENT) return;
+  if (R->nve >= MAXVENT || curTag == TAG_MESHONLY) return;
   R->ve[R->nve][0] = x; R->ve[R->nve][1] = z; R->ve[R->nve][2] = (float)curTag; R->nve++;
 }
+void city_light_off(float x, float z) { for (int i = 0; i < nclights;) if (fabsf(clights[i].x - x) + fabsf(clights[i].z - z) < 0.05f) clights[i] = clights[--nclights]; else i++; }
 /* kwartał zwolniony: znikają jego światła, studzienki i rekwizyty (razem z bryłami) */
 void city_drop_tag(int tag) {
   for (int i = 0; i < nclights;) if (clights[i].tag == tag) clights[i] = clights[--nclights]; else i++;
@@ -168,7 +169,7 @@ static void fbox(const Face *f, float s0, float s1, float y0, float y1, float d0
 }
 
 void add_dyn(int md, float x, float y, float z, float yaw, float scale, V3 he, float mass) {
-  if (ndyn >= MAXDYN) return;
+  if (ndyn >= MAXDYN || curTag == TAG_MESHONLY) return;
   dyn[ndyn++] = (DynProp){md, x, y, z, yaw, scale, mass, v3(he.x * scale * g_spaceK, he.y * scale, he.z * scale * g_spaceK), -1, curTag};
 }
 /* po wczytaniu mapy (nowy świat fizyki): wszystkie bryły od nowa */
@@ -222,7 +223,7 @@ int city_seat_at(float px, float pz, float fx, float fz) {
     float dx = seats[i].x - px, dz = seats[i].z - pz, d = sqrtf(dx * dx + dz * dz);
     int busy = 0; /* ktoś tu już siedzi */
     for (int k = 0; k < W.n && !busy; k++) busy = W.ents[k].atTable && W.ents[k].vis && fabsf(W.ents[k].x - seats[i].x) < 0.3f && fabsf(W.ents[k].z - seats[i].z) < 0.3f;
-    if (busy) continue;
+    if (busy || (!interior && brk_gone(seats[i].x, seats[i].z))) continue;
     if (d > bd || d < 0.05f || (dx * fx + dz * fz) / d < 0.55f) continue;
     best = i; bd = d;
   }
@@ -242,7 +243,7 @@ int city_seat_near(float x, float z, float r) { /* najbliższe wolne siedzenie *
   for (int i = 0; i < nseats; i++) {
     float dx = seats[i].x - x, dz = seats[i].z - z, d = dx * dx + dz * dz; int busy = 0;
     for (int k = 0; k < W.n && !busy; k++) busy = W.ents[k].atTable && fabsf(W.ents[k].x - seats[i].x) < 0.3f && fabsf(W.ents[k].z - seats[i].z) < 0.3f;
-    if (!busy && d < bd) { bd = d; best = i; }
+    if (!busy && d < bd && (interior || !brk_gone(seats[i].x, seats[i].z))) { bd = d; best = i; }
   }
   return best;
 }

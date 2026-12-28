@@ -23,6 +23,7 @@ typedef struct {
   float s, q;
   int park, keep;     /* zaparkowane: indeks miejsca + 1; keep = nie usuwaj (auto gracza) */
   int stuckT, hornT;
+  float shockT;       /* kierowca po stłuczce: stoi na hamulcu, zanim ruszy dalej */
   float crashT, avoidT, missT, stallT; float creepT;
   int misHold;                   /* auto fabularne czeka, aż gracz ruszy */
   int wedgeT;                    /* klatki bez ruchu mimo gazu */
@@ -106,6 +107,12 @@ static inline float wrap_pi(float a) { while (a > PI_F) a -= 2 * PI_F; while (a 
 /* punkt z układu auta (y od podłoża pod kołami) do świata i z powrotem */
 V3 car_to_world(const Car *c, V3 p);
 V3 car_to_local(const Car *c, V3 p);
+
+/* lamane.c: latarnie, hydranty, ławki zrywane przez auta */
+void brk_update(void); /* przed krokiem fizyki */
+void brk_draw(void);
+void brk_phys_lost(void);
+int brk_count(void);
 
 /* vehicle.c */
 Car *car_new(void);

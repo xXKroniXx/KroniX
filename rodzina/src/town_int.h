@@ -15,6 +15,7 @@ int tile_kind(int c);
 uint32_t H32(int a, int b, int c);
 
 /* ---- rejestry bieżącej mapy (city.c); znacznik = kwartał, z którym wpis znika */
+#define TAG_MESHONLY -2 /* odświeżana jest sama siatka: światła, rekwizyty i drzwi zostają, jak są */
 void city_tag(int tag);
 void city_drop_tag(int tag);
 /* kind: 0 zwykłe, 1 neon, 2 ogień, 3 latarnia (stożek), 4 lampa ostrzegawcza, 5 iluminacja */
@@ -87,6 +88,18 @@ void lot_scan(const CDeco *d, void (*cb)(float, float, float, float, unsigned), 
 void lot_build(int i, int lod);
 void lot_lights(const CDeco *d, float gy);
 void sign_quad(const Face *f, float c, float w, float y0, float y1, float d, int sg); /* szyld na ścianie */
+/* lamane.c: rzeczy uliczne, które auto zrywa z podstawy */
+enum { BRK_LAMP, BRK_SIGNAL, BRK_POLE, BRK_HYDRANT, BRK_MAILBOX, BRK_BENCH, BRK_KIOSK, BRK_N };
+void brk_clear(KxColl *c);
+void brk_add(int kind, float x, float y, float z, float yaw, float drawYaw); /* w przebiegu wstępnym: dodaje też kolizję */
+int brk_gone(float x, float z);        /* 1 = zerwane, nie rysuj */
+float brk_draw_yaw(float x, float z);
+void brk_repair(float x0, float z0, float x1, float z1);
+void brk_phys_lost(void);
+void town_post_mesh(int kind, float x, float z, MB *out); /* sygnalizator i słup jako osobna siatka, podstawa w (0,0,0) */
+void town_rebuild(float x, float z);   /* kwartał z tym punktem: nowa siatka w tle */
+int town_stale(float x, float z);
+void city_light_off(float x, float z);
 void furniture_tile(int x, int z); /* wyposażenie chodnika: Tscan → kolizje, inaczej geometria i rekwizyty */
 /* tory kolejki: punkt na trasie */
 int rail_count(void);

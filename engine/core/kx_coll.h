@@ -24,5 +24,10 @@ int kxc_resolve(const KxColl *c, float *x, float *z, float r, unsigned mask);  /
  * patrzy); *side pamięta stronę omijania między klatkami (0 na początku). 0 = wszędzie zajęte */
 int kxc_steer(const KxColl *c, float x, float z, float *vx, float *vz, float r, float look, int *side, unsigned mask);
 int kxc_count(const KxColl *c);
+/* przeszkody w promieniu r: środek, kierunek i połówki wymiarów (koło = kwadrat o boku średnicy), najwyżej max; do planowania drogi */
+typedef struct { float x, z, fx, fz, hx, hz; } KxcNear;
+int kxc_near(const KxColl *c, float x, float z, float r, unsigned mask, KxcNear *o, int max);
+/* wyłącza (on = 0) albo przywraca kształty o środku w tym punkcie: zerwana latarnia, otwarta brama; zwraca, ile ich było */
+int kxc_enable(KxColl *c, float x, float z, int on);
 
 #endif

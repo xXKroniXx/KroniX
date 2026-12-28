@@ -107,6 +107,11 @@ static int box_cut(const KxnBox *b, float ax, float az, float bx, float bz) { /*
   return 1;
 }
 static int seg_clear(const KxnBox *b, int n, float ax, float az, float bx, float bz) { for (int i = 0; i < n; i++) if (box_cut(&b[i], ax, az, bx, bz)) return 0; return 1; }
+static int way_free(int (*free_)(void *ctx, float x, float z), void *ctx, float ax, float az, float bx, float bz) { /* ściany po drodze między narożnikami */
+  float dx = bx - ax, dz = bz - az, d = sqrtf(dx * dx + dz * dz); int m = (int)(d / 0.35f);
+  for (int k = 1; k <= m; k++) if (!free_(ctx, ax + dx * k / (m + 1), az + dz * k / (m + 1))) return 0;
+  return 1;
+}
 int kxn_box_step(const KxnBox *b, int n, float sx, float sz, float gx, float gz, int (*free_)(void *ctx, float x, float z), void *ctx, float *nx, float *nz) {
   if (n > KXN_BOXES) n = KXN_BOXES;
   *nx = gx; *nz = gz;
@@ -143,7 +148,7 @@ int kxn_box_step(const KxnBox *b, int n, float sx, float sz, float gx, float gz,
     for (int i = 1; i < m; i++) {
       if (done[i]) continue;
       float dx = px[i] - px[c], dz = pz[i] - pz[c], d = dist[c] + sqrtf(dx * dx + dz * dz);
-      if (d < dist[i] && seg_clear(b, n, px[c], pz[c], px[i], pz[i])) { dist[i] = d; from[i] = (signed char)c; }
+      if (d < dist[i] && seg_clear(b, n, px[c], pz[c], px[i], pz[i]) && (!free_ || i == 1 || way_free(free_, ctx, px[c], pz[c], px[i], pz[i]))) { dist[i] = d; from[i] = (signed char)c; }
     }
   }
   int e = 1, ok = done[1]; /* zamknięty: narożnik osiągalny najbliżej celu */

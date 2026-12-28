@@ -18,10 +18,11 @@
 
 typedef void (*KxsBuild)(void *ctx, int cx, int cz, int lod, MB *out);
 typedef void (*KxsEvent)(void *ctx, int cx, int cz, int loaded);
-typedef struct { GMesh hi, lo; float b0[3], b1[3], l0[3], l1[3]; unsigned char loaded, hasLo; } KxsChunk;
+typedef struct { GMesh hi, lo; float b0[3], b1[3], l0[3], l1[3]; unsigned char loaded, hasLo, stale; } KxsChunk;
 typedef struct {
   int cols, rows, gpu, nloaded;
   int pend, ready;   /* kwartał zbudowany, czekający na wysłanie do GPU (-1 brak); ready: ile wierzchołków już przygotował gm_stream_prepare */
+  int nstale, rebuild; /* kwartały do odświeżenia; rebuild = 1 w czasie build(): zmień samą siatkę, światła i bryły kwartału już są */
   float msBuild, msUpload; /* najgorsze czasy od kxs_init: do wykrywania przycięć */
   float size;
   KxsBuild build;
@@ -35,6 +36,9 @@ void kxs_init(KxStream *s, int cols, int rows, float size, KxsBuild build, KxsEv
 void kxs_free(KxStream *s);
 /* wczytuje brakujące kwartały w promieniu r (od najbliższych, najwyżej maxNew), zwalnia dalekie; zwraca liczbę zmian */
 int kxs_update(KxStream *s, float x, float z, float r, int maxNew);
+/* coś w kwartale się zmieniło (zerwana latarnia, zburzona ściana): nowa siatka powstaje w tle, stara jest rysowana aż do podmiany */
+void kxs_invalidate(KxStream *s, float x, float z);
+int kxs_stale(const KxStream *s, float x, float z); /* 1 = jeszcze widać starą siatkę */
 int kxs_loaded(const KxStream *s, float x, float z); /* czy kwartał z tym punktem jest szczegółowy */
 void kxs_draw(KxStream *s, float maxDist);
 /* odległość punktu od kwadratu kwartału w poziomie */

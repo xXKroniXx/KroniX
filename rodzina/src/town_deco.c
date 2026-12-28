@@ -220,7 +220,7 @@ void rail_scan(void) {
     const CNode *n = &G->node[i];
     for (int k = 0; k < 4; k++) {
       float px = n->x + (k & 1 ? 1 : -1) * (n->hx + CORNER_POLE), pz = n->z + (k & 2 ? 1 : -1) * (n->hz + CORNER_POLE);
-      if ((n->light || k == 3) && is_walk(TT((int)floorf(px), (int)floorf(pz)))) kxc_circle(Tcoll, px, pz, 0.07f, KXC_SOLID | KXC_CAR);
+      if ((n->light || k == 3) && is_walk(TT((int)floorf(px), (int)floorf(pz)))) brk_add(BRK_SIGNAL, px, 0.06f, pz, 0, 0);
     }
   }
 }
@@ -269,6 +269,30 @@ static void station_geom(int i) {
   for (int s = -1; s <= 1; s += 2) {
     for (float x = A + 1; x < B; x += 2.5f) addlight(p.x + d.x * x - d.z * s * 1.8f, yt + 1.1f, p.z + d.z * x + d.x * s * 1.8f, 1.8f, 1.4f, 0.85f, 3.4f, 5);
     addlight(p.x + d.x * 8.6f - d.z * s * 2.62f, 1.3f, p.z + d.z * 8.6f + d.x * s * 2.62f, 2.0f, 1.6f, 1.0f, 3.6f, 5);
+  }
+}
+static void signal_geom(const CNode *n, int k, float px, float pz) { /* słup z głowicą i tabliczkami ulic */
+  const char *ns = town_street_name(n->x, n->z, 1), *ew = town_street_name(n->x, n->z, 0);
+  mb_paint(0xFF2E4438, L_PAINT);
+  mb_cyl(O, v3(px, 0.06f, pz), 0.075f, 0.05f, 0.14f, 8, 0); mb_cyl(O, v3(px, 0.2f, pz), 0.03f, 0.026f, 1.3f, 7, 0);
+  if (n->light) { /* głowica trójkomorowa z daszkami */
+    mb_paint(0xFF2A3A30, L_PAINT); mb_rbox(O, v3(px - 0.09f, 1.4f, pz - 0.09f), v3(px + 0.09f, 1.84f, pz + 0.09f), 0.015f);
+    mb_cyl(O, v3(px, 1.84f, pz), 0.07f, 0.0f, 0.08f, 8, 0);
+    for (int f = 0; f < 4; f++) for (int l = 0; l < 3; l++) {
+      float fx = (f == 0) - (f == 1), fz = (f == 2) - (f == 3), y = 1.49f + l * 0.13f;
+      mb_paint(0xFF1A1E1C, L_METAL); mb_box_faces(O, v3(px + fx * 0.125f - 0.05f * (fz != 0) - 0.03f * (fx != 0), y + 0.045f, pz + fz * 0.125f - 0.05f * (fx != 0) - 0.03f * (fz != 0)), v3(px + fx * 0.125f + 0.05f * (fz != 0) + 0.03f * (fx != 0), y + 0.055f, pz + fz * 0.125f + 0.05f * (fx != 0) + 0.03f * (fz != 0)), 63);
+      mb_paint(l == 2 ? 0xFF5A1A14 : l == 1 ? 0xFF5A4414 : 0xFF14482A, L_WHITE); float cx = px + fx * 0.093f, cz = pz + fz * 0.093f;
+      mb_box_faces(O, v3(cx - 0.042f * (fz != 0) - 0.002f, y - 0.042f, cz - 0.042f * (fx != 0) - 0.002f), v3(cx + 0.042f * (fz != 0) + 0.002f, y + 0.042f, cz + 0.042f * (fx != 0) + 0.002f), 63);
+    }
+  }
+  if (k == 0 || k == 3) for (int q = 0; q < 2; q++) { /* tabliczki: ulica E–W wzdłuż x, N–S wzdłuż z */
+    const char *nm = q ? ns : ew;
+    int row = nm ? street_sign_row(nm) : -1;
+    if (row < 0) continue;
+    float y = 1.18f + q * 0.13f, w = 0.36f, v0 = row / 32.0f, v1 = (row + 1) / 32.0f, t = 0.012f;
+    mb_paint(0xFFFFFFFF, L_STREETS); P_.emis = 0.12f; P_.flags = VF_NIGHT;
+    if (!q) { mb_quad(O, v3(px - w, y, pz + t), v3(px + w, y, pz + t), v3(px + w, y + 0.11f, pz + t), v3(px - w, y + 0.11f, pz + t), 0, v0, 0.5f, v1); mb_quad(O, v3(px + w, y, pz - t), v3(px - w, y, pz - t), v3(px - w, y + 0.11f, pz - t), v3(px + w, y + 0.11f, pz - t), 0, v0, 0.5f, v1); }
+    else { mb_quad(O, v3(px + t, y, pz + w), v3(px + t, y, pz - w), v3(px + t, y + 0.11f, pz - w), v3(px + t, y + 0.11f, pz + w), 0, v0, 0.5f, v1); mb_quad(O, v3(px - t, y, pz - w), v3(px - t, y, pz + w), v3(px - t, y + 0.11f, pz + w), v3(px - t, y + 0.11f, pz - w), 0, v0, 0.5f, v1); }
   }
 }
 void rail_chunk(float x0, float z0, float x1, float z1, int lod) {
@@ -337,31 +361,10 @@ void rail_chunk(float x0, float z0, float x1, float z1, int lod) {
   for (int i = 0; i < G->nnode; i++) {
     const CNode *n = &G->node[i];
     if (!IN(n->x, n->z)) continue;
-    const char *ns = town_street_name(n->x, n->z, 1), *ew = town_street_name(n->x, n->z, 0);
     for (int k = 0; k < 4; k++) {
       float sx = k & 1 ? 1 : -1, sz = k & 2 ? 1 : -1, px = n->x + sx * (n->hx + CORNER_POLE), pz = n->z + sz * (n->hz + CORNER_POLE);
       if (!(n->light || k == 3) || !is_walk(TT((int)floorf(px), (int)floorf(pz)))) continue;
-      mb_paint(0xFF2E4438, L_PAINT);
-      mb_cyl(O, v3(px, 0.06f, pz), 0.075f, 0.05f, 0.14f, 8, 0); mb_cyl(O, v3(px, 0.2f, pz), 0.03f, 0.026f, 1.3f, 7, 0);
-      if (n->light) { /* głowica trójkomorowa z daszkami */
-        mb_paint(0xFF2A3A30, L_PAINT); mb_rbox(O, v3(px - 0.09f, 1.4f, pz - 0.09f), v3(px + 0.09f, 1.84f, pz + 0.09f), 0.015f);
-        mb_cyl(O, v3(px, 1.84f, pz), 0.07f, 0.0f, 0.08f, 8, 0);
-        for (int f = 0; f < 4; f++) for (int l = 0; l < 3; l++) {
-          float fx = (f == 0) - (f == 1), fz = (f == 2) - (f == 3), y = 1.49f + l * 0.13f;
-          mb_paint(0xFF1A1E1C, L_METAL); mb_box_faces(O, v3(px + fx * 0.125f - 0.05f * (fz != 0) - 0.03f * (fx != 0), y + 0.045f, pz + fz * 0.125f - 0.05f * (fx != 0) - 0.03f * (fz != 0)), v3(px + fx * 0.125f + 0.05f * (fz != 0) + 0.03f * (fx != 0), y + 0.055f, pz + fz * 0.125f + 0.05f * (fx != 0) + 0.03f * (fz != 0)), 63);
-          mb_paint(l == 2 ? 0xFF5A1A14 : l == 1 ? 0xFF5A4414 : 0xFF14482A, L_WHITE); float cx = px + fx * 0.093f, cz = pz + fz * 0.093f;
-          mb_box_faces(O, v3(cx - 0.042f * (fz != 0) - 0.002f, y - 0.042f, cz - 0.042f * (fx != 0) - 0.002f), v3(cx + 0.042f * (fz != 0) + 0.002f, y + 0.042f, cz + 0.042f * (fx != 0) + 0.002f), 63);
-        }
-      }
-      if (k == 0 || k == 3) for (int q = 0; q < 2; q++) { /* tabliczki: ulica E–W wzdłuż x, N–S wzdłuż z */
-        const char *nm = q ? ns : ew;
-        int row = nm ? street_sign_row(nm) : -1;
-        if (row < 0) continue;
-        float y = 1.18f + q * 0.13f, w = 0.36f, v0 = row / 32.0f, v1 = (row + 1) / 32.0f, t = 0.012f;
-        mb_paint(0xFFFFFFFF, L_STREETS); P_.emis = 0.12f; P_.flags = VF_NIGHT;
-        if (!q) { mb_quad(O, v3(px - w, y, pz + t), v3(px + w, y, pz + t), v3(px + w, y + 0.11f, pz + t), v3(px - w, y + 0.11f, pz + t), 0, v0, 0.5f, v1); mb_quad(O, v3(px + w, y, pz - t), v3(px - w, y, pz - t), v3(px - w, y + 0.11f, pz - t), v3(px + w, y + 0.11f, pz - t), 0, v0, 0.5f, v1); }
-        else { mb_quad(O, v3(px + t, y, pz + w), v3(px + t, y, pz - w), v3(px + t, y + 0.11f, pz - w), v3(px + t, y + 0.11f, pz + w), 0, v0, 0.5f, v1); mb_quad(O, v3(px - t, y, pz - w), v3(px - t, y, pz + w), v3(px - t, y + 0.11f, pz + w), v3(px - t, y + 0.11f, pz - w), 0, v0, 0.5f, v1); }
-      }
+      if (!brk_gone(px, pz)) signal_geom(n, k, px, pz);
     }
   }
 }
@@ -413,16 +416,30 @@ static float yaw_open(int x, int z) {
   }
   return atan2f((float)D[best][0], (float)D[best][1]);
 }
+static void pole_geom(float x, float z, float fy) { /* słup telefoniczny ze skrzynką policyjną */
+  mb_paint(0xFF5A4A3A, L_WOOD); P_.uvs = 2; mb_cyl(O, v3(x, 0.06f, z), 0.075f, 0.06f, 4.4f, 7, 0);
+  mb_box(O, v3(x - 0.5f * fabsf(cosf(fy)) - 0.03f, 4.0f, z - 0.5f * fabsf(sinf(fy)) - 0.03f), v3(x + 0.5f * fabsf(cosf(fy)) + 0.03f, 4.08f, z + 0.5f * fabsf(sinf(fy)) + 0.03f));
+  mb_paint(0xFF2A4A7A, L_PAINT); mb_rbox(O, v3(x - 0.1f, 0.75f, z - 0.1f), v3(x + 0.1f, 1.05f, z + 0.1f), 0.02f);
+}
+void town_post_mesh(int kind, float x, float z, MB *out) {
+  MB *k = O; O = out;
+  if (kind == BRK_POLE) pole_geom(x, z, brk_draw_yaw(x, z));
+  else for (int i = 0; i < G->nnode; i++) {
+    const CNode *n = &G->node[i];
+    if (fabsf(fabsf(n->x - x) - n->hx - CORNER_POLE) + fabsf(fabsf(n->z - z) - n->hz - CORNER_POLE) < 0.05f) { signal_geom(n, (x > n->x) | (z > n->z) << 1, x, z); break; }
+  }
+  O = k;
+  for (int v = 0; v < out->n; v++) { out->v[v].p[0] -= x; out->v[v].p[1] -= 0.06f; out->v[v].p[2] -= z; }
+}
 static void put(int md, float x, float y, float z, float yaw) { if (!Tscan && g_render) model_add(O, md, x, y, z, yaw, 1, 0); }
 void furniture_tile(int x, int z) {
   int c = TT(x, z);
   float X = x + 0.5f, Z = z + 0.5f;
   uint32_t h = H32(x, z, 41);
-  const unsigned SC = KXC_SOLID | KXC_CAR;
   switch (c) {
     case 'L':
-      if (Tscan) kxc_circle(Tcoll, X, Z, 0.1f, SC);
-      else { put(MD_LAMP, X, 0.06f, Z, 0); addlight(X, 2.11f, Z, 3.4f, 2.5f, 1.45f, 7.5f, 3); }
+      if (Tscan) brk_add(BRK_LAMP, X, 0.06f, Z, 0, 0);
+      else if (!brk_gone(X, Z)) { put(MD_LAMP, X, 0.06f, Z, 0); addlight(X, 2.11f, Z, 3.4f, 2.5f, 1.45f, 7.5f, 3); }
       return;
     case 'X': {
       if (Tscan) return;
@@ -443,12 +460,12 @@ void furniture_tile(int x, int z) {
     }
     case 'm': put(MD_MACHINE, X, 0, Z, (h % 4) * 1.57f); return;
     case 't': put(MD_TABLE, X, 0, Z, 0); return;
-    case 'e': { float y = yaw_open(x, z); if (Tscan) { kxc_box(Tcoll, X, Z, 0.5f, 0.14f, y + PI_F, KXC_SOLID); add_seat(X, Z, y, 0.25f); } else put(MD_BENCH, X, 0, Z, y + PI_F); return; }
+    case 'e': { float y = yaw_open(x, z); if (Tscan) { brk_add(BRK_BENCH, X, 0, Z, y + PI_F, y + PI_F); add_seat(X, Z, y, 0.25f); } else if (!brk_gone(X, Z)) put(MD_BENCH, X, 0, Z, y + PI_F); return; }
     case '/': /* ławki przy alejkach parkowych */
       if (h % 23 == 0 && (TT(x, z - 1) == '"' || TT(x - 1, z) == '"')) {
         int up = TT(x, z - 1) == '"';
         float bx_ = up ? X : x + 0.18f, bz = up ? z + 0.18f : Z, y = up ? 0 : PI_F / 2;
-        if (Tscan) { kxc_box(Tcoll, bx_, bz, 0.5f, 0.14f, y + PI_F, KXC_SOLID); add_seat(bx_, bz, y, 0.27f); } else put(MD_BENCH, bx_, 0.0f, bz, y + PI_F);
+        if (Tscan) { brk_add(BRK_BENCH, bx_, 0, bz, y + PI_F, y + PI_F); add_seat(bx_, bz, y, 0.27f); } else if (!brk_gone(bx_, bz)) put(MD_BENCH, bx_, 0.0f, bz, y + PI_F);
       }
       return;
     default: break;
@@ -468,23 +485,21 @@ void furniture_tile(int x, int z) {
     if (h % 100 > 8) return;
     float ox = D[rd][0] * 0.3f, oz = D[rd][1] * 0.3f, fy = atan2f((float)D[rd][0], (float)D[rd][1]);
     int pick = (h >> 8) % 5;
-    if (pick <= 1) { if (Tscan) kxc_circle(Tcoll, X + ox, Z + oz, 0.1f, SC); else put(MD_HYDRANT, X + ox, 0.06f, Z + oz, fy); }
-    else if (pick == 2) { if (Tscan) kxc_box(Tcoll, X + ox, Z + oz, 0.15f, 0.14f, fy, SC); else put(MD_MAILBOX, X + ox, 0.06f, Z + oz, fy); }
+    if (!Tscan && brk_gone(X + ox, Z + oz)) return;
+    if (pick <= 1) { if (Tscan) brk_add(BRK_HYDRANT, X + ox, 0.06f, Z + oz, 0, fy); else put(MD_HYDRANT, X + ox, 0.06f, Z + oz, fy); }
+    else if (pick == 2) { if (Tscan) brk_add(BRK_MAILBOX, X + ox, 0.06f, Z + oz, fy, fy); else put(MD_MAILBOX, X + ox, 0.06f, Z + oz, fy); }
     else if (pick == 3) { if (!Tscan) add_dyn(MD_TRASH, X + ox, 0.06f, Z + oz, fy, 1, v3(0.14f, 0.18f, 0.14f), 12); }
-    else if (Tscan) kxc_circle(Tcoll, X + ox, Z + oz, 0.07f, SC);
-    else if (g_render) { /* słup telefoniczny z skrzynką policyjną */
-      mb_paint(0xFF5A4A3A, L_WOOD); P_.uvs = 2; mb_cyl(O, v3(X + ox, 0.06f, Z + oz), 0.075f, 0.06f, 4.4f, 7, 0);
-      mb_box(O, v3(X + ox - 0.5f * fabsf(cosf(fy)) - 0.03f, 4.0f, Z + oz - 0.5f * fabsf(sinf(fy)) - 0.03f), v3(X + ox + 0.5f * fabsf(cosf(fy)) + 0.03f, 4.08f, Z + oz + 0.5f * fabsf(sinf(fy)) + 0.03f));
-      mb_paint(0xFF2A4A7A, L_PAINT); mb_rbox(O, v3(X + ox - 0.1f, 0.75f, Z + oz - 0.1f), v3(X + ox + 0.1f, 1.05f, Z + oz + 0.1f), 0.02f);
-    }
+    else if (Tscan) brk_add(BRK_POLE, X + ox, 0.06f, Z + oz, 0, fy);
+    else if (g_render) pole_geom(X + ox, Z + oz, fy);
   } else if (wall >= 0 && !door && h % 100 < 3) {
     float yw = atan2f(-(float)D[wall][0], -(float)D[wall][1]);
     /* nie zastawiaj wejść do sklepów */
     float sx, sz, nx, nz;
     for (int i = 0; city_shop_spot(i, &sx, &sz, &nx, &nz); i++) if (fabsf(sx - X) < 1.5f && fabsf(sz - Z) < 1.5f) return;
     float bx_ = X + D[wall][0] * 0.26f, bz = Z + D[wall][1] * 0.26f;
-    if ((h >> 8) % 3 == 0) { if (Tscan) kxc_box(Tcoll, bx_, bz, 0.33f, 0.24f, yw, SC); else put(MD_NEWSSTAND, bx_, 0.06f, bz, yw); }
-    else if (Tscan) { kxc_box(Tcoll, bx_, bz, 0.5f, 0.14f, yw, SC); add_seat(bx_, bz, yw, 0.31f); }
+    if (!Tscan && brk_gone(bx_, bz)) return;
+    if ((h >> 8) % 3 == 0) { if (Tscan) brk_add(BRK_KIOSK, bx_, 0.06f, bz, yw, yw); else put(MD_NEWSSTAND, bx_, 0.06f, bz, yw); }
+    else if (Tscan) { brk_add(BRK_BENCH, bx_, 0.06f, bz, yw + PI_F, yw + PI_F); add_seat(bx_, bz, yw, 0.31f); }
     else put(MD_BENCH, bx_, 0.06f, bz, yw + PI_F);
   }
 }

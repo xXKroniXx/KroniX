@@ -41,6 +41,11 @@ static void spark1(float x, float y, float z, float vx, float vy, float vz, int 
 }
 static float frand(void) { return (rand() % 2001) / 1000.0f - 1.0f; }
 /* c == czerwony -> krew, inaczej iskry/pył */
+/* snop z uderzenia: 0 iskry, 1 odłamki szkła, 2 pył */
+void combat_burst(V3 p, V3 dir, int n, int kind) {
+  if (!g_render) return;
+  for (int i = 0; i < n; i++) { float a = 0.02f + 0.04f * (rand() % 100) * 0.01f; spark1(p.x, p.y, p.z, dir.x * a + frand() * 0.03f, dir.y * a + 0.012f + frand() * 0.02f, dir.z * a + frand() * 0.03f, kind == 1 ? 30 + rand() % 25 : 12 + rand() % 12, kind == 1 ? 0xFFBFD0D8 : kind == 2 ? 0xFF8A8478 : 0xFFFFC060, kind == 1 ? 0 : kind == 2 ? 2 : 1); }
+}
 static void spark(float x, float y, float z, u32 c) {
   int blood = ((c >> 16) & 255) > 150 && ((c >> 8) & 255) < 120;
   for (int k = 0; k < (blood ? 9 : 6); k++) {

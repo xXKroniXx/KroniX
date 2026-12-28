@@ -39,7 +39,8 @@ typedef struct {
   float fric, rest, drag;
   float sleepT;
   float impact;    /* największy impuls zderzenia od ostatniego kxp_clear_impacts (dźwięk, obrażenia) */
-  V3 impactP, impactN;
+  V3 impactP, impactN; int impactBy; /* bryła, z którą się zderzyła (-1 = świat statyczny) */
+  V3 topHe, topC;  /* druga skrzynia, np. kabina auta: połówki wymiarów i środek w układzie bryły; topHe.x = 0: nie ma */
   int hitStatic;   /* uderzenie w świat statyczny w ostatnim kroku */
   int touching;    /* w bieżącym podkroku miała kontakt */
   V3 F, T;         /* siły i momenty zebrane do najbliższego kroku */

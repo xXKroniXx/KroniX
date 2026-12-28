@@ -734,7 +734,7 @@ int domy_use(Ent *t, Ent *door) {
     case HK_LADA: if (l->st) talk(t, l); else keeper(t, l); return 1;
     case HK_RECEPCJA: { static const char *const o[2] = {"Pokój na dobę ($4)", "Rozglądam się"}; script_ask("Recepcjonista", -1, "Witamy w Grand Hotelu. Pokój z łazienką i widokiem?", o, (unsigned)(H.gold >= 4) | 2u, 2, hotel_cb); return 1; }
     case HK_BILETY: { static const char *const o[3] = {"Obejrzyj cały seans ($1, 2 godziny)", "Bilet na salę ($1)", "Innym razem"}; bilet = h; script_ask("Kasjerka", -1, "Dziś „Noc nad jeziorem”. Dźwiękowy, z orkiestrą! Zostało kilka miejsc.", o, (unsigned)(H.gold >= 1) * 3u | 4u, 3, bilet_cb); return 1; }
-    case HK_LOZKO: script_start(script_find("s_dom_sen"), NULL); return 1;
+    case HK_LOZKO: if (!sen_use(1)) script_start(script_find("s_dom_sen"), NULL); return 1;
     case HK_SCHOWEK: { int i = cur_own(); if (i >= 0) stash_open(&own[i].box, "Schowek w komodzie"); return 1; }
     case HK_SZAFA: szafa(); return 1;
     case HK_SPIS: { char b[400] = "Skrzynki na listy: "; int n = (int)strlen(b); const Pl *p = &slotP[0]; for (int i = 0; i < p->nfl * p->per && n < 340; i++) { Flat f; flat_info(p, i, &f); const char *sn = f.own >= 0 && !own[f.own].let ? "Vitale" : f.vacant ? "wolne" : ""; if (f.n) people_names(&f.o[0], NULL, &sn); n += snprintf(b + n, sizeof b - (size_t)n, "%s%d %s", i ? ", " : "", i + 1, sn); } script_ask(NULL, -1, b, NULL, 0, 0, NULL); return 1; }
@@ -881,6 +881,7 @@ void domy_draw(void) {
   int s = here(); if (s < 0) return;
   if (!built) build();
   for (int i = 0; i < W.n; i++) { Ent *e = &W.ents[i]; if (!e->d->lie || !e->atTable) continue; M4 m = m4_mul(m4_translate(e->x, 0, e->z), m4_mul(r_space(), m4_roty(e->ang))); r_draw(&koc, &m, 0); }
+  { float x, z, yaw; if (sen_under(&x, &z, &yaw)) { M4 m = m4_mul(m4_translate(x, 0, z), m4_mul(r_space(), m4_roty(yaw))); r_draw(&koc, &m, 0); } }
   if (slotP[s].kind == PL_SALA && !r_shadow_active()) draw_film(S.maps[W.map].w * 0.5f);
 }
 void domy_lights(void) {

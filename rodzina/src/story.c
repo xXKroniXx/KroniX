@@ -628,6 +628,7 @@ static void parse_map_line(char *line) {
   else if (!strcmp(c, "night")) m->night = ival(1, 120);
   else if (!strcmp(c, "rain")) m->rain = ival(1, 1);
   else if (!strcmp(c, "interior")) { m->interior = 1; m->ceil = sval(1) ? (float)atof(sval(1)) : 1.6f; }
+  else if (!strcmp(c, "nocleg")) m->sen = 1;
   else if (!strcmp(c, "floors")) m->floors = ival(1, 3);
   else if (!strcmp(c, "ceiling")) { const char *v = sval(1) ? sval(1) : ""; m->ceilStyle = !strcmp(v, "tin") ? 1 : !strcmp(v, "plaster") ? 2 : !strcmp(v, "beams") ? 3 : !strcmp(v, "dark") ? 4 : 0; }
   else if (!strcmp(c, "lamps")) { const char *v = sval(1) ? sval(1) : ""; m->lampStyle = !strcmp(v, "ceillamp") ? 1 : !strcmp(v, "lantern") ? 2 : !strcmp(v, "globe") ? 3 : 0; }

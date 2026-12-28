@@ -141,10 +141,19 @@ static KxVehicle veh_template(int t, float *rideH) {
   return v;
 }
 float rideH[VT_N];
+/* obrys zderzeń zmierzony na siatkach (KX_OBRYS=1): połówka długości ze zderzakami i szerokości z błotnikami; kabina: x od, x do, połówka szerokości, góra */
+static const float OBRYS[VT_N][6] = {
+  {1.115f, 0.432f, -0.80f, 0.30f, 0.33f, 0.83f}, {1.045f, 0.424f, -0.34f, 0.30f, 0.33f, 0.80f}, {1.015f, 0.417f, -0.20f, 0.25f, 0.27f, 0.73f}, {1.425f, 0.460f, -1.10f, 0.42f, 0.36f, 0.88f},
+  {1.115f, 0.432f, -0.80f, 0.30f, 0.33f, 0.83f}, {1.115f, 0.432f, -0.80f, 0.30f, 0.33f, 0.83f}, {1.215f, 0.480f, -1.10f, 0.36f, 0.41f, 1.01f}, {1.185f, 0.450f, -0.18f, 0.30f, 0.345f, 0.85f},
+  {1.595f, 0.570f, -1.58f, 1.30f, 0.575f, 1.09f}, {1.595f, 0.562f, -1.58f, 1.30f, 0.57f, 1.10f}, {1.590f, 0.562f, -1.55f, 1.30f, 0.52f, 1.24f}, {1.610f, 0.562f, -1.57f, 1.30f, 0.56f, 1.42f},
+  {0.965f, 0.385f, -0.58f, 0.25f, 0.31f, 0.84f}, {1.145f, 0.432f, -0.90f, 0.30f, 0.34f, 0.84f}, {1.205f, 0.462f, -0.69f, 0.34f, 0.355f, 0.81f}, {1.185f, 0.426f, -0.10f, 0.20f, 0.24f, 0.70f},
+  {0.970f, 0.405f, -0.20f, 0.20f, 0.20f, 0.64f}, {1.425f, 0.460f, -0.90f, 0.30f, 0.36f, 0.80f}, {1.425f, 0.460f, -1.20f, 0.42f, 0.40f, 0.91f}, {1.425f, 0.460f, -1.20f, 0.47f, 0.375f, 0.98f},
+};
 static int car_spawn_phys(Car *c) {
   KxVehicle t = veh_template(c->type, &rideH[c->type]);
   float g = world_ground_at(c->x, c->y, c->z);
-  c->veh = kxv_create(v3(c->x, g + rideH[c->type], c->z), c->ang, v3(VS[c->type].L, 0.25f, VS[c->type].W), VMASS[c->type], &t);
+  c->veh = kxv_create(v3(c->x, g + rideH[c->type], c->z), c->ang, v3(OBRYS[c->type][0], 0.25f, OBRYS[c->type][1]), VMASS[c->type], &t);
+  if (c->veh >= 0) { const float *o = OBRYS[c->type]; KxBody *b = kxp_body(kxv(c->veh)->body); float y0 = 0.60f; b->topHe = v3((o[3] - o[2]) * 0.5f, (o[5] - y0) * 0.5f, o[4]); b->topC = v3((o[2] + o[3]) * 0.5f, (o[5] + y0) * 0.5f - rideH[c->type], 0); }
   c->hp = 100;
   return c->veh >= 0;
 }
@@ -566,7 +575,7 @@ void cars_init_map(void) {
   MapDef *m = &S.maps[W.map];
   /* nowa mapa = nowy świat fizyki: rekwizyty ruchome (kosze, skrzynie, beczki) i auta */
   kxp_reset();
-  auto_reset(); akcja_map(); crew_reset(); kompan_reset();
+  brk_phys_lost(); auto_reset(); akcja_map(); crew_reset(); kompan_reset();
   phys_world_setup();
   city_phys_begin();
   graph_init(m);
@@ -662,6 +671,7 @@ static void car_up(GMesh *g, const char *base, int lod, int part) {
   char nm[24]; snprintf(nm, sizeof nm, "%s%s", base, lod ? "_L" : "");
   MB b; mb_init(&b); car_part(nm, part, 0xFFFFFFFF, !strcmp(base, CARMESH[VT_SPECIAL]) ? CP_CLOSED | 1u << CP_ENGINE : CP_CLOSED, &b); /* wyścigówka: silnik zawsze na widoku */
   if (lod == 2) { MB q; mb_init(&q); mb_cluster(&b, part == 3 ? 0.045f : 0.075f, &q); mb_free(&b); b = q; }
+  if (KX_ENV("KX_OBRYS") && !lod && part < 3) { float y0 = 9, y1 = -9, X0[2] = {9, 9}, X1[2] = {-9, -9}, Z[2] = {0, 0}; for (int i = 0; i < b.n; i++) { const float *q = b.v[i].p; int t = q[1] > 0.62f; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; if (q[0] < X0[t]) X0[t] = q[0]; if (q[0] > X1[t]) X1[t] = q[0]; if (fabsf(q[2]) > Z[t]) Z[t] = fabsf(q[2]); } fprintf(stderr, "obrys %s cz%d y %.2f..%.2f dol x %.2f..%.2f z %.3f gora x %.2f..%.2f z %.3f\n", nm, part, y0, y1, X0[0], X1[0], Z[0], X0[1], X1[1], Z[1]); }
   *g = gm_upload(&b); if (KX_ENV("KX_STAT")) fprintf(stderr, "auto %s część %d: %d trójkątów, %d wierzchołków\n", nm, part, b.n / 3, g->n); mb_free(&b);
 }
 void cars_build(void) {
@@ -769,11 +779,14 @@ static void car_vs_world(int i) {
     sfx_play_at(SFX_CRIT, pd);
     if (b->impact > VMASS[c->type] * 5.0f) sfx_play_at(SFX_GLASS, pd + 2);
     if (i == drive) gfx_shake((int)fminf(14, b->impact / VMASS[c->type] * 1.4f));
-    if (i == drive) /* stłuczka z radiowozem */
-      for (int j = 0; j < ncars; j++) if (j != i && cars[j].alive && cars[j].type == VT_POLICE && cars[j].ai && (cars[j].x - c->x) * (cars[j].x - c->x) + (cars[j].z - c->z) * (cars[j].z - c->z) < 2.7f * 2.7f) { law_crime(CR_RAM, c->x, c->z); break; }
-    if (i == drive && !captive)
-      for (int j = 0; j < ncars; j++) if (j != i && cars[j].alive && cars[j].ai && cars[j].type != VT_POLICE && (cars[j].x - c->x) * (cars[j].x - c->x) + (cars[j].z - c->z) * (cars[j].z - c->z) < 2.7f * 2.7f) { law_crime(CR_BUMP, c->x, c->z); break; }
-    auto_hit(i, b->impactP, b->impact / VMASS[c->type]);
+    float dv = b->impact / VMASS[c->type]; int o = -1; /* z kim: fizyka wie to dokładnie */
+    for (int j = 0; j < ncars && o < 0 && b->impactBy >= 0; j++) if (j != i && cars[j].alive && kxv(cars[j].veh) && kxv(cars[j].veh)->body == b->impactBy) o = j;
+    if (i == drive && o >= 0 && cars[o].ai && cars[o].type == VT_POLICE) law_crime(CR_RAM, c->x, c->z);
+    else if (i == drive && o >= 0 && cars[o].ai && !captive) law_crime(CR_BUMP, c->x, c->z);
+    if (i == drive && dv > 6 && !captive && !g_autoplay) world_hurt_player((int)fminf((dv - 6) * 3, fminf(28, H.hp - 1))); /* bez pasów: mocne uderzenie boli */
+    /* kierowca po stłuczce: hamuje, dochodzi do siebie, trąbi na winowajcę */
+    if (c->ai && !c->cop && c->mis != 2 && i != drive) { c->shockT = fmaxf(c->shockT, CLAMP(dv * 0.55f, 0.8f, 4)); if (o == drive && drive >= 0 && c->hornT <= 0 && pd < 16) { sfx_play_at(SFX_HORN, pd + 2); c->hornT = 200; } }
+    auto_hit(i, b->impactP, dv);
     c->crashT = 0.35f;
   }
   if (c->crashT > 0) c->crashT -= 1.0f / 60;
@@ -817,6 +830,17 @@ int cars_coming(float x, float z, float t) {
   return 0;
 }
 /* kierowca AI: „pure pursuit” po pasie ruchu i łukach przez skrzyżowania; światła, pierwszeństwo, przeszkody */
+/* słupy, hydranty i filary przed zderzakiem: o ile skręcić (dodatnie = w lewo), żeby je minąć */
+static float post_side(const Car *c, float reach) {
+  KxcNear s[10]; float fx = fwdx(c->ang), fz = fwdz(c->ang), L = VS[c->type].L, o = 0; if (c->y > 1.2f) return 0;
+  int n = kxc_near(city_coll(), c->x + fx * (L + reach * 0.4f), c->z + fz * (L + reach * 0.4f), reach * 0.6f + 0.8f, KXC_CAR, s, 10);
+  for (int k = 0; k < n; k++) {
+    float dx = s[k].x - c->x, dz = s[k].z - c->z, f = dx * fx + dz * fz, l = -dx * fz + dz * fx, r = fmaxf(s[k].hx, s[k].hz), m = VS[c->type].W + r + 0.20f;
+    if (f < L * 0.4f || f - r > L + reach || fabsf(l) > m) continue;
+    o += (l > 0 ? 1 : -1) * (m - fabsf(l)) / m * 0.95f / fmaxf(1, f - L);
+  }
+  return CLAMP(o, -0.8f, 0.8f);
+}
 static void ai_drive(int i) {
   Car *c = &cars[i];
   KxVehicle *v = kxv(c->veh);
@@ -844,6 +868,7 @@ static void ai_drive(int i) {
   if (i == drive && pilotV > 0 && !c->turn && T.sT - c->s > 1.5f && W.time % 15 == 0) { route_next(c); turn_make(c, &T); } /* cel mógł w międzyczasie skręcić */
   char typ = Gr->edge[c->e].typ;
   float target = lane_speed(typ, c->lane) * (0.92f + (i % 5) * 0.04f), yieldTo = 0;
+  if (c->shockT > 0) { c->shockT -= 1.0f / 60; v->throttle = 0; v->brakeIn = 0.8f; v->handbrake = 0; c->stuckT = 0; c->stallT = 0; return; } /* tuż po zderzeniu */
   if (c->aimT > 0) { v->throttle = c->speed > 0.15f ? -1 : 0; v->brakeIn = c->speed > 0.15f ? 0.4f : 1; v->steerIn = 0; v->handbrake = 0; return; } /* ma lufę przed nosem */
   int convoy = (i == drive && captive) || c->mis == 3;
   int rush = c->cop || convoy || c->panicT > 0 || (i == drive && !(pilotV > 0 && pilotV <= 1)) || c->mis == 2; /* nie czeka na światłach, wyprzedza */
@@ -935,6 +960,7 @@ static void ai_drive(int i) {
   float Ld = sqrtf((ax - c->x) * (ax - c->x) + (az - c->z) * (az - c->z)) + 0.1f, wb = VS[c->type].wfx - VS[c->type].wrx;
   float steer = CLAMP(atanf(2 * wb * sinf(da) / Ld) / kxv_steer_limit(v, sp), -1, 1);
   if (fabsf(da) > 0.7f) target = fminf(target, c->cop ? 2.8f : 2.2f);
+  if (rush || c->mis == 2 || (c->turn && T.right)) steer = CLAMP(steer + post_side(c, 1.0f + sp * 0.35f), -1, 1); /* w pośpiechu ścina zakręty: omija słupy na rogu */
   if (fabsf(da) > 1.6f) steer = da > 0 ? 1 : -1; /* zawracanie na trzy: pełny skręt */
   if (Ld > 7 && c->cop) c->relocT = 1;
   else if (Ld > 7) { c->stuckT = 1000; } /* wypchnięty daleko z trasy: do usunięcia poza kadrem */
@@ -1065,6 +1091,7 @@ static void cop_drive(int i) {
     if (f < 0.5f || f > 3.0f + sp * 0.7f || f > d || fabsf(l) > 1.25f) continue;
     side += (l > 0 ? 1 : -1) * (1.25f - fabsf(l)) * 1.3f / fmaxf(1.5f, f * 0.4f);
   }
+  side += post_side(c, 1.2f + sp * 0.5f);
   float da = wrap_pi(atan2f(-(tz - c->z), tx - c->x) - c->ang) + CLAMP(side, -0.9f, 0.9f);
   float wb = VS[c->type].wfx - VS[c->type].wrx, st = CLAMP(atanf(2 * wb * sinf(CLAMP(da, -1.5f, 1.5f)) / fmaxf(1.6f, fminf(d, 6))) / kxv_steer_limit(v, sp), -1, 1);
   if (fabsf(da) > 0.5f) target = fminf(target, 2.5f + 0.22f * CLAMP(copLvl, 1, 5)); /* na ostrych zakrętach da się go zgubić */
@@ -1301,6 +1328,7 @@ void cars_update(void) {
   auto_update(); auta_woda(dt);
   akcja_update();
   crew_update(dt); kompan_update(dt);
+  brk_update();
   kxp_step(dt);
   if (KX_ENV("KX_PHYSDBG") && drive >= 0) {
     KxVehicle *v = kxv(cars[drive].veh); KxBody *b = kxp_body(v->body); V3 rt = kxp_dir(v->body, v3(0, 0, 1)), fw = kxp_dir(v->body, v3(1, 0, 0));
@@ -1639,7 +1667,8 @@ void cars_debug(void) {
     if (!c->alive || !v || (i != drive && !c->ai)) continue;
     KxBody *b = kxp_body(v->body);
     V3 up = kxp_dir(v->body, v3(0, 1, 0));
-    printf("[auto %d%s thr=%.1f br=%.1f st=%.1f hb=%.0f sl=%d odc=%d s=%.1f] %.2f,%.2f,%.2f ang=%.2f v=%.2f bieg=%d obr=%.2f przechył=%.1f° ugięcie=%.3f/%.3f/%.3f/%.3f poślizg=%.2f hp=%.0f\n", i, i == drive ? " GRACZ" : "", v->throttle, v->brakeIn, v->steerIn, v->handbrake, kxp_body(v->body)->sleeping, c->e, c->s,
+    if (KX_ENV("KX_ALLCARS") && fabsf(c->x - W.px) + fabsf(c->z - W.pz) > 60) continue;
+    printf("[auto %d%s%s thr=%.1f br=%.1f st=%.1f hb=%.0f sl=%d odc=%d s=%.1f] %.2f,%.2f,%.2f ang=%.2f v=%.2f bieg=%d obr=%.2f przechył=%.1f° ugięcie=%.3f/%.3f/%.3f/%.3f poślizg=%.2f hp=%.0f\n", i, i == drive ? " GRACZ" : "", c->cop ? " COP" : c->type == VT_POLICE ? " pol" : "", v->throttle, v->brakeIn, v->steerIn, v->handbrake, kxp_body(v->body)->sleeping, c->e, c->s,
            b->p.x, b->p.y, b->p.z, c->ang, c->speed, v->gear, v->rpm, acosf(fminf(1, up.y)) * 57.3f, v->compress[0], v->compress[1], v->compress[2], v->compress[3], v->slip[2], c->hp);
     if (i != drive && !KX_ENV("KX_ALLCARS")) break;
   }

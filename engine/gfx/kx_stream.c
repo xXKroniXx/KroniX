@@ -43,6 +43,7 @@ static void unload(KxStream *s, int cx, int cz) {
   if (s->gpu && c->hi.vao) gm_free(&c->hi);
   memset(&c->hi, 0, sizeof c->hi);
   c->loaded = 0;
+  if (c->stale) { c->stale = 0; s->nstale--; }
   s->nloaded--;
   if (s->event) s->event(s->ctx, cx, cz, 0);
 }
@@ -60,6 +61,17 @@ int kxs_loaded(const KxStream *s, float x, float z) {
   int cx = (int)floorf(x / s->size), cz = (int)floorf(z / s->size);
   return cx >= 0 && cz >= 0 && cx < s->cols && cz < s->rows && s->ch[cz * s->cols + cx].loaded;
 }
+static KxsChunk *at(const KxStream *s, float x, float z) {
+  int cx = (int)floorf(x / s->size), cz = (int)floorf(z / s->size);
+  return s->ch && cx >= 0 && cz >= 0 && cx < s->cols && cz < s->rows ? &s->ch[cz * s->cols + cx] : NULL;
+}
+void kxs_invalidate(KxStream *s, float x, float z) {
+  KxsChunk *c = at(s, x, z);
+  if (!s->gpu || !c) return;
+  if (s->pend == (int)(c - s->ch)) s->pend = -1; /* właśnie budowany: od nowa */
+  if (c->loaded && !c->stale) { c->stale = 1; s->nstale++; }
+}
+int kxs_stale(const KxStream *s, float x, float z) { KxsChunk *c = at(s, x, z); return c && c->stale; }
 int kxs_update(KxStream *s, float x, float z, float r, int maxNew) {
   int changes = 0;
   for (int cz = 0; cz < s->rows; cz++)
@@ -72,8 +84,9 @@ int kxs_update(KxStream *s, float x, float z, float r, int maxNew) {
     float bd = r;
     for (int cz = z0 < 0 ? 0 : z0; cz <= z1 && cz < s->rows; cz++)
       for (int cx = x0 < 0 ? 0 : x0; cx <= x1 && cx < s->cols; cx++) {
-        if (s->ch[cz * s->cols + cx].loaded) continue;
-        float d = kxs_dist(s, cx, cz, x, z);
+        const KxsChunk *q = &s->ch[cz * s->cols + cx];
+        if (q->loaded && !q->stale) continue;
+        float d = q->stale ? kxs_dist(s, cx, cz, x, z) - r : kxs_dist(s, cx, cz, x, z); /* odświeżenie widać od razu: ma pierwszeństwo */
         if (d < bd) { bd = d; bx = cx; bz = cz; }
       }
     if (bx < 0) break;
@@ -82,7 +95,9 @@ int kxs_update(KxStream *s, float x, float z, float r, int maxNew) {
     if (s->pend != id) { /* gracz mógł zawrócić: buduj ten, który jest teraz najbliżej */
       double t0 = kx_time_now();
       mb_reset(&s->tmp);
+      s->rebuild = c->stale;
       s->build(s->ctx, bx, bz, 0, &s->tmp);
+      s->rebuild = 0;
       s->msBuild = fmaxf(s->msBuild, (float)((kx_time_now() - t0) * 1000));
       s->pend = id; s->ready = 0;
       if (maxNew < 8) return changes; /* tryb płynny: sklejanie i wysłanie do GPU w następnych klatkach */
@@ -95,9 +110,11 @@ int kxs_update(KxStream *s, float x, float z, float r, int maxNew) {
       if (maxNew < 8) return changes;
     }
     double t0 = kx_time_now();
+    if (c->stale && c->hi.vao) { gm_free(&c->hi); memset(&c->hi, 0, sizeof c->hi); }
     if (s->gpu && s->tmp.n) { c->hi = gm_stream_upload(); if (kxs_dist(s, bx, bz, x, z) < 44) r_shadow_dirty(0); }
     s->msUpload = fmaxf(s->msUpload, (float)((kx_time_now() - t0) * 1000));
     s->pend = -1;
+    if (c->stale) { c->stale = 0; s->nstale--; changes++; continue; }
     c->loaded = 1;
     s->nloaded++;
     changes++;

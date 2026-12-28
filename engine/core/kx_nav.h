@@ -21,7 +21,7 @@ void kxn_graph_dist(int nnode, int nedge, const short *a, const short *b, int st
  * Pudła podaje się już powiększone o promień postaci. (fx,fz) = kierunek długiej osi, hl/hw = połowy boków.
  * Wynik: następny punkt, do którego idzie się w linii prostej (cel, gdy nic nie zasłania). Zwraca 1, gdy droga istnieje;
  * 0 = cel zamknięty między pudłami (prowadzi możliwie blisko). free(ctx,x,z) = 0 odrzuca narożnik w ścianie (może być NULL). */
-#define KXN_BOXES 10
+#define KXN_BOXES 16
 typedef struct { float x, z, fx, fz, hl, hw; } KxnBox;
 int kxn_box_step(const KxnBox *b, int n, float sx, float sz, float gx, float gz, int (*free_)(void *ctx, float x, float z), void *ctx, float *nx, float *nz);
 #ifdef __cplusplus

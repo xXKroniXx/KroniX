@@ -291,6 +291,7 @@ static void face_to(int i, int to) { /* obsada i patrzy na obsadę to */
 static int pendManual; /* skrypt ustawił bohatera jeszcze przed pierwszą kwestią */
 static void manual(void) { Z.manual = 1; if (!Z.on) pendManual = 1; }
 static void scene_begin(void) {
+  if (sen_active()) return; /* leży: menu widzi własnymi oczami */
   Z.on = 1; Z.lines = 0; Z.sp = Z.to = Z.prevSp = -1; Z.voice = 0; Z.manual = pendManual; pendManual = 0; ncast = 0; Z.car = car_player() >= 0;
   Z.blend = 1; heroX = W.px; heroZ = W.pz;
   if (!D.clear) kxd_init(&D, clear_ray, NULL);

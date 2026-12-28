@@ -19,7 +19,8 @@ endtiles
 npc mama 7 3 mama left s_mama
 obj zdjecie 3 3 papers down s_zdjecie
 npc lucia_d 3 4 lucia up - if _SC_MAMA_LUCIA
-obj radio_dom 2 1 radio down s_dom_sen
+nocleg
+obj radio_dom 2 1 radio down s_dom_radio
 warp 4 6 miasto 100 112 down
 
 @map miasto
@@ -1961,7 +1962,8 @@ endtiles
 warp 5 8 miasto 131 112 down
 obj zegar_sc 5 1 clock down s_zegar
 obj notatki 2 3 papers down s_notatki
-obj klepsydra 2 5 radio down s_dom_sen
+nocleg
+obj klepsydra 2 5 radio down s_dom_radio
 npc lucia_p 7 4 lucia left - if _SC_PRAC_LUCIA
 npc mama_p 7 5 mama left - if _SC_PRAC_MAMA
 
@@ -2100,7 +2102,8 @@ iu_____fi
 i8_____7i
 iiiiDiiii
 endtiles
-obj radio_m 2 1 radio down s_dom_sen
+nocleg
+obj radio_m 2 1 radio down s_dom_radio
 warp 4 6 miasto 152 143 down
 
 @map apartament
@@ -2121,7 +2124,8 @@ jf_rr_______j
 j7_45___p__8j
 jjjjjjDjjjjjj
 endtiles
-obj radio_a 2 1 radio down s_dom_sen
+nocleg
+obj radio_a 2 1 radio down s_dom_radio
 obj gramofon_a 10 7 gramophone left s_dom_gramofon
 warp 6 8 miasto 220 130 down
 
@@ -2144,7 +2148,8 @@ i=p_______p===i
 i745__8______5i
 iiiiiiiDiiiiiii
 endtiles
-obj radio_w 2 1 radio down s_dom_sen
+nocleg
+obj radio_w 2 1 radio down s_dom_radio
 obj gramofon_w 12 7 gramophone left s_dom_gramofon
 obj sejf_w 13 1 safe down s_dom_sejf
 warp 7 9 miasto 283 188 left

@@ -21,6 +21,13 @@ Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego 
   Przy równej jeździe głos przycicha, pod gazem warczy. Interfejs bez zmian.
 * `kx_board`: dłonie odrobinę poniżej środka koła (`KXB_HOLD`), łokcie opuszczone, nadgarstki proste.
 * `kxw_grip`: deszcz odbiera najwyżej 12% przyczepności.
+**Zderzenia (`kx_phys`, `kx_coll`, `kx_nav`)**
+* Bryły stykają się prawdziwymi pudłami (rozdzielające osie, przycięta ściana, krawędź z krawędzią), a nie kulami. Drugie pudło `topHe`/`topC`
+  oddaje kabinę auta. `impactBy` mówi, w co ciało uderzyło, a siła zderzenia to suma impulsów pary, więc nie zależy od liczby punktów styku.
+* `kxc_enable` wyłącza i przywraca pojedynczą przeszkodę (przewrócona latarnia), `kxc_near` podaje przeszkody w pobliżu do planowania drogi.
+* `kxn_box_step` sprawdza ściany także między narożnikami i przyjmuje do 16 pudeł: postać nie klinuje się między autem, słupem i murem.
+**Strumień terenu (`kx_stream`)**: `kxs_invalidate` przebudowuje kawałek świata w tle, a stary widać do chwili podmiany.
+**Dźwięk**: miksowanie zeruje liczby zdenormalizowane. Wygasające filtry silników potrafiły zająć dwie trzecie czasu całej symulacji.
 
 ## 2.3.0 — szkielet człowieka z prawdziwym zakresem ruchu
 **Nowy moduł `anim/kx_skel`**

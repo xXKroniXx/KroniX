@@ -551,7 +551,7 @@ void auta_debug(const char *w, float a) {
   if (!strcmp(w, "pusto")) { cars_showcase(VT_N, 0); return; } /* bez innych aut: pomiary osiągów */
   if (!strcmp(w, "put")) { float x, z, an; if (a >= 100 || !cars_curb_spot(W.px, W.pz, &x, &z, &an)) { x = W.px + sinf(W.yaw) * 2.5f; z = W.pz + cosf(W.yaw) * 2.5f; an = W.yaw; } put = cars_place(a >= 100 ? (int)a - 100 : (int)a, (int)a * 3 + 1, x, z, an, 1); if (put >= 0) { cars[put].keep = 1; } i = put; }
   if (!strcmp(w, "patrol")) { /* patrol jadący za autem gracza */
-    if (drive < 0) return;
+    if (drive < 0) { int k = cars_mission(VT_POLICE, 0, W.px - a, W.pz + 2.5f, W.px + 60, W.pz + 2.5f, 0, 1); if (k >= 0) { cars[k].mis = 0; cars[k].keep = 0; } return; } /* gracz stoi: patrol nadjeżdża jego ulicą */
     Car *m = &cars[drive]; int k = cars_mission(VT_POLICE, 0, m->x - fwdx(m->ang) * a, m->z - fwdz(m->ang) * a, m->x + fwdx(m->ang) * 60, m->z + fwdz(m->ang) * 60, 0, 1);
     if (k >= 0) { cars[k].mis = 0; cars[k].keep = 0; } fprintf(stderr, "patrol %d\n", k); return;
   }

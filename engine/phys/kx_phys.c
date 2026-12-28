@@ -101,7 +101,7 @@ void kxp_force(int id, V3 point, V3 F) {
   b->F = v3add(b->F, F);
   b->T = v3add(b->T, v3cross(v3sub(point, b->p), F));
 }
-void kxp_clear_impacts(void) { for (int i = 0; i < KXP_MAXBODY; i++) { B[i].impact = 0; B[i].hitStatic = 0; } }
+void kxp_clear_impacts(void) { for (int i = 0; i < KXP_MAXBODY; i++) { B[i].impact = 0; B[i].hitStatic = 0; B[i].impactBy = -1; } }
 
 /* ---------------------------------------------------------------- świat statyczny */
 static float ground_at(float x, float y, float z) { return PW.ground ? PW.ground(PW.ctx, x, y, z) : 0.0f; }
@@ -151,13 +151,13 @@ static int wall_push(float x, float z, float r, float *ox, float *oz) {
 }
 
 /* ---------------------------------------------------------------- kontakty */
-typedef struct { int a, b; V3 p, n; float depth; } Contact;
+typedef struct { int a, b; V3 p, n; float depth, j; } Contact;
 #define MAXC 4096
 static Contact C[MAXC];
 static int nc;
 static void add_contact(int a, int b, V3 p, V3 n, float depth) {
   if (nc >= MAXC) return;
-  C[nc].a = a; C[nc].b = b; C[nc].p = p; C[nc].n = n; C[nc].depth = depth;
+  C[nc].a = a; C[nc].b = b; C[nc].p = p; C[nc].n = n; C[nc].depth = depth; C[nc].j = 0;
   nc++;
 }
 /* punkt bryły vs świat statyczny */
@@ -195,6 +195,8 @@ static void body_static(int id) {
     V3 lp = v3(S[k][0] * b->he.x, S[k][1] * b->he.y, S[k][2] * b->he.z);
     point_static(id, v3add(b->p, q_rot(b->q, lp)), 0.0f);
   }
+  if (b->topHe.x > 0) for (int k = 0; k < 4; k++) /* dach: na nim leży przewrócone auto */
+    point_static(id, v3add(b->p, q_rot(b->q, v3add(b->topC, v3(k & 1 ? b->topHe.x : -b->topHe.x, b->topHe.y, k & 2 ? b->topHe.z : -b->topHe.z)))), 0.0f);
 }
 /* bryła jako zestaw kul (do zderzeń bryła–bryła) */
 static int body_spheres(const KxBody *b, V3 *c, float *r) {
@@ -211,28 +213,73 @@ static int body_spheres(const KxBody *b, V3 *c, float *r) {
   *r = rad;
   return n;
 }
+/* ---- prostopadłościan z prostopadłościanem: oś najmniejszego zagłębienia (SAT), potem przycięcie ściany do ściany.
+ * Daje kilka punktów styku na prawdziwej powierzchni, więc zderzenie rogiem obraca, a dwa auta bok w bok nie wchodzą w siebie. */
+typedef struct { V3 c, ax[3]; float h[3]; } Obb;
+static Obb obb_of(const KxBody *b, int top) {
+  Obb o; o.c = top ? v3add(b->p, q_rot(b->q, b->topC)) : b->p; V3 h = top ? b->topHe : b->he;
+  o.ax[0] = q_rot(b->q, v3(1, 0, 0)); o.ax[1] = q_rot(b->q, v3(0, 1, 0)); o.ax[2] = q_rot(b->q, v3(0, 0, 1)); o.h[0] = h.x; o.h[1] = h.y; o.h[2] = h.z;
+  return o;
+}
+static float obb_ext(const Obb *o, V3 l) { return o->h[0] * fabsf(v3dot(o->ax[0], l)) + o->h[1] * fabsf(v3dot(o->ax[1], l)) + o->h[2] * fabsf(v3dot(o->ax[2], l)); }
+static int clip_half(V3 *p, int n, V3 l, float lim) { /* wielokąt po stronie dot(p, l) <= lim */
+  V3 o[12]; int m = 0;
+  for (int i = 0; i < n; i++) {
+    V3 a = p[i], b = p[(i + 1) % n]; float da = v3dot(a, l) - lim, db = v3dot(b, l) - lim;
+    if (da <= 0 && m < 12) o[m++] = a;
+    if ((da < 0 && db > 0) || (da > 0 && db < 0)) { if (m < 12) o[m++] = v3add(a, v3mul(v3sub(b, a), da / (da - db))); }
+  }
+  memcpy(p, o, sizeof(V3) * m); return m;
+}
+static int box_box(int i, int j, const Obb *A, const Obb *B) {
+  V3 d = v3sub(B->c, A->c), n = v3(0, 1, 0); float best = -1e9f; int type = -1;
+  for (int k = 0; k < 6; k++) {
+    V3 l = k < 3 ? A->ax[k] : B->ax[k - 3]; float t = v3dot(d, l), s = fabsf(t) - obb_ext(A, l) - obb_ext(B, l);
+    if (s > 0) return 0;
+    if (s > best) { best = s; n = t < 0 ? v3mul(l, -1) : l; type = k; }
+  }
+  for (int a = 0; a < 3; a++) for (int b = 0; b < 3; b++) {
+    V3 l = v3cross(A->ax[a], B->ax[b]); float q = v3len(l); if (q < 0.02f) continue;
+    l = v3mul(l, 1 / q); float t = v3dot(d, l), s = fabsf(t) - obb_ext(A, l) - obb_ext(B, l);
+    if (s > 0) return 0;
+    if (s > best * 0.95f + 0.008f) { best = s; n = t < 0 ? v3mul(l, -1) : l; type = 6 + a * 3 + b; }
+  }
+  if (type >= 6) { /* krawędź o krawędź: najbliższe punkty */
+    int a = (type - 6) / 3, b = (type - 6) % 3; V3 pa = A->c, pb = B->c, u = A->ax[a], w = B->ax[b];
+    for (int k = 0; k < 3; k++) { if (k != a) pa = v3add(pa, v3mul(A->ax[k], v3dot(A->ax[k], n) > 0 ? A->h[k] : -A->h[k])); if (k != b) pb = v3add(pb, v3mul(B->ax[k], v3dot(B->ax[k], n) > 0 ? -B->h[k] : B->h[k])); }
+    V3 r = v3sub(pa, pb); float uw = v3dot(u, w), den = 1 - uw * uw, ru = v3dot(r, u), rw = v3dot(r, w), s = den > 1e-6f ? (uw * rw - ru) / den : 0, t = den > 1e-6f ? (rw - uw * ru) / den : 0;
+    add_contact(i, j, v3mul(v3add(v3add(pa, v3mul(u, s)), v3add(pb, v3mul(w, t))), 0.5f), v3mul(n, -1), -best);
+    return 1;
+  }
+  const Obb *R = type < 3 ? A : B, *I = type < 3 ? B : A; V3 rn = type < 3 ? n : v3mul(n, -1); int ra = type % 3, ia = 0; float m = 0, sg = 1;
+  for (int k = 0; k < 3; k++) { float t = v3dot(I->ax[k], rn); if (fabsf(t) > m) { m = fabsf(t); ia = k; sg = t > 0 ? -1 : 1; } } /* ściana drugiej bryły najbardziej zwrócona ku pierwszej */
+  int i1 = (ia + 1) % 3, i2 = (ia + 2) % 3; V3 c = v3add(I->c, v3mul(I->ax[ia], sg * I->h[ia])), e1 = v3mul(I->ax[i1], I->h[i1]), e2 = v3mul(I->ax[i2], I->h[i2]);
+  V3 P[12] = {v3add(v3add(c, e1), e2), v3add(v3sub(c, e1), e2), v3sub(v3sub(c, e1), e2), v3sub(v3add(c, e1), e2)}; int np = 4;
+  for (int k = 1; k < 3 && np; k++) { V3 l = R->ax[(ra + k) % 3]; float h = R->h[(ra + k) % 3], o = v3dot(R->c, l); np = clip_half(P, np, l, o + h); if (np) np = clip_half(P, np, v3mul(l, -1), h - o); }
+  float face = v3dot(R->c, rn) + R->h[ra]; int added = 0;
+  for (int k = 0; k < np; k++) { float dep = face - v3dot(P[k], rn); if (dep < -0.004f) continue; if (dep < 0) dep = 0; add_contact(i, j, v3add(P[k], v3mul(rn, dep * 0.5f)), v3mul(n, -1), dep); added++; }
+  if (!added) add_contact(i, j, v3mul(v3add(A->c, B->c), 0.5f), v3mul(n, -1), -best);
+  return 1;
+}
+static void sphere_box(int i, int j, V3 c, float r, const Obb *o, int flip) { /* i = kula, j = pudło; flip: pudło jest pierwszą bryłą kontaktu */
+  V3 d = v3sub(c, o->c), q = o->c; float in = 1e9f; V3 nn = v3(0, 1, 0); int out = 0;
+  for (int k = 0; k < 3; k++) { float t = v3dot(d, o->ax[k]), h = o->h[k]; if (t > h) { t = h; out = 1; } else if (t < -h) { t = -h; out = 1; } else if (h - fabsf(t) < in) { in = h - fabsf(t); nn = t < 0 ? v3mul(o->ax[k], -1) : o->ax[k]; } q = v3add(q, v3mul(o->ax[k], t)); }
+  float dep; if (out) { V3 e = v3sub(c, q); float l = v3len(e); if (l >= r) return; nn = l > 1e-5f ? v3mul(e, 1 / l) : nn; dep = r - l; } else dep = r + in;
+  if (flip) add_contact(j, i, q, v3mul(nn, -1), dep); else add_contact(i, j, q, nn, dep);
+}
+static float body_reach(const KxBody *b) { if (b->shape == KXP_SPHERE) return b->he.x; float r = v3len(b->he), t; if (b->topHe.x > 0 && (t = v3len(b->topC) + v3len(b->topHe)) > r) r = t; return r; }
 static void body_body(int i, int j) {
   KxBody *a = &B[i], *b = &B[j];
   if (a->noCollide && a->noCollide == b->noCollide) return;
-  float ra0 = v3len(a->he), rb0 = v3len(b->he);
-  V3 d = v3sub(b->p, a->p);
-  if (v3dot(d, d) > (ra0 + rb0) * (ra0 + rb0)) return;
-  V3 ca[5], cb[5];
-  float ra, rb;
-  int na = body_spheres(a, ca, &ra), nb = body_spheres(b, cb, &rb);
-  /* najgłębsza para kul daje jeden kontakt */
-  float best = 0;
-  V3 bn = v3(0, 1, 0), bp = a->p;
-  for (int x = 0; x < na; x++)
-    for (int y = 0; y < nb; y++) {
-      V3 dd = v3sub(cb[y], ca[x]);
-      float dl = v3len(dd), pen = ra + rb - dl;
-      if (pen <= best) continue;
-      best = pen;
-      bn = dl > 1e-5f ? v3mul(dd, -1.0f / dl) : v3(0, 1, 0); /* normalna od b do a */
-      bp = v3add(ca[x], v3mul(dd, ra / (ra + rb)));
+  V3 d = v3sub(b->p, a->p); float rr = body_reach(a) + body_reach(b);
+  if (v3dot(d, d) > rr * rr) return;
+  if (a->shape == KXP_SPHERE && b->shape == KXP_SPHERE) { float l = v3len(d), pen = rr - l; V3 n = l > 1e-5f ? v3mul(d, -1 / l) : v3(0, 1, 0); if (pen > 0) add_contact(i, j, v3add(a->p, v3mul(n, -a->he.x)), n, pen); return; }
+  for (int x = 0; x < (a->shape != KXP_SPHERE && a->topHe.x > 0 ? 2 : 1); x++)
+    for (int y = 0; y < (b->shape != KXP_SPHERE && b->topHe.x > 0 ? 2 : 1); y++) {
+      if (a->shape == KXP_SPHERE) { Obb o = obb_of(b, y); sphere_box(i, j, a->p, a->he.x, &o, 0); }
+      else if (b->shape == KXP_SPHERE) { Obb o = obb_of(a, x); sphere_box(j, i, b->p, b->he.x, &o, 1); }
+      else { Obb o = obb_of(a, x), q = obb_of(b, y); box_box(i, j, &o, &q); }
     }
-  if (best > 0) add_contact(i, j, bp, bn, best);
 }
 
 /* rozwiązanie kontaktu: impuls w kierunku normalnej + tarcie Coulomba */
@@ -258,11 +305,8 @@ static void solve_contact(Contact *k, float dt, int first) {
   if (b) kxp_impulse(k->b, k->p, v3mul(J, -1));
   a->touching = 1;
   if (b) b->touching = 1;
-  if (first) {
-    if (jn > a->impact) { a->impact = jn; a->impactP = k->p; a->impactN = k->n; }
-    if (b && jn > b->impact) { b->impact = jn; b->impactP = k->p; b->impactN = v3mul(k->n, -1); }
-    if (!b) a->hitStatic = 1;
-  }
+  k->j += jn;
+  if (first && !b) a->hitStatic = 1;
   /* tarcie */
   V3 vt = v3sub(rv, v3mul(k->n, vn));
   float vtl = v3len(vt);
@@ -277,18 +321,35 @@ static void solve_contact(Contact *k, float dt, int first) {
   kxp_impulse(k->a, k->p, v3mul(t, -jt));
   if (b) kxp_impulse(k->b, k->p, v3mul(t, jt));
 }
-static void correct_positions(void) {
-  for (int i = 0; i < nc; i++) {
-    Contact *k = &C[i];
-    KxBody *a = &B[k->a], *b = k->b >= 0 ? &B[k->b] : NULL;
-    float corr = fmaxf(0, k->depth - 0.003f) * 0.8f;
-    if (corr <= 0) continue;
-    float ima = a->fixed ? 0 : a->im, imb = b && !b->fixed ? b->im : 0;
-    float s = ima + imb;
-    if (s <= 0) continue;
-    a->p = v3add(a->p, v3mul(k->n, corr * ima / s));
-    if (b) b->p = v3sub(b->p, v3mul(k->n, corr * imb / s));
+/* zderzenie to suma impulsów wszystkich punktów styku tej samej pary: siła, środek i kierunek dla dźwięku i wgnieceń */
+static void collect_impacts(void) {
+  for (int i = 0; i < nc;) {
+    int e = i; float sum = 0; V3 p = v3(0, 0, 0), n = v3(0, 0, 0); KxBody *a = &B[C[i].a];
+    for (; e < nc && C[e].a == C[i].a && C[e].b == C[i].b; e++) { if (C[e].b < 0 && C[e].n.y > 0.7f && a->tag) continue; /* koła i podwozie na ziemi to nie zderzenie */ sum += C[e].j; p = v3add(p, v3mul(C[e].p, C[e].j)); n = v3add(n, v3mul(C[e].n, C[e].j)); }
+    if (sum > 0) {
+      p = v3mul(p, 1 / sum); n = v3norm(n); KxBody *b = C[i].b >= 0 ? &B[C[i].b] : NULL;
+      if (sum > a->impact) { a->impact = sum; a->impactP = p; a->impactN = n; a->impactBy = C[i].b; }
+      if (b && sum > b->impact) { b->impact = sum; b->impactP = p; b->impactN = v3mul(n, -1); b->impactBy = C[i].a; }
+    }
+    i = e;
   }
+}
+static V3 PD[KXP_MAXBODY]; /* przesunięcia z bieżącej korekcji: kolejny punkt styku tej samej pary poprawia tylko to, co zostało */
+static void correct_positions(void) {
+  for (int i = 0; i < nc; i++) { PD[C[i].a] = v3(0, 0, 0); if (C[i].b >= 0) PD[C[i].b] = v3(0, 0, 0); }
+  for (int it = 0; it < 2; it++)
+    for (int i = 0; i < nc; i++) {
+      Contact *k = &C[i];
+      KxBody *a = &B[k->a], *b = k->b >= 0 ? &B[k->b] : NULL;
+      float dep = k->depth - v3dot(k->n, b ? v3sub(PD[k->a], PD[k->b]) : PD[k->a]), corr = fmaxf(0, dep - 0.003f) * 0.6f;
+      if (corr <= 0) continue;
+      float ima = a->fixed ? 0 : a->im, imb = b && !b->fixed ? b->im : 0;
+      float s = ima + imb;
+      if (s <= 0) continue;
+      PD[k->a] = v3add(PD[k->a], v3mul(k->n, corr * ima / s));
+      if (b) PD[k->b] = v3sub(PD[k->b], v3mul(k->n, corr * imb / s));
+    }
+  for (int i = 0; i < nc; i++) { KxBody *a = &B[C[i].a]; a->p = v3add(a->p, PD[C[i].a]); PD[C[i].a] = v3(0, 0, 0); if (C[i].b >= 0) { a = &B[C[i].b]; a->p = v3add(a->p, PD[C[i].b]); PD[C[i].b] = v3(0, 0, 0); } }
 }
 
 /* ---------------------------------------------------------------- pojazdy */
@@ -360,6 +421,7 @@ void kxp_step(float dt) {
     int it = PW.iters > 0 ? PW.iters : 6;
     for (int k = 0; k < it; k++)
       for (int i = 0; i < nc; i++) solve_contact(&C[i], h, k == 0);
+    collect_impacts();
     correct_positions();
     /* całkowanie pozycji, tłumienie, usypianie */
     for (int i = 0; i < KXP_MAXBODY; i++) {

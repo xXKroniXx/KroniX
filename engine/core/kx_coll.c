@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef struct { float x, z, hx, hz, c, s, r; unsigned mask; int box; } Shape;
+typedef struct { float x, z, hx, hz, c, s, r; unsigned mask; int box; unsigned saved; /* maska wyłączonego kształtu */ } Shape;
 typedef struct { int shape, next; } Link;
 struct KxColl {
   int w, h;
@@ -53,15 +53,27 @@ static int add(KxColl *c, Shape s) {
 }
 void kxc_circle(KxColl *c, float x, float z, float r, unsigned mask) {
   if (!c) return;
-  Shape s = {x, z, r, r, 1, 0, r, mask, 0};
+  Shape s = {x, z, r, r, 1, 0, r, mask, 0, 0};
   int id = add(c, s);
   insert(c, id, x - r, z - r, x + r, z + r);
 }
 void kxc_box(KxColl *c, float cx, float cz, float hx, float hz, float yaw, unsigned mask) {
   if (!c) return;
-  Shape s = {cx, cz, hx, hz, cosf(yaw), sinf(yaw), sqrtf(hx * hx + hz * hz), mask, 1};
+  Shape s = {cx, cz, hx, hz, cosf(yaw), sinf(yaw), sqrtf(hx * hx + hz * hz), mask, 1, 0};
   int id = add(c, s);
   insert(c, id, cx - s.r, cz - s.r, cx + s.r, cz + s.r);
+}
+
+int kxc_enable(KxColl *c, float x, float z, int on) {
+  int ix = (int)floorf(x), iz = (int)floorf(z), n = 0;
+  if (!c || ix < 0 || iz < 0 || ix >= c->w || iz >= c->h) return 0;
+  for (int l = c->head[iz * c->w + ix]; l >= 0; l = c->ln[l].next) {
+    Shape *s = &c->sh[c->ln[l].shape];
+    if (fabsf(s->x - x) + fabsf(s->z - z) > 0.01f) continue;
+    if (!on && s->mask) { s->saved = s->mask; s->mask = 0; n++; }
+    else if (on && s->saved) { s->mask = s->saved; s->saved = 0; n++; }
+  }
+  return n;
 }
 
 /* wektor wypchnięcia koła (x,z,r) z kształtu; 0 = brak kolizji */
@@ -94,6 +106,25 @@ static int push(const Shape *s, float x, float z, float r, float *ox, float *oz)
   /* z powrotem do świata */
   *ox = px * s->c + pz * s->s; *oz = -px * s->s + pz * s->c;
   return 1;
+}
+
+int kxc_near(const KxColl *c, float x, float z, float r, unsigned mask, KxcNear *o, int max) {
+  int n = 0, ix0 = (int)floorf(x - r), iz0 = (int)floorf(z - r), ix1 = (int)floorf(x + r), iz1 = (int)floorf(z + r);
+  if (!c) return 0;
+  for (int iz = iz0 < 0 ? 0 : iz0; iz <= iz1 && iz < c->h; iz++)
+    for (int ix = ix0 < 0 ? 0 : ix0; ix <= ix1 && ix < c->w; ix++)
+      for (int l = c->head[iz * c->w + ix]; l >= 0; l = c->ln[l].next) {
+        const Shape *s = &c->sh[c->ln[l].shape]; float dx = s->x - x, dz = s->z - z; int dup = 0;
+        if (!(s->mask & mask) || dx * dx + dz * dz > (r + s->r) * (r + s->r)) continue;
+        for (int k = 0; k < n && !dup; k++) dup = o[k].x == s->x && o[k].z == s->z;
+        if (dup) continue;
+        KxcNear q = {s->x, s->z, s->c, -s->s, s->hx, s->hz};
+        if (n < max) o[n++] = q; else { /* pełno: zostają najbliższe */
+          int w = 0; float wd = 0; for (int k = 0; k < n; k++) { float a = o[k].x - x, b = o[k].z - z; if (a * a + b * b > wd) { wd = a * a + b * b; w = k; } }
+          if (dx * dx + dz * dz < wd) o[w] = q;
+        }
+      }
+  return n;
 }
 
 int kxc_overlap(const KxColl *c, float x, float z, float r, unsigned mask) {
