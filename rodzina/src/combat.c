@@ -79,7 +79,7 @@ static float bullet_block_t(float ox, float oy, float oz, float dx, float dy, fl
     int tx = (int)floorf(x), tz = (int)floorf(z);
     if (world_solid_at(x, z)) {
       MapDef *m = &S.maps[W.map];
-      int c = (tx >= 0 && tz >= 0 && tx < m->w && tz < m->h) ? m->tiles[tz][tx] : 'x';
+      int c = (tx >= 0 && tz >= 0 && tx < m->w && tz < m->h) ? TL(m, tx, tz) : 'x';
       /* niskie rekwizyty zatrzymują tylko nisko lecące kule */
       float h = 9.0f;
       if (strchr("XktbhPdeBAm", c)) h = 0.6f;
@@ -333,7 +333,7 @@ void combat_update(void) {
 /* ---------------------------------------------------------------- AI */
 static int nav_solid(void *ctx, int x, int z) {
   const MapDef *m = (const MapDef *)ctx;
-  return x < 0 || z < 0 || x >= m->w || z >= m->h || tile_solid(m->tiles[z][x]);
+  return x < 0 || z < 0 || x >= m->w || z >= m->h || tile_solid(TL(m, x, z));
 }
 static int bfs_next(int sx, int sz, int gx, int gz, int *nx, int *nz) { return kxn_grid_step(nav_solid, &S.maps[W.map], sx, sz, gx, gz, nx, nz); }
 

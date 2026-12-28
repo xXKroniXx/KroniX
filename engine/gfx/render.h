@@ -38,6 +38,7 @@ typedef struct {
   uint8_t c[4];            /* kolor (sRGB) + a = emisja */
   uint8_t bone, flags, bone2, w2; /* druga kość i jej waga (0..255): miękkie zgięcia */
 } Vert;
+#define VB_BLEND 255 /* bone siatki gruntu: bone2 to druga warstwa tekstury (ta sama w całym trójkącie), w2 jej udział; uv drugiej warstwy = pozycja * 0,5 * mnożnik materiału */
 
 typedef struct { Vert *v; int n, cap; } MB; /* budowniczy siatki */
 typedef struct { unsigned vao, vbo, ebo, sbo; int n, cap; int ni, wide; int nmid, nbig; /* gm_stream_*: tyle pierwszych indeksów wystarcza z daleka */ float bmin[3], bmax[3]; } GMesh; /* ni > 0: siatka indeksowana (wide: 32 bity) */
@@ -92,6 +93,7 @@ GMesh gm_upload_skin(const MB *b, const uint8_t *skin4);
 /* strumieniowanie, krok 1 (sam procesor): szybkie sklejanie + trójkąty od największych. Porcjami po budget wierzchołków: from = 0 zaczyna,
  * potem podawaj zwróconą wartość; gotowe, gdy wynik > b->n */
 int gm_stream_prepare(const MB *b, int from, int budget);
+void gm_stream_keep(int on);              /* 1 = nie przestawiaj trójkątów (do r_draw_range); ustaw przed gm_stream_prepare(…, 0, …) */
 GMesh gm_stream_upload(void);              /* krok 2 (karta), najlepiej w następnej klatce; r_draw_cut pomija potem drobiazgi z daleka i w cieniach */
 void gm_update(GMesh *g, const MB *b); /* dynamiczne */
 void gm_free(GMesh *g);
@@ -210,6 +212,7 @@ void r_tag(const char *name);         /* grupa kolejnych rysowań w licznikach p
 int r_auto_level(int level, int lo, int hi);
 void r_set_quality_scale(int scale); /* skala z ustawień jakości = górna granica dynamicznej rozdzielczości */
 void r_draw(const GMesh *m, const M4 *model, uint32_t tint);
+void r_draw_range(const GMesh *m, int i0, int n); /* tylko indeksy i0 .. i0 + n (kx_world) */
 void r_draw_cut(const GMesh *m, int cut); /* siatka świata z gm_stream_upload: cut 0 = wszystko, 1 = bez drobiazgów < 5 cm, 2 = bez < 12 cm */
 /* Przezroczyste szkło: rysowane po całej scenie (r_glow_flush), od najdalszego; tint = barwa, alfa = krycie samej szyby.
  * Odbicie ulicy i słońca jest osobno i nie słabnie z przezroczystością; w deszczu na szybie stoją krople. Nie rzuca cienia. */
@@ -275,6 +278,7 @@ void r_set_world_textures(unsigned arr, unsigned normals);
 #define R_MAXMAT 160
 enum { MK_PLAIN, MK_METAL, MK_SKIN, MK_CLOTH, MK_HAIR, MK_ROAD /* jezdnia: śnieg zamienia się w breję */,
        MK_GROUND = 8 /* chodnik, żwir, ziemia: mogą na nich stać kałuże (na MK_ROAD też) */,
+       MK_FACADE = 9 /* ściana z oknami na odległość: 8 x 8 okien na jednostkę uv (faktura może mieć ich mniej), alfa = szyba; rolety i światła w oknach losuje shader */,
        MK_COAT = 7 /* lakier: barwa pod gładką, bezbarwną warstwą, w której odbija się ulica i niebo (karoserie, porcelana) */,
        MK_DISPLAY = 6 /* wystawa za szybą: gotowy obraz z głębią w alfie (0 szyba, 1 tło), silnik liczy paralaksę; nrmK = głębokość / szerokość kafla,
                      macro = odległość oka wypalania / szerokość kafla (oko 0.111 kafla nad środkiem). Kafel musi mieć uv 0..1. uvMul > 1 = numer warstwy z ramą okna (alfa = pokrycie) rysowaną przed szybą */ }; /* MK_SKIN: alfa tekstury = pokrycie włosem (brwi, zarost), emisja wierzchołka = ton włosów: 0 czarne, 0.5 blond/rude, 1 siwe */

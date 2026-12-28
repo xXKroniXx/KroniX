@@ -21,7 +21,7 @@ static void quad2n(V3 a, V3 b, V3 c, V3 d, float u0, float v0, float u1, float v
 
 /* ---------------------------------------------------------------- drzewa */
 #define TREEV 3
-static MB treeMB[3][TREEV][2];
+static MB treeMB[3][TREEV][3];
 /* karta liści: środek c, oś „góry” karty d, obrót a wokół niej; q = ćwiartka tekstury */
 static void card(V3 c, V3 d, float a, float r, int q, V3 ctr) {
   V3 s0 = v3norm(v3cross(fabsf(d.y) > 0.9f ? v3(1, 0, 0) : v3(0, 1, 0), d)), s1 = v3cross(d, s0);
@@ -57,7 +57,7 @@ void trees_init(void) {
   MB *keep = O;
   for (int kind = 0; kind < 3; kind++)
     for (int q = 0; q < TREEV; q++)
-      for (int lod = 0; lod < 2; lod++) {
+      for (int lod = 0; lod < 3; lod++) { /* 0 z bliska, 1 z daleka, 2 las z daleka: trzy karty */
         MB *m = &treeMB[kind][q][lod];
         mb_init(m);
         O = m;
@@ -88,6 +88,11 @@ void trees_init(void) {
           int street = kind == 2;
           float tr = street ? 1.35f + q * 0.1f : 1.05f + q * 0.18f, H = street ? 2.35f + q * 0.12f : 2.5f + q * 0.32f, R = street ? 0.92f + q * 0.05f : 1.30f + q * 0.14f;
           V3 lean = v3((RT(1) - 0.5f) * 0.22f, tr, (RT(2) - 0.5f) * 0.22f), ctr = v3(lean.x, H, lean.z);
+          if (lod == 2) {
+            mb_paint(0xFF9A8C7C, L_BARK); limb(v3(0, -0.1f, 0), v3(lean.x, tr * 1.1f, lean.z), 0.10f, 0.08f, 3);
+            for (int k = 0; k < 3; k++) { float a = k * 1.0472f + RT(3); mb_paint(leafcol(0.80f + 0.14f * RT(5 + k), 0.05f), L_LEAF); P_.flags = VF_ALPHATEST | VF_FOLIAGE; card(v3add(ctr, v3(0, 0.1f, 0)), v3norm(v3(sinf(a) * 0.35f, 1, cosf(a) * 0.35f)), a, R * 1.18f, k, v3(ctr.x, ctr.y - R * 0.4f, ctr.z)); }
+            continue;
+          }
           mb_paint(street ? 0xFFC8BCAA : 0xFFB4A694, L_BARK);
           float tw = street ? 0.085f : 0.115f + q * 0.012f;
           if (!lod) limb(v3(0, -0.12f, 0), v3(lean.x * 0.1f, 0.12f, lean.z * 0.1f), tw * 1.7f, tw * 1.08f, 10);
@@ -117,7 +122,7 @@ void trees_init(void) {
 }
 #undef RT
 void tree_add(float x, float y, float z, int kind, int lod, uint32_t h) {
-  MB *m = &treeMB[kind][h % TREEV][lod ? 1 : 0];
+  MB *m = &treeMB[kind][h % TREEV][lod < 0 ? 0 : lod > 2 ? 2 : lod];
   float s = (kind == 2 ? 0.95f : 0.85f) + (h >> 8 & 15) * 0.024f;
   int n0 = O->n;
   mb_append_tf(O, m, m4_mul(m4_translate(x, y, z), m4_mul(m4_roty((h >> 12 & 31) * 0.2f), m4_scale(s, s * (0.92f + (h >> 17 & 7) * 0.025f), s))));

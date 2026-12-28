@@ -132,7 +132,7 @@ static void flat_label(const Pl *p, int flat, const Flat *f, char *b, int n) {
 /* ---------------------------------------------------------------- układanie mapy */
 static MapDef *md; static int gs; static u8 occ[64][64];
 static const int D4[4][3] = {{0, -1, DIR_UP}, {0, 1, DIR_DOWN}, {-1, 0, DIR_LEFT}, {1, 0, DIR_RIGHT}};
-static int gt(int x, int y) { return x < 0 || y < 0 || x >= md->w || y >= md->h ? 'x' : md->tiles[y][x]; }
+static int gt(int x, int y) { return x < 0 || y < 0 || x >= md->w || y >= md->h ? 'x' : TL(md, x, y); }
 static int floor_at(int x, int y) { int c = gt(x, y); return tile_kind(c) == K_FLOOR; }
 static int hook(int kind, int a) { if (nhak[gs] >= NHAK) return 0; hak[gs][nhak[gs]] = (Hak){(u8)kind, 0, (short)a}; return ++nhak[gs]; }
 static EntDef *ent(int type, int x, int y, int dir) {
@@ -221,7 +221,7 @@ static void copy_plan(const char *map) { /* kościół i bank: układ jak na map
   md->w = m->w; md->h = m->h; md->ceil = m->ceil; md->lampStyle = m->lampStyle; memcpy(md->tint, m->tint, sizeof md->tint);
   for (int y = 0; y < m->h; y++) memcpy(md->tiles[y], m->tiles[y], (size_t)m->w);
   for (int k = 0; k < m->nents; k++) if (m->ents[k].type == ENT_WARP) { warp(m->ents[k].x, m->ents[k].y, DA_BACK, 0); break; }
-  if (!md->nents) for (int x = 0; x < md->w; x++) if (md->tiles[md->h - 1][x] == 'D') { warp(x, md->h - 1, DA_BACK, 0); break; }
+  if (!md->nents) for (int x = 0; x < md->w; x++) if (TL(md, x, md->h - 1) == 'D') { warp(x, md->h - 1, DA_BACK, 0); break; }
 }
 
 /* sklepy z szyldem, który nie ma własnej mapy */
@@ -300,20 +300,20 @@ static void gen(const Pl *p, int from, int *ex, int *ey, int *edir) {
       if (c == '@') t = p->kind == PL_KLATKA && p->fl > 0 ? 'Q' : 'D';
       if (c == '&') t = base[0];
       if (c == '!') t = 'Q';
-      md->tiles[md->h][x] = (u8)t;
+      TL(md, x, md->h) = (u8)t;
     }
     /* drzwi: przejścia i miejsca, w których staje gracz */
     for (int i = 0; i < nm; i++) {
       int x = mk[i].x, y = mk[i].y; char c = mk[i].c;
-      if (c == '@' && md->tiles[y][x] == 'D') warp(x, y, DA_BACK, 0);
+      if (c == '@' && TL(md, x, y) == 'D') warp(x, y, DA_BACK, 0);
       if (c == '!') {
         int nth = nd++, act = p->kind == PL_KINO ? DA_SALA : DA_FLAT;
         if (act == DA_FLAT && nth >= p->per) continue;
-        md->tiles[y][x] = 'D'; warp(x, y, act, act == DA_FLAT ? p->fl * p->per + nth : nth);
+        TL(md, x, y) = 'D'; warp(x, y, act, act == DA_FLAT ? p->fl * p->per + nth : nth);
       }
-      if (c == '^' && md->tiles[y][x] == DR_STUP) { warp(x, y, DA_UP, 0); }
-      if (c == '%' && md->tiles[y][x] == DR_STDN) { warp(x, y, DA_DOWN, 0); }
-      if (c == '%' && md->tiles[y][x] == DR_MAILBOX) { EntDef *d = ent(ENT_OBJ, x, y, DIR_DOWN); if (d) d->person = hook(HK_SPIS, 0); }
+      if (c == '^' && TL(md, x, y) == DR_STUP) { warp(x, y, DA_UP, 0); }
+      if (c == '%' && TL(md, x, y) == DR_STDN) { warp(x, y, DA_DOWN, 0); }
+      if (c == '%' && TL(md, x, y) == DR_MAILBOX) { EntDef *d = ent(ENT_OBJ, x, y, DIR_DOWN); if (d) d->person = hook(HK_SPIS, 0); }
       if (c == '~') { warp(x, y, DA_LIFT, 0); }
       if (c == '&') { lx = x; ly = y; }
     }
@@ -337,7 +337,7 @@ static void gen(const Pl *p, int from, int *ex, int *ey, int *edir) {
   }
   if (dress) room_dress(md, -1);
   md->dressed = 1;
-  if (f.vacant && p->kind != PL_POKOJ) for (int y = 1; y < md->h - 1; y++) for (int x = 1; x < md->w - 1; x++) if (strchr("675u8P4", gt(x, y) < 128 ? gt(x, y) : 1) || gt(x, y) == DR_KTABLE) md->tiles[y][x] = '_'; /* puste mieszkanie: zostaje łóżko, szafa i kuchnia */
+  if (f.vacant && p->kind != PL_POKOJ) for (int y = 1; y < md->h - 1; y++) for (int x = 1; x < md->w - 1; x++) if (strchr("675u8P4", gt(x, y) < 128 ? gt(x, y) : 1) || gt(x, y) == DR_KTABLE) TL(md, x, y) = '_'; /* puste mieszkanie: zostaje łóżko, szafa i kuchnia */
   /* ludzie i rzeczy */
   switch (p->kind) {
     case PL_MIESZK: case PL_DOM: case PL_WILLA: folk_home(&f, -1); loot_grips(f.own >= 0 && !own[f.own].let); break;
@@ -923,8 +923,8 @@ void domy_init(void) {
     MapDef *m = &S.maps[S.nmaps]; memset(m, 0, sizeof *m); slotM[k] = S.nmaps++;
     snprintf(m->id, sizeof m->id, "dom_%c", 'a' + k); snprintf(m->name, sizeof m->name, "Budynek");
     m->w = m->h = 5; m->interior = 1; m->night = 120; m->ceil = 1.5f; m->dressed = 1; m->theme = TH_HOME; m->ex = -1;
-    for (int y = 0; y < 5; y++) for (int x = 0; x < 5; x++) m->tiles[y][x] = x && y && x < 4 && y < 4 ? '_' : 'Q';
-    m->tiles[4][2] = 'D'; md = m; gs = k; warp(2, 4, DA_BACK, 0); nhak[k] = nlok[k] = 0;
+    for (int y = 0; y < 5; y++) for (int x = 0; x < 5; x++) TL(m, x, y) = x && y && x < 4 && y < 4 ? '_' : 'Q';
+    TL(m, 2, 4) = 'D'; md = m; gs = k; warp(2, 4, DA_BACK, 0); nhak[k] = nlok[k] = 0;
   }
 }
 
@@ -938,21 +938,21 @@ void domy_debug(const char *a, const char *b, const char *c) {
       memset(&p, 0, sizeof p); p.kind = (u8)k; p.bld = (short)(s * 7 % ndr); p.nfl = (u8)(k == PL_KLATKA ? 3 : 8); p.per = (u8)(k == PL_KLATKA || k == PL_MIESZK ? 1 + s % 4 : k == PL_HPIETRO || k == PL_POKOJ || k == PL_HOTEL ? 8 : 1); p.fl = (u8)(k == PL_KLATKA ? s % 3 : k == PL_BIURO || k == PL_HPIETRO ? 1 + s % 7 : 0); p.flat = (short)(s % (p.per * p.nfl)); p.seed = hh((unsigned)s, (unsigned)k) | 1; p.sign = SK[s % (int)(sizeof SK / sizeof *SK)].sign; snprintf(p.adr, sizeof p.adr, "Test St. %d", s);
       H.clock = (s * 197) % 1440; pend.slot = 0; int ex, ey, ed; gen(&p, k == PL_KLATKA && p.fl ? FR_BELOW : FR_DOOR, &ex, &ey, &ed); n++;
       static u8 seen[64][64]; static short q[4096][2]; int r = 0, m = 0; memset(seen, 0, sizeof seen); q[m][0] = (short)ex; q[m++][1] = (short)ey; seen[ey][ex] = 1;
-      while (r < m) { int x = q[r][0], y = q[r++][1]; for (int j = 0; j < 4; j++) { int u = x + D4[j][0], v = y + D4[j][1]; if (u < 0 || v < 0 || u >= md->w || v >= md->h || seen[v][u] || tile_move_solid(md->tiles[v][u])) continue; seen[v][u] = 1; q[m][0] = (short)u; q[m++][1] = (short)v; } }
+      while (r < m) { int x = q[r][0], y = q[r++][1]; for (int j = 0; j < 4; j++) { int u = x + D4[j][0], v = y + D4[j][1]; if (u < 0 || v < 0 || u >= md->w || v >= md->h || seen[v][u] || tile_move_solid(TL(md, u, v))) continue; seen[v][u] = 1; q[m][0] = (short)u; q[m++][1] = (short)v; } }
       for (int i = 0; i < md->nents; i++) { EntDef *d = &md->ents[i]; int ok = 0, rr = d->type == ENT_WARP ? 1 : 2; for (int v = d->y - rr; v <= d->y + rr; v++) for (int u = d->x - rr; u <= d->x + rr; u++) if (u >= 0 && v >= 0 && u < 64 && v < 64 && seen[v][u]) ok = 1; if (!ok) { bad++; printf("[domy] %s ziarno %d: brak dojścia do %d,%d (typ %d)\n", N[k], s, d->x, d->y, d->type); } }
-      if (tile_solid(md->tiles[ey][ex])) { bad++; printf("[domy] %s ziarno %d: wejście w ścianie\n", N[k], s); }
+      if (tile_solid(TL(md, ex, ey))) { bad++; printf("[domy] %s ziarno %d: wejście w ścianie\n", N[k], s); }
     }
     printf("[domy] planów %d, problemów %d%s\n", n, bad, bad ? " BŁĄD" : ""); { int vv = var_find("TEST_DOMY", 1); if (vv >= 0) H.vars[vv] = !bad; } W.map = map; W.px = px; W.pz = pz; return;
   }
   if (!strcmp(a, "ludzie") || !strcmp(a, "do")) { /* spis ludzi we wnętrzu; do N: stań przed N-tym */
     int n = 0, want = !strcmp(a, "do") ? atoi(b) : -1; float dst = atof(c) > 0 ? (float)atof(c) : 1.5f;
     for (int i = 0; i < W.n; i++) { Ent *e = &W.ents[i]; Lok *l = lokator(e); if (!l) continue; char nm[64]; full_name(&l->o, nm, sizeof nm); if (want < 0) printf("[domy] %d %s (%s) stan %d poz %.1f,%.1f lezy %d siedzi %d\n", n, nm, people_job(&l->o), l->st, e->x, e->z, e->d->lie, e->d->seat);
-      if (n++ == want) { for (int k = 0; k < 16; k++) { float g = e->ang + (k & 1 ? -1 : 1) * (k + 1) / 2 * 0.39f, x = e->x + sinf(g) * dst, z = e->z + cosf(g) * dst; if (tile_move_solid(S.maps[W.map].tiles[(int)floorf(z)][(int)floorf(x)]) || !world_los(x, z, e->x, e->z)) continue; W.px = x; W.pz = z; W.yaw = atan2f(e->x - x, e->z - z); W.pitch = -0.25f; break; } } }
+      if (n++ == want) { for (int k = 0; k < 16; k++) { float g = e->ang + (k & 1 ? -1 : 1) * (k + 1) / 2 * 0.39f, x = e->x + sinf(g) * dst, z = e->z + cosf(g) * dst; if (tile_move_solid(TL(&S.maps[W.map], (int)floorf(x), (int)floorf(z))) || !world_los(x, z, e->x, e->z)) continue; W.px = x; W.pz = z; W.yaw = atan2f(e->x - x, e->z - z); W.pitch = -0.25f; break; } } }
     return;
   }
   if (!strcmp(a, "drzwi") || !strcmp(a, "mebel")) { /* drzwi N: stań pod N-tym przejściem; mebel N: pod N-tym uchwytem (schowek, łóżko, szuflady) */
     int n = 0; const MapDef *m = &S.maps[W.map]; if (here() < 0) return;
-    for (int i = 0; i < m->nents; i++) { const EntDef *d = &m->ents[i]; if ((!strcmp(a, "drzwi") ? d->type == ENT_WARP : d->type == ENT_OBJ && d->person) && n++ == atoi(b)) for (int k = 0; k < 4; k++) { int x = d->x + D4[k][0], y = d->y + D4[k][1]; if (x < 0 || y < 0 || x >= m->w || y >= m->h || tile_move_solid(m->tiles[y][x])) continue; W.px = x + 0.5f; W.pz = y + 0.5f; W.yaw = atan2f((float)-D4[k][0], (float)-D4[k][1]); W.pitch = -0.1f; return; } }
+    for (int i = 0; i < m->nents; i++) { const EntDef *d = &m->ents[i]; if ((!strcmp(a, "drzwi") ? d->type == ENT_WARP : d->type == ENT_OBJ && d->person) && n++ == atoi(b)) for (int k = 0; k < 4; k++) { int x = d->x + D4[k][0], y = d->y + D4[k][1]; if (x < 0 || y < 0 || x >= m->w || y >= m->h || tile_move_solid(TL(m, x, y))) continue; W.px = x + 0.5f; W.pz = y + 0.5f; W.yaw = atan2f((float)-D4[k][0], (float)-D4[k][1]); W.pitch = -0.1f; return; } }
     return;
   }
   if (!strcmp(a, "stan")) { int vv = var_find("TEST_DOMY", 1); if (vv >= 0) H.vars[vv] = nown * 100 + here() + 1; printf("[domy] mieszkań %d, wnętrze %d, mapa %s %.1f,%.1f schowek %d\n", nown, here(), S.maps[W.map].id, W.px, W.pz, nown ? own[0].box.cash : 0); return; }

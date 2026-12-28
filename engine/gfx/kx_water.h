@@ -34,11 +34,22 @@ typedef struct {
   float ring[KXWA_NRING][4];            /* x, z, wiek, siła */
   float boat[KXWA_NBOAT][8]; int nboat; /* x, z, kierunek x, z; prędkość, długość, szerokość, poziom */
   float river[4], sea[4];               /* barwa rozproszenia i mętność (na jednostkę drogi) */
-  uint8_t *blk; int bw, bh;             /* bloki 16×16 kafli z wodą (odrzucanie) */
+  uint8_t *blk; int bw, bh;             /* bloki z wodą (odrzucanie) */
+  float bs; int8_t *bly;                /* bok bloku i jego poziom * 2 (NULL: wszędzie ok. -1) */
+  uint16_t *lv16; float lv0, lv1;       /* poziom lustra w 16 bitach i zakres; NULL = kanał poziomu w tex */
 } KxWater;
+/* Gotowe pole (duże mapy): gra sama podaje odległość od brzegu i poziom, moduł liczy resztę. Tablice w * h, próbka i leży w x0 + i / q. */
+typedef struct {
+  int w, h; float x0, z0, q;
+  const float *sd, *lv;                 /* odległość od brzegu (> 0 woda), poziom lustra */
+  const uint8_t *kind;                  /* bity: 1 duży akwen, 2 brzeg murowany */
+  const int8_t *flow; int fw, fh;       /* nurt (x, z) * 60, własna siatka fw * fh na całe pole; NULL = stoi */
+  float (*bed)(void *ctx, float x, float z); void *ctx; /* teren pod wodą */
+} KxWaterField;
 KxWater *kxwa(void);                    /* stan dla renderera; w == 0: brak wody */
 
 void kxwa_build(const KxWaterTile *t, int w, int h, float x0, float z0);
+void kxwa_field(const KxWaterField *f);
 void kxwa_clear(void);
 void kxwa_color(const float *river, const float *sea);
 void kxwa_update(float dt, float wind, float dirX, float dirZ);

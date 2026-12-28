@@ -174,7 +174,7 @@ static const short SMALL[TH_COUNT][7] = {
 static u8 res[RM][RM];
 static MapDef *M_;
 static int in_map(int x, int z) { return x >= 0 && z >= 0 && x < M_->w && z < M_->h; }
-static int tl(int x, int z) { return in_map(x, z) ? M_->tiles[z][x] : 'x'; }
+static int tl(int x, int z) { return in_map(x, z) ? TL(M_, x, z) : 'x'; }
 static int knd(int x, int z) { return tile_kind(tl(x, z)); }
 static void rsv(int x, int z, int v) { if (in_map(x, z) && res[z][x] < v) res[z][x] = (u8)v; }
 static const int D4[4][2] = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
@@ -186,7 +186,7 @@ int room_brick(const MapDef *m, int c) {
 }
 int room_wall_window(const MapDef *m, int tx, int tz, int nx, int nz) { /* czy na tej ścianie jest okno na ulicę (te same reguły co w city.c) */
   uint32_t h = H32(tx, tz, nx * 3 + nz * 7);
-  int c = m->tiles[tz][tx];
+  int c = TL(m, tx, tz);
   if (c != 'i' && c != 'j' && c != 'Q' && !room_brick(m, c)) return 0;
   return (tx == 0 || tz == 0 || tx == m->w - 1 || tz == m->h - 1) && ((tx + tz) & 1) && h % 5 != 1;
 }
@@ -268,7 +268,7 @@ void room_dress(MapDef *m, int mi) {
   if (mi >= 0) reserve_scripts(m, mi);
   uint32_t seed = seed_of(m); int area = 0, wallN = 0, midN = 0, wins = room_windows(m);
   static struct { short x, z, wall; uint32_t k; } cand[RM * RM]; int nc = 0, cnt[256] = {0}, hasTile = 0;
-  for (int z = 0; z < m->h; z++) for (int x = 0; x < m->w; x++) { int c = m->tiles[z][x]; if (c == 'q') hasTile = 1; if (c >= DR_FIRST) cnt[c]++; } /* co mapa już ma, liczy się do limitu */
+  for (int z = 0; z < m->h; z++) for (int x = 0; x < m->w; x++) { int c = TL(m, x, z); if (c == 'q') hasTile = 1; if (c >= DR_FIRST) cnt[c]++; } /* co mapa już ma, liczy się do limitu */
   for (int z = 1; z < m->h - 1; z++) for (int x = 1; x < m->w - 1; x++) {
     if (knd(x, z) != K_FLOOR) continue;
     area++;
@@ -296,11 +296,11 @@ void room_dress(MapDef *m, int mi) {
     }
     if (!tot) continue;
     int r = (int)(h % (uint32_t)tot), pk = 0; while (r >= w[pk]) r -= w[pk++];
-    int c = D->p[pk].code, old = m->tiles[z][x], old2 = 0, solid = c != 'X' && c != 'k';
-    m->tiles[z][x] = (u8)c;
-    if (c == DR_POOL) { old2 = m->tiles[z][x + 1]; m->tiles[z][x + 1] = DR_FILL; }
+    int c = D->p[pk].code, old = TL(m, x, z), old2 = 0, solid = c != 'X' && c != 'k';
+    TL(m, x, z) = (u8)c;
+    if (c == DR_POOL) { old2 = TL(m, x + 1, z); TL(m, x + 1, z) = DR_FILL; }
     int now = solid ? reachable() : conn, lost = tile_solid(c) ? (c == DR_POOL ? 2 : 1) : 0;
-    if (solid && now != conn - lost) { m->tiles[z][x] = (u8)old; if (old2) m->tiles[z][x + 1] = (u8)old2; continue; }
+    if (solid && now != conn - lost) { TL(m, x, z) = (u8)old; if (old2) TL(m, x + 1, z) = (u8)old2; continue; }
     conn = now; cnt[c]++; if (wall) wantW--; else wantF--;
     for (int k = 0; k < 4; k++) if (!wall || knd(x + D4[k][0], z + D4[k][1]) != K_FLOOR || is_wall(x - D4[k][0], z - D4[k][1])) { rsv(x + D4[k][0], z + D4[k][1], 1); if (c == DR_POOL) rsv(x + 1 + D4[k][0], z + D4[k][1], 1); }
     if (!wall) for (int a = -1; a <= 1; a += 2) for (int b = -1; b <= 1; b += 2) rsv(x + a, z + b, 1);

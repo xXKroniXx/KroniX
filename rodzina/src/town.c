@@ -5,6 +5,7 @@
 #include "woda.h"
 #include "kx_water.h"
 #include "kx_prof.h"
+#include "miasto.h"
 
 #define CHS 16.0f
 MB *O;
@@ -20,12 +21,13 @@ static signed char sNS[MAX_MAP_H][MAX_MAP_W], sEW[MAX_MAP_H][MAX_MAP_W]; /* ulic
 static short pgrid[MAX_MAP_H][MAX_MAP_W];               /* próbka drogi krzywoliniowej + 1 */
 static GMesh farMesh;
 
-int TT(int x, int z) { return !Tm || x < 0 || z < 0 || x >= Tm->w || z >= Tm->h ? 'x' : Tm->tiles[z][x]; }
-int town_bld_at(int x, int z) { return !Tm || x < 0 || z < 0 || x >= Tm->w || z >= Tm->h ? -1 : bid[z][x] - 1; }
+int TT(int x, int z) { return !Tm || x < 0 || z < 0 || x >= Tm->w || z >= Tm->h ? 'x' : TL(Tm, x, z); }
+int town_bld_at(int x, int z) { return !Tm || Mi || x < 0 || z < 0 || x >= Tm->w || z >= Tm->h ? -1 : bid[z][x] - 1; }
 int town_active(void) { return Tm && &S.maps[W.map] == Tm; }
 
 const char *town_street_name(float x, float z, int ns) {
   int ix = (int)floorf(x), iz = (int)floorf(z);
+  if (Mi) return NULL;
   if (!Tm || ix < 0 || iz < 0 || ix >= Tm->w || iz >= Tm->h) return NULL;
   int k = (ns ? sNS : sEW)[iz][ix] - 1;
   return k >= 0 ? G->st[k].name : NULL;
@@ -62,6 +64,7 @@ static float hraw(int x, int z) {
   return s + G->hm[z * G->hw + x] / 200.0f;
 }
 float town_terrain(float x, float z) {
+  if (Mi) return mi_terrain(x, z);
   if (!G) return 0;
   int ix = (int)floorf(x), iz = (int)floorf(z);
   if (TT(ix, iz) == '~') return 0; /* dno: kxwa_bed */
@@ -150,7 +153,7 @@ static void path_init(void) {
 }
 int path_query(float x, float z, int typ, float *h, float *lat, float *dx, float *dz, int *pi) {
   int ix = (int)floorf(x), iz = (int)floorf(z);
-  if (!Tm || ix < 0 || iz < 0 || ix >= Tm->w || iz >= Tm->h || !pgrid[iz][ix]) return 0;
+  if (!Tm || Mi || ix < 0 || iz < 0 || ix >= Tm->w || iz >= Tm->h || !pgrid[iz][ix]) return 0;
   int e = pgrid[iz][ix] - 1;
   PathRT *r = &Tpath[e / 1000];
   if (typ && r->typ != typ) return 0;
@@ -186,6 +189,7 @@ int town_path_pt(int i, float s, float *x, float *y, float *z, float *dx, float 
 }
 
 float town_ground(float x, float y, float z) {
+  if (Mi) return mi_ground(x, y, z);
   int wt = TT((int)floorf(x), (int)floorf(z)), wet = wt == '~' || (woda_deck(wt) && y < -0.45f && y > -50);
   float g = wet ? kxwa_bed(x, z) : town_terrain(x, z) + walk_h(x, z), h, lat;
   if (path_query(x, z, 'H', &h, &lat, NULL, NULL, NULL)) {
@@ -234,7 +238,7 @@ int town_light_state(int node, int ns) {
 }
 /* pasy dla pieszych (te same, które maluje road_tile): 1 = przez ulicę biegnącą wzdłuż z (idzie się po x), 2 = przez ulicę wzdłuż x, 0 = zwykła jezdnia */
 int town_zebra(int x, int z) {
-  if (!Tm || !G || x < 0 || z < 0 || x >= Tm->w || z >= Tm->h) return 0;
+  if (!Tm || !G || Mi || x < 0 || z < 0 || x >= Tm->w || z >= Tm->h) return 0;
   int a = sNS[z][x] - 1, b = sEW[z][x] - 1;
   if (a < 0 || b < 0) return 0;
   const CStreet *n = &G->st[a], *e = &G->st[b];
@@ -640,8 +644,8 @@ static void ground_tile(int x, int z) {
   }
 }
 static int in_chunk(float x, float z, int cx, int cz) { return (int)floorf(x / CHS) == cx && (int)floorf(z / CHS) == cz; }
-void town_rebuild(float x, float z) { kxs_invalidate(&Ts, x, z); }
-int town_stale(float x, float z) { return kxs_stale(&Ts, x, z); }
+void town_rebuild(float x, float z) { if (Mi) { mi_rebuild(x, z); return; } kxs_invalidate(&Ts, x, z); }
+int town_stale(float x, float z) { if (Mi) return mi_stale(x, z); return kxs_stale(&Ts, x, z); }
 static void town_chunk(void *ctx, int cx, int cz, int lod, MB *out) {
   (void)ctx;
   O = out;
@@ -802,7 +806,8 @@ static void ground_map(const MapDef *m) {
 void town_build(MapDef *m, KxColl *coll) {
   int idx = (int)(m - S.maps);
   Tm = m;
-  G = m->city;
+  G = m->city; Mi = NULL;
+  if (G->mi) { builtMap = -1; mi_build(m, coll); return; }
   if (builtMap == idx) return;
   builtMap = idx;
   memset(bid, 0, sizeof bid); memset(sNS, 0, sizeof sNS); memset(sEW, 0, sizeof sEW);
@@ -854,6 +859,7 @@ void town_build(MapDef *m, KxColl *coll) {
   }
 }
 void town_stream(float x, float z, int sync) {
+  if (Mi) { mi_stream(x, z, sync); return; }
   float R = g_cfg.detail < 0.7f ? 34 : 46; /* zasięg pełnego szczegółu */
   int n = kxs_update(&Ts, x, z, R, sync ? 999 : 1);
   if (sync && KX_ENV("KX_STAT")) {
@@ -864,8 +870,9 @@ void town_stream(float x, float z, int sync) {
   }
 }
 const unsigned char *town_ray_skip(void) { static unsigned char k[256]; k[L_FENCE] = k[L_GRATE] = k[L_SKYLINE] = k[L_FOLIAGE] = k[L_LEAF] = k[L_FIR] = k[L_WATER] = 1; return k; } /* siatki, kraty i liście: kula leci dalej */
-int town_ray(V3 a, V3 b, KxRayHit *h) { return kxs_loaded(&Ts, b.x, b.z) ? kxs_ray(&Ts, a, b, h) : -1; }
+int town_ray(V3 a, V3 b, KxRayHit *h) { if (Mi) return mi_ray(a, b, h); return kxs_loaded(&Ts, b.x, b.z) ? kxs_ray(&Ts, a, b, h) : -1; }
 void town_draw(float maxD) {
+  if (Mi) { mi_draw(maxD); return; }
   kxs_draw(&Ts, maxD);
   r_draw(&farMesh, NULL, 0);
 }

@@ -154,8 +154,8 @@ static void cast_around(void) { /* świadkowie: kamera ma ich omijać */
 /* ---------------------------------------------------------------- miejsca i droga */
 static int nav_cost(void *ctx, int x, int z) {
   const MapDef *m = (const MapDef *)ctx;
-  if (x < 0 || z < 0 || x >= m->w || z >= m->h || tile_solid(m->tiles[z][x]) || kxc_overlap(city_coll(), x + 0.5f, z + 0.5f, 0.17f, KXC_SOLID)) return 0;
-  int c = m->tiles[z][x];
+  if (x < 0 || z < 0 || x >= m->w || z >= m->h || tile_solid(TL(m, x, z)) || kxc_overlap(city_coll(), x + 0.5f, z + 0.5f, 0.17f, KXC_SOLID)) return 0;
+  int c = TL(m, x, z);
   return m->city && (c == '.' || c == '+') ? 3 : 1;
 }
 static int spot_free(float x, float z, float r) {
@@ -182,11 +182,11 @@ static int nearest_door(float x, float z, float *ox, float *oz) {
   const MapDef *m = &S.maps[W.map]; float b = 1e9f;
   if (m->city) return 0;
   for (int j = 0; j < m->h; j++) for (int i = 0; i < m->w; i++) {
-    if (m->tiles[j][i] != 'D') continue;
+    if (TL(m, i, j) != 'D') continue;
     static const int N[4][2] = {{0, -1}, {0, 1}, {1, 0}, {-1, 0}};
     for (int k = 0; k < 4; k++) {
       int nx = i + N[k][0], nz = j + N[k][1];
-      if (nx < 0 || nz < 0 || nx >= m->w || nz >= m->h || tile_solid(m->tiles[nz][nx])) continue;
+      if (nx < 0 || nz < 0 || nx >= m->w || nz >= m->h || tile_solid(TL(m, nx, nz))) continue;
       float d = (nx + 0.5f - x) * (nx + 0.5f - x) + (nz + 0.5f - z) * (nz + 0.5f - z);
       if (d < b) { b = d; *ox = nx + 0.5f - N[k][0] * 0.32f; *oz = nz + 0.5f - N[k][1] * 0.32f; }
     }

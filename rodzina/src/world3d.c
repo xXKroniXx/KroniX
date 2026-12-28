@@ -15,7 +15,7 @@ static MapDef *M(void) { return &S.maps[W.map]; }
 int tile_at(int x, int z) {
   MapDef *m = M();
   if (x < 0 || z < 0 || x >= m->w || z >= m->h) return 'x';
-  return m->tiles[z][x];
+  return TL(m, x, z);
 }
 
 int world_solid_at(float x, float z) { return tile_solid(tile_at((int)floorf(x), (int)floorf(z))); }
@@ -499,7 +499,7 @@ int shop_enter(int sign, float x, float z, float yaw) {
     static const int D[4][3] = {{0, -1, DIR_UP}, {0, 1, DIR_DOWN}, {-1, 0, DIR_LEFT}, {1, 0, DIR_RIGHT}};
     for (int k = 0; k < 4; k++) {
       int nx = d->x + D[k][0], ny = d->y + D[k][1];
-      if (nx < 0 || ny < 0 || nx >= md->w || ny >= md->h || tile_solid(md->tiles[ny][nx])) continue;
+      if (nx < 0 || ny < 0 || nx >= md->w || ny >= md->h || tile_solid(TL(md, nx, ny))) continue;
       ex = nx; ey = ny; dir = D[k][2];
       break;
     }
@@ -583,8 +583,8 @@ int world_reach_test(void) {
     #define ADDS(a, b) do { int dup = 0; for (int k_ = 0; k_ < ns; k_++) dup |= sx[k_] == (a) && sz[k_] == (b); if (!dup && ns < 64) { sx[ns] = (a); sz[ns++] = (b); } } while (0)
     for (int k = 0; k < S.nmaps; k++) for (int i = 0; i < S.maps[k].nents; i++) if (S.maps[k].ents[i].type == ENT_WARP && S.maps[k].ents[i].toMap == mi) ADDS(S.maps[k].ents[i].toX, S.maps[k].ents[i].toY);
     for (int i = 0; i < S.ncmds; i++) if (S.cmds[i].op == OP_WARP && S.cmds[i].i[0] == mi) ADDS(S.cmds[i].i[1], S.cmds[i].i[2]);
-    for (int i = 0; i < m->nents; i++) if (m->ents[i].type == ENT_WARP && m->ents[i].toMap == WARP_BACK) for (int k = 0; k < 4; k++) { int a = m->ents[i].x + (k == 0) - (k == 1), b = m->ents[i].y + (k == 2) - (k == 3); if (a >= 0 && b >= 0 && a < m->w && b < m->h && !tile_solid(m->tiles[b][a])) ADDS(a, b); }
-    if (!ns) for (int z = 0; z < m->h && !ns; z++) for (int x = 0; x < m->w && !ns; x++) if (m->tiles[z][x] == 'D') for (int k = 0; k < 4; k++) { int a = x + (k == 0) - (k == 1), b = z + (k == 2) - (k == 3); if (a >= 0 && b >= 0 && a < m->w && b < m->h && !tile_solid(m->tiles[b][a])) ADDS(a, b); } /* wejście z kodu gry */
+    for (int i = 0; i < m->nents; i++) if (m->ents[i].type == ENT_WARP && m->ents[i].toMap == WARP_BACK) for (int k = 0; k < 4; k++) { int a = m->ents[i].x + (k == 0) - (k == 1), b = m->ents[i].y + (k == 2) - (k == 3); if (a >= 0 && b >= 0 && a < m->w && b < m->h && !tile_solid(TL(m, a, b))) ADDS(a, b); }
+    if (!ns) for (int z = 0; z < m->h && !ns; z++) for (int x = 0; x < m->w && !ns; x++) if (TL(m, x, z) == 'D') for (int k = 0; k < 4; k++) { int a = x + (k == 0) - (k == 1), b = z + (k == 2) - (k == 3); if (a >= 0 && b >= 0 && a < m->w && b < m->h && !tile_solid(TL(m, a, b))) ADDS(a, b); } /* wejście z kodu gry */
     if (!ns) continue;
     world_load_map(mi, sx[0], sz[0], 0);
     int n = 0, r = 0, freeC = 0; memset(seen, 0, sizeof seen);
@@ -899,6 +899,8 @@ static REnv env_for_map(const MapDef *m) {
   }
   /* na zewnątrz wszystko liczy pogoda silnika: wysokość słońca, chmury, mgła, wilgoć, śnieg */
   kxw_env(&g_wx, H.clock / 60.0f, game_doy(), &e);
+  if (town_wide()) e.fogDensity *= g_cfg.detail < 0.7f ? 0.62f : 0.42f; /* duże miasto widać na kilometr, nie na jedną przecznicę */
+  g_viewFar = town_wide() ? CLAMP(3.4f / e.fogDensity, 300, 1600) : 450;
   return e;
 }
 

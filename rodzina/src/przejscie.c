@@ -87,7 +87,7 @@ static V3 leaf_pt(float r, float off, float y) { float c = cosf(P.th), s = sinf(
 static int room_door_near(const MapDef *m, float x, float z, float yaw, float r, DoorSpot *o) {
   static const int D[4][2] = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}}; int ok = 0; float bd = r;
   for (int tz = (int)floorf(z) - 2; tz <= (int)floorf(z) + 2; tz++) for (int tx = (int)floorf(x) - 2; tx <= (int)floorf(x) + 2; tx++) for (int k = 0; k < 4; k++) {
-    int nx = tx + D[k][0], nz = tz + D[k][1]; DoorSpot q; if (nx < 0 || nz < 0 || nx >= m->w || nz >= m->h || tile_solid(m->tiles[nz][nx]) || !city_room_door(m, tx, tz, D[k][0], D[k][1], &q)) continue;
+    int nx = tx + D[k][0], nz = tz + D[k][1]; DoorSpot q; if (nx < 0 || nz < 0 || nx >= m->w || nz >= m->h || tile_solid(TL(m, nx, nz)) || !city_room_door(m, tx, tz, D[k][0], D[k][1], &q)) continue;
     float dx = q.x - x, dz = q.z - z, d = sqrtf(dx * dx + dz * dz); if (dx * q.nx + dz * q.nz > 0) continue;
     if (yaw < 90 && d > 0.05f && -q.nx * sinf(yaw) - q.nz * cosf(yaw) < 0.25f) continue;
     if (d < bd) { bd = d; *o = q; ok = 1; }

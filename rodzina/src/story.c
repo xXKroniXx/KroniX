@@ -559,7 +559,12 @@ static int parse_city_line(MapDef *m, const char *c) {
   int k = -1;
   for (int i = 0; i < 13; i++) if (!strcmp(c, KW[i])) k = i;
   if (k < 0) return 0;
-  if (!m->city) m->city = (CityDef *)calloc(1, sizeof(CityDef));
+  if (!m->city) {
+    CityDef *n = m->city = (CityDef *)calloc(1, sizeof(CityDef));
+#define CAP(f, N) n->f = calloc(N, sizeof *n->f)
+    CAP(st, CM_STREET); CAP(pt, CM_PT); CAP(path, CM_PATH); CAP(node, CM_NODE); CAP(edge, CM_EDGE); CAP(b, CM_BLD); CAP(rail, CM_RAIL); CAP(sta, CM_STATION); CAP(deco, CM_DECO); CAP(fence, CM_FENCE);
+#undef CAP
+  }
   CityDef *g = m->city;
 #define ROOM(n, cap) if (g->n >= (cap)) { err("za dużo wpisów '%s'", c); return 1; }
   switch (k) {
@@ -728,7 +733,7 @@ static void parse_tiles_line(char *line) {
   }
   for (int x = 0; x < L && x < MAX_MAP_W; x++) {
     if (!tile_valid(line[x])) { char b[2] = {line[x], 0}; err("nieznany kafelek '%s'", b); }
-    curMap->tiles[curMapRows][x] = (u8)line[x];
+    TL(curMap, x, curMapRows) = (u8)line[x];
   }
   curMapRows++;
 }
@@ -936,7 +941,7 @@ int story_load(const char *text) {
         int m = map_resolve(c->s[1], &x, &y);
         if (m < 0) err("nieznane miejsce '%s'", c->s[1]);
         else if (x < 0 || y < 0 || x >= S.maps[m].w || y >= S.maps[m].h) err("miejsce poza mapą '%s'", c->s[1]);
-        else if ((c->n == MI_REACH || c->n == MI_ACTOR || c->n == MI_PLACE || c->n == MI_GO) && tile_solid(S.maps[m].tiles[y][x])) warn("cel misji albo aktor na ścianie: %s", c->s[1]);
+        else if ((c->n == MI_REACH || c->n == MI_ACTOR || c->n == MI_PLACE || c->n == MI_GO) && tile_solid(TL(&S.maps[m], x, y))) warn("cel misji albo aktor na ścianie: %s", c->s[1]);
         if (c->s[2] && c->n == MI_NPCCAR) { x = c->i[4]; y = c->i[5]; if (map_resolve(c->s[2], &x, &y) < 0) err("nieznane miejsce '%s'", c->s[2]); }
       }
     }
@@ -970,13 +975,13 @@ int story_load(const char *text) {
         if (e->toMap < 0) { char b[120]; snprintf(b, sizeof b, "%s z %s", e->sprite, where); err("nieznana mapa docelowa '%s'", b); }
         else {
           MapDef *t = &S.maps[e->toMap];
-          if (e->toX < 0 || e->toY < 0 || e->toX >= t->w || e->toY >= t->h || tile_solid(t->tiles[e->toY][e->toX])) {
+          if (e->toX < 0 || e->toY < 0 || e->toX >= t->w || e->toY >= t->h || tile_solid(TL(t, e->toX, e->toY))) {
             char b[120]; snprintf(b, sizeof b, "%s -> %s (%d,%d)", where, t->id, e->toX, e->toY);
             err("cel przejścia na ścianie/poza mapą: %s", b);
           }
         }
       }
-      if ((e->type == ENT_NPC || e->type == ENT_MOB) && e->x < md->w && e->y < md->h && tile_solid(md->tiles[e->y][e->x]))
+      if ((e->type == ENT_NPC || e->type == ENT_MOB) && e->x < md->w && e->y < md->h && tile_solid(TL(md, e->x, e->y)))
         warn("postać stoi na ścianie: %s", where);
     }
   }

@@ -7,7 +7,7 @@
 typedef struct { float x, z, hx, hz, c, s, r; unsigned mask; int box; unsigned saved; /* maska wyłączonego kształtu */ } Shape;
 typedef struct { int shape, next; } Link;
 struct KxColl {
-  int w, h;
+  int w, h; float k; /* kratek na jednostkę: 1, a na mapach kilkukilometrowych 0,5 */
   int *head;          /* pierwszy link w kubełku */
   Shape *sh; int nsh, csh;
   Link *ln; int nln, cln;
@@ -16,6 +16,8 @@ struct KxColl {
 KxColl *kxc_create(int w, int h) {
   KxColl *c = calloc(1, sizeof *c);
   if (!c) return NULL;
+  c->k = (double)w * h > 1.5e6 ? 0.5f : 1;
+  w = (int)ceilf(w * c->k); h = (int)ceilf(h * c->k);
   c->w = w > 1 ? w : 1; c->h = h > 1 ? h : 1;
   c->head = malloc(sizeof(int) * c->w * c->h);
   kxc_clear(c);
@@ -33,7 +35,7 @@ void kxc_clear(KxColl *c) {
 int kxc_count(const KxColl *c) { return c ? c->nsh : 0; }
 
 static void insert(KxColl *c, int id, float x0, float z0, float x1, float z1) {
-  int ix0 = (int)floorf(x0), iz0 = (int)floorf(z0), ix1 = (int)floorf(x1), iz1 = (int)floorf(z1);
+  int ix0 = (int)floorf((x0) * c->k), iz0 = (int)floorf((z0) * c->k), ix1 = (int)floorf((x1) * c->k), iz1 = (int)floorf((z1) * c->k);
   if (ix0 < 0) ix0 = 0;
   if (iz0 < 0) iz0 = 0;
   if (ix1 >= c->w) ix1 = c->w - 1;
@@ -65,7 +67,7 @@ void kxc_box(KxColl *c, float cx, float cz, float hx, float hz, float yaw, unsig
 }
 
 int kxc_enable(KxColl *c, float x, float z, int on) {
-  int ix = (int)floorf(x), iz = (int)floorf(z), n = 0;
+  int ix = (int)floorf((x) * c->k), iz = (int)floorf((z) * c->k), n = 0;
   if (!c || ix < 0 || iz < 0 || ix >= c->w || iz >= c->h) return 0;
   for (int l = c->head[iz * c->w + ix]; l >= 0; l = c->ln[l].next) {
     Shape *s = &c->sh[c->ln[l].shape];
@@ -109,7 +111,7 @@ static int push(const Shape *s, float x, float z, float r, float *ox, float *oz)
 }
 
 int kxc_near(const KxColl *c, float x, float z, float r, unsigned mask, KxcNear *o, int max) {
-  int n = 0, ix0 = (int)floorf(x - r), iz0 = (int)floorf(z - r), ix1 = (int)floorf(x + r), iz1 = (int)floorf(z + r);
+  int n = 0, ix0 = (int)floorf((x - r) * c->k), iz0 = (int)floorf((z - r) * c->k), ix1 = (int)floorf((x + r) * c->k), iz1 = (int)floorf((z + r) * c->k);
   if (!c) return 0;
   for (int iz = iz0 < 0 ? 0 : iz0; iz <= iz1 && iz < c->h; iz++)
     for (int ix = ix0 < 0 ? 0 : ix0; ix <= ix1 && ix < c->w; ix++)
@@ -129,7 +131,7 @@ int kxc_near(const KxColl *c, float x, float z, float r, unsigned mask, KxcNear 
 
 int kxc_overlap(const KxColl *c, float x, float z, float r, unsigned mask) {
   if (!c) return 0;
-  int ix0 = (int)floorf(x - r), iz0 = (int)floorf(z - r), ix1 = (int)floorf(x + r), iz1 = (int)floorf(z + r);
+  int ix0 = (int)floorf((x - r) * c->k), iz0 = (int)floorf((z - r) * c->k), ix1 = (int)floorf((x + r) * c->k), iz1 = (int)floorf((z + r) * c->k);
   for (int iz = iz0; iz <= iz1; iz++)
     for (int ix = ix0; ix <= ix1; ix++) {
       if (ix < 0 || iz < 0 || ix >= c->w || iz >= c->h) continue;
@@ -147,7 +149,7 @@ int kxc_resolve(const KxColl *c, float *x, float *z, float r, unsigned mask) {
   int moved = 0;
   for (int it = 0; it < 3; it++) {
     int any = 0;
-    int ix0 = (int)floorf(*x - r), iz0 = (int)floorf(*z - r), ix1 = (int)floorf(*x + r), iz1 = (int)floorf(*z + r);
+    int ix0 = (int)floorf((*x - r) * c->k), iz0 = (int)floorf((*z - r) * c->k), ix1 = (int)floorf((*x + r) * c->k), iz1 = (int)floorf((*z + r) * c->k);
     for (int iz = iz0; iz <= iz1; iz++)
       for (int ix = ix0; ix <= ix1; ix++) {
         if (ix < 0 || iz < 0 || ix >= c->w || iz >= c->h) continue;

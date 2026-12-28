@@ -1255,7 +1255,7 @@ static void map_entry(int map, int *x, int *y, int *dir) {
   if (m->ex >= 0) { *x = m->ex; *y = m->ey; return; }
   for (int yy = 1; yy < m->h - 1; yy++)
     for (int xx = 1; xx < m->w - 1; xx++)
-      if (!tile_solid(m->tiles[yy][xx])) { *x = xx; *y = yy; return; }
+      if (!tile_solid(TL(m, xx, yy))) { *x = xx; *y = yy; return; }
   *x = *y = 1;
 }
 
@@ -1315,7 +1315,7 @@ static int mission_start(int type, int target, const int *team, int n, int soldi
   int cx[512], cz[512], nc = 0;
   for (int y = 1; y < m->h - 1 && nc < 512; y++)
     for (int x = 1; x < m->w - 1 && nc < 512; x++) {
-      if (tile_solid(m->tiles[y][x])) continue;
+      if (tile_solid(TL(m, x, y))) continue;
       int dx = x - ex, dy = y - ey;
       if (dx * dx + dy * dy < 49) continue;
       int occupied = 0;
@@ -1350,7 +1350,7 @@ static int mission_start(int type, int target, const int *team, int n, int soldi
     int ax = ex, az = ey;
     for (; slot < 10; slot++) {
       int tx = ex + offs[slot][0], tz = ey + offs[slot][1];
-      if (tx > 0 && tz > 0 && tx < m->w && tz < m->h && !tile_solid(m->tiles[tz][tx])) { ax = tx; az = tz; slot++; break; }
+      if (tx > 0 && tz > 0 && tx < m->w && tz < m->h && !tile_solid(TL(m, tx, tz))) { ax = tx; az = tz; slot++; break; }
     }
     world_spawn(ally, ax, az, 1);
     MS.ent[MS.n] = W.n - 1;

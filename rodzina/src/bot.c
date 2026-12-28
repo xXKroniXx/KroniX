@@ -26,7 +26,7 @@ static void press(int b) { in.pressed[b] = in.held[b] = in.rep[b] = 1; }
 
 static int cell_solid(int x, int z) {
   if (x < 0 || z < 0 || x >= S.maps[W.map].w || z >= S.maps[W.map].h) return 1;
-  return tile_move_solid(S.maps[W.map].tiles[z][x]) || kxc_overlap(city_coll(), x + 0.5f, z + 0.5f, 0.29f, KXC_SOLID);
+  return tile_move_solid(TL(&S.maps[W.map], x, z)) || kxc_overlap(city_coll(), x + 0.5f, z + 0.5f, 0.29f, KXC_SOLID);
 }
 /* pole odległości od celu; r — z jakiej odległości cel wystarczy zobaczyć */
 static void field(float gx, float gz, float r) {

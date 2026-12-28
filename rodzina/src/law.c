@@ -245,8 +245,8 @@ static void warp_front(const char *map, int door) { /* przed drzwiami budynku mi
   int bx = -1, bz = -1, want = door;
   for (int i = 0; m->city && i < m->city->nb; i++) if (m->city->b[i].style == want) { bx = m->city->b[i].x; bz = m->city->b[i].z; 
       static const int D[4][2] = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
-      for (int z = bz; z < bz + m->city->b[i].d; z++) for (int x = bx; x < bx + m->city->b[i].w; x++) if (m->tiles[z][x] == 'D')
-        for (int k = 0; k < 4; k++) if (!tile_solid(m->tiles[z + D[k][1]][x + D[k][0]])) {
+      for (int z = bz; z < bz + m->city->b[i].d; z++) for (int x = bx; x < bx + m->city->b[i].w; x++) if (TL(m, x, z) == 'D')
+        for (int k = 0; k < 4; k++) if (!tile_solid(TL(m, x + D[k][0], z + D[k][1]))) {
           W.trans = 1; W.tExact = 0; W.tMap = mi; W.tX = x + D[k][0]; W.tY = z + D[k][1];
           W.tDir = k == 0 ? DIR_DOWN : k == 1 ? DIR_UP : k == 2 ? DIR_RIGHT : DIR_LEFT;
           return;

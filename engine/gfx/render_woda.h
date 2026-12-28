@@ -20,12 +20,12 @@
 
 static const char *VS_WATER =
   "#version 330 core\n"
-  "layout(location=0) in vec2 aQ; uniform mat4 uVP; uniform vec4 uClip, uGrid; uniform vec3 uCam;\n"
+  "layout(location=0) in vec2 aQ; uniform sampler2D uWl; uniform vec2 uWlR; uniform mat4 uVP; uniform vec4 uClip, uGrid; uniform vec3 uCam;\n"
   GLSL_WAVE
   "out vec3 vPos;\n"
   "void main(){ float a = uGrid.x + aQ.x*uGrid.y, r = uGrid.z*exp(uGrid.w*aQ.y); vec2 p = uCam.xz + r*vec2(sin(a), cos(a)); vec4 A = wmap(p, 0.0), B = wmap(p, 1.0);\n"
   "  float fp = r*max(uGrid.w/160.0, uGrid.y/64.0), sf = B.z*10.0 - 2.0, h = waves(p, A.z, fp).x, e = surfE(sf, B.w); if (e > 0.0) { float c = 0.5 + 0.5*cos(surfPh(p, sf)); h += e*(c*c*1.7 - 0.55); }\n"
-  "  vPos = vec3(p.x, A.y*8.0 - 4.0 + h, p.y); gl_Position = uVP*vec4(vPos, 1.0); gl_ClipDistance[0] = dot(uClip, vec4(vPos, 1.0)); }\n";
+  "  vPos = vec3(p.x, uWlR.x + uWlR.y*textureLod(uWl, (p - uWmA.xy)*uWmA.zw, 0.0).r + h, p.y); gl_Position = uVP*vec4(vPos, 1.0); gl_ClipDistance[0] = dot(uClip, vec4(vPos, 1.0)); }\n";
 
 /* dopisywane za wspólną częścią FS_WORLD (światła, cienie, niebo, szum) */
 static const char *FS_WATER =
@@ -219,14 +219,15 @@ static int wa_copy(void) {
 }
 /* wycinek wody w kadrze: kąt i zasięg siatki tylko tam, gdzie widać bloki z wodą */
 static int wa_range(const KxWater *w, float grid[4]) {
-  const float *c = g_camToWorld.m; V3 f = v3(-c[8], -c[9], -c[10]), e = g_camPos; float yaw = atan2f(f.x, f.z), lo = 9, hi = -9, r0 = 1e9f, r1 = 0; int any = 0, all = 0;
+  const float *c = g_camToWorld.m; V3 f = v3(-c[8], -c[9], -c[10]), e = g_camPos; float yaw = atan2f(f.x, f.z), lo = 9, hi = -9, r0 = 1e9f, r1 = 0, ly = -1.2f; int any = 0, all = 0;
   for (int j = 0; j < w->bh; j++) for (int i = 0; i < w->bw; i++) {
     int b = w->blk[j * w->bw + i]; if (!b) continue;
-    float x = w->x0 + i * 16 + 8, z = w->z0 + j * 16 + 8, px = i == 0 ? -1 : i == w->bw - 1 ? 1 : 0, pz = j == 0 ? -1 : j == w->bh - 1 ? 1 : 0; int n = (b & 2) ? 6 : 0;
+    float BS = w->bs / 16, x = w->x0 + (i * 16 + 8) * BS, z = w->z0 + (j * 16 + 8) * BS, y = w->bly ? w->bly[j * w->bw + i] * 0.5f : -1, px = i == 0 ? -1 : i == w->bw - 1 ? 1 : 0, pz = j == 0 ? -1 : j == w->bh - 1 ? 1 : 0; int n = (b & 2) ? 6 : 0;
+    if (fabsf(x - e.x) + fabsf(z - e.z) > g_viewFar * 1.5f) continue;
     for (int k = 0; k <= n; k++) {
-      float R1 = k ? 14.0f * (1 << (k - 1)) : 12, o = k ? 16.0f * (1 << (k - 1)) : 0, X = x + px * o, Z = z + pz * o; if (k && !px && !pz) break;
-      if (!r_visible_sphere(X, -1, Z, R1)) continue;
-      float dx = X - e.x, dz = Z - e.z, d = sqrtf(dx * dx + dz * dz); any = 1; r1 = fmaxf(r1, d + R1); r0 = fminf(r0, d - R1);
+      float R1 = BS * (k ? 14.0f * (1 << (k - 1)) : 12), o = BS * (k ? 16.0f * (1 << (k - 1)) : 0), X = x + px * o, Z = z + pz * o; if (k && !px && !pz) break;
+      if (!r_visible_sphere(X, y, Z, R1)) continue;
+      float dx = X - e.x, dz = Z - e.z, d = sqrtf(dx * dx + dz * dz); any = 1; if (d < R1 + 150) ly = fmaxf(ly, y); r1 = fmaxf(r1, d + R1); r0 = fminf(r0, d - R1);
       if (d < R1 * 1.05f) { all = 1; continue; }
       float a = atan2f(dx, dz) - yaw, h = asinf(R1 / d); while (a > 3.14159265f) a -= 6.2831853f; while (a < -3.14159265f) a += 6.2831853f; lo = fminf(lo, a - h); hi = fmaxf(hi, a + h);
     }
@@ -239,9 +240,9 @@ static int wa_range(const KxWater *w, float grid[4]) {
   mx = nadir ? 3.1416f : fminf(mx + 0.04f, 3.1416f);
   if (all) { lo = -mx; hi = mx; } else { lo = fmaxf(lo, -mx); hi = fminf(hi, mx); if (hi <= lo) return 0; }
   /* najbliższy punkt lustra w kadrze */
-  float H = fabsf(e.y - (-1.2f)), dn = -(f.y - c[5] * ty), fw = sqrtf(fmaxf(1e-6f, (f.x - c[4] * ty) * (f.x - c[4] * ty) + (f.z - c[6] * ty) * (f.z - c[6] * ty)));
-  float hw = kxwa_h(e.x, e.z), rn = hw > -90 && fabsf(e.y - hw) < 0.15f ? 0.012f : nadir || e.y < 1.5f ? 0.06f : dn > 0.01f ? 0.55f * fmaxf(H - 1.2f, 0.05f) * fw / dn : 1.0f;
-  r0 = fmaxf(r0, rn); r1 = fminf(fmaxf(r1, r0 * 1.5f), 900);
+  float H = fabsf(e.y - ly), dn = -(f.y - c[5] * ty), fw = sqrtf(fmaxf(1e-6f, (f.x - c[4] * ty) * (f.x - c[4] * ty) + (f.z - c[6] * ty) * (f.z - c[6] * ty)));
+  float hw = kxwa_h(e.x, e.z), rn = hw > -90 && fabsf(e.y - hw) < 0.15f ? 0.012f : nadir || e.y - ly < 2.7f ? 0.06f : dn > 0.01f ? 0.55f * fmaxf(H - 1.2f, 0.05f) * fw / dn : 1.0f;
+  r0 = fmaxf(r0, rn); r1 = fminf(fmaxf(r1, r0 * 1.5f), fmaxf(900, g_viewFar));
   grid[0] = yaw + (lo + hi) * 0.5f; grid[1] = (hi - lo) * 0.5f; grid[2] = r0; grid[3] = logf(r1 / r0);
   return 1;
 }
@@ -260,6 +261,12 @@ static void water_flush(void) {
   if (R.waGen != w->gen) {
     R.waGen = w->gen; glActiveTexture(GL_TEXTURE0 + 10); glBindTexture(GL_TEXTURE_2D_ARRAY, R.waMap); glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, w->w, w->h, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, w->tex);
+    if (!R.waLv) glGenTextures(1, &R.waLv);
+    glActiveTexture(GL_TEXTURE0 + 20); glBindTexture(GL_TEXTURE_2D, R.waLv);
+    if (w->lv16) glTexImage2D(GL_TEXTURE_2D, 0, GL_R16, w->w, w->h, 0, GL_RED, GL_UNSIGNED_SHORT, w->lv16);
+    else { uint8_t *q = (uint8_t *)malloc((size_t)w->w * w->h); if (q) { for (int i = 0; i < w->w * w->h; i++) q[i] = w->tex[i * 4 + 1]; glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, w->w, w->h, 0, GL_RED, GL_UNSIGNED_BYTE, q); free(q); } }
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glActiveTexture(GL_TEXTURE0 + 10);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); glActiveTexture(GL_TEXTURE0);
   }
   /* zapytanie z poprzedniej klatki: gdy domy zasłaniają wodę (albo widać jej skrawek na końcu ulicy), nie warto kopiować sceny */
@@ -281,6 +288,7 @@ static void water_flush(void) {
     for (int i = 0; i < KXWA_NW; i++) wv[i][2] -= sqrtf(5.16f * hypotf(wv[i][0], wv[i][1])) * R.waAt; sf[1] += (1.15f + 0.35f * sf[3]) * R.waAt; glUniform4fv(uloc(p, "uWv"), KXWA_NW, &wv[0][0]); glUniform4fv(uloc(p, "uSf"), 1, sf);
     glUniform4f(uloc(p, "uWd"), cosf(atan2f(wv[0][1], wv[0][0])), sinf(atan2f(wv[0][1], wv[0][0])), sf[3], 0); }
   { float k = w->q; glUniform4f(uloc(p, "uWmA"), w->x0, w->z0, k / w->w, k / w->h); }
+  glUniform1i(uloc(p, "uWl"), 20); glUniform2f(uloc(p, "uWlR"), w->lv16 ? w->lv0 : -4.0f, w->lv16 ? w->lv1 - w->lv0 : 8.0f); glActiveTexture(GL_TEXTURE0 + 20); glBindTexture(GL_TEXTURE_2D, R.waLv); glActiveTexture(GL_TEXTURE0);
   glUniform4fv(uloc(p, "uWa"), 2, w->river); glUniform4fv(uloc(p, "uRing"), KXWA_NRING, &w->ring[0][0]); glUniform1i(uloc(p, "uNB"), w->nboat); if (w->nboat) glUniform4fv(uloc(p, "uBo"), w->nboat * 2, &w->boat[0][0]);
   glUniform1i(uloc(p, "uND"), R.waNd); if (R.waNd) glUniform4fv(uloc(p, "uDry"), R.waNd * 4, &R.waDry[0][0]);
   glUniform2f(uloc(p, "uRes"), (float)R.rw, (float)R.rh); glUniform1f(uloc(p, "uCopy"), copy ? 1.0f : 0.0f);

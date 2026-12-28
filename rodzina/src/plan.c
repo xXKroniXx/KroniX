@@ -13,7 +13,7 @@ static Menu sm;
 static int smap[CM_STATION];
 
 static u32 plan_col(const MapDef *m, int x, int z) {
-  switch (m->tiles[z][x]) {
+  switch (TL(m, x, z)) {
     case '~': return 0xFF9CBCC4;
     case '.': case '+': case 'c': case 'C': case '-': case '|': return 0xFFF8F0DC;
     case ',': case '*': case 'L': case 'T': case 'J': return 0xFFE2D4B4;
@@ -25,7 +25,7 @@ static u32 plan_col(const MapDef *m, int x, int z) {
     case 'E': case ':': case '=': return 0xFFD4C49E;
     case 'U': case 'D': case 'G': case 'a': case '#': return 0xFFC09A74;
     case 'x': return 0xFFCDB48E;
-    default: return tile_solid(m->tiles[z][x]) ? 0xFFC8AA84 : 0xFFD8C8A2;
+    default: return tile_solid(TL(m, x, z)) ? 0xFFC8AA84 : 0xFFD8C8A2;
   }
 }
 static void putpx(uint8_t *p, int x, int y, u32 c, float a) {
@@ -50,7 +50,7 @@ static void plan_make(int map) {
   uint8_t *p = (uint8_t *)malloc((size_t)tw * th * 4);
   for (int y = 0; y < th; y++)
     for (int x = 0; x < tw; x++) {
-      int tx = x / PX, tz = y / PX, c = m->tiles[tz][tx];
+      int tx = x / PX, tz = y / PX, c = TL(m, tx, tz);
       u32 col = plan_col(m, tx, tz);
       float k = 1;
       /* cieniowanie wzgórz (światło z północnego zachodu) i obrys budynków oraz brzegów */
@@ -61,7 +61,7 @@ static void plan_make(int map) {
         static const int D[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
         int nx = x + D[q][0], ny = y + D[q][1];
         if (nx < 0 || ny < 0 || nx >= tw || ny >= th) continue;
-        int e = m->tiles[ny / PX][nx / PX], b2 = tile_solid(e) && e != '~' && e != 'T' && e != 'L' && e != 'N' && e != '^';
+        int e = TL(m, nx / PX, ny / PX), b2 = tile_solid(e) && e != '~' && e != 'T' && e != 'L' && e != 'N' && e != '^';
         if (bld && !b2) k *= 0.72f; else if ((c == '~') != (e == '~')) k *= 0.8f;
       }
       k *= 0.97f + ((x * 7919 ^ y * 104729) >> 3 & 7) * 0.006f; /* faktura papieru */

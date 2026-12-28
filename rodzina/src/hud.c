@@ -20,9 +20,9 @@ static void pin(float x, float z, float r, u32 col) {
 enum { MN_WALK = 1, MN_ROAD, MN_BLD, MN_WATER, MN_GREEN, MN_LOT, MN_ROCK };
 static void mini_tile(void *ctx, int x, int z, KxmTile *t) {
   const MapDef *m = (const MapDef *)ctx;
-  if (m->city && x >= m->w && m->tiles[CLAMP(z, 0, m->h - 1)][m->w - 1] == '~') { t->kind = MN_WATER; t->col = 0xFF24485A; return; } /* jezioro ciągnie się dalej */
+  if (m->city && x >= m->w && TL(m, m->w - 1, CLAMP(z, 0, m->h - 1)) == '~') { t->kind = MN_WATER; t->col = 0xFF24485A; return; } /* jezioro ciągnie się dalej */
   if (x < 0 || z < 0 || x >= m->w || z >= m->h) { t->col = m->city ? 0xFF1C1612 : 0xFF17110E; return; }
-  int c = m->tiles[z][x];
+  int c = TL(m, x, z);
   #define K(k, col_, r, e) do { t->kind = k; t->col = col_; t->round = r; t->edge = e; return; } while (0)
   if (m->city) switch (c) {
     case '~': K(MN_WATER, 0xFF24485A, 3, 70);
@@ -46,7 +46,7 @@ static void mini_deco(void *ctx, KxMinimap *mm) {
   for (int i = 0; i < G->nst; i++) { /* oś jezdni */
     const CStreet *s = &G->st[i]; float c = s->pos + (s->sw * 2 + s->rw) * 0.5f;
     if (s->rw < 3 || c < (s->ns ? mm->nx : mm->nz) || c > (s->ns ? mm->nx : mm->nz) + 80) continue;
-    for (float t = s->a + 0.5f; t < s->b; t += 3) { float o = t - (s->ns ? mm->nz : mm->nx); if (o < -2 || o > 81) continue; int tx = (int)(s->ns ? c : t + 0.7f), tz = (int)(s->ns ? t + 0.7f : c); if (tx < 0 || tz < 0 || tx >= m->w || tz >= m->h || m->tiles[tz][tx] == '+') continue;
+    for (float t = s->a + 0.5f; t < s->b; t += 3) { float o = t - (s->ns ? mm->nz : mm->nx); if (o < -2 || o > 81) continue; int tx = (int)(s->ns ? c : t + 0.7f), tz = (int)(s->ns ? t + 0.7f : c); if (tx < 0 || tz < 0 || tx >= m->w || tz >= m->h || TL(m, tx, tz) == '+') continue;
       if (s->ns) kxm_stroke(mm, c, t, c, t + 1.3f, 0.16f, 0xC0B9A989); else kxm_stroke(mm, t, c, t + 1.3f, c, 0.16f, 0xC0B9A989); }
   }
   for (int i = 0; i < G->npath; i++) { const CPath *c = &G->path[i]; float w = c->typ == 'H' ? 4.6f : 2.4f; /* autostrada i droga górska nad resztą */

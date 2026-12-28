@@ -114,6 +114,7 @@ typedef void GLvoid;
 #define GL_R11F_G11F_B10F 0x8C3A
 #define GL_RGBA8 0x8058
 #define GL_R8 0x8229
+#define GL_R16 0x822A
 #define GL_RG8 0x822B
 #define GL_RG 0x8227
 #define GL_MAX_SAMPLES 0x8D57

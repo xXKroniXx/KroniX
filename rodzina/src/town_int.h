@@ -24,6 +24,7 @@ void add_seat(float x, float z, float yaw, float h);
 void add_dyn(int md, float x, float y, float z, float yaw, float scale, V3 he, float mass);
 void add_shop(float x, float z, float nx, float nz, int sign);
 void add_vent(float x, float z);
+void city_frame(float x, float y, float z, float yaw, float kx, float kz, float ox, float oz); /* wpisy w układzie obróconego domu; kx = 0 wyłącza */
 
 /* ---- town.c */
 void town_build(MapDef *m, KxColl *coll);
@@ -74,6 +75,8 @@ void bar(V3 a, V3 b, float off, float hw, float y0, float y1, int mask); /* mask
 /* ---- town_bld.c / town_deco.c */
 void bld_build(int i);             /* szczegółowo */
 void bld_far(int i);               /* z daleka */
+void bld_box(int i);               /* sylwetka na horyzont (nowe miasto) */
+void bld_local(const CBld *b, CBld *o); /* ten sam dom w układzie własnym: róg w (0,0), front ku +z */
 void bld_scan(int i);              /* kolizje i sklepy */
 void deco_build(int i, int lod);
 void deco_scan(int i);

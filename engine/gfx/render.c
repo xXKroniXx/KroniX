@@ -33,10 +33,10 @@ static const char *VS_WORLD =
   "/* miękki skinning do czterech kości; numery kości, których nie wysłano, idą na kości zastępcze (daleka postać: palce razem z dłonią) */\n"
   "layout(location=5) in vec4 aSk; uniform ivec4 uFold;\n"
   "int bi(float f){ int i = int(f); return i < uFold.x ? i : i < uFold.y ? uFold.z : uFold.w; }\n"
-  "mat4 skin(){ mat4 M = uBones[bi(aBF.x)]; float a = aBF.w, b = aSk.z + aSk.w; if (a + b > 0.0) { M = M*((255.0 - a - b)/255.0) + uBones[bi(aBF.z)]*(a/255.0); if (b > 0.0) M += uBones[bi(aSk.x)]*(aSk.z/255.0) + uBones[bi(aSk.y)]*(aSk.w/255.0); } return M; }\n"
-  "out vec3 vPos; out vec3 vNrm; out vec3 vUV; out vec4 vCol; flat out int vFlags;\n"
+  "mat4 skin(){ if (aBF.x > 254.5) return uBones[0]; mat4 M = uBones[bi(aBF.x)]; float a = aBF.w, b = aSk.z + aSk.w; if (a + b > 0.0) { M = M*((255.0 - a - b)/255.0) + uBones[bi(aBF.z)]*(a/255.0); if (b > 0.0) M += uBones[bi(aSk.x)]*(aSk.z/255.0) + uBones[bi(aSk.y)]*(aSk.w/255.0); } return M; }\n"
+  "out vec3 vPos; out vec3 vNrm; out vec3 vUV; out vec4 vCol; flat out int vFlags; flat out float vL2; out float vMx; /* grunt: druga warstwa i jej udział (VB_BLEND) */\n"
   "void main(){\n"
-  "  mat4 M = uModel * skin();\n"
+  "  mat4 M = uModel * skin(); vL2 = aBF.z; vMx = aBF.x > 254.5 ? aBF.w/255.0 : 0.0;\n"
   "  vec3 p = aPos; int fl = int(aBF.y);\n"
   "  if ((fl & 16) != 0) p.xz += (sin(uTime*1.3 + aPos.y*2.0 + aPos.z)*0.02 + sin(uTime*3.7 + aPos.x*3.0 + aPos.y)*0.012*uWind)*aPos.y*vec2(1.0, 0.4)*(0.6 + uWind*1.6);\n"
   "  vec3 nr = aNrm; float worn = 1.0;\n"
@@ -55,7 +55,7 @@ static const char *VS_WORLD =
 static const char *FS_WORLD =
   "#version 330 core\n"
   "#if TIER == 0\n#define NRS 4.0\n#elif TIER == 1\n#define NRS 7.0\n#else\n#define NRS 12.0\n#endif\n"
-  "in vec3 vPos; in vec3 vNrm; in vec3 vUV; in vec4 vCol; flat in int vFlags;\n"
+  "in vec3 vPos; in vec3 vNrm; in vec3 vUV; in vec4 vCol; flat in int vFlags; flat in float vL2; in float vMx;\n"
   "uniform sampler2DArray uTex, uNrm; uniform vec3 uCam; uniform int uNL;\n"
   "uniform vec4 uLPos[16]; uniform vec4 uLCol[16]; uniform vec4 uLDir[16];\n"
   "uniform vec4 uMat[160]; /* na warstwę: mnożnik uv, siła normalnych, rodzaj (1 metal, 2 skóra, 3 tkanina, 4 włosy), zmienność makro */\n"
@@ -119,7 +119,17 @@ static const char *FS_WORLD =
   "  int LY = clamp(int(vUV.z + 0.5), 0, 159); vec4 mat = uMat[LY]; int kind = int(mat.z + 0.5);\n"
   "  bool okno = kind == 6 && mat.x > 1.5; vec3 uv = vec3(okno ? vUV.xy : vUV.xy*mat.x, vUV.z);\n"
   "  if ((vFlags & 8) != 0) uv.xy += vec2(uTime*0.03, uTime*0.017);\n"
-  "  vec4 t = texture(uTex, uv); vec3 dp1 = dFdx(vPos), dp2 = dFdy(vPos); vec2 d1 = dFdx(uv.xy), d2 = dFdy(uv.xy);\n"
+  "  vec4 t = texture(uTex, uv); vec3 dp1 = dFdx(vPos), dp2 = dFdy(vPos); vec2 d1 = dFdx(uv.xy), d2 = dFdy(uv.xy); float mx = 0.0; vec4 m2 = vec4(0.0); vec2 uv2 = vec2(0.0);\n"
+  "  if (vMx > 0.004) { /* przejście między dwoma rodzajami gruntu: granicę rozrywa szum i jasność obu faktur (trawa wchodzi między kamyki) */\n"
+  "    int L2 = clamp(int(vL2 + 0.5), 0, 159); m2 = uMat[L2]; uv2 = vPos.xz*m2.x*0.5; vec4 s = textureGrad(uTex, vec3(uv2, vL2), dp1.xz*m2.x*0.5, dp2.xz*m2.x*0.5); float sg = float(LY) < vL2 ? 1.0 : -1.0;\n"
+  "    float n = (vnoise(vPos.xz*1.9)*0.55 + vnoise(vPos.xz*6.7)*0.45 - 0.5)*0.75 + (dot(s.rgb, vec3(0.33))*sg - dot(t.rgb, vec3(0.33))*sg)*0.5;\n"
+  "    mx = smoothstep(0.40, 0.60, vMx + sg*n); t = mix(t, s, mx); mat = mix(mat, m2, mx); if (mx > 0.5) kind = int(m2.z + 0.5); }\n"
+  "#if TIER > 0\n"
+  "  if (mat.w >= 1.0 && kind != 6 && mx < 0.96) { /* grunt: druga, przesunięta próbka tej samej faktury miesza się szumem, więc kafel przestaje się powtarzać */\n"
+  "    float n = vnoise(vPos.xz*0.43)*0.65 + vnoise(vPos.xz*1.31 + 5.0)*0.35; vec2 rp = vec2(uv.x*0.83 + uv.y*0.55, uv.y*0.83 - uv.x*0.55)*0.87 + 0.37; vec4 s = textureGrad(uTex, vec3(rp, vUV.z), d1*0.9, d2*0.9);\n"
+  "    t = mix(t, s, smoothstep(0.42, 0.58, n + (dot(s.rgb, vec3(0.33)) - dot(t.rgb, vec3(0.33)))*0.35)*(1.0 - mx)); }\n"
+  "#endif\n"
+  "  if (kind != 6) mat.w = fract(mat.w);\n"
   "  float frm = 0.0;\n"
   "  if (kind == 6) { /* relief wystawy: promień wzroku idzie w głąb, aż trafi na towar */\n"
   "    vec4 fr = okno ? texture(uTex, vec3(uv.xy, mat.x)) : vec4(0.0); if (fr.a > 0.5) { kind = 0; t = vec4(fr.rgb, 0.42); uv.z = mat.x; frm = 1.0; } /* okno: rama z osobnej warstwy bierze zwykłe światło i barwę wierzchołka */\n"
@@ -146,18 +156,22 @@ static const char *FS_WORLD =
   "    vec3 hc = emv < 0.5 ? mix(vec3(0.010, 0.007, 0.006), vec3(0.23, 0.115, 0.045), emv*2.0) : mix(vec3(0.09, 0.085, 0.08), vec3(0.50, 0.49, 0.47), emv*2.0 - 1.0);\n"
   "    alb = mix(alb, hc*(0.35 + 0.65*dot(vCol.rgb, vec3(0.4))), t.a); gloss = mix(0.47, 0.30, t.a); emv = 0.0; }\n"
   "  if (kind == 4) { if (t.a < emv*2.0 - 0.5) discard; emv = 0.0; gloss = 0.42; } /* włosy: alfa = wysokość pasma, próg z wierzchołka rozcina brzeg fryzury na kosmyki */\n"
-  "  if ((vFlags & 128) != 0 && t.a > 0.7) { alb = mix(vec3(0.022, 0.028, 0.035)*(0.6 + t.b), alb, uNight); glass = 1.0; gloss = 0.94; }\n"
-  "  if ((vFlags & 128) != 0 && glass < 0.5) emv = 0.0; /* świeci szyba, nie rama */\n"
+  "  if (kind == 9) { /* elewacja z daleka: alfa = udział szyby w pikselu; roletę, firankę i światło każde okno losuje samo, więc wzór się nie powtarza */\n"
+  "    vec2 cw = vUV.xy*8.0, ci = floor(cw), cf = cw - ci; float fw = max(max(abs(dFdx(cw.x)), abs(dFdy(cw.x))), max(abs(dFdx(cw.y)), abs(dFdy(cw.y)))), av = smoothstep(0.35, 1.1, fw), g = clamp(t.a*1.15 - 0.06, 0.0, 1.0), h1 = hash(ci + 3.7), h2 = hash(ci*1.7 + 11.3), h3 = hash(ci*2.3 + 29.1);\n"
+  "    float bl = mix(step(1.0 - (0.18 + 0.55*h2)*step(0.38, h1), cf.y), 0.32, av), li = mix(step(0.70, h3), 0.30, av); vec3 gl = mix(vec3(0.020, 0.026, 0.032)*(0.7 + 0.9*h1), mix(vec3(0.34, 0.29, 0.20), vec3(0.40, 0.38, 0.33), h3)*0.62, bl*0.85);\n"
+  "    gl = mix(gl, mix(vec3(1.0, 0.60, 0.25), vec3(1.0, 0.76, 0.46), h2)*(0.62 + 0.38*bl), li*uNight); alb = mix(alb/max(1.0 - g*0.92, 0.12), gl, g); if (g > 0.94) alb = gl; emv = g*li*0.42*uNight; glass = g > 0.5 && li*uNight < 0.5 ? 1.0 : 0.0; gloss = mix(0.18, 0.92, g*g); }\n"
+  "  if (kind == 9) {} else if ((vFlags & 128) != 0 && t.a > 0.7) { alb = mix(vec3(0.022, 0.028, 0.035)*(0.6 + t.b), alb, uNight); glass = 1.0; gloss = 0.94; }\n"
+  "  if (kind != 9 && (vFlags & 128) != 0 && glass < 0.5) emv = 0.0; /* świeci szyba, nie rama */\n"
   "  if (kind == 6) glass = 1.0;\n"
   "  vec3 Ng = dot(vNrm, vNrm) > 1e-10 ? normalize(vNrm) : vec3(0.0, 1.0, 0.0); if (!gl_FrontFacing) Ng = -Ng;\n"
   "  vec3 V = uCam - vPos; float dist = length(V); V /= max(dist, 1e-4); if (dist < uNearCut) discard;\n"
-  "  float emis = emv * (((vFlags & 64) != 0) ? uNight : 1.0);\n"
+  "  float emis = emv * (((vFlags & 64) != 0 && kind != 9) ? uNight : 1.0);\n"
   "  if ((vFlags & 2) != 0) { frag = vec4(alb * (1.0 + emis*6.0), 1.0); return; }\n"
   "  if ((vFlags & 32) != 0) { float f = 0.75 + 0.25*sin(uTime*13.0+vPos.x*5.0)*sin(uTime*7.3+vPos.z*3.0); frag = vec4(alb*4.0*f, 1.0); return; }\n"
   "  /* normalna z mapy; styczne z pochodnych ekranowych, więc siatki nie muszą ich przechowywać */\n"
   "  vec3 N = Ng, tb = vec3(0.0);\n"
   "#if TIER > 0\n"
-  "  vec2 nm = (texture(uNrm, uv).rg*2.0 - 1.0039)*mat.y;\n"
+  "  vec2 nm = texture(uNrm, uv).rg*2.0 - 1.0039; if (mx > 0.004) nm = mix(nm, textureGrad(uNrm, vec3(uv2, vL2), dp1.xz*m2.x*0.5, dp2.xz*m2.x*0.5).rg*2.0 - 1.0039, mx); nm *= mat.y;\n"
   "  { vec3 a = cross(dp2, Ng), b = cross(Ng, dp1), T = a*d1.x + b*d2.x, B = a*d1.y + b*d2.y; if (!gl_FrontFacing) { T = -T; B = -B; }\n"
   "    float im = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-24)); tb = B*im;\n"
   "    if (mat.y > 0.0) N = normalize(Ng*sqrt(max(1.0 - dot(nm, nm), 0.06)) + T*im*nm.x - B*im*nm.y); }\n"
@@ -273,7 +287,7 @@ static const char *VS_SHADOW =
   "/* miękki skinning do czterech kości; numery kości, których nie wysłano, idą na kości zastępcze (daleka postać: palce razem z dłonią) */\n"
   "layout(location=5) in vec4 aSk; uniform ivec4 uFold;\n"
   "int bi(float f){ int i = int(f); return i < uFold.x ? i : i < uFold.y ? uFold.z : uFold.w; }\n"
-  "mat4 skin(){ mat4 M = uBones[bi(aBF.x)]; float a = aBF.w, b = aSk.z + aSk.w; if (a + b > 0.0) { M = M*((255.0 - a - b)/255.0) + uBones[bi(aBF.z)]*(a/255.0); if (b > 0.0) M += uBones[bi(aSk.x)]*(aSk.z/255.0) + uBones[bi(aSk.y)]*(aSk.w/255.0); } return M; }\n"
+  "mat4 skin(){ if (aBF.x > 254.5) return uBones[0]; mat4 M = uBones[bi(aBF.x)]; float a = aBF.w, b = aSk.z + aSk.w; if (a + b > 0.0) { M = M*((255.0 - a - b)/255.0) + uBones[bi(aBF.z)]*(a/255.0); if (b > 0.0) M += uBones[bi(aSk.x)]*(aSk.z/255.0) + uBones[bi(aSk.y)]*(aSk.w/255.0); } return M; }\n"
   "out vec3 vUV; flat out int vFlags;\n"
   "void main(){ vec3 p = aPos; int fl = int(aBF.y); if ((fl & 16) != 0) p.x += sin(uTime*1.3 + aPos.y*2.0 + aPos.z) * 0.02 * aPos.y;\n"
   "  mat4 M = skin();\n"
@@ -575,7 +589,7 @@ static struct {
   } sh[3];
   int smSet, worldTier;
   unsigned mirFbo, mirTex, mirDepth, mirProg, mirVao, mirVbo; int mirW, mirH, mirOn, mirOk; float mirT; /* lusterko (r_mirror_*) */
-  unsigned water, waUnd, waVao, waVbo, waIbo, waMap, waRip, waFbo, waTex, waDep, waQ; int waTier, waGen, waOn, waQon, waSeen, waCopyW, waCopyH; float waAt, waDry[16][4]; int waNd; /* woda (render_woda.h) */
+  unsigned water, waUnd, waVao, waVbo, waIbo, waMap, waLv, waRip, waFbo, waTex, waDep, waQ; int waTier, waGen, waOn, waQon, waSeen, waCopyW, waCopyH; float waAt, waDry[16][4]; int waNd; /* woda (render_woda.h) */
   int smCasc;                  /* bieżąca kaskada + 1 podczas przebiegu cieni */
   int smModel, smBones, smFold, wFold;
   /* drugi widok w kadrze (r_portal_*) */
@@ -1362,17 +1376,23 @@ void r_tag(const char *name) {
   for (tagCur = 0; tagCur < tagN; tagCur++) if (tag[tagCur].n == name || !strcmp(tag[tagCur].n, name)) return;
   if (tagN < NTAG) tag[tagN++].n = name; else tagCur = 0;
 }
+static int meshAt; /* pierwszy indeks (r_draw_range) */
 static void draw_mesh(const GMesh *m) {
   if (R.smCasc < 4) { int k = R.smCasc ? R.smCasc - 1 : 2; if (k > 2) k = 2; tag[tagCur].d[k]++; tag[tagCur].t[k] += m->n / 3; }
   glBindVertexArray(m->vao);
-  if (m->ni) glDrawElements(GL_TRIANGLES, m->ni, m->wide ? GL_UNSIGNED_INT : GL_UNSIGNED_SHORT, NULL);
-  else glDrawArrays(GL_TRIANGLES, 0, m->n);
+  if (m->ni) glDrawElements(GL_TRIANGLES, m->ni, m->wide ? GL_UNSIGNED_INT : GL_UNSIGNED_SHORT, (const void *)((size_t)meshAt * (m->wide ? 4 : 2)));
+  else glDrawArrays(GL_TRIANGLES, meshAt, m->n);
   stDraws++; stTris += m->n / 3;
 }
 void r_draw_cut(const GMesh *m, int cut) {
   GMesh q = *m;
   if (cut > 0 && m->nmid) q.n = q.ni = cut > 1 ? m->nbig : m->nmid;
   r_draw(&q, NULL, 0);
+}
+void r_draw_range(const GMesh *m, int i0, int n) {
+  GMesh q = *m; if (i0 < 0 || n <= 0 || i0 + n > m->n) return;
+  q.n = n; if (m->ni) q.ni = n;
+  meshAt = i0; r_draw(&q, NULL, 0); meshAt = 0;
 }
 void r_draw(const GMesh *m, const M4 *model, uint32_t tint) {
   if (!m || !m->n) return;

@@ -434,9 +434,9 @@ static void graph_init(const MapDef *m) {
   /* miejsca parkingowe z kafli 'c' */
   for (int z = 1; z < m->h - 1; z++)
     for (int x = 1; x < m->w - 1 && nparks < MAXPARK; x++) {
-      if (m->tiles[z][x] != 'c' || m->tiles[z][x - 1] == 'c' || m->tiles[z - 1][x] == 'c') continue;
-      int wE = m->tiles[z][x + 1], wW = m->tiles[z][x - 1], ns = wE == ',' || wW == ',' || wE == 'L' || wW == 'L' || wE == 'T' || wW == 'T';
-      int side = ns ? (wE == ',' || wE == 'L' || wE == 'T') : (m->tiles[z + 1][x] == ',' || m->tiles[z + 1][x] == 'L' || m->tiles[z + 1][x] == 'T');
+      if (TL(m, x, z) != 'c' || TL(m, x - 1, z) == 'c' || TL(m, x, z - 1) == 'c') continue;
+      int wE = TL(m, x + 1, z), wW = TL(m, x - 1, z), ns = wE == ',' || wW == ',' || wE == 'L' || wW == 'L' || wE == 'T' || wW == 'T';
+      int side = ns ? (wE == ',' || wE == 'L' || wE == 'T') : (TL(m, x, z + 1) == ',' || TL(m, x, z + 1) == 'L' || TL(m, x, z + 1) == 'T');
       /* po prawej stronie jezdni, przodem zgodnie z kierunkiem ruchu, tuż przy krawężniku */
       parks[nparks].x = x + 0.5f + (ns ? (side ? 0.02f : -0.02f) : 0); parks[nparks].z = z + 0.5f + (ns ? 0 : (side ? 0.02f : -0.02f));
       parks[nparks].ang = ns ? (side ? PI_F / 2 : -PI_F / 2) : (side ? 0 : PI_F);

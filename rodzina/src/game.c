@@ -542,6 +542,7 @@ void kx_game_init(int argc, char **argv) {
   }
   char *ext = storyPath ? read_file(storyPath) : NULL;
   int errs = story_load(ext ? ext : STORY_TXT);
+  miasto_load();
   if (errs) {
     fprintf(stderr, "Fabuła: %d błędów\n", errs);
     if (!validate && g_render) {

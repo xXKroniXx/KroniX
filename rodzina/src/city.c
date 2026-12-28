@@ -31,6 +31,7 @@ static const TDef TD[] = {
   {'+', K_FLOOR, L_ASPHALT}, {'*', K_FLOOR, L_SIDEWALK}, {'/', K_FLOOR, L_GRAVEL}, {'v', K_FLOOR, L_SAND}, {';', K_FLOOR, L_WILDGRASS},
   {'l', K_FLOOR, L_DIRT}, {'E', K_FLOOR, L_GRAVEL}, {'O', K_BLOCK, L_CONCRETE, L_BRICK}, {'U', K_BLOCK, L_CONCRETE, L_BRICK},
   {'N', K_BB, L_WILDGRASS}, {'^', K_BB, L_WILDGRASS},
+  {'{', K_FLOOR, L_WILDGRASS}, {'}', K_FLOOR, L_DIRT}, {'(', K_FLOOR, L_WILDGRASS}, /* ściółka, orne pole, zboże (nowe miasto) */
 };
 #define NTD ((int)(sizeof(TD) / sizeof(TD[0])))
 static const TDef *tdef[256];
@@ -75,7 +76,7 @@ float tile_prop_height(int c) {
 /* ---------------------------------------------------------------- stan mapy */
 static MapDef *Mp;
 static int Mw, Mh;
-static int tile(int x, int z) { return (x < 0 || z < 0 || x >= Mw || z >= Mh) ? 'x' : Mp->tiles[z][x]; }
+static int tile(int x, int z) { return (x < 0 || z < 0 || x >= Mw || z >= Mh) ? 'x' : TL(Mp, x, z); }
 static const TDef *td(int x, int z) { return td_c(tile(x, z)); }
 static int isfloor(int x, int z) { return td(x, z)->kind == K_FLOOR; }
 static int isblock(int x, int z) { return td(x, z)->kind == K_BLOCK; }
@@ -137,12 +138,19 @@ KxColl *city_coll(void) { return coll; }
 int city_tile(int x, int z) { return Mp ? tile(x, z) : 'x'; }
 void city_tag(int tag) { curTag = tag; }
 
+/* Układ, w którym budowniczy podaje położenia (dom stojący pod kątem): wszystkie wpisy przechodzą przez niego. */
+static struct { int on; float x, y, z, c, s, yaw, kx, kz, ox, oz; } Fr;
+void city_frame(float x, float y, float z, float yaw, float kx, float kz, float ox, float oz) { Fr.on = kx > 0; Fr.x = x; Fr.y = y; Fr.z = z; Fr.yaw = yaw; Fr.c = cosf(yaw); Fr.s = sinf(yaw); Fr.kx = kx; Fr.kz = kz; Fr.ox = ox; Fr.oz = oz; }
+static void fr_pt(float *x, float *y, float *z) { if (!Fr.on) return; float a = (*x - Fr.ox) * Fr.kx, b = (*z - Fr.oz) * Fr.kz; *x = Fr.x + a * Fr.c + b * Fr.s; *z = Fr.z - a * Fr.s + b * Fr.c; if (y) *y += Fr.y; }
+static void fr_dir(float *x, float *z) { if (!Fr.on) return; float a = *x, b = *z; *x = a * Fr.c + b * Fr.s; *z = -a * Fr.s + b * Fr.c; }
 void addlight(float x, float y, float z, float r, float g, float b, float rad, int kind) {
   if (nclights >= MAXCL || curTag == TAG_MESHONLY) return;
+  fr_pt(&x, &y, &z);
   clights[nclights++] = (CLight){x, y, z, r, g, b, rad, kind, curTag, (x * 3.7f + z * 1.3f)};
 }
 void add_vent(float x, float z) {
   if (R->nve >= MAXVENT || curTag == TAG_MESHONLY) return;
+  fr_pt(&x, NULL, &z);
   R->ve[R->nve][0] = x; R->ve[R->nve][1] = z; R->ve[R->nve][2] = (float)curTag; R->nve++;
 }
 void city_light_off(float x, float z) { for (int i = 0; i < nclights;) if (fabsf(clights[i].x - x) + fabsf(clights[i].z - z) < 0.05f) clights[i] = clights[--nclights]; else i++; }
@@ -170,6 +178,7 @@ static void fbox(const Face *f, float s0, float s1, float y0, float y1, float d0
 
 void add_dyn(int md, float x, float y, float z, float yaw, float scale, V3 he, float mass) {
   if (ndyn >= MAXDYN || curTag == TAG_MESHONLY) return;
+  fr_pt(&x, &y, &z); if (Fr.on) yaw += Fr.yaw;
   dyn[ndyn++] = (DynProp){md, x, y, z, yaw, scale, mass, v3(he.x * scale * g_spaceK, he.y * scale, he.z * scale * g_spaceK), -1, curTag};
 }
 /* po wczytaniu mapy (nowy świat fizyki): wszystkie bryły od nowa */
@@ -215,7 +224,7 @@ void city_props_sounds(void) {
   }
 }
 /* miejsca do siedzenia: krzesła, stołki barowe, ławki, ławy kościelne */
-void add_seat(float x, float z, float yaw, float h) { if (nseats < MAXSEAT) seats[nseats++] = (Seat){x, z, yaw, h}; }
+void add_seat(float x, float z, float yaw, float h) { fr_pt(&x, NULL, &z); if (Fr.on) yaw += Fr.yaw; if (nseats < MAXSEAT) seats[nseats++] = (Seat){x, z, yaw, h}; }
 int city_seat_at(float px, float pz, float fx, float fz) {
   int best = -1;
   float bd = 1.15f;
@@ -250,8 +259,8 @@ int city_seat_near(float x, float z, float r) { /* najbliższe wolne siedzenie *
 /* drzwi na fasadach (tylko w kwartałach wczytanych szczegółowo): skrzydło, które można naprawdę otworzyć */
 void add_door(const Face *f, float s0, float s1, float y0, float y1, float d, uint32_t col, int flip) {
   if (curTag < 0 || R->ndr >= MAXDOOR) return;
-  V3 c = fp(f, (s0 + s1) * 0.5f, y0, d);
-  R->dr[R->ndr++] = (DoorSpot){c.x, c.y, c.z, f->nx, f->nz, (s1 - s0) * 0.5f, y1 - y0, fmaxf(0, -d), col, flip, curTag};
+  V3 c = fp(f, (s0 + s1) * 0.5f, y0, d); float nx = f->nx, nz = f->nz; fr_pt(&c.x, &c.y, &c.z); fr_dir(&nx, &nz);
+  R->dr[R->ndr++] = (DoorSpot){c.x, c.y, c.z, nx, nz, (s1 - s0) * 0.5f, y1 - y0, fmaxf(0, -d), col, flip, curTag};
 }
 int city_door_near(float x, float z, float r, DoorSpot *o) { /* najbliższe drzwi od ulicy, przed którymi leży punkt */
   int best = -1; float bd = r * r;
@@ -263,13 +272,13 @@ int city_door_near(float x, float z, float r, DoorSpot *o) { /* najbliższe drzw
   return best >= 0;
 }
 int city_room_door(const MapDef *m, int tx, int tz, int dx, int dz, DoorSpot *o) { /* drzwi pokoju w kaflu 'D', od strony kafla (tx+dx, tz+dz) */
-  if (tx < 0 || tz < 0 || tx >= m->w || tz >= m->h || m->tiles[tz][tx] != 'D') return 0;
+  if (tx < 0 || tz < 0 || tx >= m->w || tz >= m->h || TL(m, tx, tz) != 'D') return 0;
   float d = 0.5f - DOOR_REC * ROOM_K;
   *o = (DoorSpot){tx + 0.5f + dx * d, 0, tz + 0.5f + dz * d, (float)dx, (float)dz, (DOOR_S1 - DOOR_S0) * 0.5f / ROOM_K, DOOR_H, DOOR_REC, 0xFFFFFFFF, 0, 0};
   return 1;
 }
 /* witryny z szyldem = sklepy, do których można podejść i coś kupić */
-void add_shop(float x, float z, float nx, float nz, int sign) { if (nshops < MAXSHOP) shops[nshops++] = (ShopSpot){x, z, nx, nz, sign}; }
+void add_shop(float x, float z, float nx, float nz, int sign) { fr_pt(&x, NULL, &z); fr_dir(&nx, &nz); if (nshops < MAXSHOP) shops[nshops++] = (ShopSpot){x, z, nx, nz, sign}; }
 int city_shop_spot(int i, float *x, float *z, float *nx, float *nz) {
   if (i < 0 || i >= nshops) return 0;
   *x = shops[i].x; *z = shops[i].z; *nx = shops[i].nx; *nz = shops[i].nz;
@@ -827,12 +836,13 @@ void city_freeze(void) { /* gracz wychodzi: rzeczy zostają tam, gdzie je przesu
   for (int i = 0; i < ndyn; i++) RM->pose[i] = physReady && kxp_body(dyn[i].body) ? kxp_matrix(dyn[i].body) : rest_pose(&dyn[i]);
   RM->posed = 1;
 }
+static MapDef *regMap; /* czyje kolizje i sklepy leżą w rejestrze miasta */
 void city_build(MapDef *m) {
   Room *r = RM; tdef_init();
   physReady = 0;
   if (m->city) { /* miasto: budowane raz, potem tylko strumieniowane */
     look_at(m, RM);
-    if (!coll) coll = kxc_create(Mw, Mh);
+    if (regMap != m) { if (coll) kxc_free(coll); coll = kxc_create(Mw, Mh); nshops = nseats = 0; regMap = m; }
     town_build(m, coll);
     return;
   }
@@ -977,7 +987,7 @@ int city_ray(V3 a, V3 b, KxRayHit *h) {
   int r = kxtris_ray(RM->tri, a, b, h); return kxtris_ray(RM->triG, a, b, h) ? 2 : r;
 }
 void city_draw(void) {
-  if (Mp && Mp->city) town_draw(fminf(400.0f, r_fog_far())), r_water(CLAMP(g_alpha, 0, 1) / 60); /* za gęstą mgłą i tak nic nie widać */
+  if (Mp && Mp->city) town_draw(fminf(g_viewFar, r_fog_far())), r_water(CLAMP(g_alpha, 0, 1) / 60); /* za gęstą mgłą i tak nic nie widać */
   else { r_draw(&RM->mesh, NULL, 0); if (RM->glass.vao) r_draw_glass(&RM->glass, NULL, 0x22FFFFFF); }
 }
 void city_draw_frozen(void) { /* ruchome rzeczy pokoju, który nie ma teraz fizyki */

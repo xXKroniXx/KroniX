@@ -109,9 +109,17 @@ typedef struct { float x, z, h; } CPt;
 typedef struct { char typ; short p0, n; } CPath;           /* H autostrada, R droga górska */
 typedef struct { float x, z, hx, hz; u8 light; } CNode;    /* skrzyżowanie: środek, połowy jezdni, sygnalizacja */
 typedef struct { short a, b, path; char typ; } CEdge;      /* odcinek między skrzyżowaniami */
-typedef struct { short x, z, w, d, seed; u8 floors, style, front; signed char sign; } CBld;
+typedef struct {
+  short x, z, w, d, seed; u8 floors, style, front; signed char sign;
+  /* nowe miasto (tools/mapa): dom stoi dowolnie obrócony */
+  float cx, cz, y, fw, fd, yaw;   /* środek, poziom gruntu, wymiary, kierunek frontu */
+  u8 kl, ul, ty, cof, sas[4], typ; /* klasa mieszkańców, ściany od ulicy (bity: front, prawa, tył, lewa), miejsce za domem, cofnięcie * 16, wysokość sąsiada * 4 */
+  short place;                    /* nazwane miejsce albo -1 */
+} CBld;
 enum { BS_TENEMENT, BS_TWOFLAT, BS_BUNGALOW, BS_COMMERCIAL, BS_OFFICE, BS_DECO, BS_WAREHOUSE, BS_FACTORY, BS_SHED, BS_CIVIC, BS_THEATRE, BS_CHURCH, BS_GAS, BS_HOUSE, BS_HOTEL, BS_DEPOT,
-       BS_SHOWROOM, BS_POLICE, BS_HOSPITAL, BS_GARAGE, BS_BANK }; /* style budynków (ta sama kolejność co S_* w town_bld.c) */
+       BS_SHOWROOM, BS_POLICE, BS_HOSPITAL, BS_GARAGE, BS_BANK, /* style budynków (ta sama kolejność co S_* w town_bld.c i STYLE w tools/mapa/dzielnice.py) */
+       BS_ROWHOUSE, BS_MANSION, BS_VILLA, BS_COTTAGE, BS_FARMHOUSE, BS_BARN, BS_CABIN, BS_COURT, BS_SKY, BS_MARKET, BS_DINER, BS_SCHOOL, BS_ELEVATOR, BS_STADIUM, BS_GLASSHOUSE, BS_PAVILION,
+       BS_LIGHTHOUSE, BS_BOATHOUSE, BS_CHAPEL };
 typedef struct { short p0, n; } CRail;
 typedef struct { float x, z; u8 rail; char name[24]; } CStation;
 typedef struct { u8 kind; float x, z, yaw, s; } CDeco;
@@ -127,16 +135,17 @@ typedef struct { short x0, z0, x1, z1; u8 kind; } CFence;
 #define CM_DECO 260
 #define CM_FENCE 80
 typedef struct CityDef {
-  CStreet st[CM_STREET]; int nst;
-  CPt pt[CM_PT]; int npt;
-  CPath path[CM_PATH]; int npath;
-  CNode node[CM_NODE]; int nnode;
-  CEdge edge[CM_EDGE]; int nedge;
-  CBld b[CM_BLD]; int nb;
-  CRail rail[CM_RAIL]; int nrail;
-  CStation sta[CM_STATION]; int nsta;
-  CDeco deco[CM_DECO]; int ndeco;
-  CFence fence[CM_FENCE]; int nfence;
+  CStreet *st; int nst;
+  CPt *pt; int npt;
+  CPath *path; int npath;
+  CNode *node; int nnode;
+  CEdge *edge; int nedge;
+  CBld *b; int nb;
+  CRail *rail; int nrail;
+  CStation *sta; int nsta;
+  CDeco *deco; int ndeco;
+  CFence *fence; int nfence;
+  struct Miasto *mi;       /* nowe miasto 5 x 5 km (miasto.c) albo NULL */
   int hx, hz, hw, hh, hn;  /* mapa wysokości: początek, rozmiar w wierzchołkach, wczytane wartości */
   unsigned short *hm;      /* wysokość * 200 */
 } CityDef;
@@ -158,10 +167,13 @@ typedef struct {
   int sen;                   /* mieszkanie bohatera: w tym łóżku wolno spać */
   int ex, ey, edir; /* punkt wejścia przy podróży (-1 = brak) */
   u8 tiles[MAX_MAP_H][MAX_MAP_W];
+  u8 *big;                   /* duża mapa (w * h kafli) poza tablicą; zawsze przez TL(m, x, z) */
   EntDef ents[MAX_ENTS];
   int nents;
   CityDef *city;             /* duże miasto (NULL = zwykła mapa) */
 } MapDef;
+
+#define TL(m, x, z) (*((m)->big ? &(m)->big[(size_t)(z) * (size_t)(m)->w + (size_t)(x)] : &(m)->tiles[z][x]))
 
 enum { IT_HEAL, IT_MANA, IT_ELIXIR, IT_WEAPON, IT_ARMOR, IT_CHARM, IT_KEY, IT_AMMO };
 typedef struct { char id[24], name[40], desc[120]; int type, power, price; } ItemDef;
@@ -206,6 +218,7 @@ typedef struct {
 } Story;
 extern Story S;
 
+int miasto_load(void); /* miasto.c: nowe miasto 5 x 5 km jako mapa „chicago” */
 int story_load(const char *text);
 int cond_check(int type, int a, int b);
 enum { CND_NONE, CND_IF, CND_IFNOT, CND_GE, CND_LT, CND_GOLD, CND_HAS };
@@ -248,6 +261,7 @@ float world_ground(float x, float z);
 float world_ground_at(float x, float y, float z); /* y rozstrzyga: na wiadukcie czy pod nim */
 /* town.c: duże miasto */
 void city_stream(float x, float z, int sync);     /* wczytaj kwartały wokół punktu (sync: od razu wszystkie) */
+int town_wide(void);   /* bieżąca mapa to nowe miasto 5 x 5 km */
 int town_active(void);
 int town_level(float x, float y, float z);        /* 1 = na wiadukcie (nie dotyczą kafle pod spodem) */
 int town_barrier(float x, float y, float z, float r, float *nx, float *nz, float *depth);

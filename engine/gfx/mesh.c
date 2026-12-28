@@ -533,7 +533,8 @@ GMesh gm_upload_skin(const MB *b, const uint8_t *skin4) { return upload(b, 1, sk
 GMesh gm_upload_raw(const MB *b) { return upload(b, 0, NULL); }
 /* Siatka strumieniowana: sklejanie przez małą pamięć podręczną i trójkąty ułożone od największych, więc z daleka albo do mapy cieni
  * rysuje się tylko początek bufora (nmid, nbig). Przygotowanie idzie porcjami, a wysłanie osobno, więc gra rozkłada je na kolejne klatki. */
-static struct { Vert *v; uint32_t *ix, *ox; uint8_t *cl; int cap, nt, cnt[3]; uint32_t nu; float b0[3], b1[3]; } SP;
+static struct { Vert *v; uint32_t *ix, *ox; uint8_t *cl; int cap, nt, cnt[3], keep; uint32_t nu; float b0[3], b1[3]; } SP;
+void gm_stream_keep(int on) { SP.keep = on; }
 int gm_stream_prepare(const MB *b, int from, int budget) {
   enum { SLOTS = 1 << 14 };
   static uint32_t slot[SLOTS];
@@ -562,8 +563,8 @@ int gm_stream_prepare(const MB *b, int from, int budget) {
   if (to < nt * 3 || (budget < nt * 3 && from < nt * 3)) return to;
   SP.cnt[0] = SP.cnt[1] = SP.cnt[2] = 0;
   for (int t = 0; t < nt; t++) { /* najdłuższa krawędź: < 5 cm znika już w średniej odległości, < 12 cm w dużej (jednostki świata) */
-    float m = 0;
-    for (int k = 0; k < 3; k++) {
+    float m = SP.keep ? 1 : 0;
+    for (int k = 0; k < 3 && !SP.keep; k++) {
       const float *p = b->v[t * 3 + k].p, *q = b->v[t * 3 + (k + 1) % 3].p;
       float x = p[0] - q[0], y = p[1] - q[1], z = p[2] - q[2], d = x * x + y * y + z * z;
       if (d > m) m = d;

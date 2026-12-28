@@ -1114,10 +1114,10 @@ static void t_mullion(void) { /* stalowe okno fabryczne: małe szybki, część 
     for (int x = 0; x < N; x++) {
       int px = x / 64, py = y / 64, ex = x % 64, ey = y % 64;
       float r = rnd01(px, py, 591);
-      C4 c = r > 0.86f ? rgb(0x2A2E30) : r > 0.6f ? rgb(0xB8C0B8) : mixc(rgb(0x7A8E94), rgb(0xA8B8BC), rnd01(px, py, 592));
+      C4 c = r > 0.95f ? rgb(0x15181A) : r > 0.88f ? rgb(0x9AA09A) : mixc(rgb(0x4C595E), rgb(0x66757A), rnd01(px, py, 592)); /* wybite, zabielone, zakurzone */
       c = mulc(c, 0.9f + 0.15f * fbm((float)x / N, (float)y / N, 8, 3, 593));
       c.a = 0.85f;
-      if (ex < 5 || ey < 5) { c = rgb(0x24282A); c.a = 0.2f; }
+      if (ex < 4 || ey < 4 || (px % 4 == 0 && ex < 9) || (py % 4 == 0 && ey < 9)) { c = rgb(0x2C3230); c.a = 0.2f; }
       PX(x, y) = c;
     }
 }
@@ -1179,22 +1179,28 @@ static void t_streets(void) { /* 32 wiersze po 16 px, tekst na połowie szeroko�
   }
 }
 /* elewacje z daleka (LOD): 1 kratka = 1 przęsło x 1 piętro; 8 x 8 przęseł w warstwie */
+/* elewacja z daleka: 4 x 4 osie okienne na kafel (uv powtórzone 2 razy), alfa = szyba. Dół kafla to dół piętra. */
 static void t_far(int kind) {
+  const float S = N / 4.0f;
+  static const float WX[3] = {0.23f, 0.37f, 0.25f}, WY0[3] = {0.25f, 0.21f, 0.19f}, WY1[3] = {0.82f, 0.80f, 0.83f}; /* połowa szerokości okna, parapet, nadproże (ułamki osi) */
   for (int y = 0; y < N; y++)
     for (int x = 0; x < N; x++) {
-      int bx = x / 64, by = y / 64, ex = x % 64, ey = y % 64;
-      float n = fbm((float)x / N, (float)y / N, 12, 4, 621 + kind);
-      C4 c = kind == 0 ? mixc(rgb(0x74402F), rgb(0x92563F), n) : kind == 1 ? mixc(rgb(0x96907F), rgb(0xB4AC98), n) : mixc(rgb(0xA8A08E), rgb(0xC6BEA8), n);
-      if (kind == 0 && (y % 8) == 0) c = mulc(c, 0.86f);
-      int win = kind == 0 ? (ex > 18 && ex < 46 && ey > 14 && ey < 49) : kind == 1 ? (ex > 8 && ex < 56 && ey > 12 && ey < 48) : (ex > 16 && ex < 48 && ey > 6 && ey < 46);
-      c.a = 0.15f;
-      if (kind == 2 && ex > 16 && ex < 48 && ey >= 46) c = mulc(c, 0.55f); /* ciemne pasy podokienne */
-      if (win) {
-        float r = rnd01(bx, by, 631 + kind);
-        c = r > 0.64f ? mixc(rgb(0xE0A858), rgb(0xFFE0A0), rnd01(bx, by, 634)) : mixc(rgb(0x2A323A), rgb(0x46525E), rnd01(bx, by, 635));
-        if (ey == 31 || ey == 30) c = mulc(c, 0.6f);
-        c.a = 0.8f;
-      } else if (kind == 0 && ex > 15 && ex < 49 && ey >= 49 && ey < 53) c = rgb(0xB4AA98);
+      float u = x / S - floorf(x / S), v = 1 - (y / S - floorf(y / S)), d = fabsf(u - 0.5f), hw = WX[kind], y0 = WY0[kind], y1 = WY1[kind], n = fbm((float)x / N, (float)y / N, 14, 4, 621 + kind);
+      C4 c = kind == 0 ? mixc(rgb(0x70493C), rgb(0x8A5C4C), n) : kind == 1 ? mixc(rgb(0xA89E8A), rgb(0xC0B6A2), n) : mixc(rgb(0xAAA28E), rgb(0xC4BCA6), n);
+      if (kind == 0) { int row = y / 5, bk = (x + (row & 1) * 7) / 14; c = mulc(c, (y % 5 == 0 ? 0.86f : 0.94f + 0.12f * rnd01(bk, row, 641))); }
+      else if (y % (int)(S / 5) == 0 || (x + ((y / (int)(S / 5)) & 1) * 26) % 52 == 0) c = mulc(c, 0.88f);
+      float grime = fminf(fmaxf((y0 - v) / y0, 0), 1) * (d < hw ? 1 : 0); c = mulc(c, 1 - 0.13f * grime * (0.5f + n)); /* zacieki pod parapetem */
+      c.a = 0;
+      if (kind == 2 && d < hw && (v < y0 || v > y1)) c = mulc(c, 0.60f); /* ciemne pasy podokienne */
+      if (d < hw + 0.025f && v > y0 - 0.055f && v < y0) c = mulc(rgb(0xC4BAA6), v < y0 - 0.04f ? 0.62f : 1);             /* parapet z cieniem */
+      if (kind != 2 && d < hw + 0.03f && v > y1 && v < y1 + (kind ? 0.05f : 0.075f)) c = mulc(kind ? rgb(0xCCC2AE) : rgb(0x9A6A58), v > y1 + 0.055f ? 0.8f : 1); /* nadproże */
+      if (kind == 1 && v > 0.965f) c = mulc(c, 0.7f);
+      if (d < hw && v > y0 && v < y1) { /* okno: węgarek w cieniu, rama, dwa skrzydła przesuwne */
+        float e = fminf(hw - d, fminf(v - y0, y1 - v)), pan = kind == 1 ? fminf(fabsf(d - hw * 0.52f), 9) : 9, mid = fabsf(v - (y0 + y1) * 0.5f);
+        if (e < 0.014f || (y1 - v) < 0.030f) c = mulc(c, 0.34f);
+        else if (e < 0.040f || pan < 0.013f || mid < 0.012f) c = kind == 0 ? rgb(0xB8B0A0) : rgb(0x5A5248);
+        else { c = rgb(0x30383E); c.a = 1; }
+      }
       PX(x, y) = c;
     }
 }
@@ -1206,17 +1212,17 @@ static void t_far(int kind) {
  * stolarka, tapeta), a skan dokłada mu fakturę. mul: ile razy zagęścić uv, żeby 1 m był metrem. */
 typedef struct { int layer; const char *scan; uint32_t mean; float detail; int rep; float nscan, mul, nrm; int kind; float macro; } Mat;
 static const Mat MT[] = {
-  {L_ASPHALT, "asphalt_01", 0x6B6862, -1, 1, 1.2f, 2, 1, MK_ROAD, 0.34f},
+  {L_ASPHALT, "asphalt_01", 0x6B6862, -1, 1, 1.2f, 2, 1, MK_ROAD, 1.34f},
   {L_SIDEWALK, "concrete_floor_worn_001", 0, 0.45f, 2, 0.9f, 1, 1, MK_GROUND, 0.26f},
   {L_COBBLE, "cobblestone_01", 0x5C5752, -1, 1, 1.2f, 1, 1, MK_ROAD, 0.22f},
-  {L_BRICK, "red_brick_03", 0x7E5244, -1, 1, 1.1f, 3, 1, MK_PLAIN, 0.30f},
-  {L_BRICK_DARK, "brick_wall_001", 0x5C463C, -1, 1, 1.1f, 2, 1, MK_PLAIN, 0.30f},
+  {L_BRICK, "red_brick_03", 0x7C5848, -1, 1, 1.1f, 3, 1, MK_PLAIN, 0.30f},
+  {L_BRICK_DARK, "brick_wall_001", 0x5E4C40, -1, 1, 1.1f, 2, 1, MK_PLAIN, 0.30f},
   {L_STONE, "marble_01", 0xB4AA96, -1, 1, 1.1f, 2, 1, MK_PLAIN, 0.24f},
   {L_GRANITE, "concrete_floor_02", 0x98958F, -1, 1, 0.5f, 1, 1, MK_PLAIN, 0.14f},
   {L_PLASTER, "plastered_wall", 0xD2C8B4, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0.14f},
   {L_TERRACOTTA, "plastered_wall", 0, 0.8f, 1, 0.8f, 1, 1, MK_PLAIN, 0.20f},
-  {L_CONCRETE, "concrete_floor_worn_001", 0x7A7772, -1, 1, 0.9f, 2, 1, MK_GROUND, 0.26f},
-  {L_ROOF, "gravel_concrete_03", 0x343230, -1, 1, 1.0f, 2, 1, MK_PLAIN, 0.30f},
+  {L_CONCRETE, "concrete_floor_worn_001", 0x7A7772, -1, 1, 0.9f, 2, 1, MK_GROUND, 1.26f},
+  {L_ROOF, "gravel_concrete_03", 0x5A5650, -1, 1, 1.0f, 2, 1, MK_PLAIN, 1.30f},
   {L_SHINGLE, "roof_slates_03", 0x56483E, -1, 1, 1.2f, 1, 1, MK_PLAIN, 0.20f},
   {L_CORRUGATED, "corrugated_iron_02", 0x656669, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0.30f},
   {L_WOODFLOOR, "wood_floor", 0x7A5636, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0.14f},
@@ -1244,12 +1250,13 @@ static const Mat MT[] = {
   {L_WALLPAPER_GREEN, "tapeta_zi", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0.14f},
   {L_TILE_WHITE, "white_stucco", 0, 0.4f, 1, 0.15f, 1, 1, MK_PLAIN, 0.06f},
   {L_CHECKER, "concrete_floor_02", 0, 0.22f, 2, 0.08f, 1, 1, MK_PLAIN, 0.08f},
-  {L_GRASS, "leafy_grass", 0x5A6638, -1, 1, 1.2f, 2, 1, MK_PLAIN, 0.36f},
-  {L_WILDGRASS, "forrest_ground_01", 0x5E6A38, -1, 1, 1.2f, 2, 1, MK_PLAIN, 0.40f},
-  {L_SAND, "dense_sand", 0xB5A689, -1, 1, 1.0f, 4, 1, MK_GROUND, 0.24f},
-  {L_DIRT, "brown_mud_leaves_01", 0x5A5042, -1, 1, 1.2f, 3, 1, MK_GROUND, 0.30f},
+  {L_GRASS, "leafy_grass", 0x5A6638, -1, 1, 1.2f, 1.5f, 1, MK_PLAIN, 1.36f},
+  {L_WILDGRASS, "forrest_ground_01", 0x5E6A38, -1, 1, 1.2f, 1.4f, 1, MK_PLAIN, 1.40f},
+  {L_SAND, "dense_sand", 0xB5A689, -1, 1, 1.0f, 2, 1, MK_GROUND, 1.24f},
+  {L_DIRT, "brown_mud_leaves_01", 0x5A5042, -1, 1, 1.2f, 1.5f, 1, MK_GROUND, 1.30f},
   {L_ROCK, "rock_face_03", 0x6B665A, -1, 1, 1.3f, 1, 1, MK_PLAIN, 0.30f},
-  {L_GRAVEL, "rocky_trail", 0x7A7062, -1, 1, 1.0f, 3, 1, MK_GROUND, 0.24f},
+  {L_GRAVEL, "rocky_trail", 0x7A7062, -1, 1, 1.0f, 2, 1, MK_GROUND, 1.24f},
+  {L_FAR_BRICK, NULL, 0, 0, 1, 0, 2, 0.6f, MK_FACADE, 0.22f}, {L_FAR_STONE, NULL, 0, 0, 1, 0, 2, 0.6f, MK_FACADE, 0.18f}, {L_FAR_DECO, NULL, 0, 0, 1, 0, 2, 0.6f, MK_FACADE, 0.16f},
   {L_BARK, "bark_brown_02", 0x5C5044, -1, 1, 1.4f, 1, 1, MK_PLAIN, 0},
   {L_RIVET, "blue_metal_plate", 0, 0.5f, 1, 0.6f, 1, 1, MK_PLAIN, 0.22f},
   {L_METAL, "blue_metal_plate", 0, 0.6f, 1, 0.5f, 1, 1, MK_PLAIN, 0},

@@ -338,7 +338,7 @@ static void cell_begin(void) {
   int m = map_find("cela");
   cars_captive(-1);
   if (m < 0) { Y.st = WY_WYJSCIE; Y.t = 0; return; }
-  for (int z = 0; z < S.maps[m].h; z++) for (int x = 0; x < S.maps[m].w; x++) { u8 *t = &S.maps[m].tiles[z][x]; *t = *t == 'I' ? DR_BARS : *t == 'F' ? DR_GATE : *t == 'B' ? DR_BUNK : *t == 't' ? DR_FILL : *t == '1' ? DR_BASIN : *t; }
+  for (int z = 0; z < S.maps[m].h; z++) for (int x = 0; x < S.maps[m].w; x++) { u8 *t = &TL(&S.maps[m], x, z); *t = *t == 'I' ? DR_BARS : *t == 'F' ? DR_GATE : *t == 'B' ? DR_BUNK : *t == 't' ? DR_FILL : *t == '1' ? DR_BASIN : *t; }
   W.trans = 0; world_load_map(m, 6, 2, DIR_DOWN); g_fade = 255; g_autofade = 1;
   W.yaw = 0; W.pitch = -0.02f; W.bannerT = 0; law_clear();
   Y.st = WY_CELA; Y.t = 0; Y.served = 0; Y.asked = 0; Y.act = -1; Y.dayLen = 3; sfx_play(SFX_DOOR);
