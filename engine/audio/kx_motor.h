@@ -34,4 +34,9 @@ float kxmo_sample(KxMotor *m);
 typedef struct { float skid, roll, rough, wet, wind, gain, cut; } KxRoadIn; /* poślizg 0..1, prędkość [m/s], szorstkość drogi 0..1, mokro 0..1, pęd powietrza 0..1 */
 typedef struct { KxRoadIn t, c; unsigned rng; float a1, a2, b1, b2, l1, l2, h1, w1, w2, f1, f2, lfo, flut, fl, o1, c1, c2, g1, g2; int tick; float cl, ch, co, cw; } KxRoad;
 float kxmo_road(KxRoad *r);
+
+/* pociąg: dudnienie wagonów, stukot kół na złączach szyn, wycie przekładni, pisk obrzeży na łuku i klocków przy hamowaniu; stalowa estakada dodaje dzwoniący pogłos */
+typedef struct { float v, pull, brake, curve, steel, in, gain, pan, cut; } KxTrainIn; /* prędkość [m/s]; rozruch, hamowanie, łuk, stalowa konstrukcja, słuchacz w wagonie: 0..1 */
+typedef struct { KxTrainIn t, c; unsigned rng; double d; float k[6][3], y[6][2], lp1, lp2, l3, hit, hitE, gph, gph2, sq1, sq2, sqA, sqT, br, bA[3], b1, b2, o1, o2, cA, cB, cO; int tick, last[4]; } KxTrain;
+float kxmo_train(KxTrain *m);
 #endif

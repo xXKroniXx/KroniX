@@ -1,5 +1,6 @@
 /* Nowe miasto: wczytanie mapy, teren, ulice, drzewa, nabrzeża i strumieniowanie na trzech poziomach szczegółowości (kx_world). */
 #include "miasto.h"
+#include "kolej.h"
 #include "woda.h"
 #include "kx_img.h"
 #include "kx_pak.h"
@@ -126,7 +127,8 @@ const MPlace *mi_place(const char *id) { for (int i = 0; Md && i < Md->npl; i++)
 static int tl(int x, int z) { return x < 0 || z < 0 || x >= Md->w || z >= Md->h ? 'x' : Md->tile[(size_t)z * Md->w + x]; }
 
 float mi_ground(float x, float y, float z) {
-  KxrHit q; float t = mi_terrain(x, z);
+  KxrHit q; float t = mi_terrain(x, z), g;
+  if (y < 55 && kol_ground(x, y, z, &g)) return g;
   if (kxr_query(&Md->road, x, z, &q)) { if (!q.bridge || y > q.y - 1.0f) return q.y; }
   if (mi_sd(x, z) > 0 && mi_wall(x, z)) return wlev(x, z) - 2.4f;
   return t;
@@ -343,6 +345,7 @@ static void cell_build(void *ctx, int lev, float x0, float z0, float x1, float z
     walls(x0, z0, x1, z1, lev);
   }
   ul_build(x0, z0, x1, z1, lev);
+  kol_build(x0, z0, x1, z1, lev);
   houses(x0, z0, x1, z1, lev);
   if (!lev) city_tag(-1);
 }
@@ -421,4 +424,6 @@ void mi_stream(float x, float z, int sync) {
 void mi_draw(float maxD) { kxwd_draw(&Wd, maxD); }
 void mi_rebuild(float x, float z) { kxwd_invalidate(&Wd, x, z); }
 int mi_stale(float x, float z) { return kxwd_stale(&Wd, x, z); }
-int mi_ray(V3 a, V3 b, KxRayHit *h) { return kxwd_loaded(&Wd, b.x, b.z) ? kxwd_ray(&Wd, a, b, h) : -1; }
+int mi_ray(V3 a, V3 b, KxRayHit *h) { /* to, co widać w kwartale, a dalej podłogi kolei i jadące wagony */
+  int k = kxwd_loaded(&Wd, b.x, b.z) ? kxwd_ray(&Wd, a, b, h) : -1; KxRayHit q; if (h && kol_ray(a, b, &q) && (k <= 0 || q.t < h->t)) { q.skip = h->skip; *h = q; return 1; } return k;
+}

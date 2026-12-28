@@ -74,7 +74,9 @@ Całe Chicago to **jedna duża mapa** (ok. 670 × 425 m, prawie pięć razy wię
 * **parki**: Grant Park z fontanną, Lincoln Park ze stawem, plaża i molo nad jeziorem Michigan;
 * **Wzgórza Palos**: las, skały, polne drogi, leśna chata i maszt radiowy;
 * **autostrada Outer Drive** — wiadukt nad rzeką i brzegiem jeziora, zjazdy do miasta;
-* **kolejka „L”** na estakadzie: trzy linie, stacje, na które można wejść i pojechać (bilet 1 $, przejazd
+* **nowe Chicago 5 × 5 km** (na razie w menu jako „Zwiedzaj nowe Chicago”, bez fabuły): sieć prawdziwych ulic, dzielnice, parki i jezioro,
+  a nad ulicami kolej z trzema liniami i 21 stacjami. Wchodzisz schodami na peron, skład podjeżdża i otwiera drzwi, siadasz w wagonie i jedziesz;
+* **kolejka „L”** na estakadzie (stara mapa fabularna): trzy linie, stacje, na które można wejść i pojechać (bilet 1 $, przejazd
   oglądasz z wagonu, **E** przewija).
 
 * **Plan miasta (M)** — mapa z nazwami ulic, stacjami i celem; kliknięcie stawia własny znacznik.

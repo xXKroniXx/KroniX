@@ -26,6 +26,14 @@ Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego 
 * `mb_line` (`VB_LINE`): linie na jezdni liczone w shaderze, więc są ostre z bliska i nie migoczą z daleka, a przerywane i starte nie kosztują siatki.
 * `kx_minimap`: okno 1024 px odświeżane po kawałku, bez skoku czasu klatki przy przesuwaniu.
 * Matowe powierzchnie nie odbijają już ostrych chmur, a mur wysoko nad ziemią nie osłania jej przed deszczem.
+**Kolej i kilka poziomów (`kx_rail`, `kx_level`)**
+* `kx_rail`: linie z łuków i prostych, składy z rozkładem, stacje z otwieraniem drzwi, zajętość wspólnych torów i skrzyżowań, czas do odjazdu
+  (`kxrl_eta`). Test `rodzina/tests/silnik/tory.c` pilnuje, żeby składy się nie zderzały i nie utykały.
+* `kx_level`: podłogi, schody i ściany ponad gruntem, także w ruchu. Kto stoi w wagonie, jedzie razem z nim (`kxlv_carry`), a ściany drzwiowe
+  włącza się i wyłącza. Nadaje się do peronów, wagonów, statków, wind i pięter budynków.
+* `audio_train`: głos pociągu liczony na żywo z prędkości, hamowania, łuku i tego, czy słuchacz siedzi w środku.
+* `r_dry_box`: ruchomy dach. Krople kończą lot na dachu jadącego wagonu, a w środku nie pada i nic nie moknie.
+* Tabela materiałów leży w buforze karty graficznej i mieści 256 warstw (było 160).
 **Pociski (`kx_bullet`, `kx_ray`)**
 * Każdy nabój leci przez świat z własną prędkością, opadem i oporem powietrza. Materiał (`KxblMat`) decyduje, czy go zatrzyma, przepuści
   osłabionego, czy odbije pod małym kątem. Seria to jeden strzał z opóźnieniem, a `kxbl_lead` liczy wyprzedzenie ruchomego celu.

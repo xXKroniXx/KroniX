@@ -30,6 +30,7 @@ for t in tests/*.txt; do
   done
 done
 for i in 1 2 3; do one ksiega "$i" & done
+( "${CC:-gcc}" -std=gnu99 -O2 -w -I ../engine/core -o "$TMP/tory" tests/silnik/tory.c ../engine/core/kx_rail.c -lm && "$TMP/tory" 1800 >"$TMP/tory.out" 2>&1 ) &
 # przegląd stawów potrzebuje wczytanych postaci, więc idzie z rysowaniem (malutki obraz)
 ( mkdir -p "$TMP/stawy" && cd "$TMP/stawy" && timeout 120 ../kronix_test --render --size 64 36 --script "$ROOT/tests/obraz/stawy.txt" --frames 400 >out 2>&1 ) &
 # ludzie w fotelach wszystkich aut: nic nie przechodzi przez deskę, drzwi, kierownicę ani kanapę
@@ -58,11 +59,13 @@ done
 if grep -q "OK   stawy" "$TMP/stawy/out"; then echo "stawy: $(sed -n 's/^\[stawy\] //p' "$TMP/stawy/out" | tail -1)"; else echo "stawy: BŁĄD"; grep "ŹLE" "$TMP/stawy/out" | head -8; bad=1; fi
 zle=$(cat "$TMP"/kabina.*/out | grep -c "ŹLE"); typy=$(cat "$TMP"/kabina.*/out | grep -c "^\[kabina\] prze")
 echo "kabiny: $zle przenikań w $typy autach"; [ "$zle" = 0 ] && [ "$typy" = 20 ] || { bad=1; cat "$TMP"/kabina.*/out | grep "ŹLE" | head -8; }
+if grep -hiE "^(shader|link) .*error" "$TMP"/stawy/out "$TMP"/kabina.*/out | sort -u | grep .; then echo "shadery: BŁĄD"; bad=1; fi
 for d in "$TMP"/ruch.*; do
   r=$(sed -n 's/^\[ruch\] .*wjazdów na skrzyżowania \([0-9]*\), na czerwonym \([0-9]*\), bez zatrzymania na STOP \([0-9]*\), stłuczek \([0-9]*\).*/\1 \2 \3 \4/p' "$d/out" | tail -1)
   l=$(sed -n 's/^piesi: .*jezdnia \([0-9.]*\)% mur \([0-9.]*\)%.*/\1 \2/p' "$d/out" | tail -1)
   echo "$r $l" | awk -v n="${d##*.}" '{ printf "ruch przy x=%s: %d wjazdów, %d na czerwonym, %d bez STOP, %d stłuczek; piesi na jezdni %s%%, w murze %s%%\n", n, $1, $2, $3, $4, $5, $6; exit !(NF == 6 && $1 > 10 && $2 == 0 && $3 <= 1 && $4 <= 2 && $5 < 0.3 && $6 < 0.3) }' || { echo "ruch: BŁĄD (x=${d##*.})"; bad=1; }
 done
+grep "^tory" "$TMP/tory.out"; grep -q "^tory: OK" "$TMP/tory.out" || bad=1
 echo "zakończenia: $(cat "$TMP"/final_*/out | sed -n 's/.*zakończenie: //p' | sort | uniq -c | tr -s ' \n' ' ')"
 for i in 1 2 3; do grep "^koniec" "$TMP/ksiega.$i/out"; done
 exit $bad

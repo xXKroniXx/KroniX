@@ -65,7 +65,7 @@ static const char *FS_WORLD =
   "in vec3 vPos; in vec3 vNrm; in vec3 vUV; in vec4 vCol; flat in int vFlags; flat in float vL2; in float vMx; in vec4 vLn;\n"
   "uniform sampler2DArray uTex, uNrm; uniform vec3 uCam; uniform int uNL;\n"
   "uniform vec4 uLPos[16]; uniform vec4 uLCol[16]; uniform vec4 uLDir[16];\n"
-  "uniform vec4 uMat[160]; /* na warstwę: mnożnik uv, siła normalnych, rodzaj (1 metal, 2 skóra, 3 tkanina, 4 włosy), zmienność makro */\n"
+  "layout(std140) uniform Mater { vec4 uMat[256]; }; /* na warstwę: mnożnik uv, siła normalnych, rodzaj (1 metal, 2 skóra, 3 tkanina, 4 włosy), zmienność makro */\n"
   "uniform vec3 uAmbSky, uAmbGround, uSunDir, uSunCol, uFogCol; uniform float uFogDens, uWet, uPud, uSnow, uRain, uCSh, uWind, uTime, uExposure;\n"
   "uniform vec4 uTint; uniform int uViewModel; uniform float uNight, uGlass, uNearCut, uSSRon; uniform sampler2D uScn; uniform vec4 uScR; uniform vec3 uScX, uScY; /* scena za mokrą szybą: 1/rozmiar, proporcje, włączona; oś ekranu w prawo i w górę */ uniform vec4 uGW, uGP; /* mokra szyba: ile wody, droga spływu, obroty i faza wycieraczki; oś (z, y), ramię, wychylenie */\n"
   "uniform vec3 uSkyTop, uSkyHor; uniform float uOut, uShadow, uSoft; uniform mat4 uSM[2]; uniform sampler2DShadow uSM0, uSM1; uniform vec4 uSMi;\n"
@@ -123,12 +123,12 @@ static const char *FS_WORLD =
   "vec3 hairSpec(vec3 T, vec3 N, vec3 V, vec3 L, vec3 alb, float n){ vec3 H = normalize(L + V + vec3(0.0, 1e-4, 0.0)); float k = (n - 0.80)*0.7;\n"
   "  float a = dot(normalize(T + N*(k - 0.10)), H), b = dot(normalize(T + N*(k*1.4 + 0.16)), H); return vec3(0.045)*pow(sqrt(max(1.0 - a*a, 0.0)), 90.0) + alb*0.55*pow(sqrt(max(1.0 - b*b, 0.0)), 18.0); }\n"
   "void main(){\n"
-  "  int LY = clamp(int(vUV.z + 0.5), 0, 159); vec4 mat = uMat[LY]; int kind = int(mat.z + 0.5);\n"
+  "  int LY = clamp(int(vUV.z + 0.5), 0, 255); vec4 mat = uMat[LY]; int kind = int(mat.z + 0.5);\n"
   "  bool okno = kind == 6 && mat.x > 1.5; vec3 uv = vec3(okno ? vUV.xy : vUV.xy*mat.x, vUV.z);\n"
   "  if ((vFlags & 8) != 0) uv.xy += vec2(uTime*0.03, uTime*0.017);\n"
   "  vec4 t = texture(uTex, uv); vec3 dp1 = dFdx(vPos), dp2 = dFdy(vPos); vec2 d1 = dFdx(uv.xy), d2 = dFdy(uv.xy), lnw = fwidth(vLn.xy); float mx = 0.0; vec4 m2 = vec4(0.0); vec2 uv2 = vec2(0.0);\n"
   "  if (vMx > 0.004) { /* przejście między dwoma rodzajami gruntu: granicę rozrywa szum i jasność obu faktur (trawa wchodzi między kamyki) */\n"
-  "    int L2 = clamp(int(vL2 + 0.5), 0, 159); m2 = uMat[L2]; uv2 = vPos.xz*m2.x*0.5; vec4 s = textureGrad(uTex, vec3(uv2, vL2), dp1.xz*m2.x*0.5, dp2.xz*m2.x*0.5); float sg = float(LY) < vL2 ? 1.0 : -1.0;\n"
+  "    int L2 = clamp(int(vL2 + 0.5), 0, 255); m2 = uMat[L2]; uv2 = vPos.xz*m2.x*0.5; vec4 s = textureGrad(uTex, vec3(uv2, vL2), dp1.xz*m2.x*0.5, dp2.xz*m2.x*0.5); float sg = float(LY) < vL2 ? 1.0 : -1.0;\n"
   "    float n = (vnoise(vPos.xz*1.9)*0.55 + vnoise(vPos.xz*6.7)*0.45 - 0.5)*0.75 + (dot(s.rgb, vec3(0.33))*sg - dot(t.rgb, vec3(0.33))*sg)*0.5;\n"
   "    mx = smoothstep(0.40, 0.60, vMx + sg*n); t = mix(t, s, mx); mat = mix(mat, m2, mx); if (mx > 0.5) kind = int(m2.z + 0.5); }\n"
   "#if TIER > 0\n"
@@ -569,7 +569,7 @@ static struct {
   float nsK; /* ostatnio ustawione uNS */
   int wNear, wVP, wOrg, wModel, wNS, wBones, wTime, wTex, wCam, wNL, wLPos, wLCol, wLDir, wAmbSky, wAmbGround, wSunDir, wSunCol, wFogCol, wFogDens, wWet, wExp, wTint, wVM, wGlass, wND, wDP, wDV;
   unsigned worldTex, worldNrm;
-  float mat[R_MAXMAT][4];           /* tabela materiałów (r_set_materials) */
+  float mat[R_MAXMAT][4]; int matDirty; unsigned matUbo; /* tabela materiałów (r_set_material) w buforze karty */
   /* bufory */
   unsigned msFbo, msColor, msDepth;
   unsigned hdrFbo, hdrTex, hdrDepth; /* hdrDepth: tekstura głębi (SSR, SSAO) */
@@ -731,7 +731,7 @@ static void world_program(void) {
   const char *body = strchr(FS_WORLD, '\n') + 1;
   snprintf(fs, n, "#version 330 core\n#define TIER %d\n%s", t, body);
   if (R.world) { glDeleteProgram(R.world); uloc_forget(); }
-  R.world = compile(VS_WORLD, fs, "world"); R.worldTier = t; R.nsK = 0; free(fs);
+  R.world = compile(VS_WORLD, fs, "world"); { unsigned b = glGetUniformBlockIndex(R.world, "Mater"); if (b != 0xFFFFFFFFu) glUniformBlockBinding(R.world, b, 0); } R.worldTier = t; R.nsK = 0; free(fs);
   unsigned w = R.world;
   R.wVP = uloc(w, "uVP"); R.wOrg = uloc(w, "uOrg"); R.wModel = uloc(w, "uModel"); R.wNS = uloc(w, "uNS"); R.wBones = uloc(w, "uBones"); R.wFold = uloc(w, "uFold"); R.wTime = uloc(w, "uTime");
   R.wTex = uloc(w, "uTex"); R.wCam = uloc(w, "uCam"); R.wNL = uloc(w, "uNL"); R.wLPos = uloc(w, "uLPos"); R.wLCol = uloc(w, "uLCol"); R.wLDir = uloc(w, "uLDir");
@@ -821,6 +821,7 @@ int r_init(void) {
   glEnableVertexAttribArray(0); glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 16, (void *)0);
   glBindVertexArray(0);
   for (int i = 0; i < R_MAXMAT; i++) if (R.mat[i][0] == 0) R.mat[i][0] = 1;
+  R.matDirty = 1;
   R.ready = 1;
   R.grade[0] = 0.92f; R.grade[1] = 1.0f; R.grade[2] = 1.0f; R.grade[3] = 0;
   create_targets();
@@ -840,7 +841,7 @@ static void tex_level(void) {
 void r_set_world_textures(unsigned arr, unsigned nrm) { R.worldTex = arr; R.worldNrm = nrm; }
 void r_set_material(int layer, float uvMul, float nrmK, int kind, float macro) {
   if (layer < 0 || layer >= R_MAXMAT) return;
-  R.mat[layer][0] = uvMul; R.mat[layer][1] = nrmK; R.mat[layer][2] = (float)kind; R.mat[layer][3] = macro;
+  R.mat[layer][0] = uvMul; R.mat[layer][1] = nrmK; R.mat[layer][2] = (float)kind; R.mat[layer][3] = macro; R.matDirty = 1;
 }
 
 static unsigned texarray(int layers, const uint8_t *px, int comp) {
@@ -985,7 +986,8 @@ static void world_uniforms_env(void) {
   glUniform1f(uloc(R.world, "uRain"), e->interior ? 0 : e->rain); glUniform1f(uloc(R.world, "uSSRon"), ssr_on() ? 1.0f : 0.0f); opad_uniforms(R.world, 8);
   { float c = e->clouds; glUniform1f(uloc(R.world, "uCSh"), e->interior ? 0 : SK.ready && g_cfg.tier ? 0.85f * (1 - sk_ss(0.70f, 0.95f, c)) * fminf(1, c * 8) : 0.75f * fminf(1, c * 2.6f) * (c > 0.8f ? 0 : 1)); }
   sky_bind(R.world); if (g_cfg.tier) { sky_cloud_uni(R.world, &SK.env); glUniform3f(uloc(R.world, "uSkM"), 0.0019f, SK.wx, SK.wz); }
-  glUniform4fv(uloc(R.world, "uMat"), R_MAXMAT, &R.mat[0][0]);
+  if (R.matDirty) { if (!R.matUbo) glGenBuffers(1, &R.matUbo); glBindBuffer(GL_UNIFORM_BUFFER, R.matUbo); glBufferData(GL_UNIFORM_BUFFER, sizeof R.mat, R.mat, GL_STATIC_DRAW); glBindBuffer(GL_UNIFORM_BUFFER, 0); R.matDirty = 0; }
+  glBindBufferBase(GL_UNIFORM_BUFFER, 0, R.matUbo);
   glUniform1i(uloc(R.world, "uNrm"), 7);
   glActiveTexture(GL_TEXTURE0 + 7); glBindTexture(GL_TEXTURE_2D_ARRAY, R.worldNrm); glActiveTexture(GL_TEXTURE0);
   glUniform1f(R.wTime, g_time);

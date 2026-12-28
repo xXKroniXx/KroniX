@@ -16,7 +16,7 @@ static float strip(void *ctx, const KxRoads *r, int e, float *l0, float *l1, flo
   (void)ctx; int pr = r->edge[e].prof; const KxrProf *p = &r->prof[pr]; float h = kxr_half(p);
   if (p->walk > 0) { /* latarnie i drzewa stoją przy krawężniku albo na pasie trawy */
     KxrStyle st; memset(&st, 0, sizeof st); mi_road_style(NULL, r, e, &st);
-    *l0 = h + (st.lawnw > 0 ? st.lawnw + 0.12f : fminf(0.62f, p->walk * 0.35f)); *l1 = h + p->walk - 0.22f; *cross = 1; return 1;
+    *l0 = h + (st.lawnw > 0 ? st.lawnw + 0.12f : fminf(0.62f, p->walk * 0.35f)); *l1 = h + p->walk - 0.22f; if (Mi->eflag[e] & 2) *l0 = fmaxf(*l0, 4.62f); /* wzdłuż estakady: między słupami i schodami a domami */ *cross = 1; return 1;
   }
   switch (pr) {
     case 0: *l0 = h - 0.75f; *l1 = h - 0.35f; *cross = 1; return 1.7f;         /* zaułek */

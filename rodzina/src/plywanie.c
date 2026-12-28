@@ -67,8 +67,8 @@ void plyw_after(void) {
   float was = W.gy; int c = TT((int)floorf(W.px), (int)floorf(W.pz));
   if (!city()) { W.gy = world_ground_at(W.px, W.gy, W.pz); return; }
   if (P.lad) return;
-  float g = world_ground_at(W.px, P.on ? fminf(W.gy, -0.5f) : W.gy, W.pz), lv = kxwa_level(W.px, W.pz), d = lv - g; int wet = lv > -90 && d > 0 && (wet_tile(c, was) || g < lv);
-  if (!wet) { if (P.soak > 0) P.soak--; P.on = 0; P.wade = 0; P.cold = fmaxf(0, P.cold - 1 / 1500.0f); if (g < was - 0.35f && !town_level(W.px, was, W.pz)) { if (W.jumpY <= 0) W.vy = 0; W.jumpY = fmaxf(W.jumpY, 0) + was - g; } W.gy = g; return; }
+  float g = world_ground_at(W.px, P.on ? fminf(W.gy, -0.5f) : W.gy + W.jumpY, W.pz), lv = kxwa_level(W.px, W.pz), d = lv - g; int wet = lv > -90 && d > 0 && (wet_tile(c, was) || g < lv);
+  if (!wet) { if (P.soak > 0) P.soak--; P.on = 0; P.wade = 0; P.cold = fmaxf(0, P.cold - 1 / 1500.0f); if (g < was - 0.35f && !town_level(W.px, was, W.pz)) { if (W.jumpY <= 0) W.vy = 0; W.jumpY = fmaxf(W.jumpY, 0) + was - g; } else if (g > was && W.jumpY > 0) W.jumpY = fmaxf(0.001f, W.jumpY - (g - was)); /* wskoczył na wyższy stopień */ W.gy = g; return; }
   if (!P.on) {
     float y = was + W.jumpY;
     if (d > DEEP && y <= lv - 0.42f) { /* woda sięga piersi: płynie; po skoku najpierw znika pod powierzchnią */

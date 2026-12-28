@@ -5,6 +5,7 @@
 #include "kx_plan.h"
 #include "kx_prof.h"
 #include "miasto.h"
+#include "kolej.h"
 #include <string.h>
 
 #define PX 4 /* piksele tekstury na kafel */
@@ -130,6 +131,14 @@ static void plan_mi(const Miasto *q, float x0, float y0, float w, float h) {
   else kxpl_roads(&v, &q->road, R[2].mask, R[2].px, 0.7f, 0xFFB09468, 0xFFB09468);
   for (int k = n0; k < 3; k++) kxpl_roads(&v, &q->road, R[k].mask, R[k].px, 0, 0, R[k].c);
   for (int pass = 0; pass < 2; pass++) for (int i = 0; i < q->nrail; i++) kxpl_line(&v, q->rp[q->rail[i].p0], 3, q->rail[i].n, pass ? 0.9f : 2.4f, pass ? 4 : 0, pass ? 0xFFF4E8D0 : 0xFF3A2C28);
+  /* kolej nadziemna: linie w kolorach i stacje */
+  static const u32 LC[3] = {0xFF2C7A48, 0xFFB23A2A, 0xFFC98A1C}; static float lp[3][400][2]; static int ln[3];
+  for (int a = 0; a < 3; a++) if (!ln[a]) ln[a] = kol_line(a, lp[a], 400);
+  for (int pass = 0; pass < 2; pass++) for (int a = 0; a < 3; a++) if (ln[a] > 1) { static float q2[400][2]; float off = vs > 0.45f ? 1.8f / vs : 1.2f / vs; for (int i = 0; i < ln[a]; i++) { int j = i ? i - 1 : 0, k = i < ln[a] - 1 ? i + 1 : i; float dx = lp[a][k][0] - lp[a][j][0], dz = lp[a][k][1] - lp[a][j][1], l = hypotf(dx, dz) + 1e-5f, o = a == 2 ? off : -off; q2[i][0] = lp[a][i][0] - dz / l * o; q2[i][1] = lp[a][i][1] + dx / l * o; } kxpl_line(&v, q2[0], 2, ln[a], pass ? 2.4f : 4.4f, 0, pass ? LC[a] : 0xFFF6EBCF); }
+  for (int i = 0; i < Ko.nsta; i++) {
+    const KSta *S = &Ko.sta[i]; float X = vx + S->x * vs, Y = vy + S->z * vs, r = vs > 0.45f ? 5.0f : 3.2f; if (X < x0 || X > x0 + w || Y < y0 || Y > y0 + h) continue;
+    d2_circle(X, Y, r + 1.5f, 0xFF2A1C18); d2_circle(X, Y, r, 0xFFFFFAEC); if (vs > 0.75f) label_c(1, FONT_BOLD, 12, X, Y + r + 2, S->name, 0xFF2A1C18);
+  }
   /* napisy: dzielnice, ulice, ważne miejsca */
   static float zc[64][3]; static const Miasto *zf; if (zf != q) { zf = q; memset(zc, 0, sizeof zc); for (int j = 0; j < q->gn; j++) for (int i = 0; i < q->gn; i++) { int d = q->dz[j * q->gn + i]; if (d < q->nzone && d < 64) { zc[d][0] += i * q->c; zc[d][1] += j * q->c; zc[d][2]++; } } }
   if (vs < 1.2f) for (int i = 0; i < q->nzone && i < 64; i++) if (zc[i][2] > 40) label_c(1, FONT_SERIF, vs > 0.4f ? 21 : 13, vx + zc[i][0] / zc[i][2] * vs, vy + zc[i][1] / zc[i][2] * vs - 10, q->txt + q->zone[i].name, 0xFF5A2A20);
@@ -156,11 +165,11 @@ static void plan_mi(const Miasto *q, float x0, float y0, float w, float h) {
 }
 
 static void legenda(float x, float y) {
-  static const struct { const char *t, *s; u32 c; } L[] = {{"K", "Komisariat policji", 0xFF2A4A8A}, {"+", "Szpital", 0xFFB02020}, {"B", "Stacja benzynowa", 0xFFC25A18}, {"P", "Parking", 0xFF2A5A9A}, {"R", "Restauracja", 0xFFA0522A}, {"U", "Ubrania", 0xFF6A3A7A}, {"A", "Salon samochodowy", 0xFF2A7A4A}, {"W", "Warsztat", 0xFF7A5A20}};
+  static const struct { const char *t, *s; u32 c; } L[] = {{"K", "Komisariat policji", 0xFF2A4A8A}, {"+", "Szpital", 0xFFB02020}, {"B", "Stacja benzynowa", 0xFFC25A18}, {"P", "Parking", 0xFF2A5A9A}, {"R", "Restauracja", 0xFFA0522A}, {"U", "Ubrania", 0xFF6A3A7A}, {"A", "Salon samochodowy", 0xFF2A7A4A}, {"W", "Warsztat", 0xFF7A5A20}, {"L", "Stacja kolei", 0xFF2A1C18}};
   int n = (int)(sizeof L / sizeof L[0]); float w = 206, h = 84 + n * 26;
   d2_shadow(x, y, w, h, 3, 10, 0x60301808); d2_rrect(x, y, w, h, 3, 0xFFF3E9CF); d2_rrect_line(x + 5, y + 5, w - 10, h - 10, 2, 1, 0xFF8A6A3A);
   d2_text_c(FONT_SERIF, 19, x + w / 2, y + 12, "Objaśnienia", 0xFF5A2A20);
-  for (int i = 0; i < n; i++) { znak(x + 27, y + 52 + i * 26, 8, L[i].c, L[i].t); d2_text(FONT_SANS, 14, x + 46, y + 43 + i * 26, L[i].s, 0xFF3A2A20); }
+  for (int i = 0; i < n; i++) { if (*L[i].t == 'L') { d2_rect(x + 17, y + 51 + i * 26, 20, 3, 0xFF2C7A48); d2_circle(x + 27, y + 52 + i * 26, 6.5f, 0xFF2A1C18); d2_circle(x + 27, y + 52 + i * 26, 5, 0xFFFFFAEC); } else znak(x + 27, y + 52 + i * 26, 8, L[i].c, L[i].t); d2_text(FONT_SANS, 14, x + 46, y + 43 + i * 26, L[i].s, 0xFF3A2A20); }
   float km = 1000 / 1.9f * vs, yy = y + h - 26; /* skala: 1 jednostka to około 1,9 m */
   d2_rect(x + 18, yy, km, 3, 0xFF3A2A20); for (int k = 0; k < 3; k++) d2_rect(x + 18 + km * k / 2 - 1, yy - 4, 2, 10, 0xFF3A2A20);
   d2_text(FONT_SANS, 13, x + 26 + km, yy - 7, "1 km", 0xFF3A2A20);

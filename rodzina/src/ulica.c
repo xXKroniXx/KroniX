@@ -2,6 +2,7 @@
  * podwórka z płotami, podjazdami i garażami oraz parkingi. Lista powstaje raz, z tej samej sieci ulic (kx_road), z której są jezdnie,
  * więc nic nie stoi na pasie ruchu ani w drzwiach. Reguły pierwszeństwa i światła też są tutaj — jeden opis dla znaków, aut i pieszych. */
 #include "miasto.h"
+#include "kolej.h"
 #include "kx_prof.h"
 
 typedef struct { float x, y, z, yaw; u8 kind, sub; short ref; int next; } UIt;
@@ -34,6 +35,12 @@ static void mark_gate(int e, float s, float lat, float hw) { /* wjazd: tu się n
 }
 int mi_curb(int e, float s, int side) { int n = (int)(R->edge[e].len * 2) + 1; for (float q = s - 1.4f; q <= s + 1.4f; q += 0.7f) { int i = (int)(q * 2); if (i < 0 || i >= n || (occ[occ0[e] + i] & (side > 0 ? 4 : 8))) return 0; } return 1; }
 static int busy(int e, float s, float lat) { int i = (int)(s * 2), n = (int)(R->edge[e].len * 2) + 1; return i < 0 || i >= n || (occ[occ0[e] + i] & (lat > 0 ? 1 : 2)); }
+
+void ul_mark(float x, float z, float hw) { float s, l; int e = kxr_near(R, x, z, 9, &s, &l); if (e >= 0) mark(e, s, l, hw); }
+int ul_busy(float x, float z, float hw, int gate) { /* gate: tylko wjazdy */
+  float s, l; int e = kxr_near(R, x, z, 9, &s, &l); if (e < 0) return 0; int n = (int)(R->edge[e].len * 2) + 1, m = (l > 0 ? 4 : 8) | (gate ? 0 : l > 0 ? 1 : 2);
+  for (float q = s - hw; q <= s + hw; q += 0.5f) { int i = (int)(q * 2); if (i >= 0 && i < n && (occ[occ0[e] + i] & m)) return 1; } return 0;
+}
 
 /* ---------------------------------------------------------------- pierwszeństwo i światła */
 static const u8 RANK[9] = {0, 2, 4, 5, 6, 7, 3, 1, 3};
@@ -263,6 +270,7 @@ void ul_init(void) {
   rules(); lots();
   for (int i = 0; i < Mi->npark; i++) { V3 p = ploc(&Mi->park[i], 0, Mi->park[i].d * 0.5f + 1); float s, l; int e = kxr_near(R, p.x, p.z, 14, &s, &l); if (e >= 0) { mark(e, s, l, 2.6f); mark_gate(e, s, l, 3.2f); } }
   for (int i = 0; i < Mi->npl; i++) { float s, l; int e = kxr_near(R, Mi->pl[i].x, Mi->pl[i].z, 14, &s, &l); if (e >= 0) mark(e, s, l, 1.4f); }
+  kol_plan(); /* słupy i schody kolei: przed latarniami, żeby nic na nich nie stanęło */
   for (int e = 0; e < R->nedge; e++) edge_items(e);
   for (int i = 0; i < Mi->npark; i++) { const MPark *p = &Mi->park[i]; for (int k = -1; k <= 1; k += 2) { V3 q = ploc(p, k * (p->w * 0.5f - 0.35f), 0); add(U_LAMP, 0, q.x, q.y, q.z, p->yaw, -1); } V3 q = ploc(p, 2.9f, p->d * 0.5f - 0.5f); add(U_PARKSIGN, 0, q.x, q.y, q.z, p->yaw, i); }
   for (int z = 2; z < Mi->h - 2; z++) for (int x = 2; x < Mi->w - 2; x++) { /* alejki w parkach: ławki, latarnie, kosze */
@@ -287,6 +295,7 @@ void ul_scan(KxColl *c) {
     if (u->kind == U_BENCH) add_seat(u->x, u->z, u->yaw + PI_F, 0.29f);
   }
   for (int i = 0; i < G->nb; i++) yard(i, 0, c);
+  kol_scan(c);
 }
 
 /* ---------------------------------------------------------------- geometria */

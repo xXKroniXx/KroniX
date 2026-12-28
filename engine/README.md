@@ -30,6 +30,8 @@ Gry na silniku: **KroniX: Rodzina** (`../rodzina`) — FPP + tycoon mafii, Chica
 | `core/kx_pak.*`, `gfx/kx_img.*` | pliki wbudowane w `.exe`, zdjęcia JPG, zlib | `kx_pak.h`, `kx_img.h` |
 | `phys/` | bryły sztywne, pojazdy z napędem, wyporność, liny | `kx_phys.h`, `kx_rope.h` |
 | `phys/kx_bullet.*`, `gfx/kx_ray.*` | pociski z prawdziwym lotem: przebijanie, rykoszety, wyprzedzanie celu; promień po dokładnie tych trójkątach, które widać | `kx_bullet.h` (`kxbl_*`), `kx_ray.h` (`kxtris_*`), `kxs_ray`, `kxp_ray`, `r_decal` |
+| `core/kx_rail.*` | kolej: osie, składy z rozkładem, stacje, drzwi, zajętość torów | `kx_rail.h` (`kxrl_*`) |
+| `core/kx_level.*` | podłogi, schody i ściany na wielu poziomach, także ruchome (wagony, windy) | `kx_level.h` (`kxlv_*`) |
 | `core/kx_nav.*`, `core/kx_coll.*`, `core/kx_prof.*` | szukanie drogi, kolizje, profiler | — |
 | `third_party/` | stb_image (domena publiczna / MIT) | — |
 | `audio/` | syntezator muzyki (MML), efekty, tło dźwiękowe, pogłos, silnik auta, opony, deszcz, brzeg wody | `kx_audio.h`, `kx_motor.h` |

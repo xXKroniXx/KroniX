@@ -52,6 +52,8 @@ void audio_wind(float k); /* 0..1: szum i poświsty wiatru (we wnętrzach stłum
 /* silniki pojazdów na żywo (kx_motor.h): slot 0 = auto gracza, dalsze = najbliższe w okolicy; in = NULL ucisza */
 #define KX_MOTORS 4
 void audio_motor(int slot, const KxMotorSpec *spec, const KxMotorIn *in);
+#define KX_TRAINS 2
+void audio_train(int slot, const KxTrainIn *in); /* pociąg w pobliżu albo ten, którym jedzie gracz; NULL = cisza */
 void audio_road(const KxRoadIn *in);      /* opony, nawierzchnia, pęd powietrza; NULL = cisza */
 void audio_engine(float rpm, float gain); /* wersja prosta: obroty 0..1; audio_engine(0, 0) ucisza wszystkie silniki i opony */
 

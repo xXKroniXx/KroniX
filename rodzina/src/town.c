@@ -6,6 +6,7 @@
 #include "kx_water.h"
 #include "kx_prof.h"
 #include "miasto.h"
+#include "kolej.h"
 
 #define CHS 16.0f
 MB *O;
@@ -201,6 +202,7 @@ float town_ground(float x, float y, float z) {
 int town_level(float x, float y, float z) {
   float h, lat;
   if (!town_active()) return 0;
+  if (Mi) return kol_level(x, y, z);
   return path_query(x, z, 'H', &h, &lat, NULL, NULL, NULL) && h >= DECK_MIN && y > h - 0.5f;
 }
 int town_barrier(float x, float y, float z, float r, float *nx, float *nz, float *depth) {
@@ -218,7 +220,7 @@ int town_barrier(float x, float y, float z, float r, float *nx, float *nz, float
 
 /* ---------------------------------------------------------------- sygnalizacja */
 /* jezdnia albo tory nad głową: tu nie pada */
-int town_roof(float x, float y, float z) { float h, lat; if (!town_active()) return 0; return (path_query(x, z, 'H', &h, &lat, NULL, NULL, NULL) && h > y + 0.9f) || (path_query(x, z, 'R', &h, &lat, NULL, NULL, NULL) && h > y + 0.9f); }
+int town_roof(float x, float y, float z) { float h, lat; if (!town_active()) return 0; if (Mi) return kol_roof(x, y, z); return (path_query(x, z, 'H', &h, &lat, NULL, NULL, NULL) && h > y + 0.9f) || (path_query(x, z, 'R', &h, &lat, NULL, NULL, NULL) && h > y + 0.9f); }
 int town_road_over(float x, float z) { float h, lat; return Tm && (path_query(x, z, 'H', &h, &lat, NULL, NULL, NULL) || path_query(x, z, 'R', &h, &lat, NULL, NULL, NULL)); }
 /* skrzyżowanie obejmujące ten punkt (z chodnikami): 1 = ze światłami (stan dla kierunku ns), 0 = bez, -1 = brak */
 int town_crossing(float x, float z, int ns, int *state) {

@@ -259,6 +259,11 @@ void hud_draw(void) {
 }
 
 /* podpowiedź pod celownikiem: klawisz i czynność; „czynność — szczegół” rozdziela myślnik */
+void hud_info(const char *s) { /* tablica odjazdów i stacji: pod celem, bez klawisza */
+  static char last[176]; if (s && s[0]) snprintf(last, sizeof last, "%s", s);
+  float a = kxu_to(kxu_id("hud-info", 0), s && s[0] ? 1 : 0, 0, 9); if (a < 0.02f || !last[0]) return;
+  float fs = 16, w = d2_text_w(FONT_SANS, fs, last) + 34, x = (UI_W - w) / 2, y = UI_H - 92 + 8 * (1 - a); kxu_chip(x, y, w, 34, a * 0.92f); d2_text_sh(FONT_SANS, fs, x + 17, y + 8, last, kxu_a(UI_CREAM, a));
+}
 void hud_prompt(const char *s) {
   static char last[128];
   if (s && s[0]) snprintf(last, sizeof last, "%s", s);

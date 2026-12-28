@@ -11,6 +11,7 @@
 #include "kx_phys.h"
 #include "kx_prof.h"
 #include "miasto.h"
+#include "kolej.h"
 #include "chodnik.h"
 #include "ruch.h"
 
@@ -40,7 +41,7 @@ typedef struct { float x, z, yaw, h; uint8_t kind, slot, n, h0, h1; int8_t who; 
 static Spot spots[NSPOT];
 static int nspot;
 
-enum { P_WALK, P_WAIT, P_DOOR, P_SPOT, P_STAND, P_DOWN, P_RISE, P_COWER, P_HANDS, P_TALK };
+enum { P_WALK, P_WAIT, P_DOOR, P_SPOT, P_STAND, P_DOWN, P_RISE, P_COWER, P_HANDS, P_TALK, P_RAIL /* prowadzi go kolej.c: peron, schody, wagon */ };
 typedef struct {
   int alive, type, res, spot;
   unsigned seed;
@@ -53,7 +54,7 @@ typedef struct {
   uint8_t hid; /* zasłonięty domami: nie rysuje się */ int far, skip; float slack; /* daleko w głębi ulicy: prosty krok co kilka klatek, bez rozsuwania się i odruchów */
   int side, jam; float ghost; /* strona omijania; zakleszczony: przez chwilę przeciska się na wprost */
   HairState hair; float prevAng; HumanAnim an; HumanStyle style;
-  uint8_t kind, job, sex, umbr;
+  uint8_t kind, job, sex, umbr, rail /* 1 stoi, 2 idzie, 3 siedzi */, high; /* high: nad ulicą, wysokość w yy */
 } Ped;
 static Ped peds[MAXP];
 static void ped_update(Ped *p, float dt);
@@ -331,7 +332,7 @@ static void region(float X, float Z) { /* gracz odszedł kawałek: mieszkańcy i
 static int in_hours(int h, int a, int b) { return a < b ? h >= a && h < b : h >= a || h < b; }
 
 /* ---------------------------------------------------------------- ciało w pobliżu gracza */
-static int npeds(void) { int n = 0; for (int i = 0; i < MAXP; i++) n += peds[i].alive && !peds[i].far; return n; } /* ci w głębi ulicy mają osobny limit */
+static int npeds(void) { int n = 0; for (int i = 0; i < MAXP; i++) n += peds[i].alive && !peds[i].far && !peds[i].rail; return n; } /* ci w głębi ulicy mają osobny limit */
 static void ped_free(Ped *p) {
   if (p->spot >= 0 && spots[p->spot].kind == S_WORK) work_leave((int)spots[p->spot].h, 0);
   if (p->spot >= 0 && spots[p->spot].who == (int)(p - peds)) spots[p->spot].who = -1;
@@ -597,6 +598,8 @@ void people_map(void) {
 }
 
 /* ilu ludzi powinno być teraz na ulicy (0..1): pora dnia i pogoda */
+static float crowd(void);
+float people_crowd(void) { return crowd(); }
 static float crowd(void) {
   static const float D[24] = {.22f, .16f, .10f, .08f, .10f, .24f, .55f, .90f, 1.0f, .85f, .85f, .95f, 1.0f, .95f, .85f, .90f, 1.0f, 1.0f, .90f, .75f, .62f, .52f, .42f, .30f};
   int h = clock_hour(); float f = (H.clock % 60) / 60.0f, k = D[h] * (1 - f) + D[(h + 1) % 24] * f;
@@ -760,12 +763,13 @@ static void run_from(Ped *p, float x, float z) {
   p->gx = p->x + dx / d * 30 + rnd(15) - 7; p->gz = p->z + dz / d * 30 + rnd(15) - 7; p->cross = 0;
   p->plan = 1; p->planT = 0; p->np = p->ip = 0; p->st = P_WALK; p->stT = 0;
 }
+static float ped_floor(const Ped *p) { float g; return p->high && kol_ground(p->x, p->yy + 0.05f, p->z, &g) ? g : world_ground(p->x, p->z); }
 static void knock(Ped *p, V3 hit, V3 push, int hurt) {
   float sp = p->st == P_WALK ? (p->panicT > 0 ? 2.0f : p->speed) : 0;
   if (p->st == P_DOWN) return;
   if (p->gest) { human_gesture(&p->an, -1, 0); p->gest = 0; }
   int bed = p->spot >= 0 && spots[p->spot].kind == S_WORK && p->yy > world_ground(p->x, p->z) + 0.2f;
-  human_drop(&p->an, p->type, p->x, bed ? p->yy : world_ground(p->x, p->z), p->z, p->ang, v3(sinf(p->ang) * sp, 0, cosf(p->ang) * sp), hit, push);
+  p->rail = 0; human_drop(&p->an, p->type, p->x, bed || p->high ? p->yy : world_ground(p->x, p->z), p->z, p->ang, v3(sinf(p->ang) * sp, 0, cosf(p->ang) * sp), hit, push);
   p->hp -= hurt; p->st = P_DOWN; p->stT = 0; p->prop = PR_NONE; p->umbr = 0;
   spot_quit(p);
   if (p->hp <= 0 && p->res >= 0) { res[p->res].dead = 1; if (Mi) deadS[ndeadS++ % 256] = res[p->res].seed; }
@@ -773,6 +777,7 @@ static void knock(Ped *p, V3 hit, V3 push, int hurt) {
 static void ped_update(Ped *p, float dt) {
   p->ox = p->x; p->oz = p->z;
   p->animT += dt; if (p->lookT > 0) p->lookT -= dt;
+  if (p->st == P_RAIL) return;
   float dx = p->x - W.px, dz = p->z - W.pz, d2 = dx * dx + dz * dz;
   float lim = p->spot >= 0 ? 46 : Mi && p->st != P_DOOR ? SEE_R + 6 : 50;
   if (Mi && p->spot < 0) {
@@ -912,6 +917,7 @@ int people_talk(void) {
   Say.t = 4.2f; p->lookT = 5;
   if (p->res >= 0) res[p->res].met = 1;
   int k = p->spot >= 0 ? spots[p->spot].kind : -1;
+  if (p->rail) return 1;
   if (k < 0 || k == S_TALK || k == S_WAIT || k == S_LEAN) { p->stT = 4.4f; p->st = P_TALK; p->clip = -1; }
   return 1;
 }
@@ -1035,7 +1041,7 @@ void streetlife_scare(float x, float z, float r) {
   for (int i = 0; i < MAXP; i++) {
     Ped *p = &peds[i];
     float dx = p->x - x, dz = p->z - z, d2 = dx * dx + dz * dz;
-    if (!p->alive || p->st == P_DOWN || p->st == P_RISE || p->st == P_COWER || d2 > r * r) continue;
+    if (!p->alive || p->st == P_DOWN || p->st == P_RISE || p->st == P_COWER || p->rail || d2 > r * r) continue;
     p->fromX = x; p->fromZ = z;
     if (p->panicT <= 0 && p->seed % 7 == 0 && p->kind != VK_THUG) { /* kuli się ze strachu */
       spot_quit(p);
@@ -1110,9 +1116,23 @@ void streetlife_bullet(int k, V3 at, V3 dir, float dmg, int byPlayer) {
 void people_aimed(void) {
   if (!active || combat_aim() < 0.6f) return;
   float t; Ped *p = on_line(W.px, W.pz, sinf(W.yaw), cosf(W.yaw), 5.5f, 0.26f, &t);
-  if (!p || p->st == P_RISE || p->st == P_COWER || p->st == P_DOOR || p->panicT > 0) return;
+  if (!p || p->rail || p->st == P_RISE || p->st == P_COWER || p->st == P_DOOR || p->panicT > 0) return;
   if (p->st != P_HANDS) { spot_quit(p); p->prop = PR_NONE; p->st = P_HANDS; p->clip = clipn("hands_up"); if (p->gest) { human_gesture(&p->an, -1, 0); p->gest = 0; } }
   p->stT = 1.4f;
+}
+/* ludzie kolei (kolej.c): te same postacie co na ulicy, tylko położenie i wysokość podaje peron, schody albo wagon */
+int people_rail_new(unsigned seed) {
+  static const uint8_t K[16] = {VK_GENT, VK_GENT, VK_CLERK, VK_CLERK, VK_CLERK, VK_WORKER, VK_WORKER, VK_WORKER, VK_WORKER, VK_LADY, VK_LADY, VK_LADY, VK_LADY, VK_MATRON, VK_LADYRICH, VK_BOY}; if (!active) return -1;
+  int k = K[seed >> 7 & 15]; Ped *p = ped_new(k, 0, k == VK_LADY || k == VK_MATRON || k == VK_LADYRICH, seed); if (!p) return -1; p->st = P_RAIL; p->rail = p->high = 1; return (int)(p - peds);
+}
+float people_rail_speed(int i) { return peds[i].speed; }
+int people_rail_ok(int i) { return peds[i].alive && peds[i].rail; }
+void people_rail_set(int i, V3 at, float yaw, int pose, int jump) { /* pose: 0 stoi, 1 idzie, 2 siedzi */
+  Ped *p = &peds[i]; p->ox = p->x; p->oz = p->z; p->oyy = p->yy; p->x = at.x; p->z = at.z; p->yy = at.y; p->ang = yaw; p->rail = (uint8_t)(pose == 1 ? 2 : pose == 2 ? 3 : 1); if (pose == 2) p->yy += 0.24f - 0.25f; if (jump) { p->ox = p->x; p->oz = p->z; p->oyy = p->yy; p->prevAng = yaw; }
+}
+int people_rail_at(int i, V3 *at, float *yaw) { const Ped *p = &peds[i]; if (!p->alive || !p->rail) return 0; *at = v3(p->x, p->yy, p->z); *yaw = p->ang; return 1; }
+void people_rail_free(int i, int toStreet) { /* zszedł na chodnik: dalej jest zwykłym przechodniem */
+  Ped *p = &peds[i]; if (!toStreet) { ped_free(p); return; } p->rail = p->high = 0; p->st = P_WALK; p->goal = G_STROLL; p->plan = 1; Item it; memset(&it, 0, sizeof it); it.what = G_STROLL; set_goal(p, &it);
 }
 int people_count(void) { return active ? npeds() : 0; }
 
@@ -1133,7 +1153,7 @@ void people_update(float dt) {
   if (KX_ENV("KX_PEDDBG")) { /* pomiar: ile czasu piesi spędzają na chodniku, na pasach, na jezdni poza pasami i w murze; jak długo czekają */
     static int n[6];
     for (int i = 0; i < MAXP; i++) {
-      Ped *p = &peds[i]; if (!p->alive || p->st == P_DOWN || p->spot >= 0) continue;
+      Ped *p = &peds[i]; if (!p->alive || p->st == P_DOWN || p->spot >= 0 || p->rail) continue;
       int c = wk_kind(p->x, p->z), k = p->st == P_WAIT ? 4 : c == WK_ZEBRA ? 1 : c == WK_ROAD ? p->panicT > 0 ? 5 : 2 : p->st != P_DOOR && (wk_wall(p->x, p->z) || (Mi && kxc_overlap(city_coll(), p->x, p->z, 0.02f, KXC_SOLID))) ? 3 : 0;
       n[k]++;
       if ((k == 2 || k == 3) && W.time % 30 == 0) fprintf(stderr, "pieszy %d: %s %.1f,%.1f st %d\n", i, k == 2 ? "na jezdni" : "w murze", p->x, p->z, p->st);
@@ -1143,7 +1163,7 @@ void people_update(float dt) {
 }
 
 static void look_hid(int i) { /* kto stoi za domami: po kilku na klatkę, z zapasem na boki, żeby wyszedł zza rogu już narysowany */
-  Ped *p = &peds[i]; V3 c = g_camPos; p->hid = 0; if (!p->alive || p->spot >= 0 || c.y > world_ground(c.x, c.z) + 2.6f) return;
+  Ped *p = &peds[i]; V3 c = g_camPos; p->hid = 0; if (!p->alive || p->spot >= 0 || p->rail || c.y > world_ground(c.x, c.z) + 2.6f) return;
   float dx = p->x - c.x, dz = p->z - c.z, d = sqrtf(dx * dx + dz * dz), k = 1.6f / (d + 0.01f); if (d < 7 || tile_blocks_sight(tile_at((int)floorf(c.x), (int)floorf(c.z)))) return;
   p->hid = !world_los(c.x, c.z, p->x, p->z) && !world_los(c.x, c.z, p->x - dz * k, p->z + dx * k) && !world_los(c.x, c.z, p->x + dz * k, p->z - dx * k);
 }
@@ -1166,14 +1186,15 @@ void people_draw(void) {
       human_draw(p->type, x, gy, z, p->ang, &hp, 0); continue;
     }
     int work = p->st == P_SPOT && p->spot >= 0 && spots[p->spot].kind == S_WORK;
-    float gy = work ? p->oyy + (p->yy - p->oyy) * al : world_ground(x, z);
+    float gy = work || p->rail ? p->oyy + (p->yy - p->oyy) * al : p->high ? ped_floor(p) : world_ground(x, z);
     if (!r_visible_sphere(x, gy + 0.9f, z, 1.0f)) continue;
     HumanPose hp;
     memset(&hp, 0, sizeof hp);
     hp.t = p->animT; hp.clip = p->clip; hp.prop = p->prop;
-    int moving = p->st == P_WALK || p->st == P_DOOR;
+    int moving = p->st == P_WALK || p->st == P_DOOR || p->rail == 2;
     hp.anim = p->st == P_DOWN ? AN_DEAD : p->st == P_TALK ? AN_TALK : moving ? (p->panicT > 0 ? AN_RUN : AN_WALK) : p->clip >= 0 ? AN_CLIP : AN_IDLE;
     if (p->spot >= 0 && spots[p->spot].kind == S_BENCH && p->st == P_SPOT) { hp.anim = AN_SIT; gy += spots[p->spot].h - 0.25f; }
+    if (p->rail == 3) { hp.anim = AN_SIT; hp.prop = PR_NONE; }
     if (work) { /* tragarze: chód ze skrzynią, podnoszenie i odstawianie */
       const WorkPose *w = &p->wp;
       if (w->walk) hp.anim = AN_WALK;
@@ -1201,10 +1222,10 @@ void people_work_fall(int i) { /* auto wyjeżdża spod nóg człowieka na pace *
   for (int k = 0; k < MAXP; k++) { Ped *p = &peds[k]; if (p->alive && p->spot >= 0 && spots[p->spot].kind == S_WORK && (int)spots[p->spot].h == i) { knock(p, v3(p->x, p->yy + 0.25f, p->z), v3(-sinf(p->ang) * 1.2f, 0.6f, -cosf(p->ang) * 1.2f), 5); return; } }
 }
 void people_debug(void) {
-  static const char *const ST[] = {"idzie", "czeka", "drzwi", "miejsce", "stoi", "lezy", "wstaje", "kuli", "rece", "gada"};
-  int n[10] = {0}; for (int i = 0; i < MAXP; i++) if (peds[i].alive) n[peds[i].st]++;
+  static const char *const ST[] = {"idzie", "czeka", "drzwi", "miejsce", "stoi", "lezy", "wstaje", "kuli", "rece", "gada", "kolej"};
+  int n[11] = {0}; for (int i = 0; i < MAXP; i++) if (peds[i].alive) n[peds[i].st]++;
   printf("ludzie %d (limit %d, tlok %.2f) mieszkancy %d miejsca %d parki %d:", people_count(), g_pedBudget, crowd(), nres, nspot, nPark);
-  for (int i = 0; i < 10; i++) if (n[i]) printf(" %s %d", ST[i], n[i]);
+  for (int i = 0; i < 11; i++) if (n[i]) printf(" %s %d", ST[i], n[i]);
   { int nf = 0, nh = 0, hist[12] = {0}; for (int i = 0; i < MAXP; i++) if (peds[i].alive) { nf += peds[i].far; nh += peds[i].hid; float d = hypotf(peds[i].x - g_camPos.x, peds[i].z - g_camPos.z); if (!peds[i].hid) hist[CLAMP((int)(d / 10), 0, 11)]++; } printf(" daleko %d zaslonieci %d widoczni co 10:", nf, nh); for (int i = 0; i < 12; i++) printf(" %d", hist[i]); }
   printf(" widac %d:", in_sight());
   for (int i = 0; i < MAXP; i++) if (peds[i].alive && world_los(W.px, W.pz, peds[i].x, peds[i].z)) printf(" %+.0f,%+.0f", peds[i].x - W.px, peds[i].z - W.pz);

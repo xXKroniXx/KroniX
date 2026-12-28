@@ -1,6 +1,7 @@
 /* Świat 3D: logika mapy (kolizje, encje, ruch gracza FPP, interakcja, drzwi, zdarzenia)
  * oraz rysowanie sceny przez renderer GPU (geometria z city.c, postacie z human.c). */
 #include "engine.h"
+#include "kolej.h"
 #include "kx_ui.h"
 #include "kx_weather.h"
 #include "kx_prof.h"
@@ -390,7 +391,11 @@ static int blocked_circle(float x, float z, float r) { return tile_blocked(x, z,
 
 void move_circle(float *x, float *z, float dx, float dz, float r, Ent *self) {
   float ox = *x, oz = *z;
-  if (x == &W.px && town_level(W.px, W.gy, W.pz)) { /* na wiadukcie: tylko balustrady i auta */
+  if (x == &W.px && Mi) { /* nad ulicą są tylko ściany i ludzie kolei; słupy i domy zostają na dole */
+    int up = kol_level(*x, W.gy, *z); float y = W.gy + W.jumpY;
+    if (up || W.gy > world_ground_at(*x, -50, *z) + 1.2f) { *x += dx; *z += dz; for (int k = 0; k < 2; k++) { kol_people_push(x, z, W.gy, r); kol_resolve(x, z, y, r); } return; }
+  }
+  if (x == &W.px && !Mi && town_level(W.px, W.gy, W.pz)) { /* na wiadukcie: tylko balustrady i auta */
     float nx, nz, dep;
     if (!cars_block(*x + dx, *z, r)) *x += dx;
     if (!cars_block(*x, *z + dz, r)) *z += dz;
@@ -410,6 +415,7 @@ void move_circle(float *x, float *z, float dx, float dz, float r, Ent *self) {
   if (!tile_blocked(nx, *z, r) && !(self == NULL && cars_block(nx, *z, r))) *x = nx;
   float nz = *z + dz;
   if (!tile_blocked(*x, nz, r) && !(self == NULL && cars_block(*x, nz, r))) *z = nz;
+  if (x == &W.px && Mi) { float kx = *x, kz = *z; if (kol_resolve(&kx, &kz, W.gy + W.jumpY, r) && !tile_blocked(kx, kz, r)) { *x = kx; *z = kz; } }
   /* rekwizyty (ławki, hydranty, latarnie...): wypchnięcie po kształcie, postać ślizga się po krawędzi */
   float rx = *x, rz = *z;
   if (kxc_resolve(city_coll(), &rx, &rz, r, KXC_SOLID)) {
@@ -671,7 +677,7 @@ static void update_player(void) {
     float ox = W.px, oz = W.pz;
     heroMove = 1; move_circle(&W.px, &W.pz, W.vx / 60.0f, W.vz / 60.0f, PR, NULL);
     /* zbyt stromo (skała, wysoki stopień): nie wejdzie */
-    if (!plyw_on()) { float g1 = world_ground_at(W.px, W.gy, W.pz); if (g1 > W.gy + 0.32f + W.jumpY) { W.px = ox; W.pz = oz; } else if (g1 > W.gy + 0.02f) { W.px -= (W.px - ox) * fminf(0.6f, (g1 - W.gy) * 6); W.pz -= (W.pz - oz) * fminf(0.6f, (g1 - W.gy) * 6); } }
+    if (!plyw_on()) { float g1 = world_ground_at(W.px, W.gy + W.jumpY, W.pz); if (g1 > W.gy + 0.32f + W.jumpY) { W.px = ox; W.pz = oz; } else if (g1 > W.gy + 0.02f) { W.px -= (W.px - ox) * fminf(0.6f, (g1 - W.gy) * 6); W.pz -= (W.pz - oz) * fminf(0.6f, (g1 - W.gy) * 6); } }
     /* zderzenie ze ścianą wytraca prędkość w tym kierunku */
     W.vx = (W.px - ox) * 60; W.vz = (W.pz - oz) * 60;
     if (!air && ml > 0.01f) {
@@ -691,7 +697,7 @@ static void update_player(void) {
   if (W.jumpY > 0) {
     W.jumpY += W.vy / 60.0f;
     W.vy -= 5.16f / 60.0f;
-    if (W.jumpY <= 0) { W.jumpY = 0; W.vy = 0; W.landT = 1; hero_step(1.6f); }
+    if (W.jumpY <= 0) { if (W.vy < -4.6f && M()->city) { world_hurt_player((int)((-W.vy - 4.0f) * 26)); sfx_play(SFX_HURT); } /* skok z wiaduktu boli */ W.jumpY = 0; W.vy = 0; W.landT = 1; hero_step(1.6f); }
   }
   if (W.landT > 0) W.landT -= 1.0f / 12;
   /* przepychanie przedmiotów (kosze, skrzynie) i blokowanie na ciężkich (auta) */
@@ -737,6 +743,7 @@ static void update_player(void) {
     if (world_enemies_alive() == 0 && auta_use()) return;
     if (world_enemies_alive() == 0 && people_talk()) return;
     if (sen_can()) { sen_use(0); return; }
+    if (kol_use()) return;
     int seat = world_enemies_alive() == 0 ? city_seat_at(W.px, W.pz, fx, fz) : -1;
     if (seat >= 0) {
       float sx, sz, sy, sh;
@@ -1076,7 +1083,7 @@ static void marker_draw(void) { /* słup światła nad celem misji */
 float camY_(void) { return camY; }
 void world_draw(void) {
   MapDef *m = M();
-  clock_update_env();
+  clock_update_env(); kol_dry();
   REnv env = env_for_map(m);
   r_set_night(m->interior ? 1.0f : g_nightK);
   /* interpolacja między krokami logiki (płynność przy monitorach > 60 Hz) */
@@ -1189,12 +1196,13 @@ void world_draw_ui(void) {
         else if (car_player() < 0 && world_enemies_alive() == 0 && auta_prompt()) snprintf(b, sizeof b, "%s", auta_prompt());
         else if (car_player() < 0 && world_enemies_alive() == 0 && people_talk_near()) snprintf(b, sizeof b, "Zagadnij");
         else if (car_player() < 0 && sen_can()) snprintf(b, sizeof b, "Idź spać");
+        else if (kol_prompt()) snprintf(b, sizeof b, "%s", kol_prompt());
         else if (!W.seated && world_enemies_alive() == 0 && city_seat_at(W.px, W.pz, sinf(W.yaw), cosf(W.yaw)) >= 0) snprintf(b, sizeof b, "Usiądź");
       }
     }
     if (car_player() >= 0 || akcja_active() || domy_busy() || sen_active() || wyrok_active() || patrol_scene() || patrol_holds()) b[0] = 0;
     if (W.ride) snprintf(b, sizeof b, "Przewiń przejazd");
-    hud_prompt(b);
+    hud_prompt(b); hud_info(kol_info());
   } else hud_prompt(NULL);
   {
     const char *who, *ln; float al;

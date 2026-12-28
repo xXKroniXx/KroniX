@@ -1255,6 +1255,7 @@ static const Mat MT[] = {
   {L_DOOR, "wood_table_001", 0, 0.55f, 1, 0.4f, 1, 1, MK_PLAIN, 0},
   {L_CRATE, "wood_planks_grey", 0, 0.6f, 1, 0.5f, 1, 1, MK_PLAIN, 0},
   {L_BARREL, "wood_planks_grey", 0, 0.5f, 1, 0.4f, 1, 1, MK_PLAIN, 0},
+  {L_PLANKS, "wood_planks_grey", 0x8C8276, -1, 1, 1.1f, 1, 1, MK_GROUND, 0.22f},
   {L_SIDING, "wood_planks_grey", 0, 0.35f, 1, 0.3f, 1, 1, MK_PLAIN, 0.22f},
   {L_LEATHER, "brown_leather", 0x623822, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0},
   {L_LEATHER_PALE, "brown_leather", 0xC2BCB2, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0},

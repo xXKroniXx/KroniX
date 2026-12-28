@@ -1,0 +1,35 @@
+# kolej nadziemna: schodami na peron, skład podjeżdża i otwiera drzwi, jazda, wysiadanie, schodami na ulicę
+wait 10
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+debug god
+autoplay 0
+debug warp chicago 1945 1168 1
+debug kolej 5 0
+debug kolej bot 1
+until bot 0 900
+expect stacja 5
+debug kolej przewin -1
+until sklad 1 900
+debug kolej bot 2
+until bot 0 400
+expect wagon 1
+debug kolej bot 3
+until bot 0 200
+until drzwi 0 900
+expect wagon 1
+wait 600
+expect wagon 1
+until drzwi 100 2400
+debug kolej bot 4
+until bot 0 500
+expect wagon 0
+expect stacja 4
+debug kolej bot 5
+until bot 0 1500
+expect stacja -1
+expect naulicy 1
+log kolej przejechana
+quit

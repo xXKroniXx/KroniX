@@ -60,6 +60,8 @@ void ul_near(int kind, float x, float z, float r, void (*cb)(void *ctx, float x,
 int mi_arm(int e, int end);                   /* numer ramienia odcinka przy jego końcu (0 = a, 1 = b) */
 int mi_rule(int e, int end);                  /* wjazd na skrzyżowanie: 0 pierwszeństwo, 1 stop, 2 światła */
 int mi_curb(int e, float s, int side);        /* przy krawężniku (side > 0: prawy, patrząc od a do b) wolno stać: brak podjazdu i bramy */
+void ul_mark(float x, float z, float hw);      /* zajmuje miejsce przy krawężniku */
+int ul_busy(float x, float z, float hw, int gate);
 int mi_limit(int e);                          /* dozwolona prędkość w milach na godzinę */
 int mi_light(int node, int grp);              /* 0 czerwone, 1 żółte, 2 zielone */
 int mi_light_arm(int arm, int node);

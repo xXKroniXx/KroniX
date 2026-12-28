@@ -280,13 +280,18 @@ void r_tex_cutout(unsigned arr, int layer, const uint8_t *rgba); /* mipmapy wars
 unsigned r_texarray_rg(int layers, const uint8_t *rg); /* normalne: RG 512x512 x layers */
 void r_set_world_textures(unsigned arr, unsigned normals);
 /* materiał warstwy: mnożnik uv, siła normalnych, rodzaj, zmienność w skali metrów (0 = brak) */
-#define R_MAXMAT 160
+#define R_MAXMAT 256
 enum { MK_PLAIN, MK_METAL, MK_SKIN, MK_CLOTH, MK_HAIR, MK_ROAD /* jezdnia: śnieg zamienia się w breję */,
        MK_GROUND = 8 /* chodnik, żwir, ziemia: mogą na nich stać kałuże (na MK_ROAD też) */,
        MK_FACADE = 9 /* ściana z oknami na odległość: 8 x 8 okien na jednostkę uv (faktura może mieć ich mniej), alfa = szyba; rolety i światła w oknach losuje shader */,
        MK_COAT = 7 /* lakier: barwa pod gładką, bezbarwną warstwą, w której odbija się ulica i niebo (karoserie, porcelana) */,
        MK_DISPLAY = 6 /* wystawa za szybą: gotowy obraz z głębią w alfie (0 szyba, 1 tło), silnik liczy paralaksę; nrmK = głębokość / szerokość kafla,
                      macro = odległość oka wypalania / szerokość kafla (oko 0.111 kafla nad środkiem). Kafel musi mieć uv 0..1. uvMul > 1 = numer warstwy z ramą okna (alfa = pokrycie) rysowaną przed szybą */ }; /* MK_SKIN: alfa tekstury = pokrycie włosem (brwi, zarost), emisja wierzchołka = ton włosów: 0 czarne, 0.5 blond/rude, 1 siwe */
+/* Suche bryły: ruchome dachy, których nie ma w mapie opadu (wagon, buda ciężarówki). Krople kończą lot na wysokości y1, w środku nie pada i nic nie moknie.
+ * Podawane co klatkę przed r_begin; oś x bryły jak w m4_roty(yaw), hx i hz to połowy wymiarów. */
+#define R_NBOX 6
+void r_dry_clear(void);
+void r_dry_box(float x, float z, float yaw, float hx, float hz, float y0, float y1);
 /* Mapa spływu wody (rg: 2 bajty na punkt, perUnit punktów na jednostkę świata, od x0, z0): r = skłonność do zbierania wody
  * (0 nigdy .. 255 rynsztok), g = kierunek spływu: 0 brak, 64 +x, 128 -x, 192 +z, 255 -z. Drobne zagłębienia dodaje shader.
  * Bez mapy wszędzie jest średnio (0.36). r_puddle_at: 0..1 tafla wody w punkcie, to samo co widać na ekranie. */

@@ -64,6 +64,9 @@ static void pane_wet(const Car *c, const M4 *body, int arm) {
   }
   r_glass_wet(S.maps[W.map].interior || paneWet < 0.01f ? NULL : &w);
 }
+void auto_pane_wet(float v, int seed, int on) { /* krople na zwykłej szybie bez wycieraczki: okna wagonu; po niej r_glass_wet(NULL) */
+  if (!on) return; panes_tick(); if (paneWet < 0.01f) return; RGlassWet w; memset(&w, 0, sizeof w); w.wet = paneWet * (0.62f - 0.22f * CLAMP(v / 9, 0, 1)); w.flow = W.time * 0.0005f + seed * 0.37f; r_glass_wet(&w);
+}
 void auto_glass(const Car *c, const M4 *body) { /* przed szybami auta: krople i wycieraczka; po nich r_glass_wet(NULL) */
   float dx = body->m[12] - g_camPos.x, dz = body->m[14] - g_camPos.z, d2 = dx * dx + dz * dz; if (c->burnt || r_shadow_active() || d2 > 22 * 22) return;
   panes_tick(); pane_wet(c, body, d2 < 13 * 13 && !(c->gone >> CP_GLF & 1));

@@ -117,6 +117,7 @@ static void disarm(void) { Y.cur = H.weapon; for (int w = 0; w < WPN_COUNT; w++)
 static void rearm(int ammo) { for (int w = 0; w < WPN_COUNT; w++) if (w != WPN_FISTS) { H.hasWpn[w] = Y.wpn[w] || H.hasWpn[w]; if (!ammo) { H.ammo[w] /= 3; H.clip[w] = 0; } } if (H.hasWpn[Y.cur]) H.weapon = Y.cur; }
 
 void wyrok_start(int stars, int hurt) {
+  if (g_free) { game_free(); ui_toast("Wypuszczono cię za kaucją. W trybie zwiedzania nie ma więzienia."); return; }
   if (!open_cases()) wyrok_note(CR_FLEE, WYK_POLICJA);
   memset(&Y, 0, sizeof Y); (void)stars;
   Y.hurt = hurt; Y.car = Y.esc = Y.block[0] = Y.block[1] = -1;

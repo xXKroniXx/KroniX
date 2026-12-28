@@ -7,11 +7,17 @@
 #ifndef KX_OPAD_IMPL
 #define R_NDROP 15000 /* tyle kropel (płatków) naraz przy pełnym deszczu */
 /* ---------------------------------------------------------------- wspólne funkcje shaderów (wymagają hash i vnoise) */
+/* ruchome dachy (r_dry_box): wagon, ciężarówka z plandeką. Wynik: wysokość dachu nad punktem albo -1000 */
+#define GLSL_BOXES \
+  "uniform int uDbN; uniform vec4 uDbX[12];\n" \
+  "float boxTop(vec3 p){ for (int i = 0; i < uDbN; i++) { vec4 a = uDbX[i*2], b = uDbX[i*2 + 1]; vec2 d = p.xz - a.xy, q = abs(vec2(d.x*a.z - d.y*a.w, d.x*a.w + d.y*a.z)); if (q.x < b.x && q.y < b.y && p.y > b.z) return b.w; } return -1e3; }\n"
+
 #define GLSL_OPAD \
   "uniform sampler2D uRn, uGd; uniform vec4 uRnA, uRnB, uGdA; /* A: środek, 1/bok, włączona; B: skos deszczu, góra, zasięg w dół */\n" \
+  GLSL_BOXES \
   "/* 1 = nad punktem jest niebo, 0 = dach */\n" \
   "float cover(vec2 u, float z){ float d = (z - texture(uRn, u).r)*uRnB.w; return d <= 0.0 ? 1.0 : smoothstep(6.0, 11.0, d); } /* wysoka ściana obok nie osłania: zacina pod nią wiatr */\n" \
-  "float openSky(vec3 P, float a){ if (uRnA.w < 0.5) return 1.0; vec2 u = (P.xz + uRnB.xy*P.y - uRnA.xy)*uRnA.z + 0.5, e = abs(u - 0.5)*2.0; float m = max(e.x, e.y); if (m > 0.99) return 1.0;\n" \
+  "float openSky(vec3 P, float a){ if (uDbN > 0 && boxTop(P) > P.y + 0.12) return 0.0; if (uRnA.w < 0.5) return 1.0; vec2 u = (P.xz + uRnB.xy*P.y - uRnA.xy)*uRnA.z + 0.5, e = abs(u - 0.5)*2.0; float m = max(e.x, e.y); if (m > 0.99) return 1.0;\n" \
   "  float z = (uRnB.z - P.y)/uRnB.w - 0.0005;\n" \
   "#if TIER == 0\n  float s = cover(u, z);\n#else\n" \
   "  vec2 c = vec2(cos(a), sin(a))*0.16*uRnA.z, d = vec2(-c.y, c.x)*0.6; float s = (cover(u + c, z) + cover(u - c, z) + cover(u + d, z) + cover(u - d, z))*0.25;\n#endif\n" \
@@ -55,8 +61,9 @@
 /* ---------------------------------------------------------------- krople, śnieg, rozbryzgi */
 #define GLSL_RAINLIT \
   "uniform int uNL; uniform vec4 uLPos[16], uLCol[16], uLDir[16]; uniform vec3 uCol, uCam; uniform sampler2D uRn; uniform vec4 uRnA, uRnB; uniform float uTime, uWind;\n" \
+  GLSL_BOXES \
   "/* wysokość pierwszej przeszkody na drodze kropli */\n" \
-  "float topY(vec3 p){ vec2 u = (p.xz + uRnB.xy*p.y - uRnA.xy)*uRnA.z + 0.5; if (uRnA.w < 0.5 || any(greaterThan(abs(u - 0.5), vec2(0.495)))) return -1e3; return uRnB.z - textureLod(uRn, u, 0.0).r*uRnB.w; }\n" \
+  "float topY(vec3 p){ float bt = uDbN > 0 ? boxTop(p) : -1e3; vec2 u = (p.xz + uRnB.xy*p.y - uRnA.xy)*uRnA.z + 0.5; if (uRnA.w < 0.5 || any(greaterThan(abs(u - 0.5), vec2(0.495)))) return bt; return max(bt, uRnB.z - textureLod(uRn, u, 0.0).r*uRnB.w); }\n" \
   "/* kropla działa jak soczewka: najjaśniej świeci, gdy lampa stoi za nią */\n" \
   "vec3 lit(vec3 p, float fw){ vec3 c = uCol, v = normalize(p - uCam); for (int i = 0; i < 16; i++) { if (i >= uNL) break; vec3 L = uLPos[i].xyz - p; float d = length(L), r = uLPos[i].w; if (d >= r) continue; L /= d;\n" \
   "  float a = 1.0 - d/r; a *= a; a /= 1.0 + d*d*0.09; if (uLCol[i].w < 0.999) a *= smoothstep(uLCol[i].w, mix(uLCol[i].w, 1.0, 0.45), dot(-L, uLDir[i].xyz)); float f = max(dot(v, L), 0.0); f *= f; c += uLCol[i].rgb*a*(0.10 + fw*f*f*f); } return c; }\n"
@@ -161,11 +168,17 @@ static int rainmap_begin(const RCam *cam, const REnv *env) {
   return 1;
 }
 static void rainmap_end(void) { glDisable(0x864F); glEnable(GL_CULL_FACE); }
+static struct { float v[R_NBOX * 2][4]; int n; } DB;
+void r_dry_clear(void) { DB.n = 0; }
+void r_dry_box(float x, float z, float yaw, float hx, float hz, float y0, float y1) {
+  if (DB.n >= R_NBOX) return; float *a = DB.v[DB.n * 2], *b = DB.v[DB.n * 2 + 1]; DB.n++; a[0] = x; a[1] = z; a[2] = cosf(yaw); a[3] = sinf(yaw); b[0] = hx; b[1] = hz; b[2] = y0; b[3] = y1;
+}
 static void opad_uniforms(unsigned p, int un) { /* próbniki uRn, uGd na jednostkach un, un + 1 */
   int on = RN.ok && RN.on && !R.env.interior;
   glUniform1i(uloc(p, "uRn"), un); glUniform1i(uloc(p, "uGd"), un + 1);
   glUniform4f(uloc(p, "uRnA"), RN.cx, RN.cz, 0.5f / RN.r, on ? 1.0f : 0.0f); glUniform4f(uloc(p, "uRnB"), RN.kx, RN.kz, RN.top, RN.hgt > 0 ? RN.hgt : 1);
   glUniform4f(uloc(p, "uGdA"), RN.gx, RN.gz, RN.map ? RN.gsx : 0, RN.gsz);
+  glUniform1i(uloc(p, "uDbN"), R.env.interior ? 0 : DB.n); if (DB.n) glUniform4fv(uloc(p, "uDbX"), DB.n * 2, &DB.v[0][0]);
   glActiveTexture(GL_TEXTURE0 + un); glBindTexture(GL_TEXTURE_2D, RN.tex); glActiveTexture(GL_TEXTURE0 + un + 1); glBindTexture(GL_TEXTURE_2D, RN.gd); glActiveTexture(GL_TEXTURE0);
 }
 

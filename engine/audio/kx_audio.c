@@ -987,6 +987,7 @@ void sfx_play_pan(int id, float gain, float pan) { sfx_play_ex(id, gain, pan); }
 /* silniki i jazda (kx_motor.c) */
 static KxMotor motors[KX_MOTORS];
 static KxRoad road;
+static KxTrain trains[KX_TRAINS];
 void audio_motor(int slot, const KxMotorSpec *spec, const KxMotorIn *in) {
   if (slot < 0 || slot >= KX_MOTORS) return;
   KxMotor *m = &motors[slot];
@@ -994,6 +995,12 @@ void audio_motor(int slot, const KxMotorSpec *spec, const KxMotorIn *in) {
   if (spec) m->s = *spec;
   if (m->c.gain < 0.001f) { m->c.rpm = in->rpm; m->c.load = in->load; m->c.cut = in->cut; m->c.gear = in->gear; }
   m->t = *in; m->used = 1;
+}
+void audio_train(int slot, const KxTrainIn *in) {
+  if (slot < 0 || slot >= KX_TRAINS) return;
+  KxTrain *m = &trains[slot]; if (!in) { m->t.gain = 0; return; }
+  if (m->c.gain < 0.001f) { float g = m->c.gain; m->c = *in; m->c.gain = g; }
+  m->t = *in;
 }
 void audio_road(const KxRoadIn *in) { if (in) road.t = *in; else { road.t.gain = 0; road.t.skid = 0; } }
 void audio_engine(float rpm, float gain) {
@@ -1058,6 +1065,7 @@ static void render_n(int16_t *out, int n) {
       sfxL += e * (1 - 0.6f * fmaxf(0, pn)); sfxR += e * (1 + 0.6f * fminf(0, pn));
     }
     float rd = kxmo_road(&road); sfxL += rd; sfxR += rd;
+    for (int q = 0; q < KX_TRAINS; q++) { float s = kxmo_train(&trains[q]), p = trains[q].c.pan; sfxL += s * (1 - fmaxf(p, 0) * 0.7f); sfxR += s * (1 + fminf(p, 0) * 0.7f); }
     revFb += (revFbT - revFb) * 0.0001f;
     float send = (musL + musR) * 0.5f * musRev + (sfxL + sfxR) * 0.5f * (0.12f + 0.12f * ambSpace) + aS + (aL + aR) * 0.1f;
     float rl, rr;

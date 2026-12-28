@@ -1,5 +1,6 @@
 /* Rdzeń: stan bohatera, zapis/wczytanie, tryby gry, pętla klatki, sterownik testów. */
 #include "engine.h"
+#include "kolej.h"
 #include "kx_prof.h"
 #include "kx_ui.h"
 #include "kx_weather.h"
@@ -28,8 +29,9 @@ extern int g_forceQ[64], g_forceN, g_forceI;
 extern const char STORY_TXT[];
 
 /* ---------------------------------------------------------------- bohater */
+int g_free; /* zwiedzanie nowego miasta: bez fabuły i bez zapisu */
 void hero_new(void) {
-  memset(&H, 0, sizeof H);
+  memset(&H, 0, sizeof H); g_free = 0;
   H.hp = H.mhp = 100;
   H.gold = 20;
   H.clock = 17 * 60 + 40; /* początek gry: późne popołudnie, zaraz zmierzch */
@@ -38,6 +40,15 @@ void hero_new(void) {
   law_clear(); garage_reset(); mission_reset(); events_reset(); domy_new(); wyrok_new();
   H.hasWpn[WPN_FISTS] = 1;
   H.weapon = WPN_FISTS;
+}
+
+void game_free(void) { /* nowe miasto bez fabuły: przy stacji, z autem przy krawężniku i pistoletem w kieszeni */
+  int m = map_find("chicago"); if (m < 0) return;
+  script_abort(); hero_new(); combat_init(); tycoon_init(); g_free = 1; H.gold = 500; H.clock = 11 * 60; H.hasWpn[WPN_PISTOL] = 1; H.ammo[WPN_PISTOL] = 42;
+  world_load_map(m, 1945, 1168, DIR_LEFT); game_set_mode(MODE_WORLD); g_fade = 255; g_autofade = 1;
+  float x, y, z, yw; kol_station(5, 0, &x, &y, &z, &yw); W.px = W.ppx = x; W.pz = W.ppz = z; W.gy = y; W.yaw = yw; W.vx = W.vz = W.jumpY = 0; city_stream(x, z, 1);
+  W.px = W.ppx = x - sinf(yw) * 1.2f; W.pz = W.ppz = z - cosf(yw) * 1.2f; auta_debug("put", 0); auta_debug("own", 1);
+  snprintf(H.objective, sizeof H.objective, "Zwiedzaj nowe Chicago. Schody obok prowadzą na peron kolei, plan miasta jest pod M."); hud_new_goal();
 }
 
 void quest_set(const char *id, const char *text) {
@@ -80,6 +91,7 @@ int save_exists(void) {
 }
 
 int save_game(void) {
+  if (g_free) return 0;
   if (wyrok_active()) return 0; /* w celi i w konwoju nie ma zapisu */
   char p[600];
   save_path(p, sizeof p);
@@ -226,10 +238,11 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "quality") && n >= 2) quality_apply(atoi(t[1]));
   else if (!strcmp(t[0], "bloom") && n >= 2) g_cfg.bloom = atoi(t[1]);
   else if (!strcmp(t[0], "fpp") && n >= 9) { float v[9] = {0}; for (int i = 0; i < 9 && i + 3 < n; i++) v[i] = (float)atof(t[i + 3]); weapon_tune(atoi(t[1]), atoi(t[2]), v); }
-  else if (!strcmp(t[0], "hurt") && n >= 2) world_hurt_player(atoi(t[1]));
   else if (!strcmp(t[0], "killall")) { for (int i = 0; i < W.n; i++) if (W.ents[i].hostile && !W.ents[i].dead) { W.ents[i].dead = 1; W.ents[i].deadT = 24; } }
   else if (!strcmp(t[0], "god")) g_autoplay = 2;
   else if (!strcmp(t[0], "title")) ui_title_enter();
+  else if (!strcmp(t[0], "free")) game_free();
+  else if (!strcmp(t[0], "hurt") && n >= 2) world_hurt_player(atoi(t[1]));
   else if (!strcmp(t[0], "tycoon")) { if (!tycoon_active()) tycoon_start(10); tycoon_open(); }
   else if (!strcmp(t[0], "mission") && n >= 3) printf("mission: %d\n", tycoon_debug_mission(atoi(t[1]), atoi(t[2])));
   else if (!strcmp(t[0], "beat") && n >= 2) { printf("beat %s (tryb %d)\n", t[1], g_mode); tycoon_debug_beat(atoi(t[1])); }
@@ -315,6 +328,7 @@ void game_debug(const char *cmdline) {
     }
   }
   else if (!strcmp(t[0], "ride") && n >= 3) printf("przejazd: %d\n", streetlife_board(atoi(t[1]), atoi(t[2])));
+  else if (!strcmp(t[0], "kolej")) { if (n >= 3 && !strcmp(t[1], "przewin")) kol_skip((float)atof(t[2])); else if (n >= 3 && !strcmp(t[1], "bot")) kol_bot(atoi(t[2])); else if (n >= 3 && !strcmp(t[1], "yaw")) { W.yaw = (float)atof(t[2]); W.pitch = n > 3 ? (float)atof(t[3]) : 0; } else if (n >= 2) { float x, y, z, yw; kol_station(atoi(t[1]), n > 2 ? atoi(t[2]) : 0, &x, &y, &z, &yw); W.px = W.ppx = x; W.pz = W.ppz = z; W.gy = y; W.yaw = yw; W.jumpY = 0; } else kol_debug(); }
   else if (!strcmp(t[0], "station") && n >= 2) { float x, z, y; if (town_station_spot(atoi(t[1]), 0, &x, &z, &y)) { W.px = W.ppx = x; W.pz = W.ppz = z; W.yaw = y; W.gy = world_ground(x, z); city_stream(x, z, 1); } }
   else if (!strcmp(t[0], "deck")) { W.gy = world_ground_at(W.px, 50, W.pz); } /* na wiadukt nad graczem */
   else if (!strcmp(t[0], "save")) printf("save: %d\n", save_game());
@@ -365,6 +379,7 @@ void testdrv_load(const char *path) {
 
 static int td_probe(const char *n) { /* wartości dla expect i until: stan gry albo zmienna fabuły */
   if (!strcmp(n, "mode")) return g_mode;
+  if (!strcmp(n, "wagon") || !strcmp(n, "stacja") || !strcmp(n, "drzwi") || !strcmp(n, "sklad") || !strcmp(n, "bot") || !strcmp(n, "naulicy") || !strcmp(n, "pasazerowie")) return kol_var(n);
   if (!strcmp(n, "stawy")) return human_joint_qa(0);
   if (!strcmp(n, "kabina")) return kokpit_qa(-1, 0);
   if (!strcmp(n, "kurtyna")) return g_fade;
@@ -395,6 +410,7 @@ void testdrv_frame(void) {
     g_btn_raw[b] = tdHold[b] > 0;
     if (tdHold[b] > 0) tdHold[b]--;
   }
+  if (kol_bot(0)) g_btn_raw[BTN_UP] = 1;
   g_mouse_dx = tdMouseX; g_mouse_dy = tdMouseY;
   if (tdWait > 0) { tdWait--; if (!tdWait) tdMouseX = tdMouseY = 0; return; }
   tdMouseX = tdMouseY = 0;

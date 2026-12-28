@@ -614,6 +614,7 @@ void ui_title_enter(void) {
   menu_init(&tm);
   menu_add(&tm, "Nowa gra", 1);
   menu_add(&tm, "Kontynuuj", save_exists());
+  menu_add(&tm, "Zwiedzaj nowe Chicago", map_find("chicago") >= 0);
   menu_add(&tm, "Opcje: jakość grafiki", 1);
   menu_add(&tm, "Pełny ekran", 1);
   menu_add(&tm, "Wyjście", 1);
@@ -660,9 +661,10 @@ void ui_title_update(void) {
   } else if (r == 1) {
     if (load_game()) { world_retry(40); if (g_mode != MODE_TYCOON) game_set_mode(MODE_WORLD); g_fade = 255; }
     else ui_toast("Nie udało się wczytać zapisu.");
-  } else if (r == 2) { quality_step(1); settings_save(); }
-  else if (r == 3) g_fullscreen_toggle = 1;
-  else if (r == 4) g_quit = 1;
+  } else if (r == 2) game_free();
+  else if (r == 3) { quality_step(1); settings_save(); }
+  else if (r == 4) g_fullscreen_toggle = 1;
+  else if (r == 5) g_quit = 1;
 }
 
 void ui_title_draw(void) {
@@ -691,16 +693,17 @@ static int goT;
 void ui_gameover_update(void) {
   if (goT == 0) {
     menu_init(&gm);
-    menu_add(&gm, mission_fail_text() ? "Spróbuj jeszcze raz" : "Wróć do ostatniego zapisu", save_exists());
+    menu_add(&gm, mission_fail_text() || g_free ? "Spróbuj jeszcze raz" : "Wróć do ostatniego zapisu", g_free || save_exists());
     menu_add(&gm, "Menu główne", 1);
-    if (!save_exists()) gm.cur = 1;
+    if (!save_exists() && !g_free) gm.cur = 1;
     music_play("-");
   }
   goT++;
   if (goT < 60) return;
   int r = menu_input(&gm);
   if (r >= 0) mission_fail_clear();
-  if (r == 0) { goT = 0; if (load_game()) { world_retry(70); if (g_mode != MODE_TYCOON) game_set_mode(MODE_WORLD); g_fade = 255; } }
+  if (r == 0 && g_free) { goT = 0; game_free(); }
+  else if (r == 0) { goT = 0; if (load_game()) { world_retry(70); if (g_mode != MODE_TYCOON) game_set_mode(MODE_WORLD); g_fade = 255; } }
   else if (r == 1) { goT = 0; ui_title_enter(); }
 }
 void ui_gameover_draw(void) {

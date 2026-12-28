@@ -796,7 +796,18 @@ void people_map(void);
 void people_update(float dt);
 void people_spawn_step(int first);
 void people_draw(void);
+extern int g_free;
+void game_free(void);
+void auta_debug(const char *w, float a);
 int people_count(void);
+float people_crowd(void);                 /* tłok o tej porze i w tej dzielnicy: 0..1,25 */
+int people_rail_new(unsigned seed);       /* postać prowadzona przez kolej (kolej.c) */
+float people_rail_speed(int i);
+int people_rail_ok(int i);
+void people_rail_set(int i, V3 at, float yaw, int pose, int jump);
+int people_rail_at(int i, V3 *at, float *yaw);
+void people_rail_free(int i, int toStreet);
+void hud_info(const char *s);             /* wąska tabliczka z informacją, bez klawisza */
 int people_talk_near(void);               /* ktoś, z kim można zamienić słowo */
 int people_talk(void);
 int people_subtitle(const char **who, const char **line, float *alpha);

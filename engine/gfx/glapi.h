@@ -86,6 +86,7 @@ typedef void GLvoid;
 #define GL_TEXTURE0 0x84C0
 #define GL_TEXTURE1 0x84C1
 #define GL_TEXTURE_2D_ARRAY 0x8C1A
+#define GL_UNIFORM_BUFFER 0x8A11
 #define GL_ARRAY_BUFFER 0x8892
 #define GL_ELEMENT_ARRAY_BUFFER 0x8893
 #define GL_STATIC_DRAW 0x88E4
@@ -201,6 +202,9 @@ typedef void GLvoid;
   X(void, glDeleteVertexArrays, (GLsizei, const GLuint *)) \
   X(void, glBindVertexArray, (GLuint)) \
   X(void, glGenBuffers, (GLsizei, GLuint *)) \
+  X(GLuint, glGetUniformBlockIndex, (GLuint, const GLchar *)) \
+  X(void, glUniformBlockBinding, (GLuint, GLuint, GLuint)) \
+  X(void, glBindBufferBase, (GLenum, GLuint, GLuint)) \
   X(void, glDeleteBuffers, (GLsizei, const GLuint *)) \
   X(void, glBindBuffer, (GLenum, GLuint)) \
   X(void, glBufferData, (GLenum, GLsizeiptr, const void *, GLenum)) \

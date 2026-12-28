@@ -92,3 +92,33 @@ float kxmo_road(KxRoad *r) {
   float sq = (y1 + 0.5f * y2) * dry * (1 - 0.8f * c->rough); sq = sq / (1 + fabsf(sq)); out += sq * 0.36f + (r->l1 * 0.5f + (n - r->h1) * 0.10f) * s * (0.35f + c->wet * 0.5f + c->rough);
   r->o1 += (out - r->o1) * r->co; return r->o1 * c->gain;
 }
+
+float kxmo_train(KxTrain *m) {
+  KxTrainIn *c = &m->c; const KxTrainIn *t = &m->t; if (!m->rng) m->rng = 90127;
+  if (t->gain < 0.0005f && c->gain < 0.0005f) { c->gain = 0; return 0; }
+  float a = 0.0008f; c->gain += (t->gain - c->gain) * 0.0010f; c->v += (t->v - c->v) * a; c->pull += (t->pull - c->pull) * a; c->brake += (t->brake - c->brake) * a * 0.5f; c->curve += (t->curve - c->curve) * a * 0.3f;
+  c->steel += (t->steel - c->steel) * a; c->in += (t->in - c->in) * a; c->cut += (t->cut - c->cut) * a; c->pan += (t->pan - c->pan) * a;
+  float n = rn(&m->rng), v = c->v, k = cl(v / 17, 0, 1.4f);
+  if (m->tick-- <= 0) {
+    m->tick = 63; static const float F[6] = {58, 97, 171, 262, 415, 668}, Q[6] = {3.0f, 5.0f, 8.0f, 9.0f, 12.0f, 14.0f}; if (!m->k[0][0]) for (int i = 0; i < 6; i++) res(m->k[i], F[i], Q[i]);
+    m->cA = lpc(75 + 9 * v); m->cB = lpc(420 + 60 * v); m->cO = lpc(cl(c->cut > 0 ? c->cut : 7000, 200, 11000)); res(m->bA, 520 + 260 * cl(v / 6, 0, 1), 9);
+    m->sqT += (rn(&m->rng) - m->sqT) * 0.05f; float w = cl(m->sqT * 3.0f + 0.35f, 0, 1); m->sqA += (w - m->sqA) * 0.12f; /* pisk łapie i puszcza */
+  }
+  /* koła na złączach: szyna 10 m, w wagonie dwa wózki po dwie osie; bliższy wózek głośniejszy */
+  static const float OFF[4] = {0, 2.0f, 8.4f, 10.4f}, AMP[4] = {1, 0.86f, 0.52f, 0.46f}; m->d += v / SR;
+  for (int i = 0; i < 4; i++) { int q = (int)((m->d + OFF[i] * 0.93f) / 10.0); if (q != m->last[i]) { m->last[i] = q; float g = AMP[i] * (0.30f + 0.70f * k) * (0.85f + 0.3f * fabsf(rn(&m->rng))); m->hit += g; m->hitE = 1; } }
+  if (m->d > 1e6) { m->d = 0; for (int i = 0; i < 4; i++) m->last[i] = 0; }
+  float h = m->hit; m->hit *= 0.9935f; m->hitE *= 0.9990f;
+  m->lp1 += (n - m->lp1) * m->cA; m->lp2 += (m->lp1 - m->lp2) * m->cA; m->l3 += (n - m->l3) * m->cB;
+  float ex = m->l3 * (0.10f * k + h * 0.9f) + h * (h > 0.3f ? 0.03f : 0), ring = 0; static const float G[6] = {1.5f, 1.4f, 1.1f, 0.9f, 0.55f, 0.35f}; /* pudło i blachownice odpowiadają na każde uderzenie */
+  for (int i = 0; i < 6; i++) { float *y = m->y[i], o = ex * m->k[i][2] + m->k[i][0] * y[0] + m->k[i][1] * y[1]; y[1] = y[0]; y[0] = o; ring += o * G[i] * (i < 2 ? 1 : 0.25f + 0.75f * c->steel); }
+  float out = m->lp2 * 5.2f * k * (0.75f + 0.25f * c->in) + ring * 5.0f + (n - m->l3) * h * 0.05f + m->l3 * 0.10f * k;
+  /* silniki trakcyjne: zębata przekładnia śpiewa coraz wyżej */
+  m->gph += v * 31.0f / SR; m->gph -= floorf(m->gph); m->gph2 += v * 46.7f / SR; m->gph2 -= floorf(m->gph2);
+  out += (sinf(TAU * m->gph) + 0.45f * sinf(2 * TAU * m->gph) + 0.35f * sinf(TAU * m->gph2)) * (0.012f + 0.050f * c->pull) * cl(v / 4, 0, 1);
+  /* obrzeża na łuku i żeliwne klocki */
+  float sq = c->curve * cl((v - 1.5f) / 3, 0, 1) * m->sqA; m->sq1 += 1960.0f * (1 + 0.012f * m->sqT) / SR; m->sq1 -= floorf(m->sq1); m->sq2 += 3170.0f * (1 - 0.009f * m->sqT) / SR; m->sq2 -= floorf(m->sq2);
+  out += (sinf(TAU * m->sq1) + 0.5f * sinf(TAU * m->sq2)) * sq * 0.045f * (0.8f + 0.2f * n);
+  float o = n * m->bA[2] + m->bA[0] * m->b1 + m->bA[1] * m->b2; m->b2 = m->b1; m->b1 = o; out += o * c->brake * cl(v / 1.5f, 0, 1) * cl(1.5f - v / 9, 0.15f, 1) * 0.9f;
+  m->o1 += (out - m->o1) * m->cO; m->o2 += (m->o1 - m->o2) * m->cO; out = (m->o1 + (m->o2 - m->o1) * c->in * 0.7f) * c->gain; return out / (1 + fabsf(out) * 0.5f);
+}

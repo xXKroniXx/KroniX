@@ -1,0 +1,18 @@
+# zwiedzanie nowego miasta z menu: start przy stacji, peron, śmierć i ponowny start
+wait 10
+debug free
+wait 100
+expect mode 1
+expect naulicy 1
+debug kolej bot 1
+until bot 0 900
+expect stacja 5
+debug hurt 500
+wait 200
+press a
+wait 100
+expect mode 1
+expect naulicy 1
+expect hp 100
+log zwiedzanie gotowe
+quit

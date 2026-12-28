@@ -28,6 +28,7 @@ enum {
   L_LIVERY, /* napisy na burtach, tablice rejestracyjne, boki skrzyń (car_signs, praca.c) */
   L_DIAL, L_DIAL_LAST = L_DIAL + 4, L_ENGTURN, L_LEATHER_PALE, /* jasna skóra: barwę dają odcienie w modelach (kanapy aut) */ /* tarcze zegarów, cyfry i tabliczki na deskach aut; blacha giloszowana (kokpit.c) */
   L_FACE0, L_FACE_LAST = L_FACE0 + 8, /* twarze: 5 męskich, 3 kobiece, dziecko */
+  L_PLANKS, /* zwietrzałe deski bez farby: perony kolei, pomosty */
   L_COUNT
 };
 
