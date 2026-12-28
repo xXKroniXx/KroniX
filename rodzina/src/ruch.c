@@ -412,6 +412,19 @@ static const KxRagDef RAGD = {
    {B_ARM_L, P_SL, P_EL, -1, 2}, {B_FORE_L, P_EL, P_WL, -1, 5}, {B_HAND_L, P_WL, P_WL, -1, 6}, {B_ARM_R, P_SR, P_ER, -1, 2}, {B_FORE_R, P_ER, P_WR, -1, 8}, {B_HAND_R, P_WR, P_WR, -1, 9},
    {B_LEG_L, P_HL, P_KL, -1, 0}, {B_SHIN_L, P_KL, P_AL, -1, 11}, {B_FOOT_L, P_AL, P_AL, -1, 12}, {B_LEG_R, P_HR, P_KR, -1, 0}, {B_SHIN_R, P_KR, P_AR, -1, 14}, {B_FOOT_R, P_AR, P_AR, -1, 15}},
   {{P_HL, P_KL, P_AL, 0, 1}, {P_HR, P_KR, P_AR, 0, 1}, {P_SL, P_EL, P_WL, 2, -1}, {P_SR, P_ER, P_WR, 2, -1}}};
+/* bryły ciała do trafiania: z pozy, która właśnie jest na ekranie, w układzie postaci (stopy w zerze, jednostki świata, obrót yaw już policzony) */
+int human_caps(const HumanAnim *st, int type, float yaw, HumCap *o) {
+  if (!LIB.nclip || type < 0) return 0;
+  float sc; const V3 *piv = human_pivots(type, &sc); M4 b[NBONES], root = m4_roty(yaw); KxPose p;
+  if (!kxa_cached(&st->a, &p)) return 0;
+  pose_mats(&p, piv, piv[B_PELVIS].y / LIB.ref, b);
+  V3 q[P_N]; for (int i = 0; i < P_N; i++) q[i] = m4_point(root, v3mul(m4_point(b[RAGD.p[i].bone], v3add(piv[RAGD.p[i].bone], RAGD.p[i].off)), sc));
+  static const struct { uint8_t a, b, part; float r; } C[] = {{P_NECK, P_HEAD, HC_HEAD, 0.050f}, {P_HEAD, P_HEAD, HC_HEAD, 0.066f}, {P_PEL, P_NECK, HC_BODY, 0.082f}, {P_SL, P_SR, HC_BODY, 0.056f}, {P_HL, P_SR, HC_BODY, 0.060f}, {P_HR, P_SL, HC_BODY, 0.060f}, {P_HL, P_HR, HC_BODY, 0.062f},
+    {P_SL, P_EL, HC_ARM, 0.034f}, {P_EL, P_WL, HC_ARM, 0.028f}, {P_SR, P_ER, HC_ARM, 0.034f}, {P_ER, P_WR, HC_ARM, 0.028f}, {P_HL, P_KL, HC_LEG, 0.052f}, {P_KL, P_AL, HC_LEG, 0.038f}, {P_HR, P_KR, HC_LEG, 0.052f}, {P_KR, P_AR, HC_LEG, 0.038f}};
+  int n = (int)(sizeof C / sizeof C[0]);
+  for (int i = 0; i < n; i++) o[i] = (HumCap){q[C[i].a], q[C[i].b], C[i].r * sc, C[i].part};
+  return n;
+}
 #define NRAG 20
 static struct { KxRagdoll r; HumanAnim *own; unsigned age; float ox, oz; } RAG[NRAG]; /* ox, oz: środek skali poziomej wnętrza (g_spaceK) */
 static unsigned ragAge;

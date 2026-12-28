@@ -169,11 +169,10 @@ static void surrender_update(float dt) {
 static void shot_at(int k, Ent *e, int what) { /* 0 w powietrze, 1 w auto, 2 w nogi */
   float d = d2p(e->x, e->z); (void)k;
   e->shootT = 8; sfx_play_at(SFX_PISTOL, d); face_player(e);
-  if (what == 1 && drive >= 0) {
-    Car *m = &cars[drive]; int w = rand() % 4, hit = rand() % 100 < 26 - (int)d;
-    if (hit && !(m->flat >> w & 1)) { m->flat |= 1 << w; sfx_play(SFX_TICK); sfx_play(SFX_SWING); ui_toast("Przestrzelili oponę!"); }
-    else if (rand() % 2) { cars_damage(drive, 2.0f); sfx_play(rand() % 3 ? SFX_HIT : SFX_GLASS); }
-  } else if (what == 2 && rand() % 100 < 26 - (int)d) world_hurt_player(6 + rand() % 4);
+  float gy = world_ground_at(e->x, W.gy, e->z), a = atan2f(W.px - e->x, W.pz - e->z); V3 m = v3(e->x + sinf(a) * 0.34f * g_spaceK, gy + 0.66f, e->z + cosf(a) * 0.34f * g_spaceK); int me = (int)(e - W.ents);
+  if (what == 1 && drive >= 0) pocisk_at_car(m, drive, rand() % 3 ? 1 : 0, CLAMP(0.42f - d * 0.016f, 0.05f, 1), WPN_PISTOL, 12, 1, me);
+  else if (what == 2) pocisk_npc(m, v3(W.px, W.gy + W.jumpY + 0.24f, W.pz), 0.07f, v3(W.vx, 0, W.vz), CLAMP(0.34f - d * 0.014f, 0.04f, 1), WPN_PISTOL, 12, 1, me, 0);
+  else pocisk_npc(m, v3(m.x + sinf(a), m.y + 2.6f, m.z + cosf(a)), 0.1f, v3(0, 0, 0), 1, WPN_PISTOL, 5, 1, me, 0);
 }
 
 /* ---------------------------------------------------------------- uścisk: złapał za ubranie */

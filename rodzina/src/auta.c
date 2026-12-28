@@ -6,6 +6,7 @@
 #include "town_int.h"
 #include "kx_weather.h"
 #include "kx_trail.h"
+#include "kx_prof.h"
 #include "kx_water.h"
 extern KxWeather g_wx;
 
@@ -86,9 +87,12 @@ V3 car_to_local(const Car *c, V3 w) {
 }
 
 /* ---------------------------------------------------------------- siatki części */
+static KxTris *carTri[VT_N];
+KxTris *auto_tris(int type) { return carTri[type]; }
 void auta_build(void) {
-  wiper_mesh();
-  for (int t = 0; t < VT_N; t++)
+  wiper_mesh(); long tb = 0, tn = 0;
+  for (int t = 0; t < VT_N; t++) {
+    MB ray; mb_init(&ray);
     for (int p = 0; p < CP_N; p++) {
       PartM *q = &PM[t][p]; GMesh *g[3] = {&q->paint, &q->rest, &q->glass};
       q->lo = v3(9, 9, 9); q->hi = v3(-9, -9, -9);
@@ -99,9 +103,14 @@ void auta_build(void) {
           q->lo = v3(fminf(q->lo.x, a[0]), fminf(q->lo.y, a[1]), fminf(q->lo.z, a[2])); q->hi = v3(fmaxf(q->hi.x, a[0]), fmaxf(q->hi.y, a[1]), fmaxf(q->hi.z, a[2]));
         }
         if (p == CP_GLF && k == 2) glass_plane(t, &b, q->lo, q->hi);
-        *g[k] = gm_upload(&b); mb_free(&b);
+        *g[k] = gm_upload(&b);
+        if (g_render && b.n) { Vert *v = mb_push(&ray, b.n); memcpy(v, b.v, sizeof(Vert) * b.n); for (int i = 0; i < b.n; i++) { int l = (int)(v[i].uv[2] + 0.5f); v[i].uv[2] = p * 8 + (k == 0 ? CM_SHEET : k == 2 ? CM_GLASS : p == CP_ENGINE ? CM_IRON : l == L_TIRE ? CM_RUBBER : l == L_LEATHER || l == L_CLOTH || l == L_CARPET || l == L_TWEED || l == L_VELVET ? CM_SOFT : l == L_WOOD || l == L_WOOD_LIGHT || l == L_CRATE ? CM_WOOD : CM_METAL); v[i].flags = 0; } }
+        mb_free(&b);
       }
     }
+    if (g_render) { carTri[t] = kxtris_build(&ray, 0.12f, NULL); tb += kxtris_bytes(carTri[t]); tn += kxtris_count(carTri[t]); } mb_free(&ray);
+  }
+  if (KX_ENV("KX_STAT")) fprintf(stderr, "promienie aut: %ld trójkątów, %ld KB\n", tn, tb / 1024);
 }
 static M4 about(V3 h, M4 r) { return m4_mul(m4_translate(h.x, h.y, h.z), m4_mul(r, m4_translate(-h.x, -h.y, -h.z))); }
 M4 auto_part_tf(const Car *c, int part) {
@@ -383,26 +392,25 @@ void cars_explode(int i) {
   if (i == drive) cars_force_out();
 }
 
-/* kula z broni gracza: karoseria, szyba, opona, bak, kierowca. Zwraca 1, gdy trafiła w auto */
-int cars_bullet(float x, float y, float z, int dmg) {
-  for (int i = 0; i < ncars; i++) {
-    Car *c = &cars[i];
-    if (!c->alive || i == drive || fabsf(c->x - x) > 2.2f || fabsf(c->z - z) > 2.2f) continue;
-    V3 p = car_to_local(c, v3(x, y, z)); float L = VS[c->type].L, Wd = VS[c->type].W;
-    if (fabsf(p.x) > L + 0.12f || fabsf(p.z) > Wd + 0.12f || p.y < 0 || p.y > 0.98f) continue;
-    const HingeSpec *h = &HINGE[c->type]; KxVehicle *v = kxv(c->veh); if (v) kxp_wake(v->body);
-    if (p.y < 0.36f) for (int w = 0; w < 4; w++) { float wx = w < 2 ? VS[c->type].wfx : VS[c->type].wrx; if (fabsf(p.x - wx) < 0.19f && ((w & 1) ? p.z > 0.2f : p.z < -0.2f) && !(c->flat >> w & 1)) { c->flat |= 1 << w; sfx_play_at(SFX_TICK, 1); return 1; } }
-    if (p.x > h->hood[0] && p.y < h->hood[1] + 0.03f) { c->hp = fmaxf(0, c->hp - dmg * 0.16f); if (c->hp <= 0 && !c->fireT && !c->burnt && chance(0.12f)) c->fireT = 0.01f; }
-    if (p.y > 0.55f) {
-      if (fabsf(p.x - h->hood[0]) < 0.10f) crack(c, 1u << CP_GLF);
-      else if (p.x < h->lid[0] + 0.12f) crack(c, 1u << CP_GLB);
-      else crack(c, p.x > h->door[0] && p.x < h->door[1] + 0.05f ? (p.z < 0 ? GB_WINL : GB_WINR) : 1u << (p.z < 0 ? CP_GLL : CP_GLR));
-    } else {
-      dent_add(c, v3(p.x, p.y, p.z), v3(-p.x * 0.012f, 0, (p.z > 0 ? -1 : 1) * 0.012f), 0.07f, 0.5f);
-      if (p.x < -L * 0.72f && p.y < 0.38f) { c->fuel = fmaxf(0, c->fuel - 9); if (c->fuel > 0 && !c->fireT && !c->burnt && chance(0.05f)) c->fireT = 0.01f; }
-    }
-    return 1;
+/* kula w auto: p i dir w jego układzie, part = CP_*, mat = CM_*, e = energia oddana (0..1), dmg = siła naboju. Zwraca 1, gdy szyba się rozsypała */
+int auto_shot(int i, V3 p, V3 dir, int part, int mat, float e, float dmg) {
+  Car *c = &cars[i]; const HingeSpec *h = &HINGE[c->type]; float L = VS[c->type].L; KxVehicle *v = kxv(c->veh);
+  if (v) kxp_wake(v->body);
+  if (c->mis == 2) c->hp = fmaxf(0, c->hp - dmg * e * 0.42f); /* ścigany w misji: każde trafienie w wóz się liczy */
+  if (mat == CM_RUBBER) {
+    int w = (p.x > 0 ? 0 : 2) + (p.z > 0); if (!(c->flat >> w & 1) && e > 0.05f) { c->flat |= 1 << w; sfx_play_at(SFX_TICK, 1); if (i == drive) { sfx_play(SFX_SWING); ui_toast("Przestrzelili oponę!"); } }
+    return 0;
   }
+  if (mat == CM_GLASS) {
+    unsigned b = part == CP_DOORL ? GB_WINL : part == CP_DOORR ? GB_WINR : 1u << part; float k = part == CP_GLF ? 0.16f : 0.42f;
+    if (chance(k * (dmg > 25 ? 1.3f : 0.8f))) { crack(c, b); return 1; }
+    return 0;
+  }
+  if (mat == CM_IRON || (p.x > h->hood[0] + 0.04f && p.y < h->hood[1] + 0.03f && dir.x * p.x < 0.5f)) { /* pod maską: chłodnica, przewody, blok */
+    c->hp = fmaxf(0, c->hp - dmg * e * (mat == CM_IRON ? 0.17f : 0.06f)); if (c->hp <= 0 && !c->fireT && !c->burnt && chance(0.12f)) c->fireT = 0.01f;
+  } else c->hp = fmaxf(0, c->hp - dmg * e * 0.022f);
+  if (mat == CM_SHEET) dent_add(c, p, v3mul(dir, 0.010f), 0.06f, 0.5f);
+  if (p.x < -L * 0.72f && p.y < 0.38f && mat <= CM_METAL) { c->fuel = fmaxf(0, c->fuel - 9 * e); if (c->fuel > 0 && !c->fireT && !c->burnt && chance(0.05f)) c->fireT = 0.01f; }
   return 0;
 }
 

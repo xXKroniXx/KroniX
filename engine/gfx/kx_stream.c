@@ -41,6 +41,7 @@ static void unload(KxStream *s, int cx, int cz) {
   KxsChunk *c = &s->ch[cz * s->cols + cx];
   if (!c->loaded) return;
   if (s->gpu && c->hi.vao) gm_free(&c->hi);
+  kxtris_free(c->tri); c->tri = NULL;
   memset(&c->hi, 0, sizeof c->hi);
   c->loaded = 0;
   if (c->stale) { c->stale = 0; s->nstale--; }
@@ -53,7 +54,7 @@ void kxs_free(KxStream *s) {
     unload(s, i % s->cols, i / s->cols);
     if (s->gpu && s->ch[i].hasLo) gm_free(&s->ch[i].lo);
   }
-  free(s->ch);
+  free(s->ch); kxtris_free(s->triNew);
   mb_free(&s->tmp);
   memset(s, 0, sizeof *s);
 }
@@ -99,7 +100,7 @@ int kxs_update(KxStream *s, float x, float z, float r, int maxNew) {
       s->build(s->ctx, bx, bz, 0, &s->tmp);
       s->rebuild = 0;
       s->msBuild = fmaxf(s->msBuild, (float)((kx_time_now() - t0) * 1000));
-      s->pend = id; s->ready = 0;
+      s->pend = id; s->ready = s->triReady = 0;
       if (maxNew < 8) return changes; /* tryb płynny: sklejanie i wysłanie do GPU w następnych klatkach */
     }
     if (s->gpu && s->tmp.n && s->ready <= s->tmp.n) {
@@ -109,6 +110,12 @@ int kxs_update(KxStream *s, float x, float z, float r, int maxNew) {
       s->msBuild = fmaxf(s->msBuild, (float)((kx_time_now() - t0) * 1000));
       if (maxNew < 8) return changes;
     }
+    if (s->gpu && s->rays && s->tmp.n && !s->triReady) { /* ten sam kwartał do trafiania promieniem */
+      double t0 = kx_time_now(); kxtris_free(s->triNew); s->triNew = kxtris_build(&s->tmp, 1.0f, s->raySkip); s->triReady = 1;
+      s->msBuild = fmaxf(s->msBuild, (float)((kx_time_now() - t0) * 1000));
+      if (maxNew < 8) return changes;
+    }
+    if (s->triReady) { kxtris_free(c->tri); c->tri = s->triNew; s->triNew = NULL; s->triReady = 0; }
     double t0 = kx_time_now();
     if (c->stale && c->hi.vao) { gm_free(&c->hi); memset(&c->hi, 0, sizeof c->hi); }
     if (s->gpu && s->tmp.n) { c->hi = gm_stream_upload(); if (kxs_dist(s, bx, bz, x, z) < 44) r_shadow_dirty(0); }
@@ -121,6 +128,11 @@ int kxs_update(KxStream *s, float x, float z, float r, int maxNew) {
     if (s->event) s->event(s->ctx, bx, bz, 1);
   }
   return changes;
+}
+int kxs_ray(const KxStream *s, V3 a, V3 b, KxRayHit *h) {
+  int got = 0, x0 = (int)floorf((fminf(a.x, b.x) - 2) / s->size), x1 = (int)floorf((fmaxf(a.x, b.x) + 2) / s->size), z0 = (int)floorf((fminf(a.z, b.z) - 2) / s->size), z1 = (int)floorf((fmaxf(a.z, b.z) + 2) / s->size); /* gzymsy i korony wystają poza kwartał */
+  if (s->ch) for (int z = z0 < 0 ? 0 : z0; z <= z1 && z < s->rows; z++) for (int x = x0 < 0 ? 0 : x0; x <= x1 && x < s->cols; x++) got |= kxtris_ray(s->ch[z * s->cols + x].tri, a, b, h);
+  return got;
 }
 void kxs_draw(KxStream *s, float maxDist) {
   if (!s->gpu) return;

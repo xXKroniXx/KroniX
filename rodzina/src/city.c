@@ -107,7 +107,7 @@ typedef struct {
 } CityReg;
 /* pomieszczenie zbudowane w pamięci: jedno bieżące, drugie po drugiej stronie otwartych drzwi (przejscie.c) */
 typedef struct {
-  MapDef *m; GMesh mesh, glass; /* glass: szyby gablot (przezroczyste) */
+  MapDef *m; GMesh mesh, glass; /* glass: szyby gablot (przezroczyste) */ KxTris *tri, *triG;
   CityReg reg;
   struct { float x, z, yaw; } bed[12]; int nbed;
   int goods;   /* branża wnętrza: co stoi na regałach */
@@ -914,7 +914,7 @@ static void room_build(void) {
     if (RM->mesh.vao) gm_free(&RM->mesh);
     r_shadow_dirty(1 + city_slot());
     double t0 = kx_time_now();
-    RM->mesh = gm_upload(&mb);
+    RM->mesh = gm_upload(&mb); kxtris_free(RM->tri); kxtris_free(RM->triG); RM->tri = kxtris_build(&mb, 1.0f, town_ray_skip()); RM->triG = kxtris_build(&mbg, 1.0f, NULL);
     if (RM->glass.vao) { gm_free(&RM->glass); memset(&RM->glass, 0, sizeof RM->glass); }
     if (mbg.n) RM->glass = gm_upload(&mbg);
     if (KX_ENV("KX_MESHSTAT")) printf("[siatka] %-14s trójkąty %6d, wierzchołki %6d, światła %d, wysłanie %.1f ms\n", Mp->id, mb.n / 3, RM->mesh.n, nclights, (kx_time_now() - t0) * 1000);
@@ -969,6 +969,13 @@ void city_steam(float time) {
   }
 }
 
+/* najbliższa widoczna powierzchnia na odcinku a..b: 1 świat, 2 szyba gabloty, 0 nic, -1 = nie ma siatek (testy bez grafiki) */
+int city_ray(V3 a, V3 b, KxRayHit *h) {
+  if (!g_render || !Mp) return -1;
+  if (Mp->city) return town_ray(a, b, h);
+  if (!RM->tri) return -1;
+  int r = kxtris_ray(RM->tri, a, b, h); return kxtris_ray(RM->triG, a, b, h) ? 2 : r;
+}
 void city_draw(void) {
   if (Mp && Mp->city) town_draw(fminf(400.0f, r_fog_far())), r_water(CLAMP(g_alpha, 0, 1) / 60); /* za gęstą mgłą i tak nic nie widać */
   else { r_draw(&RM->mesh, NULL, 0); if (RM->glass.vao) r_draw_glass(&RM->glass, NULL, 0x22FFFFFF); }

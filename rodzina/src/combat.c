@@ -1,4 +1,4 @@
-/* Walka FPP: bronie gracza (hitscan), widok broni, HUD, sztuczna inteligencja
+/* Walka FPP: bronie gracza (naboje: pociski.c), widok broni, HUD, sztuczna inteligencja
  * przeciwników i sojuszników (wykrywanie, pościg po siatce, strzelanie). */
 #include "engine.h"
 #include "kx_nav.h"
@@ -32,7 +32,7 @@ typedef struct { float x, y, z, vx, vy, vz; int t, life; u32 c; int kind; } Spar
 static Spark sparks[NSPARK];
 static int sparkNext;
 
-void combat_init(void) { memset(&C, 0, sizeof C); C.since = 9999; memset(sparks, 0, sizeof sparks); }
+void combat_init(void) { pociski_reset(); memset(&C, 0, sizeof C); C.since = 9999; memset(sparks, 0, sizeof sparks); }
 
 static void spark1(float x, float y, float z, float vx, float vy, float vz, int life, u32 c, int kind) {
   Spark *s = &sparks[sparkNext];
@@ -41,10 +41,12 @@ static void spark1(float x, float y, float z, float vx, float vy, float vz, int 
 }
 static float frand(void) { return (rand() % 2001) / 1000.0f - 1.0f; }
 /* c == czerwony -> krew, inaczej iskry/pył */
-/* snop z uderzenia: 0 iskry, 1 odłamki szkła, 2 pył */
+/* snop z uderzenia (p w świecie): 0 iskry, 1 odłamki szkła, 2 odpryski w barwie combat_chips */
+static u32 chipC = 0xFF8A8478;
+void combat_chips(u32 c) { chipC = c; }
 void combat_burst(V3 p, V3 dir, int n, int kind) {
   if (!g_render) return;
-  for (int i = 0; i < n; i++) { float a = 0.02f + 0.04f * (rand() % 100) * 0.01f; spark1(p.x, p.y, p.z, dir.x * a + frand() * 0.03f, dir.y * a + 0.012f + frand() * 0.02f, dir.z * a + frand() * 0.03f, kind == 1 ? 30 + rand() % 25 : 12 + rand() % 12, kind == 1 ? 0xFFBFD0D8 : kind == 2 ? 0xFF8A8478 : 0xFFFFC060, kind == 1 ? 0 : kind == 2 ? 2 : 1); }
+  for (int i = 0; i < n; i++) { float a = 0.02f + 0.04f * (rand() % 100) * 0.01f; spark1(p.x, p.y - W.gy, p.z, dir.x * a + frand() * 0.02f, dir.y * a + 0.012f + frand() * 0.016f, dir.z * a + frand() * 0.02f, kind ? 30 + rand() % 25 : 8 + rand() % 10, kind == 1 ? 0xFFBFD0D8 : kind == 2 ? chipC : 0xFFFFC060, kind == 0 ? 1 : kind == 1 ? 3 : 4); }
 }
 static void spark(float x, float y, float z, u32 c) {
   int blood = ((c >> 16) & 255) > 150 && ((c >> 8) & 255) < 120;
@@ -120,6 +122,18 @@ static void kill_ent(Ent *e, int byPlayer) {
 }
 
 static void damage_ent(Ent *e, int dmg, int byPlayer);
+void combat_blood(V3 at, V3 dir) { if (g_render) for (int k = 0; k < 10; k++) spark1(at.x, at.y - W.gy, at.z, dir.x * 0.010f + frand() * 0.013f, 0.006f + frand() * 0.012f, dir.z * 0.010f + frand() * 0.013f, 28 + rand() % 20, 0xFF6A0A0E, 0); }
+/* kula w postać: owner 0 gracz, 1 wróg, 2 sojusznik */
+void combat_bullet(Ent *e, int w, float dmg, int owner, V3 at, V3 dir, int head) {
+  if (e->dead || e->spawnT > 0) return;
+  combat_blood(at, dir);
+  if (!e->hostile && !e->ally) { e->hitT = 8; return; } /* postacie z rozmów są nietykalne */
+  if (owner == 0 && e->ally) return;
+  if ((owner == 1 && e->hostile) || (owner == 2 && e->ally)) dmg *= 0.25f; /* swój trafił swojego */
+  set_hit(at, dir.x, dir.y + 0.05f, dir.z, HIT_PUSH[w] * (w == WPN_SHOTGUN ? 0.55f : 1));
+  damage_ent(e, (int)(dmg + 0.5f), owner == 0);
+  if (owner == 0) C.hitMark = head ? 14 : 8;
+}
 void combat_min_ammo(void) {
   for (int w = 1; w < WPN_COUNT; w++) if (H.hasWpn[w] && H.ammo[w] < WD[w].clip * 2) H.ammo[w] = WD[w].clip * 2;
 }
@@ -178,8 +192,6 @@ static float player_shot(float spreadYaw, float spreadPitch, int dmg, float rang
     damage_ent(e, head ? dmg * 2 : dmg, 1);
     C.hitMark = head ? 14 : 8;
     spark(W.px + dx * ht, oy + dy * ht, W.pz + dz * ht, 0xFFB13E53);
-  } else if (wt < range) {
-    if (H.weapon != WPN_FISTS) { float qx = W.px + dx * wt, qy = oy + dy * wt, qz = W.pz + dz * wt; spark(qx, qy, qz, 0xFFFFCD75); if (cars_bullet(qx + dx * 0.04f, qy + dy * 0.04f, qz + dz * 0.04f, dmg)) sfx_play_at(SFX_HIT, wt); }
   }
   return e ? ht : wt;
 }
@@ -250,7 +262,7 @@ static void fire(void) {
     float tight = 1 - 0.65f * C.aim; /* celowanie przez przyrządy skupia strzały */
     float sy = ((rand() % 2001) / 1000.0f - 1.0f) * d->spread * tight;
     float sp = ((rand() % 2001) / 1000.0f - 1.0f) * d->spread * 0.6f * tight;
-    player_shot(sy, sp, d->dmg, d->range);
+    pocisk_player(w, W.yaw + sy, W.pitch + sp, d->dmg);
   }
 }
 
@@ -261,6 +273,18 @@ void combat_top_up(int w) {
   H.clip[w] += take; H.ammo[w] -= take;
 }
 
+/* naboje w locie i okruchy: lecą zawsze, także gdy gracz siedzi w aucie albo trwa rozmowa */
+void combat_fx(void) {
+  pociski_update();
+  for (int i = 0; i < NSPARK; i++) {
+    Spark *p = &sparks[i];
+    if (p->t <= 0) continue;
+    p->t--;
+    p->x += p->vx; p->y += p->vy; p->z += p->vz;
+    if (p->kind == 0 || p->kind >= 3) { p->vy -= 0.0018f; if (p->y < 0.01f) { p->y = 0.01f; p->vx = p->vz = p->vy = 0; } }
+    if (p->kind == 1) p->vy -= 0.002f;
+  }
+}
 void combat_update(void) {
   if (car_player() >= 0) return;
   if (C.cool > 0) C.cool--;
@@ -286,14 +310,6 @@ void combat_update(void) {
     int hook = C.combo % 3 == 0;
     float t = player_shot(0, 0, WD[WPN_FISTS].dmg * (hook ? 19 : 10) / 10, WD[WPN_FISTS].range);
     if (t < WD[WPN_FISTS].range) { sfx_play(SFX_PUNCH); C.kick = hook ? 10 : 6; }
-  }
-  for (int i = 0; i < NSPARK; i++) {
-    Spark *p = &sparks[i];
-    if (p->t <= 0) continue;
-    p->t--;
-    p->x += p->vx; p->y += p->vy; p->z += p->vz;
-    if (p->kind == 0) { p->vy -= 0.0018f; if (p->y < 0.01f) { p->y = 0.01f; p->vx = p->vz = p->vy = 0; } }
-    if (p->kind == 1) p->vy -= 0.002f;
   }
   /* zmiana broni */
   int want = -1;
@@ -476,25 +492,22 @@ void combat_ent_update(Ent *e) {
   e->cool = EN_DELAY[wpn] + rand() % 25;
   e->shootT = 6;
   if (wpn == WPN_FISTS) { static const char *const P[3] = {"punch_a", "punch_b", "punch_c"}; human_gesture(&e->an, human_clip(P[rand() % 3]), 0); }
-  int sfx = wpn == WPN_FISTS ? SFX_PUNCH : wpn == WPN_TOMMY ? SFX_TOMMY : wpn == WPN_SHOTGUN ? SFX_SHOTGUN : SFX_PISTOL;
-  float pd = sqrtf((W.px - e->x) * (W.px - e->x) + (W.pz - e->z) * (W.pz - e->z));
-  sfx_play_at(sfx, pd);
-  int bursts = wpn == WPN_TOMMY ? 3 : 1;
-  for (int b = 0; b < bursts; b++) {
-    float chance = d->acc / 100.0f * (1.0f - dist / (range * 1.6f));
-    if (!e->ally && in.held[BTN_RUN] && (in.held[BTN_UP] || in.held[BTN_SL] || in.held[BTN_SR])) chance *= 0.65f;
-    if (wpn == WPN_SHOTGUN && dist < 4) chance += 0.2f;
-    if ((rand() % 1000) / 1000.0f < chance) {
-      int dmg = d->dmg * (85 + rand() % 31) / 100;
-      if (target) {
-        float dx = target->x - e->x, dz = target->z - e->z, l = sqrtf(dx * dx + dz * dz) + 1e-4f;
-        set_hit(v3(target->x, world_ground_at(target->x, W.gy, target->z) + 0.62f, target->z), dx / l, 0.05f, dz / l, HIT_PUSH[wpn]);
-        damage_ent(target, dmg, 0);
-      }
-      else if (wpn == WPN_FISTS) melee_hit_player(e, dmg);
-      else world_hurt_player(dmg);
-    }
+  float pd = sqrtf((W.px - e->x) * (W.px - e->x) + (W.pz - e->z) * (W.pz - e->z)), chance = d->acc / 100.0f * (1.0f - dist / (range * 1.6f)); int dmg = d->dmg * (85 + rand() % 31) / 100;
+  if (!e->ally && in.held[BTN_RUN] && (in.held[BTN_UP] || in.held[BTN_SL] || in.held[BTN_SR])) chance *= 0.65f;
+  if (wpn == WPN_FISTS) {
+    sfx_play_at(SFX_PUNCH, pd); if ((rand() % 1000) / 1000.0f >= chance) return;
+    if (target) { float dx = target->x - e->x, dz = target->z - e->z, l = sqrtf(dx * dx + dz * dz) + 1e-4f; set_hit(v3(target->x, world_ground_at(target->x, W.gy, target->z) + 0.62f, target->z), dx / l, 0.05f, dz / l, HIT_PUSH[wpn]); damage_ent(target, dmg, 0); }
+    else melee_hit_player(e, dmg);
+    return;
   }
+  /* broń palna: nabój wylatuje z lufy na wysokości ramienia */
+  float gy = world_ground_at(e->x, W.gy, e->z), fx = sinf(e->ang), fz = cosf(e->ang), r = 0.10f, ck = 1; V3 tv = v3(0, 0, 0), to, muz = v3(e->x + (fx * 0.34f - fz * 0.07f) * g_spaceK, gy + 0.66f, e->z + (fz * 0.34f + fx * 0.07f) * g_spaceK);
+  if (world_solid_at(muz.x, muz.z)) { muz.x = e->x; muz.z = e->z; }
+  if (target) to = v3(target->x, world_ground_at(target->x, W.gy, target->z) + 0.54f, target->z); else to = pocisk_hero(&r, &tv, &ck);
+  if (pocisk_friend(e, muz, to)) { e->cool = 12 + rand() % 14; e->shootT = 0; float s = rand() & 1 ? 1 : -1; move_circle(&e->x, &e->z, cosf(e->ang) * s * 0.05f * g_spaceK, -sinf(e->ang) * s * 0.05f * g_spaceK, 0.2f, e); return; } /* swój w linii strzału */
+  if (wpn == WPN_SHOTGUN && dist < 4) chance += 0.2f;
+  sfx_play_at(wpn == WPN_TOMMY ? SFX_TOMMY : wpn == WPN_SHOTGUN ? SFX_SHOTGUN : SFX_PISTOL, pd);
+  for (int b = 0; b < (wpn == WPN_TOMMY ? 3 : 1); b++) pocisk_npc(muz, to, r, tv, chance * ck, wpn, dmg, e->ally ? 2 : 1, (int)(e - W.ents), b * 6);
 }
 
 /* ---------------------------------------------------------------- rysowanie (GPU) */
@@ -525,13 +538,16 @@ void combat_lights(void) {
 }
 
 void combat_draw_world(void) {
-  casings_draw();
+  casings_draw(); pociski_draw();
   ensure_blob();
   for (int i = 0; i < NSPARK; i++) {
     Spark *p = &sparks[i];
     if (p->t <= 0) continue;
     float k = (float)p->t / p->life;
-    if (p->kind == 1) { r_glow(p->x, p->y + W.gy, p->z, 0.05f, 2.0f * k, 1.4f * k, 0.5f * k); continue; }
+    if (p->kind == 1) { V3 q = v3(p->x, p->y + W.gy, p->z); pocisk_streak(v3sub(q, v3mul(v3(p->vx, p->vy, p->vz), 1.5f)), q, 0.0011f + 0.0014f * k); if (i & 1) r_glow(q.x, q.y, q.z, 0.012f, 2.2f * k, 1.3f * k, 0.4f * k); continue; }
+    if (p->kind >= 3) { /* odłamek: płaski okruch, koziołkuje w locie */
+      float s = p->kind == 3 ? 0.0075f : 0.0060f + (i % 5) * 0.0011f, r = (p->life - p->t) * 0.31f + i; M4 q = m4_mul(m4_translate(p->x, p->y + W.gy, p->z), m4_mul(m4_mul(m4_roty(r), m4_rotx(r * 1.7f)), m4_scale(s, s * 0.35f, s * 0.8f))); r_draw(&blob, &q, p->c); continue;
+    }
     float sz = p->kind == 0 ? 0.012f + (1 - k) * 0.01f : 0.03f + (1 - k) * 0.1f;
     if (p->kind == 2 && k < 0.05f) continue;
     M4 m = m4_mul(m4_translate(p->x, p->y + W.gy, p->z), m4_scale(sz, p->kind == 0 && p->y < 0.02f ? sz * 0.15f : sz, sz));

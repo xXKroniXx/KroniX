@@ -1,5 +1,6 @@
 /* KroniX Engine — fizyka brył sztywnych i pojazdów (patrz kx_phys.h). */
 #include "kx_phys.h"
+#include "../gfx/kx_ray.h"
 #include "kx_coll.h"
 #include <math.h>
 #include <string.h>
@@ -477,6 +478,21 @@ V3 kxp_push_sphere(V3 c, float r, V3 vel, float mass) {
     }
   }
   return out;
+}
+int kxp_ray(V3 a, V3 b, int (*want)(int id), float kx, float *t, V3 *n) {
+  int best = -1; V3 d = v3sub(b, a); float len = v3len(d); if (len < 1e-6f) return -1;
+  for (int i = 0; i < KXP_MAXBODY; i++) {
+    const KxBody *q = &B[i]; if (!q->used) continue;
+    float r = (q->shape == KXP_SPHERE ? q->he.x : v3len(q->he)) * fmaxf(kx, 1) + v3len(q->topC); V3 m = v3sub(q->p, a);
+    float s = v3dot(m, d) / (len * len); s = s < 0 ? 0 : s > 1 ? 1 : s; V3 w = v3sub(m, v3mul(d, s)); if (v3dot(w, w) > r * r || (want && !want(i))) continue;
+    V3 p = v3((a.x - q->p.x) / kx, a.y - q->p.y, (a.z - q->p.z) / kx), e = v3((b.x - q->p.x) / kx, b.y - q->p.y, (b.z - q->p.z) / kx), nn;
+    if (q->shape == KXP_SPHERE) { if (kxray_capsule(p, e, v3(0, 0, 0), v3(0, 0, 0), q->he.x, t, &nn)) { best = i; if (n) *n = nn; } continue; }
+    M4 R = kxp_matrix(i); V3 X = v3(R.m[0], R.m[1], R.m[2]), Y = v3(R.m[4], R.m[5], R.m[6]), Z = v3(R.m[8], R.m[9], R.m[10]);
+    V3 la = v3(v3dot(p, X), v3dot(p, Y), v3dot(p, Z)), lb = v3(v3dot(e, X), v3dot(e, Y), v3dot(e, Z)); int hit = kxray_box(la, lb, v3mul(q->he, -1), q->he, t, &nn);
+    if (q->topHe.x > 0) hit |= kxray_box(la, lb, v3sub(q->topC, q->topHe), v3add(q->topC, q->topHe), t, &nn);
+    if (hit) { best = i; if (n) *n = v3add(v3mul(X, nn.x), v3add(v3mul(Y, nn.y), v3mul(Z, nn.z))); }
+  }
+  return best;
 }
 int kxp_query_sphere(V3 c, float r, int skip) {
   int best = -1;

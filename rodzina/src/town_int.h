@@ -30,6 +30,8 @@ void town_build(MapDef *m, KxColl *coll);
 void town_stream(float x, float z, int sync);
 void town_draw(float maxD);
 float town_ground(float x, float y, float z);
+const unsigned char *town_ray_skip(void);
+int town_ray(V3 a, V3 b, KxRayHit *h);
 extern MB *O;          /* siatka, do której dopisują budowniczowie */
 extern CityDef *G;
 extern KxColl *Tcoll;  /* tylko w przebiegu wstępnym (town_scan), potem NULL */

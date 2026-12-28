@@ -54,7 +54,7 @@ enum { SFX_BLIP, SFX_OK, SFX_CANCEL, SFX_HIT, SFX_CRIT, SFX_FIRE, SFX_HEAL, SFX_
        SFX_PISTOL, SFX_TOMMY, SFX_SHOTGUN, SFX_PUNCH, SFX_RELOAD, SFX_EMPTY, SFX_STEP, SFX_HURT,
        SFX_HORN, SFX_PHONE, SFX_GLASS, SFX_BELL, SFX_TYPE, SFX_PAPER, SFX_CAR, SFX_TRAIN, SFX_SIREN, SFX_EXPLOSION, SFX_THUNDER,
        SFX_SWING, SFX_BLOCK, SFX_CARDOOR, SFX_CARDOOR2 /* zatrzaśnięcie */, SFX_DOORSHUT, SFX_PRY /* łom */, SFX_BURST /* wyważone drzwi */, SFX_STARTER, SFX_LOCK, SFX_LOCKOK, SFX_SLIDE, SFX_TICK,
-       SFX_MAGOUT, SFX_MAGIN, SFX_RACK, SFX_SHELL, SFX_PUMP, SFX_NOZZLE, SFX_FLOW, SFX_GALLON, SFX_CRATE, SFX_WHISTLE, SFX_CUFFS, SFX_SPLASH, SFX_WETSTEP, SFX_COUNT };
+       SFX_MAGOUT, SFX_MAGIN, SFX_RACK, SFX_SHELL, SFX_PUMP, SFX_NOZZLE, SFX_FLOW, SFX_GALLON, SFX_CRATE, SFX_WHISTLE, SFX_CUFFS, SFX_SPLASH, SFX_WETSTEP, SFX_WHIZ /* świst kuli */, SFX_RICO, SFX_PLINK /* kula w blachę */, SFX_CHIP /* kula w mur albo deskę */, SFX_COUNT };
 void game_audio_setup(void); /* sounds.c: rejestruje utwory i efekty w silniku */
 int art_exists(const char *name);
 extern int g_sport;     /* tryb jazdy: 0 eko (przepisowo, ogranicznik na limicie ulicy), 1 sport (bez limitu); Shift przełącza, zapamiętane */
@@ -453,7 +453,33 @@ void cars_fix(int i, int body);                          /* warsztat: body = tak
 /* auta.c, auta_akcje.c: części, zniszczenia, wsiadanie, kradzież, maska, bagażnik, paliwo */
 void auta_build(void);
 void auta_lights(void);
-int cars_bullet(float x, float y, float z, int dmg);
+/* pociski.c: prawdziwe naboje. owner: 0 gracz, 1 wróg albo policja, 2 sojusznik; ent = numer strzelca w W.ents albo -1 */
+void pocisk_player(int w, float yaw, float pitch, float dmg);
+void pocisk_npc(V3 muz, V3 to, float r, V3 tv, float chance, int w, float dmg, int owner, int ent, int delay);
+V3 pocisk_hero(float *r, V3 *vel, float *ck);
+void pocisk_at_car(V3 muz, int car, int what, float chance, int w, float dmg, int owner, int ent);
+void pocisk_kompan(int car, int what); /* pasażer gracza strzela przez okno do auta */
+int pocisk_friend(const Ent *me, V3 muz, V3 to);
+int pocisk_human(const HumanAnim *an, int type, float x, float y, float z, float yaw, float grow, V3 a, V3 c, float *t, V3 *n);
+int pocisk_threat(float *x, float *z);
+void pociski_update(void);
+void pociski_debug(int n, char **t);
+void pociski_draw(void);
+void pociski_reset(void);
+void pociski_car_gone(int car);
+void combat_bullet(Ent *e, int w, float dmg, int owner, V3 at, V3 dir, int head);
+void combat_fx(void);
+void pocisk_streak(V3 a, V3 b, float w); /* świetlista kreska */
+void combat_blood(V3 at, V3 dir);
+void combat_chips(uint32_t c); /* barwa odprysków dla combat_burst(..., 2) */
+void pocisk_from_car(int car); /* następne strzały padają z tego auta: nie trafiają w nie same */
+void cars_occupant_hit(int i, int seat, float dmg, int byPlayer); /* postrzelony kierowca albo pasażer */
+void cars_shot_at(int i);  /* ktoś strzela do tego auta */
+float cars_duck(void);     /* 0..1: gracz schylony za drzwiami */
+int streetlife_ray(V3 a, V3 c, int skip, float *t, V3 *n, int *part);
+void streetlife_dead(const HumanAnim *an); /* ten człowiek nie żyje */
+void streetlife_bullet(int k, V3 at, V3 dir, float dmg, int byPlayer);
+int city_ray(V3 a, V3 b, KxRayHit *h); /* 1 trafione, 2 szyba, 0 nic, -1 brak siatek */
 void cars_glass(int i, int which);
 void cars_explode(int i);
 int auta_use(void);                                      /* E przy aucie; 1 = obsłużone */

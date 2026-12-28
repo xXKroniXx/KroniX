@@ -614,6 +614,24 @@ void cars_set(int i, int own, float hp, int show) { if (i >= 0 && i < ncars) { c
 void cars_paint(int i, int col) { if (i >= 0 && i < ncars) cars[i].col = ((col % NCOL) + NCOL) % NCOL; }
 void cars_remove(int i) { if (i >= 0 && i < ncars && cars[i].alive && i != drive) car_drop(i); }
 void cars_fix(int i, int body) { if (i >= 0 && i < ncars && cars[i].alive) auto_fix(&cars[i], body); }
+/* kula trafiła człowieka w fotelu (seat 0 kierowca, 1 obok): ranny ucieka, zabity osuwa się, a auto toczy się dalej bez kierowcy */
+void cars_occupant_hit(int i, int seat, float dmg, int byPlayer) {
+  if (i < 0 || i >= ncars || i == drive || !cars[i].alive || cars[i].slump[seat] > 0) return;
+  Car *c = &cars[i]; float d = sqrtf((c->x - W.px) * (c->x - W.px) + (c->z - W.pz) * (c->z - W.pz)); int cop = c->type == VT_POLICE;
+  c->hurt[seat] += dmg * 2.7f; sfx_play_at(SFX_HURT, d);
+  if (byPlayer) law_crime(cop ? CR_COPHIT : CR_HIT, c->x, c->z);
+  if (c->hurt[seat] < (cop ? 80 : 55)) { if (!seat && !cop && !c->mis && c->ai) { c->panicT = 9; c->aimT = 0; } return; }
+  c->slump[seat] = 0.01f; if (byPlayer && cop) law_crime(CR_COPKILL, c->x, c->z);
+  if (seat) { c->noPass = 1; return; }
+  for (int n = 0; Gr && n < Gr->nnode; n++) if (nodeLock[n].car == i) nodeLock[n].car = -1;
+  if (c->mis) c->hp = fminf(c->hp, 12);
+  c->ai = 0; c->cop = 0; c->keys = 1; c->locked = 0; c->panicT = c->aimT = 0; c->idleT = 0;
+  if (cop && !c->noPass && !c->pass && law_stars()) patrol_exit(i, 1, O_ORDER);
+}
+void cars_shot_at(int i) { /* kierowca, w którego auto ktoś strzela, dodaje gazu */
+  if (i < 0 || i >= ncars || i == drive) return;
+  Car *c = &cars[i]; if (c->alive && c->ai && !c->cop && !c->mis && c->type != VT_POLICE) { c->panicT = fmaxf(c->panicT, 7); c->aimT = 0; }
+}
 void cars_damage(int i, float d) { if (i >= 0 && i < ncars) cars[i].hp = fmaxf(0, cars[i].hp - d); }
 void cars_cop_set(int i, int st) { if (i >= 0 && i < ncars && cars[i].alive) { if (st == 1 && cars[i].cop != 1) cars[i].relocT = 1; cars[i].cop = st; } }
 void cars_chase(int lvl, float x, float y, float z) { static const char N[6] = {0, 1, 2, 2, 3, 4}; copLvl = CLAMP(lvl, 0, 5); copWant = N[copLvl]; chX = x; chY = y; chZ = z; if (!lvl) copSoft = 0; }
@@ -1318,7 +1336,14 @@ void cars_update(void) {
         still = pilotV > 0 && !pilotDone && fabsf(c->speed) < 0.6f && v->throttle != 0 ? still + 1 : still > 2 ? still - 2 : 0;
         if (still > 60 * 9 && !capHold) { fprintf(stderr, "[bot] AUTO ZAKLINOWANE %.1f,%.1f kąt %.2f — wraca na pas\n", c->x, c->z, c->ang); still = 0; car_rescue(c); }
       }
+    } else if (c->slump[0] > 0) { /* za kierownicą siedzi trup: noga na chwilę wciska gaz, potem auto wytraca prędkość i staje, gdzie popadnie */
+      if (c->slump[0] < 60) c->slump[0] += dt;
+      float u = c->slump[0]; int s = (i * 7 + c->col * 3) & 1 ? 1 : -1; v->handbrake = 0; v->brakeIn = u > 1.6f ? 0.10f : 0;
+      v->throttle = u < 0.9f && !dead ? 0.7f : 0; v->steerIn = s * fminf(1, u * 0.9f) * (u < 2.4f ? 0.45f : 0.25f); v->steerRate = 0.8f;
+      if (c->slump[1] > 0) c->slump[1] += dt;
+      if (u > 0.5f && u - dt <= 0.5f && (i + c->col) % 5 < 2) sfx_play_at(SFX_HORN, sqrtf((c->x - W.px) * (c->x - W.px) + (c->z - W.pz) * (c->z - W.pz)));
     } else if (c->ai) {
+      if (c->slump[1] > 0) c->slump[1] += dt;
       if (c->cop) cop_drive(i); else ai_drive(i);
       if (dead) v->throttle = 0;
     } else {
@@ -1472,6 +1497,7 @@ int cars_camera(RCam *cam, float alpha) {
     KxVehicle *kv = kxv(c->veh);
     if (kv) {
       const float *q = &CAB[c->type].b; float rh = rideH[c->type]; V3 o = v3(q[0] + EYE_X + eyeH.p.x, q[1] + EYE_Y - rh + eyeH.p.y, CAB[c->type].z + eyeH.p.z);
+      { float dk = cars_duck(); o.y -= 0.064f * dk; o.x -= 0.030f * dk; o.z *= 1 - 0.30f * dk; } /* schylony za drzwiami */
       { float sd = CLAMP((fabsf(camOff) - 0.9f) / 1.2f, 0, 1); o.x += 0.05f * sd; o.z += (camOff > 0 ? -0.045f : 0.06f) * sd; } /* patrząc za siebie, kierowca wychyla się */
       V3 e = kxp_to_world(kv->body, o), f = kxp_dir(kv->body, v3(1, 0, 0)), sd = kxp_dir(kv->body, v3(0, 0, 1)); float co = camOff + eyeH.look * (1 - fminf(1, fabsf(camOff) * 2));
       cam->pos = e; cam->yaw = atan2f(f.x, f.z) + co; cam->pitch = asinf(CLAMP(f.y, -1, 1)) * cosf(co) + asinf(CLAMP(sd.y, -1, 1)) * -sinf(co) - 0.19f + camPit + eyeH.pitch;
@@ -1546,25 +1572,29 @@ int cabin_man(const Car *c, int i) {
 static void seat_draw(const Car *c, int type, int seat, float wheel, const M4 *body, const M4 *pre, float talk, float head, int lod, int eye) {
   KxSeat s; KxFigure f; KxStance b; car_seat_spec(c, seat ? 1 : 0, seat ? 1 : -1, &s);
   if (seat == 2) { if (c->type != VT_POLICE) s.hip.x = car_rear(c->type) + 0.085f; } /* tylna kanapa */
-  human_figure(type, &f); kxb_seated(&s, &f, wheel, &b); b.headYaw = head; human_body(type, &b, body, pre, NULL, talk, lod, eye, NULL);
+  int k = seat == 1; float sl = seat == 2 ? 0 : c->slump[k] > 0 ? fminf(1, c->slump[k] * 2.2f) : 0, dk = seat == 0 && c == &cars[drive < 0 ? 0 : drive] && drive >= 0 ? cars_duck() : 0; if (sl > 0) s.wheel = 0;
+  human_figure(type, &f); kxb_seated(&s, &f, wheel, &b); b.headYaw = head; float in_ = s.hip.z < 0 ? 1.0f : -1.0f; /* do środka auta */
+  if (sl > 0) { sl = sl * sl * (3 - 2 * sl); b.roll += in_ * 0.42f * sl; b.lean += 0.10f * sl; b.spine += 0.34f * sl; b.headPitch += 0.55f * sl; b.headYaw = head * (1 - sl); }
+  if (dk > 0) { b.roll += in_ * 0.40f * dk; b.lean += 0.16f * dk; b.spine += 0.22f * dk; b.headPitch -= 0.20f * dk; }
+   human_body(type, &b, body, pre, NULL, talk, lod, eye, NULL);
 }
 static void cabin_draw(const Car *c, int i, const M4 *body, const M4 *phys, const M4 *pre, float wheel, float d2) { /* wheel: obrót kierownicy, + w lewo */
   int t = c->type, sc = scena_on(), lod = d2 > 5 * 5, eye = i == drive && cockpit && !captive && !sc, ps = kompan_seated(i);
   M4 wm = m4_mul(*body, m4_mul(m4_translate(CAB[t].wx, CAB[t].wy, CAB[t].z), m4_mul(m4_rotz(-WHEEL_TILT), m4_rotx(-wheel))));
   r_draw(&steerMesh[lod], &wm, 0);
   kokpit_draw(c, i, body, d2);
-  if (!c->ai && i != drive && !dbgShow && ps < 0) return;
+  if (!c->ai && i != drive && !dbgShow && ps < 0 && c->slump[0] <= 0 && c->slump[1] <= 0) return;
   if ((i == drive && captive && capEmpty) || (c->mis == 3 && capEmpty)) return; /* konwojenci wysiedli do walki */
   int l = d2 < 5 * 5 ? 0 : d2 < 13 * 13 ? 1 : 2;
   if (eye && !crew_hides(i, 0)) { M4 w0 = m4_mul(*body, m4_mul(m4_translate(CAB[t].wx, CAB[t].wy, CAB[t].z), m4_rotz(-WHEEL_TILT))), ey = m4_mul(*body, m4_translate(CAB[t].b + EYE_X, CAB[t].y + EYE_Y, CAB[t].z)); wheel_hands_draw(&w0, 0.088f, wheel, &ey, HINGE[t].door[3] - 0.025f - fabsf(CAB[t].z)); g_body_noarms = 1; }
-  if (c->type == VT_POLICE && i != drive && c->ai) { /* radiowóz: we dwóch, chyba że ktoś wysiadł */
+  if (c->type == VT_POLICE && i != drive && (c->ai || c->slump[0] > 0)) { /* radiowóz: we dwóch, chyba że ktoś wysiadł */
     int dv = patrol_out(i, 0) || crew_hides(i, 0) ? -1 : cop_face(i, 0), pt = crew_hides(i, 1) ? -1 : patrol_man(i, 1);
-    if (c->noPass && !c->pass) pt = -1;
+    if (c->noPass && !c->pass && c->slump[1] <= 0) pt = -1;
     if (dv >= 0) seat_draw(c, dv, 0, wheel, phys, pre, 0, 0.12f * sinf(g_time * 0.5f + i), l, 0);
     if (pt >= 0) seat_draw(c, pt, 1, 0, phys, pre, 0, c->pass ? 0.25f : -0.12f + 0.2f * sinf(g_time * 0.37f + i), l, 0);
     return;
   }
-  if (!crew_hides(i, 0) && (c->ai || i == drive || dbgShow) && !(eye && fabsf(camOff) > 1.25f)) seat_draw(c, cabin_man(c, i), 0, wheel, phys, pre, i == drive ? scena_seat_talk(0) : 0, i == drive && sc && ps >= 0 ? 0.55f : 0.10f * sinf(g_time * 0.43f + i), eye ? 0 : l, eye);
+  if (!crew_hides(i, 0) && (c->ai || i == drive || dbgShow || c->slump[0] > 0) && !(eye && fabsf(camOff) > 1.25f)) seat_draw(c, cabin_man(c, i), 0, wheel, phys, pre, i == drive ? scena_seat_talk(0) : 0, i == drive && sc && ps >= 0 ? 0.55f : 0.10f * sinf(g_time * 0.43f + i), eye ? 0 : l, eye);
   if (ps >= 0 && !crew_hides(i, 1)) seat_draw(c, ps, 1, 0, phys, pre, sc ? scena_seat_talk(1) : 0, sc ? -0.55f : -0.16f - 0.14f * sinf(g_time * 0.31f), l, 0); /* kto jedzie z nami */
   if ((i == drive && captive) || (i != drive && c->ai && (t == VT_TAXI || t == VT_LIMO || t == VT_POLICE || ((t == VT_PHAETON || t == VT_WAGON || t == VT_AERO || t == VT_TUDOR) && (c->col * 5 + i) % 2)) && (c->col + i) % 3 && !crew_hides(i, 1))) seat_draw(c, t == VT_POLICE ? cabin_man(c, i) : cabin_man(c, i + 5), t == VT_POLICE ? 1 : 2, 0, phys, pre, 0, 0.3f * sinf(g_time * 0.31f + i), l, 0); /* pasażer */
 }

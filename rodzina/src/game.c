@@ -203,6 +203,7 @@ void game_debug(const char *cmdline) {
     game_set_mode(MODE_WORLD);
     g_fade = 0;
     if (S.startScript[0]) script_start(script_find(S.startScript), NULL);
+  } else if (!strcmp(t[0], "kule")) { pociski_debug(n, t);
   } else if (!strcmp(t[0], "warp") && n >= 4) {
     script_abort();
     { int wx = atoi(t[2]), wy = atoi(t[3]); int wm = map_resolve(t[1], &wx, &wy); world_load_map(wm, wx, wy, n > 4 ? atoi(t[4]) : DIR_DOWN); }

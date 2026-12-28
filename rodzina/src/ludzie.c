@@ -1002,6 +1002,21 @@ int streetlife_shot(float ox, float oz, float dx, float dz, float maxT, float *h
   *hitT = t;
   return 1;
 }
+/* najbliższy przechodzień na odcinku a..c: numer albo -1 */
+int streetlife_ray(V3 a, V3 c, int skip, float *t, V3 *n, int *part) {
+  int best = -1; if (!active) return -1;
+  for (int i = 0; i < MAXP; i++) {
+    Ped *p = &peds[i]; if (!p->alive || p->st == P_DOWN || i == skip) continue;
+    float g = world_ground(p->x, p->z), y = p->yy > g + 0.05f ? p->yy : g; int q = pocisk_human(&p->an, p->type, p->x, y, p->z, p->ang, 0.010f, a, c, t, n); if (q) { best = i; *part = q - 1; }
+  }
+  return best;
+}
+void streetlife_dead(const HumanAnim *an) { for (int i = 0; i < MAXP; i++) if (peds[i].alive && &peds[i].an == an) { peds[i].hp = 0; if (peds[i].st != P_DOWN) knock(&peds[i], v3(peds[i].x, W.gy + 0.6f, peds[i].z), v3(0.3f, 0, 0), 1); } }
+void streetlife_bullet(int k, V3 at, V3 dir, float dmg, int byPlayer) {
+  if (k < 0 || k >= MAXP || !peds[k].alive) return;
+  Ped *p = &peds[k]; p->fromX = at.x - dir.x * 5; p->fromZ = at.z - dir.z * 5; combat_blood(at, dir); sfx_play_at(SFX_HURT, sqrtf((p->x - W.px) * (p->x - W.px) + (p->z - W.pz) * (p->z - W.pz)));
+  knock(p, at, v3(dir.x * 2.0f, 0.3f, dir.z * 2.0f), (int)(dmg * 2.7f)); if (byPlayer) law_crime(CR_HIT, W.px, W.pz);
+}
 /* gracz mierzy: człowiek na muszce podnosi ręce */
 void people_aimed(void) {
   if (!active || combat_aim() < 0.6f) return;

@@ -246,6 +246,9 @@ void r_puff_seed(float x, float y, float z, float size, float r, float g, float 
 void r_flame(float x, float y, float z, float size, float heat, float a, float seed);
 /* ślad na ziemi: czworokąt q (początek lewy/prawy, koniec prawy/lewy), krycie na początku i końcu, u = droga dla faktury; patrz kx_trail */
 void r_mark(const V3 q[4], const float *rgb, float a0, float a1, float u);
+/* ślad na dowolnej powierzchni: p, normalna n, pół boku size, barwa pyłu albo odprysku, krycie, ziarno 0..1 (kształt i obrót) */
+enum { RD_STONE, RD_METAL, RD_WOOD, RD_GLASS, RD_BLOOD, RD_SOFT };
+void r_decal(V3 p, V3 n, float size, const float *rgb, float a, int kind, float seed);
 /* skala pozioma świata (1 = zwykła): k > 1 zwęża obraz siatki x/z, więc pomieszczenia zbudowane z dużych kafli wyglądają na k razy mniejsze.
  * Postacie i meble rysuje się wtedy rozciągnięte o k w x i z (r_space()), dzięki czemu na ekranie zachowują proporcje. */
 extern float g_spaceK;

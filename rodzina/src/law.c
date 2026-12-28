@@ -344,8 +344,11 @@ void law_update(void) {
   if (L.stop) return;
   if (pc >= 0 && L.fire && ni >= 0 && ncar < 13 && L.seenT < 0.5f && (L.shotT -= dt) <= 0 && cars_info(pc, &me)) {
     L.shotT = 2.2f - 0.2f * L.stars + rand() % 60 / 100.0f;
-    sfx_play_at(SFX_PISTOL, ncar);
-    if (rand() % 100 < 38) { cars_damage(pc, 3.0f); sfx_play(rand() % 3 ? SFX_HIT : SFX_GLASS); if (rand() % 4 == 0) world_hurt_player(5); }
+    int q = rand() % 100; V3 mz; float yw;
+    if (cars_seat(ni, 1, &mz, &yw) && !patrol_out(ni, 1) && !cars[ni].noPass) { /* partner strzela przez okno: najczęściej w karoserię, czasem w kierowcę albo w oponę */
+      sfx_play_at(SFX_PISTOL, ncar); Car *k = &cars[ni]; V3 l = car_to_local(k, v3(W.px, W.gy, W.pz)); mz = car_to_world(k, v3(CAB[k->type].b + 0.34f, CAB[k->type].y + EYE_Y, (l.z > 0 ? 1 : -1) * (VS[k->type].W + 0.10f)));
+      pocisk_from_car(ni); pocisk_at_car(mz, pc, q < 32 ? 2 : q < 40 ? 1 : 0, q < 32 ? 0.55f : 0.5f, WPN_PISTOL, 12, 1, -1); pocisk_from_car(-1);
+    }
   }
 }
 

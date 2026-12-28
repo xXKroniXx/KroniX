@@ -125,6 +125,9 @@ void kxp_clear_impacts(void);
 V3 kxp_push_sphere(V3 c, float r, V3 vel, float mass);
 /* bryła najbliższa punktowi w promieniu (np. czy auto stoi przy graczu); -1 = brak */
 int kxp_query_sphere(V3 c, float r, int skip);
+/* pierwsza bryła na odcinku a..b bliżej niż *t (0..1); want(id) = 0 pomija bryłę (NULL = wszystkie). kx: ile razy świat jest szerszy od fizyki
+ * w poziomie wokół środka bryły (1 = tak samo). Zwraca numer albo -1; n = normalna */
+int kxp_ray(V3 a, V3 b, int (*want)(int id), float kx, float *t, V3 *n);
 
 int kxv_create(V3 pos, float yaw, V3 he, float mass, const KxVehicle *tmpl);
 KxVehicle *kxv(int id);

@@ -853,6 +853,7 @@ void world_update(void) {
     if (g_mode != MODE_WORLD) return;
     if (!W.seated && !W.ride && !akcja_active() && !przejscie_active() && !station_holding() && !patrol_scene() && !patrol_holds()) combat_update();
   }
+  combat_fx();
   station_update(1 / 60.0f);
   cars_update();
   if (!M()->interior) { city_stream(W.px, W.pz, 0); }

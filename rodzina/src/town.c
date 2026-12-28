@@ -845,7 +845,7 @@ void town_build(MapDef *m, KxColl *coll) {
   path_scan();
   Tscan = 0; Tcoll = NULL;
   kxs_free(&Ts);
-  kxs_init(&Ts, (m->w + 15) / 16, (m->h + 15) / 16, CHS, town_chunk, town_event, NULL, g_render);
+  kxs_init(&Ts, (m->w + 15) / 16, (m->h + 15) / 16, CHS, town_chunk, town_event, NULL, g_render); Ts.rays = 1; Ts.raySkip = town_ray_skip();
   if (g_render) { outskirts(); ground_map(m); }
   if (KX_ENV("KX_STAT")) {
     int lo = 0, mx = 0;
@@ -859,9 +859,12 @@ void town_stream(float x, float z, int sync) {
   if (sync && KX_ENV("KX_STAT")) {
     int hi = 0;
     for (int i = 0; i < Ts.cols * Ts.rows; i++) if (Ts.ch[i].loaded) hi += Ts.ch[i].hi.n;
+    long tb = 0, tn = 0; for (int i = 0; i < Ts.cols * Ts.rows; i++) { tb += kxtris_bytes(Ts.ch[i].tri); tn += kxtris_count(Ts.ch[i].tri); } fprintf(stderr, "promienie: %ld trójkątów, %ld KB\n", tn, tb / 1024);
     fprintf(stderr, "miasto: wczytano %d kwartałów, %d wierzchołków szczegółowych, najgorszy kwartał: budowa %.2f ms, wysłanie %.2f ms\n", n, hi, Ts.msBuild, Ts.msUpload);
   }
 }
+const unsigned char *town_ray_skip(void) { static unsigned char k[256]; k[L_FENCE] = k[L_GRATE] = k[L_SKYLINE] = k[L_FOLIAGE] = k[L_LEAF] = k[L_FIR] = k[L_WATER] = 1; return k; } /* siatki, kraty i liście: kula leci dalej */
+int town_ray(V3 a, V3 b, KxRayHit *h) { return kxs_loaded(&Ts, b.x, b.z) ? kxs_ray(&Ts, a, b, h) : -1; }
 void town_draw(float maxD) {
   kxs_draw(&Ts, maxD);
   r_draw(&farMesh, NULL, 0);

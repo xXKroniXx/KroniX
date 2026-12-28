@@ -13,6 +13,12 @@ Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego 
 * Krople stoją w świecie w trzech strefach do 32 jednostek, za każdym razem spadają w inne miejsce i zacinają zgodnie z ruchem kamery.
   Zamiast obrazków rozbryzgów lecą po łuku małe odpryski, a na ziemi zostaje krąg.
 * Krople na szybie załamują prawdziwy obraz ulicy, a warstwa wody go rozmazuje. Spływ zawsze idzie w dół.
+**Pociski (`kx_bullet`, `kx_ray`)**
+* Każdy nabój leci przez świat z własną prędkością, opadem i oporem powietrza. Materiał (`KxblMat`) decyduje, czy go zatrzyma, przepuści
+  osłabionego, czy odbije pod małym kątem. Seria to jeden strzał z opóźnieniem, a `kxbl_lead` liczy wyprzedzenie ruchomego celu.
+* `kxtris_*` trzyma trójkąty siatki w kratce (około 27 bajtów na trójkąt, kwartał miasta w niecałe 2 ms), więc trafia się w to, co widać.
+  `kxs_ray` robi to samo dla świata doczytywanego kawałkami, a `kxp_ray` dla brył fizyki.
+* `r_decal` rysuje ślad na dowolnej powierzchni: dziurę w murze, blasze i desce, gwiazdę pęknięć na szybie, plamę.
 **Jazda i dźwięk**
 * `kx_drive`: przyczepność zależy od obciążenia koła (`loadSens`), opona układa się na drodze `relax`, osobny stabilizator tyłu (`antirollR`),
   ręka na kierownicy rozpędza się i zwalnia, a puszczoną kierownicę prostują koła. `limit` to ogranicznik prędkości, `eco` łagodny pedał

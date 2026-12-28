@@ -379,7 +379,7 @@ int mission_poll(void) {
       if (Q.nearT > 4 && d < 26) { cars_damage(Q.npc, 100); return done(); } /* wbił się w coś i nie ruszy */
       /* człowiek na siedzeniu pasażera strzela w opony i silnik */
       Q.shotT -= 1.0f / 60;
-      if (Q.shotT <= 0 && car_player() >= 0 && d < 14 && world_los(W.px, W.pz, c.x, c.z)) { Q.shotT = 0.45f + (rand() % 40) / 100.0f; sfx_play(SFX_PISTOL); if (rand() % 3) cars_damage(Q.npc, 4.8f); }
+      if (Q.shotT <= 0 && car_player() >= 0 && d < 14 && world_los(W.px, W.pz, c.x, c.z)) { Q.shotT = 0.45f + (rand() % 40) / 100.0f; sfx_play(SFX_PISTOL); int q = rand() % 100; pocisk_kompan(Q.npc, q < 22 ? 2 : q < 34 ? 1 : 0); }
       if (c.hp <= 22) { cars_damage(Q.npc, 100); return done(); }
       return 0;
     }

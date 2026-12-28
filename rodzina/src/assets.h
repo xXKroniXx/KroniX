@@ -3,6 +3,7 @@
 #define ASSETS_H
 #include "kx_board.h"
 #include "render.h"
+#include "kx_ray.h"
 #include "kx_anim.h"
 
 enum {
@@ -131,6 +132,10 @@ void hand_prop_draw(int prop, const M4 *model, const M4 *m, uint32_t tint);
 void human_gesture(HumanAnim *st, int clip, int armsOnly);
 /* śmierć albo potrącenie: ciało przejmuje fizyka; vel = prędkość postaci, hit = punkt trafienia, push = pęd uderzenia [jedn./s] */
 void human_drop(HumanAnim *st, int type, float x, float y, float z, float yaw, V3 vel, V3 hit, V3 push);
+enum { HC_BODY, HC_HEAD, HC_ARM, HC_LEG };
+typedef struct { V3 a, b; float r; int part; } HumCap; /* kapsuła: część ciała do trafiania */
+#define HUMCAPS 16
+int human_caps(const HumanAnim *st, int type, float yaw, HumCap *o); /* 0 = brak pozy (testy bez grafiki) */
 int human_dropped(const HumanAnim *st, float *x, float *y, float *z, int *faceUp, float *yaw); /* 0 = nie leży, 1 = w ruchu, 2 = znieruchomiała */
 int human_rise(HumanAnim *st, int type, float *x, float *z, float *yaw); /* koniec lalki: nowe położenie postaci i klip wstawania dla AN_CLIP (-1 = nie leżała) */
 void humans_physics(float dt);

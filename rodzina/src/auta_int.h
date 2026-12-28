@@ -50,6 +50,7 @@ typedef struct {
   int bay;                       /* stoi pod załadunkiem: miejsce + 1 (praca.c) */
   int out, pass, noPass; float waitT; /* radiowóz: bity foteli, z których wysiedli; skuty bohater obok; jedzie sam kierowca */
   float flood;                   /* 0..1: ile wody nabrało do środka */
+  float hurt[2], slump[2];       /* rany kierowcy i pasażera (0..100); > 0 = zastrzelony osuwa się w fotelu */
   int was; float heat, trip, smk;         /* woda w chłodnicy [F], przejechane mile, odliczanie do następnego kłębu dymu */
 } Car;
 void tyres_draw(void);
@@ -107,6 +108,9 @@ static inline float wrap_pi(float a) { while (a > PI_F) a -= 2 * PI_F; while (a 
 /* punkt z układu auta (y od podłoża pod kołami) do świata i z powrotem */
 V3 car_to_world(const Car *c, V3 p);
 V3 car_to_local(const Car *c, V3 p);
+enum { CM_SHEET, CM_METAL, CM_IRON, CM_GLASS, CM_RUBBER, CM_SOFT, CM_WOOD }; /* z czego jest trafione miejsce auta */
+struct KxTris *auto_tris(int type); /* siatka do trafiania: warstwa = część * 8 + CM_* */
+int auto_shot(int i, V3 p, V3 dir, int part, int mat, float e, float dmg);
 
 /* lamane.c: latarnie, hydranty, ławki zrywane przez auta */
 void brk_update(void); /* przed krokiem fizyki */

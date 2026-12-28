@@ -150,6 +150,7 @@ static const KxSfxDef SFX[SFX_COUNT] = {
   {"magout", 0.6f, 2, 0.03f, 0}, {"magin", 0.7f, 2, 0.03f, 0}, {"rack", 0.7f, 2, 0.03f, 0}, {"shell", 0.6f, 3, 0.05f, 0}, {"pump", 0.75f, 2, 0.03f, 0},
   {"nozzle", 0.6f, 3, 0.05f, 0}, {"flow", 0.42f, 3, 0.05f, 0}, {"gallon", 0.35f, 1, 0.01f, 0}, {"crate", 0.62f, 3, 0.06f, 0},
   {"whistle", 0.6f, 1, 0.02f, 0}, {"cuffs", 0.6f, 2, 0.03f, 0}, {"splash", 0.8f, 3, 0.10f, 0}, {"wetstep", 0.42f, 4, 0.14f, 0},
+  {"whiz", 0.55f, 4, 0.12f, 0}, {"rico", 0.50f, 4, 0.12f, 0}, {"plink", 0.55f, 4, 0.10f, 0}, {"chip", 0.55f, 4, 0.12f, 0},
 };
 
 static void gen(int id, int v, KxBuf *b, unsigned *rp) {
@@ -420,6 +421,23 @@ static void gen(int id, int v, KxBuf *b, unsigned *rp) {
       kx_fx_thump(d, b->n, 0, 150 * jit, 55, 0.30f, 18); kx_fx_noise(d, b->n, 0, 5200 * jit, 260, 0.85f, 0.030f, 7.5f, &r); kx_fx_noise(d, b->n, 0.06f, 8200, 1500, 0.40f, 0.080f, 4.5f, &r);
       for (int k = 0; k < 26; k++) { float u = (kx_fx_rand(&r) + 1) * 0.5f, q = (kx_fx_rand(&r) + 1) * 0.5f; kx_fx_click(d, b->n, 0.10f + 0.70f * u, 900 + 2600 * q, 0.10f * (1.1f - u), 0.006f, &r); }
       kx_fx_norm(b, 0.8f); break;
+    case SFX_WHIZ: { /* kula mija ucho: trzask i opadający syk */
+      d = kx_fx_new(b, 0.26f); float bp = 0, bl = 0;
+      for (int i = 0; i < b->n; i++) { float t = i / (float)AUDIO_RATE, f = (5200 - 11000 * t) * jit, k = 2 * sinf(3.14159f * fmaxf(f, 900) / AUDIO_RATE), n = kx_fx_rand(&r); bl += k * bp; float q = n - bl - 0.35f * bp; bp += k * q; float u = t / 0.055f; d[i] = bp * 0.5f * (u < 1 ? u * u : expf(-(t - 0.055f) * 26)); }
+      kx_fx_click(d, b->n, 0.052f, 3600 * jit, 0.5f, 260, &r); kx_fx_norm(b, 0.75f); break;
+    }
+    case SFX_RICO: { /* rykoszet: spłaszczona kula wiruje i odlatuje z opadającym zawodzeniem */
+      d = kx_fx_new(b, 0.75f); float ph = 0, ph2 = 0, f0 = 2300 * jit * (1 + 0.25f * kx_fx_rand(&r));
+      for (int i = 0; i < b->n; i++) { float t = i / (float)AUDIO_RATE, f = f0 * expf(-t * 1.5f) * (1 + 0.012f * sinf(t * 260)); ph += f / AUDIO_RATE; ph2 += f * 1.51f / AUDIO_RATE; ph -= floorf(ph); ph2 -= floorf(ph2); float e = fminf(1, t / 0.012f) * expf(-t * 5.6f); d[i] = e * (kx_fx_sin(ph) * 0.34f + kx_fx_sin(ph2) * 0.10f) * (0.72f + 0.28f * sinf(t * 330)); }
+      kx_fx_click(d, b->n, 0, 2600, 0.5f, 140, &r); kx_fx_noise(d, b->n, 0, 7000, 1600, 0.45f, 0.001f, 60, &r); kx_fx_norm(b, 0.7f); break;
+    }
+    case SFX_PLINK: /* kula w blachę: suchy stuk i krótkie dzwonienie */
+      d = kx_fx_new(b, 0.34f); kx_fx_thump(d, b->n, 0, 420 * jit, 170, 0.45f, 55); kx_fx_noise(d, b->n, 0, 6500, 900, 0.55f, 0.0006f, 85, &r);
+      kx_fx_bell(d, b->n, 0, 890 * jit, 0.20f, 34, 1.73f); kx_fx_bell(d, b->n, 0, 2310 * jit, 0.13f, 46, 1.41f); kx_fx_norm(b, 0.8f); break;
+    case SFX_CHIP: /* kula w mur albo deskę: trzask i sypiące się okruchy */
+      d = kx_fx_new(b, 0.42f); kx_fx_thump(d, b->n, 0, 230 * jit, 80, 0.55f, 48); kx_fx_noise(d, b->n, 0, 4200 * jit, 500, 0.75f, 0.0006f, 62, &r);
+      for (int k = 0; k < 9; k++) { float u = (kx_fx_rand(&r) + 1) * 0.5f, q = (kx_fx_rand(&r) + 1) * 0.5f; kx_fx_click(d, b->n, 0.05f + 0.28f * u, 1500 + 2600 * q, 0.13f * (1.1f - u), 180, &r); }
+      kx_fx_norm(b, 0.75f); break;
     case SFX_WETSTEP: /* but w kałuży */
       d = kx_fx_new(b, 0.30f);
       kx_fx_noise(d, b->n, 0, 1500 * jit, 120, 0.50f, 0.004f, 30, &r); kx_fx_noise(d, b->n, 0.008f, 4600 * jit, 700, 0.65f, 0.012f, 17, &r); kx_fx_thump(d, b->n, 0, 105 * jit, 60, 0.25f, 35);

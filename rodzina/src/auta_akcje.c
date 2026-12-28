@@ -160,9 +160,9 @@ int auta_use(void) {
   if (z == Z_NONE) return 0;
   Car *c = &cars[i];
   int side = l.z < 0 ? -1 : 1;
-  if (c->ai) { /* z kierowcą w środku: otwórz drzwi i wyciągnij go */
+  if (c->ai || c->slump[0] > 0) { /* z kierowcą w środku: otwórz drzwi i wyciągnij go */
     if (fabsf(c->speed) > 1.5f) { ui_toast("Za szybko jedzie"); return 1; }
-    if (c->type == VT_POLICE) return cars_enter();
+    if (c->type == VT_POLICE && c->ai) return cars_enter();
     begin(i, AK_WALK); A.side = -1; A.drag = 1; go_walk();
     c->aimT = 9; c->stuckT = 0;
     return 1;
@@ -189,7 +189,7 @@ const char *auta_prompt(void) {
   int z = zone(&i, &l);
   if (z == Z_NONE) return NULL;
   Car *c = &cars[i];
-  if (c->ai) { if (fabsf(c->speed) > 1.5f) return NULL; return c->type == VT_POLICE ? "Wskocz do radiowozu" : "Wyciągnij kierowcę"; }
+  if (c->ai || c->slump[0] > 0) { if (fabsf(c->speed) > 1.5f) return NULL; return c->type == VT_POLICE && c->ai ? "Wskocz do radiowozu" : "Wyciągnij kierowcę"; }
   if (z == Z_HOOD) return "Podnieś maskę";
   if (z == Z_TRUNK) return c->own || c->trInit || c->keys ? "Otwórz bagażnik" : "Bagażnik  \xe2\x80\x94  zamknięty na klucz";
   if (c->own) { snprintf(b, sizeof b, "Wsiądź  \xe2\x80\x94  %s", VS[c->type].name); return b; }
@@ -374,8 +374,9 @@ void akcja_update(void) {
     int n = drv[k].crew; float x, z, y;
     if (!crew_where(n, &x, &z, &y)) { drv[k].crew = -1; continue; }
     if (!(drv[k].mode ? crew_time(n) > 1.30f : crew_done(n))) continue;
-    HumanAnim *an = streetlife_surrender(x, z, y, drv[k].type, drv[k].mode);
+    HumanAnim *an = streetlife_surrender(x, z, y, drv[k].type, drv[k].mode > 0);
     if (!an) streetlife_flee(x, z, y); else if (drv[k].mode) crew_fall(n, an, 1.9f); else if (crew_anim(n)) *an = *crew_anim(n);
+    if (drv[k].mode == 2 && an) streetlife_dead(an); /* zastrzelony kierowca już nie wstanie */
     crew_free(n); drv[k].crew = -1;
   }
   for (int i = 0; i < ncars; i++) { if (cars[i].aimT > 0) cars[i].aimT -= dt; if (cars[i].panicT > 0) cars[i].panicT -= dt; }
@@ -391,7 +392,7 @@ void akcja_update(void) {
       KxSeat q; float tx, tz, ty; car_seat_spec(c, 0, A.side, &q); kxb_stand(&q, 0, &tx, &tz, &ty); float v = A.rate > 1.8f || A.drag ? 2.7f : 1.55f;
       if (walk_step(c, &A.wx, &A.wz, &A.wyaw, tx, tz, v, dt) || A.t > 3) {
         go_board(A.wx, A.wz, A.wyaw);
-        if (A.drag) { A.drag = 0; if (c->ai) { law_crime(CR_CARJACK, c->x, c->z); driver_out(A.car, 1); } }
+        if (A.drag) { A.drag = 0; if (c->ai) { law_crime(CR_CARJACK, c->x, c->z); driver_out(A.car, 1); } else if (c->slump[0] > 0) { driver_out(A.car, 2); c->slump[0] = c->hurt[0] = 0; } }
       }
       break;
     }

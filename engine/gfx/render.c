@@ -469,18 +469,29 @@ static const char *FS_CONE =
   "void main(){ float h = clamp(vCol.a, 0.0, 1.0); frag = vec4(vCol.rgb * vF * pow(1.0-h, 1.8) * 0.16, 0.0); }\n";
 
 /* ---- kłęby pary i dymu: miękkie, półprzezroczyste, z szumem */
-#define MARKMAX 480 /* odcinki śladów na ziemi w jednej klatce */
+#define MARKMAX 640 /* odcinki śladów na ziemi i dziur po kulach w jednej klatce */
 static const char *VS_PUFF =
   "#version 330 core\n"
   "layout(location=0) in vec3 aPos; layout(location=1) in vec2 aCorner; layout(location=2) in vec4 aCol; layout(location=3) in float aSize; layout(location=4) in float aSeed;\n"
   "uniform mat4 uVP; uniform vec3 uRight, uUp; out vec2 vC; out vec4 vCol; out float vSeed;\n"
-  "void main(){ vC = aCorner; vCol = aCol; vSeed = aSize < 0.0 ? -1.0 : aSeed; vec3 p = aPos + (uRight*aCorner.x + uUp*aCorner.y)*max(aSize, 0.0); gl_Position = uVP*vec4(p,1.0); }\n";
+  "void main(){ vC = aCorner; vCol = aCol; vSeed = aSize < 0.0 ? aSize : aSeed; vec3 p = aPos + (uRight*aCorner.x + uUp*aCorner.y)*max(aSize, 0.0); gl_Position = uVP*vec4(p,1.0); }\n";
 static const char *FS_PUFF =
   "#version 330 core\n"
   "in vec2 vC; in vec4 vCol; in float vSeed; uniform float uTime; out vec4 frag;\n"
   "float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }\n"
   "float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }\n"
   "void main(){\n"
+  "  if (vSeed < -1.5) { float q = -vSeed - 2.0, kd = floor(q), s = fract(q)*37.0, r = length(vC), a = atan(vC.y, vC.x); if (r > 1.0) discard;\n" /* ślady po kulach (RD_*) */
+  "    float j = vn(vec2(cos(a), sin(a))*2.2 + s) - 0.5, j2 = vn(vec2(cos(a), sin(a))*5.0 + s*3.0) - 0.5; vec3 c; float k;\n"
+  "    if (kd < 0.5) { float R = r + j*0.55 + j2*0.25; k = 1.0 - smoothstep(0.52, 0.80, R); float h = 1.0 - smoothstep(0.16, 0.26, r + j2*0.10); c = mix(vCol.rgb*(0.80 + 0.5*vn(vC*9.0 + s) + 0.25*vC.y), vec3(0.012), max(h, smoothstep(0.5, 0.1, R)*0.35)); }\n"
+  "    else if (kd < 1.5) { float h = 1.0 - smoothstep(0.24, 0.31, r + j2*0.06), rim = smoothstep(0.24, 0.34, r)*(1.0 - smoothstep(0.42, 0.62, r + j*0.35)); k = max(max(h, rim*0.95), (1.0 - smoothstep(0.4, 1.0, r))*0.35); c = mix(mix(vec3(0.02), vCol.rgb*(0.8 + 0.7*vC.y), rim), vec3(0.006), h); }\n"
+  "    else if (kd < 2.5) { vec2 g = vec2(vC.x*0.55, vC.y*1.7); float R = length(vec2(vC.x*1.9, vC.y*0.75)) + (vn(vec2(vC.x*14.0, vC.y*2.0) + s) - 0.5)*0.55, h = 1.0 - smoothstep(0.20, 0.30, r + j2*0.12); k = max(1.0 - smoothstep(0.35, 0.62, R), h); c = mix(vCol.rgb*(0.75 + 0.6*vn(vec2(g.x*22.0, g.y*2.0) + s)), vec3(0.010), h); }\n"
+  "    else if (kd < 3.5) { float n = 9.0 + floor(fract(s)*5.0), sect = a/6.2832*n + j*0.55*r, ln = abs(fract(sect) - 0.5)*2.0*6.2832/n*r*0.5, len = 0.45 + 0.55*hash(vec2(floor(sect), s)), ray = (1.0 - smoothstep(0.004, 0.020, ln))*(1.0 - smoothstep(len*0.6, len, r));\n"
+  "      float rg = (1.0 - smoothstep(0.006, 0.022, abs(r - 0.26 - j*0.10)))*step(0.42, vn(vec2(a*2.0, s))) + (1.0 - smoothstep(0.005, 0.018, abs(r - 0.50 - j2*0.14)))*step(0.60, vn(vec2(a*2.6, s + 7.0))), h = 1.0 - smoothstep(0.070, 0.095, r + j2*0.03), fr = (1.0 - smoothstep(0.09, 0.24, r))*(0.45 + 0.4*vn(vC*24.0));\n"
+  "      k = max(max(ray, rg)*0.62, max(fr, h)); c = mix(vCol.rgb, vec3(0.008), h); }\n"
+  "    else if (kd < 4.5) { float R = r + j*0.7 + j2*0.5; k = 1.0 - smoothstep(0.50, 0.62, R); c = vCol.rgb*(0.75 + 0.5*vn(vC*6.0 + s)); }\n"
+  "    else { k = (1.0 - smoothstep(0.1, 1.0, r))*(0.6 + 0.4*vn(vC*3.0 + s)); c = vCol.rgb; }\n"
+  "    frag = vec4(c, k*vCol.a); return; }\n"
   "  if (vSeed < 0.0) { float w = abs(vC.x), k = (1.0 - smoothstep(0.62, 1.0, w)) * (0.62 + 0.38*vn(vec2(vC.x*5.0, vC.y*1.6))) * (0.75 + 0.25*vn(vec2(vC.x*2.0, vC.y*9.0))); frag = vec4(vCol.rgb, k*vCol.a); return; }\n" /* ślad na ziemi */
   "  if (vSeed >= 2.0) { float s = vSeed*13.7, y = vC.y*0.5 + 0.5, t = uTime*(2.6 + fract(s)), n = vn(vec2(vC.x*1.7 + s, vC.y*1.3 - t))*0.62 + vn(vec2(vC.x*3.6 - s, vC.y*2.6 - t*1.7))*0.38;\n" /* język ognia: zwęża się ku górze, szum płynie w górę i wyrywa strzępy */
   "    float x = vC.x + (vn(vec2(s, y*2.0 - t*0.8)) - 0.5)*0.9*y, w = mix(0.62, 0.16, y)*smoothstep(0.0, 0.16, y), f = 1.0 - abs(x)/max(w, 1e-3) - y*0.55 + (n - 0.45)*1.5; if (f <= 0.0) discard;\n"
@@ -1556,6 +1567,17 @@ void r_puff(float x, float y, float z, float size, float r, float g, float b, fl
 void r_puff_seed(float x, float y, float z, float size, float r, float g, float b, float a, float seed) { puff_add(x, y, z, size, r, g, b, a, seed - floorf(seed)); }
 void r_flame(float x, float y, float z, float size, float heat, float a, float seed) { puff_add(x, y, z, size, heat, heat, heat, a, 2 + seed - floorf(seed)); }
 
+void r_decal(V3 p, V3 n, float size, const float *rgb, float al, int kind, float seed) {
+  if (R.nmark >= MARKMAX || R.smCasc) return;
+  static const float C[6][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}};
+  V3 u = fabsf(n.y) > 0.9f ? v3(1, 0, 0) : v3norm(v3cross(v3(0, 1, 0), n)), w = v3cross(n, u); seed -= floorf(seed);
+  if (kind != RD_WOOD) { float a = seed * 6.2831853f, c = cosf(a), s = sinf(a); V3 k = v3add(v3mul(u, c), v3mul(w, s)); w = v3cross(n, k); u = k; }
+  float *v = &R.markBuf[R.nmark++ * 6 * 10], id = -2.0f - kind - fminf(seed, 0.98f) - 0.005f; p = v3add(p, v3mul(n, 0.0035f));
+  for (int i = 0; i < 6; i++, v += 10) {
+    V3 q = v3add(p, v3add(v3mul(u, C[i][0] * size), v3mul(w, C[i][1] * size)));
+    v[0] = q.x; v[1] = q.y; v[2] = q.z; v[3] = C[i][0]; v[4] = C[i][1]; v[5] = rgb[0]; v[6] = rgb[1]; v[7] = rgb[2]; v[8] = al; v[9] = id;
+  }
+}
 void r_mark(const V3 q[4], const float *rgb, float a0, float a1, float u) {
   if (R.nmark >= MARKMAX || R.smCasc) return;
   static const unsigned char T[6] = {0, 1, 2, 0, 2, 3};
