@@ -1229,6 +1229,7 @@ static const Mat MT[] = {
   {L_BARREL, "wood_planks_grey", 0, 0.5f, 1, 0.4f, 1, 1, MK_PLAIN, 0},
   {L_SIDING, "wood_planks_grey", 0, 0.35f, 1, 0.3f, 1, 1, MK_PLAIN, 0.22f},
   {L_LEATHER, "brown_leather", 0x623822, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0},
+  {L_LEATHER_PALE, "brown_leather", 0xC2BCB2, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0},
   {L_VELVET, "velour_velvet", 0, 0.7f, 1, 0.6f, 1, 1, MK_CLOTH, 0},
   {L_CARPET, "dywan", 0, -1, 1, 1, 1, 1, MK_CLOTH, 0.12f},
   {L_LINEN, NULL, 0, 0, 1, 0, 1, 1, MK_CLOTH, 0},
@@ -1337,10 +1338,10 @@ void tex_generate(void) {
       case L_SIGNS2: t_signs(16); break;
       case L_SIGNS3: t_signs(32); break;
       case L_LIVERY: t_livery(); break;
-      case L_DIAL: case L_DIAL + 1: case L_DIAL + 2: case L_ENGTURN: kokpit_tex(L - L_DIAL); break;
+      case L_DIAL: case L_DIAL + 1: case L_DIAL + 2: case L_DIAL + 3: case L_DIAL + 4: case L_ENGTURN: kokpit_tex(L - L_DIAL); break;
       case L_NEON: t_neon(); break;
       case L_TABLECLOTH: t_tablecloth(); break;
-      case L_LEATHER: t_leather(); break;
+      case L_LEATHER: case L_LEATHER_PALE: t_leather(); break;
       case L_VELVET: t_velvet(); break;
       case L_BOOKS: t_books(); break;
       case L_STAINED: t_stained(); break;

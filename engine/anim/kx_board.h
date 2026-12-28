@@ -19,16 +19,21 @@ typedef struct {
   V3 hip;                         /* biodra siedzącego (z ze znakiem) */
   V3 rest;                        /* czego chwyta się wolna ręka: wieniec kierownicy albo deska; z = odległość od osi */
   V3 restBar;                     /* kierunek chwytu: na wieńcu kierunek rury (kxb_wheel_grip), zero = poziomo wzdłuż deski */
+  float toe, rise;                /* gródź: tu kończą się czubki butów siedzącego (x), 0 = bez ograniczenia; rise = o ile pochyła podłoga (kąt KXB_TOEBOARD) jest tam wyżej */
+  float well, wellOut;            /* |z| ścianek wnęki na stopy: od strony silnika i od błotnika; but mieści się między nimi, 0 = płaska podłoga */
+  float tight;                    /* 0..1: ciasno przy drzwiach, łokcie bliżej ciała */
   float slide;                    /* przesiadka na drugi fotel po wejściu (o tyle w z), 0 = zostaje */
   float ground;                   /* ziemia przy drzwiach w układzie auta */
   int wheel; V3 wheelC; float wheelR, wheelTilt; /* kierownica przed fotelem docelowym */
 } KxSeat;
-typedef struct { float hipH, ankH, hipW, torso; V3 sit[2]; V3 sho; float arm; } KxFigure; /* sho: bark względem bioder (x przód, y, |z|), arm: bark–zaciśnięta dłoń */ /* biodra i kostka nad ziemią, pół rozstawu nóg, biodra–czubek głowy; stopy siedzącego względem bioder (x przód, y, z w prawo) */
+typedef struct { float hipH, ankH, hipW, torso, toe, bootW, leg; /* toe: kostka–czubek buta, bootW: pół szerokości buta, leg: biodro–kostka siedzącego przy prostej nodze */ V3 sit[2]; V3 sho; float arm; } KxFigure; /* sho: bark względem bioder (x przód, y, |z|), arm: bark–zaciśnięta dłoń */ /* biodra i kostka nad ziemią, pół rozstawu nóg, biodra–czubek głowy; stopy siedzącego względem bioder (x przód, y, z w prawo) */
 typedef struct {
   V3 hip; float yaw;              /* biodra; yaw 0 = przodem do przodu auta, + w prawo */
   float lean, roll, spine, twist; /* miednica w przód i w prawo, dodatkowe zgięcie pleców, skręt klatki w prawo */
   float headYaw, headPitch;
   float seat;                     /* 0 stoi .. 1 siedzi */
+  float tight;                    /* łokcie przy ciele, z KxSeat */
+  float knee[2];                  /* o ile kolano odchylone na zewnątrz: kierowca trzyma nogi po obu stronach wieńca, a wsiadając przekłada kolano bokiem pod deską */
   V3 foot[2]; float footYaw[2], footPitch[2], footW;
   V3 hand[2], bar[2]; float handW[2], grip[2]; /* cel dłoni, kierunek trzymanego drążka, waga, zaciśnięcie */
   float door;                     /* wychylenie drzwi 0..1 */
@@ -36,6 +41,9 @@ typedef struct {
   int rim;                        /* bity: 1 lewa, 2 prawa dłoń trzyma wieniec już teraz (chwyt kierownicy zamiast zwykłego drążka) */
 } KxStance;
 
+#define KXB_TOEBOARD 0.61f /* nachylenie podłogi pod stopami w aucie [rad] */
+/* ruch wsiadania (0) i wysiadania (1) opisuje kilkanaście liczb: czasy, wychylenia, miejsca stóp. Dobiera się je pomiarem przenikania w grze (patrz kokpit.c: debug stroj) */
+float *kxb_tune(int exit, int *n);
 float kxb_enter_time(const KxSeat *s);
 float kxb_exit_time(const KxSeat *s);
 void kxb_enter(const KxSeat *s, const KxFigure *f, float t, KxStance *o);

@@ -25,7 +25,7 @@ enum {
   L_SIGNS3, L_WP_FLORAL, L_WP_DAMASK, L_WP_STRIPE, L_HEXTILE, /* jasne tapety i mozaika podłogowa: barwę nadaje styl wnętrza (wnetrze.c) */
   L_GUN0, L_GUN_LAST = L_GUN0 + 5, L_HAND, /* broń, pistolet dystrybutora i dłonie z widoku z oczu (tools/props/bron.py, tools/people/dlonie.py) */
   L_LIVERY, /* napisy na burtach, tablice rejestracyjne, boki skrzyń (car_signs, praca.c) */
-  L_DIAL, L_DIAL_LAST = L_DIAL + 2, L_ENGTURN, /* tarcze zegarów, cyfry i tabliczki na deskach aut; blacha giloszowana (kokpit.c) */
+  L_DIAL, L_DIAL_LAST = L_DIAL + 4, L_ENGTURN, L_LEATHER_PALE, /* jasna skóra: barwę dają odcienie w modelach (kanapy aut) */ /* tarcze zegarów, cyfry i tabliczki na deskach aut; blacha giloszowana (kokpit.c) */
   L_FACE0, L_FACE_LAST = L_FACE0 + 8, /* twarze: 5 męskich, 3 kobiece, dziecko */
   L_COUNT
 };
@@ -151,6 +151,8 @@ const char *human_clip_name(int clip); /* NULL = nie ma takiego klipu */
 void human_draw(int type, float x, float y, float z, float yaw, const HumanPose *pose, uint32_t tint);
 /* Człowiek w układzie pojazdu (kx_board): siedzi, prowadzi, wsiada albo wysiada. car: macierz auta (y = 0 pod kołami), pre: dodatkowe przekształcenie
  * świata albo NULL; st: przejście z poprzedniej animacji (NULL = sama poza); talk 0..1; eye: widok z oczu (bez głowy), head: macierz głowy w świecie albo NULL */
+enum { HS_TORSO, HS_HEAD, HS_ARM, HS_HAND, HS_THIGH, HS_SHIN, HS_FOOT, HS_N, HS_BONE = 16 };
+int human_skin_scan(int type, const KxStance *b, const M4 *car, int step, void (*cb)(void *u, V3 axis, V3 p, int part), void *u); /* każdy step-ty wierzchołek ciała z najbliższym punktem kości; na końcu same kości (part | HS_BONE) */
 void human_body(int type, const KxStance *b, const M4 *car, const M4 *pre, HumanAnim *st, float talk, int lod, int eye, M4 *head);
 void human_body_drop(int type, const KxStance *b, const M4 *car, HumanAnim *st, V3 vel, V3 fall); /* bezwładny upadek z tej pozy */
 void ruch_drop_pose(HumanAnim *st, int type, const M4 *bones, const M4 *root, V3 vel, V3 fall);

@@ -26,6 +26,10 @@ Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego 
 * `kx_motor` napisany od nowa: gładkie garby ciśnienia zamiast trzasków, dwukomorowy tłumik, rezonans ramy i kabiny, szum gazów, odbicie od domów.
   Przy równej jeździe głos przycicha, pod gazem warczy. Interfejs bez zmian.
 * `kx_board`: dłonie odrobinę poniżej środka koła (`KXB_HOLD`), łokcie opuszczone, nadgarstki proste.
+* `kx_board`: siedzący dopasowuje się do auta. Kąt stopy wynika z łydki, pięta stoi na podłodze, a palce na pochyłej ściance (`toe`, `rise`),
+  stopy mieszczą się we wnęce na nogi (`well`, `wellOut`), kierowca trzyma kolana po obu stronach wieńca (`knee`), a w ciasnej kabinie łokcie
+  przy ciele (`tight`). Wymiary buta i nogi podaje gra w `KxFigure`. Ruch wsiadania i wysiadania to tablica liczb (`kxb_tune`), którą gra może
+  dobrać pomiarem przenikania.
 * `kxw_grip`: deszcz odbiera najwyżej 12% przyczepności.
 **Zderzenia (`kx_phys`, `kx_coll`, `kx_nav`)**
 * Bryły stykają się prawdziwymi pudłami (rozdzielające osie, przycięta ściana, krawędź z krawędzią), a nie kulami. Drugie pudło `topHe`/`topC`

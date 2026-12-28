@@ -14,6 +14,7 @@ extern KxWeather g_wx;
 const HingeSpec HINGE[VT_N] = HINGE_DATA;
 const float FILLER[VT_N][4] = FILLER_DATA;
 const CabSpec CAB[VT_N] = CAB_DATA;
+const WellSpec GRODZ[VT_N] = GRODZ_DATA;
 const DoorSpec DOORP[VT_N] = DOORP_DATA;
 const float DESK[VT_N][3] = DESK_DATA;
 const char *const CARMESH[VT_N] = {CARMESH_LIST};
@@ -104,7 +105,7 @@ void auta_build(void) {
         }
         if (p == CP_GLF && k == 2) glass_plane(t, &b, q->lo, q->hi);
         *g[k] = gm_upload(&b);
-        if (g_render && b.n) { Vert *v = mb_push(&ray, b.n); memcpy(v, b.v, sizeof(Vert) * b.n); for (int i = 0; i < b.n; i++) { int l = (int)(v[i].uv[2] + 0.5f); v[i].uv[2] = p * 8 + (k == 0 ? CM_SHEET : k == 2 ? CM_GLASS : p == CP_ENGINE ? CM_IRON : l == L_TIRE ? CM_RUBBER : l == L_LEATHER || l == L_CLOTH || l == L_CARPET || l == L_TWEED || l == L_VELVET ? CM_SOFT : l == L_WOOD || l == L_WOOD_LIGHT || l == L_CRATE ? CM_WOOD : CM_METAL); v[i].flags = 0; } }
+        if (g_render && b.n) { Vert *v = mb_push(&ray, b.n); memcpy(v, b.v, sizeof(Vert) * b.n); for (int i = 0; i < b.n; i++) { int l = (int)(v[i].uv[2] + 0.5f); v[i].uv[2] = p * 8 + (k == 0 ? CM_SHEET : k == 2 ? CM_GLASS : p == CP_ENGINE ? CM_IRON : l == L_TIRE ? CM_RUBBER : l == L_LEATHER || l == L_LEATHER_PALE || l == L_CLOTH || l == L_CARPET || l == L_TWEED || l == L_VELVET ? CM_SOFT : l == L_WOOD || l == L_WOOD_LIGHT || l == L_CRATE ? CM_WOOD : CM_METAL); v[i].flags = 0; } }
         mb_free(&b);
       }
     }

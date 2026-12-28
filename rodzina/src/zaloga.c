@@ -23,7 +23,7 @@ void car_seat_spec(const Car *c, int seat, int side, KxSeat *s) {
   int t = c->type; const HingeSpec *h = &HINGE[t]; const DoorSpec *d = &DOORP[t]; const CabSpec *q = &CAB[t]; float zd = fabsf(q->z), bx = q->b + 0.085f;
   memset(s, 0, sizeof *s);
   s->side = (float)side; s->hingeX = h->door[1]; s->edgeX = h->door[0]; s->wall = h->door[3]; s->maxOpen = DOOR_ANG;
-  s->handle = v3(d->hx, d->hy, d->hz); s->pull = v3(d->px, d->py, d->pz); s->belt = d->belt; s->roof = d->roof; s->floor = d->floor; s->stepY = d->stepY; s->stepZ = d->stepZ;
+  s->handle = v3(d->hx, d->hy, d->hz); s->pull = v3(d->px, d->py, d->pz); s->belt = d->belt; s->roof = d->roof; s->floor = d->floor; s->stepY = d->stepY; s->stepZ = d->stepZ; s->toe = GRODZ[t].x - (seat ? 0 : 0.012f); s->rise = 0.070f * (d->floor / 0.246f) + (seat ? 0 : 0.006f); /* kierowca trzyma stopy na pedałach */ s->well = TUNEL * (d->floor / 0.246f); s->wellOut = GRODZ[t].out; s->tight = d->belt > 0.54f && h->door[3] - zd < 0.20f ? 1 : 0;
   s->hip = v3(bx - (seat ? 0.010f : 0), q->y - (seat ? 0.010f : 0), side * zd);
   float to = seat ? zd : -zd; s->slide = fabsf(to - s->hip.z) > 0.01f ? to - s->hip.z : 0;
   s->wheel = !seat; s->wheelC = v3(q->wx, q->wy, -zd); s->wheelR = 0.088f; s->wheelTilt = WHEEL_TILT;

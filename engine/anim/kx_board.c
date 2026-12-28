@@ -62,8 +62,19 @@ void kxb_wheel_grip(const KxSeat *s, int right, float angle, V3 *p, V3 *bar) {
   float k = right ? 1.0f : -1.0f, a = kxb_wheel_at(right, angle), u = k * cosf(a) * s->wheelR, v = sinf(a) * s->wheelR, ct = cosf(s->wheelTilt), st = sinf(s->wheelTilt);
   *p = v3(s->wheelC.x + v * st, s->wheelC.y + v * ct, s->wheelC.z + u); *bar = v3norm(v3(cosf(a) * st, cosf(a) * ct, -k * sinf(a)));
 }
-static V3 seat_foot(const KxSeat *s, const KxFigure *f, V3 hip, int k) { /* podłoga nie wchodzi w but */
-  V3 q = v3(hip.x + f->sit[k].x, hip.y + f->sit[k].y, hip.z - f->sit[k].z); q.y = fmaxf(q.y, s->floor + f->ankH); return q;
+#define KNEES 0.15f /* tyle, żeby wieniec schodził między uda */
+/* Stopa siedzącego. Kąt wynika z łydki (staw skokowy blisko kąta prostego), pięta stoi na podłodze, a podeszwa opiera się o pochyłą podłogę przy grodzi;
+ * kto ma dłuższe nogi, trzyma kolana wyżej, bo czubek buta nie może przejść przez ścianę. *pitch: palce w górę [rad] */
+static V3 seat_foot(const KxSeat *s, const KxFigure *f, V3 hip, int k, float *pitch) {
+  V3 q = v3(hip.x + f->sit[k].x, hip.y + f->sit[k].y, hip.z - f->sit[k].z); float p = 0.42f, heel = 0.30f * f->toe, rise = s->rise;
+  for (int i = 0; i < 3; i++) {
+    float dx = q.x - hip.x, dy = hip.y - q.y, D = sqrtf(dx * dx + dy * dy), c = f->leg > 0 ? D / f->leg : 1; c = c > 1 ? 1 : c;
+    if (f->leg > 0) { p = (atan2f(dx, dy) - acosf(c)) * 0.92f - 0.03f; p = p < 0.05f ? 0.05f : p > 0.70f ? 0.70f : p; if (rise > 0 && fabsf(p - KXB_TOEBOARD) < 0.28f) p = KXB_TOEBOARD; }
+    float cp = cosf(p), sp = sinf(p); q.y = fmaxf(hip.y + f->sit[k].y, s->floor + f->ankH * cp + heel * sp);
+    if (s->toe != 0) { float up = q.y - s->floor + f->toe * sp - f->ankH * 0.9f * cp, x = s->toe - (rise > 0 ? fmaxf(0, rise - up) / tanf(KXB_TOEBOARD) : 0) - f->toe * cp - f->ankH * 0.9f * sp; if (q.x > x) q.x = x; }
+  }
+  if (s->well > 0) { float a = fabsf(q.z), m = f->bootW + 0.10f * f->toe, lo = s->well + m, hi = s->wellOut - m; a = a < lo ? lo : a > hi && hi > lo ? hi : a; q.z = q.z < 0 ? -a : a; }
+  *pitch = p; return q;
 }
 /* z układu roboczego do układu auta; prawe drzwi: zamiana lewej i prawej strony ciała */
 static void finish(const KxSeat *s, KxStance *o) {
@@ -72,7 +83,7 @@ static void finish(const KxSeat *s, KxStance *o) {
   for (int k = 0; k < 2; k++) { o->foot[k].z *= m; o->footYaw[k] *= -m; o->hand[k].z *= m; o->bar[k].z *= m; if (o->bar[k].y < 0) o->bar[k] = v3mul(o->bar[k], -1); }
   if (sw) {
 #define SWP(T, a) { T q = a[0]; a[0] = a[1]; a[1] = q; }
-    o->rim = (o->rim & 1) << 1 | o->rim >> 1; SWP(V3, o->foot) SWP(float, o->footYaw) SWP(float, o->footPitch) SWP(V3, o->hand) SWP(V3, o->bar) SWP(float, o->handW) SWP(float, o->grip)
+    o->rim = (o->rim & 1) << 1 | o->rim >> 1; SWP(V3, o->foot) SWP(float, o->footYaw) SWP(float, o->footPitch) SWP(float, o->knee) SWP(V3, o->hand) SWP(V3, o->bar) SWP(float, o->handW) SWP(float, o->grip)
 #undef SWP
   }
   if (s->wheel && o->wheelW > 0) for (int k = 0; k < 2; k++) {
@@ -85,9 +96,9 @@ void kxb_seated(const KxSeat *s, const KxFigure *f, float wheel, KxStance *o) {
   memset(o, 0, sizeof *o);
   o->hip = v3(s->hip.x, s->hip.y, s->hip.z + s->slide); o->seat = 1; o->footW = 1;
   V3 h = v3(o->hip.x, o->hip.y, -o->hip.z);
-  for (int k = 0; k < 2; k++) { o->foot[k] = seat_foot(s, f, h, k); o->foot[k].z = -o->foot[k].z; }
+  for (int k = 0; k < 2; k++) { float p; o->foot[k] = seat_foot(s, f, h, k, &p); o->foot[k].z = -o->foot[k].z; o->footPitch[k] = -p; }
   if (s->wheel) for (int k = 0; k < 2; k++) { kxb_wheel_grip(s, k, wheel, &o->hand[k], &o->bar[k]); o->handW[k] = o->grip[k] = 1; }
-  o->wheelW = s->wheel;
+  o->wheelW = s->wheel; o->tight = s->tight; o->knee[0] = o->knee[1] = s->wheel ? KNEES : 0;
 }
 /* ile trzeba się schylić, żeby głowa przeszła pod dachem */
 static float duck(const KxSeat *s, const KxFigure *f, float hipY) { float c = (s->roof - 0.020f - hipY) / f->torso; return c >= 0.97f ? 0.24f : c < 0.5f ? 1.05f : acosf(c) + 0.04f; }
@@ -102,35 +113,38 @@ static int on_rim(const KxSeat *s) { return v3dot(s->restBar, s->restBar) > 0.1f
 static V3 rest_bar(const KxSeat *s) { return on_rim(s) ? s->restBar : v3(0, 0, 1); }
 static V3 bar_door(const KxSeat *s, float open) { float a = open * s->maxOpen; return v3(cosf(a), 0, -sinf(a)); } /* wzdłuż skrzydła drzwi */
 
+/* 0,1 biodra w głąb; 2,3 do oparcia; 4,5 w dół; 6..9 skłon pod dachem; 10 siła skłonu; 11 miejsce bioder w drzwiach; 12,13 stopa wewnętrzna; 14,15 stopa zewnętrzna wchodzi, 16 jak wysoko;
+ * 17 kolano zewnętrzne i 18 wewnętrzne bokiem; 19,20 obrót przodem; 21,22 stopa wewnętrzna na miejsce; 23 plecy: ile pochylenia bierze miednica */
+static float EN[] = {1.601f, 2.275f, 1.688f, 2.208f, 1.514f, 1.907f, 1.096f, 1.611f, 1.615f, 2.011f, 1.009f, 0.097f, 0.205f, 0.137f, 1.759f, 2.552f, 0.085f, 0.264f, 0.397f, 2.081f, 2.581f, 1.736f, 2.118f, 0.130f};
 void kxb_enter(const KxSeat *s, const KxFigure *f, float t, KxStance *o) {
   memset(o, 0, sizeof *o);
   int st = high(s); float d = dl(s), g = s->ground, an = f->ankH;
   V3 A = at_door(s, f), B = v3(A.x - 0.050f, A.y, A.z + 0.060f), Q = v3(s->hip.x, s->hip.y, fabsf(s->hip.z));
-  V3 T = v3(s->edgeX + 0.085f, fminf(Q.y + 0.055f, g + f->hipH - 0.02f), s->wall + 0.040f);
+  V3 T = v3(s->edgeX + EN[11], fminf(Q.y + 0.055f, g + f->hipH - 0.02f), s->wall + 0.040f);
   /* biodra */
   V3 h = lv(A, B, S(t, 0.50f, 1.02f));
   if (st) h = lv(h, v3(s->edgeX + 0.020f, s->stepY + f->hipH - 0.030f, s->stepZ + 0.015f), S(t, 1.16f, 1.72f));
   h = lv(h, T, S(t, 1.08f + d, 1.74f + d));
-  h.z = lp(h.z, Q.z, S(t, 1.56f + d, 2.14f + d)); h.x = lp(h.x, Q.x, S(t, 1.66f + d, 2.22f + d)); h.y = lp(h.y, Q.y, S(t, 1.62f + d, 2.18f + d));
+  h.z = lp(h.z, Q.z, S(t, EN[0] + d, EN[1] + d)); h.x = lp(h.x, Q.x, S(t, EN[2] + d, EN[3] + d)); h.y = lp(h.y, Q.y, S(t, EN[4] + d, EN[5] + d));
   h.y -= 0.010f * hump(t, 0.05f, 0.35f, 0.5f, 0.9f);
   /* ciało */
-  float yaw = lp(84, 58, S(t, 0.48f, 1.0f)); yaw = lp(yaw, 34, S(t, 1.02f, 1.66f + d)); yaw = lp(yaw, 0, S(t, 1.72f + d, 2.26f + d));
-  float pk = duck(s, f, T.y), k1 = hump(t, 1.14f + d, 1.66f + d, 1.80f + d, 2.28f + d), rc = hump(t, 0.02f, 0.34f, 0.50f, 0.95f), cd = hump(t, 2.10f + d, 2.40f + d, 2.62f + d, 2.92f + d);
-  o->lean = 0.10f * rc + pk * 0.48f * k1; o->spine = 0.16f * rc + pk * 0.56f * k1; o->roll = 0.17f * k1 - 0.10f * cd; o->twist = 0.16f * rc - 0.30f * cd;
+  float yaw = lp(84, 58, S(t, 0.48f, 1.0f)); yaw = lp(yaw, 34, S(t, 1.02f, 1.66f + d)); yaw = lp(yaw, 0, S(t, EN[19] + d, EN[20] + d));
+  float pk = duck(s, f, T.y) * EN[10], k1 = hump(t, EN[6] + d, EN[7] + d, EN[8] + d, EN[9] + d), rc = hump(t, 0.02f, 0.34f, 0.50f, 0.95f), cd = hump(t, 2.10f + d, 2.40f + d, 2.62f + d, 2.92f + d);
+  o->lean = 0.10f * rc + pk * EN[23] * k1; o->spine = 0.16f * rc + pk * (1.04f - EN[23]) * k1; o->roll = 0.17f * k1 - 0.10f * cd; o->twist = 0.16f * rc - 0.30f * cd;
   o->headPitch = 0.20f * rc + 0.24f * k1 + 0.10f * cd; o->headYaw = 0.10f * hump(t, 1.0f, 1.3f, 1.8f + d, 2.1f + d) - 0.55f * cd;
-  o->seat = S(t, 1.62f + d, 2.22f + d);
-  o->hip = h; o->yaw = yaw * DEG;
+  o->seat = S(t, EN[4] + d, EN[5] + 0.04f + d); { float e = s->wheel ? KNEES * S(t, 2.30f + d, 2.90f + d) : 0; o->knee[0] = e + EN[17] * hump(t, EN[14] + d, lp(EN[14], EN[15], 0.35f) + d, lp(EN[14], EN[15], 0.70f) + d, EN[15] + 0.18f + d); o->knee[1] = e + EN[18] * hump(t, EN[0] + d, EN[1] + d, EN[21] + d, EN[22] + 0.10f + d); }
+  o->hip = h; o->yaw = yaw * DEG; o->tight = s->tight * o->seat;
   /* stopy */
   Foot F[2]; float ga = g + an;
   for (int k = 0; k < 2; k++) F[k] = (Foot){stand_foot(A, 84 * DEG, k, f->hipW, ga), 84 * DEG, 0};
   step_to(&F[0], stand_foot(B, 58 * DEG, 0, f->hipW, ga), 58 * DEG, t, 0.52f, 0.80f, 0.028f);
   step_to(&F[1], stand_foot(B, 58 * DEG, 1, f->hipW, ga), 58 * DEG, t, 0.74f, 1.00f, 0.028f);
-  V3 e0 = seat_foot(s, f, Q, 0), e1 = seat_foot(s, f, Q, 1);
+  float pe[2]; V3 e0 = seat_foot(s, f, Q, 0, &pe[0]), e1 = seat_foot(s, f, Q, 1, &pe[1]);
   if (st) step_to(&F[0], v3(s->edgeX + 0.055f, s->stepY + an, s->stepZ - 0.040f), 22 * DEG, t, 1.02f, 1.42f, 0.030f);
-  step_to(&F[1], v3(fminf(s->edgeX + 0.215f, e1.x), s->floor + an, Q.z + 0.035f), 10 * DEG, t, 1.04f + d, 1.58f + d, 0.085f);
-  step_to(&F[1], e1, 0, t, 2.02f + d, 2.36f + d, 0.018f);
-  step_to(&F[0], e0, 0, t, 1.84f + d, 2.40f + d, st ? 0.05f : 0.095f);
-  for (int k = 0; k < 2; k++) { o->foot[k] = F[k].p; o->footYaw[k] = F[k].yaw; o->footPitch[k] = F[k].pitch; }
+  step_to(&F[1], v3(fminf(s->edgeX + EN[12], e1.x), s->floor + an, Q.z + EN[13]), 10 * DEG, t, 1.04f + d, 1.58f + d, 0.085f);
+  step_to(&F[1], e1, 0, t, EN[21] + d, EN[22] + d, 0.018f);
+  step_to(&F[0], e0, 0, t, EN[14] + d, EN[15] + d, st ? EN[16] * 0.55f : EN[16]);
+  for (int k = 0; k < 2; k++) { o->foot[k] = F[k].p; o->footYaw[k] = F[k].yaw; o->footPitch[k] = F[k].pitch - pe[k] * o->seat; }
   o->footW = 1;
   /* drzwi: ciągnie je dłoń na klamce, potem na krawędzi; zamykane uchwytem od środka */
   float c = cl01((t - 2.34f - d) / 0.38f);
@@ -171,9 +185,9 @@ void kxb_mix(KxStance *o, const KxStance *a, float w) {
   w = w > 1 ? 1 : w;
   o->hip = lv(o->hip, a->hip, w);
 #define MX(m) o->m = lp(o->m, a->m, w)
-  MX(yaw); MX(lean); MX(roll); MX(spine); MX(twist); MX(headYaw); MX(headPitch); MX(seat); MX(footW); MX(wheelW);
+  MX(yaw); MX(lean); MX(roll); MX(spine); MX(twist); MX(headYaw); MX(headPitch); MX(seat); MX(tight); MX(footW); MX(wheelW);
   for (int k = 0; k < 2; k++) {
-    o->foot[k] = lv(o->foot[k], a->foot[k], w); MX(footYaw[k]); MX(footPitch[k]);
+    o->foot[k] = lv(o->foot[k], a->foot[k], w); MX(footYaw[k]); MX(footPitch[k]); MX(knee[k]);
     if (a->handW[k] > 0.02f) { if (o->handW[k] > 0.02f) { o->hand[k] = lv(o->hand[k], a->hand[k], w); o->bar[k] = v3norm(lv(o->bar[k], a->bar[k], w)); } else { o->hand[k] = a->hand[k]; o->bar[k] = a->bar[k]; } }
     MX(handW[k]); if (w > 0.5f) o->grip[k] = a->grip[k];
   }
@@ -181,41 +195,47 @@ void kxb_mix(KxStance *o, const KxStance *a, float w) {
 #undef MX
 }
 
+/* 0,1 biodra na próg; 2,3 w bok; 4,5 w górę; 6..9 skłon; 10 siła skłonu; 11 miejsce bioder w drzwiach; 12,13 stopa zewnętrzna wychodzi, 14 jak wysoko; 15,16 stopa wewnętrzna, 17 jak wysoko;
+ * 18 kolano zewnętrzne i 19 wewnętrzne bokiem; 20,21 obrót do drzwi, 22 o ile stopni; 23 ile pochylenia bierze miednica */
+static float EX[] = {0.384f, 1.623f, 0.662f, 1.434f, 1.488f, 2.273f, 0.692f, 1.393f, 1.617f, 2.013f, 0.757f, 0.055f, 0.547f, 1.162f, 0.029f, 1.039f, 1.891f, 0.062f, 0.110f, 0.298f, 0.908f, 1.341f, 20.993f, 0.445f};
+float *kxb_tune(int exit, int *n) { *n = exit ? (int)(sizeof EX / sizeof EX[0]) : (int)(sizeof EN / sizeof EN[0]); return exit ? EX : EN; }
 void kxb_exit(const KxSeat *s, const KxFigure *f, float t, KxStance *o) {
   memset(o, 0, sizeof *o);
   int st = high(s); float d = dl(s), g = s->ground, an = f->ankH, ga = g + an, sl = s->slide != 0 ? 1 : 0, W = s->slide * s->side;
   V3 Q = v3(s->hip.x, s->hip.y, fabsf(s->hip.z)), h = Q, D = at_out(s, f), C = v3(D.x + 0.075f, D.y, D.z - 0.060f);
-  V3 T = v3(s->edgeX + 0.075f, fminf(Q.y + 0.055f, g + f->hipH - 0.03f), s->wall + 0.055f);
-  V3 e0 = seat_foot(s, f, Q, 0), e1 = seat_foot(s, f, Q, 1); Foot F[2] = {{e0, 0, 0}, {e1, 0, 0}};
+  V3 T = v3(s->edgeX + EX[11], fminf(Q.y + 0.055f, g + f->hipH - 0.03f), s->wall + 0.055f);
+  float pe[2]; V3 e0 = seat_foot(s, f, Q, 0, &pe[0]), e1 = seat_foot(s, f, Q, 1, &pe[1]); Foot F[2] = {{e0, 0, 0}, {e1, 0, 0}};
   float sb = 0;
   if (sl > 0) { /* najpierw na fotel przy drzwiach */
     float k = 1 - S(t, 0.04f, 0.54f); sb = hump(t, 0.04f, 0.22f, 0.34f, 0.60f); h.z += W * k; h.y += 0.030f * sb;
     F[0].p.z += W; F[1].p.z += W; step_to(&F[0], e0, 0, t, 0.0f, 0.34f, 0.035f); step_to(&F[1], e1, 0, t, 0.22f, 0.56f, 0.035f);
   }
   float t0 = t; t -= sl * SLIDE_T;
-  h.x = lp(h.x, T.x, S(t, 0.70f, 1.28f)); h.z = lp(h.z, T.z, S(t, 0.82f, 1.42f)); h.y = lp(h.y, T.y, S(t, 0.76f, 1.26f));
+  h.x = lp(h.x, T.x, S(t, EX[0], EX[1])); h.z = lp(h.z, T.z, S(t, EX[2], EX[3])); h.y = lp(h.y, T.y, S(t, EX[4], EX[5]));
   if (st) h = lv(h, v3(s->edgeX + 0.030f, s->stepY + f->hipH - 0.050f, s->stepZ + 0.020f), S(t, 1.18f, 1.66f));
   h = lv(h, C, S(t, 1.22f + d, 1.80f + d)); h = lv(h, D, S(t, 1.74f + d, 2.20f + d));
-  float yaw = lp(0, -50, S(t, 0.40f, 1.05f)); yaw = lp(yaw, 46, S(t, 1.40f + d, 2.02f + d)); yaw = lp(yaw, 12, S(t, 2.36f + d, 2.82f + d));
-  float pk = duck(s, f, T.y), lk = hump(t, 0.0f, 0.24f, 0.62f, 1.0f), k1 = hump(t, 0.66f, 1.14f, 1.32f, 1.82f + d);
-  o->lean = pk * 0.50f * k1 + 0.16f * sb; o->spine = pk * 0.54f * k1 + 0.05f * hump(t, 1.8f + d, 2.0f + d, 2.3f + d, 2.6f + d); o->roll = -0.09f * lk - 0.08f * k1; o->twist = -0.24f * lk + 0.12f * hump(t, 1.7f + d, 2.0f + d, 2.3f + d, 2.6f + d);
+  float yaw = lp(0, -EX[22], S(t, EX[20], EX[21])); yaw = lp(yaw, 46, S(t, 1.40f + d, 2.02f + d)); yaw = lp(yaw, 12, S(t, 2.36f + d, 2.82f + d));
+  float pk = duck(s, f, T.y) * EX[10], lk = hump(t, 0.0f, 0.24f, 0.62f, 1.0f), k1 = hump(t, EX[6], EX[7], EX[8], EX[9] + d);
+  o->lean = pk * EX[23] * k1 + 0.16f * sb; o->spine = pk * (1.04f - EX[23]) * k1 + 0.05f * hump(t, 1.8f + d, 2.0f + d, 2.3f + d, 2.6f + d); o->roll = -0.09f * lk - 0.08f * k1; o->twist = -0.24f * lk + 0.12f * hump(t, 1.7f + d, 2.0f + d, 2.3f + d, 2.6f + d);
   o->headYaw = -0.75f * hump(t, 0.0f, 0.22f, 0.72f, 1.1f) + 0.2f * sb; o->headPitch = 0.08f * lk + 0.20f * k1;
-  o->seat = 1 - S(t, 0.74f, 1.30f); o->hip = h; o->yaw = yaw * DEG;
+  o->seat = 1 - S(t, EX[4] - 0.02f, EX[5] + 0.04f); { float e = s->wheel ? KNEES * (1 - S(t, 0.10f, 0.60f)) : 0; o->knee[0] = e + EX[18] * hump(t, EX[12] - 0.16f, lp(EX[12], EX[13], 0.30f), lp(EX[12], EX[13], 0.65f), EX[13] + 0.04f); o->knee[1] = e + EX[19] * hump(t, EX[2], EX[3], EX[15], EX[16]); } o->hip = h; o->yaw = yaw * DEG; o->tight = s->tight * o->seat;
   V3 out = v3(s->edgeX + 0.105f, ga, edge_w(s) + 0.060f);
-  if (st) step_to(&F[0], v3(s->edgeX + 0.110f, s->stepY + an, s->stepZ - 0.035f), -40 * DEG, t, 0.54f, 0.98f, 0.055f);
-  else step_to(&F[0], out, -46 * DEG, t, 0.52f, 1.00f, 0.075f);
-  if (st) { step_to(&F[1], v3(s->edgeX - 0.010f, ga, edge_w(s) + 0.080f), -10 * DEG, t, 1.12f, 1.70f, 0.095f); step_to(&F[0], stand_foot(C, 10 * DEG, 0, f->hipW, ga), 10 * DEG, t, 1.66f, 2.05f, 0.03f); }
-  else step_to(&F[1], stand_foot(C, -6 * DEG, 1, f->hipW, ga), -2 * DEG, t, 1.14f, 1.62f, 0.100f);
+  if (st) step_to(&F[0], v3(s->edgeX + 0.110f, s->stepY + an, s->stepZ - 0.035f), -40 * DEG, t, EX[12] + 0.02f, EX[13] - 0.02f, EX[14] * 0.75f);
+  else step_to(&F[0], out, -46 * DEG, t, EX[12], EX[13], EX[14]);
+  if (st) { step_to(&F[1], v3(s->edgeX - 0.010f, ga, edge_w(s) + 0.080f), -10 * DEG, t, EX[15] - 0.02f, EX[16] + 0.08f, EX[17]); step_to(&F[0], stand_foot(C, 10 * DEG, 0, f->hipW, ga), 10 * DEG, t, 1.66f, 2.05f, 0.03f); }
+  else step_to(&F[1], stand_foot(C, -6 * DEG, 1, f->hipW, ga), -2 * DEG, t, EX[15], EX[16], EX[17]);
   step_to(&F[0], stand_foot(D, 30 * DEG, 0, f->hipW, ga), 32 * DEG, t, 1.70f + d, 1.96f + d, 0.026f); step_to(&F[1], stand_foot(D, 30 * DEG, 1, f->hipW, ga), 32 * DEG, t, 1.92f + d, 2.16f + d, 0.026f);
   step_to(&F[0], stand_foot(D, 12 * DEG, 0, f->hipW, ga), 12 * DEG, t, 2.44f + d, 2.64f + d, 0.018f); step_to(&F[1], stand_foot(D, 12 * DEG, 1, f->hipW, ga), 12 * DEG, t, 2.60f + d, 2.80f + d, 0.018f);
-  for (int k = 0; k < 2; k++) { o->foot[k] = F[k].p; o->footYaw[k] = F[k].yaw; o->footPitch[k] = F[k].pitch; }
+  for (int k = 0; k < 2; k++) { o->foot[k] = F[k].p; o->footYaw[k] = F[k].yaw; o->footPitch[k] = F[k].pitch - pe[k] * o->seat; }
   o->footW = 1;
   float c = cl01((t - 2.00f - d) / 0.40f);
   o->door = S(t, 0.26f, 0.82f) * (1 - (0.45f * c + 0.55f * c * c * c));
   hand_to(o, 0, door_w(s, s->pull, o->door), bar_door(s, o->door), S(t, 0.0f, 0.24f));
   hand_to(o, 0, door_w(s, grip_edge(s), o->door), v3(0, 1, 0), S(t, 0.62f, 0.92f));
   o->handW[0] *= 1 - S(t, 2.42f + d, 2.74f + d);
-  hand_to(o, 1, s->rest, rest_bar(s), S(t, 0.42f, 0.70f)); o->rim |= on_rim(s); o->handW[1] *= 1 - S(t, 1.18f, 1.52f);
+  hand_to(o, 1, s->rest, rest_bar(s), S(t, 0.42f, 0.70f)); if (t < 1.18f) o->rim |= on_rim(s);
+  hand_to(o, 1, v3(h.x + 0.045f, h.y + 0.050f, h.z - 0.100f), v3(1, 0, 0), S(t, 1.18f, 1.50f)); if (t > 1.18f) o->grip[1] = 0; /* dłoń przy własnym udzie, nie w poszyciu drzwi */
+  o->handW[1] *= 1 - S(t, 1.92f + d, 2.40f + d);
   if (s->wheel) o->wheelW = 1 - (sl > 0 ? S(t0, 0, 0.25f) : 0);
   if (s->wheel && sl <= 0) { /* każda ręka puszcza koło, gdy ma co robić */
     float a = 1 - S(t, 0.0f, 0.20f), b = 1 - S(t, 0.42f, 0.66f); int L = s->side < 0 ? 0 : 1; o->wheelW = 0; finish(s, o);

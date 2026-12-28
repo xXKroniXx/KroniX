@@ -32,6 +32,11 @@ done
 for i in 1 2 3; do one ksiega "$i" & done
 # przegląd stawów potrzebuje wczytanych postaci, więc idzie z rysowaniem (malutki obraz)
 ( mkdir -p "$TMP/stawy" && cd "$TMP/stawy" && timeout 120 ../kronix_test --render --size 64 36 --script "$ROOT/tests/obraz/stawy.txt" --frames 400 >out 2>&1 ) &
+# ludzie w fotelach wszystkich aut: nic nie przechodzi przez deskę, drzwi, kierownicę ani kanapę
+for g in 0 1 2 3; do
+  ( mkdir -p "$TMP/kabina.$g" && cd "$TMP/kabina.$g" && { cat "$ROOT/tests/obraz/kabina.txt"; for t in $(seq "$g" 4 19); do echo "debug kabina $t"; done; echo quit; } >s.txt &&
+    timeout 120 ../kronix_test --render --size 64 36 --script s.txt >out 2>&1 ) &
+done
 wait
 
 bad=0
@@ -45,6 +50,8 @@ for t in tests/*.txt; do
   echo "$n: ukończono $ok/$N"; [ "$ok" = "$N" ] || bad=1
 done
 if grep -q "OK   stawy" "$TMP/stawy/out"; then echo "stawy: $(sed -n 's/^\[stawy\] //p' "$TMP/stawy/out" | tail -1)"; else echo "stawy: BŁĄD"; grep "ŹLE" "$TMP/stawy/out" | head -8; bad=1; fi
+zle=$(cat "$TMP"/kabina.*/out | grep -c "ŹLE"); typy=$(cat "$TMP"/kabina.*/out | grep -c "^\[kabina\] prze")
+echo "kabiny: $zle przenikań w $typy autach"; [ "$zle" = 0 ] && [ "$typy" = 20 ] || { bad=1; cat "$TMP"/kabina.*/out | grep "ŹLE" | head -8; }
 echo "zakończenia: $(cat "$TMP"/final_*/out | sed -n 's/.*zakończenie: //p' | sort | uniq -c | tr -s ' \n' ' ')"
 for i in 1 2 3; do grep "^koniec" "$TMP/ksiega.$i/out"; done
 exit $bad

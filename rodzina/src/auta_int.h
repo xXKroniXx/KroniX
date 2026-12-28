@@ -77,11 +77,17 @@ typedef struct { float b, y, wx, wy, z; } CabSpec; /* oparcie (x), wysokość bi
 typedef struct { float hx, hy, hz, px, py, pz, belt, roof, floor, stepY, stepZ, dash; } DoorSpec; /* klamka, uchwyt od środka, dolna krawędź szyby, góra otworu, podłoga, stopień, deska */
 extern const DoorSpec DOORP[VT_N];
 extern const CabSpec CAB[VT_N];
+#define TUNEL 0.0575f /* |z| ścianki wnęki od strony silnika (auto osobowe) */
+typedef struct { float x, out; } WellSpec; extern const WellSpec GRODZ[VT_N]; /* wnęka na stopy pod maską: dno (x) i ścianka od strony błotnika (|z|) */
 void kokpit_draw(const Car *c, int i, const M4 *body, float d2); /* kokpit.c */
 void kokpit_build(void);
 void auta_woda_draw(const Car *c, const M4 *body); /* plywanie.c: kabina zostaje sucha, dopóki nie nabierze wody */
 int kokpit_mirror(const RCam *cam, RMirror *m);
 void kokpit_read(float o[5]);
+int kokpit_qa(int only, int all); /* ile razy ktoś w fotelu przechodzi przez deskę, drzwi, kierownicę...: debug kabina, expect kabina 0 */
+void seat_stance(const Car *c, int type, int seat, float wheel, KxStance *b);
+void cars_cabin_look(int on, float yaw, float pit); /* testy: stałe spojrzenie z fotela kierowcy, + w lewo i w górę */
+const char *kokpit_wheel(int type, uint32_t *rim); /* siatka kierownicy tego modelu i barwa jej wieńca */
 int car_smoke_stage(const Car *c); /* 0 sprawny, 1 para z chłodnicy, 2 gęsta para, 3 ciemny dym, 4 czarny dym i płomyki */
 extern const float DESK[VT_N][3]; /* tarcza zegarów na desce: x, y, skala */
 #define DOOR_ANG 1.15f /* pełne otwarcie drzwi */
@@ -98,6 +104,7 @@ static inline int car_work(int t) { return t >= VT_VAN && t <= VT_BOXTRUCK; }   
 static inline int car_open(int t) { return t == VT_ROADSTER || t == VT_SPEEDSTER || t == VT_SPECIAL || t == VT_PHAETON; } /* bez dachu */
 static inline int car_rich(int t) { return t == VT_LIMO || t == VT_PHAETON || t == VT_SPEEDSTER; }
 static inline int car_sport(int t) { return t == VT_ROADSTER || t == VT_COUPE || t == VT_AERO || t == VT_SPECIAL; }
+static inline float car_rear_toe(int t) { return t == VT_PHAETON ? -0.212f : t == VT_LIMO ? -0.092f : CAB[t].b - 0.070f; } /* oparcie albo przegroda przed tylną kanapą: tu kończą się buty */
 static inline float car_rear(int t) { switch (t) { case VT_SEDAN: case VT_TAXI: case VT_POLICE: return -0.70f; case VT_LIMO: return -0.95f; case VT_TUDOR: return -0.505f; case VT_WAGON: return -0.55f; case VT_AERO: return -0.50f; case VT_PHAETON: return -0.72f; } return 0; } /* tylna kanapa: początek siedziska; 0 = nie ma */
 static inline int car_vanlike(int t) { return t == VT_VAN || t == VT_BOXTRUCK || t == VT_WAGON || t == VT_HEARSE || t == VT_AMBUL; }                              /* tył: dwa skrzydła */
 static inline int car_bed(int t) { return t == VT_PICKUP || t == VT_TRUCK || t == VT_COAL || t == VT_TANKER; } /* tył: opuszczana burta */

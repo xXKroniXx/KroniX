@@ -1,5 +1,6 @@
 /* Modele rekwizytów (low-poly, fazowane krawędzie). Jednostka = 1 kafel ≈ 1,9 m; człowiek ≈ 0,93. */
 #include "assets.h"
+#include "auta_dane.h"
 #include "kx_prof.h"
 #include "kx_pak.h"
 #include "kx_img.h"
@@ -683,7 +684,9 @@ int car_part(const char *name, int part, uint32_t paint, unsigned mask, MB *out)
     {0xFFFFF6DC, L_CARPAINT, 0.03f}, {0xFF9A1210, L_CARPAINT, 0.03f}, {0xFFFFFFFF, L_WOOD_LIGHT, 0}, {0xFFE6E0D0, L_CARPAINT, 0}, {0xFF26262A, L_CLOTH, 0}, {0xFFF0C468, L_CARPAINT, 0.10f}, {0xFFB01410, L_CARPAINT, 0.05f}, {0xFFA89878, L_CLOTH, 0}, {0xFFE8DCB8, L_WHITE, 0.03f},
     [16 + 1] = {0xFF1E1D1C, L_METAL, 0}, {0xFFE8ECF2, L_CHROME, 0}, {0xFF242424, L_METAL, 0}, {0xFF1C1B1A, L_WHITE, 0}, {0xFFC09A4C, L_BRASS, 0}, {0xFFB8BABC, L_METAL, 0}, {0xFF8E2418, L_CLOTH, 0},
     {0xFF7A5038, L_METAL, 0}, {0xFF2A2521, L_WHITE, 0}, {0xFF565A5C, L_METAL, 0}, {0xFF3E5348, L_CARPAINT, 0}};
-  int dash = name[0] == 'D' && name[1] == '_'; const Mt *SL = dash ? SD : SC;
+  int dash = name[0] == 'D' && name[1] == '_'; Mt SL[32]; memcpy(SL, dash ? SD : SC, dash ? sizeof SD : sizeof SC);
+  static const struct { const char *n; Mt skin, lining, wood; int allWood; } OB[] = OBICIA_DATA; /* obicia, podsufitka i drewno tego modelu (tools/props/wnetrza.py) */
+  { const char *q = dash ? name + 2 : name; int ln = (int)strlen(q); if (ln > 2 && !strcmp(q + ln - 2, "_L")) ln -= 2; for (unsigned i = 0; i < sizeof OB / sizeof OB[0]; i++) if ((int)strlen(OB[i].n) == ln && !memcmp(OB[i].n, q, ln)) { SL[6] = OB[i].skin; SL[14] = OB[i].lining; if (dash || OB[i].allWood) SL[9] = OB[i].wood; } }
   if (!carB) {
     int len = 0; const unsigned char *d = kx_asset("auta.bin", &len);
     carB = d && len > 4 ? kx_inflate(d + 4, len - 4, (int)le32(d) + 64, &carBn) : NULL;
@@ -703,7 +706,7 @@ int car_part(const char *name, int part, uint32_t paint, unsigned mask, MB *out)
         int i = I[(k + j) * 2] | I[(k + j) * 2 + 1] << 8; Vert *q = &v[j]; memset(q, 0, sizeof *q);
         for (int e = 0; e < 3; e++) { q->p[e] = (int16_t)(P[i * 6 + e * 2] | P[i * 6 + e * 2 + 1] << 8) / 8192.0f; q->n[e] = (int8_t)N[i * 3 + e] / 127.0f; }
         float ao = sqrtf(A[i] / 255.0f); ao = 0.12f + 0.88f * ao;
-        if (SL[s].layer == L_CHROME) { q->uv[0] = 0.1f; q->uv[1] = 0.02f; } else { float us = s == 14 ? 15.0f : SL[s].layer == L_ENGTURN ? 9.0f : dash && SL[s].layer == L_WOOD ? 4.0f : SL[s].layer == L_CLOTH ? 6.0f : SL[s].layer == L_LEATHER ? 3.6f : 3.0f; q->uv[0] = q->p[ax == 0 ? 2 : 0] * us; q->uv[1] = q->p[ax == 1 ? 2 : 1] * us; }
+        if (SL[s].layer == L_CHROME) { q->uv[0] = 0.1f; q->uv[1] = 0.02f; } else { float us = s == 14 ? 15.0f : SL[s].layer == L_ENGTURN ? 9.0f : dash && SL[s].layer == L_WOOD ? 4.0f : SL[s].layer == L_CLOTH ? 6.0f : SL[s].layer == L_LEATHER || SL[s].layer == L_LEATHER_PALE ? 3.6f : SL[s].layer == L_TWEED || SL[s].layer == L_HERRINGBONE ? 5.0f : SL[s].layer == L_LINEN ? 9.0f : 3.0f; q->uv[0] = q->p[ax == 0 ? 2 : 0] * us; q->uv[1] = q->p[ax == 1 ? 2 : 1] * us; }
         q->uv[2] = (float)SL[s].layer; for (int e = 0; e < 3; e++) q->c[e] = (uint8_t)(((c >> (16 - 8 * e)) & 255) * ao); q->c[3] = (uint8_t)(SL[s].emis * 255);
       }
     }

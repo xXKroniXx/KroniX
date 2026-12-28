@@ -283,12 +283,18 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "facecop")) law_face();
   else if (!strcmp(t[0], "kufer")) law_trunk();
   else if (!strcmp(t[0], "animqa")) human_anim_qa(human_find("vincenzo"));
+  else if (!strcmp(t[0], "kabina")) kokpit_qa(n > 1 ? atoi(t[1]) : -1, n > 2 ? 2 : 1);
+  else if (!strcmp(t[0], "kierowcy")) kokpit_drivers();
+  else if (!strcmp(t[0], "stroj")) kokpit_tune(n > 1 ? atoi(t[1]) : 0, n > 2 ? atoi(t[2]) : 1, n > 3 ? (float)atof(t[3]) : 10);
+  else if (!strcmp(t[0], "wsiadanie")) kokpit_board_qa(n > 1 ? atoi(t[1]) : -1);
   else if (!strcmp(t[0], "stawy")) { if (n > 1) human_joint_watch(atoi(t[1])); else human_joint_qa(1); }
   else if (!strcmp(t[0], "slepi")) law_blind(n > 1 ? (float)atof(t[1]) : 10);
   else if (!strcmp(t[0], "blokada")) law_block(n > 1 ? (float)atof(t[1]) : 14);
   else if (!strcmp(t[0], "pilot") && n >= 2) cars_autopilot(atoi(t[1]));
   else if (!strcmp(t[0], "place") && n >= 2) { float x, z, a; if (cars_curb_spot(W.px, W.pz, &x, &z, &a)) { cars_place(atoi(t[1]), 1, x, z, a, 0); W.px = W.ppx = x + sinf(a) * -1.1f; W.pz = W.ppz = z - cosf(a) * 1.1f; } }
   else if (!strcmp(t[0], "garage") && n >= 2) garage_open(atoi(t[1]));
+  else if (!strcmp(t[0], "kto")) cars_who(n > 1 ? atoi(t[1]) : 0, n > 2 ? human_find(t[2]) : -1); /* kto 0|1 POSTAĆ: kto siedzi w aucie gracza */
+  else if (!strcmp(t[0], "oko")) { float v[5]; for (int i = 0; i < 5; i++) v[i] = n > i + 1 ? (float)atof(t[i + 1]) : 0; cars_oko(n > 5 ? v : NULL); }
   else if (!strcmp(t[0], "cam")) { /* cam X Y Z YAW PITCH (kwartały wokół kamery) albo samo cam = wyłącz */
     float c[5];
     for (int i = 0; i < 5; i++) c[i] = i + 1 < n ? (float)atof(t[i + 1]) : 0;
@@ -357,6 +363,7 @@ void testdrv_load(const char *path) {
 static int td_probe(const char *n) { /* wartości dla expect i until: stan gry albo zmienna fabuły */
   if (!strcmp(n, "mode")) return g_mode;
   if (!strcmp(n, "stawy")) return human_joint_qa(0);
+  if (!strcmp(n, "kabina")) return kokpit_qa(-1, 0);
   if (!strcmp(n, "kurtyna")) return g_fade;
   if (!strcmp(n, "gold")) return H.gold;
   if (!strcmp(n, "script")) return script_running();

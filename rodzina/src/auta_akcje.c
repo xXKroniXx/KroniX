@@ -550,6 +550,9 @@ void auta_debug(const char *w, float a) {
   static int put = -1;
   if (!strcmp(w, "topi")) { KxVehicle *v = drive >= 0 ? kxv(cars[drive].veh) : NULL; KxBody *b = v ? kxp_body(v->body) : NULL; if (b) { b->p = v3(346, 0.6f, 40); b->v = v3(0, 0, 0); } return; } /* auto gracza nad jezioro */
   if (!strcmp(w, "pusto")) { cars_showcase(VT_N, 0); return; } /* bez innych aut: pomiary osiągów */
+  static float lookp;
+  if (!strcmp(w, "patrz")) { cars_cabin_look(a < 90, a, lookp); return; }
+  if (!strcmp(w, "pochyl")) { lookp = a; return; } /* przed „patrz”: spojrzenie w górę (+) albo w dół */
   if (!strcmp(w, "put")) { float x, z, an; if (a >= 100 || !cars_curb_spot(W.px, W.pz, &x, &z, &an)) { x = W.px + sinf(W.yaw) * 2.5f; z = W.pz + cosf(W.yaw) * 2.5f; an = W.yaw; } put = cars_place(a >= 100 ? (int)a - 100 : (int)a, (int)a * 3 + 1, x, z, an, 1); if (put >= 0) { cars[put].keep = 1; } i = put; }
   if (!strcmp(w, "patrol")) { /* patrol jadący za autem gracza */
     if (drive < 0) { int k = cars_mission(VT_POLICE, 0, W.px - a, W.pz + 2.5f, W.px + 60, W.pz + 2.5f, 0, 1); if (k >= 0) { cars[k].mis = 0; cars[k].keep = 0; } return; } /* gracz stoi: patrol nadjeżdża jego ulicą */

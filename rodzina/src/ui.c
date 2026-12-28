@@ -103,13 +103,15 @@ void ui_toast(const char *s) {
   toastN++;
 }
 void ui_toast_clear(void) { toastN = 0; }
+int crew_fpp(void), car_player(void);
 void ui_toast_draw(void) {
+  extern int g_hudOff;
   static int lastF;
   int df = g_frame - lastF;
   lastF = g_frame;
-  if (scena_on()) return; /* w scenie nic nie wyskakuje: poczekają */
+  if (scena_on() || g_hudOff) return; /* w scenie nic nie wyskakuje: poczekają */
   if (df < 0 || df > 12) df = 12;
-  float y = g_mode == MODE_WORLD ? fmaxf(128, hud_card_bottom()) : 92;
+  float y = g_mode == MODE_WORLD ? fmaxf(car_player() >= 0 && crew_fpp() ? 236 : 128 /* z kabiny: pod lusterkiem */, hud_card_bottom()) : 92;
   for (int i = 0; i < toastN; i++) {
     toast[i].t += df;
     int t = toast[i].t, life = 190 + (int)strlen(toast[i].s) * 2;

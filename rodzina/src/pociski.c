@@ -48,7 +48,7 @@ static int layer_mat(int l) {
     case L_WOODFLOOR: case L_PARQUET: return M_PLASTER + 100; /* podłoga: nie na wylot, ale z drzazgami */
     case L_METAL: case L_BRASS: case L_CHROME: case L_RIVET: case L_MULLION: return M_IRON;
     case L_CORRUGATED: case L_TIN_CEILING: case L_SIGNS: case L_SIGNS2: case L_SIGNS3: case L_CARPAINT: case L_NEON: return M_SHEET;
-    case L_AWNING: case L_CLOTH: case L_TABLECLOTH: case L_VELVET: case L_LEATHER: case L_TWEED: case L_LINEN: case L_NEWSPAPER: case L_PAINTING: return M_SOFT;
+    case L_AWNING: case L_CLOTH: case L_TABLECLOTH: case L_VELVET: case L_LEATHER: case L_LEATHER_PALE: case L_TWEED: case L_LINEN: case L_NEWSPAPER: case L_PAINTING: return M_SOFT;
     case L_TIRE: return M_RUBBER;
     case L_GRASS: case L_WILDGRASS: case L_DIRT: return M_EARTH;
     case L_SAND: case L_GRAVEL: return M_SAND;

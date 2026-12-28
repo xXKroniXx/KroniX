@@ -1,0 +1,8 @@
+wait 10
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+debug time 13
+debug god
+autoplay 0

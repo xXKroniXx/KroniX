@@ -490,6 +490,12 @@ int akcja_cam(RCam *cam);
 void akcja_draw(void);
 void akcja_hud(void);
 void auta_debug(const char *what, float a);
+int kokpit_qa(int only, int all);
+void kokpit_drivers(void);
+int kokpit_board_qa(int only);
+void kokpit_tune(int ex, int seed, float sec);
+void cars_who(int seat, int type);
+void cars_oko(const float *v);
 int auto_probe(const char *what); /* testy: paliwo, silnik (hp), klucz (1 = trafiony moment naprawy) auta gracza albo najbliższego */
 /* ludzie.c: kierowca wysiada z rękami w górze (type: typ postaci); wybuch przewraca ludzi */
 void *streetlife_surrender(float x, float z, float ang, int type, int thrown); /* HumanAnim * przechodnia; thrown: leży, upadek nadaje wołający */

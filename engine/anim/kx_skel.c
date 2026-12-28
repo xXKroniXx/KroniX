@@ -175,16 +175,16 @@ static void place(M4 *bones, const V3 *piv, KxArmBones b, V3 E, V3 T, const M4 *
   if (fabsf(ex) > 1e-4f) { aq(w, ex, t); kxq_mul(t, qf, qf); aq(u, ex, t); kxq_mul(t, qa, qa); bones[b.arm] = bring(qa, piv[b.arm], O); }
   bones[b.fore] = bring(qf, piv[b.fore], E); bones[b.hand] = *hand;
 }
-static float best_swivel(const Ring *r, const KxHandRig *g, const M4 *hand, int left, V3 T) { /* najmniejszy wysiłek nadgarstka, ale łokieć niechętnie odchodzi ze swojej strony */
+static float best_swivel(const Ring *r, const KxHandRig *g, const M4 *hand, int left, V3 T, float stiff) { /* najmniejszy wysiłek nadgarstka, ale łokieć niechętnie odchodzi ze swojej strony */
   float bc = 1e9f, ba = 0; const float st = 0.21f; float c[13];
-  for (int i = 0; i < 13; i++) { float a = (i - 6) * st, e = strain_at(g, hand, left, T, ring_at(r, a)), x = fmaxf(0, e - 0.70f); c[i] = x * x * 6 + a * a * 0.45f; if (c[i] < bc) { bc = c[i]; ba = a; } }
+  for (int i = 0; i < 13; i++) { float a = (i - 6) * st, e = strain_at(g, hand, left, T, ring_at(r, a)), x = fmaxf(0, e - 0.70f); c[i] = x * x * 6 + a * a * 0.45f * stiff; if (c[i] < bc) { bc = c[i]; ba = a; } }
   int i = (int)(ba / st + 6.5f); if (i > 0 && i < 12) { float d = c[i - 1] - 2 * c[i] + c[i + 1]; if (d > 1e-6f) ba += st * 0.5f * (c[i - 1] - c[i + 1]) / d; }
   return ba;
 }
 void kxsk_arm(M4 *bones, const V3 *piv, KxArmBones b, const KxHandRig *g, int left, const M4 *hand0, V3 P, V3 pole) {
-  M4 H = *hand0; V3 T = m4_point(H, piv[b.hand]), E = T; 
+  M4 H = *hand0; V3 T = m4_point(H, piv[b.hand]), E = T; const float stiff = fmaxf(1, v3len(pole) - 2); /* pole dłuższe niż 3: łokieć trzyma się swojej strony (ciasno, ściana obok) */
   for (int it = 0; it < 3; it++) {
-    Ring r = ring_of(bones, piv, b, T, pole); E = ring_at(&r, best_swivel(&r, g, &H, left, T));
+    Ring r = ring_of(bones, piv, b, T, pole); E = ring_at(&r, best_swivel(&r, g, &H, left, T, stiff));
     V3 l = v3sub(T, r.O); float mx = (v3len(v3sub(piv[b.fore], piv[b.arm])) + v3len(v3sub(piv[b.hand], piv[b.fore]))) * 0.996f; if (v3len(l) > mx) { V3 T2 = v3add(r.O, v3mul(v3norm(l), mx)), d = v3sub(T2, T); T = T2; H.m[12] += d.x; H.m[13] += d.y; H.m[14] += d.z; P = v3add(P, d); } /* za daleko: ręka nie robi się dłuższa */
     V3 e = v3norm(v3sub(E, T)), d = mirror(dirT(&H, e), left); if (kxsk_wrist_limit(g, &d) <= 0.72f || it == 2) { if (it == 2) { /* reszta: dłoń w zakresie, nawet jeśli minimalnie zejdzie z przedmiotu */ M4 z = kxb_aim(m4_dir(H, mirror(d, left)), e, T, T); H = m4_mul(z, H); } break; }
     H = m4_mul(kxb_aim(m4_dir(H, mirror(d, left)), e, P, P), H); T = m4_point(H, piv[b.hand]);
