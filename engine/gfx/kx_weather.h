@@ -25,11 +25,15 @@ typedef struct {
   float flash;               /* blask błyskawicy w tej chwili */
   float thunder;             /* > 0 tylko w kroku, w którym dochodzi grzmot (głośność) */
   float flashT, thunderT, thunderV, nextT;
+  float boltAz, boltSeed, boltV; /* ostatni piorun: kierunek, kształt, jak dobrze go widać */
   uint32_t rng;
 } KxWeather;
 
 float kxw_temperature(int doy, float hour);                             /* °C, klimat umiarkowany półkuli północnej */
 void kxw_sun(float hour, int doy, float *elevDeg, float dir[3]);        /* położenie słońca (x = wschód, z = południe) */
+void kxw_body(float hour, float doy, float dir[3]);                     /* prawdziwy kierunek słońca (x = wschód, y = góra, z = południe), także spod horyzontu */
+float kxw_moon(float hour, int doy, float dir[3]);                      /* księżyc: kierunek i faza 0 (nów) .. 1 (pełnia) */
+void kxw_sky(const float d[3], const float sun[3], float haze, float rgb[3]); /* barwa czystego nieba w kierunku d (to samo rozpraszanie co w mapie nieba) */
 float kxw_night(float hour, int doy);                                   /* 0 dzień .. 1 noc */
 void kxw_at(uint32_t seed, double hours, int doy, KxWx *out);           /* pogoda naturalna w danej godzinie gry */
 void kxw_integrate(KxWeather *w, const KxWx *target, float minutes, int doy, float hour);

@@ -38,13 +38,13 @@ static void wiper_mesh(void) { /* wzdłuż −y, długość 1; x = od szyby na z
 }
 static float paneWet, paneFlow, wipePh = PI_F / 2; static int wipeOn;
 static const float WIPE_AMP = 1.02f, WIPE_V = 4.3f;
-/* raz na klatkę: woda na szybach, spływ (pęd powietrza przy szybkiej jeździe pcha krople w górę) i wycieraczka bohatera */
+/* raz na klatkę: woda na szybach, spływ (pęd powietrza przy szybkiej jeździe go hamuje) i wycieraczka bohatera */
 static void panes_tick(void) {
   static float last = -9; float now = (W.time % 360000 + CLAMP(g_alpha, 0, 1)) / 60, gap = now - last, dt = CLAMP(gap, 0, 0.1f); if (last == now) return; last = now;
   float k = fmaxf(g_wx.now.rain, g_wx.now.snow * 0.55f), to = k > 0.02f ? 0.30f + 0.70f * k : 0, sp = drive >= 0 ? fabsf(cars[drive].speed) : 0;
   if (gap < 0 || gap > 2) paneWet = to; /* dawno nie było widać żadnego auta */
   paneWet += (to - paneWet) * (1 - expf(-fminf(gap, 5) * (to > paneWet ? 0.8f : 0.07f))); if (paneWet < 0.01f) paneWet = to;
-  paneFlow += dt * (0.045f * (0.4f + k) - 0.012f * fmaxf(0, sp - 5)); wipeOn = k > 0.05f;
+  paneFlow += dt * fmaxf(0.006f, 0.045f * (0.4f + k) - 0.005f * fmaxf(0, sp - 5)); wipeOn = k > 0.05f;
   if (wipeOn || fabsf(sinf(wipePh)) < 0.985f) wipePh = fmodf(wipePh + dt * WIPE_V, 2 * PI_F);
 }
 static void pane_wet(const Car *c, const M4 *body, int arm) {

@@ -700,7 +700,7 @@ void cars_take(int i) { /* za kierownicę, bez animacji */
   camYaw = c->ang; camOff = 0; camInit = 1;
   kxhd_reset(&eyeH); eyeW.on = 0;
   static int hint;
-  if (!hint++) ui_toast("C — kamera z kabiny albo zza auta, LPM — klakson, Spacja — ręczny");
+  if (!hint++) ui_toast("Shift — tryb Eko albo Sport, C — kamera, LPM — klakson, Spacja — ręczny");
 }
 int cars_enter(void) {
   int i = cars_near();

@@ -266,7 +266,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "rain") && n >= 2) clock_weather_rain((float)atof(t[1]));
   else if (!strcmp(t[0], "wx") && n >= 2) clock_weather(kxw_find(t[1]), 1); /* wx clear|fair|overcast|fog|drizzle|rain|storm|snow|blizzard|auto */
   else if (!strcmp(t[0], "day") && n >= 2) { H.day = atoi(t[1]); clock_update_env(); }
-  else if (!strcmp(t[0], "flash")) { extern KxWeather g_wx; g_wx.flash = 1; g_wx.flashT = 0.54f; g_wx.thunderV = 1; }
+  else if (!strcmp(t[0], "flash")) { extern KxWeather g_wx; g_wx.flash = 1; g_wx.flashT = 0.54f; g_wx.thunderV = g_wx.boltV = 1; g_wx.boltSeed = W.time * 0.37f; g_wx.boltAz = n > 1 ? (float)atof(t[1]) : 0; }
   else if (!strcmp(t[0], "state")) printf("stan: px=%.4f pz=%.4f yaw=%.4f pitch=%.4f bob=%.4f ppx=%.4f alpha=%.2f shake=%d\n", W.px, W.pz, W.yaw, W.pitch, W.bob, W.ppx, g_alpha, g_shake);
   else if (!strcmp(t[0], "endday")) { int k = n > 1 ? atoi(t[1]) : 1; for (int i = 0; i < k; i++) tycoon_end_day(); }
   else if (!strcmp(t[0], "options")) ui_open_options();

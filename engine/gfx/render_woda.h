@@ -98,7 +98,7 @@ static const char *FS_WATER =
   "#if TIER > 0\n  if (uCopy > 0.5) { float ct = 0.10 + 0.10*sin(uTime*1.1 + p.x*1.7 + p.y*1.3)*op + 0.05*wk; foam = max(foam, smoothstep(ct + 0.10, 0.0, th*max(V.y, 0.15))*(0.42 + 0.4*sea)*(sd > 0.0 || sf < 9.0 ? 1.0 : 0.0)*smoothstep(0.55, 1.8, dist)); }\n#endif\n"
   "  if (uCopy < 0.5 && sf < 9.0) foam = max(foam, smoothstep(0.16, 0.02, dep)*0.75);\n"
   "  if (foam > 0.01) { float f1 = texture(uWr, p*0.55 + g*0.10 + uTime*0.02*uWd.xy).b, f2 = texture(uWr, p*rt*0.19 - uTime*0.012*uWd.xy).b, f = mix(f1, f2, 0.4); f = mix(f, 0.5, smoothstep(0.15, 1.2, fp)); foam = clamp(foam, 0.0, 1.0); float k = smoothstep(1.0 - foam*0.95, 1.30 - foam*0.80, f + 0.12)*(0.35 + 0.65*foam); col = mix(col, vec3(0.74, 0.77, 0.75)*fd, k*0.92); }\n"
-  "  float fogF = 1.0 - exp(-pow(dist*uFogDens, 1.4)); vec3 fogc = uFogCol + uSunCol*uOut*0.16*pow(max(dot(-V, uSunDir), 0.0), 6.0);\n"
+  "  float fogF = 1.0 - exp(-pow(dist*uFogDens, 1.4)); vec3 fogc = uSkyK > 0.5 ? mix(uFogCol, skyl(vec3(-V.x, 0.035 + 0.5*max(-V.y, 0.0), -V.z), 4.0), 0.80) : uFogCol + uSunCol*uOut*0.16*pow(max(dot(-V, uSunDir), 0.0), 6.0);\n"
   "  if (any(isnan(col))) col = sc;\n"
   "  col = min(col, vec3(256.0));\n"
   "  if (uCopy > 0.5) { col = mix(col, fogc, fogF); if (vis < 1.0) col = mix(bed, col, vis); frag = vec4(col, 0.0); }\n"
@@ -273,6 +273,7 @@ static void water_flush(void) {
   glUniform3f(uloc(p, "uCam"), g_camPos.x, g_camPos.y, g_camPos.z); glUniform4fv(uloc(p, "uGrid"), 1, grid); glUniform4f(uloc(p, "uClip"), 0, 0, 0, 1); /* w portalu wystarczają nożyczki i maska */
   glUniform3fv(uloc(p, "uAmbSky"), 1, e->ambSky); glUniform3fv(uloc(p, "uAmbGround"), 1, e->ambGround); glUniform3fv(uloc(p, "uSunCol"), 1, e->sunCol); glUniform3fv(uloc(p, "uFogCol"), 1, e->fogCol);
   { V3 s = v3norm(v3(e->sunDir[0], e->sunDir[1], e->sunDir[2])); glUniform3f(uloc(p, "uSunDir"), s.x, s.y, s.z); }
+  sky_bind(p); glUniform1i(uloc(p, "uNz"), 15);
   glUniform1f(uloc(p, "uFogDens"), e->fogDensity); glUniform1f(uloc(p, "uRain"), e->rain); glUniform1f(uloc(p, "uWind"), e->wind); glUniform1f(uloc(p, "uTime"), g_time); glUniform1f(uloc(p, "uNight"), nightK); glUniform1f(uloc(p, "uWet"), e->wet);
   shadow_uniforms_to(p);
   glUniform1i(uloc(p, "uNL"), LU.n); if (LU.n) { glUniform4fv(uloc(p, "uLPos"), LU.n, LU.pos); glUniform4fv(uloc(p, "uLCol"), LU.n, LU.col); glUniform4fv(uloc(p, "uLDir"), LU.n, LU.dir); }

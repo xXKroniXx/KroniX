@@ -142,6 +142,14 @@ typedef struct {
   float wind;       /* 0..1 siła wiatru: drzewa, kierunek deszczu i śniegu */
   float snowfall;   /* 0..1 padający śnieg */
   float storm;      /* 0..1 burza: ciemne, kłębiaste chmury */
+  /* niebo; wypełnia je kxw_env. Gdy trueSun jest zerem, silnik bierze sunDir i sunCol */
+  float skySun[3];  /* światło słońca (nocą księżyca) nad chmurami */
+  float sunDisc[3]; /* barwa tarczy słońca przy tej wysokości */
+  float cloudAmb[3], cloudLow[3]; /* światło otoczenia na wierzchu i na spodzie chmur */
+  float nightTop[3], nightHor[3]; /* blask nocnego nieba w zenicie i nad horyzontem */
+  float trueSun[3], moonDir[3];   /* prawdziwe kierunki, także spod horyzontu; z nich wynika faza księżyca */
+  float haze, mist, flash, starRot; /* przejrzystość powietrza (1 = kryształowe), mgła 0..1, błyskawica 0..1, obrót nieba [rad] */
+  float bolt[4];    /* piorun: kierunek (x, z), siła, ziarno kształtu */
 } REnv;
 
 extern int g_winW, g_winH;

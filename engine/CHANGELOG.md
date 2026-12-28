@@ -2,7 +2,18 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
-## 2.4.0 — jazda z charakterem, nowy głos silnika
+## 2.4.0 — prawdziwe niebo, deszcz 3D, jazda z charakterem, nowy głos silnika
+**Niebo (`render_niebo.h`, `kx_weather`)**
+* Barwę nieba liczy rozpraszanie światła w atmosferze, więc świty, zachody i zmierzch wychodzą same z położenia słońca. Chmury są trójwymiarowe,
+  zasłaniają się nawzajem i świecą na brzegach pod słońce; pokrycie, burzę i mgłę bierze silnik z pogody.
+* Całe niebo mieści się w mapie HDR liczonej po jednym małym kaflu na klatkę. Koszt jest stały i nie zależy od rozdzielczości ekranu.
+  Z tej samej mapy korzystają odbicia w lakierze, szybach i wodzie oraz mgła, a cień chmur na ziemi pochodzi z tego samego pola gęstości.
+* Prawdziwe położenie słońca i księżyca (`kxw_body`, `kxw_moon`), faza księżyca z daty, gwiazdy krążące wokół bieguna, błyskawice z odnogami.
+**Deszcz (`render_opad.h`)**
+* Krople stoją w świecie w trzech strefach do 32 jednostek, za każdym razem spadają w inne miejsce i zacinają zgodnie z ruchem kamery.
+  Zamiast obrazków rozbryzgów lecą po łuku małe odpryski, a na ziemi zostaje krąg.
+* Krople na szybie załamują prawdziwy obraz ulicy, a warstwa wody go rozmazuje. Spływ zawsze idzie w dół.
+**Jazda i dźwięk**
 * `kx_drive`: przyczepność zależy od obciążenia koła (`loadSens`), opona układa się na drodze `relax`, osobny stabilizator tyłu (`antirollR`),
   ręka na kierownicy rozpędza się i zwalnia, a puszczoną kierownicę prostują koła. `limit` to ogranicznik prędkości, `eco` łagodny pedał
   i wcześniejsze biegi: razem dają tryb jazdy przepisowej.
