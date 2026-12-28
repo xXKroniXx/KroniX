@@ -2,6 +2,15 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## 2.4.0 — jazda z charakterem, nowy głos silnika
+* `kx_drive`: przyczepność zależy od obciążenia koła (`loadSens`), opona układa się na drodze `relax`, osobny stabilizator tyłu (`antirollR`),
+  ręka na kierownicy rozpędza się i zwalnia, a puszczoną kierownicę prostują koła. `limit` to ogranicznik prędkości, `eco` łagodny pedał
+  i wcześniejsze biegi: razem dają tryb jazdy przepisowej.
+* `kx_motor` napisany od nowa: gładkie garby ciśnienia zamiast trzasków, dwukomorowy tłumik, rezonans ramy i kabiny, szum gazów, odbicie od domów.
+  Przy równej jeździe głos przycicha, pod gazem warczy. Interfejs bez zmian.
+* `kx_board`: dłonie odrobinę poniżej środka koła (`KXB_HOLD`), łokcie opuszczone, nadgarstki proste.
+* `kxw_grip`: deszcz odbiera najwyżej 12% przyczepności.
+
 ## 2.3.0 — szkielet człowieka z prawdziwym zakresem ruchu
 **Nowy moduł `anim/kx_skel`**
 * Dłoń to 19 stawów opisanych 21 kątami. Każda poza przechodzi przez zakres ruchu człowieka (`kxsk_rom`), więc palca nie da się wygiąć w drugą

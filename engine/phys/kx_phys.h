@@ -62,11 +62,14 @@ typedef struct {
   int used, body;
   V3 mount[4];     /* mocowania kół w układzie bryły: 0 lewy przód, 1 prawy przód, 2 lewy tył, 3 prawy tył */
   float wheelR, rest, k, c;       /* promień koła, długość zawieszenia, sztywność, tłumienie (na koło) */
-  float antiroll, lift;           /* stabilizator (ułamek k); wysokość przyłożenia siły opon: 0 = na ziemi, 1 = w środku masy */
+  float antiroll, lift;           /* stabilizator przodu (ułamek k); wysokość przyłożenia siły opon: 0 = na ziemi, 1 = w środku masy */
+  float antirollR;                /* stabilizator tyłu; 0 = taki sam jak z przodu. Twardszy przód = auto w zakręcie najpierw wyjeżdża przodem */
+  float loadSens, relax;          /* o ile przyczepność spada przy podwójnym obciążeniu koła; droga, na której opona układa się w poślizg [jednostki], 0 = od razu */
   float brake, brakeBias, mu, drag, rollRes, maxSteer;
   float steerFade, steerRate;     /* o ile skręt maleje z prędkością (0 = 0.09); szybkość ręki: pełnych skrętów na sekundę (0 = natychmiast, dla AI) */
   /* zespół napędowy (kxv_tune) */
   float torque, rpmIdle, rpmPeak, rpmMax, ratio[KXV_GEARS], ratioR, inertiaE, inertiaW, shiftTime, vmax; int ngears, driven;
+  float steerV;                   /* bieżąca prędkość ręki na kierownicy: krótkie stuknięcie w klawisz to mała poprawka, a nie szarpnięcie */
   float slipX, slipY, slide;      /* poślizg wzdłużny i boczny przy największej sile, ile przyczepności zostaje w pełnym ślizgu */
   /* sterowanie ustawiane przez grę: gaz -1..1 (ujemny = hamulec, a na postoju wsteczny), hamulec 0..1, skręt -1..1 (+ = w lewo) */
   float throttle, brakeIn, steerIn, handbrake;
@@ -77,6 +80,7 @@ typedef struct {
    * 0 = surowy model (łatwo o bączka na mokrym), 1 = auto wybacza błędy; ręczny zawsze pozwala zarzucić tyłem */
   float assist;
   float gripScale;                /* mnożnik przyczepności (np. mokra nawierzchnia) */
+  float limit, eco;               /* ogranicznik prędkości [jednostki/s]: sam odpuszcza gaz i lekko przyhamowuje (0 = brak); jazda oszczędna 0..1: łagodny pedał i wcześniejsze biegi */
   /* stan — do rysowania, dźwięku i AI */
   float compress[4], spin[4], omega[4], slip[4], prevComp[4], fy[4], surfMu[4], surfRoll[4];
   int ground[4], gear, gearNext, locked, shifted, surfN; /* bieg: -1 wsteczny, 0 luz, 1.. ; shifted rośnie przy każdej zmianie (dźwięk) */

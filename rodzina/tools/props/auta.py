@@ -501,15 +501,17 @@ def kolo_kier(c, cab, b, up, xw):
 
 
 def steering(c):
-    """sama kierownica: oś +x (w grze pochylana i obracana), promień 0.088; trzy ramiona ze sprężystych drutów („banjo”), górna połowa wolna, więc widać zegary"""
+    """sama kierownica: oś +x (w grze pochylana i obracana), promień 0.088; trzy ramiona ze sprężystych drutów („banjo”) w układzie Y: boczne wchodzą w wieniec
+    nad dłońmi (chwyt jest odrobinę poniżej środka), więc palce obejmują sam wieniec, a zegary widać między ramionami"""
+    SZ = (0.36, np.pi - 0.36, 1.5 * np.pi)
     R = 0.088; f = np.linspace(0, 2 * np.pi, 11 if c.q else 5); c.lathe([(0.0062 * np.cos(t), R + 0.0062 * np.sin(t)) for t in f], BLO, seg=64 if c.q else 30)
-    for t in (0.0, np.pi, 1.5 * np.pi):
+    for t in SZ:
         u, v = np.array([0, np.sin(t), np.cos(t)]), np.array([0, np.cos(t), -np.sin(t)])
         for k in ((-1.5, -0.5, 0.5, 1.5) if c.q else (0,)): c.tube([u * 0.016 + v * k * 0.0052 + [0.004, 0, 0], u * 0.055 + v * k * 0.0060 + [0.001, 0, 0], u * (R - 0.001) + v * k * 0.0068], 0.0013 if c.q else 0.004, CHR, 6)
         if c.q: c.tube([u * (R - 0.0100) + v * k for k in (-0.0125, -0.006, 0.006, 0.0125)], [0.0022, 0.0032, 0.0032, 0.0022], CHR, 8)
     if c.q:  # żłobki pod palce
         for t in np.linspace(0, 2 * np.pi, 37)[:-1]:
-            if min(abs((t - s_ + np.pi) % (2 * np.pi) - np.pi) for s_ in (0.0, np.pi, 1.5 * np.pi)) > 0.2: a = np.linspace(-0.9, 0.9, 5); c.tube([((-0.0066) * np.cos(b), (R + 0.0066 * np.sin(b)) * np.sin(t), (R + 0.0066 * np.sin(b)) * np.cos(t)) for b in a], 0.0007, CIE, 4)
+            if min(abs((t - s_ + np.pi) % (2 * np.pi) - np.pi) for s_ in SZ) > 0.2: a = np.linspace(-0.9, 0.9, 5); c.tube([((-0.0066) * np.cos(b), (R + 0.0066 * np.sin(b)) * np.sin(t), (R + 0.0066 * np.sin(b)) * np.cos(t)) for b in a], 0.0007, CIE, 4)
     c.lathe([(0.018, 0.012), (0.006, 0.0215), (-0.004, 0.0215), (-0.009, 0.0185), (-0.0105, 0.0160)], CHR, (0, 0, 0), 'x', 28); c.lathe([(-0.0095, 0.0162), (-0.0120, 0.0135), (-0.0138, 0.0080), (-0.0142, 0.0003)], BLO, (0, 0, 0), 'x', 24, out=-1)  # klakson
     if c.q: c.lathe([(-0.0118, 0.0142), (-0.0128, 0.0136), (-0.0126, 0.0128)], CHR, (0, 0, 0), 'x', 24, out=-1)
 

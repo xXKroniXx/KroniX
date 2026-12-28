@@ -89,7 +89,7 @@ void kxw_tick(KxWeather *w, float dt) {
   if (w->nextT <= 0) w->nextT = (4 + 16 * rnd(w)) / (0.4f + w->now.storm);
   if ((w->nextT -= dt) <= 0) { float km = 0.3f + 3.6f * rnd(w) * rnd(w) + rnd(w); w->flashT = 0.55f; w->thunderV = cl(1.15f - km * 0.22f, 0.25f, 1); w->thunderT = 0.15f + km * 2.0f; w->nextT = 0; }
 }
-float kxw_grip(const KxWeather *w) { return 1 - 0.20f * w->wet - 0.12f * w->puddle - 0.38f * w->snow; }
+float kxw_grip(const KxWeather *w) { return 1 - 0.09f * w->wet - 0.03f * w->puddle - 0.28f * w->snow; /* w ulewie około 0,88: czuć, że mokro, ale auto dalej słucha */ }
 
 void kxw_env(const KxWeather *w, float hour, int doy, REnv *e) {
   float el, dir[3]; const KxWx *n = &w->now;

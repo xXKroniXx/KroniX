@@ -190,8 +190,8 @@ void nozzle_draw(const M4 *pose, const M4 *cam, const M4 *hand, float grip, floa
 
 /* dłonie kierowcy z jego oczu: wheel = kierownica (oś +x ku desce, bez obrotu), promień wieńca r, angle = obrót wieńca; eye = oczy przypięte do fotela, więc ręce nie ruszają się razem z głową; wall = jak daleko w bok od oczu są drzwi */
 void wheel_hands_draw(const M4 *wheel, float r, float angle, const M4 *eye, float wall) {
-  /* łokcie z boku, przedramiona dochodzą z dolnych rogów i nie zasłaniają zegarów; metry od oczu: x w prawo, y w górę, z do tyłu */
-  static const float SHO[3] = {0.22f, -0.33f, 0.20f}, POLE[3] = {1.0f, -1.0f, 0.10f}, END[3] = {0.165f, -0.27f, 0.06f}; const float WS = 0.57f; /* END: gdzie rękaw znika w barku */
+  /* łokcie opuszczone przy tułowiu, przedramiona dochodzą z dolnych rogów i nie zasłaniają zegarów; metry od oczu: x w prawo, y w górę, z do tyłu */
+  static const float SHO[3] = {0.20f, -0.38f, 0.16f}, POLE[3] = {0.45f, -1.0f, 0.10f}, END[3] = {0.18f, -0.40f, 0.10f}; const float WS = 0.57f; /* END: gdzie rękaw znika w barku */
   for (int k = 0; k < 2; k++) { /* 0 lewa, 1 prawa */
     float a = kxb_wheel_at(k, angle), u = cosf(a), v = sinf(a), s = k ? 1.0f : -1.0f;
     /* układ chwytu: x od osi koła (lewa: odbity), y wzdłuż wieńca w stronę kciuka, z ku kierowcy */

@@ -177,7 +177,7 @@ void settings_save(void) {
   settings_path(p, sizeof p);
   FILE *f = fopen(p, "w");
   if (!f) return;
-  fprintf(f, "glosnosc %d\nmysz %d\njakosc %d\nfovv %d\nkolysanie %d\ndynres %d\nautojakosc %d\nkabina %d\n", g_volume, g_mouse_sens, g_quality, g_cfg.fov, g_headbob, g_cfg.dynres, g_cfg.autoq, g_carview);
+  fprintf(f, "glosnosc %d\nmysz %d\njakosc %d\nfovv %d\nkolysanie %d\ndynres %d\nautojakosc %d\nkabina %d\nsport %d\n", g_volume, g_mouse_sens, g_quality, g_cfg.fov, g_headbob, g_cfg.dynres, g_cfg.autoq, g_carview, g_sport);
   fclose(f);
 }
 void settings_load(void) {
@@ -193,6 +193,7 @@ void settings_load(void) {
     else if (!strcmp(k, "fovv")) g_cfg.fov = CLAMP(v, 50, 86);
     else if (!strcmp(k, "kolysanie")) g_headbob = CLAMP(v, 0, 2);
     else if (!strcmp(k, "kabina")) g_carview = v ? 1 : 0;
+    else if (!strcmp(k, "sport")) g_sport = v ? 1 : 0;
     else if (!strcmp(k, "dynres")) g_cfg.dynres = v ? 1 : 0;
     else if (!strcmp(k, "autojakosc")) g_cfg.autoq = v ? 1 : 0;
   }
@@ -204,11 +205,11 @@ void settings_load(void) {
 static Menu pm;
 static int pSub, pOptCur, pQuestScroll;
 enum { PI_BACK, PI_STATUS, PI_INV, PI_JOURNAL, PI_SAVE, PI_OPT, PI_TITLE };
-#define NOPTS 9
+#define NOPTS 10
 #define OPT_X 440
 #define OPT_Y 142
 #define OPT_W 760
-#define OPT_H 32
+#define OPT_H 30
 
 void ui_open_pause(void) {
   menu_init(&pm);
@@ -256,9 +257,10 @@ static void opt_change(int d) {
     case 3: g_cfg.fov = CLAMP(g_cfg.fov + d * 3, 50, 86); break;
     case 4: g_headbob = CLAMP(g_headbob + d, 0, 2); break;
     case 5: g_carview ^= 1; break;
-    case 6: g_cfg.dynres = !g_cfg.dynres; if (!g_cfg.dynres) quality_apply(g_quality); break;
-    case 7: g_prof_show = !g_prof_show; break;
-    case 8: if (d) g_fullscreen_toggle = 1; break;
+    case 6: g_sport ^= 1; break;
+    case 7: g_cfg.dynres = !g_cfg.dynres; if (!g_cfg.dynres) quality_apply(g_quality); break;
+    case 8: g_prof_show = !g_prof_show; break;
+    case 9: if (d) g_fullscreen_toggle = 1; break;
   }
   sfx_play(SFX_BLIP);
   settings_save();
@@ -383,7 +385,7 @@ static const char *const CONTROLS[][2] = {
   {"E|rozmowa, drzwi, auto|H|ulecz się|Tab|ekwipunek|K|Księga Rodziny", "M|plan miasta|N|koniec dnia|C|kamera w aucie|" KEY_FULL "|pełny ekran"},
 };
 static void view_options(void) {
-  static const char *const names[NOPTS] = {"Głośność", "Czułość myszy", "Jakość grafiki", "Pole widzenia", "Kołysanie kamery", "Kamera w aucie (C)", "Dynamiczna rozdzielczość", "Licznik FPS (F3)", "Pełny ekran (F11)"};
+  static const char *const names[NOPTS] = {"Głośność", "Czułość myszy", "Jakość grafiki", "Pole widzenia", "Kołysanie kamery", "Kamera w aucie (C)", "Tryb jazdy (Shift)", "Dynamiczna rozdzielczość", "Licznik FPS (F3)", "Pełny ekran (F11)"};
   for (int i = 0; i < NOPTS; i++) {
     float ry = OPT_Y + i * OPT_H, k = kxu_to(kxu_id("opcja", i), pSub == 3 && pOptCur == i, 0, 16), cx = OPT_X + OPT_W * 0.72f;
     kxu_select(OPT_X, ry + 1, OPT_W, OPT_H - 2, k);
@@ -395,9 +397,10 @@ static void view_options(void) {
     if (i == 3) snprintf(v, sizeof v, "%d°", (int)(2 * atanf(tanf(g_cfg.fov * PI_F / 360) * 16 / 9) * 180 / PI_F + 0.5f)); /* pokazujemy kąt w poziomie */
     if (i == 4) snprintf(v, sizeof v, "%s", g_headbob == 0 ? "wyłączone" : g_headbob == 1 ? "słabe" : "normalne");
     if (i == 5) snprintf(v, sizeof v, "%s", g_carview ? "z kabiny" : "zza auta");
-    if (i == 6) snprintf(v, sizeof v, "%s", g_cfg.dynres ? "włączona" : "wyłączona");
-    if (i == 7) snprintf(v, sizeof v, "%s", g_prof_show ? "widoczny" : "ukryty");
-    if (i == 8) snprintf(v, sizeof v, "przełącz");
+    if (i == 6) snprintf(v, sizeof v, "%s", g_sport ? "sport: bez limitu" : "eko: przepisowo");
+    if (i == 7) snprintf(v, sizeof v, "%s", g_cfg.dynres ? "włączona" : "wyłączona");
+    if (i == 8) snprintf(v, sizeof v, "%s", g_prof_show ? "widoczny" : "ukryty");
+    if (i == 9) snprintf(v, sizeof v, "przełącz");
     if (i <= 1) { kxu_meter(cx - 100, ry + 13, 200, 7, (i == 0 ? g_volume : g_mouse_sens) / 10.0f, 10, UI_GOLD); d2_text_r(FONT_COND, 19, OPT_X + OPT_W - 46, ry + 5, v, UI_CREAM); }
     else d2_text_c(FONT_BOLD, 18, cx, ry + 6, v, UI_CREAM);
     d2_text(FONT_SANS, 20, cx - 128, ry + 5, "\xe2\x86\x90", kxu_a(UI_GOLD, 0.35f + 0.65f * k));

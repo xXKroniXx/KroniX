@@ -1,6 +1,7 @@
 /* KroniX Engine — głos silnika spalinowego i jazdy, liczony na żywo.
- * Każdy cylinder zapala osobno (z nierównością), impuls idzie przez kolektor i rurę wydechową (linia opóźniająca z odbiciem), a do tego dochodzą
- * ssanie, klepanie zaworów, wycie przekładni o prostych zębach, rozrusznik i strzały w tłumik przy odjęciu gazu. Bez próbek z dysku. */
+ * Każdy cylinder oddaje gładki garb ciśnienia (z drobną, stałą dla auta nierównością), garby idą rurą i dwustopniowym tłumikiem, a w odpowiedzi
+ * dudnią rama i kabina. Pod gazem wydech się przesterowuje i warczy, przy równej jeździe głos przycicha i mięknie, żeby nie męczył ucha. Do tego szum
+ * gazów, ssanie, ciche zawory, przekładnia, rozrusznik i odbicie od domów. Bez próbek z dysku. */
 #ifndef KX_MOTOR_H
 #define KX_MOTOR_H
 
@@ -17,11 +18,15 @@ typedef struct {
   float gain, pan, cut;  /* głośność, strona -1..1, odcięcie góry [Hz]: z kabiny i z daleka głucho */
 } KxMotorIn;
 #define KXMO_PIPE 2048
+typedef struct { float x, dx, amp; } KxMoPulse; /* wydech jednego cylindra: gładki garb ciśnienia */
 typedef struct {
   KxMotorSpec s; KxMotorIn t, c; int used;
-  double cyc, tap, gph, sph; unsigned rng; int fired; float amp, p1[2], p2[2], ref[2], hp, hpx, hp2, hp2x, lp1, lp2, bz1, bz2, in1, in2, inEnv, tk, tk1, tk2, out1, stEnv, jit;
-  float line[2][KXMO_PIPE]; int w;
-  float cPipe, cM, cOut, cAtk, cDec, bb1, bb2; int tick; /* współczynniki filtrów przeliczane co kilkadziesiąt próbek */
+  double cyc, gph, sph; unsigned rng; int fired, tick, w, np;
+  KxMoPulse pl[6]; float jit, flow, tk, tk1, tk2, wob, wobT, calm, was, stEnv;
+  float ref, sub, dc, dcx, a1, a2, b1, b2, c1, br1, br2, br3, in1, in2, mech, out1, out2; /* pamięć filtrów */
+  float bod[3][2], bk[3][3];                                               /* pudła: rama, kabina, tłumik */
+  float line[KXMO_PIPE], room[KXMO_PIPE];
+  float cA, cB, cC, cOut, cBr; int d0;                                     /* współczynniki przeliczane co kilkadziesiąt próbek */
 } KxMotor;
 float kxmo_sample(KxMotor *m);
 

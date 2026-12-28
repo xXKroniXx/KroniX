@@ -83,7 +83,7 @@ Całe Chicago to **jedna duża mapa** (ok. 670 × 425 m, prawie pięć razy wię
   Każdy ma własny silnik, dźwięk, wnętrze i zegary.
 * **Znacznik celu** — złoty słup światła, punkt na minimapie i odległość w metrach.
 * **Samochody** — podejdź do auta i naciśnij **E**. W/S — gaz/hamulec/wsteczny, A/D — skręt,
-  Spacja — hamulec ręczny, LPM — klakson, C — kamera z kabiny albo zza auta, mysz — rozglądanie, E (po zatrzymaniu) — wysiądź.
+  Spacja — hamulec ręczny, LPM — klakson, C — kamera z kabiny albo zza auta, Shift — tryb Eko (przepisowo) albo Sport (bez limitu), mysz — rozglądanie, E (po zatrzymaniu) — wysiądź.
 * **Maska, bagażnik, drzwi** — podejdź do przodu, tyłu albo boku auta i naciśnij **E**. Pod maską jest silnik do naprawy
   (minigra; ze skrzynką narzędziową naprawisz prawie wszystko), w bagażniku schowasz pieniądze, broń i towar.
 * **Zniszczenia** — karoseria się gnie, części odpadają, silnik dymi i słabnie, opony łapią gumę.
@@ -205,7 +205,7 @@ a ty kontrolujesz co najmniej 5 dzielnic. Zakończenie zależy od tego, czy zdob
 | Spacja | skok; w aucie hamulec ręczny |
 | M | plan miasta |
 | H | szybkie leczenie |
-| Shift | bieg |
+| Shift | bieg; w aucie tryb jazdy: Eko (trzyma limit ulicy) albo Sport (bez limitu) |
 | Tab | Ekwipunek (walizka: broń i przedmioty) |
 | K | Księga Rodziny (po przejęciu rodziny) |
 | N | koniec dnia (w Księdze); podczas pościgu ręce do góry |

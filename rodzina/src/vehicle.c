@@ -57,6 +57,7 @@ static int cockpit; /* widok z kabiny (C); poza jazdą = g_carview */
 static KxHead eyeH; static KxWheel eyeW;
 static void cabin_head(const Car *c, const KxVehicle *v, float dt);
 static int lookK, lookPit; static float lookA; /* rozmowa przez okno: głowa sama zwraca się ku policjantowi */
+static float modeT = -9; /* kiedy przełączono tryb jazdy */
 static int captive, capHold, capEmpty, limMph; /* gracz wieziony na tylnej kanapie radiowozu; konwój stoi */
 static int copLvl; /* odznaki 1..5: ilu jedzie, jak blisko się trzymają i czy taranują */
 static int copSoft; /* zatrzymanie do kontroli: patrol trzyma się z tyłu, nie taranuje */
@@ -96,7 +97,7 @@ static void phys_surface(void *ctx, float x, float y, float z, float *mu, float 
     case 'v': *mu = 0.52f; *roll = 8.0f; break;                        /* piasek */
     default: break;
   }
-  if (g_wx.puddle > 0.05f && y < 0.5f) { float p = r_puddle_at(x, z); *mu *= 1 - 0.16f * p; *roll += 1.6f * p; } /* kałuża ciągnie za koło */
+  if (g_wx.puddle > 0.05f && y < 0.5f) { float p = r_puddle_at(x, z); *mu *= 1 - 0.07f * p; *roll += 1.4f * p; } /* kałuża ciągnie za koło */
 }
 /* silnik i napęd każdego typu: moment [Nm], obroty, przełożenia; obok głos (cylindry, długość rury, tłumik) */
 const CarDrive DRIVE[VT_N] = {
@@ -130,8 +131,8 @@ static KxVehicle veh_template(int t, float *rideH) {
   v.mount[0] = v3(vs->wfx, my, -wz); v.mount[1] = v3(vs->wfx, my, wz);
   v.mount[2] = v3(vs->wrx, my, -wz); v.mount[3] = v3(vs->wrx, my, wz);
   v.wheelR = vs->wr; v.rest = 0.16f;
-  float load = m * GRAV * 0.25f, comp = 0.052f; /* resory z epoki: miękko, z wyraźnym przechyłem */
-  v.k = load / comp; v.c = 2.0f * 0.32f * sqrtf(v.k * m * 0.25f); v.antiroll = 0.25f; v.lift = 0.25f;
+  float load = m * GRAV * 0.25f, comp = 0.066f; /* resory piórowe z epoki: miękko, z wyraźnym przechyłem i nurkowaniem */
+  v.k = load / comp; v.c = 2.0f * 0.27f * sqrtf(v.k * m * 0.25f); v.antiroll = 0.20f; v.antirollR = 0.05f; v.lift = 0.08f;
   v.maxSteer = 0.80f * CLAMP((vs->wfx - vs->wrx) / 1.24f, 1.0f, 1.22f); v.steerFade = 0.16f; /* ciasne ulice: mały promień przy parkowaniu, spokojnie przy prędkości */
   v.assist = 0.75f; cs.vmax = vs->vmax; cs.mu = 0.85f + (vs->grip - 1.5f) * 0.3f;
   kxv_tune(&v, &cs, m, GRAV, 1.9f);
@@ -1254,7 +1255,7 @@ void cars_update(void) {
     if (!c->alive) continue;
     KxVehicle *v = kxv(c->veh);
     if (!v) continue;
-    v->gripScale = grip;
+    v->gripScale = grip; v->limit = v->eco = 0;
     int dead = c->hp <= 0; /* rozbity silnik: auto toczy się, ale nie jedzie */
     motor_state(c, v, i == drive);
     if (i == drive) {
@@ -1269,6 +1270,8 @@ void cars_update(void) {
         if (in.held[BTN_SR] || in.held[BTN_RIGHT]) st -= 1;
         if (in.held[BTN_JUMP]) v->handbrake = 1;
         if (in.pressed[BTN_FIRE]) sfx_play(SFX_HORN);
+        if (in.pressed[BTN_RUN]) { g_sport ^= 1; modeT = g_time; settings_save(); sfx_play(SFX_BLIP); }
+        if (pilot != 2) { v->eco = g_sport ? 0 : 1; v->limit = g_sport ? 0 : limMph / 4.25f; v->assist = g_sport ? 0.5f : 0.85f; }
         { /* auto ani drgnie mimo gazu albo leży na boku: podpowiedź i powrót na jezdnię */
           const KxBody *kb = kxp_body(v->body);
           int bad = Gr && fabsf(c->speed) < 0.5f && (thr != 0 || (kb && 1 - 2 * (kb->q[0] * kb->q[0] + kb->q[2] * kb->q[2]) < 0.5f));
@@ -1326,6 +1329,7 @@ void cars_update(void) {
       if (!captive && !lookK) cockpit = g_carview;
       cabin_head(c, v, dt);
       float target = c->ang + (c->speed < -0.5f ? PI_F : 0);
+      if (v && c->speed > 3) target -= CLAMP(atan2f(v->lateral, c->speed), -0.5f, 0.5f) * 0.55f; /* w poślizgu kamera patrzy tam, dokąd auto naprawdę jedzie */
       if (!camInit) { camYaw = target; camInit = 1; }
       camYaw += wrap_pi(target - camYaw) * fminf(1, 3.2f * dt);
     }
@@ -1640,10 +1644,20 @@ void cars_debug(void) {
     if (i != drive && !KX_ENV("KX_ALLCARS")) break;
   }
 }
+/* tryb jazdy: tabliczka po przełączeniu; w pościgu przypomnienie, że eko trzyma limit */
+static void mode_hud(void) {
+  static int was = -1, hints; static float sinceIn; if (was != drive) { was = drive; sinceIn = g_time; hints++; }
+  int chase = !g_sport && law_stars() > 0 && !g_autoplay, first = hints <= 3 && g_time - sinceIn < 6 && !g_autoplay, on = g_time - modeT < 2.6f || chase || first;
+  float e = kxu_to(kxu_id("tryb", 0), on ? 1 : 0, 0, 9), cx = UI_W / 2, y = UI_H - 92 + (1 - e) * 10; if (e < 0.02f) return;
+  const char *t = g_sport ? "Sport" : "Eko", *d = g_time - modeT < 2.6f ? (g_sport ? "pełna moc, bez limitu" : "przepisowo, trzyma limit ulicy") : g_sport ? "Shift: tryb eko, przepisowo" : "Shift: tryb sport, bez limitu";
+  float w = d2_text_w(FONT_COND, 24, t) + d2_text_w(FONT_SANS, 16, d) + 50; uint32_t col = g_sport ? 0xFFE8644E : 0xFF9CC48A;
+  d2_shadow(cx - w / 2, y, w, 36, 6, 10, kxu_a(0x90000000, e)); d2_rrect(cx - w / 2, y, w, 36, 6, kxu_a(0xE6140E0B, e)); d2_rrect(cx - w / 2, y, 4, 36, 2, kxu_a(col, e));
+  d2_text(FONT_COND, 24, cx - w / 2 + 16, y + 3, t, kxu_a(col, e)); d2_text(FONT_SANS, 16, cx - w / 2 + 32 + d2_text_w(FONT_COND, 24, t), y + 9, d, kxu_a(UI_CREAM, e));
+}
 /* zegar na desce: prędkość w milach, wskazówka, nazwa auta */
 void cars_hud(void) {
   if (drive < 0 || captive) return;
-  Car *c = &cars[drive];
+  Car *c = &cars[drive]; mode_hud();
   float mph = fabsf(c->speed) * 1.9f * 2.237f, cx = UI_W - 122, cy = UI_H - 112, R = 78, a0 = -2.25f, sw = 4.5f;
   float v = kxu_to(kxu_id("mph", 0), mph, mph, 14), k = fminf(1, v / 80);
   char b[32]; int show = limMph && Gr && !S.maps[W.map].interior, over = mph > limMph + 4, blink = mph > limMph + 9 && fmodf(g_time, 0.5f) < 0.25f;
@@ -1668,7 +1682,7 @@ void cars_hud(void) {
   d2_circle(cx, cy, 7, UI_GOLD); d2_circle(cx, cy, 4, 0xFF2A1C12);
   snprintf(b, sizeof b, "%d", (int)(mph + 0.5f));
   d2_text_c(FONT_COND, 24, cx, cy + 24, b, 0xFFFFF4DA);
-  kxu_caps_c(FONT_BOLD, 10, cx, cy + 52, "mph", 0.2f, UI_GREY);
+  kxu_caps_c(FONT_BOLD, 10, cx, cy + 52, g_sport ? "mph · sport" : "mph · eko", 0.12f, g_sport ? 0xFFE8644E : 0xFF9CC48A);
   { /* paliwo: mały zegar po lewej; stan silnika widać i czuć (dym spod maski), a nie na ekranie */
     float gx = cx - R - 34, r = 26, gy = cy + 34, val = c->fuel / 100, vv = kxu_to(kxu_id("autozegar", 0), val, val, 5), b0 = -1.25f, bs = 2.5f, an2 = b0 + bs * vv; int low = val < 0.12f;
     d2_circle(gx, gy, r, 0xE0140E0B); d2_arc(gx, gy, r, 1.6f, 0, 7, low && fmodf(g_time, 0.8f) < 0.4f ? UI_RED : UI_GOLD);

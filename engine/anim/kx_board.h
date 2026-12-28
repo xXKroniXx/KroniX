@@ -48,9 +48,9 @@ V3 kxb_door_point(const KxSeat *s, V3 p, float open);                           
 /* Kierownica: jeden kąt [rad, + w lewo] obraca wieniec, dłonie z oczu i ręce postaci widzianej z zewnątrz, więc nic się nie rozjeżdża.
  * kxb_wheel_turn: z kąta kół; rusza się dokładnie wtedy co koła, ale szerzej (do KXB_LOCK), a przy małych skrętach czulej, żeby było to widać.
  * kxb_wheel_follow: wygładzenie dla auta gracza (ok. 0,05 s), ruch zaczyna się i kończy miękko.
- * kxb_wheel_at: kąt dłoni na wieńcu od poziomu w górę, dla lewej w odbiciu; spoczynek KXB_HOLD (prawie „za kwadrans trzecia”: nadgarstki zostają proste). */
+ * kxb_wheel_at: kąt dłoni na wieńcu od poziomu w górę, dla lewej w odbiciu; spoczynek KXB_HOLD (odrobinę poniżej środka koła: łokcie wiszą swobodnie, nadgarstki są proste). */
 #define KXB_LOCK 1.25f
-#define KXB_HOLD 0.26f
+#define KXB_HOLD -0.16f
 typedef struct { float angle, vel; int on; } KxWheel;
 float kxb_wheel_turn(float steer, float maxSteer);
 void kxb_wheel_follow(KxWheel *w, float target, float dt);

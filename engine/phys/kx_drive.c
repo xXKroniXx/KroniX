@@ -20,6 +20,7 @@ void kxv_tune(KxVehicle *v, const KxCarSpec *s, float mass, float g, float unit)
   float r = v->ratio[v->ngears - 1], w = s->vmax / v->wheelR * r, F = v->torque * kxv_torque(v, w / RPM) * r * 0.9f / v->wheelR - v->rollRes * mass * g;
   v->drag = fmaxf(F, mass * g * 0.01f) / (s->vmax * s->vmax); v->vmax = s->vmax;
   v->slipX = 0.13f; v->slipY = 0.15f; v->slide = 0.80f; /* opony diagonalne: miękkie, ślizgają się łagodnie i z ostrzeżeniem */
+  v->loadSens = 0.16f; v->relax = 0.45f / unit;
   v->on = 2; v->eng = v->rpmIdle * RPM; v->gear = 1; v->clutch = 1;
 }
 /* krzywa momentu (0..1) dla obrotów: płaska od dołu, po szczycie opada, za ograniczeniem nic */
@@ -56,12 +57,14 @@ static float powertrain(KxVehicle *v, float win, int nd, float dt, float *Iw) {
   if (v->manual) { pedal = fmaxf(0, thr); if (thr < 0) brk = fmaxf(brk, -thr); }
   else if (thr > 0) { if (sp < -0.5f) brk = fmaxf(brk, thr); else { pedal = thr; if (v->gear < 1 && v->shiftT <= 0) shift_to(v, 1); } }
   else if (thr < 0) { if (sp > 0.5f) brk = fmaxf(brk, -thr); else { pedal = -thr; if (v->gear > -1 && v->shiftT <= 0) shift_to(v, -1); } }
+  if (v->eco > 0) pedal *= 1 - 0.30f * v->eco;
+  if (v->limit > 0 && sp > 0 && v->gear >= 0) { pedal = fminf(pedal, cl((v->limit - sp) * 1.4f + 0.12f, 0, 1)); if (sp > v->limit + 0.5f && thr > 0) brk = fmaxf(brk, cl((sp - v->limit - 0.5f) * 0.12f, 0, 0.35f)); }
   v->gas += cl(pedal - v->gas, -9 * dt, 6 * dt); v->pedalB += cl(brk - v->pedalB, -10 * dt, 6.5f * dt);
   /* zmiana biegów: decyduje prędkość auta, nie chwilowe buksowanie */
   v->sinceShift += dt;
   if (v->shiftT > 0) { v->shiftT -= dt; if (v->shiftT <= 0) { v->shiftT = 0; v->gear = v->gearNext; v->clutch = 0; } }
   else if (!v->manual && v->gear >= 1 && v->on == 2) {
-    float w = sp / v->wheelR / RPM, now = w * v->ratio[v->gear - 1], up = v->rpmMax * (0.50f + 0.43f * v->gas);
+    float w = sp / v->wheelR / RPM, now = w * v->ratio[v->gear - 1], up = v->rpmMax * (0.50f + 0.43f * v->gas) * (1 - 0.16f * v->eco);
     if (v->gear < v->ngears && now > up && v->pedalB < 0.02f && w * v->ratio[v->gear] > v->rpmIdle * 1.35f && v->sinceShift > 0.7f && v->ground[2] + v->ground[3]) shift_to(v, v->gear + 1);
     else if (v->gear > 1 && v->pedalB > 0.25f) { if (sp < 1.2f) { v->gear = 1; v->locked = 0; v->clutch = 0; v->sinceShift = 0; } } /* hamując, wciska sprzęgło; jedynkę wrzuca przed samym zatrzymaniem */
     else if (v->gear > 1) { float lo = w * v->ratio[v->gear - 2], dn = fmaxf(v->rpmIdle * 1.45f, v->rpmMax * (0.22f + 0.20f * v->gas * v->gas)); if (now < dn && lo < up * 0.94f && lo < v->rpmMax * 0.9f && v->sinceShift > 0.5f) shift_to(v, v->gear - (v->gear > 2 && w * v->ratio[v->gear - 2] < v->rpmIdle * 1.2f ? 2 : 1)); }
@@ -144,7 +147,11 @@ void kxv_forces(KxVehicle *v, float dt) {
   v->speed = v3dot(b->v, fwd); v->lateral = v3dot(b->v, kxp_dir(v->body, v3(0, 0, 1)));
   /* kierownica: ramiona potrzebują chwili, wieniec sam wraca do prostej */
   float want = v->steerIn * kxv_steer_limit(v, v->speed), ds = want - v->steer, rate = (v->steerRate > 0 ? (fabsf(want) < fabsf(v->steer) && want * v->steer >= 0 ? 1.5f : 1) * (0.22f + kxv_steer_limit(v, v->speed) * v->steerRate) : 2.6f) * dt;
-  v->steer += cl(ds, -rate, rate);
+  if (v->steerRate > 0) { /* ręka rozpędza się i zwalnia; puszczoną kierownicę prostują same koła, tym mocniej, im szybciej jedzie auto */
+    float full = rate / dt, back = fabsf(want) < 0.01f ? 0.55f + 0.45f * cl(fabsf(v->speed) / 5, 0, 1) : 1, aim = cl(ds * 14, -full * back, full * back);
+    v->steerV += cl(aim - v->steerV, -full * dt / 0.16f, full * dt / 0.16f); if (aim * v->steerV < 0) v->steerV *= 1 - fminf(1, dt * 20);
+    float st = v->steerV * dt; if (fabsf(st) > fabsf(ds)) st = ds; v->steer += st;
+  } else { v->steerV = 0; v->steer += cl(ds, -rate, rate); }
   int nd = (v->driven & 1 ? 2 : 0) + (v->driven & 2 ? 2 : 0); float win = 0; for (int i = 0; i < 4; i++) if (v->driven >> (i >> 1) & 1) win += v->omega[i] / nd;
   float Iw, Td = powertrain(v, win, nd, dt, &Iw), hb = v->handbrake; v->rpm = cl(v->eng / RPM / v->rpmMax, 0, 1.1f);
   for (int i = 0; i < 4; i++) {
@@ -161,7 +168,7 @@ void kxv_forces(KxVehicle *v, float dt) {
     }
     float xv = cl((x - v->prevComp[i]) / dt, -2.5f, 2.5f); /* zawór tłumika: twarde uderzenia nie wybijają auta w powietrze */
     v->prevComp[i] = x; v->compress[i] = x; v->ground[i] = 1;
-    float Fz = v->k * x + v->c * (xv > 0 ? 0.75f : 1.25f) * xv; if (v->compress[s] > 0) Fz += v->antiroll * v->k * (x - v->compress[s]);
+    float Fz = v->k * x + v->c * (xv > 0 ? 0.75f : 1.25f) * xv; if (v->compress[s] > 0) Fz += (rear && v->antirollR > 0 ? v->antirollR : v->antiroll) * v->k * (x - v->compress[s]);
     if (Fz < 0) Fz = 0;
     if (x > v->rest * 0.92f) Fz += (x - v->rest * 0.92f) * v->k * 8; /* dobicie: twardy ogranicznik */
     V3 cp = v3add(mp, v3mul(down, t)); kxp_force(v->body, mp, v3mul(up, Fz));
@@ -169,7 +176,8 @@ void kxv_forces(KxVehicle *v, float dt) {
     float sm = 1, sr = 1; if (W->surface) { if (v->surfN <= 0) W->surface(W->ctx, cp.x, cp.y, cp.z, &v->surfMu[i], &v->surfRoll[i]); sm = v->surfMu[i] > 0 ? v->surfMu[i] : 1; sr = v->surfRoll[i] > 0 ? v->surfRoll[i] : 1; }
     float st = i < 2 ? v->steer : 0; V3 wf = kxp_dir(v->body, v3(cosf(st), 0, -sinf(st))); wf.y = 0; wf = v3norm(wf); V3 wr = v3(-wf.z, 0, wf.x), vc = kxp_point_vel(v->body, cp);
     float vl = v3dot(vc, wf), vs = v3dot(vc, wr), as = hb > 0.5f ? 0 : v->assist, flat = v->flat >> i & 1 ? 0.55f : 1; if (flat < 1) sr += 6;
-    float cap = v->mu * v->gripScale * sm * flat * Fz * (rear ? 1 + 0.08f * as : 1);
+    float over = Fz / fmaxf(1e-4f, quarter * G) - 1, ls = v->loadSens > 0 ? cl(1 - v->loadSens * over, 0.7f, 1.12f) : 1; /* dociążona opona trzyma mocniej, ale nie proporcjonalnie: przechył kosztuje przyczepność */
+    float cap = v->mu * v->gripScale * sm * flat * Fz * ls * (rear ? 1 + 0.08f * as : 1);
     /* pomoc: kierowca wyczuwa granicę, więc gaz i hamulec nie zabierają całej przyczepności bocznej */
     if (as > 0) {
       float room = sqrtf(fmaxf(0, cap * cap - v->fy[i] * v->fy[i])) * R, lim = room * 0.97f + (1 - as) * cap * R * 0.6f;
@@ -185,7 +193,9 @@ void kxv_forces(KxVehicle *v, float dt) {
     }
     v->omega[i] = wn; v->spin[i] += wn * dt;
     float Fy = q > 1e-5f ? -cap * grip_curve(q, v->slide) * qy / q : 0, my = fabsf(vs) * quarter / dt; if (fabsf(Fy) > my) Fy = Fy > 0 ? my : -my; /* nie przestrzeliwać zera */
-    v->fy[i] += (Fy - v->fy[i]) * fminf(1, dt * 30);
+    /* opona potrzebuje kawałka drogi, żeby się ułożyć: siła boczna przychodzi z opóźnieniem, wyraźnym przy małej prędkości */
+    if (v->relax > 0) { v->fy[i] += (Fy - v->fy[i]) * fminf(1, dt * (6 + fabsf(vl) / v->relax)); if (fabsf(vl) > 0.8f && fabsf(v->fy[i]) < fabsf(Fy)) Fy = v->fy[i]; }
+    else v->fy[i] += (Fy - v->fy[i]) * fminf(1, dt * 30);
     float skid = sqrtf((wn * R - vl) * (wn * R - vl) + vs * vs); v->slip[i] = q > 0.95f && skid > 0.5f ? cl((q - 0.95f) * 0.8f, 0, 1) * cl(skid / 2.0f, 0, 1) : 0;
     Fx -= v->rollRes * sr * Fz * cl(vl / 0.06f, -1, 1) + (sr > 1 ? (sr - 1) * v->rollRes * Fz * vl * 0.06f : 0);
     /* siła nieco nad stykiem: realny przechył bez łatwego dachowania */

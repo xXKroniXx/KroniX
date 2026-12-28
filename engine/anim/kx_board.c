@@ -56,7 +56,7 @@ float kxb_wheel_turn(float steer, float maxSteer) {
   float x = maxSteer > 0 ? steer / maxSteer : 0; x = x < -1 ? -1 : x > 1 ? 1 : x; return KXB_LOCK * x * (1.5f - 0.5f * fabsf(x));
 }
 float kxb_wheel_at(int right, float angle) { /* dłoń jedzie z wieńcem; ta, która schodzi na sam dół, czeka i przepuszcza go przez palce */
-  float a = KXB_HOLD + (right ? angle : -angle), lo = -0.86f, r = 0.30f; return a < lo ? lo - r * tanhf((lo - a) / r) : a;
+  float a = KXB_HOLD + (right ? angle : -angle), lo = -1.00f, r = 0.30f; return a < lo ? lo - r * tanhf((lo - a) / r) : a;
 }
 void kxb_wheel_grip(const KxSeat *s, int right, float angle, V3 *p, V3 *bar) {
   float k = right ? 1.0f : -1.0f, a = kxb_wheel_at(right, angle), u = k * cosf(a) * s->wheelR, v = sinf(a) * s->wheelR, ct = cosf(s->wheelTilt), st = sinf(s->wheelTilt);
