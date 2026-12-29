@@ -806,7 +806,21 @@ float people_rail_speed(int i);
 int people_rail_ok(int i);
 void people_rail_set(int i, V3 at, float yaw, int pose, int jump);
 int people_rail_at(int i, V3 *at, float *yaw);
+void weapons_dress(void);                                  /* rękawy bohatera po zmianie ubrania */
+/* stroje.c: garderoba bohatera */
+int stroj_klasa(void);                                     /* 0 robociarz .. 4 najlepszy dom mody */
+int stroj_ile(void); const char *stroj_nazwa(int k); int stroj_mam(int k);
+void stroj_daj(int k); void stroj_zaloz(int k); void stroj_update(void); void stroj_szafa(void); void stroj_sklep(const char *kto, const char *co, int gdzie);
+int garage_ile(void); /* ile aut należy do bohatera */
+int garage_kup(int type, int col);                         /* auto z salonu: od razu przy krawężniku; 0 = nie wyszło */
 void people_rail_free(int i, int toStreet);
+int people_in_new(const Osoba *o, int hat, const char *typ); /* ktoś we wnętrzu; dalej jak people_rail_* */
+void people_in_act(int i, int clip, int prop, int how /* 0 stoi, 1 leży, 2 siedzi */);
+int people_in_front(float r); void people_in_role(int i, const char *r); int people_in_sex(int i);
+void people_in_name(int i, char *b, int n);
+void people_in_say(int i, const char *line);
+void people_in_look(int i, float t);
+void people_in_flee(int i);
 void hud_info(const char *s);             /* wąska tabliczka z informacją, bez klawisza */
 int people_talk_near(void);               /* ktoś, z kim można zamienić słowo */
 int people_talk(void);
@@ -861,6 +875,7 @@ void combat_update(void);
 void combat_draw_view(void);
 float combat_guard(void); /* 0..1 garda gracza (PPM z pustymi rękami) */
 float combat_aim(void);   /* 0..1 celowanie z broni (PPM) */
+void combat_schowaj(void); float combat_schowana(void); /* broń pod marynarką: 0 w ręku .. 1 schowana */
 void combat_ent_update(Ent *e);
 int combat_sight(float dist, int run);
 int world_reachable_spot(float *x, float *z, float min);

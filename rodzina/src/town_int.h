@@ -18,6 +18,7 @@ uint32_t H32(int a, int b, int c);
 #define TAG_MESHONLY -2 /* odświeżana jest sama siatka: światła, rekwizyty i drzwi zostają, jak są */
 void city_tag(int tag);
 void city_drop_tag(int tag);
+int city_tag_now(void);
 /* kind: 0 zwykłe, 1 neon, 2 ogień, 3 latarnia (stożek), 4 lampa ostrzegawcza, 5 iluminacja */
 void addlight(float x, float y, float z, float r, float g, float b, float rad, int kind);
 void add_seat(float x, float z, float yaw, float h);
@@ -44,6 +45,8 @@ int town_bld_at(int x, int z);      /* indeks budynku albo -1 */
 float town_terrain(float x, float z);
 const char *town_street_name(float x, float z, int ns); /* nazwa ulicy N–S / E–W w tym punkcie albo NULL */
 float bld_height(const CBld *b);
+int bld_door_x(int i, float *dx);
+extern int bld_door_fast;
 int bld_door(int i, float *x, float *z, float *nx, float *nz); /* drzwi od ulicy: punkt na progu i normalna */
 int bld_class(int i); /* BC_*: do czego służy budynek */
 enum { BC_HOME, BC_SHOP, BC_OFFICE, BC_PLANT, BC_FUN, BC_CIVIC, BC_RICHHOME, BC_OTHER };
@@ -78,6 +81,14 @@ void bld_far(int i);               /* z daleka */
 void bld_box(int i);               /* sylwetka na horyzont (nowe miasto) */
 void bld_local(const CBld *b, CBld *o); /* ten sam dom w układzie własnym: róg w (0,0), front ku +z */
 void bld_scan(int i);              /* kolizje i sklepy */
+/* otwory elewacji (nowe miasto): spis i ściana z prawdziwymi dziurami; układ domu: środek (0,0), front ku +z, y od progu domu */
+enum { BO_WIN, BO_SHOP, BO_DOOR, BO_FROST, BO_GATE };
+enum { BLD_NOPEN = 1024 };
+typedef struct { u8 side /* 0 tył, 1 front, 2 lewa, 3 prawa */, kind, flip; uint32_t col; float a, b, y0, y1, p; } BldOpen; /* a..b wzdłuż x (tył, front) albo z; p: płaszczyzna szyby albo skrzydła */
+int bld_open_scan(int i, BldOpen *v, int max);
+void bld_open_set(const u8 *(*cb)(int i, const BldOpen **v, int *n)); /* cb zwraca, które otwory są prawdziwe, albo NULL */
+typedef struct { float a, b, door; int sign; } BldUnit;
+int bld_units(int i, BldUnit *u);  /* lokale handlowe na parterze, wzdłuż x w układzie domu */
 void deco_build(int i, int lod);
 void deco_scan(int i);
 void deco_dynamic(void);
@@ -136,6 +147,9 @@ int room_windows(const MapDef *m);
 int room_brick(const MapDef *m, int c);
 int room_wall_window(const MapDef *m, int tx, int tz, int nx, int nz);
 const RoomStyle *room_style(const MapDef *m);
+RoomStyle room_style_of(int th, uint32_t h);
+int room_hang_md(int th, uint32_t h);   /* model na ścianę (MD_W*) albo -1 */
+int room_small_md(int th, uint32_t h);  /* drobiazg na podłogę */
 int room_table(const MapDef *m, uint32_t h);
 void room_dress(MapDef *m, int mi);
 void room_decor_begin(MapDef *m);

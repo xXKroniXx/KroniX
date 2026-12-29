@@ -12,7 +12,6 @@
 #include <string.h>
 
 enum { HAT_NONE, HAT_FEDORA, HAT_CAP, HAT_POLICE, HAT_TOQUE, HAT_CLOCHE, HAT_TOP, HAT_SCARF };
-enum { TOP_SUIT, TOP_VEST, TOP_SHIRT, TOP_COAT, TOP_DRESS, TOP_APRON, TOP_UNIFORM, TOP_CASSOCK, TOP_BARE };
 
 typedef struct {
   const char *name;
@@ -95,7 +94,8 @@ static const CharParam CP[] = {
 #define NVAR 96              /* tylu różnych przechodniów naraz w pamięci karty */
 #define NTYPES (NCP + NVAR)
 static CharParam VP[NVAR];
-static const CharParam *cparam(int t) { return t < NCP ? &CP[t] : &VP[t - NCP]; }
+static CharParam DP; static int dressT = -1; /* przebrana postać */
+static const CharParam *cparam(int t) { return t == dressT ? &DP : t < NCP ? &CP[t] : &VP[t - NCP]; }
 
 /* ---------------------------------------------------------------- modele z assets/people/ludzie.bin
  * Plik tworzy tools/people/people.py z anatomicznej siatki MakeHuman (CC0): głowa każdej postaci osobno, stroje wspólne dla
@@ -623,6 +623,17 @@ int human_variant(int kind, unsigned seed, int cold) {
   build_type(NCP + k);
   ruch_forget(NCP + k);
   return NCP + k;
+}
+int human_dress(int type, const HumanStroj *s) {
+  static Part acc0; static int out0; if (type < 0 || type >= NCP || !HT[type].hpos || !nXH) return 0; HType *h = &HT[type]; /* acc0, out0: to, co postać miała z obsady */
+  if (dressT < 0) { acc0 = h->acc; out0 = h->outfit; } else if (dressT != type) return 0;
+  h->acc = acc0; h->outfit = out0; dressT = type; DP = CP[type];
+  if (s) {
+    int of = outfit_find(s->key); if (of < 0) { fprintf(stderr, "brak stroju %s\n", s->key); return 0; } h->outfit = of; DP.top = s->top; DP.topc = s->topc; DP.top2 = s->top2; DP.pants = s->pants; DP.shirt = s->shirt; DP.tie = s->tie; DP.shoes = s->shoes; DP.hatc = s->hatc; DP.band = s->band; DP.cloth = s->cloth;
+    if (s->hat != 'f') { const XHead *b = NULL; int bs = 1 << 20; for (int i = 0; i < nXH; i++) { const XHead *y = &XH[i]; if (y->hat != s->hat || strncmp(s->key, y->body, 2) || y->race != 'w' || y->age > 45) continue; int d = 0; for (int k = 0; k < nHV * 3; k += 7) d += abs(y->b.hpos[k] - h->hpos[k]) >> 4; if (d < bs) { bs = d; b = y; } } if (b) h->acc = b->b.acc; } /* kaszkiet z najbardziej podobnej głowy */
+  }
+  for (int i = 0; i < 3; i++) if (h->lod[i].vao) gm_free(&h->lod[i]);
+  h->hand = hand_of(h->outfit); build_type(type); ruch_forget(type); return 1;
 }
 int human_variant_far(int kind, unsigned seed, int cold) { /* ktoś w głębi ulicy: pożycza wygląd już zbudowanej postaci tego rodzaju; z bliska dostanie własny (human_variant) */
   int c[NVAR], n = 0; cold = cold > 0;

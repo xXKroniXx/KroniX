@@ -44,6 +44,7 @@ const MPlace *mi_place(const char *id);
 const char *mi_street(float x, float z, int k); /* k-ta nazwa ulicy w tym miejscu (na skrzyżowaniu są dwie) albo NULL */
 const char *mi_zone_name(float x, float z);
 void mi_rebuild(float x, float z);
+int mi_loaded(float x, float z);
 int mi_stale(float x, float z);
 int mi_ray(V3 a, V3 b, KxRayHit *h);
 void mi_road_style(void *ctx, const KxRoads *r, int e, KxrStyle *s);

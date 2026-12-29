@@ -41,8 +41,31 @@ static void shell_mesh(MB *b, float r, float l, uint32_t hull) {
   if (hull) { mb_paint(hull, L_LINEN); mb_cyl_z(b, v3(0, 0, -l * 0.16f), r * 0.98f, l * 0.50f, 12, 3); }
 }
 
+void weapons_dress(void) { /* rękawy z ubrania bohatera; wołane też po przebraniu */
+  int hero = human_find("vincenzo"); MB b; mb_init(&b);
+  for (int left = 0; left < 2; left++) {
+    if (SLEEVE[left].vao) gm_free(&SLEEVE[left]); if (SLEEVEB[left].vao) gm_free(&SLEEVEB[left]); if (!left && SLEEVEX.vao) gm_free(&SLEEVEX);
+    { /* oś rękawa kładzie się na osi przedramienia, mankiet zachodzi na nadgarstek */
+      mb_reset(&b); human_sleeve_mesh(hero, left, 0, 1.75f, &b); if (!b.n) continue;
+      float s = left ? -1.0f : 1.0f; SLEEVE[left] = gm_upload(&b);
+      V3 c0 = end_center(&b, 1, 0.020f), c1 = end_center(&b, 0, 0.040f), st = v3(HAND_STUB[0] * s, HAND_STUB[1], HAND_STUB[2]), ax = v3(HAND_WRIST_AXIS[0] * s, HAND_WRIST_AXIS[1], HAND_WRIST_AXIS[2]);
+      V3 z = v3norm(v3sub(c1, c0)), cr = v3cross(z, ax); float q[4] = {cr.x, cr.y, cr.z, 1 + v3dot(z, ax)}, n = 1 / sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+      for (int k = 0; k < 4; k++) q[k] *= n;
+      { /* skóra na łokciu: przejście na 9 cm */
+        float ez = human_elbow_at(hero, 1.75f), lo[2] = {9, 9}, hi[2] = {-9, -9}; MB e; mb_init(&e); memcpy(mb_push(&e, b.n), b.v, sizeof(Vert) * (size_t)b.n);
+        for (int i = 0; i < e.n; i++) {
+          Vert *v = &e.v[i]; float w = (v->p[2] - ez) / 0.09f + 0.5f; w = CLAMP(w, 0, 1); v->bone = 0; v->bone2 = 1; v->w2 = (uint8_t)(w * w * (3 - 2 * w) * 255);
+          if (fabsf(v->p[2] - ez) < 0.03f) for (int k = 0; k < 2; k++) { lo[k] = fminf(lo[k], v->p[k]); hi[k] = fmaxf(hi[k], v->p[k]); }
+        }
+        ELB[left] = v3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, ez); UPL[left] = c1.z - ez; SLEEVEB[left] = gm_upload(&e); mb_free(&e);
+      }
+      if (!left) { float zm = c0.z + (c1.z - c0.z) * 0.5f; for (int i = 0; i < b.n; i++) { float d = b.v[i].p[2] - zm; if (d > 0) b.v[i].p[2] += d * 1.6f; } SLEEVEX = gm_upload(&b); }
+      st = v3sub(st, v3mul(ax, 0.032f)); SLV[left] = m4_mul(m4_translate(st.x, st.y, st.z), m4_mul(kxq_mat(q, v3(0, 0, 0)), m4_translate(-c0.x, -c0.y, -c0.z)));
+    }
+  }
+  mb_free(&b);
+}
 void weapons_build(void) {
-  int hero = human_find("vincenzo");
   MB b;
   mb_init(&b);
   for (int p = 0; p < P_N; p++) {
@@ -64,24 +87,8 @@ void weapons_build(void) {
     uint8_t *s4 = NULL; mb_reset(&b); hand_part(&b, &s4); if (left) { mirror(&b); for (int i = 0; s4 && i + 2 < b.n; i += 3) for (int c = 0; c < 4; c++) { uint8_t t = s4[i * 4 + c]; s4[i * 4 + c] = s4[i * 4 + 8 + c]; s4[i * 4 + 8 + c] = t; } }
     if (b.n) HAND[left] = gm_upload_skin(&b, s4);
     free(s4);
-    { /* oś rękawa kładzie się na osi przedramienia, mankiet zachodzi na nadgarstek */
-      mb_reset(&b); human_sleeve_mesh(hero, left, 0, 1.75f, &b); if (!b.n) continue;
-      float s = left ? -1.0f : 1.0f; SLEEVE[left] = gm_upload(&b);
-      V3 c0 = end_center(&b, 1, 0.020f), c1 = end_center(&b, 0, 0.040f), st = v3(HAND_STUB[0] * s, HAND_STUB[1], HAND_STUB[2]), ax = v3(HAND_WRIST_AXIS[0] * s, HAND_WRIST_AXIS[1], HAND_WRIST_AXIS[2]);
-      V3 z = v3norm(v3sub(c1, c0)), cr = v3cross(z, ax); float q[4] = {cr.x, cr.y, cr.z, 1 + v3dot(z, ax)}, n = 1 / sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
-      for (int k = 0; k < 4; k++) q[k] *= n;
-      { /* skóra na łokciu: przejście na 9 cm */
-        float ez = human_elbow_at(hero, 1.75f), lo[2] = {9, 9}, hi[2] = {-9, -9}; MB e; mb_init(&e); memcpy(mb_push(&e, b.n), b.v, sizeof(Vert) * (size_t)b.n);
-        for (int i = 0; i < e.n; i++) {
-          Vert *v = &e.v[i]; float w = (v->p[2] - ez) / 0.09f + 0.5f; w = CLAMP(w, 0, 1); v->bone = 0; v->bone2 = 1; v->w2 = (uint8_t)(w * w * (3 - 2 * w) * 255);
-          if (fabsf(v->p[2] - ez) < 0.03f) for (int k = 0; k < 2; k++) { lo[k] = fminf(lo[k], v->p[k]); hi[k] = fmaxf(hi[k], v->p[k]); }
-        }
-        ELB[left] = v3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, ez); UPL[left] = c1.z - ez; SLEEVEB[left] = gm_upload(&e); mb_free(&e);
-      }
-      if (!left) { float zm = c0.z + (c1.z - c0.z) * 0.5f; for (int i = 0; i < b.n; i++) { float d = b.v[i].p[2] - zm; if (d > 0) b.v[i].p[2] += d * 1.6f; } SLEEVEX = gm_upload(&b); }
-      st = v3sub(st, v3mul(ax, 0.032f)); SLV[left] = m4_mul(m4_translate(st.x, st.y, st.z), m4_mul(kxq_mat(q, v3(0, 0, 0)), m4_translate(-c0.x, -c0.y, -c0.z)));
-    }
   }
+  weapons_dress();
   mb_reset(&b); shell_mesh(&b, 5.9f * MMU, 23 * MMU, 0); SHELL[0] = gm_upload(&b);
   mb_reset(&b); shell_mesh(&b, 10.2f * MMU, 62 * MMU, 0xFF9A2A20); SHELL[1] = gm_upload(&b);
   SHELL[2] = PART[P_COLT_M];

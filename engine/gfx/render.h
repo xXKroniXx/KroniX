@@ -91,6 +91,7 @@ void mb_colorize_ao(MB *b, float (*ao)(float x, float y, float z));
 
 GMesh gm_upload(const MB *b);              /* statyczna: łączy powtórzone wierzchołki i dodaje indeksy (gładkie siatki: ~5x mniej pracy i pamięci GPU) */
 GMesh gm_upload_raw(const MB *b);          /* bez sklejania: do siatek wysyłanych w trakcie gry (strumieniowanie), gdy liczy się czas klatki */
+GMesh gm_upload_indexed(const Vert *v, int nv, const uint32_t *ix, int ni); /* gotowe indeksy (kx_batch) */
 /* gotowa siatka z indeksami w kilku poziomach szczegółu na wspólnym buforze wierzchołków (postacie, pojazdy z plików) */
 void gm_upload_lods(GMesh *out, int nlod, const Vert *v, int nv, const uint16_t *const *idx, const int *ni, const uint8_t *skin4);
 /* skin4: po 4 bajty na wierzchołek (trzecia i czwarta kość, ich wagi 0..255; reszta wagi należy do Vert.bone i bone2); NULL = dwie kości wystarczą */
@@ -207,6 +208,7 @@ void r_set_night(float k); /* 0 = dzień, 1 = noc: mnożnik emisji wierzchołkó
 /* odrzucanie obiektów spoza kadru (płaszczyzny z bieżącej kamery, po r_frame_begin) */
 int r_visible_box(float x0, float y0, float z0, float x1, float y1, float z1);
 int r_visible_sphere(float x, float y, float z, float r);
+V3 r_eye(void); /* położenie kamery bieżącej klatki */
 float r_fog_far(void); /* odległość, za którą mgła całkiem zakrywa świat (do skracania zasięgu rysowania) */
 /* statystyki ostatniej klatki: wywołania rysowania, trójkąty, aktywna skala renderu w % */
 void r_stats(int *draws, int *tris, int *scale);
@@ -292,6 +294,19 @@ enum { MK_PLAIN, MK_METAL, MK_SKIN, MK_CLOTH, MK_HAIR, MK_ROAD /* jezdnia: śnie
 #define R_NBOX 6
 void r_dry_clear(void);
 void r_dry_box(float x, float z, float yaw, float hx, float hz, float y0, float y1);
+/* Pokoje w otwartym świecie: piętro domu to obrócona bryła z siatką światła R_ROOMN x R_ROOMN (wiersz po wierszu od -z, od -x): rgb = lampy, a = światło
+ * dzienne z okien, oba jako pierwiastek (0..255 -> 0..1). W środku nie działa niebo, deszcz ani lampy z ulicy. Bryły zostają, dopóki się ich nie zmieni.
+ * r_rooms_use(1) włącza szukanie pokoju przy rysowaniu tego, co może stać w środku (wnętrza, ludzie, rekwizyty); dla całego miasta lepiej je wyłączyć. */
+#define R_NROOM 12
+#define R_ROOMN 48
+#define R_ROOMOUT 8  /* wnęki przed drzwiami w jednym piętrze */
+#define R_NWNEK 16   /* wnęki najbliższe oku, o których wie shader */
+void r_room(int slot, float x, float z, float yaw, float hx, float hz, float y0, float y1);
+void r_room_off(int slot);
+void r_room_out(int slot, const float (*box)[5], int n); /* wnęki w bryle piętra, które należą do ulicy (drzwi cofnięte w głąb domu): x0, x1, z0, z1 w skali -1..1 i góra w świecie */
+void r_room_light(int slot, const uint8_t *rgba);
+void r_rooms_use(int on);
+int r_room_at(float x, float y, float z); /* numer piętra, w którym leży punkt, albo -1 */
 /* Mapa spływu wody (rg: 2 bajty na punkt, perUnit punktów na jednostkę świata, od x0, z0): r = skłonność do zbierania wody
  * (0 nigdy .. 255 rynsztok), g = kierunek spływu: 0 brak, 64 +x, 128 -x, 192 +z, 255 -z. Drobne zagłębienia dodaje shader.
  * Bez mapy wszędzie jest średnio (0.36). r_puddle_at: 0..1 tafla wody w punkcie, to samo co widać na ekranie. */

@@ -1,6 +1,7 @@
 /* Walka FPP: bronie gracza (naboje: pociski.c), widok broni, HUD, sztuczna inteligencja
  * przeciwników i sojuszników (wykrywanie, pościg po siatce, strzelanie). */
 #include "engine.h"
+#include "lokale.h"
 #include "kx_nav.h"
 
 const char *WPN_NAMES[WPN_COUNT] = {"Pięści", "Colt 1911", "Strzelba", "Thompson"};
@@ -23,6 +24,7 @@ static struct {
   int guardT, blockT;  /* od ilu klatek trwa garda; odrzut po bloku */
   int hand, combo, comboT, hitIn; /* bijąca ręka, numer ciosu w serii, chwila trafienia */
   float raise, guard, aim;
+  int calm; float hol;  /* ile klatek spokoju brakuje do schowania broni pod marynarkę; 0 w ręku .. 1 schowana */
 } C;
 #define PUNCH_T 16
 
@@ -198,7 +200,9 @@ static float player_shot(float spreadYaw, float spreadPitch, int dmg, float rang
 
 /* wymiana ciosów: czy gracz trzyma gardę i czy celuje z broni */
 float combat_guard(void) { return station_holding() ? 0 : C.guard; }
-float combat_aim(void) { return H.weapon != WPN_FISTS && !station_holding() ? C.aim : 0; }
+void combat_schowaj(void) { C.calm = 0; C.hol = 1; } /* siada do stolika, wchodzi do kościoła */
+float combat_schowana(void) { return Mi && H.weapon != WPN_FISTS ? C.hol : 0; }
+float combat_aim(void) { return H.weapon != WPN_FISTS && !station_holding() && C.hol < 0.5f ? C.aim : 0; }
 /* cios wręcz w gracza: garda od przodu zbija większość siły, uniesiona w ostatniej chwili (paruje) odrzuca napastnika */
 static void melee_hit_player(Ent *e, int dmg) {
   float dx = e->x - W.px, dz = e->z - W.pz, d = sqrtf(dx * dx + dz * dz) + 1e-4f;
@@ -244,7 +248,7 @@ static void fire(void) {
     H.clip[w]--;
     C.flashT = 4; C.since = 0;
 
-    alert_noise(W.px, W.pz, 16.0f);
+    alert_noise(W.px, W.pz, 16.0f); lok_strzal();
     if (!S.maps[W.map].interior) { streetlife_scare(W.px, W.pz, 15); cars_scare(W.px, W.pz); law_crime(CR_SHOT, W.px, W.pz); }
   } else { /* cios: lewy, prawy, a co trzeci to sierpowy; trafia dopiero po wyproście ręki */
     if (C.comboT <= 0) C.combo = 0;
@@ -310,6 +314,11 @@ void combat_update(void) {
     int hook = C.combo % 3 == 0;
     float t = player_shot(0, 0, WD[WPN_FISTS].dmg * (hook ? 19 : 10) / 10, WD[WPN_FISTS].range);
     if (t < WD[WPN_FISTS].range) { sfx_play(SFX_PUNCH); C.kick = hook ? 10 : 6; }
+  }
+  { /* w spokojnym mieście broń wędruje pod marynarkę; wyciąga ją celowanie, strzał albo zmiana broni */
+    int ruch = in.held[BTN_AIM] || in.pressed[BTN_FIRE] || in.pressed[BTN_W1] || in.pressed[BTN_W2] || in.pressed[BTN_W3] || in.pressed[BTN_W4] || in.pressed[BTN_WNEXT] || in.pressed[BTN_WPREV] || in.pressed[BTN_RELOAD] || C.reloadT > 0;
+    if (!Mi || H.weapon == WPN_FISTS || world_enemies_alive() || C.since < 60) { C.calm = 360; if (H.weapon == WPN_FISTS || !Mi) C.hol = 0; } else if (ruch) C.calm = 360; else if (C.calm > 0) C.calm--;
+    int byla = C.hol > 0.5f; C.hol = CLAMP(C.hol + (C.calm ? -0.11f : 0.045f), 0, 1); if (byla && H.weapon != WPN_FISTS) { in.pressed[BTN_FIRE] = 0; if (WD[H.weapon].autof) in.held[BTN_FIRE] = 0; if (C.calm == 360 && C.hol > 0.8f) sfx_play(SFX_RELOAD); }
   }
   /* zmiana broni */
   int want = -1;
@@ -569,7 +578,7 @@ void combat_draw_view(void) {
   float reload = 0, swap = 0;
   if (C.reloadT > 0) reload = C.reloadF + fmaxf(g_alpha, 0.01f);
   if (C.swapT > 0) swap = C.swapT / 12.0f;
-  float low = fmaxf(fmaxf(station_lower(), przejscie_stow()), CLAMP(plyw_wade() * 2 - 0.9f, 0, 1)); if (low > 0.93f) return; swap = fmaxf(swap, low); /* w ręku pistolet dystrybutora */
+  float low = fmaxf(fmaxf(station_lower(), fmaxf(przejscie_stow(), Mi ? C.hol : 0)), CLAMP(plyw_wade() * 2 - 0.9f, 0, 1)); if (low > 0.93f) return; swap = fmaxf(swap, low); /* w ręku pistolet dystrybutora */
   /* cios: krótki zamach, szybki wyprost, wolniejszy powrót */
   float pt = C.punchT > 0 ? (PUNCH_T - C.punchT + g_alpha) / PUNCH_T : 1, punch = pt < 0.12f ? -pt / 0.12f * 0.6f : pt < 0.36f ? (pt - 0.12f) / 0.24f : pt < 1 ? (1 - pt) / 0.64f : 0;
   if (punch > 0) punch = punch * punch * (3 - 2 * punch);

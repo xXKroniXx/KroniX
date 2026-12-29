@@ -531,6 +531,14 @@ void gm_upload_lods(GMesh *out, int nlod, const Vert *v, int nv, const uint16_t 
 GMesh gm_upload(const MB *b) { return upload(b, 1, NULL); }
 GMesh gm_upload_skin(const MB *b, const uint8_t *skin4) { return upload(b, 1, skin4); }
 GMesh gm_upload_raw(const MB *b) { return upload(b, 0, NULL); }
+GMesh gm_upload_indexed(const Vert *v, int nv, const uint32_t *ix, int ni) {
+  GMesh g; memset(&g, 0, sizeof g); MB m = {(Vert *)v, nv, nv};
+  glGenVertexArrays(1, &g.vao); glGenBuffers(1, &g.vbo); glBindVertexArray(g.vao); glBindBuffer(GL_ARRAY_BUFFER, g.vbo); glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)sizeof(Vert) * nv, v, GL_STATIC_DRAW); setup_attribs();
+  glGenBuffers(1, &g.ebo); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, g.ebo); g.wide = nv > 65535;
+  uint16_t *s16 = g.wide ? NULL : (uint16_t *)malloc(2 * (size_t)(ni + 1)); if (s16) for (int i = 0; i < ni; i++) s16[i] = (uint16_t)ix[i]; else g.wide = 1;
+  glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)ni * (s16 ? 2 : 4), s16 ? (const void *)s16 : (const void *)ix, GL_STATIC_DRAW); free(s16); glBindVertexArray(0);
+  g.n = g.ni = ni; bounds(&g, &m); return g;
+}
 /* Siatka strumieniowana: sklejanie przez małą pamięć podręczną i trójkąty ułożone od największych, więc z daleka albo do mapy cieni
  * rysuje się tylko początek bufora (nmid, nbig). Przygotowanie idzie porcjami, a wysłanie osobno, więc gra rozkłada je na kolejne klatki. */
 static struct { Vert *v; uint32_t *ix, *ox; uint8_t *cl; int cap, nt, cnt[3], keep; uint32_t nu; float b0[3], b1[3]; } SP;

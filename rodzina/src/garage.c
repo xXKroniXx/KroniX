@@ -170,6 +170,13 @@ int garage_marker(int k, float *x, float *z) {
   return 1;
 }
 
+int garage_ile(void) { int n = 0; for (int k = 0; k < MAXOWN; k++) n += own[k].used != 0; return n; }
+int garage_kup(int type, int col) { /* salon w nowym mieście: auto kupuje się wprost z sali, a czeka przy krawężniku */
+  VehInfo v; int k = 0; while (k < MAXOWN && own[k].used) k++; if (!cars_spec(type, &v)) return 0; if (k >= MAXOWN) { ui_toast("Masz już sześć aut. Sprzedaj któreś w warsztacie"); sfx_play(SFX_CANCEL); return 0; }
+  if (H.gold < v.price) { sfx_play(SFX_CANCEL); ui_toast("Za mało gotówki"); return 0; } H.gold -= v.price; sfx_play(SFX_CHEST); own[k] = (Own){1, type, col, 2, 100, 0, 0, 0, -1, {0}}; own[k].ex.used = 1; own[k].ex.fuel = 100; put_out(&own[k], 1);
+  char b[128]; snprintf(b, sizeof b, "%s jest twój. Kluczyki w stacyjce, stoi przy krawężniku", v.name); ui_toast(b); autosave_request(); return 1;
+}
+
 /* ---------------------------------------------------------------- ekran salonu i warsztatu */
 enum { A_NONE, A_BUY, A_OUT, A_FIX, A_PAINT, A_SELL, A_LEGAL };
 static Own *list(int k, int *n) { /* auta w warsztacie: własne, na końcu kradzione */

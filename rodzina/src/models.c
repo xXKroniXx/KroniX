@@ -372,12 +372,11 @@ static void m_gramophone(void) {
   cyl(0.08f, 0.25f, 0.08f, 0.02f, 0.16f, 0.18f, 12, 0);
 }
 static void m_counter(void) {
-  PNT(0xFF5A3A22, L_WOOD_LIGHT);
-  box(-0.5f, 0, -0.2f, 0.5f, 0.52f, 0.2f);
-  PNT(0xFF2A1A10, L_WOOD);
-  rbx(-0.52f, 0.52f, -0.22f, 0.52f, 0.56f, 0.22f, 0.01f);
-  PNT(0xFFC8A040, L_BRASS);
-  rbx(0.1f, 0.56f, -0.1f, 0.38f, 0.74f, 0.12f, 0.02f);
+  /* front z trzema płycinami (-z), cokół, gzyms i gruby blat; od strony sprzedawcy półka */
+  PNT(0xFF6E4A30, L_WOOD); box(-0.5f, 0.05f, -0.17f, 0.5f, 0.50f, -0.145f); box(-0.5f, 0, -0.15f, -0.475f, 0.50f, 0.17f); box(0.475f, 0, -0.15f, 0.5f, 0.50f, 0.17f); box(-0.475f, 0.02f, -0.145f, 0.475f, 0.045f, 0.16f); box(-0.475f, 0.26f, -0.145f, 0.475f, 0.28f, 0.14f);
+  PNT(0xFF3A2618, L_WOOD); box(-0.5f, 0, -0.155f, 0.5f, 0.05f, -0.13f);
+  for (int k = 0; k < 3; k++) { float a = -0.485f + k * 0.3235f, b = a + 0.3235f; PNT(0xFF7E5638, L_WOOD); box(a, 0.05f, -0.185f, a + 0.035f, 0.50f, -0.17f); box(b - 0.035f, 0.05f, -0.185f, b, 0.50f, -0.17f); box(a + 0.035f, 0.05f, -0.185f, b - 0.035f, 0.10f, -0.17f); box(a + 0.035f, 0.44f, -0.185f, b - 0.035f, 0.50f, -0.17f); PNT(0xFF5E3E28, L_WOOD); rbx(a + 0.062f, 0.127f, -0.180f, b - 0.062f, 0.413f, -0.169f, 0.006f); }
+  PNT(0xFF3E2A1C, L_WOOD); box(-0.5f, 0.50f, -0.195f, 0.5f, 0.52f, 0.18f); PNT(0xFF4A3222, L_WOOD); rbx(-0.505f, 0.52f, -0.215f, 0.505f, 0.56f, 0.205f, 0.008f);
 }
 static void m_safe(void) {
   PNT(0xFF2A2E34, L_METAL);
@@ -774,6 +773,10 @@ void models_build(void) {
     M_ = &MODEL_MB[i];
     mb_paint(0xFFFFFFFF, L_WHITE);
     if (SCAN_OF[i] && scan_model(SCAN_OF[i], M_)) { /* gotowe */ } else if (fn[i]) fn[i](); else if (i >= MD_COFFEETABLE) meble_build(i, M_); else furniture_build(i, M_);
+    if (i == MD_WARDROBE || i == MD_DRESSER) { /* ciemne wnętrze: przez szpary skanu nie widać ściany */
+      float a[3] = {9, 9, 9}, b[3] = {-9, -9, -9}; for (int k = 0; k < M_->n; k++) for (int c = 0; c < 3; c++) { a[c] = fminf(a[c], M_->v[k].p[c]); b[c] = fmaxf(b[c], M_->v[k].p[c]); }
+      float w = (b[0] - a[0]) * 0.055f, d = (b[2] - a[2]) * 0.14f, h = b[1] - a[1]; mb_paint(0xFF17100C, L_PLASTER); mb_box(M_, v3(a[0] + w, a[1] + h * 0.10f, a[2] + d), v3(b[0] - w, b[1] - h * 0.12f, b[2] - d));
+    }
     MODELS[i] = gm_upload(&MODEL_MB[i]);
     if (KX_ENV("KX_MESHSTAT")) printf("[model] %d tr %d  x %.2f..%.2f  y %.2f..%.2f  z %.2f..%.2f\n", i, MODEL_MB[i].n / 3, MODELS[i].bmin[0], MODELS[i].bmax[0], MODELS[i].bmin[1], MODELS[i].bmax[1], MODELS[i].bmin[2], MODELS[i].bmax[2]);
   }

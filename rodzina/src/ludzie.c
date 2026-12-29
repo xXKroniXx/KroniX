@@ -11,6 +11,7 @@
 #include "kx_phys.h"
 #include "kx_prof.h"
 #include "miasto.h"
+#include "lokale.h"
 #include "kolej.h"
 #include "chodnik.h"
 #include "ruch.h"
@@ -53,8 +54,8 @@ typedef struct {
   int prop, clip, clipTo, gest, hp; float gestT, lookT;
   uint8_t hid; /* zasłonięty domami: nie rysuje się */ int far, skip; float slack; /* daleko w głębi ulicy: prosty krok co kilka klatek, bez rozsuwania się i odruchów */
   int side, jam; float ghost; /* strona omijania; zakleszczony: przez chwilę przeciska się na wprost */
-  HairState hair; float prevAng; HumanAnim an; HumanStyle style;
-  uint8_t kind, job, sex, umbr, rail /* 1 stoi, 2 idzie, 3 siedzi */, high; /* high: nad ulicą, wysokość w yy */
+  HairState hair; float prevAng; HumanAnim an; HumanStyle style; const char *rola; /* zajęcie we wnętrzu zamiast zawodu: kelner, barman */
+  uint8_t kind, job, sex, umbr, lie /* leży na wznak */, in /* we wnętrzu domu */, rail /* 1 stoi, 2 idzie, 3 siedzi */, high; /* high: nad ulicą, wysokość w yy */
 } Ped;
 static Ped peds[MAXP];
 static void ped_update(Ped *p, float dt);
@@ -340,12 +341,13 @@ static void ped_free(Ped *p) {
   p->alive = 0;
 }
 static int farNew; /* 1 = nowy człowiek pojawi się daleko: wygląd pożyczony */
+static int inNew, inType; /* postać do wnętrza: 1 bez kapelusza i płaszcza, 2 jak z ulicy; gotowy typ (mundur, fartuch) */
 static Ped *ped_new(int kind, int job, int sex, unsigned seed) {
   for (int i = 0; i < MAXP; i++) if (!peds[i].alive) {
     Ped *p = &peds[i];
     memset(p, 0, sizeof *p);
     p->alive = 1; p->res = p->spot = -1; p->bld = p->src = -1; p->kind = (uint8_t)kind; p->job = (uint8_t)job; p->sex = (uint8_t)sex; p->seed = seed; p->hp = 60;
-    p->far = farNew; p->type = farNew ? human_variant_far(kind, seed, cold()) : human_variant(kind, seed, cold());
+    p->far = farNew && !inNew; p->type = inType > 0 ? inType : p->far ? human_variant_far(kind, seed, cold()) : human_variant(kind, seed, inNew == 1 ? -1 : cold());
     human_style(p->type, seed, &p->style);
     p->speed = human_walk_speed(p->type, &p->style, 0) * (0.95f + (seed >> 5) % 21 / 200.0f);
     p->animT = (float)(seed % 1000) / 50; p->clip = p->clipTo = -1; p->laneW = 0.10f + (seed >> 9) % 16 / 100.0f; p->lastD = 1e9f;
@@ -840,8 +842,8 @@ static void ped_update(Ped *p, float dt) {
       }
       break;
     }
-    case P_RISE: p->stT -= dt; if (p->stT <= 0.1f) { p->panicT = 8; run_from(p, p->fromX, p->fromZ); } break;
-    case P_COWER: p->stT -= dt; if (p->stT <= 0) { p->panicT = 6; run_from(p, p->fromX, p->fromZ); } break;
+    case P_RISE: p->stT -= dt; if (p->stT <= 0.1f && p->in && lok_inside(p->x, p->yy, p->z)) { p->st = P_COWER; p->clip = clipn("cower"); p->stT = 12; break; } if (p->stT <= 0.1f) { p->panicT = 8; run_from(p, p->fromX, p->fromZ); } break;
+    case P_COWER: p->stT -= dt; if (p->stT <= 0 && p->in && lok_inside(p->x, p->yy, p->z)) { p->stT = 6; break; } if (p->stT <= 0) { p->panicT = 6; run_from(p, p->fromX, p->fromZ); } break;
     case P_HANDS: /* ręce w górze, dopóki gracz trzyma go na muszce */
       turn_to(p, atan2f(-dx, -dz), 5, dt); p->lookT = 0.5f;
       p->stT -= dt; if (p->stT <= 0) { p->panicT = 9; run_from(p, W.px, W.pz); }
@@ -905,7 +907,7 @@ static Ped *ped_front(float r) {
 static void ped_name(const Ped *p, char *o, int n) {
   unsigned h = hsh(p->seed, 40);
   int cop = p->spot >= 0 && (spots[p->spot].kind == S_TRAFFIC || spots[p->spot].kind == S_BEAT);
-  snprintf(o, (size_t)n, "%s %s, %s", (p->sex ? FN_F : FN_M)[h % 24], SN[(h >> 8) % 30], cop ? "policjant" : JN[p->job][p->sex]);
+  { const char *z = cop ? "policjant" : p->rola ? p->rola : JN[p->job][p->sex]; snprintf(o, (size_t)n, "%s %s%s%s", (p->sex ? FN_F : FN_M)[h % 24], SN[(h >> 8) % 30], z[0] ? ", " : "", z); }
 }
 int people_talk_near(void) { return active && Say.t <= 0 && ped_front(1.25f) != NULL; }
 int people_talk(void) {
@@ -1134,6 +1136,24 @@ int people_rail_at(int i, V3 *at, float *yaw) { const Ped *p = &peds[i]; if (!p-
 void people_rail_free(int i, int toStreet) { /* zszedł na chodnik: dalej jest zwykłym przechodniem */
   Ped *p = &peds[i]; if (!toStreet) { ped_free(p); return; } p->rail = p->high = 0; p->st = P_WALK; p->goal = G_STROLL; p->plan = 1; Item it; memset(&it, 0, sizeof it); it.what = G_STROLL; set_goal(p, &it);
 }
+/* ludzie we wnętrzach (lokale_ludzie.c): jak w kolei, tylko z zajęciem, które podaje mebel */
+int people_in_new(const Osoba *o, int hat, const char *typ) {
+  if (!active) return -1; int nn = 0; for (int i = 0; i < MAXP; i++) nn += peds[i].alive; if (nn > MAXP - 12) return -1;
+  inNew = hat ? 2 : 1; inType = typ ? human_find(typ) : 0; Ped *p = ped_new(o->kind, o->job, o->sex, o->seed); inNew = inType = 0; if (!p) return -1;
+  p->st = P_RAIL; p->rail = p->high = 1; p->res = o->res; p->prop = PR_NONE; p->in = 1; return (int)(p - peds);
+}
+void people_in_act(int i, int clip, int prop, int how) { /* how: 0 stoi (klip całego ciała), 1 leży, 2 siedzi (klip rąk) */
+  Ped *p = &peds[i]; p->clip = how == 2 ? -1 : clip; p->prop = prop; p->lie = how == 1; int g = how == 2 ? clip : -1; if (g >= 0 || p->gest) { human_gesture(&p->an, g, 1); p->gest = g >= 0; }
+}
+int people_in_front(float r) { Ped *p = ped_front(r); return p && p->rail ? (int)(p - peds) : -1; }
+void people_in_role(int i, const char *r) { peds[i].rola = r; }
+int people_in_sex(int i) { return peds[i].sex; }
+void people_in_name(int i, char *b, int n) { ped_name(&peds[i], b, n); }
+void people_in_say(int i, const char *line) { Ped *p = &peds[i]; ped_name(p, Say.who, sizeof Say.who); Say.line = line; Say.t = 4.2f; p->lookT = 5; }
+void people_in_look(int i, float t) { peds[i].lookT = t; }
+void people_in_flee(int i) { /* wybiegł na ulicę: dalej ucieka jak zwykły przechodzień */
+  Ped *p = &peds[i]; people_rail_free(i, 1); p->fromX = W.px; p->fromZ = W.pz; p->panicT = 9;
+}
 int people_count(void) { return active ? npeds() : 0; }
 
 void people_update(float dt) {
@@ -1194,7 +1214,8 @@ void people_draw(void) {
     int moving = p->st == P_WALK || p->st == P_DOOR || p->rail == 2;
     hp.anim = p->st == P_DOWN ? AN_DEAD : p->st == P_TALK ? AN_TALK : moving ? (p->panicT > 0 ? AN_RUN : AN_WALK) : p->clip >= 0 ? AN_CLIP : AN_IDLE;
     if (p->spot >= 0 && spots[p->spot].kind == S_BENCH && p->st == P_SPOT) { hp.anim = AN_SIT; gy += spots[p->spot].h - 0.25f; }
-    if (p->rail == 3) { hp.anim = AN_SIT; hp.prop = PR_NONE; }
+    if (p->rail == 3) { hp.anim = AN_SIT; if (!p->in) hp.prop = PR_NONE; }
+    if (p->rail && p->lie) { hp.anim = AN_IDLE; hp.lie = 1; hp.prop = PR_NONE; hp.clip = -1; }
     if (work) { /* tragarze: chód ze skrzynią, podnoszenie i odstawianie */
       const WorkPose *w = &p->wp;
       if (w->walk) hp.anim = AN_WALK;

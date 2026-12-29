@@ -1,5 +1,6 @@
 /* Świat 3D: logika mapy (kolizje, encje, ruch gracza FPP, interakcja, drzwi, zdarzenia)
  * oraz rysowanie sceny przez renderer GPU (geometria z city.c, postacie z human.c). */
+#include "lokale.h"
 #include "engine.h"
 #include "kolej.h"
 #include "kx_ui.h"
@@ -387,12 +388,16 @@ static int move_solid(float x, float z) { int c = tile_at((int)floorf(x), (int)f
 static int tile_blocked(float x, float z, float r) {
   return move_solid(x - r, z - r) || move_solid(x + r, z - r) || move_solid(x - r, z + r) || move_solid(x + r, z + r);
 }
-static int blocked_circle(float x, float z, float r) { return tile_blocked(x, z, r) || kxc_overlap(city_coll(), x, z, r, KXC_SOLID); }
+/* w otwartym domu ścian pilnuje kx_level, a bryła budynku nie przeszkadza */
+#define MASKA(X, Z) (KXC_SOLID | (heroMove || (Mi && lok_inside(X, W.gy, Z)) ? KXC_INSIDE : 0))
+static int blocked_circle(float x, float z, float r) { return tile_blocked(x, z, r) || kxc_overlap(city_coll(), x, z, r, MASKA(x, z)); }
 
 void move_circle(float *x, float *z, float dx, float dz, float r, Ent *self) {
   float ox = *x, oz = *z;
   if (x == &W.px && Mi) { /* nad ulicą są tylko ściany i ludzie kolei; słupy i domy zostają na dole */
-    int up = kol_level(*x, W.gy, *z); float y = W.gy + W.jumpY;
+    float y = W.gy + W.jumpY;
+    if (lok_inside(*x, W.gy, *z)) { *x += dx; *z += dz; for (int k = 0; k < 2; k++) { if (x == &W.px) lok_people_push(x, z, W.gy, 0.15f); lok_resolve(x, z, y, 0.17f); } return; }
+    int up = kol_level(*x, W.gy, *z);
     if (up || W.gy > world_ground_at(*x, -50, *z) + 1.2f) { *x += dx; *z += dz; for (int k = 0; k < 2; k++) { kol_people_push(x, z, W.gy, r); kol_resolve(x, z, y, r); } return; }
   }
   if (x == &W.px && !Mi && town_level(W.px, W.gy, W.pz)) { /* na wiadukcie: tylko balustrady i auta */
@@ -415,10 +420,11 @@ void move_circle(float *x, float *z, float dx, float dz, float r, Ent *self) {
   if (!tile_blocked(nx, *z, r) && !(self == NULL && cars_block(nx, *z, r))) *x = nx;
   float nz = *z + dz;
   if (!tile_blocked(*x, nz, r) && !(self == NULL && cars_block(*x, nz, r))) *z = nz;
+  if (x == &W.px && Mi) { float kx = *x, kz = *z; if (lok_resolve(&kx, &kz, W.gy + W.jumpY, 0.19f) && !tile_blocked(kx, kz, 0.19f)) { *x = kx; *z = kz; } }
   if (x == &W.px && Mi) { float kx = *x, kz = *z; if (kol_resolve(&kx, &kz, W.gy + W.jumpY, r) && !tile_blocked(kx, kz, r)) { *x = kx; *z = kz; } }
   /* rekwizyty (ławki, hydranty, latarnie...): wypchnięcie po kształcie, postać ślizga się po krawędzi */
   float rx = *x, rz = *z;
-  if (kxc_resolve(city_coll(), &rx, &rz, r, KXC_SOLID)) {
+  if (kxc_resolve(city_coll(), &rx, &rz, r, MASKA(rx, rz))) {
     if (!tile_blocked(rx, rz, r)) { *x = rx; *z = rz; }
     else { *x = ox; *z = oz; }
   }
@@ -453,7 +459,8 @@ int world_push_out(float *x, float y, float *z, float r) {
     if (*z - cz < r && tile_move_solid(tile_at(cx, cz - 1))) *z = cz + r;
     if (cz + 1 - *z < r && tile_move_solid(tile_at(cx, cz + 1))) *z = cz + 1 - r;
   }
-  if (y < world_ground_at(*x, y, *z) + 0.45f) kxc_resolve(city_coll(), x, z, r, KXC_SOLID);
+  if (Mi && lok_inside(*x, y, *z)) lok_resolve(x, z, y, r);
+  else if (y < world_ground_at(*x, y, *z) + 0.45f) kxc_resolve(city_coll(), x, z, r, KXC_SOLID);
   return *x != x0 || *z != z0;
 }
 
@@ -645,6 +652,7 @@ static void update_player(void) {
     world_look(in.mdx, in.mdy);
     W.bob = 0;
     if (W.trans || script_running()) return;
+    if (lok_siedzi()) return;
     if (in.pressed[BTN_A] || in.held[BTN_UP] || in.held[BTN_DOWN] || in.held[BTN_SL] || in.held[BTN_SR]) {
       W.seated = 0; W.px = W.ppx = W.standX; W.pz = W.ppz = W.standZ;
       return;
@@ -728,7 +736,7 @@ static void update_player(void) {
     Ent *door = look_door();
     if (door && (door->d->toMap >= 0 || door->d->toMap == WARP_BACK || door->d->toMap == WARP_DOM)) { start_warp(door->d); return; }
     int sg, si;
-    if (world_enemies_alive() == 0 && (si = city_shop_at(W.px, W.pz, fx, fz, &sg)) >= 0 && shop_interior(sg)) {
+    if (!Mi && world_enemies_alive() == 0 && (si = city_shop_at(W.px, W.pz, fx, fz, &sg)) >= 0 && shop_interior(sg)) {
       if (!shop_is_open(sg)) {
         int o, c; shop_hours(sg, &o, &c);
         char b[96]; snprintf(b, sizeof b, "Zamknięte. Otwarte %d:00–%d:00", o, c % 24);
@@ -1037,7 +1045,7 @@ static void draw_ents(void) {
   }
 }
 static void draw_scene(int what) {
-  if (what & 1) { r_tag("miasto"); city_draw(); }
+  if (what & 1) { r_tag("miasto"); if (!lok_rzut()) city_draw(); if (Mi) { r_tag("wnętrza"); lok_draw(); lok_akcje_draw(); } }
   if (!(what & 2)) return;
   r_tag("rekwizyty"); city_draw_props(); if (!S.maps[W.map].interior) brk_draw();
   r_tag("auta"); cars_draw(); woda_draw();
@@ -1163,7 +1171,7 @@ void world_draw_ui(void) {
   if (!script_blocking()) { if (!akcja_active() && !wyrok_active() && !patrol_scene()) hud_draw(); if (g_mode == MODE_WORLD && !patrol_scene()) { patrol_hud(); wyrok_hud(); mission_hud(); akcja_hud(); domy_hud(); if (S.maps[W.map].city) station_hud(); } } /* scena przy aucie ma własny interfejs */
   if (!script_blocking() && !W.trans && g_mode == MODE_WORLD) {
     Ent *t = look_target(NULL);
-    char b[128] = "";
+    char b[200] = "";
     const char *dp = station_holding() ? station_prompt() : car_player() < 0 && world_enemies_alive() == 0 ? domy_prompt(t, t ? NULL : look_door()) : NULL;
     if (plyw_on()) snprintf(b, sizeof b, "%s", plyw_hint() ? plyw_hint() : "");
     else if (dp) snprintf(b, sizeof b, "%s", dp);

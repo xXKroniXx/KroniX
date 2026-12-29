@@ -7,6 +7,7 @@
 #include "kx_prof.h"
 #include "miasto.h"
 #include "kolej.h"
+#include "lokale.h"
 
 #define CHS 16.0f
 MB *O;
@@ -220,7 +221,7 @@ int town_barrier(float x, float y, float z, float r, float *nx, float *nz, float
 
 /* ---------------------------------------------------------------- sygnalizacja */
 /* jezdnia albo tory nad głową: tu nie pada */
-int town_roof(float x, float y, float z) { float h, lat; if (!town_active()) return 0; if (Mi) return kol_roof(x, y, z); return (path_query(x, z, 'H', &h, &lat, NULL, NULL, NULL) && h > y + 0.9f) || (path_query(x, z, 'R', &h, &lat, NULL, NULL, NULL) && h > y + 0.9f); }
+int town_roof(float x, float y, float z) { float h, lat; if (!town_active()) return 0; if (Mi) { int r = kol_roof(x, y, z); return r ? r : lok_roof(x, y, z); } return (path_query(x, z, 'H', &h, &lat, NULL, NULL, NULL) && h > y + 0.9f) || (path_query(x, z, 'R', &h, &lat, NULL, NULL, NULL) && h > y + 0.9f); }
 int town_road_over(float x, float z) { float h, lat; return Tm && (path_query(x, z, 'H', &h, &lat, NULL, NULL, NULL) || path_query(x, z, 'R', &h, &lat, NULL, NULL, NULL)); }
 /* skrzyżowanie obejmujące ten punkt (z chodnikami): 1 = ze światłami (stan dla kierunku ns), 0 = bez, -1 = brak */
 int town_crossing(float x, float z, int ns, int *state) {

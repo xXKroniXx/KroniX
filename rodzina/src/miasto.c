@@ -1,6 +1,7 @@
 /* Nowe miasto: wczytanie mapy, teren, ulice, drzewa, nabrzeża i strumieniowanie na trzech poziomach szczegółowości (kx_world). */
 #include "miasto.h"
 #include "kolej.h"
+#include "lokale.h"
 #include "woda.h"
 #include "kx_img.h"
 #include "kx_pak.h"
@@ -74,7 +75,7 @@ int miasto_load(void) {
 #define CELL(X, Z) (CLAMP((int)((Z) / 16), 0, m->bcw - 1) * m->bcw + CLAMP((int)((X) / 16), 0, m->bcw - 1))
   for (int i = 0; i < g->nb; i++) {
     const u8 *p = s.p + i * 44; CBld *b = &g->b[i]; float f[6]; memcpy(f, p, 24); u16 q[2]; memcpy(q, p + 32, 4);
-    b->cx = f[0]; b->cz = f[1]; b->y = f[2]; b->fw = f[3]; b->fd = f[4]; b->yaw = f[5]; b->floors = p[24]; b->style = p[25]; b->kl = p[26]; b->ul = p[27]; b->sign = (signed char)(p[28] == 255 ? -1 : p[28]); b->ty = p[29]; b->cof = p[30];
+    b->cx = f[0]; b->cz = f[1]; b->y = f[2]; b->fw = f[3]; b->fd = f[4]; b->yaw = f[5]; b->floors = p[24]; b->style = p[25]; b->kl = p[26]; b->ul = p[27]; b->sign = (signed char)(p[28] == 255 ? -1 : p[28] >= 32 ? p[28] + 16 : p[28]); /* numery 32..47 zajmują szyldy starej mapy */ b->ty = p[29]; b->cof = p[30];
     b->seed = (short)(q[0] & 0x7FFF); memcpy(b->sas, p + 36, 4); b->place = -1; b->front = 1;
     float c = fabsf(cosf(b->yaw)), n = fabsf(sinf(b->yaw)), hx = (b->fw * c + b->fd * n) * 0.5f, hz = (b->fw * n + b->fd * c) * 0.5f; /* obrys do przybliżeń */
     b->x = (short)floorf(b->cx - hx); b->z = (short)floorf(b->cz - hz); b->w = (short)ceilf(hx * 2); b->d = (short)ceilf(hz * 2);
@@ -128,6 +129,7 @@ static int tl(int x, int z) { return x < 0 || z < 0 || x >= Md->w || z >= Md->h 
 
 float mi_ground(float x, float y, float z) {
   KxrHit q; float t = mi_terrain(x, z), g;
+  if (y < 55 && y > -20 && lok_ground(x, y, z, &g)) return g;
   if (y < 55 && kol_ground(x, y, z, &g)) return g;
   if (kxr_query(&Md->road, x, z, &q)) { if (!q.bridge || y > q.y - 1.0f) return q.y; }
   if (mi_sd(x, z) > 0 && mi_wall(x, z)) return wlev(x, z) - 2.4f;
@@ -174,6 +176,35 @@ static float road_drop(float x, float z) { /* grunt pod jezdnią i chodnikiem ch
   const KxrProf *p = &Md->road.prof[Md->road.edge[q.edge].prof]; float dep = q.kind == KXR_WALK ? p->walk - q.d : q.kind == KXR_SHOULDER ? p->sh - q.d : p->walk + p->sh - q.d;
   return CLAMP(dep * 0.25f, 0, 0.24f);
 }
+/* pod urządzonym domem gruntu nie ma: obrys parteru wycina się z kafli */
+static float hole[8][6]; static int nhole;
+static void holes(float x0, float z0, float x1, float z1) {
+  float o[6]; nhole = 0; for (int k = 0; nhole < 8 && lok_hole(k, o); k++) { float r = hypotf(o[4], o[5]); if (o[0] + r > x0 && o[0] - r < x1 && o[1] + r > z0 && o[1] - r < z1) memcpy(hole[nhole++], o, sizeof o); }
+}
+static int hole_cut(const GV *q, int la, int lb) { /* wielokąt minus prostokąty; 0 = kafel cały */
+  static GV po[24][10], ne[24][10]; int cnt[24], nc[24], np = 1, hit = 0; memcpy(po[0], q, 4 * sizeof(GV)); cnt[0] = 4;
+  for (int h = 0; h < nhole; h++) {
+    const float *o = hole[h]; float mx = (q[0].p[0] + q[2].p[0]) * 0.5f - o[0], mz = (q[0].p[2] + q[2].p[2]) * 0.5f - o[1]; if (mx * mx + mz * mz > (hypotf(o[4], o[5]) + 1.6f) * (hypotf(o[4], o[5]) + 1.6f)) continue;
+    int nn = 0;
+    for (int p = 0; p < np; p++) {
+      GV in[10]; int ni = cnt[p]; memcpy(in, po[p], (size_t)ni * sizeof(GV));
+      for (int s = 0; s < 4 && ni >= 3; s++) { /* po kolei odcina to, co leży poza każdym bokiem */
+        GV a[10], b[10]; int na = 0, nb = 0;
+        for (int k = 0; k < ni; k++) {
+          const GV *u = &in[k], *w = &in[(k + 1) % ni]; float d[2]; for (int t = 0; t < 2; t++) { const GV *g = t ? w : u; float x = g->p[0] - o[0], z = g->p[2] - o[1], lx = x * o[2] - z * o[3], lz = x * o[3] + z * o[2]; d[t] = s == 0 ? lx - o[4] : s == 1 ? -lx - o[4] : s == 2 ? lz - o[5] : -lz - o[5]; }
+          if (d[0] <= 0 && ni < 10) a[na++] = *u; if (d[0] >= 0) b[nb++] = *u; if ((d[0] < 0 && d[1] > 0) || (d[0] > 0 && d[1] < 0)) { GV m; gv_mix(&m, u, w, d[0] / (d[0] - d[1])); a[na++] = m; b[nb++] = m; }
+          if (na > 8 || nb > 8) break;
+        }
+        if (nb >= 3 && nn < 24) { memcpy(ne[nn], b, (size_t)nb * sizeof(GV)); nc[nn++] = nb; } ni = na; memcpy(in, a, (size_t)na * sizeof(GV));
+      }
+      if (ni >= 3) hit = 1;
+    }
+    np = nn; memcpy(po, ne, sizeof po); memcpy(cnt, nc, sizeof cnt);
+  }
+  if (!hit) return 0;
+  for (int p = 0; p < np; p++) for (int k = 1; k + 1 < cnt[p]; k++) { gv_put(&po[p][0], la, lb); gv_put(&po[p][k], la, lb); gv_put(&po[p][k + 1], la, lb); }
+  return 1;
+}
 static void ground(float x0, float z0, float x1, float z1, int st, int lod) {
   static float hy[GMAX + 3][GMAX + 3], sd[GMAX + 3][GMAX + 3], dr[GMAX + 3][GMAX + 3]; static MSurf sf[GMAX + 3][GMAX + 3]; static GV gv[GMAX + 3][GMAX + 3];
   int nx = (int)((x1 - x0) / st + 0.5f), nz = (int)((z1 - z0) / st + 0.5f); if (nx > GMAX || nz > GMAX || nx < 1 || nz < 1) return;
@@ -196,6 +227,7 @@ static void ground(float x0, float z0, float x1, float z1, int st, int lod) {
     if (wet && v->sd > -9 && !wall) { float lv = wlev(x, z), k = 1 - CLAMP((y - lv - 0.03f) / 0.22f, 0, 1); if (k > 0) for (int q = 0; q < 3; q++) v->c[q] *= 1 - 0.46f * k; }
   }
   if (!any) return;
+  holes(x0, z0, x1, z1);
   for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) {
     GV q[4] = {gv[j][i], gv[j + 1][i], gv[j + 1][i + 1], gv[j][i + 1]}; /* CCW z góry */
     if (dr[j][i] >= 0.235f && dr[j][i + 1] >= 0.235f && dr[j + 1][i] >= 0.235f && dr[j + 1][i + 1] >= 0.235f) continue; /* cały pod ulicą */
@@ -214,6 +246,7 @@ static void ground(float x0, float z0, float x1, float z1, int st, int lod) {
       for (int k = 1; k + 1 < n; k++) { gv_put(&o[0], la, lb); gv_put(&o[k], la, lb); gv_put(&o[k + 1], la, lb); }
       continue;
     }
+    if (!lod && nhole && hole_cut(q, la, lb)) continue;
     static const int T0[6] = {0, 1, 2, 0, 2, 3}, T1[6] = {0, 1, 3, 1, 2, 3}; const int *t = fabsf(q[0].p[1] - q[2].p[1]) <= fabsf(q[1].p[1] - q[3].p[1]) ? T0 : T1;
     for (int k = 0; k < 6; k++) gv_put(&q[t[k]], la, lb);
   }
@@ -420,10 +453,14 @@ void mi_stream(float x, float z, int sync) {
     fprintf(stderr, "chicago: %d komórek w %.0f ms; trójkąty: blisko %ld, średnio %ld, daleko %ld; najgorsza komórka: budowa %.2f ms, wysłanie %.2f ms\n", n, (kx_time_now() - t0) * 1000, v[0], v[1], v[2], Wd.msBuild, Wd.msUpload);
     Wd.msBuild = Wd.msUpload = 0;
   }
+  if (sync && G) lok_sync(x, z);
 }
 void mi_draw(float maxD) { kxwd_draw(&Wd, maxD); }
 void mi_rebuild(float x, float z) { kxwd_invalidate(&Wd, x, z); }
+int mi_loaded(float x, float z) { return kxwd_loaded(&Wd, x, z); }
 int mi_stale(float x, float z) { return kxwd_stale(&Wd, x, z); }
 int mi_ray(V3 a, V3 b, KxRayHit *h) { /* to, co widać w kwartale, a dalej podłogi kolei i jadące wagony */
-  int k = kxwd_loaded(&Wd, b.x, b.z) ? kxwd_ray(&Wd, a, b, h) : -1; KxRayHit q; if (h && kol_ray(a, b, &q) && (k <= 0 || q.t < h->t)) { q.skip = h->skip; *h = q; return 1; } return k;
+  int k = kxwd_loaded(&Wd, b.x, b.z) ? kxwd_ray(&Wd, a, b, h) : -1; KxRayHit q; if (h && kol_ray(a, b, &q) && (k <= 0 || q.t < h->t)) { q.skip = h->skip; *h = q; k = 1; }
+  if (h && lok_ray(a, b, &q) && (k <= 0 || q.t < h->t)) { q.skip = h->skip; *h = q; return 1; } /* ścianki i meble w środku domów */
+  return k;
 }

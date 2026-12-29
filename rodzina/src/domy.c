@@ -3,7 +3,9 @@
  * więc każdy adres wygląda inaczej, ale zawsze tak samo. Wolne są dwie mapy: A = wejście z ulicy, B = to, co w środku A
  * (mieszkanie, pokój, sala). Lokatorzy to ci sami ludzie, którzy chodzą po ulicach: śpią, gotują, pracują według planu dnia.
  * Do tego pukanie, włamania z wytrychem, przeszukiwanie, własne mieszkania ze schowkiem, wynajem. */
+#include "miasto.h"
 #include "engine.h"
+#include "lokale.h"
 #include "assets.h"
 #include "town_int.h"
 #include "kx_ui.h"
@@ -66,7 +68,7 @@ static const struct { u8 kind, o, c; const char *name; } BK[] = { /* styl budynk
   [BS_HOUSE] = {PL_WILLA, 0, 24, "Willa"}, [BS_HOTEL] = {PL_HOTEL, 0, 24, "Grand Hotel"}, [BS_BANK] = {PL_BANK, 9, 16, "Lake State Bank"}, [BS_DEPOT] = {0}, [BS_GARAGE] = {0}};
 static void doors_scan(void) {
   const CityDef *C = city(); const MapDef *m = &S.maps[W.map];
-  if (!C || dr || !m->city) return;
+  if (!C || dr || !m->city || Mi) return; /* nowe miasto ma wnętrza wprost za drzwiami (lokale.c) */
   dr = calloc((size_t)C->nb + 1, sizeof *dr); ndr = C->nb;
   for (int i = 0; i < ndr; i++) {
     int st = C->b[i].style;
@@ -672,6 +674,7 @@ static void keys_start(EntDef *e, int bld, int pins) { /* krótko R: wytrych, pr
 static const char *lock_hint(void) { return inv("lom") > 0 ? "   (R: wytrych, przytrzymaj: łom)" : "   (R: wytrych)"; }
 static int closed_bld(int b) { int st = city()->b[b].style; return !open_h(BK[st].o, BK[st].c % 24 ? BK[st].c : 24); }
 int domy_keys(Ent *door) { /* R: wytrych w drzwi */
+  if (Mi) return lok_klawisz_r();
   if (world_enemies_alive() || D.lock || g_autoplay) return 0;
   if (door && here() == 0 && K_from(door->d)) {
     if (K_.f.vacant || (K_.f.own >= 0 && !own[K_.f.own].let) || (hotel.bld == K_.p.bld && hotel.flat == K_.flat)) return 0;
@@ -721,10 +724,11 @@ static void lock_tick(float dt) {
   if (r == LOCK_QUIT) D.lock = 0;
   if (r == LOCK_OPEN) lock_opened();
 }
-int domy_busy(void) { return D.lock || D.srch; }
+int domy_busy(void) { return Mi ? lok_busy() : D.lock || D.srch; }
 
 /* ---------------------------------------------------------------- E */
 int domy_use(Ent *t, Ent *door) {
+  if (Mi) return t ? 0 : lok_use();
   Hak *h = hk(t); Lok *l = lokator(t);
   if (world_enemies_alive() || W.trans) return 0;
   if (h) switch (h->kind) {
@@ -757,6 +761,7 @@ int domy_use(Ent *t, Ent *door) {
   from_street(b, 0, W.px, W.pz, W.yaw + PI_F, 0); return 1;
 }
 const char *domy_prompt(Ent *t, Ent *door) {
+  if (Mi) return t ? NULL : lok_prompt();
   static char b[128]; Hak *h = hk(t); Lok *l = lokator(t);
   if (h) switch (h->kind) {
     case HK_OSOBA: if (l->st == ST_SPI) return ""; if (l->st == ST_STRACH && !l->given) return "Zabierz portfel"; { char n[64]; full_name(&l->o, n, sizeof n); snprintf(b, sizeof b, "Rozmawiaj  \xe2\x80\x94  %s", n); } return b;
@@ -808,7 +813,7 @@ static void new_day(void) { /* czynsze i dochody */
   if ((inc || pay) && !wyrok_active()) { if (inc && pay) snprintf(b, sizeof b, "Mieszkania: lokatorzy +$%d, czynsze -$%d", inc, pay); else snprintf(b, sizeof b, inc ? "Lokatorzy zapłacili czynsz: +$%d" : "Zapłacony czynsz za mieszkania: -$%d", inc ? inc : pay); ui_toast(b); }
 }
 void domy_update(void) {
-  float dt = 1 / 60.0f;
+  float dt = 1 / 60.0f; lok_akcje_update();
   if (D.day != H.day) { if (D.day && H.day > D.day) for (int k = D.day; k < H.day && k < D.day + 3; k++) new_day(); D.day = H.day; }
   if (D.lock) { lock_tick(dt); return; }
   if (here() < 0) return;
@@ -820,6 +825,7 @@ void domy_update(void) {
   }
 }
 void domy_hud(void) {
+  if (Mi) { lok_akcje_hud(); return; }
   if (D.lock) {
     float x = UI_W / 2 - 110, y = UI_H - 336;
     if (D.sus > 0.02f) { d2_rrect(x, y, 220, 10, 5, 0xB0000000); d2_rrect(x + 2, y + 2, 216 * D.sus, 6, 3, kxu_mix(UI_GOLD, 0xFFD03A2A, D.sus)); kxu_caps_c(FONT_BOLD, 11, UI_W / 2, y - 14, S.maps[W.map].city ? "Podejrzenia" : "Hałas", 0.16f, UI_CREAM); }
@@ -878,7 +884,7 @@ static void draw_film(float cx) {
 #undef FILM
 }
 void domy_draw(void) {
-  int s = here(); if (s < 0) return;
+  int s = here(); if (Mi) { float x, z, yaw; if (!built) build(); if (sen_under(&x, &z, &yaw)) { M4 m = m4_mul(m4_translate(x, W.gy, z), m4_roty(yaw)); r_rooms_use(1); r_draw(&koc, &m, 0); r_rooms_use(0); } return; } if (s < 0) return;
   if (!built) build();
   for (int i = 0; i < W.n; i++) { Ent *e = &W.ents[i]; if (!e->d->lie || !e->atTable) continue; M4 m = m4_mul(m4_translate(e->x, 0, e->z), m4_mul(r_space(), m4_roty(e->ang))); r_draw(&koc, &m, 0); }
   { float x, z, yaw; if (sen_under(&x, &z, &yaw)) { M4 m = m4_mul(m4_translate(x, 0, z), m4_mul(r_space(), m4_roty(yaw))); r_draw(&koc, &m, 0); } }
@@ -891,8 +897,9 @@ void domy_lights(void) {
 }
 
 /* ---------------------------------------------------------------- zapis i start */
-void domy_new(void) { nown = 0; memset(own, 0, sizeof own); memset(rob, 0, sizeof rob); memset(mem, 0, sizeof mem); memset(&D, 0, sizeof D); hotel.bld = hotel.flat = hotel.day = -1; pend.on = 0; }
+void domy_new(void) { lok_dom_new(); nown = 0; memset(own, 0, sizeof own); memset(rob, 0, sizeof rob); memset(mem, 0, sizeof mem); memset(&D, 0, sizeof D); hotel.bld = hotel.flat = hotel.day = -1; pend.on = 0; }
 void domy_save(FILE *f) {
+  lok_dom_save(f);
   for (int i = 0; i < nown; i++) {
     const Own *w = &own[i];
     fprintf(f, "flat %d %d %d %d %d %d %d %d %u %f %f %d %s\n", w->bld, w->flat, w->nfl, w->per, w->rent, w->lux, w->let, w->price, w->style, w->x, w->z, w->box.cash, w->adr);
@@ -903,6 +910,7 @@ void domy_save(FILE *f) {
   if (hotel.bld >= 0 && H.day <= hotel.day) fprintf(f, "hotel %d %d %d\n", hotel.bld, hotel.flat, hotel.day);
 }
 int domy_load_line(const char *l) {
+  if (lok_dom_load(l)) return 1;
   int a, b, c, d, e, f, g, p, cash, off = 0; unsigned s; float x, z; char id[32];
   if (!strncmp(l, "flat ", 5)) {
     if (nown < MAXOWN && sscanf(l + 5, "%d %d %d %d %d %d %d %d %u %f %f %d %n", &a, &b, &c, &d, &e, &f, &g, &p, &s, &x, &z, &cash, &off) >= 12) {
@@ -917,7 +925,7 @@ int domy_load_line(const char *l) {
   if (!strncmp(l, "hotel ", 6)) { if (sscanf(l + 6, "%d %d %d", &a, &b, &c) == 3) { hotel.bld = a; hotel.flat = b; hotel.day = c; } return 1; }
   return 0;
 }
-int domy_flats(int i, float *x, float *z, const char **label) { if (i < 0 || i >= nown) return 0; *x = own[i].x; *z = own[i].z; *label = own[i].let ? "Wynajęte lokatorom" : "Twoje mieszkanie"; return 1; }
+int domy_flats(int i, float *x, float *z, const char **label) { if (Mi) return lok_dom_flats(i, x, z, label); if (i < 0 || i >= nown) return 0; *x = own[i].x; *z = own[i].z; *label = own[i].let ? "Wynajęte lokatorom" : "Twoje mieszkanie"; return 1; }
 void domy_init(void) {
   for (int k = 0; k < 2 && S.nmaps < MAX_MAPS; k++) {
     MapDef *m = &S.maps[S.nmaps]; memset(m, 0, sizeof *m); slotM[k] = S.nmaps++;

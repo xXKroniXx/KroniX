@@ -34,6 +34,15 @@ Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego 
 * `audio_train`: głos pociągu liczony na żywo z prędkości, hamowania, łuku i tego, czy słuchacz siedzi w środku.
 * `r_dry_box`: ruchomy dach. Krople kończą lot na dachu jadącego wagonu, a w środku nie pada i nic nie moknie.
 * Tabela materiałów leży w buforze karty graficznej i mieści 256 warstw (było 160).
+**Wnętrza bez ekranu wczytywania (`kx_house`, `kx_batch`, `render_pokoj.h`)**
+* `kx_house`: z obrysu domu i otworów w elewacji powstaje piętro z pokojami, drzwiami, schodami, kolizją i światłem. Ścianki nie przecinają okien,
+  a meble (`kxho_fit`) nie zastawiają drzwi ani przejść. `kxho_path` prowadzi ludzi przez drzwi, `kxho_fixture` stawia stałe wyposażenie.
+  Strefa 2 oznacza miejsce zajęte przez coś z własną kolizją. Wszystko jest powtarzalne z ziarna i buduje się dopiero, gdy gracz podchodzi.
+* `kx_batch`: umeblowany pokój to jedna siatka i jedno polecenie rysowania, z bliska dokładna, z daleka i w cieniach uproszczona.
+* `r_room`: pokój w otwartym świecie ma własną siatkę światła z okien i lamp. W środku nie świeci niebo ani latarnie i nie pada.
+  `r_room_out` oddaje ulicy wnęki przed cofniętymi drzwiami (`kxho_porches`), więc próg nie świeci światłem ze środka.
+* `kxc_hollow`: dom z urządzonym wnętrzem przestaje być pełną bryłą, a ścian pilnuje `kx_level`. `gm_upload_indexed`: siatka z gotowych indeksów,
+  `r_eye`: położenie kamery bieżącej klatki.
 **Pociski (`kx_bullet`, `kx_ray`)**
 * Każdy nabój leci przez świat z własną prędkością, opadem i oporem powietrza. Materiał (`KxblMat`) decyduje, czy go zatrzyma, przepuści
   osłabionego, czy odbije pod małym kątem. Seria to jeden strzał z opóźnieniem, a `kxbl_lead` liczy wyprzedzenie ruchomego celu.

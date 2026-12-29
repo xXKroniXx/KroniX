@@ -18,12 +18,14 @@ float g_time;
 float g_viewFar = 450.0f; /* daleka płaszczyzna kamery */
 M4 g_view, g_proj, g_vp;
 V3 g_camPos;
+V3 r_eye(void) { return g_camPos; }
 
 /* ---------------------------------------------------------------- shadery */
 #define KX_STR2(x) #x
 #define KX_STR(x) KX_STR2(x)
 #include "render_opad.h" /* funkcje shaderów: deszcz i woda na ziemi */
 #include "render_niebo.h" /* funkcje shaderów: mapa nieba i chmury */
+#include "render_pokoj.h" /* funkcje shaderów: pokoje w otwartym świecie */
 static const char *VS_WORLD =
   "#version 330 core\n"
   "layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec3 aUV;\n"
@@ -114,7 +116,7 @@ static const char *FS_WORLD =
   "/* przybliżona całka odbicia otoczenia */\n"
   "vec3 envF(vec3 F0, float r, float nv){ vec4 q = r*vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);\n"
   "  float k = min(q.x*q.x, exp2(-9.28*nv))*q.x + q.y; vec2 ab = vec2(-1.04, 1.04)*k + q.zw; return F0*ab.x + ab.y; }\n"
-  GLSL_DROPS GLSL_OPAD GLSL_WETENV GLSL_PANE
+  GLSL_DROPS GLSL_OPAD GLSL_WETENV GLSL_PANE GLSL_ROOMS
   "/* co widać w szybie: niebo nad dachami, niżej ciemne kamienice po drugiej stronie ulicy (zmyślone, ale stoją w miejscu) */\n"
   "vec3 street(vec3 P, vec3 R){ vec2 ar = abs(R.xz); bool sx = ar.x > ar.y; float k = 11.0/max(max(ar.x, ar.y), 0.05); vec3 q = P + R*k; float u = sx ? q.z : q.x, c = floor(u/5.0) + (sx ? 31.0 : 0.0) + ((sx ? R.x : R.z) > 0.0 ? 57.0 : 0.0), h = P.y + 2.2 + 4.2*hash(vec2(c, 3.0)), y = abs(R.y)*k + P.y;\n"
   "  vec2 fw = fract(vec2(y*0.95, u*0.85)); float w = smoothstep(0.36, 0.48, fw.x)*smoothstep(1.0, 0.92, fw.x)*smoothstep(0.32, 0.44, fw.y)*smoothstep(1.0, 0.92, fw.y); vec3 wall = (uAmbSky*0.30 + uSunCol*0.05)*(0.5 + 0.5*hash(vec2(c, 5.0)))*vec3(1.0, 0.88, 0.78)*(1.0 - 0.13*w) + vec3(1.0, 0.62, 0.26)*w*uNight*0.05*step(0.6, hash(floor(vec2(y*0.95, u*0.85))));\n"
@@ -191,7 +193,9 @@ static const char *FS_WORLD =
   "  vec3 dD = vec3(0.0, 1.0, 0.0), dl = vec3(0.0); vec2 dO = vec2(0.0);\n"
   "  if (drop > 0.0) { vec2 e1 = dFdx(vUV.xy), e2 = dFdy(vUV.xy); vec3 a = cross(dp2, Ng), b = cross(Ng, dp1), T = a*e1.x + b*e2.x, B = a*e1.y + b*e2.y; float im = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-24)); vec3 o = (T*dg.x + B*dg.y)*im;\n"
   "    N = normalize(Ng + o*0.9); dD = normalize(-V - o*1.25); dO = vec2(dot(o, uScX), dot(o, uScY)); } /* kropla to mała soczewka: u góry widać w niej ziemię, u dołu niebo */\n"
-  "  bool world = uViewModel == 0 && uOut > 0.5, leaf = (vFlags & 16) != 0, water = (vFlags & 8) != 0;\n"
+  "  int rm = -1; vec4 rg = vec4(0.0); if (uRmN > 0) { vec2 rq; rm = roomAt(uViewModel == 1 ? uCam : vPos + Ng*0.02, rq); if (rm >= 0) rg = roomLight(rm, rq, uViewModel == 1 ? vec3(0.0) : N); }\n"
+  "  bool oo = uOut > 0.5 && rm < 0; vec3 rday = (uAmbSky*0.72 + uAmbGround*0.38 + uSunCol*0.10)*rg.a, rlamp = rg.rgb*1.5; /* pokój w otwartym świecie: światło z okien i z lamp */\n"
+  "  bool world = uViewModel == 0 && oo, leaf = (vFlags & 16) != 0, water = (vFlags & 8) != 0;\n"
   "  if (mat.w > 0.0) { /* plamy i zabrudzenia w skali metrów rozbijają powtarzalność kafla */\n"
   "    vec2 q = abs(Ng.y) > 0.6 ? vPos.xz : vec2(vPos.x + vPos.z, vPos.y);\n"
   "    float m = TIER > 0 ? vnoise(q*0.37)*0.6 + vnoise(q*1.7 + 7.0)*0.4 : vnoise(q*0.6); alb *= 1.0 + (m - 0.5)*mat.w; gloss *= 1.0 + (0.5 - m)*mat.w*0.7; }\n"
@@ -229,6 +233,7 @@ static const char *FS_WORLD =
   "   vec3 F0 = mix(vec3(kind == 2 ? 0.028 : mix(0.04, 0.022, max(pud, wet*float(ground)))), alb, metal), dif = alb*(1.0 - metal);\n"
   "  vec3 amb = mix(uAmbGround, uAmbSky, N.y*0.5 + 0.5);\n"
   "  float rsh = 1.0; if (uOut < 0.5 && uViewModel == 0) { rsh = 1.0 - (1.0 - roomShadow(vPos, Ng))*smoothstep(-0.35, 0.5, Ng.y); amb *= 0.34 + 0.66*rsh; }\n"
+  "  if (rm >= 0) amb = rday*(0.86 + 0.14*N.y) + rlamp*(0.66 + 0.34*N.y);\n"
   "  if (kind == 6) amb = uAmbSky*0.62;\n"
   "  vec3 col = dif*amb, wrap = kind == 2 ? vec3(0.19, 0.13, 0.10) : kind == 3 ? vec3(0.10) : vec3(0.0);\n"
   "  if (kind == 6) dif = vec3(0.0); /* wystawa ma światło wypalone: słońce i lampy dają tylko odblask na szybie */\n"
@@ -242,6 +247,7 @@ static const char *FS_WORLD =
   "    if (kind == 4) { if (TIER > 0) col += uSunCol*sh*hairSpec(tb, N, V, uSunDir, alb, t.r)*smoothstep(-0.2, 0.5, ndR); }\n"
   "    else if (TIER > 0 || rough < 0.6) col += uSunCol*sh*por*spec(N, V, uSunDir, nd, nv, max(a, 0.004), F0); }\n"
   "  for (int i=0;i<16;i++){ if (i>=uNL) break;\n"
+  "    if (int(uLDir[i].w) != rm + 1) continue; /* przez ścianę nie świeci */\n"
   "    vec3 L = uLPos[i].xyz - vPos; float d = length(L); float r = uLPos[i].w;\n"
   "    if (d >= r) continue;\n"
   "    L /= d; float at = 1.0 - d/r; at *= at; at /= (1.0 + d*d*0.09); at *= mix(1.0, rsh, 0.85*smoothstep(0.0, 0.5, L.y));\n"
@@ -257,7 +263,8 @@ static const char *FS_WORLD =
   "  }\n"
   "  if (kind == 3) col += alb*amb*pow(1.0 - nv, 3.0)*0.9; /* meszek tkaniny */\n"
   "  if (!leaf) { vec3 R = reflect(-V, N), ec; float up1 = smoothstep(0.5, 0.85, Ng.y);\n"
-  "    if (uOut > 0.5) { ec = mix(skyc(vec3(R.x, abs(R.y), R.z)), uAmbGround, smoothstep(0.02, -0.35, R.y)*(water ? 0.0 : 1.0)); ec = mix(ec, amb, water ? 0.0 : smoothstep(0.10, 0.52, rough)); /* matowa powierzchnia nie pokazuje kształtu chmur */ ec *= 0.45 + 0.55*sh; if (uViewModel == 0 && (glass > 0.5 || ((kind == 7 || kind == 1) && rough < 0.32))) { ec = TIER > 0 ? street(vPos, R) : mix(uAmbGround*0.30 + uAmbSky*0.10, ec, smoothstep(0.05, 0.65, R.y)); if (kind != 6 && glass < 0.5) ec = mix(ec, uAmbGround*0.24 + uSunCol*0.025*sh, smoothstep(0.03, -0.10, R.y)); }\n"
+  "    if (rm >= 0) ec = (rday + rlamp)*(0.45 + 0.75*smoothstep(-0.4, 0.8, R.y))*vec3(1.02, 0.86, 0.66)*mix(metal > 0.5 ? 0.9 : 0.34, metal > 0.5 ? 0.6 : 0.16, smoothstep(0.15, 0.60, rough)); /* sufit i ściany są ciemniejsze od okien: matowa podłoga ich nie odbija */\n"
+  "    else if (uOut > 0.5) { ec = mix(skyc(vec3(R.x, abs(R.y), R.z)), uAmbGround, smoothstep(0.02, -0.35, R.y)*(water ? 0.0 : 1.0)); ec = mix(ec, amb, water ? 0.0 : smoothstep(0.10, 0.52, rough)); /* matowa powierzchnia nie pokazuje kształtu chmur */ ec *= 0.45 + 0.55*sh; if (uViewModel == 0 && (glass > 0.5 || ((kind == 7 || kind == 1) && rough < 0.32))) { ec = TIER > 0 ? street(vPos, R) : mix(uAmbGround*0.30 + uAmbSky*0.10, ec, smoothstep(0.05, 0.65, R.y)); if (kind != 6 && glass < 0.5) ec = mix(ec, uAmbGround*0.24 + uSunCol*0.025*sh, smoothstep(0.03, -0.10, R.y)); }\n"
   "      if (wet > 0.0 && uViewModel == 0 && glass < 0.5 && kind != 7 && kind != 1) { vec3 we = uSSRon > 0.5 || TIER == 0 ? wetEnv(R) : street(vPos, vec3(R.x, abs(R.y), R.z)); ec = mix(ec, mix(we, amb*0.6, rough*rough), wet*up1); } /* mokra ulica nisko odbija kamienice, nie samo niebo */\n"
   "    } /* lakier i chrom: ulica, niebo i jezdnia */\n"
   "    else { float w = R.y*0.5 + 0.5; ec = mix(uAmbGround, uAmbSky, w)*(0.75 + 1.4*(1.0 - rough)*smoothstep(0.2, 0.9, w))*(0.25 + 0.75*rsh)*vec3(1.02, 0.86, 0.66); } /* odbija się ciepły sufit i ściany */\n"
@@ -738,7 +745,7 @@ static void world_program(void) {
   R.wAmbSky = uloc(w, "uAmbSky"); R.wAmbGround = uloc(w, "uAmbGround"); R.wSunDir = uloc(w, "uSunDir"); R.wSunCol = uloc(w, "uSunCol");
   R.wFogCol = uloc(w, "uFogCol"); R.wFogDens = uloc(w, "uFogDens"); R.wWet = uloc(w, "uWet"); R.wExp = uloc(w, "uExposure");
   /* próbniki od razu na swoich jednostkach: dwa różne rodzaje na jednej to błąd GL przy rysowaniu */
-  glUseProgram(w); glUniform1i(uloc(w, "uNrm"), 7); glUniform1i(uloc(w, "uSM0"), 5); glUniform1i(uloc(w, "uSM1"), 6); glUniform1i(uloc(w, "uRn"), 8); glUniform1i(uloc(w, "uGd"), 9); glUniform1i(uloc(w, "uSkyT"), 14); glUniform1i(uloc(w, "uNz"), 15); glUniform1i(uloc(w, "uScn"), 12);
+  glUseProgram(w); glUniform1i(uloc(w, "uNrm"), 7); glUniform1i(uloc(w, "uSM0"), 5); glUniform1i(uloc(w, "uSM1"), 6); glUniform1i(uloc(w, "uRn"), 8); glUniform1i(uloc(w, "uGd"), 9); glUniform1i(uloc(w, "uSkyT"), 14); glUniform1i(uloc(w, "uNz"), 15); glUniform1i(uloc(w, "uScn"), 12); glUniform1i(uloc(w, "uRmT"), 13);
   R.wTint = uloc(w, "uTint"); R.wVM = uloc(w, "uViewModel"); R.wGlass = uloc(w, "uGlass"); R.wNear = uloc(w, "uNearCut"); R.wND = uloc(w, "uND"); R.wDP = uloc(w, "uDP"); R.wDV = uloc(w, "uDV");
 }
 
@@ -969,6 +976,7 @@ static M4 m4_inverse(M4 m) {
 }
 
 static void opad_uniforms(unsigned p, int un);
+#include "render_pokoj.h"
 static int ssr_on(void) { return g_cfg.ssr && !R.mirOn && (R.env.interior || R.env.wet > 0.01f); }
 static void world_uniforms_env(void) {
   REnv *e = &R.env;
@@ -983,7 +991,7 @@ static void world_uniforms_env(void) {
   glUniform1f(uloc(R.world, "uPud"), e->interior ? 0 : e->puddle);
   glUniform1f(uloc(R.world, "uSnow"), e->interior ? 0 : e->snow);
   glUniform1f(uloc(R.world, "uWind"), e->wind);
-  glUniform1f(uloc(R.world, "uRain"), e->interior ? 0 : e->rain); glUniform1f(uloc(R.world, "uSSRon"), ssr_on() ? 1.0f : 0.0f); opad_uniforms(R.world, 8);
+  glUniform1f(uloc(R.world, "uRain"), e->interior ? 0 : e->rain); glUniform1f(uloc(R.world, "uSSRon"), ssr_on() ? 1.0f : 0.0f); opad_uniforms(R.world, 8); rooms_send();
   { float c = e->clouds; glUniform1f(uloc(R.world, "uCSh"), e->interior ? 0 : SK.ready && g_cfg.tier ? 0.85f * (1 - sk_ss(0.70f, 0.95f, c)) * fminf(1, c * 8) : 0.75f * fminf(1, c * 2.6f) * (c > 0.8f ? 0 : 1)); }
   sky_bind(R.world); if (g_cfg.tier) { sky_cloud_uni(R.world, &SK.env); glUniform3f(uloc(R.world, "uSkM"), 0.0019f, SK.wx, SK.wz); }
   if (R.matDirty) { if (!R.matUbo) glGenBuffers(1, &R.matUbo); glBindBuffer(GL_UNIFORM_BUFFER, R.matUbo); glBufferData(GL_UNIFORM_BUFFER, sizeof R.mat, R.mat, GL_STATIC_DRAW); glBindBuffer(GL_UNIFORM_BUFFER, 0); R.matDirty = 0; }
@@ -1374,7 +1382,7 @@ void r_lights_commit(void) {
   for (int i = 0; i < n; i++) {
     pos[i * 4] = lightsAll[i].x; pos[i * 4 + 1] = lightsAll[i].y; pos[i * 4 + 2] = lightsAll[i].z; pos[i * 4 + 3] = lightsAll[i].r;
     col[i * 4] = lightsAll[i].cr; col[i * 4 + 1] = lightsAll[i].cg; col[i * 4 + 2] = lightsAll[i].cb; col[i * 4 + 3] = lightsAll[i].cosOut;
-    dir[i * 4] = lightsAll[i].dx; dir[i * 4 + 1] = lightsAll[i].dy; dir[i * 4 + 2] = lightsAll[i].dz; dir[i * 4 + 3] = 0;
+    dir[i * 4] = lightsAll[i].dx; dir[i * 4 + 1] = lightsAll[i].dy; dir[i * 4 + 2] = lightsAll[i].dz; dir[i * 4 + 3] = (float)(R.env.interior ? 0 : room_at(lightsAll[i].x, lightsAll[i].y, lightsAll[i].z) + 1);
   }
   LU.n = n; lights_send();
 }

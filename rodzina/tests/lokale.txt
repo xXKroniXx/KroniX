@@ -1,0 +1,152 @@
+# wnętrza nowego miasta: wynajem i sen, zamówienie i jedzenie, ubrania, auto z salonu, zapis i wczytanie
+wait 10
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+debug warp chicago 1300 1300 1
+wait 5
+expect mode 1
+debug kasa 5000
+debug time 13
+# mieszkanie w czynszówce: dozorca, wynajem, bogatszy wystrój, sen
+debug lokal miejsce czynszowka 1.6
+wait 30
+debug lokal pokoj 0 klatka
+wait 20
+debug lokal do mieszkanie
+wait 10
+expect zamek 3
+press a
+wait 60
+press a
+wait 60
+press down
+wait 4
+press a
+wait 60
+expect mieszkan 1
+debug lokal do szafa
+wait 10
+press a
+wait 60
+press a
+wait 60
+press down
+wait 3
+press down
+wait 3
+press a
+wait 60
+debug lokal pokoj 0 sypialnia
+wait 60
+debug lokal do lozko
+wait 10
+expect cel 3
+press a
+wait 160
+press a
+wait 60
+press a
+wait 400
+expect mode 1
+# trattoria: stolik, karta, kelner, pięć kęsów
+debug time 13
+debug lokal miejsce trattoria 1.5
+wait 30
+debug lokal pokoj 0 restauracja
+wait 100
+debug lokal do siedzenie 9
+wait 3
+press a
+wait 10
+expect stolik 10
+press reload
+wait 100
+press a
+wait 10
+press a
+until stolik 13 900
+press a
+wait 40
+press a
+wait 40
+press a
+wait 40
+press a
+wait 40
+press a
+wait 40
+expect stolik 10
+press a
+wait 10
+expect stolik 0
+# konfekcja: koszula robocza
+debug lokal miejsce odziez_loop 1.5
+wait 30
+debug lokal pokoj 0 odziez
+wait 60
+debug lokal do osoba odziez
+wait 3
+expect cel 1
+press a
+wait 60
+press a
+wait 40
+press a
+wait 60
+press a
+wait 40
+press a
+wait 60
+expect STROJ 1
+# salon: auto na własność
+debug lokal miejsce salon_aut 1.5
+wait 30
+debug lokal pokoj 0 auta
+wait 30
+debug lokal do auto 1
+wait 10
+expect cel 11
+press a
+wait 80
+press a
+wait 40
+press a
+wait 60
+expect wlasne 1
+# hotel: recepcja czynna wieczorem, klucz na dobę
+debug time 21
+debug lokal miejsce hotel_grand 1.5
+wait 40
+debug lokal pokoj 0 recepcja
+wait 200
+debug lokal do osoba recepcja
+wait 5
+expect cel 1
+press a
+wait 60
+press a
+wait 60
+press a
+wait 40
+expect klucz_hotel 1
+# zapis i wczytanie: wszystko dalej jest nasze
+debug save
+wait 5
+debug load
+wait 200
+expect mode 1
+expect mieszkan 1
+expect wlasne 1
+expect STROJ 1
+debug time 20
+debug lokal miejsce czynszowka 1.6
+wait 30
+debug lokal pokoj 0 sypialnia
+wait 60
+debug lokal do lozko
+wait 10
+expect cel 3
+log lokale gotowe
+quit

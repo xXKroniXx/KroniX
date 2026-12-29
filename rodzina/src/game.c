@@ -1,5 +1,6 @@
 /* Rdzeń: stan bohatera, zapis/wczytanie, tryby gry, pętla klatki, sterownik testów. */
 #include "engine.h"
+#include "lokale.h"
 #include "kolej.h"
 #include "kx_prof.h"
 #include "kx_ui.h"
@@ -44,7 +45,7 @@ void hero_new(void) {
 
 void game_free(void) { /* nowe miasto bez fabuły: przy stacji, z autem przy krawężniku i pistoletem w kieszeni */
   int m = map_find("chicago"); if (m < 0) return;
-  script_abort(); hero_new(); combat_init(); tycoon_init(); g_free = 1; H.gold = 500; H.clock = 11 * 60; H.hasWpn[WPN_PISTOL] = 1; H.ammo[WPN_PISTOL] = 42;
+  script_abort(); hero_new(); combat_init(); tycoon_init(); g_free = 1; { int a = var_find("STROJE_MAM", 1), b = var_find("STROJ", 1); if (a >= 0) H.vars[a] = 3; if (b >= 0) H.vars[b] = 2; } /* kamizelka i podwinięte rękawy: garnitur trzeba sobie kupić */ H.gold = 500; H.clock = 11 * 60; H.hasWpn[WPN_PISTOL] = 1; H.ammo[WPN_PISTOL] = 42;
   world_load_map(m, 1945, 1168, DIR_LEFT); game_set_mode(MODE_WORLD); g_fade = 255; g_autofade = 1;
   float x, y, z, yw; kol_station(5, 0, &x, &y, &z, &yw); W.px = W.ppx = x; W.pz = W.ppz = z; W.gy = y; W.yaw = yw; W.vx = W.vz = W.jumpY = 0; city_stream(x, z, 1);
   W.px = W.ppx = x - sinf(yw) * 1.2f; W.pz = W.ppz = z - cosf(yw) * 1.2f; auta_debug("put", 0); auta_debug("own", 1);
@@ -99,8 +100,9 @@ int save_game(void) {
   if (!f) return 0;
   fprintf(f, "KRONIX3D 1\n");
   int gen = domy_slot(W.map) >= 0 && W.retMap >= 0; /* wnętrze z generatora: po wczytaniu stoimy przed drzwiami */
-  fprintf(f, "map %s %d %d %d\n", S.maps[gen ? W.retMap : W.map].id, (int)floorf(gen ? W.retX : W.px), (int)floorf(gen ? W.retZ : W.pz), 0);
-  fprintf(f, "yaw %f\n", gen ? W.retYaw : W.yaw);
+  float sx = gen ? W.retX : W.px, sz = gen ? W.retZ : W.pz, sy = gen ? W.retYaw : W.yaw; lok_prog(&sx, &sz, &sy); /* w domu nowego miasta tak samo: przed progiem */
+  fprintf(f, "map %s %d %d %d\n", S.maps[gen ? W.retMap : W.map].id, (int)floorf(sx), (int)floorf(sz), 0);
+  fprintf(f, "yaw %f\n", sy);
   fprintf(f, "clock %d %d\n", H.clock, H.day);
   if (W.retMap >= 0 && W.retMap < S.nmaps) fprintf(f, "ret %s %f %f %f\n", S.maps[W.retMap].id, W.retX, W.retZ, W.retYaw);
   fprintf(f, "hero %d %d %d %d %ld %d\n", H.hp, H.mhp, H.armor, H.gold, H.playFrames, H.weapon);
@@ -292,6 +294,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "crime") && n >= 2) law_crime(atoi(t[1]), W.px, W.pz);
   else if (!strcmp(t[0], "law")) law_debug();
   else if (!strcmp(t[0], "wyrok") && n >= 2) wyrok_debug(t[1], n > 2 ? t[2] : "0");
+  else if (!strcmp(t[0], "lokal")) { void lok_debug(const char *, const char *, const char *); lok_debug(n > 1 ? t[1] : "", n > 2 ? t[2] : "0", n > 3 ? t[3] : "0"); }
   else if (!strcmp(t[0], "dom")) domy_debug(n > 1 ? t[1] : "", n > 2 ? t[2] : "0", n > 3 ? t[3] : "0"); /* dom KTÓRE NUMER [piętro|mieszkanie], dom test */
   else if (!strcmp(t[0], "event") && n >= 2) printf("event %s: %d\n", t[1], events_force(t[1]));
   else if (!strcmp(t[0], "facecop")) law_face();
@@ -380,6 +383,7 @@ void testdrv_load(const char *path) {
 static int td_probe(const char *n) { /* wartości dla expect i until: stan gry albo zmienna fabuły */
   if (!strcmp(n, "mode")) return g_mode;
   if (!strcmp(n, "wagon") || !strcmp(n, "stacja") || !strcmp(n, "drzwi") || !strcmp(n, "sklad") || !strcmp(n, "bot") || !strcmp(n, "naulicy") || !strcmp(n, "pasazerowie")) return kol_var(n);
+  { int lok_var(const char *, int *), w; if (lok_var(n, &w)) return w; }
   if (!strcmp(n, "stawy")) return human_joint_qa(0);
   if (!strcmp(n, "kabina")) return kokpit_qa(-1, 0);
   if (!strcmp(n, "kurtyna")) return g_fade;

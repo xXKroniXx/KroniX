@@ -929,24 +929,31 @@ const char *SIGN_TEXT[NSIGNS] = {
   "LAKE STATE BANK", "MAJESTIC THEATRE", "CITY GARAGE", "GRAND HOTEL", "DINER", "FLOWERS", "BOOKS", "JEWELER",
   "SHOE REPAIR", "MUSIC STORE", "DAILY HERALD", "POLICE", "HOSPITAL", "MOTOR CARS", "GASOLINE", "BILLIARDS",
   "MUNICIPAL AIRPORT", "U.S. AIR MAIL", "HAWTHORNE PARK", "PARKING 25\xc2\xa2", "WHITE CITY", "GAS 18\xc2\xa2", "HATS", "BUTCHER",
-  "FISH MARKET", "RADIO", "PHOTO STUDIO", "ICE CREAM", "TOYS", "FURS", "APARTMENTS", "FURNISHED ROOMS"};
+  "FISH MARKET", "RADIO", "PHOTO STUDIO", "ICE CREAM", "TOYS", "FURS", "APARTMENTS", "FURNISHED ROOMS",
+  "STEAK HOUSE", "CAF\xc3\x89", "OYSTER BAR", "CAFETERIA", "LUNCH ROOM", "POLISH KITCHEN", "RISTORANTE", "HATS", "MEN'S WEAR", "GOWNS", "FURS", "5 & 10 CENTS", "DRUGS", "MEATS", "FISH MARKET", "CANDIES",
+  "RADIO", "FURNITURE", "PHOTO STUDIO", "LOANS", "DENTIST", "FUNERAL HOME", "DANCE HALL", "BOWLING", "CINEMA", "THE RIALTO", "GRAND PALACE", "LAKESIDE HOTEL", "FURNISHED ROOMS", "ICE CREAM", "BICYCLES", "LOCKSMITH",
+  "GUNSMITH", "CIGARS", "NEWS & MAGAZINES", "PAINTS", "PLUMBING", "SOFT DRINKS", "SUPPER CLUB", "GYMNASIUM", "POST OFFICE", "FIRE DEPT.", "PUBLIC SCHOOL", "UNION STATION", "DEPOT", "FEED & SEED", "GENERAL STORE", "ROADHOUSE",
+  "AUTO PARTS", "AUTO SALON", "USED CARS", "DEPARTMENT STORE", "OPERA HOUSE", "MUSEUM", "PUBLIC LIBRARY", "CITY HALL", "COURT HOUSE", "STOCK EXCHANGE", "BREWING CO.", "LUMBER", "ICE & COAL", "CASKET CO.", "TOYS", "OPTICIAN"};
 static void t_signs(int base) {
   for (int r = 0; r < 8; r++)
     for (int c = 0; c < 2; c++) {
       int x0 = c * 256, y0 = r * 64;
       int idx = base + r * 2 + c;
-      uint32_t bgs[4] = {0x1E2A22, 0x2A1A1E, 0x1A1E2A, 0x2A2418};
+      static const uint32_t bgs[4] = {0x1E2A22, 0x2A1A1E, 0x1A1E2A, 0x2A2418};
+      static const struct { uint32_t bg, fg, rim; int font; } SCH[8] = {{0x5A1A16, 0xF4E4B8, 0xD8A850, FONT_SERIF}, {0x16301F, 0xF0D080, 0xB89A55, FONT_SERIF}, {0xE8DCC0, 0x6A1A14, 0x8A6A3A, FONT_BOLD}, {0x14243E, 0xF4ECD8, 0xC8A860, FONT_SERIF},
+        {0x18140F, 0xF0C050, 0xF0C050, FONT_BOLD}, {0xF0E8D4, 0x16304A, 0x16304A, FONT_SERIF}, {0x3A2414, 0xF0D8A0, 0xC89A50, FONT_SERIF}, {0xB8862A, 0x24140C, 0x3A2414, FONT_BOLD}}; /* malowane deski, szkło ze złotem, emalia */
+      const int nowe = idx >= 48, sc = (idx * 5 + idx / 7) & 7, fo = nowe ? SCH[sc].font : FONT_SERIF; const C4 rama = rgb(nowe ? SCH[sc].rim : 0xB89A55), lit = rgb(nowe ? SCH[sc].fg : 0xE8C878);
       for (int y = y0; y < y0 + 64; y++)
         for (int x = x0; x < x0 + 256; x++) {
-          C4 cc = mulc(rgb(bgs[idx % 4]), 0.85f + 0.2f * fbm((float)x / N, (float)y / N, 16, 3, 371));
-          if (y - y0 < 4 || y - y0 > 59 || x - x0 < 4 || x - x0 > 251) cc = rgb(0xB89A55);
+          C4 cc = mulc(rgb(nowe ? SCH[sc].bg : bgs[idx % 4]), 0.85f + 0.2f * fbm((float)x / N, (float)y / N, 16, 3, 371));
+          { int e = y - y0 < 63 - (y - y0) ? y - y0 : 63 - (y - y0), g = x - x0 < 255 - (x - x0) ? x - x0 : 255 - (x - x0); e = e < g ? e : g; if (e < 4 || (nowe && e == 7)) cc = rama; }
           cc.a = 0.5f;
           PX(x, y) = cc;
         }
       const char *t = SIGN_TEXT[idx];
       float sz = 40;
-      while (text_w(FONT_SERIF, sz, t, 2) > 236 && sz > 14) sz -= 1;
-      text_center(FONT_SERIF, sz, x0 + 128, y0 + 32 + sz * 0.35f, t, rgb(0xE8C878), 2, 0.04f);
+      while (text_w(fo, sz, t, 2) > (nowe ? 226 : 236) && sz > 14) sz -= 1;
+      text_center(fo, sz, x0 + 128, y0 + 32 + sz * 0.35f, t, lit, 2, 0.04f);
     }
 }
 /* burty furgonów i ciężarówek, cysterny, tablice rejestracyjne i boki skrzyń; układ zna car_signs (models.c) i praca.c */
@@ -1158,12 +1165,13 @@ const char *miasto_street(int i); /* miasto.c */
 static const char *STREETS[] = {"Grand Avenue", "Chicago Avenue", "Kinzie Street", "Fulton Street", "Wacker Drive", "Lake Street", "Taylor Street",
   "Jackson Boulevard", "Roosevelt Road", "Cermak Road", "35th Street", "Ashland Avenue", "Halsted Street", "Wells Street", "State Street", "Wabash Avenue",
   "Michigan Avenue", "Packers Avenue", "Western Avenue", "Paulina Street", "Racine Avenue",
-  "Grand", "Quincy", "Chinatown", "Ashland", "Halsted", "State/Lake", "Roosevelt"}; /* stacje kolejki */
+  "Grand", "Quincy", "Chinatown", "Ashland", "Halsted", "State/Lake", "Roosevelt", /* stacje kolejki */
+  "FOR SALE", "FOR RENT"}; /* tablice przed domami */
 #define NSTR ((int)(sizeof STREETS / sizeof STREETS[0]))
 /* k-ta nazwa: najpierw stara lista (wiersz = numer), potem ulice nowego miasta; 64 na warstwę, w trzeciej 48 */
 static const char *street_name(int k) { return k < NSTR ? STREETS[k] : k < 32 ? NULL : miasto_street(k - 32); }
 int street_sign_uv(const char *name, int *layer, float uv[4]) {
-  for (int k = 32; k < 176; k++) { const char *s = street_name(k); if (!s) break; if (strcmp(s, name)) continue;
+  for (int k = 28; k < 176; k++) { const char *s = street_name(k); if (!s) { if (k < 32) continue; break; } if (strcmp(s, name)) continue;
     int l = k / 64, q = k % 64; *layer = l == 0 ? L_STREETS : l == 1 ? L_STREETS2 : L_STREETS3; uv[0] = (q >> 5) * 0.5f; uv[2] = uv[0] + 0.5f; uv[1] = (q & 31) / 32.0f; uv[3] = uv[1] + 1 / 32.0f;
     if (l == 2) { uv[0] = q / 24 * 0.5f; uv[2] = uv[0] + 0.5f; uv[1] = (q % 24) / 32.0f; uv[3] = uv[1] + 1 / 32.0f; } return 1; }
   return 0;
@@ -1367,6 +1375,7 @@ void tex_generate(void) {
       case L_SIGNS: t_signs(0); break;
       case L_SIGNS2: t_signs(16); break;
       case L_SIGNS3: t_signs(32); break;
+      case L_SIGNS4: case L_SIGNS4 + 1: case L_SIGNS4 + 2: case L_SIGNS_LAST: t_signs(48 + (L - L_SIGNS4) * 16); break;
       case L_LIVERY: t_livery(); break;
       case L_DIAL: case L_DIAL + 1: case L_DIAL + 2: case L_DIAL + 3: case L_DIAL + 4: case L_ENGTURN: kokpit_tex(L - L_DIAL); break;
       case L_NEON: t_neon(); break;

@@ -218,7 +218,7 @@ static void pudlo(const CBld *b, float cx, float cz, float hx, float hz, float y
 #undef LZ
 }
 static void yard(int i, int lev, KxColl *c) {
-  const Lot *l = &lot[i]; const CBld *b = &G->b[i]; if (!l->own) return;
+  Lot *l = &lot[i]; const CBld *b = &G->b[i]; if (!l->own) return; bld_door_x(i, &l->dx); /* furtka naprzeciwko drzwi */
   uint32_t h = H32(b->seed, i, 91); float W2 = b->fw * 0.5f, D2 = b->fd * 0.5f, x0 = -W2 - l->l, x1 = W2 + l->r, zf = D2 + l->front, zb = -D2 - l->back, dx = drive_x(b, l); int k = b->kl;
   static const uint32_t PIC[4] = {0xFFE8E4DA, 0xFFDCD4C0, 0xFFB8C0B0, 0xFFE8E4DA}, PLK[4] = {0xFF8A7862, 0xFF7A6E60, 0xFF9A8468, 0xFF706858};
   uint32_t col = l->fence == FN_PICKET ? PIC[h >> 4 & 3] : PLK[h >> 6 & 3]; int bf = k == 0 ? FN_PLANK : k <= 2 ? ((h >> 5 & 3) == 0 ? FN_WIRE : FN_PLANK) : FN_HEDGE, side = l->fence && l->front > 2.2f ? l->fence : 0;
@@ -229,7 +229,8 @@ static void yard(int i, int lev, KxColl *c) {
   int szopa = !l->gar && l->back > 3.4f && (h >> 17 & 7) < 3; float sx = (h >> 20 & 1 ? 1 : -1) * (W2 - 0.8f), sz = zb + 1.0f;
   if (szopa) { if (c) { V3 p = loc(b, sx, sz); kxc_box(c, p.x, p.z, 0.6f, 0.5f, b->yaw, KXC_SOLID | KXC_CAR | KXC_BULLET); } else pudlo(b, sx, sz, 0.6f, 0.5f, 0, 1.12f, 0.32f, PLK[h >> 21 & 3], 0xFF5A524A, 0); }
   if (c) return;
-  strip(b, l->dx, D2 + 0.02f, l->dx, zf + 0.12f, 0.36f, lev ? 0.05f : 0.014f, L_CONCRETE, 0xFFE8E4DC);
+  float zk = zf + 0.12f; for (int q = 0; q < 36; q++) { V3 p = loc(b, l->dx, zk); KxrHit t; if (kxr_query(&Mi->road, p.x, p.z, &t)) { zk += 0.05f; break; } if (q == 35) { zk = zf + 0.12f; break; } zk += 0.1f; } /* ścieżka dochodzi do chodnika */
+  strip(b, l->dx, D2 + 0.02f, l->dx, zk, 0.36f, lev ? 0.05f : 0.014f, L_CONCRETE, 0xFFE8E4DC);
   if (l->drive) { int zw = k < 3; float ze = l->gar ? -D2 - 0.6f : -D2 * 0.3f; if (zw) for (int q = -1; q <= 1; q += 2) strip(b, dx + q * 0.42f, zf + 0.12f, dx + q * 0.42f, ze, 0.2f, lev ? 0.05f : 0.013f, L_CONCRETE, 0xFFDCD6CC); else strip(b, dx, zf + 0.12f, dx, ze, 0.85f, lev ? 0.05f : 0.013f, L_GRAVEL, 0xFFE8E0D0); }
   if (l->back > 3.2f && (h >> 23 & 3) < 2) { V3 p = loc(b, -sx, zb + 1.4f); tree_add(p.x, p.y - 0.03f, p.z, 0, lev, h * 7u); }
   if (l->front > 3.0f && (h >> 25 & 3) < 2 && b->style != BS_ROWHOUSE) { float tx = (l->dx > 0 ? -1 : 1) * W2 * 0.62f; V3 p = loc(b, tx, D2 + l->front * 0.55f); tree_add(p.x, p.y - 0.03f, p.z, b->style == BS_VILLA && (h & 1) ? 1 : 0, lev, h * 11u); }

@@ -52,11 +52,8 @@ int room_windows(const MapDef *m) {
 static uint32_t seed_of(const MapDef *m) { uint32_t h = 2166136261u; for (const char *s = m->id; *s; s++) h = (h ^ (u8)*s) * 16777619u; return h ^ (uint32_t)m->seed * 2654435761u; }
 
 /* barwy i materiały: kilka zestawów na rodzaj, wybór według nazwy albo ziarna budynku */
-const RoomStyle *room_style(const MapDef *m) {
-  static RoomStyle s; static const MapDef *last; static int lseed;
-  if (last == m && lseed == m->seed) return &s;
-  last = m; lseed = m->seed;
-  uint32_t h = seed_of(m); int th = room_theme(m), k = (int)(h >> 7 & 3), q = (int)(h >> 11 & 3);
+RoomStyle room_style_of(int th, uint32_t h) {
+  RoomStyle s; int k = (int)(h >> 7 & 3), q = (int)(h >> 11 & 3);
   static const uint32_t DARK = 0xFF3A2414, IVORY = 0xFFE8E0CC;
   static const uint32_t FLOOR[4] = {0xFFFFF2D4, 0xFFE6CDA4, 0xFFC49E74, 0xFFFFE4B8};
   s = (RoomStyle){0, 0xFFFFFFFF, 0, 0xFFFFFFFF, DARK, 0xFFD8CCB0, L_WOODFLOOR, FLOOR[q], 0, (int)(h >> 15 & 3)};
@@ -79,6 +76,11 @@ const RoomStyle *room_style(const MapDef *m) {
     case TH_JAIL: s.wall = L_PLASTER; s.wallC = 0xFFB0BCC0; s.wain = 2; s.wainC = 0xFF55686A; s.railC = 0xFF3A4440; s.cornC = 0xFFA8ACA2; break;
     case TH_CINEMA: s.wall = L_WP_DAMASK; s.wallC = 0xFF7A2428; s.railC = 0xFFB08A3A; break;
   }
+  return s;
+}
+const RoomStyle *room_style(const MapDef *m) {
+  static RoomStyle s; static const MapDef *last; static int lseed;
+  if (last != m || lseed != m->seed) { last = m; lseed = m->seed; s = room_style_of(room_theme(m), seed_of(m)); }
   return &s;
 }
 
@@ -168,6 +170,11 @@ static const short SMALL[TH_COUNT][7] = {
   [TH_SALON] = {MD_PLANTSTAND, MD_UMBRELLAS, MD_BOOKPILE}, [TH_GYM] = {MD_BUCKET, MD_SPITTOON, MD_BOXES}, [TH_CHURCH] = {MD_PLANTSTAND, MD_BOOKPILE}, [TH_BOOKIE] = {MD_NEWSBUNDLE, MD_SPITTOON, MD_BOXES, MD_UMBRELLAS}, [TH_ATELIER] = {MD_BOXES, MD_BOOKPILE, MD_UMBRELLAS},
   [TH_LOBBY] = {MD_UMBRELLAS, MD_PLANTSTAND, MD_BUCKET, MD_NEWSBUNDLE}, [TH_HOTEL] = {MD_PLANTSTAND, MD_UMBRELLAS, MD_NEWSBUNDLE}, [TH_CINEMA] = {MD_PLANTSTAND, MD_SPITTOON}, [TH_STAIRS] = {MD_BICYCLE, MD_PRAM, MD_MILK, MD_UMBRELLAS, MD_BUCKET, MD_TOYS, MD_BOXES},
 };
+int room_hang_md(int th, uint32_t h) { /* co zwykle wisi na ścianie w takim wnętrzu */
+  int tot = 0; for (int k = 0; k < 11; k++) tot += HANG[th][k].md ? HANG[th][k].w : 0; if (!tot) return -1;
+  int r = (int)(h % (uint32_t)tot), k = 0; while (r >= (HANG[th][k].md ? HANG[th][k].w : 0)) r -= HANG[th][k++].w; return HANG[th][k].md;
+}
+int room_small_md(int th, uint32_t h) { int n = 0; while (n < 7 && SMALL[th][n]) n++; return n ? SMALL[th][h % (uint32_t)n] : -1; }
 
 /* ---------------------------------------------------------------- miejsca zajęte: 1 = zostaw wolną podłogę, 2 = także bez drobiazgów */
 #define RM 64
@@ -369,7 +376,7 @@ void room_rug(MB *mb, float x, float z, float hw, float hd, uint32_t h) {
   int k = (int)(h % 5); const float t = 0.007f; float w[4] = {1.0f, 0.90f, 0.84f, 0.60f}; uint32_t c[4] = {A[k], B[k], A[k], B[(k + 2) % 5]};
   for (int r = 0; r < 4; r++) { /* pierścienie w jednej płaszczyźnie: nic na siebie nie nachodzi */
     float ow = r == 0 ? hw : hw - (1 - w[r]) * hd, od = r == 0 ? hd : hd * w[r], iw = r == 3 ? 0 : hw - (1 - w[r + 1]) * hd, id = r == 3 ? 0 : hd * w[r + 1];
-    mb_paint(c[r], L_CARPET); P_.uvs = 1.5f;
+    mb_paint(c[r], L_CLOTH); P_.uvs = 1.5f;
     if (r == 3) { mb_quad_world(mb, v3(x - ow, t, z - od), v3(x - ow, t, z + od), v3(x + ow, t, z + od), v3(x + ow, t, z - od)); break; }
     mb_quad_world(mb, v3(x - ow, t, z - od), v3(x - ow, t, z - id), v3(x + ow, t, z - id), v3(x + ow, t, z - od)); mb_quad_world(mb, v3(x - ow, t, z + id), v3(x - ow, t, z + od), v3(x + ow, t, z + od), v3(x + ow, t, z + id));
     mb_quad_world(mb, v3(x - ow, t, z - id), v3(x - ow, t, z + id), v3(x - iw, t, z + id), v3(x - iw, t, z - id)); mb_quad_world(mb, v3(x + iw, t, z - id), v3(x + iw, t, z + id), v3(x + ow, t, z + id), v3(x + ow, t, z - id));

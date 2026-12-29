@@ -10,7 +10,8 @@
 #ifndef KX_COLL_H
 #define KX_COLL_H
 
-enum { KXC_SOLID = 1, KXC_CAR = 2, KXC_BULLET = 4 };
+enum { KXC_SOLID = 1, KXC_CAR = 2, KXC_BULLET = 4,
+       KXC_HOLLOW = 64 /* bryła, która ma urządzone wnętrze (kxc_hollow) */, KXC_INSIDE = 128 /* w zapytaniu: pomiń takie bryły, ich ścian pilnuje kx_level */ };
 
 typedef struct KxColl KxColl;
 KxColl *kxc_create(int w, int h);
@@ -29,5 +30,7 @@ typedef struct { float x, z, fx, fz, hx, hz; } KxcNear;
 int kxc_near(const KxColl *c, float x, float z, float r, unsigned mask, KxcNear *o, int max);
 /* wyłącza (on = 0) albo przywraca kształty o środku w tym punkcie: zerwana latarnia, otwarta brama; zwraca, ile ich było */
 int kxc_enable(KxColl *c, float x, float z, int on);
+/* dom o środku w tym punkcie jest w środku pusty (on = 1): zatrzymuje dalej auta i przechodniów, ale nie tego, kto pyta z KXC_INSIDE */
+int kxc_hollow(KxColl *c, float x, float z, int on);
 
 #endif

@@ -138,6 +138,7 @@ static int interior;
 KxColl *city_coll(void) { return coll; }
 int city_tile(int x, int z) { return Mp ? tile(x, z) : 'x'; }
 void city_tag(int tag) { curTag = tag; }
+int city_tag_now(void) { return curTag; }
 
 /* Układ, w którym budowniczy podaje położenia (dom stojący pod kątem): wszystkie wpisy przechodzą przez niego. */
 static struct { int on; float x, y, z, c, s, yaw, kx, kz, ox, oz; } Fr;
@@ -522,7 +523,7 @@ static void floor_tile(int x, int z, int c) {
 }
 
 /* obrys modelu (x0, z0, x1, z1) liczony raz z siatki: tylko to, co niżej niż 1 */
-static const float *model_bb(int md) {
+const float *model_bb(int md) {
   static float bb[MD_COUNT][4]; static u8 have[MD_COUNT];
   float *b = bb[md];
   if (!have[md]) {

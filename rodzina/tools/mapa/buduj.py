@@ -496,6 +496,47 @@ def domknij(D):
                 D.zajmij(b['x'], b['z'], b['w'], b['d'], n, i + 1)
 
 
+def rozsun(D):
+    """żaden dom nie wchodzi w drugi: zwykły dom ustępuje miejsca nazwanemu, większy mniejszemu"""
+    osie = lambda b: (np.array([-b['n'][1], b['n'][0]]), np.array([b['n'][0], b['n'][1]]))
+    kom, ile = {}, 0
+    for i, b in enumerate(D.b):
+        kom.setdefault((int(b['x'] // 24), int(b['z'] // 24)), []).append(i)
+    for _ in range(3):
+        zm = 0
+        for i, b in enumerate(D.b):
+            kx, kz = int(b['x'] // 24), int(b['z'] // 24)
+            for j in [j for a in (-1, 0, 1, 2, -2) for c in (-1, 0, 1, 2, -2) for j in kom.get((kx + a, kz + c), ()) if j > i]:
+                q = D.b[j]
+                r = np.array([q['x'] - b['x'], q['z'] - b['z']])
+                if math.hypot(*r) > (math.hypot(b['w'], b['d']) + math.hypot(q['w'], q['d'])) / 2:
+                    continue
+                naj = (9e9, None)
+                for o in (*osie(b), *osie(q)):
+                    s_ = sum(abs(o @ osie(e)[0]) * e['w'] / 2 + abs(o @ osie(e)[1]) * e['d'] / 2 for e in (b, q)) - abs(r @ o)
+                    if s_ < naj[0]:
+                        naj = (s_, o)
+                g, o = naj
+                if g < 0.005:
+                    continue
+                o = o if r @ o > 0 else -o  # od b do q
+                kand = []
+                for e, k in ((b, -o), (q, o)):
+                    u, n = osie(e)
+                    wym = 'w' if abs(k @ u) > abs(k @ n) else 'd'
+                    kand.append((1 if e['id'] else 0, -e[wym], e, u * np.sign(k @ u) if wym == 'w' else n * np.sign(k @ n), wym, abs(k @ (u if wym == 'w' else n))))
+                kand.sort(key=lambda t: t[:2])
+                _, _, e, k, wym, cs = kand[0]
+                g = (g + 0.02) / max(cs, 0.5)
+                e[wym] -= g
+                e['x'], e['z'] = float(e['x'] + k[0] * g / 2), float(e['z'] + k[1] * g / 2)
+                zm += 1
+        ile += zm
+        if not zm:
+            break
+    log('rozsunięte domy: %d' % ile)
+
+
 def cechy(D):
     """które ściany widać z ulicy, jak wysokie są przylegające sąsiednie domy, ile miejsca jest za domem"""
     fh = lambda b: 1.45 if b['st'] == dz.ST['BUNGALOW'] else b['fl'] * 1.5 + 0.25
@@ -558,6 +599,7 @@ def main():
     log('miejsca: %d domów, %d parkingów' % (len(D.b), len(D.park)))
     pierzeje(D, s.edges)
     domknij(D)
+    rozsun(D)
     cechy(D)
     log('zabudowa: %d domów' % len(D.b))
     import collections

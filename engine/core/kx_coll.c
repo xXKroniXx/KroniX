@@ -78,6 +78,12 @@ int kxc_enable(KxColl *c, float x, float z, int on) {
   return n;
 }
 
+int kxc_hollow(KxColl *c, float x, float z, int on) {
+  int n = 0; if (!c) return 0; int ix = (int)floorf(x * c->k), iz = (int)floorf(z * c->k); if (ix < 0 || iz < 0 || ix >= c->w || iz >= c->h) return 0;
+  for (int l = c->head[iz * c->w + ix]; l >= 0; l = c->ln[l].next) { Shape *s = &c->sh[c->ln[l].shape]; if (!s->box || fabsf(s->x - x) + fabsf(s->z - z) > 0.01f) continue; if (on) s->mask |= KXC_HOLLOW; else s->mask &= ~(unsigned)KXC_HOLLOW; n++; }
+  return n;
+}
+
 /* wektor wypchnięcia koła (x,z,r) z kształtu; 0 = brak kolizji */
 static int push(const Shape *s, float x, float z, float r, float *ox, float *oz) {
   float dx = x - s->x, dz = z - s->z;
@@ -110,6 +116,7 @@ static int push(const Shape *s, float x, float z, float r, float *ox, float *oz)
   return 1;
 }
 
+static int hit(unsigned m, unsigned q) { return (m & q & (KXC_HOLLOW - 1)) && !((q & KXC_INSIDE) && (m & KXC_HOLLOW)); }
 int kxc_near(const KxColl *c, float x, float z, float r, unsigned mask, KxcNear *o, int max) {
   int n = 0, ix0 = (int)floorf((x - r) * c->k), iz0 = (int)floorf((z - r) * c->k), ix1 = (int)floorf((x + r) * c->k), iz1 = (int)floorf((z + r) * c->k);
   if (!c) return 0;
@@ -117,7 +124,7 @@ int kxc_near(const KxColl *c, float x, float z, float r, unsigned mask, KxcNear 
     for (int ix = ix0 < 0 ? 0 : ix0; ix <= ix1 && ix < c->w; ix++)
       for (int l = c->head[iz * c->w + ix]; l >= 0; l = c->ln[l].next) {
         const Shape *s = &c->sh[c->ln[l].shape]; float dx = s->x - x, dz = s->z - z; int dup = 0;
-        if (!(s->mask & mask) || dx * dx + dz * dz > (r + s->r) * (r + s->r)) continue;
+        if (!hit(s->mask, mask) || dx * dx + dz * dz > (r + s->r) * (r + s->r)) continue;
         for (int k = 0; k < n && !dup; k++) dup = o[k].x == s->x && o[k].z == s->z;
         if (dup) continue;
         KxcNear q = {s->x, s->z, s->c, -s->s, s->hx, s->hz};
@@ -138,7 +145,7 @@ int kxc_overlap(const KxColl *c, float x, float z, float r, unsigned mask) {
       for (int l = c->head[iz * c->w + ix]; l >= 0; l = c->ln[l].next) {
         const Shape *s = &c->sh[c->ln[l].shape];
         float ox, oz;
-        if ((s->mask & mask) && push(s, x, z, r, &ox, &oz)) return 1;
+        if (hit(s->mask, mask) && push(s, x, z, r, &ox, &oz)) return 1;
       }
     }
   return 0;
@@ -156,7 +163,7 @@ int kxc_resolve(const KxColl *c, float *x, float *z, float r, unsigned mask) {
         for (int l = c->head[iz * c->w + ix]; l >= 0; l = c->ln[l].next) {
           const Shape *s = &c->sh[c->ln[l].shape];
           float ox, oz;
-          if (!(s->mask & mask) || !push(s, *x, *z, r, &ox, &oz)) continue;
+          if (!hit(s->mask, mask) || !push(s, *x, *z, r, &ox, &oz)) continue;
           *x += ox * 1.001f; *z += oz * 1.001f;
           any = moved = 1;
         }

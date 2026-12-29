@@ -28,6 +28,7 @@ enum {
   L_LIVERY, /* napisy na burtach, tablice rejestracyjne, boki skrzyń (car_signs, praca.c) */
   L_DIAL, L_DIAL_LAST = L_DIAL + 4, L_ENGTURN, L_LEATHER_PALE, /* jasna skóra: barwę dają odcienie w modelach (kanapy aut) */ /* tarcze zegarów, cyfry i tabliczki na deskach aut; blacha giloszowana (kokpit.c) */
   L_FACE0, L_FACE_LAST = L_FACE0 + 8, /* twarze: 5 męskich, 3 kobiece, dziecko */
+  L_SIGNS4, L_SIGNS_LAST = L_SIGNS4 + 3, /* szyldy nowego miasta */
   L_PLANKS, /* zwietrzałe deski bez farby: perony kolei, pomosty */
   L_COUNT
 };
@@ -36,8 +37,12 @@ int street_sign_row(const char *name);
 int street_sign_uv(const char *name, int *layer, float uv[4]); /* tabliczka z nazwą ulicy: warstwa i prostokąt u0 v0 u1 v1 */
 void kokpit_tex(int k); /* tarcze zegarów (kokpit.c) */
 void tex_generate(void);          /* tworzy tablicę tekstur i ustawia ją w rendererze */
-#define NSIGNS 48
-extern const char *SIGN_TEXT[NSIGNS]; /* szyldy (po 8 rzędów x 2 w warstwach L_SIGNS, L_SIGNS2 i L_SIGNS3) */
+/* szyldy: 0..47 stara numeracja, od 48 dalszy ciąg spisu z planu miasta (tools/mapa/dzielnice.py: numer + 16) */
+enum { SG_STEAK = 48, SG_CAFE, SG_OYSTER, SG_CAFETERIA, SG_LUNCH, SG_PIEROGI, SG_RISTORANTE, SG_HATS, SG_MENSWEAR, SG_GOWNS, SG_FURS, SG_DIME, SG_DRUGS, SG_BUTCHER, SG_FISH, SG_CANDY,
+       SG_RADIO, SG_FURNITURE, SG_PHOTO, SG_LOANS, SG_DENTIST, SG_FUNERAL, SG_DANCE, SG_BOWLING, SG_CINEMA, SG_RIALTO, SG_GRAND, SG_LAKESIDE, SG_ROOMS, SG_ICECREAM, SG_BICYCLES, SG_LOCKSMITH,
+       SG_GUNSMITH, SG_CIGARS, SG_NEWS, SG_PAINT, SG_PLUMBER, SG_SALOON, SG_WINEBAR, SG_GYM, SG_POST, SG_FIRE, SG_SCHOOL, SG_UNION, SG_DEPOT, SG_FEED, SG_GENERAL, SG_ROADHOUSE,
+       SG_AUTOPARTS, SG_AUTOSALON, SG_USEDCARS, SG_DEPARTMENT, SG_OPERA, SG_MUSEUM, SG_LIBRARY, SG_CITYHALL, SG_COURT, SG_EXCHANGE, SG_BREWERY, SG_LUMBER, SG_ICEHOUSE, SG_CASKET, SG_TOYS, SG_OPTICIAN, NSIGNS };
+extern const char *SIGN_TEXT[NSIGNS]; /* szyldy (po 8 rzędów x 2 w warstwach L_SIGNS, L_SIGNS2, L_SIGNS3 i L_SIGNS4..7) */
 int street_sign_row(const char *name); /* wiersz tabliczki z nazwą ulicy w L_STREETS (32 wiersze) albo -1 */
 
 /* modele rekwizytów */
@@ -116,6 +121,9 @@ void human_hair_step(HairState *h, float speed, float turn, float dt);
 /* przechodzień złożony z części (głowa × strój × barwy); to samo ziarno = ta sama osoba. Zwraca typ dla human_draw;
  * po odejściu postaci human_variant_free oddaje miejsce. cold: ubranie na chłód */
 enum { VK_GENT, VK_CLERK, VK_RICH, VK_WORKER, VK_THUG, VK_BUM, VK_LADY, VK_LADYRICH, VK_MATRON, VK_BOY, VK_GIRL, VK_N };
+enum { TOP_SUIT, TOP_VEST, TOP_SHIRT, TOP_COAT, TOP_DRESS, TOP_APRON, TOP_UNIFORM, TOP_CASSOCK, TOP_BARE };
+typedef struct { const char *key; int top; uint32_t topc, top2, pants, shirt, tie, shoes, hatc, band; char hat; unsigned char cloth; } HumanStroj; /* hat: 'f' kapelusz, 'c' kaszkiet, 'n' nic */
+int human_dress(int type, const HumanStroj *s);            /* postać fabularna w innym ubraniu; NULL = jak w obsadzie */
 int human_variant(int kind, unsigned seed, int cold);
 int human_variant_far(int kind, unsigned seed, int cold); /* wygląd z daleka: pożyczony od podobnej, już wczytanej postaci */
 void human_variant_free(int type);

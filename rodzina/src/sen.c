@@ -1,5 +1,6 @@
 /* Sen: gracz podchodzi do łóżka, siada na brzegu, kładzie się, wybiera godzinę (skrypt s_dom_sen) i wstaje po tej samej stronie. */
 #include "engine.h"
+#include "lokale.h"
 #include <math.h>
 #include <string.h>
 
@@ -10,6 +11,7 @@ int sen_active(void) { return Z.st != SN_NIC; }
 void sen_reset(void) { memset(&Z, 0, sizeof Z); }
 /* łóżko przed graczem: patrzy na nie i stoi tuż obok */
 static int look_bed(float *x, float *z, float *yaw, float *h) {
+  if (Mi) return lok_lozko(x, z, yaw, h);
   float fx = sinf(W.yaw), fz = cosf(W.yaw);
   for (float r = 0.35f; r < 1.25f; r += 0.3f) if (city_bed_near(W.px + fx * r, W.pz + fz * r, x, z, yaw, h)) { /* odległość do obrysu, nie do środka */
     float dx = W.px + fx * r - *x, dz = W.pz + fz * r - *z, a = dx * sinf(*yaw) + dz * cosf(*yaw), b = dx * cosf(*yaw) - dz * sinf(*yaw);
