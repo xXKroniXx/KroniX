@@ -85,6 +85,8 @@ speaker bokser "Bokser" bokser
 speaker kibic "Kibic" robotnik
 speaker trener "Trener Feliks" feliks
 speaker muzyk "Muzyk" muzyk
+speaker ranny "Ranny" -
+speaker ogluszony "Ogłuszony" -
 
 # ---------------------------------------------------------------- przedmioty
 @item apteczka
@@ -393,6 +395,12 @@ boss 1
 name "Irlandczyk"
 sprite zbir2
 stats 36 7 36 11 15
+weapon pistol
+
+@enemy irl_mickey
+name "Młody Irlandczyk"
+sprite mickey
+stats 32 5 26 11 0
 weapon pistol
 
 @enemy irl_shot

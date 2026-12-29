@@ -96,6 +96,7 @@ static float bullet_block_t(float ox, float oy, float oz, float dx, float dy, fl
 
 /* ostatnie trafienie: miejsce i pęd (szmaciana lalka upada zgodnie z nim) */
 static V3 hitP, hitD;
+static int hitPart = HC_BODY, hitWpn = WPN_PISTOL;
 static void set_hit(V3 at, float dx, float dy, float dz, float k) { hitP = at; hitD = v3(dx * k, dy * k, dz * k); }
 static const float HIT_PUSH[WPN_COUNT] = {1.5f, 1.3f, 3.4f, 1.0f};
 static void kill_ent(Ent *e, int byPlayer) {
@@ -105,9 +106,10 @@ static void kill_ent(Ent *e, int byPlayer) {
     if (hitD.x == 0 && hitD.y == 0 && hitD.z == 0) { hitP = v3(e->x, gy + 0.6f, e->z); hitD = v3(-sinf(e->ang) * 0.8f, 0, -cosf(e->ang) * 0.8f); }
     human_drop(&e->an, e->htype, e->x, gy, e->z, e->ang, v3(sinf(e->ang) * sp, 0, cosf(e->ang) * sp), hitP, hitD);
     hitD = v3(0, 0, 0); }
+  int zyje = ranni_fall(&e->an, e->htype, &e->x, &e->z, &e->ang, e, -1, hitPart, hitWpn); hitPart = HC_BODY; hitWpn = WPN_PISTOL;
   e->state = 0;
-  sfx_play(SFX_DIE);
-  if (byPlayer && e->cop) law_crime(H.weapon == WPN_FISTS && car_player() < 0 ? CR_COPHIT : CR_COPKILL, e->x, e->z); /* pięściami tylko ogłuszony */
+  sfx_play(zyje ? SFX_HURT : SFX_DIE);
+  if (byPlayer && e->cop) law_crime(zyje || (H.weapon == WPN_FISTS && car_player() < 0) ? CR_COPHIT : CR_COPKILL, e->x, e->z); /* pięściami tylko ogłuszony */
   if (byPlayer && e->enemyDef >= 0 && e->hostile) {
     int cash = S.enemies[e->enemyDef].cash;
     if (cash > 0) {
@@ -126,15 +128,23 @@ static void kill_ent(Ent *e, int byPlayer) {
 static void damage_ent(Ent *e, int dmg, int byPlayer);
 void combat_blood(V3 at, V3 dir) { if (g_render) for (int k = 0; k < 10; k++) spark1(at.x, at.y - W.gy, at.z, dir.x * 0.010f + frand() * 0.013f, 0.006f + frand() * 0.012f, dir.z * 0.010f + frand() * 0.013f, 28 + rand() % 20, 0xFF6A0A0E, 0); }
 /* kula w postać: owner 0 gracz, 1 wróg, 2 sojusznik */
-void combat_bullet(Ent *e, int w, float dmg, int owner, V3 at, V3 dir, int head) {
-  if (e->dead || e->spawnT > 0) return;
+void combat_bullet(Ent *e, int w, float dmg, int owner, V3 at, V3 dir, int part) {
+  int head = part == HC_HEAD; if (e->spawnT > 0) return;
+  if (e->dead) { if (ranny_zyje(&e->an)) { combat_blood(at, dir); ranny_bullet(&e->an, at, dir, part); if (owner == 0) { C.hitMark = head ? 14 : 8; if (e->cop && !ranny_zyje(&e->an)) law_crime(CR_COPKILL, e->x, e->z); } } return; }
   combat_blood(at, dir);
   if (!e->hostile && !e->ally) { e->hitT = 8; return; } /* postacie z rozmów są nietykalne */
   if (owner == 0 && e->ally) return;
   if ((owner == 1 && e->hostile) || (owner == 2 && e->ally)) dmg *= 0.25f; /* swój trafił swojego */
   set_hit(at, dir.x, dir.y + 0.05f, dir.z, HIT_PUSH[w] * (w == WPN_SHOTGUN ? 0.55f : 1));
-  damage_ent(e, (int)(dmg + 0.5f), owner == 0);
+  hitPart = part; hitWpn = w; damage_ent(e, (int)(dmg + 0.5f), owner == 0); hitPart = HC_BODY; hitWpn = WPN_PISTOL;
   if (owner == 0) C.hitMark = head ? 14 : 8;
+}
+/* próby: najbliższy wróg dostaje kulę w głowę (h), tułów (b), rękę (a) albo nogę (l); sure = na pewno przeżyje */
+void combat_debug_hit(int c, int sure) {
+  Ent *b = NULL; float bd = 1e9f; for (int i = 0; i < W.n; i++) { Ent *e = &W.ents[i]; if (!e->vis || !e->hostile || (e->dead && !ranny_zyje(&e->an))) continue; float d = hypotf(e->x - W.px, e->z - W.pz); if (d < bd) { bd = d; b = e; } }
+  if (!b) { printf("traf: brak wroga\n"); return; }
+  extern int g_ranny_pewny; int part = c == 'h' ? HC_HEAD : c == 'a' ? HC_ARM : c == 'l' ? HC_LEG : HC_BODY, w = c == 'f' ? WPN_FISTS : WPN_PISTOL; float dx = (b->x - W.px) / bd, dz = (b->z - W.pz) / bd;
+  b->spawnT = 0; if (!b->dead) b->hp = 1; g_ranny_pewny = sure; combat_bullet(b, w, 50, 0, v3(b->x, world_ground_at(b->x, W.gy, b->z) + (part == HC_HEAD ? 0.84f : part == HC_LEG ? 0.3f : 0.62f), b->z), v3(dx, 0, dz), part); g_ranny_pewny = 0;
 }
 void combat_min_ammo(void) {
   for (int w = 1; w < WPN_COUNT; w++) if (H.hasWpn[w] && H.ammo[w] < WD[w].clip * 2) H.ammo[w] = WD[w].clip * 2;
@@ -191,7 +201,7 @@ static float player_shot(float spreadYaw, float spreadPitch, int dmg, float rang
     int head = hy > 0.74f;
     set_hit(v3(W.px + dx * ht, oy + dy * ht, W.pz + dz * ht), dx, dy + (H.weapon == WPN_FISTS ? 0.25f : 0.05f), dz, HIT_PUSH[H.weapon]);
     if (H.weapon == WPN_FISTS && e->state == 0 && !e->cop) { dmg = e->hp; ui_toast("Ogłuszony po cichu"); }
-    damage_ent(e, head ? dmg * 2 : dmg, 1);
+    hitPart = head ? HC_HEAD : HC_BODY; hitWpn = H.weapon; damage_ent(e, head ? dmg * 2 : dmg, 1); hitPart = HC_BODY; hitWpn = WPN_PISTOL;
     C.hitMark = head ? 14 : 8;
     spark(W.px + dx * ht, oy + dy * ht, W.pz + dz * ht, 0xFFB13E53);
   }

@@ -257,6 +257,11 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "man") && n >= 3) world_debug_man(human_find(t[1]), (float)atof(t[2]));
   else if (!strcmp(t[0], "drop") && n >= 4) world_debug_drop((float)atof(t[1]), (float)atof(t[2]), (float)atof(t[3])); /* siła, kierunek, wysokość */
   else if (!strcmp(t[0], "raise")) world_debug_raise();
+  else if (!strcmp(t[0], "traf") && n >= 2) combat_debug_hit(t[1][0], n > 2 ? atoi(t[2]) : 0); /* traf h|b|a|l|f [1 = przeżyje] */
+  else if (!strcmp(t[0], "trafp") && n >= 2) people_debug_hit(t[1][0], n > 2 ? atoi(t[2]) : 0);
+  else if (!strcmp(t[0], "gdzie")) { CarInfo c; int k = car_player(); memset(&c, 0, sizeof c); if (k >= 0) cars_info(k, &c); printf("gdzie: %.2f,%.2f,%.2f patrzy %.2f auto %d (%.2f,%.2f,%.2f predkosc %.2f) kurtyna %d skrypt %d\n", W.px, W.gy, W.pz, W.yaw, k, c.x, c.y, c.z, c.speed, g_fade, script_running()); }
+  else if (!strcmp(t[0], "ranni")) ranni_debug();
+  else if (!strcmp(t[0], "rposa") && n >= 2) ranni_debug_pose(atoi(t[1])); /* poza rannego 0..7; -1 = opatrzony */
   else if (!strcmp(t[0], "go") && n >= 5) world_debug_go((float)atof(t[1]), (float)atof(t[2]), (float)atof(t[3]), atoi(t[4])); /* obrót, przód, bok, animacja */
   else if (!strcmp(t[0], "clip") && n >= 2) world_debug_clip(human_clip(t[1]), n > 2 ? (float)atof(t[2]) : -1); /* clip NAZWA [0..1]: poza ustawionych postaci */
   else if (!strcmp(t[0], "hold") && n >= 2) world_debug_hold(atoi(t[1]), n > 2 ? atoi(t[2]) : 0, n > 3 ? (float)atof(t[3]) : 0); /* hold RZECZ [BROŃ [ODLEGŁOŚĆ]] */
@@ -392,6 +397,9 @@ static int td_probe(const char *n) { /* wartości dla expect i until: stan gry a
   if (!strcmp(n, "map")) return W.map;
   if (!strcmp(n, "enemies")) return world_enemies_alive();
   if (!strcmp(n, "hp")) return H.hp;
+  if (!strcmp(n, "ranni")) return ranni_licz(0); /* ilu rannych jeszcze żyje */
+  if (!strcmp(n, "wstaje")) return ranni_licz(3);
+  if (!strcmp(n, "kuleje")) { int k = 0; for (int i = 0; i < W.n; i++) k += W.ents[i].vis && !W.ents[i].dead && W.ents[i].limp > 0; return k; }
   if (!strcmp(n, "stars")) return law_stars();
   if (!strcmp(n, "kontrola")) return law_stopping();
   if (!strcmp(n, "scenap")) return patrol_stage(0); /* zatrzymanie: 1 wyciąganie … 5 rozmowa, 6 do wozu … */

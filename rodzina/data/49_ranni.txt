@@ -1,0 +1,272 @@
+# ====================================================================== RANNI PO STRZELANINIE
+# Kto dostał w ciało i przeżył, leży i mówi (src/ranni.c). Skrypty ranny_1, ranny_2... losuje gra, bez powtórek pod rząd;
+# ranny_piesc_N dla ogłuszonych pięścią, ranny_glina dla policjanta, ranny_swoj dla swojego człowieka.
+# `ranny opatrz` zużywa bandaż (sprawdź ifhas) i ranny potem sam wstaje; `ranny gasnie`: traci przytomność; `ranny ucieka`: może iść.
+
+@script ranny_1
+as ranny
+"Nie strzelaj! Ja już nie żyję! Praktycznie nie żyję!"
+menu
+ opt "Kto cię przysłał?" pytaj
+ opt "Pokaż to. Mam bandaż." opatrz ifhas bandaz
+ opt "To leż praktycznie spokojnie." koniec
+endmenu
+:pytaj
+"Facet w popielicach. Zapłacił z góry, dziesięć dolarów. Za dziesięć dolarów to ja mogłem najwyżej stać i wyglądać."
+"Połowę mam w bucie. W lewym. Bierz, tylko nie ciągnij za nogę."
+cash 5
+end
+:opatrz
+take bandaz
+ranny opatrz
+"Au! Delikatnie, delikatnie... Pan to robił już komuś?"
+as vincenzo
+"Silnikom."
+as ranny
+"O Boże."
+:koniec
+
+@script ranny_2
+as ranny
+"Podejdź... bliżej... muszę ci powiedzieć... gdzie są pieniądze..."
+"Są pod... pod..."
+say - "Zamyka oczy. Cisza. Długa cisza."
+as ranny
+"...pod siedzeniem w moim aucie. Przepraszam. Zapomniałem oddychać."
+menu
+ opt "W którym aucie?" auto
+ opt "Oddychaj. Mam bandaż." opatrz ifhas bandaz
+ opt "Pracuj nad tym oddychaniem." koniec
+endmenu
+:auto
+"W tym, które wczoraj zabrał komornik. Mówiłem, że są. Nie mówiłem, że są moje."
+"Masz. Tyle zostało na tramwaj. Mnie już nie będzie potrzebny."
+cash 3
+end
+:opatrz
+take bandaz
+ranny opatrz
+"Ty mnie postrzeliłeś i ty mnie łatasz. Wiesz, że to jest drogi sposób na poznawanie ludzi?"
+:koniec
+
+@script ranny_3
+as ranny
+"Miałem jutro iść do dentysty. Bałem się dentysty. Człowieku, jak ja bym chciał teraz do dentysty."
+menu
+ opt "Ilu was jeszcze jest?" ilu
+ opt "Zatamuję ci to." opatrz ifhas bandaz
+ opt "Do dentysty jeszcze zdążysz." koniec
+endmenu
+:ilu
+"Tutaj? Już nikogo. W mieście? Tylu, że mają własną drużynę bejsbolową. Słabą, ale mają."
+"Pistolet mi się zaciął. Naboje dobre, pistolet nie. Weź. Mnie i tak zabronili nosić, matka zabroniła."
+give naboje_p 1
+end
+:opatrz
+take bandaz
+ranny opatrz
+"Dzięki. Jak ktoś spyta, to cię goniłem dłużej. Dobrze? Ja mam reputację."
+:koniec
+
+@script ranny_4
+as ranny
+"Nie patrz tak. Czy to bardzo źle wygląda? Powiedz, że nie wygląda źle."
+menu
+ opt "Nie wygląda źle." klam
+ opt "Wygląda źle." prawda
+ opt "Zaraz będzie wyglądać lepiej." opatrz ifhas bandaz
+endmenu
+:klam
+"Kłamiesz. Doceniam. Mój szwagier powiedziałby prawdę i jeszcze by się śmiał."
+"Szwagier nas tu wysłał. Siedzi teraz w barze i czeka na dobre wieści. Pozdrów go. Łopatą."
+cash 4
+end
+:prawda
+"No i po co? Po co ci to było? Umierający pyta, to się kłamie, każdy to wie!"
+end
+:opatrz
+take bandaz
+ranny opatrz
+"Porządny węzeł. Marynarz? ...Mechanik? No to się rozumie. Trzyma jak chłodnica."
+:koniec
+
+@script ranny_5
+as ranny
+"Zanim coś zrobisz: mam żonę, troje dzieci i kredyt na lodówkę."
+menu
+ opt "Lodówkę?" lodowka
+ opt "Kto płaci za takie noce?" kto
+ opt "Siedź cicho, opatrzę." opatrz ifhas bandaz
+endmenu
+:lodowka
+"Elektryczną. Sto dziewięćdziesiąt dolarów. Świeci się w środku, jak otwierasz. Dzieci otwierają ją cały dzień, żeby zobaczyć, czy świeci."
+"Przez tę lodówkę tu leżę, rozumiesz? Człowiek ma ser, a nie ma spokoju."
+end
+:kto
+"Płaci ten, co nigdy nie przychodzi. Widziałem tylko rękawiczki. Skórzane, w lipcu. Kto nosi rękawiczki w lipcu?"
+end
+:opatrz
+take bandaz
+ranny opatrz
+"Trójka dzieci ci dziękuje. I lodówka."
+:koniec
+
+@script ranny_6
+as ranny
+"Ha! Trafiłeś mnie w portfel! W por... a nie. Nie w portfel."
+menu
+ opt "To pokaż ten portfel." portfel
+ opt "Pokaż ranę." opatrz ifhas bandaz
+ opt "Nie śmiej się, bo boli." koniec
+endmenu
+:portfel
+"Bierz. Zostaw mi zdjęcie. To nie żona. To Ruth Etting z gazety, ale koledzy myślą, że żona."
+cash 7
+end
+:opatrz
+take bandaz
+ranny opatrz
+"Mamma mia, jakie zimne ręce. Zabijesz mnie nie kulą, tylko katarem."
+:koniec
+
+@script ranny_7
+as ranny
+"Dobra, przyznaję: „ja go załatwię, chłopaki, stójcie z tyłu” to był zły pomysł."
+menu
+ opt "Kto wydał rozkaz?" kto
+ opt "Każdemu się zdarza. Trzymaj rękę tutaj." opatrz ifhas bandaz
+ opt "Zapamiętaj tę lekcję." koniec
+endmenu
+:kto
+"Telefon. Zawsze telefon. Dzwoni o szóstej, mówi adres i odkłada. Nawet „dzień dobry” nie powie. Cham."
+"Jak go kiedyś spotkasz, powiedz mu od Lou „dzień dobry”. Ode mnie. Ja jestem Lou."
+end
+:opatrz
+take bandaz
+ranny opatrz
+"Wiesz co? Rzucam to. Brat ma piekarnię w Cicero. Bułki do nikogo nie strzelają."
+:koniec
+
+@script ranny_8
+as ranny
+"Czekaj, czekaj. Pomyśl logicznie. Zabity ci nic nie powie. A ja powiem. Ja dużo mówię. Koledzy narzekali."
+menu
+ opt "Więc mów." mow
+ opt "Mów i nie ruszaj się, wiążę." opatrz ifhas bandaz
+ opt "Rozumiem kolegów." koniec
+endmenu
+:mow
+"Chodzą zawsze czwórkami. Pierwszy głupi, drugi szybki, trzeci liczy pieniądze, czwarty siedzi w aucie i trąbi, jak idzie policja."
+"Ja byłem pierwszy. Teraz tak to mówię i słyszę, jak to brzmi."
+"Masz, z kieszeni trzeciego. On już nie policzy."
+cash 9
+end
+:opatrz
+take bandaz
+ranny opatrz
+"I nie bandażuj ust, dobrze? To moja jedyna broń, której nie zgubiłem."
+:koniec
+
+@script ranny_9
+as ranny
+"Wody... masz wodę? Albo cokolwiek. Albo gin. Najlepiej gin."
+menu
+ opt "Daj mu łyk ginu." gin ifhas gin
+ opt "Bandaż mam, ginu nie." opatrz ifhas bandaz
+ opt "Mamy prohibicję, kolego." koniec
+endmenu
+:gin
+take gin
+"...O. O, Matko. To jest z wanny, prawda? Smakuje jak wanna."
+"Za to ci coś powiem. Pod schodami, tam gdzie czekaliśmy, stoi pudełko po cygarach. Nie ma w nim cygar."
+cash 18
+end
+:opatrz
+take bandaz
+ranny opatrz
+"Porządny z ciebie bandyta. Bez obrazy. Znam gorszych i oni mają medale."
+:koniec
+
+@script ranny_10
+as ranny
+"Powiedz mi jedno. Kto uczył cię strzelać?"
+menu
+ opt "Marynarka Wuja Sama." marine
+ opt "Nikt. Miałem szczęście." szczescie
+ opt "Pogadamy, jak cię zawiążę." opatrz ifhas bandaz
+endmenu
+:marine
+"No to nie fair! Nam powiedzieli „mechanik”. „Idźcie, to tylko mechanik”. Mechanik, psiakrew."
+end
+:szczescie
+"Szczęście. Dostałem kulkę od gościa, który miał szczęście. Tego nawet nie opowiem w szpitalu."
+end
+:opatrz
+take bandaz
+ranny opatrz
+"Jak się wyliżę, idę na kolej. Tam przynajmniej słychać, co na ciebie jedzie."
+:koniec
+
+@script ranny_piesc_1
+as ogluszony
+"Jeden, dwa, trzy... Był jeszcze jeden. Miałem tu ząb. Widziałeś ząb?"
+menu
+ opt "Kto cię na mnie nasłał?" kto
+ opt "Pod butem masz." but
+endmenu
+:kto
+"Nikt! Sam przyszedłem! To był mój pomysł! Zawsze mam takie pomysły, dlatego mam tyle zębów, ile mam!"
+end
+:but
+"...O. Jest. Dziękuję. Uczciwy człowiek."
+
+@script ranny_piesc_2
+as ogluszony
+"Czekaj. Nie wstaję. Widzisz? Siedzę. Lubię siedzieć. Tu jest bardzo dobrze."
+menu
+ opt "Portfel." portfel
+ opt "Mądrze. Siedź." koniec
+endmenu
+:portfel
+"Masz. Tylko legitymację na kręgle zostaw, mam opłacone do marca."
+cash 6
+:koniec
+
+@script ranny_piesc_3
+as ogluszony
+"To był lewy? Lewy, prawda? Nigdy nie widzę lewego. Trener mi mówił: „Sidney, uważaj na lewy”."
+menu
+ opt "Prawy." prawy
+ opt "Trener miał rację." koniec
+endmenu
+:prawy
+"Prawy?! ...To gorzej, niż myślałem."
+:koniec
+
+@script ranny_glina
+as ranny
+"Vitale... Zapamiętam twarz. Mam bardzo dobrą pamięć do... jak ty się właściwie nazywasz?"
+menu
+ opt "Trzymaj. Uciskaj tutaj, twoi zaraz będą." opatrz ifhas bandaz
+ opt "Smith." smith
+endmenu
+:opatrz
+take bandaz
+ranny opatrz
+"...W raporcie napiszę, że było ciemno. I że miałeś wąsy."
+end
+:smith
+"Smith. S, m, i... Zapisz mi to, dobrze? Rękę mam zajętą."
+
+@script ranny_swoj
+as ranny
+"Szefie... mówiłem mamie, że to spokojna praca. Magazyn, mówiłem. Skrzynki."
+menu
+ opt "Patrz na mnie. Zaraz to zawiążę." opatrz ifhas bandaz
+ opt "Trzymaj się. Zaraz ktoś przyjdzie." koniec
+endmenu
+:opatrz
+take bandaz
+ranny opatrz
+"Nie powie jej szef? O skrzynkach?"
+:koniec

@@ -195,10 +195,12 @@ crew rus_ludzie 3
 objective "Zlikwiduj ludzi Silvio"
 waitkill
 music noc
+fade out
 exit dead
-actor silvio silvio @target 0 0 down sit_ground
+actor silvio silvio @target 0 0 down ranny_noga
 go hero to silvio
 actor nico nico @hero 1.1 0.4 up arms_cross
+fade in
 shot silvio szeroki high crane 3
 as silvio
 "Dosyć! Dosyć, na Boga! Noga... Złamałeś mi nogę, wariacie!"
@@ -504,10 +506,15 @@ spawn fabrizio_b @miasto 46 33
 objective "Pokonaj Fabrizia Contiego"
 waitkill
 music pogrzeb
-exit dead
-actor ranny fabrizio @miasto 46 33 down sit_ground
-shot ranny szeroki high crane 4
-say - "Fabrizio Conti siada w mokrych liściach, oparty o drewno na opał. Laska toczy się po zboczu i zatrzymuje się na kamieniu."
+ranny fabrizio trafiony
+ranny siada
+shot fabrizio szeroki high crane 4
+say - "Fabrizio Conti siada w mokrych liściach. Laska toczy się po zboczu i zatrzymuje się na kamieniu. Patrzy na nią, a potem już na nic."
+ranny gasnie
+goto zabity
+:trafiony
+say - "Fabrizio Conti leży w mokrych liściach. Laska toczy się po zboczu i zatrzymuje się na kamieniu."
+:zabity
 set FABRIZIO_ZABITY 1
 goto koniec
 :nico

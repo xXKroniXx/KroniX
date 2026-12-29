@@ -445,18 +445,16 @@ waitkill
 sfx shotgun
 say gino "Przeładuj, chłopcze! Zza magazynu idą następni. Jeden ma strzelbę — nie daj mu podejść."
 spawn irl_shot @doki 21 5
-spawn irl_zbir @doki 14 8
+spawn irl_mickey @doki 14 8
 waitkill
 music doki
 set DOKI_WALKA_OK 1
 set _SC_DOKI 1
-set _SC_MICKEY 1
 as gino
 "Madonna... Czekali na nas. Nie szukali, nie błądzili. Czekali!"
-"Jeden jeszcze dycha. Przy nabrzeżu. Pogadaj z nim, ja ładuję."
-reach "Porozmawiaj z rannym Irlandczykiem" @doki 17 7 2
-act mickey sit_ground
-act hero shine_shoes
+ranny mickey kieszenie
+"Jeden jeszcze dycha. Pogadaj z nim, ja ładuję."
+reach "Porozmawiaj z rannym Irlandczykiem" @ranny 2
 as mickey
 "Nie strzelaj... Proszę. To moja pierwsza robota. Przysięgam na świętego Patryka."
 :menu
@@ -474,15 +472,22 @@ goto menu
 "Mickey. Mickey Doolan. Zapamiętam pana. Naprawdę zapamiętam."
 add REL_IRL 25
 set MICKEY_ZYJE 1
+ranny ucieka
 goto koniec
 :zabij
 sfx pistol
+ranny gasnie
 say - "Chłopak nie zdążył się przeżegnać. Deszcz zmywa nabrzeże, jakby robił to co noc."
 add REL_IRL -30
 add ZAUFANIE 5
+goto koniec
+:kieszenie
+"Żaden już słowa nie powie. Celnie, Vitale. Aż za celnie. Sprawdź im kieszenie, ja ładuję."
+reach "Przeszukaj poległych" @doki 17 7 2
+say - "Różaniec, bilet na tramwaj, trzy dolary. I kartka: „doki, pierwsza w nocy”. Godzina się zgadza co do minuty. Kto ją podał, tego kartka nie mówi."
+cash 3
 :koniec
 act hero off
-clear _SC_MICKEY
 set MICKEY_DONE 1
 checkpoint
 mcar pickup 1 @doki 7 7

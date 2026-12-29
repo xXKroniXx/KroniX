@@ -110,6 +110,7 @@ typedef struct {
   int prop;         /* rzecz w dłoniach: PR_* (reka.c) */
   float propK, propYaw; V3 propAt; /* PR_CRATE: 0 = w rękach, 1 = stoi w punkcie świata propAt; dłonie trzymają ją cały czas */
   float clipT;      /* AN_CLIP: czas klipu narzucony z gry (> 0) */
+  float fade;       /* AN_CLIP: czas przejścia w sekundach (0 = zwykły) */
   int lie;          /* leży na wznak z głową przeciwnie do yaw */
   float seed;       /* wypełnia human_draw: przesunięcie mrugania */
   const KxStance *body; /* AN_BODY */
@@ -150,6 +151,8 @@ typedef struct { V3 a, b; float r; int part; } HumCap; /* kapsuła: część cia
 #define HUMCAPS 16
 int human_caps(const HumanAnim *st, int type, float yaw, HumCap *o); /* 0 = brak pozy (testy bez grafiki) */
 int human_dropped(const HumanAnim *st, float *x, float *y, float *z, int *faceUp, float *yaw); /* 0 = nie leży, 1 = w ruchu, 2 = znieruchomiała */
+int human_rest(HumanAnim *st, int type, int clip, float *x, float *z, float *yaw); /* leżący przechodzi w klip clip: nowe położenie postaci (-1 = nie ma pozy) */
+int human_head_at(const HumanAnim *st, int type, float x, float z, float yaw, V3 *o); /* głowa w świecie; 0 = nie wiadomo */
 int human_rise(HumanAnim *st, int type, float *x, float *z, float *yaw); /* koniec lalki: nowe położenie postaci i klip wstawania dla AN_CLIP (-1 = nie leżała) */
 void humans_physics(float dt);
 void humans_physics_reset(void);                           /* nowa mapa */

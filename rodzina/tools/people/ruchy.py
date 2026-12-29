@@ -183,3 +183,13 @@ C('O', 'fall_slip', '90_18', 0.45, 2.0, lie=1, ref='start')
 C('O', 'getup1', '140_01', 0.6, 5.0, lie=1, ref='end', turn=-80, speed=1.35)
 C('O', 'getup2', '140_08', 1.0, 5.6, lie=1, ref='end', turn=102, speed=1.35)
 C('O', 'getup3', '139_16', 0.9, 3.9, lie=1, ref='end', turn=-166, speed=1.2)
+
+# --- ranni i szarpanina
+C('W', 'walk_drag', '91_25', 3, 25, tmin=0.9)
+C('W', 'walk_belly', '91_26', 2, 16)
+C('L', 'tug_pull', '18_03', 1.7, 4.6, sm=0.03)
+C('L', 'tug_resist', '19_03', 1.6, 4.7, sm=0.03)
+C('O', 'stumble', '22_12', 0.0, 2.3)
+C('O', 'kick_low', '143_24', 1.5, 3.1, sm=0.025)
+C('O', 'duck_head', '139_09', 1.7, 4.2)
+C('O', 'pickup_quick', '111_17', 0.5, 2.8)

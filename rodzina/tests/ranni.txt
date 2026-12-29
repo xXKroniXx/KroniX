@@ -1,0 +1,57 @@
+wait 10
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+debug time 13
+debug warp chicago 1300 1300 1
+wait 5
+debug weapon 1
+log trafiony w ciało: leży ranny, mówi, dostaje bandaż, wstaje i kuśtyka w swoją stronę
+debug spawn irl_zbir 1301 1300
+wait 60
+debug traf b 1
+expect enemies 0
+wait 260
+expect ranni 1
+debug pos 1301.2 1300.5
+debug look 1.57 -0.6
+press a
+wait 20
+expect script 1
+until script 0 6000 a
+expect ranni 1
+debug rposa -1
+until wstaje 1 1200
+until kuleje 1 1200
+expect ranni 0
+expect enemies 0
+log trafiony w głowę: nic już nie powie
+debug warp chicago 1300 1300 1
+wait 5
+debug spawn irl_zbir 1301 1300
+wait 60
+debug traf h 1
+wait 260
+expect ranni 0
+debug pos 1301.2 1300.5
+debug look 1.57 -0.6
+press a
+wait 20
+expect script 0
+log ranny bez pomocy gaśnie, a druga kula kończy sprawę od razu
+debug spawn irl_zbir 1301 1300
+wait 60
+debug traf l 1
+wait 260
+expect ranni 1
+debug traf h 1
+expect ranni 0
+debug spawn irl_zbir 1301 1300
+wait 60
+debug traf a 1
+wait 260
+expect ranni 1
+until ranni 0 8000
+expect enemies 0
+quit

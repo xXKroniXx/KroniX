@@ -111,6 +111,15 @@ Całe Chicago to **jedna duża mapa** (ok. 670 × 425 m, prawie pięć razy wię
   możesz się włamać i je okraść, ale sąsiedzi słyszą. Drzwi otwierają się naprawdę: widać przez nie wnętrze i wchodzi się bez ekranu ładowania.
 * **Własne mieszkania** — kupno, wynajem, schowek, sen do wybranej godziny.
 
+### Ranni i świadkowie strzelanin
+Kto dostanie kulę, najpierw przewraca się jak prawdziwe ciało, a potem decyduje miejsce trafienia:
+* **głowa** – koniec, niczego się już nie dowiesz,
+* **tułów** – może przeżyć; leży albo siedzi i jęczy, z czasem słabnie,
+* **ręka, noga, pięści** – prawie zawsze przeżywa.
+Do rannego podchodzisz i wciskasz `E`. Możesz go wypytać, opatrzyć bandażem (wstaje i odchodzi, kulejąc), zabrać mu portfel albo go zostawić.
+Drugi strzał kończy sprawę. W misjach ważni przeciwnicy też tak działają: strzał w głowę zamyka trop, a gra podsuwa wtedy słabszą poszlakę.
+Nikt nie pojawia się i nie znika na oczach gracza: ludzie przychodzą zza rogu albo z bramy i tak samo odchodzą.
+
 ## Fabuła
 
 Październik 1932. **Vincenzo Vitale**, mechanik okrętowy i syn zegarmistrza, po trzech latach wraca do Chicago.

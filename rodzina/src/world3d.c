@@ -64,7 +64,8 @@ void world_refresh_visibility(void) {
     Ent *e = &W.ents[i];
     if (!e->d || (e->cop && !e->vis)) continue; /* policjant siedzi w radiowozie */
     int prev = e->vis;
-    e->vis = ent_cond(e->d) && (!e->dead || e->d->type == ENT_MOB);
+    e->vis = ent_cond(e->d) && (!e->dead || e->d->type == ENT_MOB) && !e->taken;
+    if (e->d->type == ENT_NPC && W.time > 0) { if (e->vis && !prev) scena_comes(e); else if (e->vis && prev) scena_stays(e); else if (prev && !e->vis && !e->dead && !e->taken) e->vis = scena_goes(e); }
     if (e->d->type == ENT_EVENT && e->d->once) {
       int v = event_var(e->d);
       if (v >= 0 && H.vars[v]) e->vis = 0;
@@ -221,7 +222,7 @@ void world_prepare_build(void) {
 }
 
 void world_load_map(int map, int tx, int ty, int dir) {
-  humans_physics_reset();
+  humans_physics_reset(); ranni_reset();
   if (map < 0 || map >= S.nmaps) return;
   garage_map_leaving();
   mission_map_leaving();
@@ -314,7 +315,7 @@ Ent *world_spawn(const char *enemyId, int tx, int ty, int ally) {
   d->condVar[0] = d->condVar[1] = d->condVar[2] = -1;
   d->script = -1;
   d->ally = ally;
-  Ent *e = &W.ents[slot >= 0 ? slot : W.n++];
+  Ent *e = &W.ents[slot >= 0 ? slot : W.n++]; ranni_forget(&e->an);
   memset(e, 0, sizeof *e);
   e->d = d;
   e->x = e->homeX = tx + 0.5f;
@@ -475,7 +476,7 @@ static Ent *look_target(float *outDist) {
     if (e->hostile) continue;
     float dx = e->x - W.px, dz = e->z - W.pz;
     float d = sqrtf(dx * dx + dz * dz);
-    if (d > bd || d < 0.01f) continue;
+    if (d > bd || d < 0.01f || scena_leaving(e)) continue;
     float dot = (dx * fx + dz * fz) / d;
     if (dot < 0.86f) continue;
     if (!world_los(W.px, W.pz, e->x, e->z)) continue;
@@ -727,6 +728,7 @@ static void update_player(void) {
   if (in.pressed[BTN_A] && station_holding()) { station_use(); return; }
   if (in.pressed[BTN_A]) {
     Ent *t = look_target(NULL);
+    if (!t && ranny_use()) return;
     if (domy_use(t, t ? NULL : look_door())) return;
     if (t && t->d->script >= 0) {
       if (t->d->type == ENT_NPC && !t->atTable) t->ang = atan2f(W.px - t->x, W.pz - t->z);
@@ -861,7 +863,7 @@ void world_update(void) {
     }
   }
   mission_tick();
-  scena_tick();
+  scena_tick(); ranni_tick();
   if (g_mode != MODE_WORLD) return;
   if (!script_blocking()) {
     update_player();
@@ -1039,7 +1041,7 @@ static void draw_ent(Ent *e) {
 static void draw_ents(void) {
   for (int i = 0; i < W.n; i++) {
     Ent *e = &W.ents[i];
-    if (!e->vis && !(e->dead && e->d->type == ENT_MOB)) continue;
+    if (!e->vis && (e->taken || !(e->dead && e->d->type == ENT_MOB))) continue;
     if (e->d->type == ENT_WARP || e->d->type == ENT_EVENT) continue;
     draw_ent(e);
   }
@@ -1174,6 +1176,7 @@ void world_draw_ui(void) {
     char b[200] = "";
     const char *dp = station_holding() ? station_prompt() : car_player() < 0 && world_enemies_alive() == 0 ? domy_prompt(t, t ? NULL : look_door()) : NULL;
     if (plyw_on()) snprintf(b, sizeof b, "%s", plyw_hint() ? plyw_hint() : "");
+    else if (!t && !station_holding() && ranny_prompt()) snprintf(b, sizeof b, "%s", ranny_prompt());
     else if (dp) snprintf(b, sizeof b, "%s", dp);
     else if (station_holding()) b[0] = 0;
     else if (t) {

@@ -1440,7 +1440,6 @@ npc sprzedawca 226 192 triada down s_sprzedawca
 npc gino_d 330 60 gino left - if _SC_DOKI
 npc bosman 336 60 bosman left - if _SC_BOSMAN
 npc dokowiec 338 61 dokowiec left s_dokowiec wander
-npc mickey 336 61 mickey left - if _SC_MICKEY
 warp 120 171 browar 13 14 up
 warp 131 111 pracownia 5 7 up if KLUCZ_PRACOWNI
 obj drzwi_p 131 112 note down s_drzwi_pracowni ifnot KLUCZ_PRACOWNI

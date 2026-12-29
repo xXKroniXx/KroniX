@@ -2,6 +2,7 @@
 """Baza animacji postaci z nagrań ruchu (CMU Graphics Lab Motion Capture Database, konwersja BVH: cgspeed).
 
 Użycie:  python3 mocap.py KATALOG_Z_NAGRANIAMI [nazwa klipu...]   (podanie nazw = tylko podgląd liczb, bez zapisu)
+         python3 mocap.py KATALOG + nazwa...                       (podmienia albo dopisuje tylko te klipy w gotowym pliku)
 Wynik:   assets/people/ruch.bin (format opisany w engine/anim/kx_anim.h)
 
 Dane CMU: „free for use in research and commercial projects worldwide”; podziękowanie jest w README.
@@ -431,23 +432,35 @@ def make(job):
     return r
 
 
+def ints(r): return np.concatenate([np.round(r.q[..., :3].reshape(len(r.q), -1) * 32000), np.round(r.root * 16000)], 1).astype(np.int32)
+def flags(r): return (1 if r.kind != 'O' else 0) | (2 if r.kind == 'W' else 0) | (4 if r.up else 0) | r.n << 8
+
+
 def pack(clips, sk):
+    """clips: (nazwa, fps, flagi, krok, liczby całkowite)"""
     hip = sk.piv[PELVIS][1]
     out = [b'KXA1', struct.pack('<IIf', len(clips), len(BONES), hip), bytes(BONES), bytes(MIRROR.get(b, b) for b in BONES)]
-    for r in clips:
-        fl = (1 if r.kind != 'O' else 0) | (2 if r.kind == 'W' else 0) | (4 if r.up else 0) | r.n << 8
-        out.append(struct.pack('<24sIfIf', r.name.encode(), len(r.q), r.fps, fl, r.stride))
-    for r in clips:  # kolumnami i różnicami: dobrze się pakuje
-        a = np.concatenate([np.round(r.q[..., :3].reshape(len(r.q), -1) * 32000), np.round(r.root * 16000)], 1).astype(np.int32)
+    for name, fps, fl, stride, a in clips: out.append(struct.pack('<24sIfIf', name.encode(), len(a), fps, fl, stride))
+    for name, fps, fl, stride, a in clips:  # kolumnami i różnicami: dobrze się pakuje
         d = np.diff(a, axis=0, prepend=np.zeros((1, a.shape[1]), np.int32)).astype(np.int16)
         u = d.T.reshape(-1).view(np.uint16); out.append((u & 255).astype(np.uint8).tobytes() + (u >> 8).astype(np.uint8).tobytes())
     raw = b''.join(out)
     return struct.pack('<I', len(raw)) + zlib.compress(raw, 9), len(raw)
 
 
+def unpack(data):
+    raw = zlib.decompress(data[4:]); n, nb, _ = struct.unpack_from('<IIf', raw, 4); o = 16 + 2 * nb; h = []; out = []
+    for i in range(n): h.append(struct.unpack_from('<24sIfIf', raw, o)); o += 40
+    for nm, f, fps, fl, stride in h:
+        k = f * (nb * 3 + 3); lo = np.frombuffer(raw, np.uint8, k, o); hi = np.frombuffer(raw, np.uint8, k, o + k); o += 2 * k
+        d = (lo.astype(np.uint16) | hi.astype(np.uint16) << 8).view(np.int16).reshape(-1, f).T
+        out.append((nm.rstrip(b'\0').decode(), fps, fl, stride, np.cumsum(d, 0, dtype=np.int32).astype(np.int16).astype(np.int32)))
+    return out
+
+
 if __name__ == '__main__':
     sys.path.insert(0, HERE)
-    src = sys.argv[1]; only = sys.argv[2:]
+    src = sys.argv[1]; add = '+' in sys.argv; only = [a for a in sys.argv[2:] if a != '+']
     import pozy
     names = only or list(CLIPS) + list(pozy.CL); order = sorted(names, key=lambda n: CLIPS[n][1] if n in CLIPS else '~')
     with ProcessPoolExecutor(4) as ex: res = {r.name: r for r in ex.map(make, [(src, n) for n in order], chunksize=4)}
@@ -455,7 +468,8 @@ if __name__ == '__main__':
     for r in clips:
         tot += r.dur
         print(f'{r.name:16s} {r.kind} {r.dur:6.2f} s {len(r.q):4d} kl. {"krok %.3f  prędkość %.2f" % (r.stride / r.n, r.stride / r.dur) if r.kind == "W" else ""}  błąd {r.err:.4f}')
-    if not only:
-        data, raw = pack(clips, Skel())
-        open(os.path.join(HERE, '../../assets/people/ruch.bin'), 'wb').write(data)
-        print(f'{len(clips)} klipów, {tot:.0f} s ruchu, {raw / 1e6:.2f} MB -> {len(data) / 1e6:.2f} MB')
+    if not only or add:
+        path = os.path.join(HERE, '../../assets/people/ruch.bin'); packed = [(r.name, r.fps, flags(r), r.stride, ints(r)) for r in clips]
+        if add: new = {p[0]: p for p in packed}; old = unpack(open(path, 'rb').read()); packed = [new.pop(p[0], p) for p in old] + list(new.values())
+        data, raw = pack(packed, Skel()); open(path, 'wb').write(data)
+        print(f'{len(packed)} klipów, {raw / 1e6:.2f} MB -> {len(data) / 1e6:.2f} MB')

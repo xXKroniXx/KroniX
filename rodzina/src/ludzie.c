@@ -337,7 +337,7 @@ static int npeds(void) { int n = 0; for (int i = 0; i < MAXP; i++) n += peds[i].
 static void ped_free(Ped *p) {
   if (p->spot >= 0 && spots[p->spot].kind == S_WORK) work_leave((int)spots[p->spot].h, 0);
   if (p->spot >= 0 && spots[p->spot].who == (int)(p - peds)) spots[p->spot].who = -1;
-  human_variant_free(p->type);
+  human_variant_free(p->type); ranni_forget(&p->an);
   p->alive = 0;
 }
 static int farNew; /* 1 = nowy człowiek pojawi się daleko: wygląd pożyczony */
@@ -766,6 +766,12 @@ static void run_from(Ped *p, float x, float z) {
   p->plan = 1; p->planT = 0; p->np = p->ip = 0; p->st = P_WALK; p->stT = 0;
 }
 static float ped_floor(const Ped *p) { float g; return p->high && kol_ground(p->x, p->yy + 0.05f, p->z, &g) ? g : world_ground(p->x, p->z); }
+static int knockPart = HC_BODY;
+void people_healed(int k) { /* opatrzony: wraca do domu, kulejąc */
+  Ped *p = &peds[k]; if (!p->alive) return; p->hp = 20; p->st = P_WALK; p->clip = -1; p->panicT = 0; p->stT = 0; int w = human_clip(p->seed & 1 ? "walk_belly" : "walk_drag"); if (w >= 0) p->style.walk = (short)w; p->speed *= 0.6f;
+  if (p->res >= 0) { res[p->res].dead = 0; if (Mi) for (int i = 0; i < 256; i++) if (deadS[i] == res[p->res].seed) deadS[i] = 0; }
+  Item e = {0, G_HOME, 0}; set_goal(p, &e);
+}
 static void knock(Ped *p, V3 hit, V3 push, int hurt) {
   float sp = p->st == P_WALK ? (p->panicT > 0 ? 2.0f : p->speed) : 0;
   if (p->st == P_DOWN) return;
@@ -774,6 +780,7 @@ static void knock(Ped *p, V3 hit, V3 push, int hurt) {
   p->rail = 0; human_drop(&p->an, p->type, p->x, bed || p->high ? p->yy : world_ground(p->x, p->z), p->z, p->ang, v3(sinf(p->ang) * sp, 0, cosf(p->ang) * sp), hit, push);
   p->hp -= hurt; p->st = P_DOWN; p->stT = 0; p->prop = PR_NONE; p->umbr = 0;
   spot_quit(p);
+  if (p->hp <= 0) ranni_fall(&p->an, p->type, &p->x, &p->z, &p->ang, NULL, (int)(p - peds), knockPart, WPN_PISTOL);
   if (p->hp <= 0 && p->res >= 0) { res[p->res].dead = 1; if (Mi) deadS[ndeadS++ % 256] = res[p->res].seed; }
 }
 static void ped_update(Ped *p, float dt) {
@@ -833,7 +840,7 @@ static void ped_update(Ped *p, float dt) {
     case P_DOWN: {
       int k = human_dropped(&p->an, &p->x, NULL, &p->z, NULL, NULL);
       p->ox = p->x; p->oz = p->z; p->stT += dt;
-      if (p->hp <= 0) { if (p->stT > 60 && hidden(p->x, p->z, 40)) ped_free(p); break; }
+      if (p->hp <= 0) { if (p->stT > 60 && !ranny_zyje(&p->an) && hidden(p->x, p->z, 40)) ped_free(p); break; }
       if (k != 1 && p->stT > 2.4f) {
         float yaw = p->ang; int c = human_rise(&p->an, p->type, &p->x, &p->z, &yaw);
         p->ang = p->prevAng = yaw; p->ox = p->x; p->oz = p->z;
@@ -1103,16 +1110,17 @@ int streetlife_shot(float ox, float oz, float dx, float dz, float maxT, float *h
 int streetlife_ray(V3 a, V3 c, int skip, float *t, V3 *n, int *part) {
   int best = -1; if (!active) return -1;
   for (int i = 0; i < MAXP; i++) {
-    Ped *p = &peds[i]; if (!p->alive || p->st == P_DOWN || i == skip) continue;
+    Ped *p = &peds[i]; if (!p->alive || (p->st == P_DOWN && !ranny_zyje(&p->an)) || i == skip) continue;
     float g = world_ground(p->x, p->z), y = p->yy > g + 0.05f ? p->yy : g; int q = pocisk_human(&p->an, p->type, p->x, y, p->z, p->ang, 0.010f, a, c, t, n); if (q) { best = i; *part = q - 1; }
   }
   return best;
 }
 void streetlife_dead(const HumanAnim *an) { for (int i = 0; i < MAXP; i++) if (peds[i].alive && &peds[i].an == an) { peds[i].hp = 0; if (peds[i].st != P_DOWN) knock(&peds[i], v3(peds[i].x, W.gy + 0.6f, peds[i].z), v3(0.3f, 0, 0), 1); } }
-void streetlife_bullet(int k, V3 at, V3 dir, float dmg, int byPlayer) {
+void streetlife_bullet(int k, V3 at, V3 dir, float dmg, int byPlayer, int part) {
   if (k < 0 || k >= MAXP || !peds[k].alive) return;
   Ped *p = &peds[k]; p->fromX = at.x - dir.x * 5; p->fromZ = at.z - dir.z * 5; combat_blood(at, dir); sfx_play_at(SFX_HURT, sqrtf((p->x - W.px) * (p->x - W.px) + (p->z - W.pz) * (p->z - W.pz)));
-  knock(p, at, v3(dir.x * 2.0f, 0.3f, dir.z * 2.0f), (int)(dmg * 2.7f)); if (byPlayer) law_crime(CR_HIT, W.px, W.pz);
+  if (p->st == P_DOWN) { ranny_bullet(&p->an, at, dir, part); if (byPlayer) law_crime(CR_HIT, W.px, W.pz); return; }
+  knockPart = part; knock(p, at, v3(dir.x * 2.0f, 0.3f, dir.z * 2.0f), (int)(dmg * 2.7f)); knockPart = HC_BODY; if (byPlayer) law_crime(CR_HIT, W.px, W.pz);
 }
 /* gracz mierzy: człowiek na muszce podnosi ręce */
 void people_aimed(void) {
@@ -1235,6 +1243,7 @@ void people_draw(void) {
       human_hair_step(&p->hair, moving ? p->speed : 0, da / (dt > 0 ? dt : 1.0f / 60), dt);
       hp.hairX = p->hair.ax; hp.hairZ = p->hair.az;
     }
+    if (p->st == P_DOWN) ranny_pose(&p->an, &hp);
     hp.st = &p->an; hp.style = &p->style;
     human_draw(p->type, x, gy, z, p->ang, &hp, 0);
   }
@@ -1254,6 +1263,12 @@ void people_debug(void) {
   static float lx[MAXP], lz[MAXP]; static unsigned ls[MAXP]; static int lt; float el = (W.time - lt) / 60.0f; lt = W.time;
   for (int i = 0; i < MAXP; i++) { Ped *p = &peds[i]; if (!p->alive) { ls[i] = 0; continue; } if (ls[i] == p->seed && p->st < P_SPOT && el > 0.5f) { float d = sqrtf((p->x - lx[i]) * (p->x - lx[i]) + (p->z - lz[i]) * (p->z - lz[i])); if (d < el * p->speed * 0.35f) printf("  WOLNY #%d %.1f,%.1f %.2f/%.2f stan %d cel %.0f,%.0f ip %d/%d plan %d ang %.1f stT %.1f stuck %.1f kafel %c\n", i, p->x, p->z, d / el, p->speed, p->st, p->gx, p->gz, p->ip, p->np, p->plan, p->ang, p->stT, p->stuckT, city_tile((int)p->x, (int)p->z)); } ls[i] = p->seed; lx[i] = p->x; lz[i] = p->z; }
   for (int i = 0, k = 0; i < MAXP && k < 6; i++) { Ped *p = &peds[i]; if (!p->alive || p->st == P_DOWN) continue; char b[64]; ped_name(p, b, sizeof b); static const char *const GN[] = {"do domu", "do pracy", "na zakupy", "do lokalu", "do parku", "na spacer", "na stację"}; printf("  %s, idzie %s, %.0f kroków stąd: %s\n", b, p->spot >= 0 ? "(stały punkt)" : GN[p->goal], sqrtf((p->x - W.px) * (p->x - W.px) + (p->z - W.pz) * (p->z - W.pz)), line_for(p, p->seed)); k++; }
+}
+void people_debug_hit(int c, int sure) { /* najbliższy przechodzień dostaje kulę: h głowa, b tułów, l noga */
+  extern int g_ranny_pewny; int b = -1; float bd = 1e9f; for (int i = 0; i < MAXP; i++) { Ped *p = &peds[i]; float d = hypotf(p->x - W.px, p->z - W.pz); if (p->alive && !p->far && p->hp > 0 && p->st != P_DOWN && !p->rail && d < bd) { bd = d; b = i; } }
+  if (b < 0) { printf("trafp: nikogo\n"); return; }
+  Ped *p = &peds[b]; float dx = (p->x - W.px) / bd, dz = (p->z - W.pz) / bd; int part = c == 'h' ? HC_HEAD : c == 'l' ? HC_LEG : HC_BODY;
+  g_ranny_pewny = sure; streetlife_bullet(b, v3(p->x, world_ground(p->x, p->z) + (part == HC_HEAD ? 0.84f : part == HC_LEG ? 0.3f : 0.62f), p->z), v3(dx, 0, dz), 200, 0, part); g_ranny_pewny = 0; printf("trafp: %d w %.1f,%.1f (%.1f)\n", b, p->x, p->z, bd);
 }
 void people_debug_map(float x, float z) {
   for (float b = z - 2; b < z + 3; b += 0.2f) { for (float a = x - 3; a < x + 3; a += 0.1f) putchar(kxc_overlap(city_coll(), a, b, 0.02f, KXC_SOLID) ? '#' : city_tile((int)a, (int)b)); printf("  %.1f\n", b); }

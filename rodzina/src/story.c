@@ -458,6 +458,10 @@ static void parse_script_line(char *line) {
     emit(OP_WAITKILL);
   } else if (!strcmp(c, "killall")) {
     emit(OP_KILLALL);
+  } else if (!strcmp(c, "ranny")) { /* ranny MÓWCA ETYKIETA: kwestie mówcy wypowie ranny z ostatniej walki, a gdy nikt nie dycha, skok; ranny opatrz|ucieka|gasnie|zostaw */
+    Cmd *k = emit(OP_RANNY); const char *a = sval(1) ? sval(1) : "";
+    if (sval(2)) { k->n = 1; k->i[0] = speaker_find(a); if (k->i[0] < 0) err("nieznany mówca '%s'", a); need_label(sval(2), &k->i[1]); }
+    else { k->s[0] = a; if (strcmp(a, "opatrz") && strcmp(a, "ucieka") && strcmp(a, "gasnie") && strcmp(a, "siada") && strcmp(a, "zostaw")) err("ranny: nieznane '%s'", a); }
   } else if (!strcmp(c, "weapon")) {
     Cmd *k = emit(OP_WEAPON);
     const char *w = sval(1) ? sval(1) : "";
@@ -934,7 +938,7 @@ int story_load(const char *text) {
       if ((c->n == MI_REACH || c->n == MI_PARK) && c->i[3]) {
         int ok = 0;
         for (int m = 0; m < S.nmaps && !ok; m++) for (int q = 0; q < S.maps[m].nents; q++) if (!strcmp(S.maps[m].ents[q].id, c->s[1])) { ok = 1; break; }
-        if (!ok) err("reach: brak postaci '%s'", c->s[1]);
+        if (!ok && strcmp(c->s[1], "ranny")) err("reach: brak postaci '%s'", c->s[1]);
       } else {
         int x = c->n == MI_MCAR || c->n == MI_NPCCAR ? c->i[2] : c->i[0], y = c->n == MI_MCAR || c->n == MI_NPCCAR ? c->i[3] : c->i[1];
         if (c->n == MI_ACTOR || c->n == MI_PLACE || c->n == MI_GO) { x /= 100; y /= 100; } /* sceny: położenie z ułamkiem kafla */

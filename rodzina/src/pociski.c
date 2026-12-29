@@ -153,7 +153,7 @@ static int trace(void *ctx, const KxBullet *b, V3 a, V3 c, KxblHit *h) {
     car_ray(i, b, a, c, h);
   }
   for (int i = 0; i < W.n; i++) {
-    Ent *e = &W.ents[i]; if (!e->vis || e->dead || e->spawnT > 0 || (e->d->type != ENT_NPC && e->d->type != ENT_MOB) || (b->tag & 0xFFFF) == i + 1 || (b->skipWhat == H_ENT && b->skipId == i)) continue;
+    Ent *e = &W.ents[i]; if (!e->vis || (e->dead && !ranny_zyje(&e->an)) || e->spawnT > 0 || (e->d->type != ENT_NPC && e->d->type != ENT_MOB) || (b->tag & 0xFFFF) == i + 1 || (b->skipWhat == H_ENT && b->skipId == i)) continue;
     if (e->d->type == ENT_NPC && !e->hostile && !e->ally && b->owner) continue; /* postacie z rozmów nie wchodzą NPC-om w linię strzału */
     float t = h->t; V3 n; int p = pocisk_human(&e->an, e->htype, e->x, world_ground_at(e->x, a.y, e->z), e->z, e->ang, b->owner == 0 ? 0.018f : 0, a, c, &t, &n);
     if (p) { h->t = t; h->n = n; h->what = H_ENT; h->id = i; h->part = p - 1; h->mat = M_FLESH; h->thick = p - 1 >= HC_ARM ? 0.45f : 1; }
@@ -185,8 +185,8 @@ static void on_hit(void *ctx, KxBullet *b, V3 at, const KxblHit *h, int res, flo
   if (dry.on) { if (h->what == H_HERO || (h->what == H_SEAT && h->id == drive * 2)) { dry.hit++; dry.dmg += h->what == H_HERO ? b->dmg * (b->e + used) * part_k(h->part) : dealt * (h->part == HC_HEAD ? 1.6f : 1); dry.head += h->part == HC_HEAD; } else if (h->what == H_CAR) dry.car[h->part & 7]++; return; }
   switch (h->what) {
     case H_HERO: from.x = at.x - dir.x * 6; from.z = at.z - dir.z * 6; from.t = 2; if (!g_autoplay || g_testdrv) world_hurt_player((int)(b->dmg * (b->e > 0 ? b->e + used : used) * part_k(h->part) + 0.5f)); else world_hurt_player((int)(b->dmg * part_k(h->part))); return;
-    case H_ENT: combat_bullet(&W.ents[h->id], b->kind, dealt * part_k(h->part), b->owner, at, dir, h->part == HC_HEAD); return;
-    case H_PED: streetlife_bullet(h->id, at, dir, dealt * part_k(h->part), b->owner == 0); return;
+    case H_ENT: combat_bullet(&W.ents[h->id], b->kind, dealt * part_k(h->part), b->owner, at, dir, h->part); return;
+    case H_PED: streetlife_bullet(h->id, at, dir, dealt * part_k(h->part), b->owner == 0, h->part); return;
     case H_SEAT: {
       int i = h->id >> 1, s = h->id & 1; combat_blood(at, dir);
       if (i == drive && !s) { world_hurt_player((int)(dealt * (h->part == HC_HEAD ? 1.6f : 1) + 0.5f)); gfx_shake(4); }

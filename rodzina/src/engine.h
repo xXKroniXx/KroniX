@@ -225,7 +225,7 @@ enum { CND_NONE, CND_IF, CND_IFNOT, CND_GE, CND_LT, CND_GOLD, CND_HAS };
 enum { OP_END, OP_SAY, OP_AS, OP_MENU, OP_GOTO, OP_IF, OP_SET, OP_ADD, OP_GIVE, OP_TAKE, OP_CASH, OP_HEAL,
        OP_BATTLE, OP_WARP, OP_FADE, OP_WAIT, OP_SFX, OP_MUSIC, OP_SHAKE, OP_QUEST, OP_DONE, OP_SHOP,
        OP_SAVE, OP_ENDING, OP_LEARN, OP_FACE, OP_WALK, OP_CALL, OP_TOAST, OP_CHANCE, OP_HURT, OP_EQUIP, OP_XP,
-       OP_SPAWN, OP_WAITKILL, OP_WEAPON, OP_TYCOON, OP_OBJECTIVE, OP_KILLALL, OP_TRUST, OP_SLEEP, OP_LAW, OP_MISSION, OP_DOM, OP_NOP };
+       OP_SPAWN, OP_WAITKILL, OP_WEAPON, OP_TYCOON, OP_OBJECTIVE, OP_KILLALL, OP_TRUST, OP_SLEEP, OP_LAW, OP_MISSION, OP_DOM, OP_RANNY, OP_NOP };
 int map_find(const char *id);
 int map_resolve(const char *id, int *x, int *y); /* mapa albo region: dodaje przesunięcie regionu */
 int region_at(int map, float x, float z);          /* -1 = brak */
@@ -376,6 +376,8 @@ typedef struct {
   int atTable;        /* siedzi na krześle przy stoliku z mapy (nie rysuj własnego) */
   float goalX, goalZ; /* wbieganie z drzwi na pozycję (state 3) */
   HumanAnim an;       /* przejścia animacji, spojrzenie, szmaciana lalka */
+  int taken;          /* przejął go wróg o tej samej twarzy: nie wraca na scenę */
+  int limp;           /* po opatrzeniu: 1 trzyma się za brzuch, 2 ciągnie nogę */
   int variant; float lift; /* wygląd z human_variant (do zwolnienia); wysokość siedzenia */
 } Ent;
 
@@ -482,7 +484,7 @@ void pociski_debug(int n, char **t);
 void pociski_draw(void);
 void pociski_reset(void);
 void pociski_car_gone(int car);
-void combat_bullet(Ent *e, int w, float dmg, int owner, V3 at, V3 dir, int head);
+void combat_bullet(Ent *e, int w, float dmg, int owner, V3 at, V3 dir, int part);
 void combat_fx(void);
 void pocisk_streak(V3 a, V3 b, float w); /* świetlista kreska */
 void combat_blood(V3 at, V3 dir);
@@ -493,7 +495,7 @@ void cars_shot_at(int i);  /* ktoś strzela do tego auta */
 float cars_duck(void);     /* 0..1: gracz schylony za drzwiami */
 int streetlife_ray(V3 a, V3 c, int skip, float *t, V3 *n, int *part);
 void streetlife_dead(const HumanAnim *an); /* ten człowiek nie żyje */
-void streetlife_bullet(int k, V3 at, V3 dir, float dmg, int byPlayer);
+void streetlife_bullet(int k, V3 at, V3 dir, float dmg, int byPlayer, int part);
 int city_ray(V3 a, V3 b, KxRayHit *h); /* 1 trafione, 2 szyba, 0 nic, -1 brak siatek */
 void cars_glass(int i, int which);
 void cars_explode(int i);
@@ -703,6 +705,38 @@ void scena_exit(const char *id);
 void scena_go(const char *id, float x, float z, int run);
 void scena_goto(const char *id, const char *id2, int run);
 void scena_place(const char *id, float x, float z, float ang);
+int scena_seen(float x, float z);     /* gracz może teraz zobaczyć to miejsce: nikt nie ma prawa się tu pojawić ani zniknąć */
+void scena_comes(Ent *e);
+int scena_goes(Ent *e);
+int scena_leaving(const Ent *e);
+void scena_stays(Ent *e);
+void scena_takeover(Ent *q);
+int scena_arriving(void);             /* rozmówca dopiero nadchodzi: kwestia czeka */
+void scena_ranny(int sp);             /* mówcę z misji gra ranny z ostatniej walki */
+void scena_leave(Ent *e);             /* odchodzi w swoją stronę i znika dopiero poza wzrokiem */
+void scena_limp(Ent *e, int kind);
+/* ---- ranni.c: trafiony w ciało może przeżyć, leży ranny i mówi */
+void ranni_reset(void);
+void ranni_tick(void);
+int ranni_fall(HumanAnim *an, int type, float *x, float *z, float *ang, Ent *e, int ped, int part, int w); /* padł: 1 = jeszcze żyje */
+void ranni_forget(const HumanAnim *an);
+int ranny_zyje(const HumanAnim *an);
+void ranny_bullet(const HumanAnim *an, V3 at, V3 dir, int part);
+int ranny_pose(const HumanAnim *an, HumanPose *p);
+int ranny_eye(const Ent *e, V3 *o);
+int ranny_lezy(const HumanAnim *an);   /* głowa na ziemi (nie siedzi i nie podpiera się) */
+const char *ranny_prompt(void);
+int ranny_use(void);
+void ranny_talk(Ent *e);
+Ent *ranny_talk_ent(void);
+int ranny_pada(void);
+Ent *ranny_pick(int type);
+void ranny_script(const char *what);
+int ranni_licz(int st);
+void ranni_debug(void);
+void combat_debug_hit(int c, int sure);
+void ranni_debug_pose(int k);
+void people_healed(int k);
 void scena_act(const char *id, const char *clip, int once, int prop);
 void scena_turn(const char *id, const char *to, float ang);
 void scena_passenger(int sp);            /* mówca, który siedzi obok bohatera w aucie (-1 = nikt) */
@@ -826,6 +860,7 @@ int people_talk_near(void);               /* ktoś, z kim można zamienić słow
 int people_talk(void);
 int people_subtitle(const char **who, const char **line, float *alpha);
 void people_debug(void);
+void people_debug_hit(int c, int sure);
 void people_debug_map(float x, float z);
 void people_debug_spot(const char *n);
 extern int g_pedBudget;

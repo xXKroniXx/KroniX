@@ -231,10 +231,12 @@ waitkill
 music pogrzeb
 set KANE_KONIEC 1
 time 3 33
+fade out
 exit dead
-actor ranny kane @miasto 339.7 91.2 left sit_ground
+actor ranny_k kane @miasto 339.7 91.2 left ranny_sciana
 place hero @miasto 338.2 91.6 right
-shot ranny szeroki high crane 4
+fade in
+shot ranny_k szeroki high crane 4
 say - "Kane siedzi oparty o ścianę latarni. Biały garnitur, ciemne plamy. Światło przesuwa się po nim co dziesięć sekund, jakby sprawdzało, czy jeszcze jest."
 as kane
 "Która... godzina?"

@@ -103,7 +103,8 @@ int mission_exec(Cmd *k) {
     case MI_REACH: case MI_PARK:
       Q.goal = k->n; Q.label = -1; Q.t = 0; Q.npcGoal = k->i[3]; Q.text = k->s[0]; Q.gr = k->i[2] / 10.0f; Q.map = -1;
       objective(k->s[0]);
-      if (k->i[3]) {
+      if (k->i[3] && !strcmp(k->s[1], "ranny")) { Ent *e = ranny_talk_ent(); if (!e) { Q.goal = -1; return 0; } Q.map = W.map; Q.gx = e->x; Q.gz = e->z; Q.npcGoal = 2; world_marker_set(W.map, (int)floorf(e->x), (int)floorf(e->z), NULL); }
+      else if (k->i[3]) {
         world_marker_set(-1, 0, 0, k->s[1]);
         Q.map = H.vars[var_find("_CEL_M", 1)]; Q.gx = H.vars[var_find("_CEL_X", 1)] + 0.5f; Q.gz = H.vars[var_find("_CEL_Y", 1)] + 0.5f;
       } else {
@@ -114,7 +115,7 @@ int mission_exec(Cmd *k) {
       if (in_auto()) { goto_goal(); return 0; }
       if (Q.map == W.map && car_player() < 0) { /* cel w zasięgu wzroku: kamera go pokazuje */
         float d = d2p(Q.gx, Q.gz);
-        Ent *who = k->i[3] ? world_find_ent(k->s[1]) : NULL;
+        Ent *who = Q.npcGoal == 2 ? ranny_talk_ent() : k->i[3] ? world_find_ent(k->s[1]) : NULL;
         if (who && who->vis && d > 3 && d < 30) scena_show_ents(&who, 1, k->s[0], 2.2f, 0);
         else if (!k->i[3] && d > 5 && d < (in_city() ? 34 : 18)) scena_show_place(Q.gx, Q.gz, in_city() ? 2.2f : 1.3f * g_spaceK, KXD_OBJ_HIGH, KXD_PUSH, k->s[0], 2.3f);
       }
@@ -348,7 +349,8 @@ int mission_poll(void) {
       if (Q.map < 0) return done();
       if (W.map != Q.map || W.trans || W.ride) return 0;
       float x = Q.gx, z = Q.gz;
-      if (Q.npcGoal) world_marker_pos(&x, &z);
+      if (Q.npcGoal == 2) { Ent *e = ranny_talk_ent(); if (!e) return done(); x = e->x; z = e->z; }
+      else if (Q.npcGoal) world_marker_pos(&x, &z);
       int cp = car_player();
       float r = Q.gr + (cp >= 0 && Q.goal == MI_REACH ? 1.5f : 0);
       if (d2p(x, z) > r) return 0;

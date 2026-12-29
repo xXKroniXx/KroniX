@@ -606,13 +606,20 @@ spawn obcy 5 9
 objective "Jest ich więcej! Pilnuj wejścia"
 waitkill
 music noc
+ranny obcy milczy
+reach "Pochyl się nad rannym" @ranny 1.8
 as obcy
 "...Laska... pan z laską mówił... że będziesz sam... i że nie umiesz..."
 as vincenzo
 "Który pan z laską? Kane?"
 as obcy
 "...Kane... on tylko... je rozdaje..."
-say - "Koniec. W jego portfelu — dziesięć nowych studolarówek, numer po numerze. Takich samych, jakimi płacił Santo. Takich samych, jakie widziałeś w dłoni capo Fabrizia."
+ranny gasnie
+goto portfel
+:milczy
+say - "Cisza. Nikt tu już nic nie powie. W kieszeni płaszcza bilet wizytowy z ratusza: Victor Kane. Na odwrocie ołówkiem: „sam, nie umie strzelać”."
+:portfel
+say - "W portfelu — dziesięć nowych studolarówek, numer po numerze. Takich samych, jakimi płacił Santo. Takich samych, jakie widziałeś w dłoni capo Fabrizia."
 set WIE_LASKI 1
 set SKRYTKA_OK 1
 passed "Skrytka 114" "F. to Fabrizio. V.K. to Victor Kane."
@@ -688,9 +695,9 @@ waitkill
 music pogrzeb
 fade out
 exit all
-actor don don 16 3 left sit_ground
+actor don don 16 3 left ranny_sciana
 place hero 15 3 right
-act hero shine_shoes
+act hero pochyla
 dismiss
 set DON_NIE_ZYJE 1
 clear MISJA_URODZINY

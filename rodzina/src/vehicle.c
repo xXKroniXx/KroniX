@@ -1036,7 +1036,7 @@ static void ai_drive(int i) {
     if (!block && (k < 4 || !rush)) {
       for (int q = 0; q < W.n && !block; q++) {
         Ent *e = &W.ents[q];
-        if (!e->vis || e->dead || (e->d->type != ENT_NPC && e->d->type != ENT_MOB)) continue;
+        if (!e->vis || (e->dead && !ranny_zyje(&e->an)) || (e->d->type != ENT_NPC && e->d->type != ENT_MOB)) continue;
         if ((e->x - x) * (e->x - x) + (e->z - z) * (e->z - z) < 0.7f * 0.7f) block = 2;
       }
       if (!block && streetlife_ped_near(x, z, 0.62f)) block = 2;

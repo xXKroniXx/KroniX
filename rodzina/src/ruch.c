@@ -263,7 +263,7 @@ void ruch_bones(int type, const HumanPose *p, const V3 *piv, float scale, float 
     case AN_DANCE: clip = vDance[sd % 5]; break;
     case AN_PLAY: clip = cPiano; break;
     case AN_DEAD: clip = cFall; fade = 0.1f; break;
-    case AN_CLIP: clip = p->clip; fade = 0.3f; break;
+    case AN_CLIP: clip = p->clip; fade = p->fade > 0 ? p->fade : 0.3f; break;
     case AN_AIM: case AN_SHOOT:
       if (p->weapon == 0) clip = cBox;
       fade = 0.16f; aimMove = p->st && a->spd > 0.12f; /* celuje w ruchu: nogi z chodu, góra z bronią */
@@ -485,38 +485,57 @@ int human_dropped(const HumanAnim *st, float *x, float *y, float *z, int *faceUp
   if (yaw) *yaw = atan2f(u.x, u.z);
   return r->asleep ? 2 : 1;
 }
-/* wstawanie: klip dobrany do ułożenia ciała; postać trafia tam, gdzie pierwsza klatka klipu pokrywa się z leżącym ciałem */
-int human_rise(HumanAnim *st, int type, float *x, float *z, float *yaw) {
-  int i = rag_of(st), up;
-  if (i < 0) { st->rag = 0; return -1; }
-  KxRagdoll *r = &RAG[i].r;
-  float ra;
-  human_dropped(st, NULL, NULL, NULL, &up, &ra);
-  int clip = kxa_find(&LIB, up ? "getup2" : i & 1 ? "getup1" : "getup3");
-  if (clip < 0) return -1;
-  float sc; const V3 *piv = human_pivots(type, &sc);
-  float k = piv[B_PELVIS].y / LIB.ref;
-  KxPose p; M4 m[NBONES];
-  kxa_identity(&p); kxa_sample(&LIB, clip, 0, 0, &p); pose_mats(&p, piv, k, m);
-  V3 pel = m4_point(m[B_PELVIS], piv[B_PELVIS]), nk = m4_point(m[B_NECK], piv[B_NECK]);
-  float ya = ra - atan2f(nk.x - pel.x, nk.z - pel.z), c = cosf(ya), s = sinf(ya);
-  *yaw = wrap(ya);
-  *x = to_w(r->p[P_PEL].x - (pel.x * c + pel.z * s) * sc, RAG[i].ox); *z = to_w(r->p[P_PEL].z - (-pel.x * s + pel.z * c) * sc, RAG[i].oz);
-  /* bieżące ułożenie lalki jako poza względem nowego miejsca: klip przeniknie z niej bez przeskoku */
-  float w[NBONES][4], inv[4], yq[4]; char has[NBONES] = {0};
-  for (int b = 0; b < RAGD.nb; b++) { memcpy(w[RAGD.b[b].bone], r->q[b], 16); has[RAGD.b[b].bone] = 1; }
-  kxq_euler(0, ya, 0, yq);
-  for (int b = 0; b < NBONES; b++) {
-    if (!has[b]) continue;
-    const float *q = b == B_PELVIS ? yq : w[PARENT[b]];
-    inv[0] = -q[0]; inv[1] = -q[1]; inv[2] = -q[2]; inv[3] = q[3];
-    kxq_mul(inv, w[b], p.q[b]);
+/* leżący (lalka albo ktoś z klipu) przejdzie do klipu clip: postać trafia tam, gdzie pierwsza klatka klipu pokrywa się z ciałem na ziemi,
+ * a bieżące ułożenie zostaje zapamiętane jako poza, z której klip przeniknie bez przeskoku */
+static int body_pose(HumanAnim *st, int type, float x, float z, float yaw, V3 *pel, V3 *nk, KxPose *p, float *wq, int *up) {
+  int i = rag_of(st); float sc; const V3 *piv = human_pivots(type, &sc); float k = piv[B_PELVIS].y / LIB.ref;
+  if (i >= 0) {
+    const KxRagdoll *r = &RAG[i].r; float w[NBONES][4], inv[4]; char has[NBONES] = {0};
+    kxa_identity(p); *pel = r->p[P_PEL]; *nk = r->p[P_NECK]; pel->x = to_w(pel->x, RAG[i].ox); pel->z = to_w(pel->z, RAG[i].oz); nk->x = to_w(nk->x, RAG[i].ox); nk->z = to_w(nk->z, RAG[i].oz);
+    for (int b = 0; b < RAGD.nb; b++) { memcpy(w[RAGD.b[b].bone], r->q[b], 16); has[RAGD.b[b].bone] = 1; }
+    memcpy(wq, w[B_PELVIS], 16);
+    for (int b = 0; b < NBONES; b++) {
+      if (!has[b] || b == B_PELVIS) continue;
+      const float *q = w[PARENT[b]]; inv[0] = -q[0]; inv[1] = -q[1]; inv[2] = -q[2]; inv[3] = q[3]; kxq_mul(inv, w[b], p->q[b]);
+    }
+    *up = v3cross(v3sub(r->p[P_HL], r->p[P_HR]), v3sub(r->p[P_NECK], r->p[P_PEL])).y > 0;
+    return 1;
   }
-  float g = world_ground_at(*x, r->p[P_PEL].y, *z);
-  p.root[0] = pel.x / k; p.root[1] = ((r->p[P_PEL].y - g) / sc - piv[B_PELVIS].y) / k; p.root[2] = pel.z / k;
-  kxa_set(&st->a, &p, g_time, *x / g_spaceK, *z / g_spaceK, *yaw);
-  r->on = 0; RAG[i].own = NULL; st->rag = 0;
+  if (!kxa_cached(&st->a, p)) return 0;
+  M4 m[NBONES], root = m4_mul(m4_translate(x, 0, z), m4_roty(yaw)); float yq[4], g = world_ground_at(x, W.gy, z);
+  pose_mats(p, piv, k, m); V3 a = v3mul(m4_point(m[B_PELVIS], piv[B_PELVIS]), sc), c = v3mul(m4_point(m[B_NECK], piv[B_NECK]), sc);
+  a.x *= g_spaceK; a.z *= g_spaceK; c.x *= g_spaceK; c.z *= g_spaceK; *pel = m4_point(root, a); *nk = m4_point(root, c); pel->y += g; nk->y += g;
+  kxq_euler(0, yaw, 0, yq); kxq_mul(yq, p->q[B_PELVIS], wq); V3 f = kxq_rot(wq, v3(0, 0, 1)); *up = f.y > 0;
+  return 1;
+}
+int human_rest(HumanAnim *st, int type, int clip, float *x, float *z, float *yaw) {
+  if (clip < 0 || clip >= LIB.nclip || type < 0) return -1;
+  KxPose b, p; V3 pel, nk; float wq[4], inv[4], yq[4]; int up;
+  if (!body_pose(st, type, *x, *z, *yaw, &pel, &nk, &b, wq, &up)) return -1;
+  float sc; const V3 *piv = human_pivots(type, &sc); float k = piv[B_PELVIS].y / LIB.ref; M4 m[NBONES];
+  kxa_identity(&p); kxa_sample(&LIB, clip, 0, 0, &p); pose_mats(&p, piv, k, m);
+  V3 a = m4_point(m[B_PELVIS], piv[B_PELVIS]), c = m4_point(m[B_NECK], piv[B_NECK]); float ra = atan2f(nk.x - pel.x, nk.z - pel.z), dx = c.x - a.x, dz = c.z - a.z, ya;
+  if (dx * dx + dz * dz > 0.12f * 0.12f) ya = ra - atan2f(dx, dz); /* klip na leżąco: głowa tam, gdzie leży */
+  else ya = up ? ra + PI_F : ra;                                     /* siada albo klęka: przodem tam, gdzie ma nogi (z pleców) albo głowę (z brzucha) */
+  if ((nk.x - pel.x) * (nk.x - pel.x) + (nk.z - pel.z) * (nk.z - pel.z) < 0.02f * g_spaceK) ya = dx * dx + dz * dz > 0.12f * 0.12f ? *yaw + PI_F : *yaw; /* siedział: kładzie się do tyłu */
+  float cs = cosf(ya), sn = sinf(ya); ya = wrap(ya);
+  *yaw = ya; *x = pel.x - (a.x * cs + a.z * sn) * sc * g_spaceK; *z = pel.z - (-a.x * sn + a.z * cs) * sc * g_spaceK;
+  kxq_euler(0, ya, 0, yq); inv[0] = -yq[0]; inv[1] = -yq[1]; inv[2] = -yq[2]; inv[3] = yq[3]; kxq_mul(inv, wq, b.q[B_PELVIS]);
+  float g = world_ground_at(*x, pel.y, *z); b.root[0] = a.x / k; b.root[1] = ((pel.y - g) / sc - piv[B_PELVIS].y) / k; b.root[2] = a.z / k;
+  kxa_set(&st->a, &b, g_time, *x / g_spaceK, *z / g_spaceK, ya);
+  int i = rag_of(st); if (i >= 0) { RAG[i].r.on = 0; RAG[i].own = NULL; } st->rag = 0;
   return clip;
+}
+/* wstawanie: klip dobrany do ułożenia ciała */
+int human_rise(HumanAnim *st, int type, float *x, float *z, float *yaw) {
+  int up = 1, i = rag_of(st); if (i >= 0) human_dropped(st, NULL, NULL, NULL, &up, NULL); else { KxPose b; V3 a, c; float q[4]; if (!LIB.nclip || type < 0 || !body_pose(st, type, *x, *z, *yaw, &a, &c, &b, q, &up)) { st->rag = 0; return -1; } }
+  int c = human_rest(st, type, kxa_find(&LIB, up ? "getup2" : ((uintptr_t)st >> 4) & 1 ? "getup1" : "getup3"), x, z, yaw); if (c < 0) st->rag = 0; return c;
+}
+/* gdzie jest głowa w pozie, która właśnie jest na ekranie [świat] */
+int human_head_at(const HumanAnim *st, int type, float x, float z, float yaw, V3 *o) {
+  int i = rag_of(st); if (i >= 0) { *o = RAG[i].r.p[P_HEAD]; o->x = to_w(o->x, RAG[i].ox); o->z = to_w(o->z, RAG[i].oz); return 1; }
+  HumCap c[HUMCAPS]; if (!human_caps(st, type, yaw, c)) return 0;
+  *o = v3(x + c[1].a.x * g_spaceK, world_ground_at(x, W.gy, z) + c[1].a.y, z + c[1].a.z * g_spaceK); return 1;
 }
 void humans_physics(float dt) { for (int i = 0; i < NRAG; i++) if (RAG[i].r.on && !RAG[i].r.asleep) { KxrWorld w = {(void *)(intptr_t)i, rag_ground, rag_wall, 5.2f}; kxr_step(&RAG[i].r, &RAGD, &w, dt); } }
 void humans_physics_reset(void) { for (int i = 0; i < NRAG; i++) { RAG[i].r.on = 0; RAG[i].own = NULL; } }

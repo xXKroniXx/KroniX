@@ -3,7 +3,7 @@
 #include "engine.h"
 #include "kx_ui.h"
 
-enum { VS_IDLE, VS_RUN, VS_SAY, VS_MENU, VS_FADE, VS_WAIT, VS_WALK, VS_SHOP, VS_KILL, VS_TYCOON, VS_GOAL, VS_UI };
+enum { VS_IDLE, VS_RUN, VS_SAY, VS_MENU, VS_FADE, VS_WAIT, VS_WALK, VS_SHOP, VS_KILL, VS_TYCOON, VS_GOAL, VS_UI, VS_RANNY };
 /* VS_GOAL: misja czeka na cel, a gracz działa swobodnie (rozmowa z kimś innym zawiesza misję na chwilę);
  * VS_UI: karta tytułowa, sejf, zegar — ekran misji blokuje gracza */
 
@@ -301,11 +301,16 @@ static void exec(void) {
         /* współrzędne względem dzielnicy (regionu), w której jest gracz */
         int ox = W.region >= 0 ? S.regions[W.region].x : 0, oy = W.region >= 0 ? S.regions[W.region].y : 0;
         if (c->s[1]) { ox = oy = 0; map_resolve(c->s[1], &ox, &oy); } /* spawn WRÓG @dzielnica X Y */
-        world_spawn(c->s[0], c->i[0] + ox, c->i[1] + oy, c->i[2]);
+        scena_takeover(world_spawn(c->s[0], c->i[0] + ox, c->i[1] + oy, c->i[2]));
         break;
       }
       case OP_WAITKILL: V.state = VS_KILL; scena_show_enemies(H.objective); break;
       case OP_KILLALL: world_kill_all(); break;
+      case OP_RANNY:
+        if (!c->n) { ranny_script(c->s[0]); break; }
+        if (g_autoplay) { if (g_forceN <= 0 && rand() % 4 == 0) V.pc = c->i[1]; break; }
+        { Ent *e = ranny_pick(S.speakers[c->i[0]].sprite[0] == '-' ? -1 : human_find(S.speakers[c->i[0]].sprite)); if (e) { scena_ranny(c->i[0]); V.state = VS_RANNY; V.wait = 270; } else V.pc = c->i[1]; }
+        break;
       case OP_WEAPON:
         if (c->i[0] >= 0) {
           int w = c->i[0];
@@ -375,6 +380,7 @@ void script_update(void) {
     }
     case VS_SAY:
       if (g_autoplay || skipping) { V.state = V.pc < 0 && V.mCount ? VS_MENU : VS_RUN; if (skipping) V.hasText = 0; break; }
+      if (scena_arriving()) { V.shown = 0; if (in.pressed[BTN_B]) V.shown = V.pageChars; return; } /* rozmówca dopiero podchodzi */
       if (V.shown < V.pageChars) {
         int before = V.shown;
         V.shown += in.held[BTN_A] ? 3 : 1;
@@ -464,9 +470,14 @@ void script_update(void) {
       if (g_mode == MODE_TYCOON) return;
       V.state = VS_RUN;
       break;
+    case VS_RANNY: /* zanim ktoś się odezwie, ma już leżeć */
+      if (ranny_pada() && --V.wait > 0) return;
+      V.state = VS_RUN;
+      break;
     case VS_KILL:
       if (world_enemies_alive() > 0) {
-        if (g_autoplay || g_storyboard) world_kill_all();
+        if (g_autoplay) world_kill_all();
+        else if (g_storyboard) { extern int g_ranny_pewny; g_ranny_pewny = 1; for (int i = 0; i < W.n; i++) if (W.ents[i].vis && W.ents[i].hostile && !W.ents[i].dead) { W.ents[i].spawnT = 0; combat_kill(&W.ents[i]); } g_ranny_pewny = 0; }
         return;
       }
       world_mercy_reset();
