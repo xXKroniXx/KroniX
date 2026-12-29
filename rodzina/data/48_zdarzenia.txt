@@ -1,25 +1,7 @@
 # ====================================================================== WYDARZENIA MIEJSKIE
 # Losowe spotkania na chodniku, kiedy nie trwa żadna misja. @event: script, npc SPRITE [2 3], call "tekst",
-# hours OD DO, weight N, region ID, once, if/ifnot ZMIENNA. "crew TYP N" wystawia przeciwników tuż obok.
-
-@event zlodziej
-script e_zlodziej
-npc pani
-call "„Złodziej! Łapcie go!”"
-weight 12
-
-@script e_zlodziej
-as kobieta
-"Moja torebka! Ten w kaszkiecie! Skręcił za róg i... O, wraca! Z kolegą!"
-music walka
-crew zbir2 2
-objective "Odbierz torebkę złodziejom"
-waitkill
-music noc
-as kobieta
-"Boże, dziękuję! Tam była wypłata męża. Cała. Proszę, niech pan weźmie chociaż to."
-cash 15
-add POLONIA 1
+# hours OD DO, weight N, region ID, once, if/ifnot ZMIENNA. "crew TYP N" to bójka: najpierw ci z "npc" o tym samym wyglądzie,
+# reszta wbiega z drzwi albo zza rogu (nikt nie pojawia się znikąd).
 
 @event silnik
 script e_silnik
@@ -167,7 +149,7 @@ add POLONIA 1
 
 @event stragan
 script e_stragan
-npc pan
+npc pan zbir2 zbir2
 call "Dwóch zbirów wywraca stragan z owocami"
 hours 7 20
 

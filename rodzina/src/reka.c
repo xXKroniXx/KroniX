@@ -4,6 +4,7 @@
 #include "assets.h"
 
 static GMesh PM[PR_COUNT], bow;
+uint32_t g_hatTint = 0xFF4A4238;
 static void cylv(MB *b, V3 a, float r0, float r1, float h, int seg) { mb_cyl(b, a, r0, r1, h, seg, 3); }
 
 void hand_props_build(void) {
@@ -105,6 +106,22 @@ void hand_props_build(void) {
         mb_paint(0xFFB4B6BC, L_CHROME); mb_cyl_z(&b, v3(0, 0, 0.010f), 0.0115f, 0.115f, 10, 3); mb_cyl_z(&b, v3(0, 0, 0.082f), 0.0190f, 0.034f, 12, 3); mb_paint(0xFFFFF2C8, L_WHITE); P_.emis = 2.6f; mb_cyl_z(&b, v3(0, 0, 0.1000f), 0.0165f, 0.003f, 12, 3); P_.emis = 0;
         break;
       case PR_WHISTLE: mb_paint(0xFFC8CAD0, L_CHROME); mb_cyl_z(&b, v3(0, 0.004f, -0.008f), 0.0042f, 0.026f, 7, 3); break;
+      case PR_HAT: { /* kapelusz: początek na środku ronda, główka w górę, z wgnieceniem i wstążką */
+        static const float R[7] = {0.0f, 0.052f, 0.094f, 0.098f, 0.096f, 0.054f, 0.0f}, Y[7] = {0.0035f, 0.004f, 0.012f, 0.0145f, 0.0165f, 0.009f, 0.009f};
+        mb_paint(0xFFFFFFFF, L_CLOTH); P_.uvs = 5;
+        for (int j = 0; j < 6; j++) for (int i = 0; i < 24; i++) { V3 q[4]; for (int n = 0; n < 4; n++) { float a = (i + (n == 1 || n == 2)) / 24.0f * 6.2831853f; int jj = j + (n > 1); float c = cosf(a), s = sinf(a); q[n] = v3(s * R[jj] * 0.90f, Y[jj] - (R[jj] > 0.08f ? 0.010f * c * c * (c > 0 ? 1.0f : -0.4f) : 0), c * R[jj] * 1.10f); } if (j < 3) mb_quad(&b, q[3], q[2], q[1], q[0], 0, 0, 1, 1); else mb_quad(&b, q[3], q[2], q[1], q[0], 0, 0, 1, 1); }
+        static const float CR[5] = {0.054f, 0.053f, 0.049f, 0.036f, 0.0f}, CY[5] = {0.008f, 0.040f, 0.066f, 0.070f, 0.058f};
+        for (int j = 0; j < 4; j++) for (int i = 0; i < 20; i++) { V3 q[4]; for (int n = 0; n < 4; n++) { float a = (i + (n == 1 || n == 2)) / 20.0f * 6.2831853f; int jj = j + (n > 1); q[n] = v3(sinf(a) * CR[jj] * (0.92f - 0.10f * (jj > 1 && cosf(a) > 0.5f)), CY[jj], cosf(a) * CR[jj] * 1.12f); } mb_quad(&b, q[0], q[1], q[2], q[3], 0, 0, 1, 1); }
+        mb_paint(0xFF505050, L_CLOTH); for (int i = 0; i < 20; i++) { V3 q[4]; for (int n = 0; n < 4; n++) { float a = (i + (n == 1 || n == 2)) / 20.0f * 6.2831853f; q[n] = v3(sinf(a) * 0.0505f, n > 1 ? 0.022f : 0.009f, cosf(a) * 0.0612f); } mb_quad(&b, q[0], q[1], q[2], q[3], 0, 0, 1, 1); }
+        break;
+      }
+      case PR_FLOWERS: { /* bukiet w papierze */
+        mb_paint(0xFFE8E0CC, L_WHITE); cylv(&b, v3(0, -0.060f, 0), 0.010f, 0.040f, 0.120f, 12); mb_paint(0xFF8A2030, L_CLOTH); cylv(&b, v3(0, -0.012f, 0), 0.0235f, 0.0245f, 0.008f, 12);
+        static const uint32_t KW[4] = {0xFFC83040, 0xFFF0E8E0, 0xFFE8B040, 0xFFD87090};
+        for (int i = 0; i < 11; i++) { float a = i * 2.399f, r = 0.011f * sqrtf((float)i); mb_paint(0xFF3E6A30, L_WHITE); mb_sphere(&b, v3(sinf(a) * r * 1.1f, 0.066f, cosf(a) * r * 1.1f), 0.010f, 0.008f, 0.010f, 6); mb_paint(KW[i % 4], L_WHITE); mb_sphere(&b, v3(sinf(a) * r, 0.080f + 0.006f * (i % 3), cosf(a) * r), 0.0105f, 0.0090f, 0.0105f, 8); }
+        break;
+      }
+      case PR_APPLE: mb_paint(0xFFB02A22, L_WHITE); mb_sphere(&b, v3(0, 0, 0), 0.019f, 0.017f, 0.019f, 12); mb_paint(0xFF4A3018, L_WOOD); cylv(&b, v3(0, 0.014f, 0), 0.0012f, 0.0010f, 0.011f, 5); break;
       case PR_COUNT: mb_paint(0xFF5A3420, L_WOOD); mb_cyl_z(&b, v3(0, 0, 0.15f), 0.0028f, 0.40f, 6, 3); mb_paint(0xFFE8E0D0, L_CLOTH); mb_box(&b, v3(-0.002f, -0.010f, -0.04f), v3(0.002f, -0.008f, 0.34f)); break;
     }
     if (b.n) { if (k == PR_COUNT) bow = gm_upload(&b); else PM[k] = gm_upload(&b); }
@@ -164,14 +181,17 @@ void hand_prop_place(int prop, const PropAt *a, PropHold *h, M4 *m) {
     case PR_BATON: { V3 d = v3norm(v3add(v3add(v3mul(dr, 0.55f), v3mul(fw, 0.75f)), v3(0, 0.25f, 0))); m[0] = basis(hr, d, up); BAR(1, hr, d, 0.0112f, 0.8f); h[1].pose = PH_DIAG; break; } /* przedłuża przedramię, lekko uniesiona */
     case PR_TORCH: { hr.y = fminf(hr.y, a->neck.y - 0.30f); hr.z *= 0.85f; /* przy biodrze, przedramię lekko w dół */ V3 d = v3norm(v3add(fw, v3add(v3mul(dr, 0.45f), v3(0, -0.10f, 0)))); m[0] = basis(hr, d, up); BAR(1, hr, d, 0.0115f, 1); h[1].pose = PH_DIAG; break; }
     case PR_WHISTLE: m[0] = basis(a->pinch[1], fw, up); h[1].pose = PH_PINCH; break;
+    case PR_HAT: m[0] = basis(v3add(a->pinch[1], v3mul(rt, 0.088f)), fw, up); h[1].pose = PH_PINCH; break; /* za rondo */
+    case PR_APPLE: m[0] = basis(v3add(hr, v3mul(dr, 0.02f)), fw, up); h[1].pose = PH_CRADLE; break;
     case PR_HANDBAG: m[0] = basis(v3add(hl, v3mul(dl, -0.06f)), fw, up); h[0].pose = PH_CRADLE; break;
     case PR_CASE: m[0] = basis(v3add(hr, v3(0, 0.002f, 0)), fw, up); BAR(1, hr, fw, 0.0050f, 0); break; /* teczka wisi na zgiętych palcach */
-    default: m[0] = basis(hr, fw, up); BAR(1, hr, up, prop == PR_CUP ? 0.0160f : 0.0150f, 0.5f); break; /* butelka, kubek: pionowo z prawej dłoni */
+    default: m[0] = basis(hr, fw, up); BAR(1, hr, up, prop == PR_CUP ? 0.0160f : prop == PR_FLOWERS ? 0.0140f : 0.0150f, 0.5f); break; /* butelka, kubek: pionowo z prawej dłoni */
   }
 #undef BAR
 }
 void hand_prop_draw(int prop, const M4 *model, const M4 *m, uint32_t tint) {
   if (prop <= 0 || prop >= PR_COUNT || !PM[prop].vao) return;
+  if (prop == PR_HAT) tint = g_hatTint;
   M4 w = m4_mul(*model, m[0]); r_draw(&PM[prop], &w, tint);
   if (prop == PR_VIOLIN) { w = m4_mul(*model, m[1]); r_draw(&bow, &w, tint); }
 }

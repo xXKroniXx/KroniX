@@ -19,20 +19,21 @@ z nim dopracowane miejsca, w których się dzieje, i ludzie, których się w nie
 Wszystkie postacie w grze mają trzymać jeden, wysoki poziom, nie tylko główne. Robimy własne, bez cudzego kreatora: tamten jest wzorem jakości.
 
 **Ranni zamiast ludzi znikąd**
-- [ ] Po strzelaninie nikt nie pojawia się z powietrza. Mówi tylko ten, kto naprawdę tam był.
-- [ ] Trafienie w głowę zabija i czegoś się nie dowiesz. Trafiony w ciało pada bezwładnie, a potem może leżeć ranny: trzyma się za ranę, jęczy, czołga się.
-- [ ] Z rannym można pogadać, zanim straci przytomność: wypytać, opatrzyć, zostawić. Mówi różnie: ze strachu, na przekór, czasem śmiesznie.
-- [ ] Misje to pamiętają: gdy nikt nie przeżył, szukasz wskazówki po kieszeniach i wiesz mniej.
+- [x] Po strzelaninie nikt nie pojawia się z powietrza. Mówi tylko ten, kto naprawdę tam był.
+- [x] Trafienie w głowę zabija i czegoś się nie dowiesz. Trafiony w ciało pada bezwładnie, a potem może leżeć ranny: trzyma się za ranę, jęczy, czołga się.
+- [x] Z rannym można pogadać, zanim straci przytomność: wypytać, opatrzyć, zostawić. Mówi różnie: ze strachu, na przekór, czasem śmiesznie.
+- [x] Misje to pamiętają: gdy nikt nie przeżył, szukasz wskazówki po kieszeniach i wiesz mniej.
 
 **Nikt nie pojawia się na oczach**
-- [ ] Ludzie wychodzą z drzwi, zza rogu, z auta albo z peronu. Nie wyrastają i nie znikają w polu widzenia.
-- [ ] Postacie ze scen przychodzą na miejsce i po rozmowie idą w swoją stronę.
+- [x] Ludzie wychodzą z drzwi, zza rogu, z auta albo z peronu. Nie wyrastają i nie znikają w polu widzenia.
+- [x] Postacie ze scen przychodzą na miejsce i po rozmowie idą w swoją stronę.
 
 **Ulica żyje bez gracza**
-- [ ] Kieszonkowiec rozgląda się, wyrywa kobiecie torebkę i ucieka, ona krzyczy, ktoś go goni. Możesz go zatrzymać, oddać torebkę, zatrzymać ją albo iść dalej.
-- [ ] Więcej takich scenek: kłótnia pary, pijak i latarnia, dzieciak kradnie jabłko, kelner goni gościa bez zapłaty, kapelusz porwany przez wiatr, pies
-      z kiełbasą, stłuczka i awantura, bójka przed barem, zapowietrzony kierowca kopiący własne auto.
-- [ ] Każda scenka ma początek, środek i koniec grany ciałem, a nie napisem. Część jest po prostu zabawna.
+- [x] Kieszonkowiec rozgląda się, wyrywa kobiecie torebkę i ucieka, ona krzyczy, ktoś go goni. Możesz go zatrzymać, oddać torebkę, zatrzymać ją albo iść dalej.
+- [x] Czternaście scenek na start: torebka, kapelusz na wietrze, kłótnia, oświadczyny, pijak i latarnia, zepsute auto, gość bez rachunku, łobuz z kapeluszem,
+      bójka przed barem, kieszonkowiec, ślizgawka, czytelnik gazety, prorok i zgubiona teczka. Kolejne dopisuje się w `data/50_scenki.txt`.
+- [ ] Później: dzieciak kradnie jabłko, pies z kiełbasą, stłuczka i awantura.
+- [x] Każda scenka ma początek, środek i koniec grany ciałem, a nie napisem. Część jest po prostu zabawna.
 
 **Ciało i twarz**
 - [ ] Mimika: strach, złość, ból, śmiech, zdziwienie, mruganie, wzrok, ruch ust przy mówieniu.

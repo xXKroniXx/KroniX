@@ -120,6 +120,14 @@ Do rannego podchodzisz i wciskasz `E`. Możesz go wypytać, opatrzyć bandażem 
 Drugi strzał kończy sprawę. W misjach ważni przeciwnicy też tak działają: strzał w głowę zamyka trop, a gra podsuwa wtedy słabszą poszlakę.
 Nikt nie pojawia się i nie znika na oczach gracza: ludzie przychodzą zza rogu albo z bramy i tak samo odchodzą.
 
+### Scenki uliczne
+Miasto gra samo. Co minutę lub dwie przechodnie w pobliżu odgrywają krótką scenkę: złodziej wyrywa kobiecie torebkę, wiatr porywa kapelusz,
+narzeczeni się kłócą, ktoś ucieka z restauracji bez płacenia, pijak kłania się latarni. Każdy ruch jest animowany, a gapie stają i patrzą.
+* **Uciekiniera można złapać**: dobiegnij i wciśnij `E` (powalenie), uderz go pięścią albo weź na muszkę. Upuszcza wtedy łup.
+* **Rzecz z chodnika** podnosisz przez `E`. Właściciel ją odbierze i podziękuje, a jeśli odejdziesz, zostaje u ciebie i ludzie to zapamiętają.
+* Możesz też nic nie robić. Czasem złodzieja goni dzielnicowy, czasem ofiara zostaje z niczym.
+* Nowe scenki dopisuje się w `data/50_scenki.txt`, bez ruszania kodu. Opis słów jest na górze pliku i w `src/scenki.c`.
+
 ## Fabuła
 
 Październik 1932. **Vincenzo Vitale**, mechanik okrętowy i syn zegarmistrza, po trzech latach wraca do Chicago.

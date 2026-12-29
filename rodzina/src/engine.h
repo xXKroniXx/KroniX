@@ -761,6 +761,7 @@ void events_reset(void);
 void events_update(void);
 int events_blip(float *x, float *z);
 int events_force(const char *id);
+int events_turn(const char *sprite, float *x, float *z, float *ang);
 /* garage.c: własne auta, salon i warsztat */
 void garage_reset(void);
 void garage_map_leaving(void);
@@ -833,6 +834,47 @@ void people_draw(void);
 extern int g_free;
 void game_free(void);
 void auta_debug(const char *w, float a);
+/* aktorzy scenek ulicznych (ludzie.c): zwykli przechodnie, którymi na chwilę kieruje scenki.c */
+int people_act_find(unsigned kinds, float x, float z, float r0, float r1, int seen);
+int people_act_new(int kind, float x, float z, float r0, float r1, int cls_);
+void people_act_take(int i);
+int people_act_state(int i);
+void people_act_drop(int i);
+int people_act_at(int i, float *x, float *z, float *ang);
+float people_act_go(int i, float x, float z, float stop, int run, float v, float dt);
+void people_act_face(int i, float x, float z, float dt);
+void people_act_look(int i, float x, float z, float t);
+void people_act_clip(int i, int clip, int once);
+void people_act_gest(int i, int clip);
+void people_act_talk(int i, float t);
+int *people_act_prop(int i);
+int people_unseen(float x, float z);
+int people_act_kind(int i);
+int people_act_type(int i);
+void people_act_dress(int i, const char *typ);
+void people_act_walk(int i, const char *clip);
+int people_act_cop(int i);
+void people_act_fall(int i, float dx, float dz, float up);
+void people_act_flee(int i, float x, float z, float v);
+void people_act_stop(int i);
+void people_act_bare(int i, int bare);
+void people_stare(float x, float z, float r, float t, int skip);
+int people_jostle(int who, float r, float *hx, float *hz);
+/* scenki.c: scenki uliczne z danych (@scenka) */
+int scenki_load(const char *text);
+const char *scenki_err(void);
+void scenki_reset(void);
+void scenki_update(float dt);
+void scenki_draw(void);
+const char *scenki_prompt(void);
+int scenki_use(void);
+int scenki_blip(float *x, float *z);
+int scenki_force(const char *name);
+int scenki_probe(const char *what);
+void scenki_debug(void);
+int scenki_winny(int ped); /* gracz goni go słusznie: uderzenie nie jest przestępstwem */
+void scenki_goto(const char *who);
+int scenki_eye(int role, float dist, float *x, float *z, float *yaw);
 int people_count(void);
 float people_crowd(void);                 /* tłok o tej porze i w tej dzielnicy: 0..1,25 */
 int people_rail_new(unsigned seed);       /* postać prowadzona przez kolej (kolej.c) */

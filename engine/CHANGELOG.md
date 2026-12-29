@@ -2,6 +2,14 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## 2.5.0 — małe sztuki na ulicy
+**Reżyser scenek (`core/kx_stage`, `kxst_*`)**
+* Scenki grane w otwartym świecie przez zwykłych przechodniów opisuje się tekstem: role, warunki, godziny i osobna kolejka kroków dla każdej roli.
+  Aktorzy umawiają się znakami (`sign`, `wait`), wybierają losowo albo według warunku (`chance`, `if`) i skaczą do etykiet.
+* Silnik pilnuje kolejności, a gra daje dwie funkcje: „wykonaj krok” i „czy warunek jest spełniony”. Świat może w każdej chwili przerwać kolejkę
+  roli i przenieść ją do etykiety (na przykład gdy gracz złapał złodzieja), a pozostałe role grają dalej.
+* Wybór scenki uwzględnia wagę, godzinę, warunki i to, co było niedawno. Moduł nie przydziela pamięci w trakcie gry i nie zna ani mapy, ani postaci.
+
 ## 2.4.0 — prawdziwe niebo, deszcz 3D, jazda z charakterem, nowy głos silnika
 **Niebo (`render_niebo.h`, `kx_weather`)**
 * Barwę nieba liczy rozpraszanie światła w atmosferze, więc świty, zachody i zmierzch wychodzą same z położenia słońca. Chmury są trójwymiarowe,

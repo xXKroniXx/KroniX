@@ -258,10 +258,19 @@ int mission_exec(Cmd *k) {
     case MI_TURN: { static const float A[4] = {0, -PI_F / 2, PI_F / 2, PI_F}; if (!no_scene()) scena_turn(k->s[0], k->s[2], A[k->i[2] & 3]); return 0; }
     case MI_CHAPTER: scena_card(k->s[0], k->s[2], 0); return 0;
     case MI_PASSED: scena_card(k->s[0], k->s[2], 1); return 0;
-    case MI_CREW: { /* załoga wysiada z auta fabularnego */
+    case MI_CREW: { /* załoga wysiada z auta fabularnego; bez auta: ci, z którymi rozmawiamy, i ich koledzy zza rogu */
       CarInfo c;
       int ok = npc_info(&c) && d2p(c.x, c.z) < 40;
-      float cx = ok ? c.x : W.px + sinf(W.yaw) * 6, cz = ok ? c.z : W.pz + cosf(W.yaw) * 6, a = ok ? c.ang : W.yaw;
+      if (!ok) {
+        int ed = enemy_find(k->s[0]);
+        for (int i = 0; i < k->i[0]; i++) {
+          float ex, ez, a; int stoi = ed >= 0 && events_turn(S.enemies[ed].sprite, &ex, &ez, &a);
+          if (stoi) { Ent *e = guard_ent(k->s[0], (int)ex, (int)ez, 0, 0); if (e) { e->x = e->homeX = ex; e->z = e->homeZ = ez; e->ang = a; e->state = 1; e->stateT = 24 + i * 14; } continue; }
+          a = W.yaw + (i & 1 ? 0.5f : -0.5f); ex = W.px + sinf(a) * 3; ez = W.pz + cosf(a) * 3; world_reachable_spot(&ex, &ez, 3); world_spawn(k->s[0], (int)ex, (int)ez, 0);
+        }
+        return 0;
+      }
+      float cx = c.x, cz = c.z, a = c.ang;
       for (int i = 0; i < k->i[0]; i++) {
         float sd = i & 1 ? 1.1f : -1.1f, al = (i / 2) * -1.0f + 0.3f, ex = cx + sinf(a) * sd + cosf(a) * al, ez = cz + cosf(a) * sd - sinf(a) * al;
         if (world_solid_at(ex, ez)) { ex = cx + cosf(a) * (i & 1 ? 1.9f : -1.9f); ez = cz - sinf(a) * (i & 1 ? 1.9f : -1.9f); }

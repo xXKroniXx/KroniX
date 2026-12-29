@@ -149,7 +149,13 @@ static void resolve_labels(void) {
 }
 
 /* ---------------------------------------------------------------- sekcje */
-enum { SEC_NONE, SEC_GAME, SEC_ITEM, SEC_ENEMY, SEC_MAP, SEC_TILES, SEC_SCRIPT, SEC_MENU, SEC_EVENT };
+enum { SEC_NONE, SEC_GAME, SEC_ITEM, SEC_ENEMY, SEC_MAP, SEC_TILES, SEC_SCRIPT, SEC_MENU, SEC_EVENT, SEC_PLAY };
+static char *plays; static int nplays, capplays;
+static void play_line(const char *s) { /* scenki uliczne: treść czyta kx_stage */
+  int n = (int)strlen(s); if (nplays + n + 2 > capplays) { capplays = (nplays + n + 2) * 2 + 4096; plays = realloc(plays, (size_t)capplays); }
+  memcpy(plays + nplays, s, (size_t)n); nplays += n; plays[nplays++] = '\n'; plays[nplays] = 0;
+}
+const char *story_plays(void) { return plays ? plays : ""; }
 static int sec;
 static int curScript = -1;
 static MapDef *curMap;
@@ -864,6 +870,8 @@ static void begin_section(char *line) {
     d->condVar[0] = d->condVar[1] = d->condVar[2] = -1;
     char vn[40]; snprintf(vn, sizeof vn, "_zd_%s", id); d->doneVar = var_find(vn, 1);
     sec = SEC_EVENT;
+  } else if (!strcmp(t, "scenka")) {
+    char q[80]; snprintf(q, sizeof q, "play %s", id); play_line(q); sec = SEC_PLAY;
   } else if (!strcmp(t, "end")) {
     sec = SEC_NONE;
   } else err("nieznana sekcja '@%s'", t);
@@ -883,7 +891,7 @@ int cond_check(int type, int a, int b) {
 
 int story_load(const char *text) {
   memset(&S, 0, sizeof S);
-  sec = SEC_NONE; curScript = -1; nlabels = nfixups = ncallfix = 0;
+  sec = SEC_NONE; curScript = -1; nlabels = nfixups = ncallfix = 0; nplays = 0;
   size_t n = strlen(text);
   char *buf = (char *)malloc(n + 1); /* celowo nie zwalniany — komendy wskazują do środka */
   memcpy(buf, text, n + 1);
@@ -913,11 +921,13 @@ int story_load(const char *text) {
       case SEC_SCRIPT: case SEC_MENU: parse_script_line(t); break;
       case SEC_MAP: parse_map_line(t); break;
       case SEC_EVENT: parse_event_line(t); break;
+      case SEC_PLAY: play_line(t); break;
       case SEC_GAME: case SEC_ITEM: case SEC_ENEMY: parse_kv(t); break;
       default: err("tekst poza sekcją", NULL);
     }
   }
   close_section();
+  { int e = scenki_load(story_plays()); if (e) err("%s", scenki_err()); }
 
   /* rozwiązywanie odwołań między sekcjami */
   for (int i = 0; i < ncallfix; i++) {

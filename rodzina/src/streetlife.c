@@ -267,7 +267,7 @@ void streetlife_map(void) {
 
 void streetlife_update(void) {
   float dt = 1.0f / 60;
-  people_update(dt);
+  people_update(dt); scenki_update(dt);
   kol_update(); lok_update();
   if (!active) return;
   for (int i = 0; i < ntrain; i++) train_update(&trains[i], i, dt);
@@ -290,7 +290,7 @@ void streetlife_draw(void) {
   kol_draw();
   if (!active) return;
   V3 c = g_camPos;
-  people_draw();
+  people_draw(); scenki_draw();
   if (!trainBuilt) return;
   float al = g_alpha < 0 ? 0 : g_alpha > 1 ? 1 : g_alpha;
   for (int i = 0; i < ntrain; i++) {

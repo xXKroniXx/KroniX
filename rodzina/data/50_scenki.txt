@@ -1,0 +1,152 @@
+# ====================================================================== SCENKI ULICZNE
+# Małe sztuki grane przez przechodniów na oczach gracza. Kolejność i znaki pilnuje kx_stage (opis: engine/core/kx_stage.h), słowa kroków
+# są w src/scenki.c. Każda rola ma swoją kolejkę: „imię: krok; krok; krok”. „:nazwa” to etykieta. Kreska | w tekście dzieli warianty.
+# role IMIĘ kto [przychodzi | drzwi lokal | auto | moze | wkapeluszu]: pierwsza rola to ktoś, kto już idzie ulicą przed graczem.
+
+@scenka torebka
+weight 22
+hours 7 23
+role ofiara pani
+role zlodziej typ przychodzi
+role glina glina moze
+ofiara: imie "Kobieta"; rzecz torebka; wait szarpie 45; if !szarpie koniec
+ofiara: patrz zlodziej; par klip tug_resist; krzyk "Puszczaj! Puszczaj, łachudro!|Ej! Ej! To moja torebka!|Co robisz?! Zostaw!"; wait ma 3
+ofiara: par klip shoved; krzyk "Złodziej! Łapcie złodzieja!|Moja torebka! Ludzie, łapcie go!"; gapie 7 13; goni zlodziej 1 2.2 1.7; klip stumble
+ofiara: mowi "Tam była wypłata męża... Cała!|Moje klucze! I ciastko! Wszystko tam było!"
+ofiara: :czeka; if oddana radosc; if oddala_glina porzadek; if uciekl zal; if zniknal zal; prosi "Oddaj torebkę" oddana 5 mam; if oddana radosc; chance 25 placze; goto czeka
+ofiara: :placze; par klip talk_upset; wait 3 5; par klip idle_lady 0; goto czeka
+ofiara: :radosc; par klip happy; mowi "Boże drogi, dziękuję! Wszystko jest. Nawet ciastko!|Pan jest pierwszym uczciwym człowiekiem od świąt!"; nagroda 5 14; zmienna POLONIA 1; wait 1; gest wave; mowi "Mąż by go gonił. Znaczy... wołałby za nim z okna.|Niech pan weźmie. Mąż i tak by to przegrał."; odchodzi
+ofiara: :porzadek; klip happy 2.5; mowi "Dziękuję, panie władzo. Szybki pan jest jak na te buty."; odchodzi
+ofiara: :zal; par klip cry; mowi "Przepadło. Trzydzieści dwa dolary i zdjęcie mamy.|I nikt! Nikt nawet nie krzyknął!"; wait 3; odchodzi
+ofiara: :koniec; end
+zlodziej: imie "Złodziej"; wait 1; idzie ofiara 4.5 - 1.5; biegnie ofiara 0.5 za 2.5; sign szarpie; par klip tug_pull; wait 0.9; bierze ofiara; sign ma; ucieka zlap 2.38 ofiara
+zlodziej: :zlapany; par klip hands_up; mowi "Dobra, dobra! Nie mam! Już nie mam! Tylko nie po twarzy!|Sama mi spadła w ręce! Ja ją tylko niosłem na policję!|Uczciwie to ukradłem!"; ucieka - 2.3 gracz
+zlodziej: :na_muszce; par klip hands_up; mowi "Nie strzelaj! Mam matkę! Chorą! Znaczy zdrową, ale mam!"; ucieka - 2.5 gracz
+glina: imie "Policjant"; wait ma 60; if !ma nic; rzecz gwizdek; sfx whistle; gest whistle; krzyk "Stój! Policja!"; goni zlodziej 0.7 14 2.45; if !przy:zlodziej zadyszka; przewraca zlodziej 1.8; sign zlapal; rzecz nic; mowi "Mam cię, ptaszku. Trzeci raz w tym tygodniu."
+glina: if !na_bruku nic; biegnie rzecz 0.35; klip pickup_quick; bierze rzecz; if ma_gracz nic; biegnie ofiara 0.7; patrz ofiara; daje ofiara; sign oddala_glina; klip salute; odchodzi
+glina: :zadyszka; par klip bend_work; mowi "Uciekł... Ale go... zapamiętałem. Miał... nogi.|Jeszcze dwa lata... i emerytura."; :nic; odchodzi
+
+@scenka kapelusz
+weight 12
+when wiatr !deszcz
+role pan pan wkapeluszu
+pan: imie "Pan z kapeluszem"; wait 1 2; par klip duck_head; wait 0.35; zdejmuje; mowi "Mój kapelusz!|O nie. Nie, nie, nie!"; gapie 8 11; goni rzecz 0.4 8; if ma_gracz obcy; par klip pickup_quick; wait 0.6; if ma_gracz obcy; podmuch 2.6
+pan: krzyk "Stój! Stój, mówię!|No nie. No nie!"; goni rzecz 0.4 8; if ma_gracz obcy; par klip pickup_quick; wait 0.6; if ma_gracz obcy; podmuch 3.2; mowi "Cztery dolary! Cztery dolary biegają po Halsted!|Dawaj, gazeto! Znaczy, kapeluszu!"; goni rzecz 0.35 9; if ma_gracz obcy
+pan: par klip pickup_quick; wait 0.9; if ma_gracz obcy; bierze rzecz; wait 0.8; mowi "Mam cię, draniu."; par klip hat_on; wait 1.1; zaklada; if !blisko cisza; patrz gracz; mowi "Nic pan nie widział.|Od jutra noszę czapkę. Albo gwóźdź."; :cisza; odchodzi
+pan: :obcy; goni gracz 1.3 14; prosi "Oddaj kapelusz" oddany 22 mam; if oddany dzieki; krzyk "Złodziej kapeluszy! W biały dzień!"; odchodzi
+pan: :dzieki; wait 0.4; par klip hat_on; wait 1.1; zaklada; mowi "Pan mi uratował życie. No, włosy. No... to, co zostało.|Dziękuję. Ten kapelusz pamięta trzech prezydentów."; klip tip_hat; nagroda 1 2; odchodzi
+
+@scenka klotnia
+weight 12
+hours 8 23
+role ona mloda
+role on urzednik przychodzi
+on: imie "Narzeczony"; krzyk "Kochanie! Zaczekaj! To nie tak!"; biegnie ona 0.75 przed 2.6; patrz ona; sign jest; wait k1 12; par klip talk_explain 0; mowi "To była moja kuzynka! Przysięgam!|To przyjaciółka mamy! Bliska!"; sign k2; wait k3 12; par klip idle_sad 0; mowi "...Dobrze się trzyma, prawda?|...Zdrowo się odżywia."; sign k4; wait plask 10
+on: sfx punch; pada ona 1.0; klip sit_ground 4; mowi "Tańczyliśmy tylko fokstrota.|Czyli wieczorem mam nie przychodzić?"; if !blisko sam; patrz gracz; mowi "Ma pan może kuzynkę? Do pożyczenia? Na świadka?|Niech się pan nigdy nie żeni. Albo przynajmniej nie tańczy."; :sam; odchodzi
+ona: imie "Narzeczona"; wait jest 30; if !jest koniec; patrz on; gapie 9 9; par klip talk_angry 0; mowi "Nie tak? NIE TAK? Trzymałeś ją za rękę w Aragonie! Przy orkiestrze!"; sign k1; wait k2 12; par klip talk_argue 0; mowi "Twoja kuzynka ma siedemdziesiąt lat i mieszka w Palermo!"; sign k3; wait k4 12; biegnie on 0.45; par klip punch_a; wait 0.45; sign plask; wait 1
+ona: patrz on; mowi "Pierścionek oddam jubilerowi. Za gotówkę!|Fokstrota zatańcz sobie z miotłą!"; :koniec; odchodzi
+
+@scenka oswiadczyny
+weight 9
+hours 10 21
+when !deszcz
+role ona mloda
+role on pan przychodzi
+on: imie "Zakochany"; rzecz kwiaty; biegnie ona 1.0 przed 2.4; patrz ona; sign jest; mowi "Rosie... Rose. Ja... ćwiczyłem to przed lustrem."; par klip oswiad_in; wait 1.5; par klip oswiad 0; mowi "Wyjdziesz za mnie? Mam etat w tramwajach!|Wyjdziesz za mnie? Mam pokój z oknem!"; sign pyta; wait odp 12; if nie kosz; daje ona; par klip cheer; krzyk "Powiedziała tak! Ludzie, powiedziała TAK!"; gapie 5 12; wait 4; mowi "Zapraszam pana na wesele! Kimkolwiek pan jest!"; odchodzi
+on: :kosz; par klip idle_sad 0; mowi "Mama mówiła, że tak będzie.|A kwiaty? Kwiaty zwracają?"; wait 1; puszcza; klip cry 4; odchodzi
+ona: imie "Dziewczyna"; wait jest 30; if !jest koniec; patrz on; gapie 8 12; wait pyta 20; chance 55 tak; par klip arms_cross 0; mowi "Frank, mówiłam ci już we wtorek. I w niedzielę.|Dopóki mieszkasz z mamą, to nie."; sign nie; sign odp; odchodzi
+ona: :tak; par klip happy; mowi "Tak! Tak, wariacie! Wstawaj, bo spodnie!"; sign odp; wait 4; klip laugh; odchodzi
+ona: :koniec; end
+
+@scenka latarnia
+weight 14
+hours 18 5
+when latarnia
+role pijak menel przychodzi
+pijak: imie "Pan pod wpływem"; chod walk_drunk; rzecz butelka; krzyk "Sto lat, sto la... kto to tu postawił?"; idzie latarnia 0.55; patrz latarnia; par klip tip_hat; mowi "Przepraszam panią najmocniej."; wait 1.5; mowi "Pani milczy. Rozumiem. Żona też tak zaczynała."; gapie 6 10; par klip talk_explain 0; mowi "Wysoka pani jest. I tak pani świeci... oczami."; wait 1; klip laugh; mowi "Zatańczymy?"; klip dance2; pada latarnia 1.0
+pijak: mowi "Nogę mi podstawiła! Wszyscy widzieli!|Prowadzić to ona nie umie."; if !blisko sam; patrz gracz; mowi "Niech pan z nią porozmawia. Mnie nie słucha."; :sam; odchodzi
+
+@scenka auto
+weight 14
+hours 6 23
+when auto
+role kierowca facet przychodzi auto
+kierowca: imie "Kierowca"; idzie drzwi_auta 0.2; patrz auto; sfx starter; mowi "No zapal. No zapal, kochana."; wait 1; sfx starter; wait 1.2; idzie auto 0.25; patrz drzwi_auta; mowi "Czterysta dolarów! Za czterysta dolarów miałbym KONIA!|Mechanik mówił: „Jeszcze zimę pojeździ”. Jest LIPIEC!"; par klip kick_low; wait 0.55; sfx plink; wait 0.3; krzyk "Auuuu! Moja noga!"; gapie 6 10; par klip stumble; wait 2
+kierowca: mowi "Dobrze. Dobrze! Wygrałaś.|Koń by mnie nie kopnął. A nie, czekaj. To ja kopnąłem."; wait 1.5; sfx car; patrz drzwi_auta; wait 0.8; mowi "...Teraz? TERAZ?!"; klip laugh; if !blisko sam; patrz gracz; mowi "Chce pan auto? Tanio. Złośliwe, ale tanio."; :sam; odchodzi
+
+@scenka rachunek
+weight 12
+hours 11 23
+role gosc facet drzwi lokal
+role kelner facet drzwi lokal kelner
+gosc: imie "Gość bez portfela"; ucieka zlap 2.35 kelner
+gosc: :zlapany; par klip hands_up; mowi "Dobrze! Płacę! Szarlotka i tak była sucha!|Zapomniałem portfela! Trzeci raz... w tym miesiącu..."; sign placi; idzie kelner 0.8; patrz kelner; klip pay 2.5; sign zaplacone; odchodzi
+gosc: :na_muszce; par klip hands_up; mowi "Za dwa czterdzieści?! Płacę! Płacę z napiwkiem!"; sign placi; biegnie kelner 0.8; klip pay 2; sign zaplacone; odchodzi
+kelner: imie "Kelner"; wait 1; rzecz rachunek; krzyk "Rachunek! Dwa dolary czterdzieści!|Pan nie zapłacił! PAN NIE ZAPŁACIŁ!"; gapie 6 12; goni gosc 1 6 2.1; par klip bend_work 0; mowi "Trzy porcje... szarlotki... I jeszcze... kazał podgrzać..."; wait zlapany 20; if !zlapany przepadl; patrz gosc; wait zaplacone 20; if !zaplacone przepadl
+kelner: mowi "Dziękuję panu! Szarlotka na koszt firmy.|Pan powinien u nas pracować. Na bramce."; if !blisko sam; biegnie gracz 1; patrz gracz; nagroda 2 5; leczy 15; :sam; odchodzi
+kelner: :przepadl; mowi "Zapisuję go w zeszycie. „Łysy, szybki, lubi cynamon”.|Szef mi to potrąci. Szef mi wszystko potrąca."; odchodzi
+
+@scenka lobuz
+weight 12
+hours 8 20
+role pan pan wkapeluszu
+role maly chlopak przychodzi
+maly: imie "Łobuz"; wait 0.5; idzie pan 4 - 1.6; biegnie pan 0.4 za 2.4; sign hop; wait 0.5; krzyk "Ma pan łysinę! Ma pan łysinę!|Wygrałem! Dwa centy, Jimmy! Wygrałem!"; par ucieka zlap 2.0 pan; wait 5 7; puszcza; sign rzucil; krzyk "Łap, dziadku!|Masz, bo się zaziębisz!"; ucieka zlap 2.35 pan
+maly: :zlapany; par klip hands_up; mowi "Nie bij! To był zakład! O dwa centy!|Oddam centa! Oddam oba!"; ucieka - 2.2 gracz
+maly: :na_muszce; par klip hands_up; mowi "Proszę pana! To tylko kapelusz!"; ucieka - 2.5 gracz
+pan: imie "Pan z kapeluszem"; wait hop 45; if !hop koniec; wait 0.25; zdejmuje maly; par klip duck_head; krzyk "Co jest... Mój kapelusz! Ty gówniarzu!"; gapie 6 11; goni maly 1.2 5 1.9; par klip bend_work 0; mowi "Za moich czasów... dzieci... kradły... węgiel!"; wait 1.5; :szuka; if ma_gracz obcy; if na_bruku lezy; if uciekl strata; if zwial strata; wait 1; goto szuka
+pan: :lezy; biegnie rzecz 0.4; if ma_gracz obcy; par klip pickup_quick; wait 0.9; if ma_gracz obcy; bierze rzecz; wait 0.6; par klip hat_on; wait 1.1; zaklada; mowi "Jeszcze ciepły."; odchodzi
+pan: :obcy; goni gracz 1.3 14; prosi "Oddaj kapelusz" oddany 22 mam; if !oddany strata; wait 0.4; par klip hat_on; wait 1.1; zaklada; mowi "Dziękuję! Gdybym miał nogi, tobym mu nakopał!"; klip tip_hat; nagroda 1 2; odchodzi
+pan: :strata; mowi "Przepadł. Pogrzeby bez kapelusza są takie zimne."; klip idle_sad; odchodzi
+pan: :koniec; end
+
+@scenka bojka
+weight 10
+hours 17 3
+role pierwszy typ drzwi lokal
+role drugi robotnik drzwi lokal
+pierwszy: imie "Ten większy"; idzie drugi 2.0; wait 0.5; biegnie drugi 0.7; patrz drugi; par klip box_idle 0; mowi "Powiedz to jeszcze raz o moim akordeonie!"; sign r1; wait r2 8; patrz drugi; par klip punch_a; wait 0.45; przewraca drugi 1.5; gapie 9 12; par klip box_idle 0; mowi "To za akordeon!"; wait bach 12; wait 1
+pierwszy: patrz drugi; par klip hold_arm 0; mowi "...Dobry cios. Chodź, postawię ci piwo."; sign zgoda; wait 2; klip laugh; odchodzi
+drugi: imie "Ten głośniejszy"; wait 1.4; patrz pierwszy; wait r1 20; if !r1 koniec; odstep pierwszy 0.75; patrz pierwszy; par klip box_idle2 0; mowi "Grasz jak kot w wannie!"; sign r2; wait 1.5; wait 0.5; mowi "Siostra bije mocniej!"; biegnie pierwszy 0.65; patrz pierwszy; par klip punch_b; wait 0.45; przewraca pierwszy 1.5; sign bach; par klip box_idle2 0; wait zgoda 14; if !zgoda koniec; mowi "Ty stawiasz, ja wybieram muzykę."; klip laugh2 3; :koniec; odchodzi
+
+@scenka kieszonkowiec
+weight 7
+hours 9 23
+when kasa
+role maly typ przychodzi
+maly: imie "Kieszonkowiec"; wait 1; idzie gracz 3.5 - 1.5; biegnie gracz 0.5 - 2.5; okrada 6 18; if !okradl nic; krzyk "Przepraszam pana najmocniej!|Oj! Ciasno na tym chodniku!"; ucieka zlap 2.42 gracz
+maly: :zlapany; par klip hands_up; mowi "Masz, masz! Myślałem, że pan z prowincji!|To był portfel? Myślałem, że kanapka!"; oddaje; ucieka - 2.3 gracz
+maly: :na_muszce; par klip hands_up; mowi "Oddaję! Z odsetkami bym oddał, ale nie zdążyłem zarobić!"; oddaje; ucieka - 2.5 gracz
+maly: :nic; mowi "Godzinę pan ma?"; odchodzi
+
+@scenka slizgawka
+weight 10
+when slisko
+role pan facet
+role drugi ktokolwiek przychodzi
+pan: imie "Pechowiec"; pada - 1.1; sign lup; mowi "Nic się nie stało! Tak miało być!"; wait lup2 16; if !lup2 koniec; par klip laugh2; mowi "Bis! Bis!|Osiem na dziesięć. Za lądowanie."; wait 2; idzie drugi 0.8; mowi "Chodź pan. Razem dojdziemy albo razem polecimy."; :koniec; odchodzi
+drugi: imie "Rozbawiony"; wait lup 20; if !lup koniec; idzie pan 1.6; patrz pan; par klip laugh3 0; mowi "Ha! Człowieku! Trzeba patrzeć pod nogi! To takie pros..."; pada - 1.2; sign lup2; mowi "...te."; wait 5; klip laugh; :koniec; odchodzi
+
+@scenka gazeta
+weight 9
+hours 7 20
+when latarnia !deszcz
+role czytelnik urzednik przychodzi
+czytelnik: imie "Czytelnik"; rzecz gazeta; gest read_paper; wait 0.5; idzie latarnia 0.24; sfx plink; par klip duck_head; wait 0.4; mowi "Przepraszam pana."; wait 1; patrz latarnia; wait 0.8; mowi "Panią."; wait 0.6; gapie 3 6; mowi "Piszą, że w tym mieście robi się niebezpiecznie.|Cubs przegrali. To nie mój dzień."; odchodzi
+
+@scenka prorok
+weight 8
+hours 9 21
+when !deszcz
+role sceptyk pan
+role prorok menel przychodzi
+prorok: imie "Prorok"; idzie sceptyk 3 - 1.7; sign jest; par klip talk_teach 0; krzyk "Koniec jest bliski! Nawróćcie się!"; gapie 5 9; wait p1 20; par klip hands_back 0; mowi "Czwarty raz. W tym miesiącu."; sign p2; wait p3 12; par klip shrug; mowi "Jak świat postoi, to idę."; sign p4; wait 2; par klip talk_teach 0; krzyk "Koniec jest bliski! ...Po meczu!"; wait 4; odchodzi
+sceptyk: imie "Sąsiad"; wait jest 40; if !jest koniec; idzie prorok 1.0; patrz prorok; par klip hands_back 0; mowi "Który to już raz, Ernest?"; sign p1; wait p2 14; mowi "A w piątek idziesz na Cubsów?"; sign p3; wait p4 14; klip laugh; :koniec; odchodzi
+
+@scenka teczka
+weight 11
+hours 7 20
+role urzednik urzednik przychodzi
+urzednik: imie "Spóźniony urzędnik"; rzecz teczka; biegnie gracz 3.2; krzyk "Spóźnię się! Spóźnię się, spóźnię się!|Prezes mnie zabije! Znowu!"; par ucieka - 2.1 gracz; wait 1.6; puszcza; sign zgubil; wait 4; patrz gracz; par klip pockets; wait 1.2; mowi "Zaraz. Gdzie moja teczka?"; wait 0.6; krzyk "GDZIE MOJA TECZKA?!"; if ma_gracz obcy; biegnie rzecz 0.45; if ma_gracz obcy; klip pickup_quick; bierze rzecz; mowi "Kanapki całe. Raporty też. W tej kolejności."; odchodzi
+urzednik: :obcy; goni gracz 1.3 16; prosi "Oddaj teczkę" oddana 26 mam; if !oddana pech; mowi "Uratował mi pan posadę! I obiad!|Tam są plany banku. Znaczy, OBIAD. Tam jest obiad."; nagroda 3 8; odchodzi
+urzednik: :pech; klip cry 3; mowi "Powiem, że wpadła do rzeki. Znowu."; odchodzi

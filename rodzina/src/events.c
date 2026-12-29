@@ -17,13 +17,13 @@ static int allowed(const EventDef *d) {
   if (d->region >= 0 && d->region != W.region) return 0;
   return 1;
 }
-static int spot(float *ox, float *oz) { /* wolny chodnik 14–26 kafli od gracza, najchętniej przed nim */
-  for (int t = 0; t < 60; t++) {
-    float a = W.yaw + ((rand() % 2000) / 1000.0f - 1) * (t < 30 ? 1.0f : 3.1f), r = 14 + rand() % 13;
+static int spot(float *ox, float *oz) { /* wolny chodnik niedaleko, ale za rogiem, za plecami albo daleko: nikt nie wyskakuje na oczach gracza */
+  for (int t = 0; t < 140; t++) {
+    float a = W.yaw + ((rand() % 2000) / 1000.0f - 1) * (t < 70 ? 1.0f : 3.1f), r = 14 + rand() % (t < 50 ? 22 : 40);
     int x = (int)(W.px + sinf(a) * r), z = (int)(W.pz + cosf(a) * r);
     if (city_tile(x, z) != ',' || town_road_over((float)x, (float)z)) continue;
     if (city_tile(x + 1, z) != ',' && city_tile(x, z + 1) != ',') continue;
-    if (streetlife_ped_near(x + 0.5f, z + 0.5f, 1.5f)) continue;
+    if (streetlife_ped_near(x + 0.5f, z + 0.5f, 1.5f) || !people_unseen(x + 0.5f, z + 0.5f)) continue;
     *ox = x + 0.5f; *oz = z + 0.5f;
     return 1;
   }
@@ -56,6 +56,10 @@ static void finish(void) {
   for (int i = 0; i < 3; i++) if (E.ent[i] >= 0 && E.ent[i] < W.n) { Ent *e = &W.ents[E.ent[i]]; e->vis = 0; e->dead = 1; e->deadT = 0; }
   E.on = 0; E.cool = 60 * (75 + rand() % 90);
 }
+int events_turn(const char *sprite, float *x, float *z, float *ang) { /* postać zdarzenia staje się przeciwnikiem tam, gdzie stoi (bez sobowtóra) */
+  for (int i = 0; E.on && i < 3; i++) if (E.ent[i] >= 0 && E.ent[i] < W.n && !strcmp(evDef[i].sprite, sprite)) { Ent *e = &W.ents[E.ent[i]]; if (!e->vis || e->dead) continue; *x = e->x; *z = e->z; *ang = e->ang; e->vis = 0; E.ent[i] = -1; return 1; }
+  return 0;
+}
 int events_force(const char *id) { /* test */
   float x, z;
   for (int i = 0; i < S.nevents; i++) if (!strcmp(S.events[i].id, id) && spot(&x, &z)) { if (E.on) finish(); start(i, x, z); return 1; }
@@ -67,8 +71,8 @@ void events_update(void) {
     float dx = E.x - W.px, dz = E.z - W.pz, d2 = dx * dx + dz * dz;
     Ent *e = E.ent[0] >= 0 ? &W.ents[E.ent[0]] : NULL;
     if (!E.started && e && script_self() == e) { E.started = 1; if (S.events[E.ev].once) H.vars[S.events[E.ev].doneVar] = 1; }
-    if (E.started && !script_active()) { if (e) e->d->script = -1; if (d2 > 30 * 30) finish(); }
-    else if (!E.started && d2 > 75 * 75) finish();
+    if (E.started && !script_active()) { if (e) e->d->script = -1; if (d2 > 14 * 14 && (d2 > 90 * 90 || people_unseen(E.x, E.z))) finish(); }
+    else if (!E.started && d2 > 75 * 75 && (d2 > 110 * 110 || people_unseen(E.x, E.z))) finish();
     return;
   }
   if (g_autoplay || g_testdrv || script_active() || tycoon_mission_active() || world_enemies_alive() || law_stars() || W.trans || W.ride || W.seated) return;

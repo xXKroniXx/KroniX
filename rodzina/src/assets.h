@@ -125,6 +125,7 @@ enum { VK_GENT, VK_CLERK, VK_RICH, VK_WORKER, VK_THUG, VK_BUM, VK_LADY, VK_LADYR
 enum { TOP_SUIT, TOP_VEST, TOP_SHIRT, TOP_COAT, TOP_DRESS, TOP_APRON, TOP_UNIFORM, TOP_CASSOCK, TOP_BARE };
 typedef struct { const char *key; int top; uint32_t topc, top2, pants, shirt, tie, shoes, hatc, band; char hat; unsigned char cloth; } HumanStroj; /* hat: 'f' kapelusz, 'c' kaszkiet, 'n' nic */
 int human_dress(int type, const HumanStroj *s);            /* postać fabularna w innym ubraniu; NULL = jak w obsadzie */
+uint32_t human_hat_color(int type, uint32_t *band); /* barwa kapelusza, 0 = goła głowa */
 int human_variant(int kind, unsigned seed, int cold);
 int human_variant_far(int kind, unsigned seed, int cold); /* wygląd z daleka: pożyczony od podobnej, już wczytanej postaci */
 void human_variant_free(int type);
@@ -134,7 +135,8 @@ float human_clip_dur(int clip);
 void human_style(int type, unsigned seed, HumanStyle *o);  /* styl dla typu; seed wybiera wariant (0 = stały styl postaci) */
 float human_walk_speed(int type, const HumanStyle *s, int run); /* naturalna prędkość klipu [jedn./s] */
 /* rzeczy trzymane w dłoniach */
-enum { PR_NONE, PR_PAPER, PR_CIG, PR_UMBRELLA, PR_CASE, PR_BROOM, PR_BAG, PR_VIOLIN, PR_PAPERS, PR_BOTTLE, PR_SPONGE, PR_CUP, PR_CANE, PR_HANDBAG, PR_CLIPBOARD, PR_CRATE, PR_LETTER, PR_BATON, PR_TORCH, PR_WHISTLE, PR_COUNT };
+enum { PR_NONE, PR_PAPER, PR_CIG, PR_UMBRELLA, PR_CASE, PR_BROOM, PR_BAG, PR_VIOLIN, PR_PAPERS, PR_BOTTLE, PR_SPONGE, PR_CUP, PR_CANE, PR_HANDBAG, PR_CLIPBOARD, PR_CRATE, PR_LETTER, PR_BATON, PR_TORCH, PR_WHISTLE, PR_HAT, PR_FLOWERS, PR_APPLE, PR_COUNT };
+extern uint32_t g_hatTint; /* PR_HAT: barwa trzymanego kapelusza */
 void hand_props_build(void);
 extern V3 g_cane_tip; /* PR_CANE: koniec laski w świecie */
 enum { PH_NONE, PH_BAR /* zaciśnięta na pręcie */, PH_DIAG /* jak pręt, ale skosem przez dłoń */, PH_PINCH /* dwoma palcami */, PH_TAKE /* tak samo, ale dłoń idzie do punktu p */, PH_CRADLE /* leży na dłoni */, PH_CIG };

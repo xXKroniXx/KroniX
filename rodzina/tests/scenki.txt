@@ -1,0 +1,40 @@
+# Scenki uliczne: złodziej wyrywa torebkę, gracz go dopada, podnosi łup i oddaje; potem kieszonkowiec okrada gracza
+debug free
+debug warp chicago 1402 1340 1
+wait 5
+debug time 13
+debug wx clear
+debug kasa 100
+wait 120
+debug scenka torebka
+expect scenka 1
+until scenka.ma 1
+debug scenka do 1
+wait 1
+debug scenka do 1
+press a
+until scenka.zlapany 1
+until scenka_lup 1
+wait 60
+debug scenka do r
+wait 2
+press a
+wait 2
+expect scenka_mam 1
+debug scenka do 0
+until scenka_prosi 1
+debug scenka do 0
+press a
+wait 5
+expect scenka_mam 0
+expect scenka.oddana 1
+until scenka 0
+debug scenka kieszonkowiec
+until scenka_goni 1
+debug scenka do 0
+wait 1
+debug scenka do 0
+press a
+until scenka.zlapany 1
+until scenka 0
+quit

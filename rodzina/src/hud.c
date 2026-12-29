@@ -106,6 +106,7 @@ static void minimap(float al) {
     law_blips(MX, MY, TS, ca, sa, MR - 9);
     mission_blips(MX, MY, TS, ca, sa, MR - 9);
     float ex, ez;
+    if (scenki_blip(&ex, &ez)) pin(ex, ez, 5, UI_BLUE);
     if (events_blip(&ex, &ez)) { float sx, sy; pin(ex, ez, 6, UI_BLUE); blip_xy(ex, ez, &sx, &sy, 1); d2_text(FONT_BOLD, 13, MX + sx - 2, MY + sy - 8, "!", 0xFF14100D); }
     if (W.way) { if ((W.wayX - W.px) * (W.wayX - W.px) + (W.wayZ - W.pz) * (W.wayZ - W.pz) < 9) W.way = 0; else pin(W.wayX, W.wayZ, 4.5f, 0xFF6FA8D8); }
   }

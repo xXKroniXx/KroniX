@@ -531,10 +531,11 @@ static int outfit_find(const char *key) { for (int i = 0; i < nOutf; i++) if (!s
 int human_variant(int kind, unsigned seed, int cold) {
   static const char *const FB[VK_N] = {"pan", "pan3", "elegant", "robotnik", "zbir", "menel", "pani", "pani2", "mama", "gazeciarz", "gazeciarz"};
   if (kind < 0 || kind >= VK_N) kind = 0;
-  int home = cold < 0; cold = home ? 2 : cold > 0; /* < 0: po domowemu, bez kapelusza i płaszcza */
+  int home = cold < 0, bare = !home && cold & 4; cold = home ? 2 : (cold & 3) ? 1 : 0; /* < 0: po domowemu, bez kapelusza i płaszcza; bit 4: goła głowa, ubranie bez zmian */
+  int ck = cold | (bare ? 4 : 0);
   int k = -1, old = -1;
   for (int i = 0; i < NVAR; i++) {
-    if (VS[i].used && VS[i].seed == seed && VS[i].kind == kind && VS[i].cold == cold) { VS[i].ref++; VS[i].used = ++vclock; return NCP + i; }
+    if (VS[i].used && VS[i].seed == seed && VS[i].kind == kind && VS[i].cold == ck) { VS[i].ref++; VS[i].used = ++vclock; return NCP + i; }
     if (!VS[i].used) { if (k < 0) k = i; }
     else if (!VS[i].ref && (old < 0 || VS[i].used < VS[old].used)) old = i;
   }
@@ -545,7 +546,8 @@ int human_variant(int kind, unsigned seed, int cold) {
   for (int i = 0; i < nXH; i++) if (!XH[i].home && head_fits(&XH[i], kind)) c[n++] = i;
   if (!n) return human_find(FB[kind]);
   const XHead *x = &XH[c[vh(&h) % (unsigned)n]];
-  if (home && x->hat != 'n') { /* ta sama twarz bez nakrycia, a jak jej nie ma, to najbardziej podobna */
+  char hat0 = x->hat;
+  if ((home || bare) && x->hat != 'n') { /* ta sama twarz bez nakrycia, a jak jej nie ma, to najbardziej podobna */
     const XHead *bx = NULL; int bs = 1 << 20;
     for (int i = 0; i < nXH; i++) { const XHead *y = &XH[i]; if (y->hat != 'n' || strcmp(y->body, x->body) || y->girl != x->girl) continue; int sc = (y->home && y->nr == x->nr ? 0 : 1000) + (y->race != x->race) * 400 + abs(y->age - x->age) * 5 + (int)(vh(&h) % 60); if (sc < bs) { bs = sc; bx = y; } }
     if (bx) x = bx;
@@ -606,8 +608,8 @@ int human_variant(int kind, unsigned seed, int cold) {
     default: p->topc = w; p->pants = coat ? PICK(PANT) : p->top == TOP_VEST ? PICK(PANT) : w; p->top2 = shade(w, 0.75f);
       p->cloth = kind == VK_RICH || kind == VK_THUG ? 1 + (int)(vh(&h) & 1) : 1 + (int)(vh(&h) % 4); break;
   }
-  switch (x->hat) {
-    case 'f': case 'b': p->hatc = x->hat == 'b' ? ((vh(&h) & 3) ? 0xFF1C1A1E : 0xFF4A3628) : (vh(&h) & 1) ? shade(p->topc, 0.85f) : PICK(FELT); p->band = shade(p->hatc, 0.42f); break;
+  switch (bare ? hat0 : x->hat) {
+    case 'f': case 'b': p->hatc = hat0 == 'b' ? ((vh(&h) & 3) ? 0xFF1C1A1E : 0xFF4A3628) : (vh(&h) & 1) ? shade(p->topc, 0.85f) : PICK(FELT); p->band = shade(p->hatc, 0.42f); break;
     case 's': p->hatc = 0xFFD8C08A; p->band = PICK(TIES); break;
     case 'c': p->hatc = PICK(CAPS); p->band = shade(p->hatc, 0.6f); break;
     default: p->hatc = (vh(&h) & 1) ? shade(p->topc, 0.8f) : PICK(WCOA); p->band = (vh(&h) & 1) ? 0xFFE4DACA : shade(p->hatc, 0.45f); break;
@@ -619,11 +621,12 @@ int human_variant(int kind, unsigned seed, int cold) {
   if (x->body[0] == 'm' && x->age > 66) p->group = HG_OLD;
   else if (p->group == HG_MAN && p->build == 2 && (vh(&h) & 1)) p->group = HG_FAT;
   if (kind == VK_MATRON && x->age < 50) p->group = HG_LADY;
-  VS[k].seed = seed; VS[k].kind = kind; VS[k].cold = home ? 2 : cold; VS[k].ref = 1; VS[k].used = ++vclock;
+  VS[k].seed = seed; VS[k].kind = kind; VS[k].cold = ck; VS[k].ref = 1; VS[k].used = ++vclock;
   build_type(NCP + k);
   ruch_forget(NCP + k);
   return NCP + k;
 }
+uint32_t human_hat_color(int type, uint32_t *band) { const CharParam *p = type >= NCP && type < NCP + NVAR ? &VP[type - NCP] : NULL; if (!p || p->hat == HAT_NONE) return 0; if (band) *band = p->band; return p->hatc; }
 int human_dress(int type, const HumanStroj *s) {
   static Part acc0; static int out0; if (type < 0 || type >= NCP || !HT[type].hpos || !nXH) return 0; HType *h = &HT[type]; /* acc0, out0: to, co postać miała z obsady */
   if (dressT < 0) { acc0 = h->acc; out0 = h->outfit; } else if (dressT != type) return 0;

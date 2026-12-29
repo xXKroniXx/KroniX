@@ -191,10 +191,10 @@ static float player_shot(float spreadYaw, float spreadPitch, int dmg, float rang
   float wt = bullet_block_t(W.px, oy, W.pz, dx, dy, dz, range);
   float ht, hy;
   Ent *e = ray_ent(W.px, oy, W.pz, dx, dy, dz, wt, 1, &ht, &hy);
-  float pt, ch = cosf(pitch) * g_spaceK;
-  if (ch > 0.8f && streetlife_shot(W.px, W.pz, dx / ch, dz / ch, e ? ht * ch : wt * ch, &pt) && oy + dy * pt - W.gy > 0 && oy + dy * pt - W.gy < 0.95f) {
+  float pt, ch = cosf(pitch) * g_spaceK; int kto = 0;
+  if (ch > 0.8f && (kto = streetlife_shot(W.px, W.pz, dx / ch, dz / ch, e ? ht * ch : wt * ch, &pt)) && oy + dy * pt - W.gy > 0 && oy + dy * pt - W.gy < 0.95f) {
     spark(W.px + dx / ch * pt, oy + dy * pt, W.pz + dz / ch * pt, 0xFFB13E53);
-    law_crime(CR_HIT, W.px, W.pz);
+    if (kto == 1) law_crime(CR_HIT, W.px, W.pz);
     return pt;
   }
   if (e) {

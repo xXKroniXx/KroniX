@@ -259,6 +259,12 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "raise")) world_debug_raise();
   else if (!strcmp(t[0], "traf") && n >= 2) combat_debug_hit(t[1][0], n > 2 ? atoi(t[2]) : 0); /* traf h|b|a|l|f [1 = przeżyje] */
   else if (!strcmp(t[0], "trafp") && n >= 2) people_debug_hit(t[1][0], n > 2 ? atoi(t[2]) : 0);
+  else if (!strcmp(t[0], "scenka") && n >= 3 && !strcmp(t[1], "do")) scenki_goto(t[2]);
+  else if (!strcmp(t[0], "scenka") && n >= 3 && !strcmp(t[1], "oko")) { /* scenka oko ROLA [ODLEGŁOŚĆ] [WYSOKOŚĆ]: kamera naprzeciw aktora */
+    float x, z, y, c[5]; if (scenki_eye(atoi(t[2]), n > 3 ? (float)atof(t[3]) : 2.6f, &x, &z, &y)) { c[0] = x; c[1] = world_ground(x, z) + (n > 4 ? (float)atof(t[4]) : 0.85f); c[2] = z; c[3] = y; c[4] = -0.12f; world_debug_cam(c); W.yaw = y; }
+  }
+  else if (!strcmp(t[0], "scenka") && n >= 2) { int ok = scenki_force(t[1]); printf("scenka %s: %s\n", t[1], ok < 0 ? "BŁĄD: nie ma takiej" : ok ? "gra" : "brak obsady"); }
+  else if (!strcmp(t[0], "scenka")) scenki_debug();
   else if (!strcmp(t[0], "gdzie")) { CarInfo c; int k = car_player(); memset(&c, 0, sizeof c); if (k >= 0) cars_info(k, &c); printf("gdzie: %.2f,%.2f,%.2f patrzy %.2f auto %d (%.2f,%.2f,%.2f predkosc %.2f) kurtyna %d skrypt %d\n", W.px, W.gy, W.pz, W.yaw, k, c.x, c.y, c.z, c.speed, g_fade, script_running()); }
   else if (!strcmp(t[0], "ranni")) ranni_debug();
   else if (!strcmp(t[0], "rposa") && n >= 2) ranni_debug_pose(atoi(t[1])); /* poza rannego 0..7; -1 = opatrzony */
@@ -399,6 +405,7 @@ static int td_probe(const char *n) { /* wartości dla expect i until: stan gry a
   if (!strcmp(n, "hp")) return H.hp;
   if (!strcmp(n, "ranni")) return ranni_licz(0); /* ilu rannych jeszcze żyje */
   if (!strcmp(n, "wstaje")) return ranni_licz(3);
+  if (!strncmp(n, "scenka", 6)) return scenki_probe(n + (n[6] == '.' ? 7 : 0)); /* scenka, scenka_mam, scenka_goni, scenka.ZNAK */
   if (!strcmp(n, "kuleje")) { int k = 0; for (int i = 0; i < W.n; i++) k += W.ents[i].vis && !W.ents[i].dead && W.ents[i].limp > 0; return k; }
   if (!strcmp(n, "stars")) return law_stars();
   if (!strcmp(n, "kontrola")) return law_stopping();

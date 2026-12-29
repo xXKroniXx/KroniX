@@ -30,6 +30,7 @@ Gry na silniku: **KroniX: Rodzina** (`../rodzina`) — FPP + tycoon mafii, Chica
 | `core/kx_pak.*`, `gfx/kx_img.*` | pliki wbudowane w `.exe`, zdjęcia JPG, zlib | `kx_pak.h`, `kx_img.h` |
 | `phys/` | bryły sztywne, pojazdy z napędem, wyporność, liny | `kx_phys.h`, `kx_rope.h` |
 | `phys/kx_bullet.*`, `gfx/kx_ray.*` | pociski z prawdziwym lotem: przebijanie, rykoszety, wyprzedzanie celu; promień po dokładnie tych trójkątach, które widać | `kx_bullet.h` (`kxbl_*`), `kx_ray.h` (`kxtris_*`), `kxs_ray`, `kxp_ray`, `r_decal` |
+| `core/kx_stage.*` | scenki w otwartym świecie: role, kolejki kroków, znaki między aktorami, dobór według godziny i warunków | `kx_stage.h` (`kxst_*`) |
 | `core/kx_rail.*` | kolej: osie, składy z rozkładem, stacje, drzwi, zajętość torów | `kx_rail.h` (`kxrl_*`) |
 | `gfx/kx_house.*` | piętro domu z prawdziwymi pokojami: plan, siatka, kolizje, światło i ustawianie mebli z ziarna | `kx_house.h` (`kxho_*`) |
 | `gfx/kx_batch.*` | wiele gotowych modeli sklejonych w jedną siatkę w ułamku milisekundy (umeblowany pokój) | `kx_batch.h` (`kxbt_*`) |

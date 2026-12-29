@@ -261,7 +261,7 @@ void world_load_map(int map, int tx, int ty, int dir) {
   law_map_changed();
   garage_map_loaded();
   mission_map_loaded();
-  events_reset();
+  events_reset(); scenki_reset();
   domy_loaded();
   autosave_request();
 }
@@ -729,6 +729,7 @@ static void update_player(void) {
   if (in.pressed[BTN_A]) {
     Ent *t = look_target(NULL);
     if (!t && ranny_use()) return;
+    if (!t && !station_holding() && scenki_use()) return;
     if (domy_use(t, t ? NULL : look_door())) return;
     if (t && t->d->script >= 0) {
       if (t->d->type == ENT_NPC && !t->atTable) t->ang = atan2f(W.px - t->x, W.pz - t->z);
@@ -1177,6 +1178,7 @@ void world_draw_ui(void) {
     const char *dp = station_holding() ? station_prompt() : car_player() < 0 && world_enemies_alive() == 0 ? domy_prompt(t, t ? NULL : look_door()) : NULL;
     if (plyw_on()) snprintf(b, sizeof b, "%s", plyw_hint() ? plyw_hint() : "");
     else if (!t && !station_holding() && ranny_prompt()) snprintf(b, sizeof b, "%s", ranny_prompt());
+    else if (!t && !station_holding() && scenki_prompt()) snprintf(b, sizeof b, "%s", scenki_prompt());
     else if (dp) snprintf(b, sizeof b, "%s", dp);
     else if (station_holding()) b[0] = 0;
     else if (t) {

@@ -5,11 +5,6 @@ autoplay 2
 untilidle
 debug set SZEF 1
 debug warp miasto 137 114 down
-debug script e_zlodziej
-untilidle
-debug killall
-untilidle
-debug warp miasto 137 114 down
 debug script e_silnik
 untilidle
 debug killall
