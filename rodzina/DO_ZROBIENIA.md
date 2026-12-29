@@ -15,6 +15,32 @@ z nim dopracowane miejsca, w których się dzieje, i ludzie, których się w nie
 
 ---
 
+## Paczka 0. Żywi ludzie (22, 13, 20), robiona jako pierwsza, bo gra nią każda scena
+Wszystkie postacie w grze mają trzymać jeden, wysoki poziom, nie tylko główne. Robimy własne, bez cudzego kreatora: tamten jest wzorem jakości.
+
+**Ranni zamiast ludzi znikąd**
+- [ ] Po strzelaninie nikt nie pojawia się z powietrza. Mówi tylko ten, kto naprawdę tam był.
+- [ ] Trafienie w głowę zabija i czegoś się nie dowiesz. Trafiony w ciało pada bezwładnie, a potem może leżeć ranny: trzyma się za ranę, jęczy, czołga się.
+- [ ] Z rannym można pogadać, zanim straci przytomność: wypytać, opatrzyć, zostawić. Mówi różnie: ze strachu, na przekór, czasem śmiesznie.
+- [ ] Misje to pamiętają: gdy nikt nie przeżył, szukasz wskazówki po kieszeniach i wiesz mniej.
+
+**Nikt nie pojawia się na oczach**
+- [ ] Ludzie wychodzą z drzwi, zza rogu, z auta albo z peronu. Nie wyrastają i nie znikają w polu widzenia.
+- [ ] Postacie ze scen przychodzą na miejsce i po rozmowie idą w swoją stronę.
+
+**Ulica żyje bez gracza**
+- [ ] Kieszonkowiec rozgląda się, wyrywa kobiecie torebkę i ucieka, ona krzyczy, ktoś go goni. Możesz go zatrzymać, oddać torebkę, zatrzymać ją albo iść dalej.
+- [ ] Więcej takich scenek: kłótnia pary, pijak i latarnia, dzieciak kradnie jabłko, kelner goni gościa bez zapłaty, kapelusz porwany przez wiatr, pies
+      z kiełbasą, stłuczka i awantura, bójka przed barem, zapowietrzony kierowca kopiący własne auto.
+- [ ] Każda scenka ma początek, środek i koniec grany ciałem, a nie napisem. Część jest po prostu zabawna.
+
+**Ciało i twarz**
+- [ ] Mimika: strach, złość, ból, śmiech, zdziwienie, mruganie, wzrok, ruch ust przy mówieniu.
+- [ ] Dokładniejsze twarze i więcej różnych: rysy, wiek, zmarszczki, zarost, blizny. Lepsza skóra, oczy i włosy.
+- [ ] Animacje do sytuacji: potrącenie, potknięcie, bieg w panice, szarpanina, podnoszenie rzeczy, wołanie, śmianie się, zmęczenie, zimno.
+- [ ] Przejścia bez przeskoków, ruch zależny od wieku, tuszy, nastroju i pogody.
+- [ ] Lekkie wersje dla dalekich ludzi, żeby tłum nie zwalniał gry.
+
 ## Paczka 1. Prolog: dzień 1 i 2 (8, 9, 19, 21)
 - [ ] Fabuła na nowej mapie: cele, sceny i postacie w prawdziwych mieszkaniach i lokalach nowego miasta, zapis w trakcie.
 - [ ] Zero teleportów: wszędzie się idzie albo jedzie, czas przeskakuje tylko przez sen.
@@ -38,7 +64,7 @@ z nim dopracowane miejsca, w których się dzieje, i ludzie, których się w nie
 ## Paczka 3. Akt II: zima (1, 14, 22)
 - [ ] Śnieg w całym mieście: zaspy, odśnieżone ulice, lód, para z ust, płaszcze i czapki.
 - [ ] Jazda po lodzie i śnieżyca.
-- [ ] Twarze: mimika, wzrok, ruch ust, zmarszczki, zarost, blizny; różne sylwetki i chód.
+- [ ] Zimowe zachowania ludzi: para z ust, tupanie, ślizganie się, bitwa na śnieżki.
 - [ ] Śródmieście świąteczne: wystawy, neony, dworzec, kino z filmem (13).
 - [ ] Wille na wzgórzu, kręte drogi, las, zajazd.
 
@@ -66,7 +92,7 @@ Dziś to tabelki i przycisk "koniec dnia". Ma być miasto, które ciągnie za r�
 - [ ] Stara mapa, stara fabuła i ich kod usunięte.
 
 ## Paczka 7. Życie i szlif (13, 15, 23)
-- [ ] Zdarzenia uliczne bez udziału gracza, radio z muzyką i wiadomościami o tym, co zrobiłeś.
+- [ ] Radio z muzyką i wiadomościami o tym, co zrobiłeś. Kolejne scenki uliczne.
 - [ ] Aktywności: wyścigi, łódki, taksówka, zlecenia poboczne.
 - [ ] Pozostałe parki, plaże, cmentarz, trawa z bliska, więcej gatunków drzew.
 - [ ] Płynność na słabych komputerach, w budynku rysować tylko to, co widać przez okna.
