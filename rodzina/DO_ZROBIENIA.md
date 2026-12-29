@@ -1,67 +1,78 @@
-# KroniX: Rodzina. Co zostało do zrobienia
+# KroniX: Rodzina. Wspólny plan
 
 Cel: duża, realistyczna gra o mafii w Chicago 1932-34, z klimatem i jakością w stylu Mafii I i II. To wzór nastroju i jakości: własne miasto,
-własne postacie, własna fabuła, bez kopiowania cudzych map i ludzi.
+własne postacie, własna fabuła. W nawiasach punkty z listy 23 życzeń. Fabuła ze szczegółami jest w `SCENARIUSZ_SPOILERY.md` (zepsuje niespodziankę).
 
-Kolejność jest celowa. Najpierw miasto i ludzie, bo misje mają powstać w gotowych miejscach. W nawiasach punkty z listy 23 życzeń.
+## Jak pracujemy
+Zamiast robić osobno miasto, potem ludzi, potem fabułę, robimy **paczki, w które można zagrać**. Każda paczka to kolejny kawałek opowieści, a razem
+z nim dopracowane miejsca, w których się dzieje, i ludzie, których się w niej spotyka. Po każdej paczce jest nowy exe i wersja na Maca.
 
-## Czego się trzymamy, patrząc na Mafię I i II
-- Każda dzielnica wygląda inaczej już z daleka: port, fabryki, Little Italy, Chinatown, centrum, bogate wzgórze, przedmieścia.
-- Z większości miejsc widać punkt orientacyjny, więc trafia się bez mapy.
-- Rzeka dzieli miasto, a mosty i tunele same tworzą ciekawe trasy. Wille stoją wyżej niż doki.
-- Za miastem jest prawdziwa wieś z krętymi drogami, bez ekranu wczytywania.
-- Epoka siedzi w szczegółach: plakaty, szyldy, ubrania przechodniów, radio, pora roku.
-- Czego im brakowało: aktywności i spontaniczności ulicy. Tu mamy być lepsi.
+## Fabuła w skrócie, bez zdradzania
+- Vincenzo wraca z cichej wojny w Nikaragui, o której nikt w Chicago nie słyszał.
+- Dzień 1 i 2: dom, rodzina, praca w warsztacie, sąsiedzi. Żadnej mafii, tylko poznawanie bohatera i jego ludzi.
+- Dzień 3: coś się zaczyna. Dalej niespodzianka.
+- Długie akty przed Księgą Rodziny, potem Księga i misje na przemian, kilka zakończeń zależnych od tego, jak traktowało się bliskich.
 
-## Etap 3: miasto z klimatem (1, 13, 15)
-Mapa ma 5 x 5 km, czyli około 25 km2: tyle, ile zwykle podaje się dla miasta z Mafii II. Dlatego najpierw zagęszczenie i jakość, a powiększenie
-dopiero wtedy, gdy po wypełnieniu nadal będzie za ciasno (silnik to uniesie, bo koszt zależy od zasięgu widzenia).
-- [ ] Parki od nowa. Dziś to trawa i jednakowe drzewa. Alejki, ławki, latarnie, fontanna, muszla koncertowa, pomnik, staw z mostkiem i łódkami, klomby,
-      żywopłoty, plac zabaw, boisko. Do tego ludzie: spacery, wózki, gołębie, szachy, piknik.
-- [ ] Różne parki: wielki nad jeziorem, dzielnicowe, skwery między domami, cmentarz, ogród przy palmiarni, plaża, promenada.
-- [ ] Prawdziwa trawa z bliska, więcej gatunków drzew i krzewów, liście, błoto, koleiny.
-- [ ] Dzielnice z własnym charakterem: sylwetka, materiały, kolory, szyldy, latarnie, bruk, śmieci albo porządek, inni ludzie i auta.
-- [ ] Punkty orientacyjne widoczne z daleka w każdej dzielnicy.
-- [ ] Rzeźba terenu: wzgórze z willami, skarpy, schody uliczne, nabrzeża, mosty zwodzone, tunel, tama za miastem, kręte drogi.
-- [ ] Zagęszczenie ulic: zaułki, podwórka z praniem, schody pożarowe, zbiorniki na dachach, słupy i kable, kioski, stragany, hydranty, kosze, plakaty.
-- [ ] Ślady zużycia: łaty na asfalcie, tory tramwajowe, zacieki, odpadający tynk, spękane krawężniki.
-- [ ] Lepsze tekstury i światło: ostrzejsze skany, odbicia, cienie w zaułkach, mgła nad rzeką, para z kanałów, neony w deszczu.
-- [ ] Pory roku w fabule: zima ze śniegiem na początku, lato później, żeby to samo miasto wyglądało inaczej.
-- [ ] Chmury bez smug podobnych do śladów po samolotach.
-- [ ] Drobiazgi: parkingi (policja, kino zachodnie, hotel Lexington, salon aut, gospoda), droga do farma_9, tory towarowe i wiadukty w 3D, wnęki okien w biurach,
-      białe punkty na dalekich ścianach, zbyt ciemne dalekie dachy.
+---
 
-## Etap 4: ludzie i ubrania (21, 22)
-- [ ] Unikalne twarze. Dziś jest 9 bazowych, więc zdarzają się bliźniacy. Osobne rysy, wiek, zmarszczki, zarost, blizny, fryzury.
-- [ ] Mimika, mruganie, wzrok podążający za rozmówcą, ruch ust przy mówieniu.
-- [ ] Różne sylwetki: chudy, gruby, barczysty, stary, dziecko, z własnym chodem.
-- [ ] Ubrania warstwami, wymieniane osobno: koszula, kamizelka, krawat, marynarka, płaszcz, kapelusz, buty, rękawiczki.
-- [ ] Materiał, który żyje: poły płaszcza, krawat i spódnice z własnym ruchem, fałdy w zgięciach, naciąg na plecach i łokciach, reakcja na wiatr i siadanie.
-- [ ] Szafa, sklepy z ubraniami tanie i drogie, krawiec z garniturem na miarę. Ubranie widać w scenkach i inaczej reagują na nie ludzie.
-- [ ] Klasy: biedny wygląda biednie, bogaty bogato, bohater zaczyna w znoszonych rzeczach. Ubrudzenie, zamoczenie, ślady walki.
-- [ ] Płynniejsze animacje: start i zatrzymanie, schody, wsiadanie, bójka, trafienia, gesty w rozmowie.
+## Paczka 1. Prolog: dzień 1 i 2 (8, 9, 19, 21)
+- [ ] Fabuła na nowej mapie: cele, sceny i postacie w prawdziwych mieszkaniach i lokalach nowego miasta, zapis w trakcie.
+- [ ] Zero teleportów: wszędzie się idzie albo jedzie, czas przeskakuje tylko przez sen.
+- [ ] Samouczek wpleciony w życie: chodzenie, rozmowa, naprawa, jazda, zakupy, sen. Krótkie podpowiedzi, które znikają, gdy zrobisz to, o co proszą.
+- [ ] Mieszkanie rodziny urządzone ręcznie: stół, sześć krzeseł, zegary, maszyna do szycia, pokój bohatera.
+- [ ] Praca w warsztacie: naprawa silnika, dowóz aut, holowanie, dniówka i rachunki.
+- [ ] Bohater w znoszonym płaszczu, bez auta, z kilkoma dolarami.
+- [ ] Rodzina i przyjaciele z własnymi twarzami i ubraniami, siedzenie i jedzenie przy stole.
+- [ ] Mała Italia i droga z dworca z charakterem: targ, kolejka po zupę, sprzedawcy, zaułki, pranie na sznurach.
+- [ ] Pierwszy prawdziwy park: alejki, ławki, latarnie, fontanna, altana, plac zabaw, gołębie, ludzie.
 
-## Etap 5: nowa fabuła (8, 9, 12, 19)
-- [ ] Fabuła od nowa, w aktach, w nowym mieście. Start jako biedak, bez auta i bez garnituru.
-- [ ] Dłuższe akty przed Księgą Rodziny (tycoonem): misje poradnikowe typu "wróć do domu", praca, wyprowadzka, pierwsze pieniądze.
-- [ ] Bez teleportowania: do każdego miejsca się idzie albo jedzie, z celem na mapie.
-- [ ] Scenki jak w filmie: praca kamery, gesty, mimika.
-- [ ] Misja z wytrychem do aut trochę później w grze.
-- [ ] Przejmowanie terenu w prawdziwych miejscach, za każdym razem w innym budynku.
-- [ ] Fabuła i Księga na nowej mapie, potem usunięcie starej mapy i jej kodu.
+## Paczka 2. Dzień 3 i Akt I (9, 12, 13, 19)
+- [ ] Dzień trzeci, który wszystko zmienia, i jesień 1932. Misje za każdym razem inne: skradanie, naprawa po ciemku, pościg, bójka, wybory.
+- [ ] Wytrych do aut, skradzione auto podpowiadane w pobliżu (bez znacznika na mapie).
+- [ ] Wyprowadzka do własnego pokoju.
+- [ ] Pierwszy garnitur szyty na miarę; ludzie inaczej reagują na biednego i na eleganta.
+- [ ] Ubrania warstwami i materiał z własnym ruchem: poły płaszcza, krawat, spódnice, naciąg w zgięciach (22).
+- [ ] Port, rzeźnie i targ przy Maxwell Street z własnym charakterem, zaułki, zużyte ulice.
+- [ ] Bieganie za robotą: hala bokserska, karty, bilard.
 
-## Etap 6: życie w mieście (13, 19)
-- [ ] Aktywności: film w kinie, bilard, automaty, karty, boks, wyścigi, łódki, taksówka, zlecenia poboczne.
-- [ ] Zdarzenia uliczne bez udziału gracza: kłótnie, stłuczki, kieszonkowcy, naloty, parady, bezrobotni w kolejce po zupę.
-- [ ] Radio z własną muzyką w stylu epoki i wiadomościami, które komentują to, co zrobił gracz.
-- [ ] Skradzione auto nie widnieje na mapie, ale gra podpowiada, że stoi w pobliżu.
+## Paczka 3. Akt II: zima (1, 14, 22)
+- [ ] Śnieg w całym mieście: zaspy, odśnieżone ulice, lód, para z ust, płaszcze i czapki.
+- [ ] Jazda po lodzie i śnieżyca.
+- [ ] Twarze: mimika, wzrok, ruch ust, zmarszczki, zarost, blizny; różne sylwetki i chód.
+- [ ] Śródmieście świąteczne: wystawy, neony, dworzec, kino z filmem (13).
+- [ ] Wille na wzgórzu, kręte drogi, las, zajazd.
 
-## Etap 7: optymalizacja i szlif (23)
-- [ ] Będąc w budynku, rysować tylko to, co widać przez okna.
-- [ ] Płynność na słabych komputerach, poziomy jakości od słabego laptopa po mocną kartę.
-- [ ] Zasoby w osobnych paczkach, bo jeden plik na GitHubie może mieć najwyżej 100 MB, a exe ma już 60 MB.
+## Paczka 4. Akt III: wojna i miejsce przy stole (12)
+- [ ] Finał drogi do Księgi, duże sceny zbiorowe, wojna rodzin.
+- [ ] Punkty orientacyjne w każdej dzielnicy, mosty zwodzone, tunel, tama, nabrzeża.
+- [ ] Przejmowanie terenu w prawdziwych budynkach, za każdym razem innych i inaczej.
+
+## Paczka 5. Akt IV: Księga Rodziny od nowa
+Dziś to tabelki i przycisk "koniec dnia". Ma być miasto, które ciągnie za rękaw.
+- [ ] **Dzień ma trzy pory**, a spraw jest zawsze więcej. Wszędzie sam nie zdążysz: co zrobisz osobiście, a co powierzysz ludziom?
+- [ ] **Piątek to dzień wypłat.** Pensje, policja, raty. Brak pokrycia oznacza utratę szacunku, ucieczki i zdrady.
+- [ ] **Telefon dzwoni.** Sprawy na czas dziejące się naprawdę: pożar lokalu, policja w drodze do magazynu, ktoś nie wrócił na noc.
+- [ ] **Napięcie bohatera.** Niewyspanie i nerwy: drżące ręce, gorsze rozmowy, koszmary. Spada przy rodzinnym stole, w parku, po śnie.
+- [ ] **Ludzie z krwi i kości.** Rodziny, długi, ambicje, przyjaźnie i zawiści. Obietnice trzeba spełniać. Zdrada zostawia ślady i można ją wykryć.
+- [ ] **Biznesy to prawdziwe domy w mieście.** Widać, jak rosną, jak się w nich bawią i jak płoną. Towar jeździ ciężarówkami, które można napaść.
+- [ ] **Rywale z planami.** Wywiad zdradza, co szykują, zanim uderzą.
+- [ ] **Śledztwo na dowody.** Świadek, księga, zdjęcie: każdy dowód można stracić albo odzyskać w osobnej misji.
+- [ ] **Zegar końca prohibicji.** Ceny alkoholu spadają, trzeba zdążyć przejść na legalne interesy.
+- [ ] **Dom.** Zaniedbana rodzina odchodzi od stołu, a to zmienia zakończenie.
+- [ ] Misje fabularne między dniami Księgi, Wystawa Światowa, letnie miasto, plaża i promenada.
+
+## Paczka 6. Akt V i zakończenia
+- [ ] Finał, w którym pomagają ci ci, którym pomogłeś. Kilka zakończeń.
+- [ ] Stara mapa, stara fabuła i ich kod usunięte.
+
+## Paczka 7. Życie i szlif (13, 15, 23)
+- [ ] Zdarzenia uliczne bez udziału gracza, radio z muzyką i wiadomościami o tym, co zrobiłeś.
+- [ ] Aktywności: wyścigi, łódki, taksówka, zlecenia poboczne.
+- [ ] Pozostałe parki, plaże, cmentarz, trawa z bliska, więcej gatunków drzew.
+- [ ] Płynność na słabych komputerach, w budynku rysować tylko to, co widać przez okna.
+- [ ] Zasoby w osobnych paczkach (jeden plik na GitHubie może mieć 100 MB, exe ma już 60 MB).
+- [ ] Drobiazgi: parkingi (policja, kino zachodnie, hotel Lexington, salon aut, gospoda), droga do farma_9, tory towarowe i wiadukty w 3D, wnęki okien
+      w biurach, białe punkty na dalekich ścianach, zbyt ciemne dalekie dachy, smugi zamiast chmur.
 
 ## Do sprawdzenia we wnętrzach (2, 10, 18)
-- [ ] Włamanie od początku do końca: otwarcie zamka, przeszukanie mebli, sejf.
-- [ ] Kupno domu na własność (wynajem, zapis i wczytanie są sprawdzone) i leczenie u lekarza po ranie.
-- [ ] Bilet do kina.
+- [ ] Włamanie od początku do końca, kupno domu na własność, leczenie u lekarza po ranie, bilet do kina.
