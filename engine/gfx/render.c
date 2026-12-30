@@ -175,7 +175,7 @@ static const char *FS_WORLD =
   "#endif\n"
   "    if (frm < 0.5) { t.a = 0.95; mat.yw = vec2(0.0); if (okno) t.rgb = mix(t.rgb, fr.rgb*pow(vCol.rgb, vec3(0.4545)), fr.a); } else mat.yw = vec2(1.0, 0.0); }\n"
   "  if ((vFlags & 1) != 0 && t.a < 0.5) discard;\n"
-  "  if (kind == 11) { bool lying = (vFlags & 16) == 0; float n = vnoise(vUV.xy*23.0 + floor(vPos.xz*0.7)*3.7)*0.75 + vnoise(vUV.xy*61.0)*0.25; if (lying ? n > uLeaf.z*1.15 : n < uLeaf.y*1.15 - 0.08) discard; /* każde drzewo żółknie w swoim tempie i na swój kolor */\n"
+  "  if (kind == 11) { bool lying = (vFlags & 16) == 0; float n = lying ? vnoise(vUV.xy*31.0 + floor(vPos.xz*0.7)*3.7)*0.35 + vnoise(vUV.xy*83.0)*0.65 : vnoise(vUV.xy*23.0 + floor(vPos.xz*0.7)*3.7)*0.75 + vnoise(vUV.xy*61.0)*0.25; if (lying ? n > uLeaf.z*1.15 : n < uLeaf.y*1.15 - 0.08) discard; /* każde drzewo żółknie w swoim tempie i na swój kolor */\n"
   "    float h = vnoise(vPos.xz*0.19 + 3.0), g = vnoise(vPos.zx*0.27 + 41.0), k = lying ? 0.97 : clamp(uLeaf.x*2.2 - clamp((h - 0.5)*2.0 + 0.5, 0.0, 1.0)*1.1 - (n - 0.45)*0.6, 0.0, 1.0), l = dot(t.rgb, vec3(0.30, 0.60, 0.10)); g = clamp((g - 0.5)*1.9 + 0.5 + (n - 0.5)*0.35, 0.0, 1.0);\n"
   "    vec3 au = g < 0.5 ? mix(vec3(1.30, 1.08, 0.46), vec3(1.40, 0.88, 0.38), g*2.0) : mix(vec3(1.40, 0.88, 0.38), vec3(1.16, 0.58, 0.38), g*2.0 - 1.0); if (lying) au *= 0.74; t.rgb = mix(t.rgb, min(l*au*1.68 + au*0.04, 1.0), k); kind = 0; }\n"
   "  float drop = 0.0, film = 0.0; vec2 dg = vec2(0.0);\n"
@@ -193,7 +193,7 @@ static const char *FS_WORLD =
   "  if (kind == 9) { /* elewacja z daleka: alfa = udział szyby w pikselu; roletę, firankę i światło każde okno losuje samo, więc wzór się nie powtarza */\n"
   "    vec2 cw = vUV.xy*8.0, ci = floor(cw), cf = cw - ci; float fw = max(max(abs(dFdx(cw.x)), abs(dFdy(cw.x))), max(abs(dFdx(cw.y)), abs(dFdy(cw.y)))), av = smoothstep(0.35, 1.1, fw), g = clamp(t.a*1.15 - 0.06, 0.0, 1.0), h1 = hash(ci + 3.7), h2 = hash(ci*1.7 + 11.3), h3 = hash(ci*2.3 + 29.1);\n"
   "    float bl = mix(step(1.0 - (0.18 + 0.55*h2)*step(0.38, h1), cf.y), 0.32, av), li = mix(step(0.70, h3), 0.30, av); vec3 gl = mix(vec3(0.020, 0.026, 0.032)*(0.7 + 0.9*h1), mix(vec3(0.34, 0.29, 0.20), vec3(0.40, 0.38, 0.33), h3)*0.62, bl*0.85);\n"
-  "    gl = mix(gl, mix(vec3(1.0, 0.60, 0.25), vec3(1.0, 0.76, 0.46), h2)*(0.62 + 0.38*bl), li*uNight); alb = mix(alb/max(1.0 - g*0.92, 0.12), gl, g); if (g > 0.94) alb = gl; emv = g*li*0.42*uNight; glass = g > 0.5 && li*uNight < 0.5 ? 1.0 : 0.0; gloss = mix(0.18, 0.92, g*g); }\n"
+  "    gl = mix(gl, mix(vec3(1.0, 0.60, 0.25), vec3(1.0, 0.76, 0.46), h2)*(0.62 + 0.38*bl), li*uNight); alb = mix(alb/max(1.0 - g*0.92, 0.12), gl, g); if (g > 0.94) alb = gl; emv = g*li*0.27*uNight; glass = g > 0.5 && li*uNight < 0.5 ? 1.0 : 0.0; gloss = mix(0.18, 0.92, g*g); }\n"
   "  if (kind == 9) {} else if ((vFlags & 128) != 0 && t.a > 0.7) { alb = mix(vec3(0.022, 0.028, 0.035)*(0.6 + t.b), alb, uNight); glass = 1.0; gloss = 0.94; }\n"
   "  if (kind != 9 && (vFlags & 128) != 0 && glass < 0.5) emv = 0.0; /* świeci szyba, nie rama */\n"
   "  if (kind == 6) glass = 1.0;\n"
@@ -304,8 +304,8 @@ static const char *FS_WORLD =
   "  float fogF = 0.0;\n"
   "  vec3 fogc = uSkyK > 0.5 ? mix(uFogCol, skyl(vec3(-V.x, 0.035 + 0.5*max(-V.y, 0.0), -V.z), 4.0), 0.80) : uFogCol + uSunCol * uOut * 0.16 * pow(max(dot(-V, uSunDir), 0.0), 6.0);\n"
   "  if ((vFlags & 4) == 0) { fogF = 1.0 - exp(-pow(dist*uFogDens, 1.4)); col = mix(col, fogc, fogF); }\n"
-  "  if ((vFlags & 1024) != 0) col = mix(fogc*0.62, col, clamp(max(vLn.x*1.25, 1.0 - 12.0*(vPos.y - uCam.y)/max(dist, 0.1)), 0.45, 1.0)); /* pod niebem jaśnieje, na tle ziemi zostaje ciemny */\n"
   "  else { fogF = 1.0 - exp(-dist*uFogDens*0.35); col = mix(col, uFogCol, fogF*0.85); }\n"
+  "  if ((vFlags & 1024) != 0) col = mix(fogc*0.62, col, clamp(max(vLn.x*1.25, 1.0 - 12.0*(vPos.y - uCam.y)/max(dist, 0.1)), 0.45, 1.0)); /* pod niebem jaśnieje, na tle ziemi zostaje ciemny */\n"
   "  if (uViewModel == 2) col = pow(col / (col + 0.6) * 1.5, vec3(1.0/2.2));\n"
   "  /* alfa dla odbić ekranowych (SSR): > 1 mokra nawierzchnia, część całkowita = odbijalność*31, ułamek = chropowatość; < 0 podłoga we wnętrzu i woda, siła */\n"
   "  float refl = 0.0;\n"
@@ -688,7 +688,7 @@ static unsigned make_tex(int w, int h, GLenum ifmt, GLenum fmt, GLenum type, int
   return t;
 }
 enum { GM_SHADOW = KXP_USER, GM_SCENE, GM_SKY, GM_FX, GM_POST, GM_BLOOM, GM_FINAL, GM_UI };
-static void gmark(int id); static int skyDone = 1; static M4 g_invVP;
+static void gmark(int id); static int skyDone = 1;
 #define KX_NIEBO_IMPL
 #include "render_niebo.h"
 
@@ -1340,7 +1340,7 @@ static void view_program(void) { /* program świata z kamerą, środowiskiem i c
 }
 static void view_begin(unsigned fbo, int w, int h, const REnv *env) {
   frustum_extract(&g_vp);
-  g_invVP = m4_inverse(g_vp);
+
   g_camToWorld = m4_inverse(g_view);
   nLightsAll = 0;
   R.nglow = 0;
@@ -1774,7 +1774,7 @@ int r_portal_begin(const RPortal *q, const RCam *cam, const REnv *env, float spa
   R.poEnv = R.env; R.poCam = g_camPos; R.poView = g_view; R.poProj = g_proj; R.poVP = g_vp; R.poK = g_spaceK; R.poNight = nightK; R.poSky = skyDone; memcpy(R.poRight, camRight, 12); memcpy(R.poUp, camUp, 12); LUsave = LU;
   R.env = *env; if (R.env.exposure <= 0) R.env.exposure = 1;
   R.env.exposure = R.poEnv.exposure; g_spaceK = spaceK; nightK = night;
-  cam_setup(cam); g_invVP = m4_inverse(g_vp); g_camToWorld = m4_inverse(g_view);
+  cam_setup(cam); g_camToWorld = m4_inverse(g_view);
   { M4 n = g_vp; frustum_extract(&n); /* boczne ściany ostrosłupa tylko tak szerokie, jak widać otwór */
     for (int c = 0; c < 4; c++) { float *a = &g_vp.m[c * 4]; frPl[0][c] = a[0] - x0 * a[3]; frPl[1][c] = x1 * a[3] - a[0]; frPl[2][c] = a[1] - y0 * a[3]; frPl[3][c] = y1 * a[3] - a[1]; }
     for (int i = 0; i < 4; i++) { float l = sqrtf(frPl[i][0] * frPl[i][0] + frPl[i][1] * frPl[i][1] + frPl[i][2] * frPl[i][2]); if (l > 1e-8f) for (int c = 0; c < 4; c++) frPl[i][c] /= l; } }
@@ -1788,7 +1788,7 @@ void r_portal_end(void) {
   r_glow_flush(); r_clip(NULL); R.poOn = 0;
   glDisable(GL_STENCIL_TEST); glDisable(GL_SCISSOR_TEST);
   R.env = R.poEnv; g_camPos = R.poCam; g_view = R.poView; g_proj = R.poProj; g_vp = R.poVP; g_spaceK = R.poK; nightK = R.poNight; skyDone = R.poSky; memcpy(camRight, R.poRight, 12); memcpy(camUp, R.poUp, 12);
-  g_invVP = m4_inverse(g_vp); g_camToWorld = m4_inverse(g_view); frustum_extract(&g_vp);
+  g_camToWorld = m4_inverse(g_view); frustum_extract(&g_vp);
   view_program(); LU = LUsave; lights_send(); nLightsAll = 0;
 }
 

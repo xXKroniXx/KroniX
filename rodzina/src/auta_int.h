@@ -58,6 +58,7 @@ void tyres_draw(void);
 void auto_glass(const Car *c, const M4 *body);
 typedef struct { KxCarSpec s; KxMotorSpec m; } CarDrive;
 extern const CarDrive DRIVE[VT_N];
+void liscie_draw(void); /* liscie.c: lecące liście */
 extern Car cars[MAXCARS];
 extern int ncars, drive;
 Car *cars_bay(int i); /* ciężarówka miejsca załadunku i albo NULL */

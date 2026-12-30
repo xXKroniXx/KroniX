@@ -34,6 +34,7 @@ enum {
   L_DENIM, L_TIE, /* dżins; jedwab krawatów w drobny rzut */
   L_LIGUSTR, /* żywopłot: u wzdłuż, v 0..0.70 gęsta ściana liści, 0.72..1 gałązki nad wierzchem (wycięte) */
   L_KWIATY, /* chryzantemy w kępach, cztery ćwiartki: kremowe, żółte, rdzawe, bordowe */
+  L_AFISZE, /* afisze na murach: 5 druków 170x256 (3 kolumny, 2 rzędy), w szóstej kratce tarcza zegara 170x170 i dwie tabliczki 170x43; wycinane */
   L_COUNT
 };
 

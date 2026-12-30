@@ -89,6 +89,9 @@ MbRing mb_ring_at(const MbRing *r, int n, float y);             /* pierścień n
 V3 mb_ring_pt(MbRing r, float sq, float ang);                   /* punkt obwodu; ang od +z w stronę +x */
 float mb_loft_z(const MbRing *r, int n, float sq, float x, float y, int back); /* z powierzchni nad punktem (x,y): przyklejanie detali */
 void mb_append_tf(MB *dst, const MB *src, M4 tf);
+/* otwór w poziomej nawierzchni (zejście do piwnicy, studnia, dół): prostokąt obrócony o yaw, y = poziom nawierzchni */
+typedef struct { float x, z, yaw, hw, hd, y; } KxHole;
+void mb_punch(MB *o, int from, const KxHole *h, int n); /* wycina otwory z poziomych trójkątów od wierzchołka from; resztę trójkąta dzieli bez śladu */
 extern float mb_uvXZ; /* skala pozioma tekstur kładzionych według świata (domyślnie 1) */
 void mb_colorize_ao(MB *b, float (*ao)(float x, float y, float z));
 

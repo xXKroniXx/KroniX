@@ -2,6 +2,26 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## 2.7.0 — miasto z bliska
+**Ulice (`kx_road`)**
+* `kxr_rail`: szyny w jezdni z prawdziwymi łukami, także przez skrzyżowania. Kolejne linie jadą po wspólnym torze i nigdzie nie krzyżują się na skos.
+* `kxr_isles`: wysepki w krawężniku na dużych skrzyżowaniach. Silnik sam znajduje miejsca, przez które nie prowadzi żaden pas, skręt ani tor,
+  i dopasowuje do nich obrys. `kxr_query` widzi je jako `KXR_MEDIAN`, więc grunt, piesi i plan miasta zgadzają się bez dodatkowej pracy.
+* Skrzyżowania i odcinki dzielą te same punkty przekroju, a wszystkie poziomy szczegółu ten sam podział. Znikły jasne kropki i szpary na łączeniach.
+**Otwory w gotowej siatce (`mb_punch`, `KxHole`)**
+* Wycina obrócone prostokąty z poziomych trójkątów (chodnik, trawnik, dach). Faktura, barwa i światło na brzegu zostają ciągłe.
+  Tak powstają zejścia do piwnic, a nadają się też studzienki i świetliki.
+**Liście i trawa (`kx_leaf`, `r_grass`)**
+* `kx_leaf` (`kxlf_*`): liście lecące z drzew i podrywane z ziemi przez wiatr, auta i kroki. `kxw_leaf_rate` podaje ich liczbę z daty i pogody.
+* `r_grass`: źdźbła wystające z murawy, ruszające się na wietrze, tylko tam, gdzie naprawdę jest trawnik.
+**Przewody (`mb_wire`)**
+* Druty o stałej grubości na ekranie: nie migoczą i nie znikają w oddali. Trakcja tramwajowa, słupy telegraficzne, przyłącza do domów.
+**Kolej (`kx_rail`) i podróżni**
+* Składy różnej długości i wagony silnikowe, więc ten sam moduł prowadzi kolej i tramwaje. `KxBody.walkIn`: wejście do pojazdu, który stoi, z ziemi.
+**Obraz**
+* Mgła liczyła się dwa razy, przez co dalekie miasto było za ciemne i za szare. Dalekie okna świecą tak samo jasno jak bliskie.
+* Wysokie chmury nie układają się już w promienie rozchodzące się od gracza.
+
 ## 2.6.0 — żywe twarze i szyte ubrania
 **Mimika (`anim/kx_face`, `kxf_*`, `r_face*`)**
 * Stan postaci (nastrój, mowa, na co patrzy) zamienia się w 21 składowych mimiki, powieki, żuchwę, kierunek gałek ocznych i rumieniec.

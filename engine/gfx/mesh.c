@@ -419,6 +419,32 @@ void mb_loft(MB *b, const MbRing *r, int n, int seg, float sq, int caps) {
   }
 }
 
+/* wycinanie otworów: trójkąt minus prostokąt = to, co zostaje na zewnątrz kolejnych boków */
+static Vert vert_mix(const Vert *a, const Vert *b, float t) {
+  Vert r = *a; for (int i = 0; i < 3; i++) { r.p[i] += (b->p[i] - a->p[i]) * t; r.n[i] += (b->n[i] - a->n[i]) * t; } for (int i = 0; i < 2; i++) r.uv[i] += (b->uv[i] - a->uv[i]) * t;
+  for (int i = 0; i < 4; i++) r.c[i] = (uint8_t)(a->c[i] + (b->c[i] - a->c[i]) * t + 0.5f); r.w2 = (uint8_t)(a->w2 + (b->w2 - a->w2) * t + 0.5f); return r;
+}
+static int poly_half(const Vert *p, int n, float nx, float nz, float d, int out, Vert *q) { /* część po jednej stronie prostej nx*x + nz*z = d */
+  int m = 0; for (int i = 0; i < n; i++) { const Vert *a = p + i, *b = p + (i + 1) % n; float u = a->p[0] * nx + a->p[2] * nz - d, v = b->p[0] * nx + b->p[2] * nz - d; if (!out) { u = -u; v = -v; }
+    if (u >= 0 && m < 12) q[m++] = *a; if ((u > 0 && v < 0) || (u < 0 && v > 0)) { if (m < 12) q[m++] = vert_mix(a, b, u / (u - v)); } }
+  return m;
+}
+static float poly_area(const Vert *p, int n) { float s = 0; for (int i = 1; i + 1 < n; i++) s += (p[i].p[0] - p[0].p[0]) * (p[i + 1].p[2] - p[0].p[2]) - (p[i].p[2] - p[0].p[2]) * (p[i + 1].p[0] - p[0].p[0]); return fabsf(s) * 0.5f; }
+void mb_punch(MB *o, int from, const KxHole *h, int n) {
+  if (n <= 0) return;
+  for (int t = from; t + 2 < o->n; t += 3) { /* doklejone kawałki też tędy przechodzą, więc trójkąt może mieć kilka otworów */
+    const Vert *v = o->v + t; if (v->bone == VB_WIRE || v->bone == VB_LINE || fabsf(v->n[1]) < 0.6f) continue; float x0 = fminf(v[0].p[0], fminf(v[1].p[0], v[2].p[0])), x1 = fmaxf(v[0].p[0], fmaxf(v[1].p[0], v[2].p[0])), z0 = fminf(v[0].p[2], fminf(v[1].p[2], v[2].p[2])), z1 = fmaxf(v[0].p[2], fmaxf(v[1].p[2], v[2].p[2])), y = (v[0].p[1] + v[1].p[1] + v[2].p[1]) / 3;
+    for (int k = 0; k < n; k++) {
+      float r = h[k].hw + h[k].hd; if (x0 > h[k].x + r || x1 < h[k].x - r || z0 > h[k].z + r || z1 < h[k].z - r || fabsf(y - h[k].y) > 0.6f) continue;
+      float s = sinf(h[k].yaw), c = cosf(h[k].yaw), E[4][3] = {{c, -s, h[k].hw}, {-c, s, h[k].hw}, {s, c, h[k].hd}, {-s, -c, h[k].hd}}; Vert P[12], Q[12], W[4][12]; int np = 3, nw[4]; memcpy(P, o->v + t, 3 * sizeof *P);
+      for (int e = 0; e < 4 && np >= 3; e++) { float d = E[e][2] + h[k].x * E[e][0] + h[k].z * E[e][1]; nw[e] = poly_half(P, np, E[e][0], E[e][1], d, 1, W[e]); np = poly_half(P, np, E[e][0], E[e][1], d, 0, Q); memcpy(P, Q, sizeof *P * (size_t)np); for (int j = e + 1; j < 4; j++) nw[j] = 0; }
+      if (np < 3 || poly_area(P, np) < 1e-5f) continue;
+      int first = 1; for (int e = 0; e < 4; e++) for (int j = 1; nw[e] >= 3 && j + 1 < nw[e]; j++) { Vert T[3] = {W[e][0], W[e][j], W[e][j + 1]}; if (poly_area(T, 3) < 1e-6f) continue; Vert *d = first ? o->v + t : mb_push(o, 3); if (!d) return; memcpy(d, T, sizeof T); first = 0; }
+      if (first) { o->v[t + 1] = o->v[t]; o->v[t + 2] = o->v[t]; } /* cały trójkąt wpadł w otwór */
+      t -= 3; break; /* ten sam trójkąt jeszcze raz: może zahacza o następny otwór */
+    }
+  }
+}
 void mb_append_tf(MB *dst, const MB *src, M4 tf) {
   Vert *v = mb_push(dst, src->n);
   /* skala osobna dla osi: normalne przez odwrotność skali (kolumny macierzy podzielone przez kwadrat długości) */

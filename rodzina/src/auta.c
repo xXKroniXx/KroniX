@@ -210,7 +210,7 @@ static void tyres_update(int i, Car *c, KxVehicle *v, float dt) {
 }
 void tyres_draw(void) {
   if (r_shadow_active()) return;
-  kxtr_draw(46);
+  kxtr_draw(46); liscie_draw();
   float day = 0.10f + 0.90f * (1 - g_nightK); const Car *me = drive >= 0 && crew_fpp() ? &cars[drive] : NULL; float wx = 0, roof = 0;
   if (me) { wx = DESK[me->type][0] + 0.075f * DESK[me->type][2]; roof = car_heavy(me->type) ? 1.10f : 0.90f; }
   for (int k = 0; k < NDUST; k++) if (dust[k].t > 0) {

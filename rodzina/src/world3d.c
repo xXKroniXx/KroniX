@@ -1116,7 +1116,9 @@ void world_draw(void) {
   drawDt = dt;
   camY += (target - camY) * (1 - powf(0.75f, dt * 60)); /* wygładzanie krawężników niezależne od FPS */
   float jump = W.jumpY - (W.landT > 0 ? sinf(W.landT * PI_F) * 0.035f : 0); /* skok bez wygładzania (krawężniki wygładzamy) */
-  RCam cam = {v3(cx, camY + cb + jump, cz), W.yaw, W.pitch, (float)g_cfg.fov * (1 - 0.24f * combat_aim())};
+  float ey = camY + cb + jump; /* pływak trzyma głowę nad falą: oko tuż pod powierzchnią dawało zielony pas na dole obrazu; w nurkowaniu po skoku nic się nie zmienia */
+  if (plyw_on()) { float top = kxwa_h(cx, cz) + 0.085f, d = top - ey; if (d > 0 && d < 0.40f) { float k = CLAMP((d - 0.18f) / 0.22f, 0, 1); ey = top - d * k * k * (3 - 2 * k); } }
+  RCam cam = {v3(cx, ey, cz), W.yaw, W.pitch, (float)g_cfg.fov * (1 - 0.24f * combat_aim())};
   int scene = (!scena_on() && patrol_cam(&cam)) || scena_cam(&cam) || garage_cam(&cam), driving = scene || cars_camera(&cam, a) || streetlife_ride_cam(&cam, a);
   if (scene) cam.roll = 0;
   if (!scene && (akcja_cam(&cam) || sen_cam(&cam))) driving = 1;

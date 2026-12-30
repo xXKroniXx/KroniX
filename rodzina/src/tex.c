@@ -1204,6 +1204,29 @@ static void t_ghost(void) {
       p->a = w > 0.62f || (y % 32 < 2 && w > 0.4f) ? 0.0f : 0.9f;
     }
 }
+/* afisze naklejane na murach: tani druk w dwóch kolorach, pożółkły, z oberwanymi rogami */
+typedef struct { const char *t; int font; float y, sz; uint32_t c; } AfW;
+static void afisz(int k, uint32_t bg, uint32_t frame, const AfW *w, int n) {
+  int x0 = k % 3 * 170, y0 = k / 3 * 256; for (int y = y0; y < y0 + 256; y++) for (int x = x0; x < x0 + 170; x++) PX(x, y) = rgb(bg);
+  if (frame) { rectc(x0 + 8, y0 + 8, 154, 3, rgb(frame), 0, 0); rectc(x0 + 8, y0 + 245, 154, 3, rgb(frame), 0, 0); rectc(x0 + 8, y0 + 8, 3, 240, rgb(frame), 0, 0); rectc(x0 + 159, y0 + 8, 3, 240, rgb(frame), 0, 0); }
+  for (int i = 0; i < n; i++) { float sz = w[i].sz; while (text_w(w[i].font, sz, w[i].t, 1) > 142) sz -= 0.5f; text_center(w[i].font, sz, x0 + 85, y0 + w[i].y, w[i].t, rgb(w[i].c), 1, 0.03f); }
+}
+static void t_afisze(void) {
+  for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) { PX(x, y) = rgb(0xCFC4A8); PX(x, y).a = 0; }
+  static const AfW A[] = {{"BOXING", FONT_SERIF, 48, 46, 0x8A1C16}, {"SATURDAY 8 P.M.", FONT_BOLD, 74, 18, 0x1C1A18}, {"KID MORELLO", FONT_BOLD, 116, 30, 0x1C1A18}, {"vs.", FONT_SERIF, 142, 24, 0x8A1C16}, {"JOE LASKA", FONT_BOLD, 172, 30, 0x1C1A18}, {"CICERO ARENA", FONT_SERIF, 208, 22, 0x1C1A18}, {"RINGSIDE 50\xc2\xa2", FONT_BOLD, 236, 19, 0x8A1C16}};
+  static const AfW B[] = {{"ROOMS", FONT_SERIF, 66, 46, 0x1C2A40}, {"TO LET", FONT_SERIF, 108, 40, 0x1C2A40}, {"$2 A WEEK", FONT_BOLD, 152, 30, 0x1C1A18}, {"STEAM HEAT", FONT_BOLD, 184, 20, 0x1C1A18}, {"INQUIRE WITHIN", FONT_BOLD, 226, 18, 0x1C1A18}};
+  static const AfW C[] = {{"BARONI BROS.", FONT_BOLD, 40, 22, 0xE8C860}, {"CIRCUS", FONT_SERIF, 92, 48, 0xF0E2C0}, {"3 RINGS", FONT_BOLD, 128, 30, 0xE8C860}, {"40 HORSES", FONT_BOLD, 160, 24, 0xF0E2C0}, {"LAKE FRONT", FONT_BOLD, 200, 24, 0xF0E2C0}, {"ONE WEEK ONLY", FONT_BOLD, 232, 18, 0xE8C860}};
+  static const AfW D[] = {{"MASS", FONT_SERIF, 54, 48, 0x1C1A18}, {"MEETING", FONT_SERIF, 96, 40, 0x1C1A18}, {"JOBS NOT CHARITY", FONT_BOLD, 134, 20, 0x8A1C16}, {"UNION HALL", FONT_BOLD, 172, 26, 0x1C1A18}, {"SUNDAY 2 P.M.", FONT_BOLD, 204, 22, 0x1C1A18}, {"ALL WORKERS", FONT_BOLD, 236, 19, 0x8A1C16}};
+  static const AfW E[] = {{"DANCE", FONT_SERIF, 60, 50, 0xF0E4C8}, {"EVERY NIGHT", FONT_BOLD, 92, 22, 0xD8A850}, {"10 PIECE BAND", FONT_BOLD, 136, 22, 0xF0E4C8}, {"LADIES FREE", FONT_BOLD, 170, 24, 0xD8A850}, {"PARADISE", FONT_SERIF, 210, 30, 0xF0E4C8}, {"BALLROOM", FONT_BOLD, 236, 20, 0xF0E4C8}};
+  afisz(0, 0xD8C89A, 0x8A1C16, A, 7); afisz(1, 0xDCD2B8, 0, B, 5); afisz(2, 0x7A221C, 0xE8C860, C, 6); afisz(3, 0xD6C6A4, 0x1C1A18, D, 6); afisz(4, 0x22344A, 0xD8A850, E, 6);
+  for (int k = 0; k < 5; k++) { int x0 = k % 3 * 170, y0 = k / 3 * 256; for (int y = 0; y < 256; y++) for (int x = 0; x < 170; x++) { /* druk blaknie, papier się marszczy, rogi odłażą */
+      float u = x / 170.0f, v = y / 256.0f, w = fbm(u + k * 0.37f, v, 6, 5, 701 + k), e = fminf(fminf(x, 169 - x) / 14.0f, fminf(y, 255 - y) / 14.0f), rog = fminf(hypotf(x - (k & 1 ? 170 : 0), y - (k & 2 ? 256 : 0)) / 46.0f, 1); C4 *p = &PX(x0 + x, y0 + y);
+      *p = mulc(mixc(*p, rgb(0xB8A888), 0.10f + 0.22f * w), 0.86f + 0.24f * w); if (fbm(u, v + k, 26, 3, 731 + k) > 0.68f) *p = mixc(*p, rgb(0xD8CCAE), 0.45f); p->a = e * 0.55f + w * 0.75f < 0.42f || rog + (w - 0.5f) * 0.9f < 0.42f ? 0.0f : 0.85f; } }
+  /* tarcza zegara ulicznego i tabliczki skrzynek alarmowych */
+  for (int y = 0; y < 170; y++) for (int x = 0; x < 170; x++) { float dx = x - 84.5f, dy = y - 84.5f, r = hypotf(dx, dy), a = atan2f(dx, -dy); C4 c = r < 82 ? mulc(rgb(0xF0E8D2), 1.02f - r * 0.0016f) : rgb(0x2A2A28); float m = fabsf(remainderf(a, 6.2831853f / 60)) * r, g = fabsf(remainderf(a, 6.2831853f / 12)) * r; if (r < 80 && r > 74 && m < 1.0f) c = rgb(0x24221E); if (r < 80 && r > 66 && g < 2.0f) c = rgb(0x1A1816); c.a = 0.9f; PX(340 + x, 256 + y) = c; }
+  for (int q = 1; q <= 12; q++) { char b[4]; snprintf(b, sizeof b, "%d", q); float a = q * 6.2831853f / 12; text_center(FONT_BOLD, 21, 340 + 84.5f + sinf(a) * 54, 256 + 84.5f - cosf(a) * 54 + 7, b, rgb(0x1A1816), 0, 0.02f); }
+  for (int k = 0; k < 2; k++) { for (int y = 0; y < 43; y++) for (int x = 0; x < 170; x++) { C4 c = rgb(k ? 0x20344E : 0x8E1E18); c.a = 0.9f; PX(340 + x, 426 + k * 43 + y) = c; } text_center(FONT_BOLD, k ? 30 : 23, 425, 426 + k * 43 + (k ? 31 : 29), k ? "POLICE" : "FIRE ALARM", rgb(0xF0E8D8), 2, 0.03f); }
+}
 const char *miasto_street(int i); /* miasto.c */
 static const char *STREETS[] = {"Grand Avenue", "Chicago Avenue", "Kinzie Street", "Fulton Street", "Wacker Drive", "Lake Street", "Taylor Street",
   "Jackson Boulevard", "Roosevelt Road", "Cermak Road", "35th Street", "Ashland Avenue", "Halsted Street", "Wells Street", "State Street", "Wabash Avenue",
@@ -1295,7 +1318,7 @@ static const Mat MT[] = {
   {L_PLASTER, "plastered_wall", 0xD2C8B4, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0.14f},
   {L_TERRACOTTA, "plastered_wall", 0, 0.8f, 1, 0.8f, 1, 1, MK_PLAIN, 0.20f},
   {L_CONCRETE, "concrete_floor_worn_001", 0x7A7772, -1, 1, 0.9f, 2, 1, MK_GROUND, 1.26f},
-  {L_ROOF, "gravel_concrete_03", 0x5A5650, -1, 1, 1.0f, 2, 1, MK_PLAIN, 1.30f},
+  {L_ROOF, "gravel_concrete_03", 0x7C776E, -1, 1, 1.0f, 2, 1, MK_PLAIN, 1.30f},
   {L_SHINGLE, "roof_slates_03", 0x56483E, -1, 1, 1.2f, 1, 1, MK_PLAIN, 0.20f},
   {L_CORRUGATED, "corrugated_iron_02", 0x656669, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0.30f},
   {L_WOODFLOOR, "wood_floor", 0x7A5636, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0.14f},
@@ -1374,7 +1397,7 @@ void tex_generate(void) {
   kxp_asset = kx_asset;
   kxp_begin();
   kxp_layers_begin(L_COUNT);
-  kxp_layer_cutout(L_LEAF); kxp_layer_cutout(L_FIR); kxp_layer_cutout(L_FOLIAGE); kxp_layer_cutout(L_LIGUSTR); kxp_layer_cutout(L_KWIATY); kxp_layer_cutout(L_FENCE); kxp_layer_cutout(L_GRATE); kxp_layer_cutout(L_PROP0 + 12); for (int k = 0; k < 3; k++) kxp_layer_cutout(L_RAMA + k);
+  kxp_layer_cutout(L_LEAF); kxp_layer_cutout(L_FIR); kxp_layer_cutout(L_FOLIAGE); kxp_layer_cutout(L_LIGUSTR); kxp_layer_cutout(L_KWIATY); kxp_layer_cutout(L_FENCE); kxp_layer_cutout(L_AFISZE); kxp_layer_cutout(L_GRATE); kxp_layer_cutout(L_PROP0 + 12); for (int k = 0; k < 3; k++) kxp_layer_cutout(L_RAMA + k);
   for (int L = 0; L < L_COUNT; L++) {
     const Mat *mt = mat_of(L);
     r_set_material(L, mt ? mt->mul : 1, mt ? mt->nrm : 1, mt ? mt->kind : MK_PLAIN, mt ? mt->macro : 0);
@@ -1469,6 +1492,7 @@ void tex_generate(void) {
       case L_MULLION: t_mullion(); break;
       case L_GARAGE: t_garage(); break;
       case L_GHOST: t_ghost(); break;
+      case L_AFISZE: t_afisze(); break;
       case L_STREETS: t_streets(0); break;
       case L_STREETS2: t_streets(1); break;
       case L_STREETS3: t_streets(2); break;

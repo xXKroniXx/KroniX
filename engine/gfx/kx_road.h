@@ -42,6 +42,7 @@ typedef struct KxRoads {
   float *S; KxrPt *T;       /* droga i kierunek (uśredniony) w punktach */
   int *cell, *list; int cw, ch; float cs; /* siatka wyszukiwania: odcinki łamanych i skrzyżowania */
   short *br0;               /* pierwszy most odcinka albo -1 */
+  struct KxrIsle *isle; int nisle; short *isle0; /* wysepki na skrzyżowaniach (kxr_isles): pierwsza wysepka węzła, isle0[nnode] = koniec */
   struct KxrRail *rail; int nrail; int *rail0; /* kawałki torów na odcinkach i skrzyżowaniach (kxr_rail) */
 } KxRoads;
 
@@ -77,6 +78,12 @@ float kxr_tram_off(const KxRoads *r, int e);  /* oś toru tramwajowego od osi ul
 /* szyny w jezdni: gra podaje oś toru gęstymi punktami (x, z co stride liczb), a silnik sam dzieli ją na odcinki i skrzyżowania i kładzie bruk ze szynami dokładnie na ich
  * nawierzchni. Zwraca, ile punktów wypadło poza jezdnią (0 = tor cały na ulicy). Wołać po kxr_init, przed kxr_emit. */
 int kxr_rail(KxRoads *r, const float *p, int stride, int n, int closed);
+/* wysepki na dużych skrzyżowaniach: silnik sam znajduje miejsca, przez które nie prowadzi żaden tor jazdy, skręt ani szyny, i wpisuje w nie obrys w krawężniku.
+ * body: pół szerokości auta z zapasem; big: od jakiego średniego cofnięcia ramion skrzyżowanie jest „duże”. Wołać po kxr_rail, przed kxr_emit.
+ * Omijają je skręty z właściwych pasów i łagodniejsze niż 135 stopni; na takim skrzyżowaniu gra nie powinna puszczać innych. */
+enum { KXR_ISR = 24 };
+typedef struct KxrIsle { float x, z, r[KXR_ISR], mean; short node; } KxrIsle; /* r[k]: promień w kierunku kąta k / KXR_ISR obrotu (x = cos, z = sin) */
+int kxr_isles(KxRoads *r, float body, float big);
 int kxr_has_rail(const KxRoads *r, int e);   /* 1 = w odcinku leżą szyny */
 float kxr_lane_off(const KxRoads *r, int e, int lane); /* 0 = przy osi */
 void kxr_lane(const KxRoads *r, int e, int dir, int lane, float s, float *x, float *y, float *z, float *dx, float *dz); /* s od początku w kierunku jazdy */

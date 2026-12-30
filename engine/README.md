@@ -11,10 +11,10 @@ Gry na silniku: **KroniX: Rodzina** (`../rodzina`) — FPP + tycoon mafii, Chica
 | Katalog | Co zawiera | Nagłówek |
 |---|---|---|
 | `kx.h`, `core/` | kontrakt platforma ↔ gra, akcje wejścia, stan myszy, `Input`, UTF-8 | `kx.h` |
-| `gfx/` | renderer (HDR, bloom, MSAA, światła, cienie słońca, niebo z chmurami, mgła, deszcz, poświaty, szkielety), matematyka, siatki | `render.h` |
+| `gfx/` | renderer (HDR, bloom, MSAA, światła, cienie słońca, niebo z chmurami, mgła, deszcz, poświaty, szkielety), matematyka, siatki z otworami i przewodami, trawa | `render.h` |
 | `gfx/kx_stream.*` | strumieniowanie dużych map: kwartały szczegółowe przy graczu, LOD w oddali | `kx_stream.h` |
 | `gfx/kx_world.*` | świat na kilka kilometrów: komórki na 2–4 poziomach szczegółu, bez dziur i skoków | `kx_world.h` (`kxwd_*`) |
-| `gfx/kx_road.*` | ulice jako krzywe z przekrojem: siatka, skrzyżowania, linie, pasy ruchu, „co jest w tym punkcie” | `kx_road.h` (`kxr_*`) |
+| `gfx/kx_road.*` | ulice jako krzywe z przekrojem: siatka, skrzyżowania z wysepkami, szyny w jezdni, linie, pasy ruchu, „co jest w tym punkcie” | `kx_road.h` (`kxr_*`) |
 | `gfx/kx_walk.*` | piesi na sieci ulic: chodniki, narożniki, przejścia, trasa i spacer wokół kwartału | `kx_walk.h` (`kxwk_*`) |
 | `gfx/kx_plan.*` | plan miasta rysowany z ulic, z nazwami; także pod minimapę | `kx_plan.h` (`kxpl_*`) |
 | `gfx/kx_proc.*` | proceduralne tekstury: szum, relief, napisy, tablica warstw | `kx_proc.h` |
@@ -36,6 +36,7 @@ Gry na silniku: **KroniX: Rodzina** (`../rodzina`) — FPP + tycoon mafii, Chica
 | `gfx/kx_house.*` | piętro domu z prawdziwymi pokojami: plan, siatka, kolizje, światło i ustawianie mebli z ziarna | `kx_house.h` (`kxho_*`) |
 | `gfx/kx_batch.*` | wiele gotowych modeli sklejonych w jedną siatkę w ułamku milisekundy (umeblowany pokój) | `kx_batch.h` (`kxbt_*`) |
 | `gfx/render_pokoj.h` | wnętrza w tym samym świecie co ulica: światło z okien i lamp, w środku nie pada | `r_room*` w `render.h` |
+| `gfx/kx_leaf.*` | liście: lecą z drzew, leżą, podrywa je wiatr, auto i krok | `kx_leaf.h` (`kxlf_*`) |
 | `core/kx_level.*` | podłogi, schody i ściany na wielu poziomach, także ruchome (wagony, windy) | `kx_level.h` (`kxlv_*`) |
 | `core/kx_nav.*`, `core/kx_coll.*`, `core/kx_prof.*` | szukanie drogi, kolizje, profiler | — |
 | `third_party/` | stb_image (domena publiczna / MIT) | — |

@@ -165,7 +165,7 @@ static MSurf surf(int c, float x, float z) {
     case ':': return (MSurf){L_COBBLE, 0xFFE8E4DE};
     case '=': return (MSurf){L_SIDING, 0xFF948B7E}; /* deski mola */
     case 'c': return (MSurf){L_ASPHALT, 0xFFE0DCD8};
-    default: return (MSurf){L_CONCRETE, 0xFFF0ECE4};
+    default: return (MSurf){L_SIDEWALK, 0xFFE6E2DA}; /* w zwartej zabudowie plac między domem a chodnikiem to te same płyty */
   }
 }
 void mi_surf(float x, float z, int *layer, uint32_t *col) { MSurf s = surf(tl((int)x, (int)z), x, z); *layer = s.layer; *col = s.col; }
@@ -320,7 +320,7 @@ static void trees(float x0, float z0, float x1, float z1, int lev) {
   }
   for (int z = (int)z0; z < (int)z1; z++) for (int x = (int)x0; x < (int)x1; x++) {
     float X, Z; int k; uint32_t h; if (!mi_tree(x, z, &X, &Z, &k, &h)) continue;
-    int d = Md->las[gi(X, Z)] & 127; tree_add(X, mi_terrain(X, Z) - 0.03f, Z, k, lev ? (d > 5 ? 2 : 1) : d > 4 && (h >> 25 & 3) ? 3 : 0, h); if (!lev && k == 0) gr_leaves(X, Z, 1.7f, d > 4 ? 3 : 7, h);
+    int d = Md->las[gi(X, Z)] & 127; tree_add(X, mi_terrain(X, Z) - 0.03f, Z, k, lev ? (d > 5 ? 2 : 1) : d > 4 && (h >> 25 & 3) ? 3 : 0, h); if (!lev && k == 0) gr_leaves(X, Z, 1.9f, d > 4 ? 6 : 13, h);
   }
 }
 
@@ -387,7 +387,7 @@ static void cell_build(void *ctx, int lev, float x0, float z0, float x1, float z
     kxr_emit(&Md->road, O, x0, z0, x1, z1, lev, mi_road_style, NULL);
     trees(x0, z0, x1, z1, lev); pk_build(x0, z0, x1, z1, lev);
     if (!lev && g_cfg.detail >= 0.7f) grass(x0, z0, x1, z1);
-    walls(x0, z0, x1, z1, lev); if (!lev) gr_litter(x0, z0, x1, z1);
+    walls(x0, z0, x1, z1, lev); if (!lev) { gr_litter(x0, z0, x1, z1); KxHole h[24]; int n = gr_dziury(x0 - 9, z0 - 9, x1 + 9, z1 + 9, h, 24); if (n) mb_punch(O, 0, h, n); }
   }
   ul_build(x0, z0, x1, z1, lev);
   kol_build(x0, z0, x1, z1, lev); trm_build(x0, z0, x1, z1, lev);

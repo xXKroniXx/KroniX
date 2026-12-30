@@ -243,7 +243,7 @@ static int lane_free(const Car *c, int lane) {
   return !tram_at(x, z, 5.4f);
 }
 static void route_next(Car *c) { /* wybór dalszej drogi na końcu odcinka */
-  int n = edge_end(c->e, c->dir), best = -1, nl = lanes_of(c->e), forced = 0;
+  int n = edge_end(c->e, c->dir), best = -1, nl = lanes_of(c->e), forced = 0, isl = Mi && Mi->road.isle0 && Mi->road.isle0[n + 1] > Mi->road.isle0[n];
   float x, y, z, ux, uz, vx, vz, bw = -1;
   edge_pt(c->e, c->dir, edge_len(c->e), &x, &y, &z, &ux, &uz);
   for (int k = 0; k < nodeN[n]; k++) {
@@ -253,7 +253,8 @@ static void route_next(Car *c) { /* wybór dalszej drogi na końcu odcinka */
     if (nodeN[edge_end(e, d)] < 2 && nodeN[n] > 2) continue; /* nie w ślepe zakończenie ulicy */
     edge_pt(e, d, 0, &x, &y, &z, &vx, &vz);
     float dt = ux * vx + uz * vz, cr = ux * vz - uz * vx, w = (dt > 0.5f ? 1.6f : dt < -0.7f ? 0.1f : 0.8f) * (0.2f + (rand() % 1000) / 1000.0f) * (ty == 'H' ? 1.5f : ty == 'R' ? 0.4f : ty == 'N' ? 0.04f : ty == 'S' && gr_typ(c->e) != 'S' ? 0.6f : 1);
-    if (nl > 1 && dt < 0.86f && (cr > 0 ? c->lane == 0 : c->lane == nl - 1)) w *= 0.05f; /* skręca się z właściwego pasa: w lewo z lewego, w prawo z prawego */
+    if (nl > 1 && dt < 0.86f && (cr > 0 ? c->lane == 0 : c->lane == nl - 1)) w *= isl ? 0.0005f : 0.05f; /* skręca się z właściwego pasa: w lewo z lewego, w prawo z prawego */
+    if (isl && dt < -0.7f) w *= 0.001f; /* na placu z wysepką nikt nie zawraca przez jej środek */
     if (w > bw) { bw = w; best = e; }
   }
   if (c->cop) { int k = cop_route_next(c, n); if (k >= 0) best = k, forced = 1; }
@@ -352,7 +353,7 @@ void car_drop(int i) {
   while (ncars > 0 && !cars[ncars - 1].alive) ncars--;
 }
 /* pomiar ruchu: patrz ruch_pomiar */
-static struct { int on, frames, wjazdy, czerwone, stopy, stluczki, utkniete; double dev, n; float devMax; } Rs;
+static struct { int on, frames, wjazdy, czerwone, stopy, stluczki, utkniete, wysepki; double dev, n; float devMax; } Rs;
 static int near_car(float x, float z, float r, int skip) {
   for (int j = 0; j < ncars; j++) if (j != skip && cars[j].alive) { float dx = cars[j].x - x, dz = cars[j].z - z; if (dx * dx + dz * dz < r * r) return 1; }
   return 0;
@@ -893,6 +894,7 @@ static void ruch_pomiar(void) {
   for (int i = 0; i < ncars; i++) {
     Car *c = &cars[i]; if (!c->alive || !c->ai || c->cop || c->mis || i == drive) continue;
     if (c->stuckT == 2400 || c->waitN == 1500) { Rs.utkniete++; if (Rs.on > 1) printf("utknął: auto %d e%d s%.1f/%.1f turn%d %.1f,%.1f stuck%d wait%d\n", i, c->e, c->s, edge_len(c->e), c->turn, c->x, c->z, c->stuckT, c->waitN); }
+    if (c->turn && Mi) { int w = 0; for (int k = 0; k < 4 && !w; k++) { float a = (k & 1 ? 1 : -1) * 0.42f, b = (k & 2 ? 1 : -1) * 0.8f, co = cosf(c->ang), si = sinf(c->ang); KxrHit h; w = kxr_query(&Mi->road, c->x + co * b - si * a, c->z + si * b + co * a, &h) && h.kind == KXR_MEDIAN && h.node >= 0; } if (w) { Rs.wysepki++; if (Rs.on > 1 && W.time % 20 == 0) printf("wysepka: e%d->e%d pas %d->%d %.1f,%.1f\n", c->e, c->ne, c->lane, c->nlane, c->x, c->z); } }
     if (c->turn || c->s < 4 || fabsf(c->yield) > 0.05f || c->avoidT != 0) continue;
     float x, y, z, dx, dz; edge_pt(c->e, c->dir, c->s, &x, &y, &z, &dx, &dz); float o = (c->x - x) * -dz + (c->z - z) * dx - lane_off(c->e, c->lane); o = fabsf(o); Rs.dev += o; Rs.n++; if (o > Rs.devMax) { Rs.devMax = o; if (Rs.on > 1 && o > 0.6f) printf("poza pasem %.2f: auto %d e%d s%.1f %.1f,%.1f v%.1f\n", o, i, c->e, c->s, c->x, c->z, c->speed); }
   }
@@ -900,7 +902,7 @@ static void ruch_pomiar(void) {
 void cars_ruch(int on) { /* 1 cicho, 2 z opisem zdarzeń; 0 = wynik */
   if (on) { memset(&Rs, 0, sizeof Rs); Rs.on = on; return; }
   int n = 0, p = 0; for (int i = 0; i < ncars; i++) if (cars[i].alive) { if (cars[i].ai) n++; else p++; }
-  printf("[ruch] %d s, aut w ruchu %d, stojących %d, wjazdów na skrzyżowania %d, na czerwonym %d, bez zatrzymania na STOP %d, stłuczek %d, zakleszczeń %d, od środka pasa średnio %.0f cm, najwięcej %.0f cm\n", Rs.frames / 60, n, p, Rs.wjazdy, Rs.czerwone, Rs.stopy, Rs.stluczki, Rs.utkniete, Rs.n ? Rs.dev / Rs.n * 190 : 0, Rs.devMax * 190);
+  printf("[ruch] %d s, aut w ruchu %d, stojących %d, wjazdów na skrzyżowania %d, na czerwonym %d, bez zatrzymania na STOP %d, stłuczek %d, zakleszczeń %d, od środka pasa średnio %.0f cm, najwięcej %.0f cm, klatek na wysepkach %d\n", Rs.frames / 60, n, p, Rs.wjazdy, Rs.czerwone, Rs.stopy, Rs.stluczki, Rs.utkniete, Rs.n ? Rs.dev / Rs.n * 190 : 0, Rs.devMax * 190, Rs.wysepki);
   Rs.on = 0;
 }
 static void ai_drive(int i) {

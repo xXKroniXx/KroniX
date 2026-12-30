@@ -67,7 +67,8 @@ void kxw_at(uint32_t seed, double t, int doy, KxWx *o) {
   o->wind = cl(0.12f + 0.55f * vn1(t / 5.0, seed + 5) + 0.35f * pr + 0.3f * o->storm, 0, 1);
   /* mgła: chłodne poranki przy słabym wietrze, w niektóre dni */
   float day = h01((uint32_t)(int64_t)(t / 24.0) * 7919u + seed + 9), mor = ss(3.0f, 5.5f, h) * (1 - ss(8.5f, 11.0f, h));
-  o->fog = cl(mor * ss(0.62f, 0.72f, day) * ss(0.7f, 0.2f, s) * (1 - pr) + pr * 0.10f + o->snow * 0.15f, 0, 1);
+  float jes = ss(236, 270, (float)doy) * (1 - ss(328, 350, (float)doy)), pg = 0.62f - 0.34f * jes, gest = 0.45f + 0.55f * h01((uint32_t)(int64_t)(t / 24.0) * 6271u + seed + 31); /* jesienią co drugi, trzeci poranek jest mglisty, raz bardziej, raz mniej */
+  o->fog = cl(mor * ss(pg, pg + 0.10f, day) * ss(0.7f, 0.2f, s) * (1 - pr) * (1 + (gest - 1) * jes) + pr * 0.10f + o->snow * 0.15f, 0, 1);
   if (o->fog > 0.5f) o->wind *= 0.4f;
 }
 
@@ -117,6 +118,7 @@ void kxw_leaves(int doy, float *turn, float *fall, float *litter) {
   *fall = doy > 200 ? 0.55f * ramp(d, 272, 306) + 0.42f * ramp(d, 300, 322) : 0.97f * (1 - ramp(d, 102, 132));
   *litter = doy > 200 ? 0.62f * ramp(d, 262, 290) + 0.28f * ramp(d, 288, 312) - 0.35f * ramp(d, 326, 360) : 0.55f - 0.45f * ramp(d, 0, 110) - 0.10f * ramp(d, 110, 140);
 }
+float kxw_leaf_rate(int doy) { float d = (float)doy; return ramp(d, 258, 290) * (1 - ramp(d, 306, 328)); }
 void kxw_env(const KxWeather *w, float hour, int doy, REnv *e) {
   float el, dir[3], ts[3], md[3], full = kxw_moon(hour, doy, md); const KxWx *n = &w->now;
   kxw_sun(hour, doy, &el, dir); kxw_body(hour, (float)doy, ts);

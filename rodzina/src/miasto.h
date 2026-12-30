@@ -56,13 +56,16 @@ int mi_ray(V3 a, V3 b, KxRayHit *h);
 void mi_road_style(void *ctx, const KxRoads *r, int e, KxrStyle *s);
 
 /* ulica.c: wyposażenie ulic, działki, parkingi oraz pierwszeństwo i światła */
-enum { U_LAMP, U_SIGNAL, U_STOP, U_NAME, U_LIMIT, U_PARKSIGN, U_HYDRANT, U_MAILBOX, U_TRASH, U_BENCH, U_POLE, U_KIOSK, U_TREE, U_POLER, U_TROLEJ, U_N };
+enum { U_LAMP, U_SIGNAL, U_STOP, U_NAME, U_LIMIT, U_PARKSIGN, U_HYDRANT, U_MAILBOX, U_TRASH, U_BENCH, U_POLE, U_KIOSK, U_TREE, U_POLER, U_TROLEJ, U_CALL /* sub: 0 skrzynka pożarowa, 1 telefon policyjny, 2 zegar uliczny, 3 zielona skrzynka listonosza, 4 latarenka na wysepce */, U_N };
 void ul_init(void);
 void ul_scan(KxColl *c);
 void ul_build(float x0, float z0, float x1, float z1, int lev);
 void ul_yard(int i, int lev);
 void gr_front(int i, int lev, KxColl *c);       /* graty pod fasadą (graty.c); c: tylko kolizje */
+void pk_trees(float X, float Z, float rad, void (*cb)(float x, float y, float z, float r)); /* park.c: korony drzew zrzucających liście */
+void liscie_update(float dt); /* liscie.c: lecące liście */
 void gr_leaves(float x, float z, float R, int n, uint32_t h); /* opadłe liście pod drzewem */
+int gr_dziury(float x0, float z0, float x1, float z1, KxHole *o, int max); /* otwory w chodniku: zejścia do piwnic */
 void gr_litter(float x0, float z0, float x1, float z1); /* papiery i liście na chodnikach */
 void ul_hedge(V3 p, V3 q, float hh, float gr, int lev); /* sama bryła żywopłotu, bez terenu */
 void ul_fence(V3 a, V3 b, int kind, uint32_t col, int lev, KxColl *c); /* płot po ziemi: 1 deski, 2 sztachety, 3 żelazny, 4 żywopłot, 5 drut */

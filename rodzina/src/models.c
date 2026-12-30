@@ -395,16 +395,22 @@ static void m_ring(void) {
     box(-0.015f, y, 0, 0.015f, y + 0.03f, 1.0f);
   }
 }
-static void m_tank(void) {
-  PNT(0xFF4A3A2A, L_BARREL); P_.uvs = 1.0f;
-  cyl(0, 0.6f, 0, 0.6f, 0.6f, 0.9f, 16, 0);
-  PNT(0xFF2A2420, L_ROOF);
-  cyl(0, 1.5f, 0, 0.65f, 0.0f, 0.4f, 16, 1);
-  PNT(0xFF22252A, L_METAL);
-  for (int i = 0; i < 4; i++) {
-    float a = i * 1.5708f + 0.78f;
-    box(cosf(a) * 0.45f - 0.03f, 0, sinf(a) * 0.45f - 0.03f, cosf(a) * 0.45f + 0.03f, 0.62f, sinf(a) * 0.45f + 0.03f);
+static void m_tank(void) { /* zbiornik na wodę: klepki ściągnięte obręczami, daszek z gontu, stalowe nogi z zastrzałami i drabinka */
+  for (int k = 0; k < 18; k++) { /* klepki: każda w innym odcieniu, więc walec nie wygląda jak rura */
+    static const uint32_t C[5] = {0xFFA48A6C, 0xFF94785C, 0xFFB09878, 0xFF8A7054, 0xFF9C8468}; float a = k * 0.34906585f, b = a + 0.34906585f; V3 p = v3(cosf(a) * 0.6f, 0.6f, sinf(a) * 0.6f), q = v3(cosf(b) * 0.6f, 0.6f, sinf(b) * 0.6f), P = v3(p.x * 0.965f, 1.5f, p.z * 0.965f), Q = v3(q.x * 0.965f, 1.5f, q.z * 0.965f);
+    PNT(C[k * 7 % 5], L_PLANKS); mb_quad(M_, q, p, P, Q, 0, 0.05f + k % 6 * 0.15f, 0.9f, 0.17f + k % 6 * 0.15f); Vert *v = M_->v + M_->n - 6; for (int i = 0; i < 6; i++) { float t = v[i].uv[0]; v[i].uv[0] = (v[i].p[1] - 0.6f) * 0.9f; v[i].uv[1] = k % 6 * 0.15f + (t > 0.45f ? 0.12f : 0.0f); }
   }
+  PNT(0xFF3A3836, L_PAINT); for (int i = 0; i < 5; i++) { float t = 0.05f + i * 0.2f, r = 0.603f - 0.021f * t; cyl(0, 0.6f + t * 0.88f, 0, r, r, 0.022f, 18, 0); }
+  PNT(0xFFA89884, L_SHINGLE); P_.uvs = 1.2f; cyl(0, 1.49f, 0, 0.66f, 0.0f, 0.40f, 18, 1);
+  PNT(0xFF6E5A46, L_PLANKS); box(-0.62f, 0.54f, -0.62f, 0.62f, 0.60f, 0.62f);
+  PNT(0xFF3C3E40, L_PAINT);
+  for (int i = 0; i < 4; i++) {
+    float a = i * 1.5708f + 0.7854f, x = cosf(a) * 0.62f, z = sinf(a) * 0.62f, b = a + 1.5708f, u = cosf(b) * 0.62f, w = sinf(b) * 0.62f; box(x - 0.03f, 0, z - 0.03f, x + 0.03f, 0.55f, z + 0.03f);
+    mb_beam(M_, v3(x, 0.04f, z), v3(u, 0.52f, w), 0.012f); mb_beam(M_, v3(u, 0.04f, w), v3(x, 0.52f, z), 0.012f);
+  }
+  for (int s = -1; s <= 1; s += 2) mb_beam(M_, v3(s * 0.09f, 0, 0.72f), v3(s * 0.09f, 1.54f, 0.64f), 0.010f);
+  for (int i = 1; i < 11; i++) { float y = i * 0.14f; mb_beam(M_, v3(-0.09f, y, 0.72f - y * 0.052f), v3(0.09f, y, 0.72f - y * 0.052f), 0.008f); }
+  mb_cyl(M_, v3(0, 0, 0), 0.045f, 0.045f, 0.56f, 7, 0);
 }
 static void m_ceillamp(void) {
   PNT(0xFF22252A, L_METAL);

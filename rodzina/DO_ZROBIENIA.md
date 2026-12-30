@@ -106,10 +106,10 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
 
 ## Etap 2. Miasto: naprawy i fundamenty
 - [x] **Molo** z prawdziwego zdarzenia: hala, przystań, diabelski młyn, latarnia, stragany, wędkarze. Pozostałe trzy pomosty z projektu.
-- [ ] **Dachy:** zbiorniki na wodę, kominy, świetliki, nadbudówki, reklamy, gołębniki, różne kolory papy, blachy i dachówki.
-- [ ] **Jezdnie:** łaty, spękania, plamy oleju, koleiny, bruk w starych dzielnicach, zwykłe szyny w bruku. Węższe wloty skrzyżowań i wysepki na dużych placach.
-- [ ] **Chodniki:** hydranty, skrzynki na listy, kosze, stragany, kioski, plakaty, skrzynie, beczki, schody do piwnic, przewody, śmieci i liście. Gęstość zależna
-      od dzielnicy.
+- [x] **Dachy:** zbiorniki na wodę, kominy, świetliki, nadbudówki, reklamy, gołębniki, różne kolory papy, blachy i dachówki.
+- [x] **Jezdnie:** łaty, spękania, plamy oleju, koleiny, bruk w starych dzielnicach, zwykłe szyny w bruku. Węższe wloty skrzyżowań i wysepki na dużych placach.
+- [x] **Chodniki:** hydranty, skrzynki na listy, kosze, stragany, kioski, plakaty, skrzynie, beczki, schody do piwnic, przewody, śmieci i liście. Gęstość zależna
+      od dzielnicy. Do tego skrzynki pożarowe i policyjne, zegary uliczne z prawdziwą godziną.
 - [x] **Puste place:** warzywniki, składy, ruiny, boiska, podwórka ze sznurami na pranie, garaże.
 - [x] **Tramwaje**: pięć linii z własnymi trasami i prawdziwymi łukami (bez „X” na skrzyżowaniach), 42 wozy, 110 przystanków, wysepki na szerokich ulicach.
       Motorniczy, konduktor, bilet, pasażerowie, wsiadanie i siadanie, światła na skrzyżowaniach, linie na planie miasta. Auta i piesi na nie uważają.
@@ -120,10 +120,10 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
 - [x] **Alejki i zieleń z bliska** (życzenie z testów): żwir kończy się równo na krawężniku i nie wchodzi na płyty ani chodniki, kamienny krawężnik
       oddziela ścieżkę od trawnika, z murawy wystają prawdziwe źdźbła, które ruszają się na wietrze. Krzaki, żywopłoty i płoty mieszczą się obok
       chodników. Pilnuje tego automatyczne sprawdzenie całej mapy.
-- [ ] **Jesień:** żółte i rude drzewa, liście na ziemi i w powietrzu, mgła rano. Drzewa same zmieniają się z kalendarzem gry.
-- [ ] Smugi chmur, zbyt ciemne dalekie dachy, białe punkty na dalekich ścianach.
+- [x] **Jesień:** żółte i rude drzewa, liście na ziemi i w powietrzu, mgła rano. Drzewa same zmieniają się z kalendarzem gry.
+- [x] Smugi chmur, zbyt ciemne dalekie dachy, białe punkty na dalekich ścianach.
 - [x] Parkingi: policja, kino zachodnie, hotel Lexington, salon aut, gospoda. Droga do farmy numer 9.
-- [ ] Pomiar płynności przed i po, na tych samych ulicach.
+- [x] Pomiar płynności przed i po, na tych samych ulicach (całość: ulica +2%, park +7% względem wydania z tramwajami).
 
 ## Etap 3. Miejsca prologu
 - [ ] **Mała Italia** z charakterem: targ, wózki, sznury z praniem, kapliczka, kolejka po zupę, zaułki, balkony.
@@ -140,7 +140,7 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
       ślady życia tych, którzy w nim mieszkają. Dwa sąsiednie mieszkania nigdy nie wyglądają tak samo.
 - [ ] **Ubrania w osobnych, pełnych warstwach** (życzenie z testów). Koszula to jedna całość z kołnierzem, mankietami i plisą, marynarka druga, kamizelka
       i płaszcz następne. Każdą zakłada się i zdejmuje osobno.
-      - Koniec podwójnych kołnierzy: kołnierz należy do jednej rzeczy, a klapy marynarki układają się na nim.
+      - Podwójne kołnierze już zniknęły (zrobione w etapie 2): kołnierz należy do jednej rzeczy, a klapy marynarki układają się na nim.
       - Rzecz spodnia dopasowuje się do wierzchniej: pod marynarką koszula przylega do ciała, więc postać prawie nie grubieje i nigdzie nic nie prześwituje.
       - Automatyczne sprawdzenie w silniku: wszystkie zestawy w ruchu, licznik miejsc, w których spodnia warstwa wychodzi na wierzch. Ma być zero.
 - [ ] **Przymierzalnia zamiast osobnej zakładki**: w sklepie z ubraniami i u krawca bohater staje przed lustrem, kamera pokazuje całą
@@ -272,6 +272,7 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
 - [ ] Kolejne animacje: potknięcie, szarpanina, wołanie, zmęczenie, zimno. Ruch zależny od wieku, tuszy, nastroju i pogody.
 - [ ] Pozostałe parki, plaże, cmentarz, trawa z bliska, więcej gatunków drzew.
 - [ ] Płynność na słabych komputerach; w budynku rysować tylko to, co widać przez okna.
+      Najwięcej do zyskania: pośrednie siatki postaci dla tłumu (ok. 20 i 3 tys. trójkątów) oraz drzewa i trawa w parkach.
 - [ ] Zasoby w osobnych paczkach (plik na GitHubie może mieć 100 MB, exe ma już 67 MB).
 - [ ] Pełne przejście gry od początku do końca na Windows i na Macu.
 

@@ -101,7 +101,7 @@ static const char *FS_SKY =
   "        float e = abs(x - o), w = max(uPix*0.9, k == 0 ? 0.0016 : 0.0008); b += (exp(-e*e/(w*w))*9.0 + exp(-e*60.0)*0.35)*(k == 0 ? 1.0 : 0.45); } c += vec3(0.80, 0.86, 1.0)*b*uBolt.z*smoothstep(0.55, 0.40, y)*uFlash; } } }\n"
   "  frag = vec4(c, 0.0); }\n";
 
-enum { SKN = 64 };
+static M4 m4_inverse(M4 m); enum { SKN = 64 };
 static struct {
   unsigned map, fbo, nz, tex[3]; int w, h, ready, solo, cur, tile, tx, ty, tier, frame, jit; float mix; REnv env; /* env = migawka, z której powstaje bieżąca mapa */
   float wx, wz, morph, last; uint8_t *vol; float sunK;
@@ -203,7 +203,8 @@ static void sky_draw(void) {
   skyDone = 1; if (!SK.ready) return;
   const REnv *e = &R.env; unsigned p = R.sky; V3 s = v3norm(v3(e->trueSun[0], e->trueSun[1], e->trueSun[2])), m = v3norm(v3(e->moonDir[0], e->moonDir[1], e->moonDir[2]));
   glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDisable(GL_BLEND); glDisable(GL_CULL_FACE); glDepthMask(GL_FALSE); glUseProgram(p);
-  glUniformMatrix4fv(uloc(p, "uInvVP"), 1, GL_FALSE, g_invVP.m); glUniform1i(uloc(p, "uSkA"), 14); glUniform1i(uloc(p, "uSkB"), 13); glUniform1f(uloc(p, "uMix"), SK.mix);
+  M4 vr = g_view; vr.m[12] = vr.m[13] = vr.m[14] = 0; vr = m4_inverse(m4_mul(g_proj, vr)); /* sam obrót: z położeniem kamery w środku kierunki wykrzywiały się tym bardziej, im dalej od początku mapy */
+  glUniformMatrix4fv(uloc(p, "uInvVP"), 1, GL_FALSE, vr.m); glUniform1i(uloc(p, "uSkA"), 14); glUniform1i(uloc(p, "uSkB"), 13); glUniform1f(uloc(p, "uMix"), SK.mix);
   glActiveTexture(GL_TEXTURE0 + 13); glBindTexture(GL_TEXTURE_2D, SK.tex[(SK.cur + 2) % 3]); glActiveTexture(GL_TEXTURE0 + 14); glBindTexture(GL_TEXTURE_2D, SK.tex[SK.mix >= 1 ? (SK.cur + 2) % 3 : (SK.cur + 1) % 3]);
   glUniform1f(uloc(p, "uStars"), e->stars); glUniform1f(uloc(p, "uTime"), g_time); glUniform1f(uloc(p, "uFlash"), e->flash); glUniform1f(uloc(p, "uPix"), 2.0f / (g_proj.m[5] * R.rh)); glUniform1f(uloc(p, "uRot"), e->starRot);
   glUniform3f(uloc(p, "uSun"), s.x, s.y, s.z); glUniform3f(uloc(p, "uMoonDir"), m.x, m.y, m.z); glUniform3f(uloc(p, "uMoonCol"), e->moon * 2.5f, e->moon * 2.35f, e->moon * 2.05f); glUniform3fv(uloc(p, "uSunCol"), 1, e->sunDisc); glUniform4fv(uloc(p, "uBolt"), 1, e->bolt);

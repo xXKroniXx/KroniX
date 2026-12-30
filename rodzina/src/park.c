@@ -45,6 +45,11 @@ void pk_build(float x0, float z0, float x1, float z1, int lev) {
   const KxPaths *a = pk_paths(); if (!g_render || !a) return; Kr k = {lev ? 0.055f : 0.012f, lev}; if (lev < 2) kxpa_area(a, x0, z0, x1, z1, lev ? 1.2f : 0.5f, granica, lico, brzeg, &k);
   for (int j = (int)(z0 / DK); j <= (int)(z1 / DK); j++) for (int i = (int)(x0 / DK); i <= (int)(x1 / DK); i++) { if (i < 0 || j < 0 || i >= dw || j >= dw) continue;
     for (int t = gl[j * dw + i]; t >= 0; t = nast[t]) { float x = Mi->drz[t].x / 16.0f, z = Mi->drz[t].z / 16.0f, s = Mi->drz[t].s / 100.0f; if (x < x0 || x >= x1 || z < z0 || z >= z1) continue; int r = Mi->drz[t].r; uint32_t h = (uint32_t)t * 2654435761u; h ^= h >> 13;
-      if (lev > 1) mi_clump(x, z, r == 1, s * (r == 1 ? 0.30f : 0.42f), h); else { tree_add_s(x, mi_terrain(x, z) - 0.03f, z, r, lev ? 1 : (h >> 25 & 1) ? 3 : 0, h, s); if (!lev && r != 1) gr_leaves(x, z, 1.9f * s, 8, h); } } }
+      if (lev > 1) mi_clump(x, z, r == 1, s * (r == 1 ? 0.30f : 0.42f), h); else { tree_add_s(x, mi_terrain(x, z) - 0.03f, z, r, lev ? 1 : (h >> 25 & 1) ? 3 : 0, h, s); if (!lev && r != 1) gr_leaves(x, z, 2.4f * s, 28, h); } } }
 }
 void pk_scan(KxColl *c) { if (!pk_paths()) return; for (int t = 0; t < Mi->ndrz; t++) kxc_circle(c, Mi->drz[t].x / 16.0f, Mi->drz[t].z / 16.0f, (Mi->drz[t].r == 1 ? 0.10f : 0.15f) * Mi->drz[t].s / 100.0f, KXC_SOLID | KXC_CAR | KXC_BULLET); }
+void pk_trees(float X, float Z, float rad, void (*cb)(float, float, float, float)) { /* korony drzew zrzucających liście w okolicy: środek i promień */
+  if (!pk_paths() || !gl) return;
+  for (int j = (int)((Z - rad) / DK); j <= (int)((Z + rad) / DK); j++) for (int i = (int)((X - rad) / DK); i <= (int)((X + rad) / DK); i++) { if (i < 0 || j < 0 || i >= dw || j >= dw) continue;
+    for (int t = gl[j * dw + i]; t >= 0; t = nast[t]) { float x = Mi->drz[t].x / 16.0f, z = Mi->drz[t].z / 16.0f, s = Mi->drz[t].s / 100.0f; if (Mi->drz[t].r == 1 || fabsf(x - X) > rad || fabsf(z - Z) > rad) continue; cb(x, mi_terrain(x, z) + 2.75f * s, z, 1.45f * s); } }
+}

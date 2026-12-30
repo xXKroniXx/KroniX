@@ -269,7 +269,7 @@ void streetlife_map(void) {
 void streetlife_update(void) {
   float dt = 1.0f / 60;
   people_update(dt); scenki_update(dt);
-  kol_update(); trm_update(); lok_update();
+  kol_update(); trm_update(); lok_update(); liscie_update(dt);
   if (!active) return;
   for (int i = 0; i < ntrain; i++) train_update(&trains[i], i, dt);
   if (W.ride) ride_update();
