@@ -7,7 +7,12 @@ własne postacie, własna fabuła. W nawiasach punkty z listy 23 życzeń. Fabu�
 Zamiast robić osobno miasto, potem ludzi, potem fabułę, robimy **paczki, w które można zagrać**. Każda paczka to kolejny kawałek opowieści, a razem
 z nim dopracowane miejsca, w których się dzieje, i ludzie, których się w niej spotyka. Po każdej paczce jest nowy exe i wersja na Maca.
 
-## Fabuła w skrócie, bez zdradzania
+## NOWA FABUŁA CZEKA NA AKCEPTACJĘ
+Pomysł gracza (statek, wujek, warsztat, dwie wizyty, droga w górę mafii) rozpisany w `PLAN_FABULY.md`, tajemnice osobno w `SCENARIUSZ_2_SPOILERY.md`.
+**Do czasu zgody nic z tego nie trafia do gry.** Po zgodzie zastąpi skrót poniżej i misje w paczkach 1-6, a do prac dojdą: tramwaje, warsztat wujka
+z biurem, statek i molo, naprawa aut od nowa, własny warsztat jako mini tycoon, upływ czasu w jednym ujęciu, stopnie w Rodzinie.
+
+## Fabuła w skrócie, bez zdradzania (wersja dotychczasowa)
 - Vincenzo wraca z cichej wojny w Nikaragui, o której nikt w Chicago nie słyszał.
 - Dzień 1 i 2: dom, rodzina, praca w warsztacie, sąsiedzi. Żadnej mafii, tylko poznawanie bohatera i jego ludzi.
 - Dzień 3: coś się zaczyna. Dalej niespodzianka.
@@ -102,6 +107,66 @@ Dziś to tabelki i przycisk "koniec dnia". Ma być miasto, które ciągnie za r�
 - [ ] **Zegar końca prohibicji.** Ceny alkoholu spadają, trzeba zdążyć przejść na legalne interesy.
 - [ ] **Dom.** Zaniedbana rodzina odchodzi od stołu, a to zmienia zakończenie.
 - [ ] Misje fabularne między dniami Księgi, Wystawa Światowa, letnie miasto, plaża i promenada.
+
+## Paczka 5b. Firmy, wille i ludzie szefa
+Dziś jest 11 rodzajów firm, a ulepszenie to zmiana liczby w tabelce. Ma być miejsce, do którego się wchodzi i widzi, na co poszły pieniądze.
+
+**Każda firma**
+- [ ] Prawdziwy budynek na mapie: kupujesz, wchodzisz, widzisz klientów, pracowników i ruch zależny od tego, jak idzie.
+- [ ] **Zatrudnianie:** kierownik, fachowcy, obsługa, ochrona, szoferzy. Każdy ma imię, twarz, umiejętności, pensję, lojalność i charakter. Rozmowa o pracę,
+      podwyżki, zwolnienia, awanse. Zły kierownik podkrada, dobry sam gasi problemy.
+- [ ] **Obroty:** przychód, towar, pensje, czynsz, łapówki, naprawy i zysk, dzień po dniu, z wykresem. Widać, co zarabia, a co ciągnie w dół.
+- [ ] Ceny i jakość ustawiasz sam: tani tłok albo drogo i elegancko. Od tego zależy, kto przychodzi.
+- [ ] Pięć poziomów wyglądu wnętrza (od rudery do lokalu, o którym piszą w gazecie) i osobne ulepszenia dla każdego rodzaju.
+- [ ] W części firm rośnie też budynek: szyld, neon, elewacja, piętro, dobudówka, rampa, komin, parking.
+- [ ] Firmy pracują na siebie: browar, ciężarówki, bar; tartak, ekipa budowlana, tańsze remonty; drukarnia, etykiety, whisky.
+- [ ] Kłopoty dzieją się naprawdę: pożar, kontrola, strajk, kradzież, konkurencja po drugiej stronie ulicy.
+
+**Rodzaje firm: 24 zamiast 11**
+| Firma | Co daje | Ulepszenia, które widać |
+|---|---|---|
+| Warsztat samochodowy | naprawy, przeróbki aut Rodziny | podnośniki, lakiernia, holownik, druga hala |
+| Restauracja | legalny zysk, miejsce spotkań | kuchnia, ogródek, sala na zapleczu, orkiestra |
+| Piekarnia | mały pewny zysk, szacunek dzielnicy | piec, witryna, wóz dostawczy |
+| Tajny bar | największy zysk przed końcem prohibicji | ukryte drzwi, dłuższy bar, scena, wyjście awaryjne |
+| Klub jazzowy | sława, ważni goście | scena, gwiazda wieczoru, loże, neon |
+| Kasyno | duży zysk, duże ryzyko | ruletka, stoły, sejf, sala dla grubych ryb |
+| Bukmacher | zakłady na walki i wyścigi | telefony, tablica kursów, tylna sala |
+| Hala bokserska | walki, rekruci | ring, trybuny, trener, plakaty |
+| Stajnia wyścigowa | konie i wyścigi | boksy, trener, własny dżokej |
+| Automaty do gry | drobne z całego miasta | więcej maszyn, serwisant, nowe lokale |
+| Kino | legalny zysk, pranie gotówki | dźwięk, neon, balkon, premiery |
+| Hotel | goście, kryjówki, spotkania | hol, piętra, winda, apartament |
+| Browar | piwo, po kwietniu 1933 legalnie | kadzie, butelkownia, rampa, komin |
+| Bimbrownia | whisky | aparatura, beczki, tunel |
+| Port przemytniczy | towar z Kanady | łodzie, dźwig, skrytki, strażnicy |
+| Apteka | whisky na receptę, wtedy legalna | laboratorium, lada, lekarz na etacie |
+| Firma przewozowa | wozi towar, legalny zysk | garaże, ciężarówki, eskorta |
+| Taksówki | zysk i uszy w całym mieście | nowe auta, centrala z telefonistką, postoje |
+| Stacja benzynowa | tanie paliwo dla Rodziny | dystrybutory, myjnia, sklepik |
+| Tartak i ekipa budowlana | tańsze remonty, kontrakty miejskie | piły, żuraw, biuro projektów |
+| Drukarnia | etykiety, papiery, plakaty | prasy, piwnica, własna gazeta |
+| Dom mody | stroje dla ludzi Rodziny | pracownia, wystawa, pokazy |
+| Pralnia | pierze pieniądze | maszyny, wozy, sieć punktów |
+| Lombard i kantor pożyczek | fanty, długi, przysługi | sejf, gablota, windykator |
+
+**Wille i siedziba Rodziny**
+- [ ] Do kupienia od kamienicy, przez rezydencję przy Prairie Avenue, po willę Belmonte i dwór Ravenswood.
+- [ ] Wygląd do wyboru i ulepszania: elewacja, dach, okna, ogrodzenie z bramą, podjazd, ogród, fontanna, basen, oświetlenie.
+- [ ] Style wnętrz: klasyczny, art déco, włoski, myśliwski. Meble, obrazy, kolory ścian, żyrandole.
+- [ ] Pokoje z funkcją: gabinet szefa, sala narad, jadalnia, piwniczka z winem, garaż na kolekcję aut, zbrojownia, tajne przejście.
+- [ ] Służba: kucharka, ogrodnik, szofer, kamerdyner. Rodzina naprawdę tam mieszka i zwraca uwagę na to, jak żyjesz.
+
+**Ochroniarze**
+- [ ] Zatrudniasz konkretnych ludzi: od osiłka spod baru po byłego żołnierza. Doświadczenie, broń, ubranie, lojalność, pensja.
+- [ ] Chodzą za tobą, jadą drugim autem, osłaniają, stoją przy bramie i w firmach. Można ich ustawiać i dawać rozkazy.
+- [ ] Mogą zostać ranni, odejść albo zdradzić. Kto dobrze traktuje ludzi, tego zasłonią własnym ciałem.
+
+**Bajery szefa**
+- [ ] Szofer na telefon, pancerne auto z własnego warsztatu, kolekcja aut, łódź przy molu, koń na torze.
+- [ ] Garnitury na miarę, zegarki, sygnet, laska, cygara, gramofon i płyty.
+- [ ] Przyjęcia w willi, datki na kościół i szpital, własna loża w operze, nazwisko na szyldzie.
+- [ ] Sieć kryjówek z ubraniem, bronią i autem na wymianę. Goniec, który dostarcza wiadomości po mieście.
 
 ## Paczka 6. Akt V i zakończenia
 - [ ] Finał, w którym pomagają ci ci, którym pomogłeś. Kilka zakończeń.
