@@ -25,7 +25,15 @@ V3 r_eye(void) { return g_camPos; }
 #define KX_STR(x) KX_STR2(x)
 #include "render_opad.h" /* funkcje shaderów: deszcz i woda na ziemi */
 #include "render_niebo.h" /* funkcje shaderów: mapa nieba i chmury */
+#include "kx_wear.h"
 #include "render_pokoj.h" /* funkcje shaderów: pokoje w otwartym świecie */
+#define GLSL_DRAPE \
+  "uniform vec4 uDr, uDrA[4], uDrB[4]; /* tkanina na nogach (r_drape): numery kości pół, ile kapsuł, środek w głąb; końce i promienie kapsuł w układzie modelu */\n" \
+  "vec3 drape(mat4 S, vec3 p, vec3 q){ ivec4 id = ivec4(int(aBF.x), int(aBF.z), int(aSk.x), int(aSk.y)); vec4 w = vec4(255.0 - aBF.w - aSk.z - aSk.w, aBF.w, aSk.z, aSk.w); int a = int(uDr.x), b = int(uDr.y); float k = 0.0;\n" \
+  "  for (int i = 0; i < 4; i++) if (id[i] >= a && id[i] <= b) k += w[i]; if (k <= 0.0) return q; k = min(1.0, k/90.0);\n" \
+  "  vec3 n = normalize(mat3(S)*vec3(p.x, 0.0, p.z - uDr.w) + vec3(0.0, 0.0, 1e-5)); float t = 0.0;\n" \
+  "  for (int i = 0; i < int(uDr.z); i++) { vec3 e = uDrB[i].xyz - uDrA[i].xyz, d = q - uDrA[i].xyz; float s = clamp(dot(d, e)/dot(e, e), 0.0, 1.0), R = mix(uDrA[i].w, uDrB[i].w, s); d -= e*s; float h = dot(d, n), c = (dot(d, d) - h*h)/(R*R); if (c < 2.0) t = max(t, (R*sqrt(max(1.0 - c, 0.0)) - h)*(1.0 - smoothstep(1.0, 2.0, c))); }\n" \
+  "  return q + n*(min(t, 0.07)*k); }\n"
 static const char *VS_WORLD =
   "#version 330 core\n"
   "layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in vec3 aUV;\n"
@@ -39,10 +47,11 @@ static const char *VS_WORLD =
   "/* mimika (r_face): wierzchołek z numerem w aSk.xy (bez wag) dodaje różnice kształtów twarzy z tekstury; każda strona twarzy ma własną wagę */\n"
   "uniform sampler2D uMor; uniform int uFN; uniform vec4 uFw[24]; uniform vec4 uFS; /* wiersze na kształt, skala położeń, skala normalnych */\n"
   "out vec3 vPos; out vec3 vNrm; out vec3 vUV; out vec4 vCol; flat out int vFlags; flat out float vL2; out float vMx; /* grunt: druga warstwa i jej udział (VB_BLEND) */\n"
+  GLSL_DRAPE
   "uniform float uLay; /* warstwy na ciele (VERT_LAYER): 1 = rysowana jest postać */\n"
   "uniform float uPix; out vec4 vLn; /* linia na jezdni (VB_LINE): wzór wzdłuż, odległość od osi, pół szerokości, wypełnienie */\n"
   "void main(){\n"
-  "  mat4 M = uModel * skin(); vL2 = aBF.z; vMx = aBF.x > 254.5 ? aBF.w/255.0 : 0.0;\n"
+  "  mat4 Sk = skin(), M = uModel * Sk; vL2 = aBF.z; vMx = aBF.x > 254.5 ? aBF.w/255.0 : 0.0;\n"
   "  vec3 p = aPos; int fl = int(aBF.y);\n"
   "  if ((fl & 16) != 0) p.xz += (sin(uTime*1.3 + aPos.y*2.0 + aPos.z)*0.02 + sin(uTime*3.7 + aPos.x*3.0 + aPos.y)*0.012*uWind)*aPos.y*vec2(1.0, 0.4)*(0.6 + uWind*1.6);\n"
   "  vec3 nr = aNrm; float worn = 1.0; bool fc = false;\n"
@@ -54,7 +63,7 @@ static const char *VS_WORLD =
   "    float cr = 1.0 + ru*(0.6*sin(a) + 0.4*sin(b)), f = k*k; vec3 g = -4.0*k*i2*cr*q + f*ru*(0.6*cos(a)*w1 + 0.4*cos(b)*w2);\n"
   "    p += v*f*cr; nr -= g*dot(v, nr)/max(0.35, 1.0 + dot(v, g)); worn *= 1.0 - 0.45*f*min(1.0, ru*2.0);\n"
   "  }\n"
-  "  vec4 wr = M * vec4(p, 1.0), wp = vec4(wr.xyz + uOrg, 1.0); /* wr: względem oka, dokładne także kilometry od początku układu */\n"
+  "  vec4 wr = uDr.z > 0.5 ? uModel * vec4(drape(Sk, aPos, (Sk*vec4(p, 1.0)).xyz), 1.0) : M * vec4(p, 1.0), wp = vec4(wr.xyz + uOrg, 1.0); /* wr: względem oka, dokładne także kilometry od początku układu */\n"
   "  vPos = wp.xyz; vNrm = mat3(M) * (uND > 0 || fc ? normalize(nr) : nr) * uNS; /* uNS: skala pozioma pomieszczeń (g_spaceK) */ vUV = aUV; if (uGW.x > 0.0) vUV.xy = abs(aNrm.x) > 0.5 ? aPos.zy + vec2(aPos.x > uGX ? 0.0 : 9.0, 0.0) : aPos.xy + vec2(18.0, 0.0);\n"
   "  vCol = vec4(pow(aCol.rgb, vec3(2.2))*worn, aCol.a); vFlags = fl;\n"
   "  vLn = vec4(0.0);\n"
@@ -337,10 +346,11 @@ static const char *VS_SHADOW =
   "layout(location=5) in vec4 aSk; uniform ivec4 uFold;\n"
   "int bi(float f){ int i = int(f); return i < uFold.x ? i : i < uFold.y ? uFold.z : uFold.w; }\n"
   "mat4 skin(){ if (aBF.x > 252.5) return uBones[0]; mat4 M = uBones[bi(aBF.x)]; float a = aBF.w, b = aSk.z + aSk.w; if (a + b > 0.0) { M = M*((255.0 - a - b)/255.0) + uBones[bi(aBF.z)]*(a/255.0); if (b > 0.0) M += uBones[bi(aSk.x)]*(aSk.z/255.0) + uBones[bi(aSk.y)]*(aSk.w/255.0); } return M; }\n"
+  GLSL_DRAPE
   "out vec3 vUV; flat out int vFlags;\n"
   "void main(){ vec3 p = aPos; int fl = int(aBF.y); if ((fl & 16) != 0) p.x += sin(uTime*1.3 + aPos.y*2.0 + aPos.z) * 0.02 * aPos.y;\n"
   "  mat4 M = skin();\n"
-  "  vUV = aUV; vFlags = fl; gl_Position = uVP * uModel * M * vec4(p, 1.0); }\n";
+  "  vUV = aUV; vFlags = fl; gl_Position = uVP * uModel * (uDr.z > 0.5 ? vec4(drape(M, aPos, (M*vec4(p, 1.0)).xyz), 1.0) : M * vec4(p, 1.0)); }\n";
 static const char *FS_SHADOW =
   "#version 330 core\n"
   "in vec3 vUV; flat in int vFlags; uniform sampler2DArray uTex; uniform float uFall; /* opadłe liście nie rzucają cienia */\n"
@@ -642,7 +652,7 @@ static struct {
   unsigned mirFbo, mirTex, mirDepth, mirProg, mirVao, mirVbo; int mirW, mirH, mirOn, mirOk; float mirT; /* lusterko (r_mirror_*) */
   unsigned water, waUnd, waVao, waVbo, waIbo, waMap, waLv, waRip, waFbo, waTex, waDep, waQ; int waTier, waGen, waOn, waQon, waSeen, waCopyW, waCopyH; float waAt, waDry[16][4]; int waNd; /* woda (render_woda.h) */
   int smCasc;                  /* bieżąca kaskada + 1 podczas przebiegu cieni */
-  int smModel, smBones, smFold, wFold, wLay; float fall;
+  int smModel, smBones, smFold, wFold, wLay, wDr, wDrA, wDrB, smDr, smDrA, smDrB; float fall;
   /* drugi widok w kadrze (r_portal_*) */
   int grOn; /* trawa (render_trawa.h) */
   int poOn; unsigned poProg, poVao, poVbo; REnv poEnv; V3 poCam; M4 poView, poProj, poVP; float poRight[3], poUp[3], poK, poNight; int poSky;
@@ -773,7 +783,7 @@ static void world_program(void) {
   if (R.world) { glDeleteProgram(R.world); uloc_forget(); }
   R.world = compile(VS_WORLD, fs, "world"); { unsigned b = glGetUniformBlockIndex(R.world, "Mater"); if (b != 0xFFFFFFFFu) glUniformBlockBinding(R.world, b, 0); } R.worldTier = t; R.nsK = 0; free(fs);
   unsigned w = R.world;
-  R.wVP = uloc(w, "uVP"); R.wOrg = uloc(w, "uOrg"); R.wModel = uloc(w, "uModel"); R.wNS = uloc(w, "uNS"); R.wBones = uloc(w, "uBones"); R.wFold = uloc(w, "uFold"); R.wLay = uloc(w, "uLay"); R.wTime = uloc(w, "uTime");
+  R.wVP = uloc(w, "uVP"); R.wOrg = uloc(w, "uOrg"); R.wModel = uloc(w, "uModel"); R.wNS = uloc(w, "uNS"); R.wBones = uloc(w, "uBones"); R.wFold = uloc(w, "uFold"); R.wLay = uloc(w, "uLay"); R.wDr = uloc(w, "uDr"); R.wDrA = uloc(w, "uDrA"); R.wDrB = uloc(w, "uDrB"); R.wTime = uloc(w, "uTime");
   R.wTex = uloc(w, "uTex"); R.wCam = uloc(w, "uCam"); R.wNL = uloc(w, "uNL"); R.wLPos = uloc(w, "uLPos"); R.wLCol = uloc(w, "uLCol"); R.wLDir = uloc(w, "uLDir");
   R.wAmbSky = uloc(w, "uAmbSky"); R.wAmbGround = uloc(w, "uAmbGround"); R.wSunDir = uloc(w, "uSunDir"); R.wSunCol = uloc(w, "uSunCol");
   R.wFogCol = uloc(w, "uFogCol"); R.wFogDens = uloc(w, "uFogDens"); R.wWet = uloc(w, "uWet"); R.wExp = uloc(w, "uExposure");
@@ -807,7 +817,7 @@ int r_init(void) {
   R.cone = compile(VS_CONE, FS_CONE, "cone");
   R.puff = compile(VS_PUFF, FS_PUFF, "puff");
   R.shadow = compile(VS_SHADOW, FS_SHADOW, "shadow"); opad_init();
-  R.smModel = uloc(R.shadow, "uModel"); R.smBones = uloc(R.shadow, "uBones"); R.smFold = uloc(R.shadow, "uFold");
+  R.smModel = uloc(R.shadow, "uModel"); R.smBones = uloc(R.shadow, "uBones"); R.smFold = uloc(R.shadow, "uFold"); R.smDr = uloc(R.shadow, "uDr"); R.smDrA = uloc(R.shadow, "uDrA"); R.smDrB = uloc(R.shadow, "uDrB");
   glGenVertexArrays(1, &R.coneVao);
   glGenBuffers(1, &R.coneVbo);
   glBindVertexArray(R.coneVao);
@@ -1552,6 +1562,8 @@ void r_face(const float *w, int n, const float *wrinkle, float flush, float k) {
 }
 static int skinLayers;
 void r_skin_layers(int lining) { skinLayers = 1 + (lining != 0); }
+static KxDrape drapeNow;
+void r_drape(const KxDrape *d) { drapeNow = *d; }
 void r_draw_skin(const GMesh *m, const M4 *model, const M4 *bones, int nb, int mid, int a, int b, uint32_t tint) {
   if (!m || !m->n) return;
   int bl = R.smCasc ? R.smBones : R.wBones, fl = R.smCasc ? R.smFold : R.wFold, fold = nb < KX_MAX_BONES && (a || b);
@@ -1559,7 +1571,9 @@ void r_draw_skin(const GMesh *m, const M4 *model, const M4 *bones, int nb, int m
   glUniformMatrix4fv(bl, nb > KX_MAX_BONES ? KX_MAX_BONES : nb, GL_FALSE, bones[0].m);
   int lay = R.smCasc ? 0 : skinLayers; skinLayers = 0;
   if (lay) { glUniform1f(R.wLay, KX_LAYER_STEP); if (lay > 1) glDisable(GL_CULL_FACE); }
-  r_draw(m, model, tint);
+  int dr = drapeNow.n, ul = R.smCasc ? R.smDr : R.wDr;
+  if (dr) { glUniform4f(ul, (float)drapeNow.first, (float)drapeNow.last, (float)dr, drapeNow.cz); glUniform4fv(R.smCasc ? R.smDrA : R.wDrA, dr, drapeNow.a[0]); glUniform4fv(R.smCasc ? R.smDrB : R.wDrB, dr, drapeNow.b[0]); }
+  drapeNow.n = 0; r_draw(m, model, tint); if (dr) glUniform4f(ul, 0, 0, 0, 0);
   if (lay) { glUniform1f(R.wLay, 0); if (lay > 1) glEnable(GL_CULL_FACE); }
   if (fold) glUniform4i(fl, KX_MAX_BONES, KX_MAX_BONES, 0, 0);
   if (FC.on && !R.smCasc) { glUniform1i(R.wFN, 0); FC.on = 0; }

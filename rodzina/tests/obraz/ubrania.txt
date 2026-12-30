@@ -1,0 +1,6 @@
+log ubrania: warstwy bez prześwitów (budowa BUDOWA)
+debug free
+debug warp chicago 1402 1340 1
+wait 10
+shot
+debug przeswity BUDOWA

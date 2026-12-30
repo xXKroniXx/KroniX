@@ -349,7 +349,7 @@ int autosave_indicator(void); /* >0: pokaż ikonę zapisu */
 int load_game(void);
 void hero_new(void);
 
-enum { MODE_TITLE, MODE_WORLD, MODE_BATTLE, MODE_MENU, MODE_SHOP, MODE_GAMEOVER, MODE_ENDING, MODE_TYCOON, MODE_TRAVEL, MODE_PLAN, MODE_GARAGE, MODE_INV, MODE_COURT };
+enum { MODE_TITLE, MODE_WORLD, MODE_BATTLE, MODE_MENU, MODE_SHOP, MODE_GAMEOVER, MODE_ENDING, MODE_TYCOON, MODE_TRAVEL, MODE_PLAN, MODE_GARAGE, MODE_INV, MODE_COURT, MODE_FIT };
 extern int g_mode;
 extern long g_frame;
 void game_set_mode(int m);
@@ -889,6 +889,7 @@ void people_rail_set(int i, V3 at, float yaw, int pose, int jump);
 int people_rail_at(int i, V3 *at, float *yaw);
 void weapons_dress(void);                                  /* rękawy bohatera po zmianie ubrania */
 /* stroje.c: garderoba bohatera */
+void fit_update(void); void fit_draw(void); void fit_world_draw(int shadow); void fit_light(void); int fit_cam(RCam *cam); void fit_debug(const char *a, int v); int stroj_proba(int ile); /* przymierzalnia: postać stoi w grze, a zmiany widać od razu */
 int stroj_klasa(void);                                     /* 0 robociarz .. 4 najlepszy dom mody */
 int stroj_ile(void); const char *stroj_nazwa(int k); int stroj_mam(int k);
 void stroj_daj(int k); void stroj_zaloz(int k); void stroj_update(void); void stroj_szafa(void); void stroj_sklep(const char *kto, const char *co, int gdzie);

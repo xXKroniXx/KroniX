@@ -21,6 +21,7 @@ void kxp_normal(float strength);   /* siła normalnych liczonych z kxp_hgt przy 
  * mean: docelowa średnia barwa (0 = barwa skanu); detail < 0: podmień płótno, 0..1: domieszaj strukturę
  * skanu do tego, co już narysowano; rep: ile razy powtórzyć skan w warstwie. Zwraca 0, gdy skanu nie ma. */
 void kxp_scan_saturation(float k); /* 0..1 dla następnego kxp_scan z kolorem docelowym: tłumi obce barwy zdjęcia (ruda ziemia, liście) */
+void kxp_scan_even(float k); /* 0..1 dla następnego kxp_scan: usuwa plamy i zagniecenia większe niż splot (tkaniny ubrań) */
 int kxp_scan(const char *name, uint32_t mean, float detail, int rep, float nstr);
 unsigned kxp_normals(void);        /* tablica normalnych (RG8) utworzona razem z warstwami */
 unsigned kxp_layers_finish(const char *dumpPpm); /* wysyła na GPU (0 bez kontekstu GL) */

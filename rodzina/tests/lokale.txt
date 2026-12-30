@@ -94,12 +94,30 @@ wait 60
 press a
 wait 40
 press a
-wait 60
+wait 40
+# przymierzalnia: płaszcz na próbę, rezygnacja, a potem zakup
+expect mode 13
+press down
+wait 5
+press right
+wait 20
+press b
+wait 20
+expect mode 1
+expect UB_PLASZCZ 0
+debug kasa 9000
+debug ubranie otworz 2
+wait 20
+press down
+wait 5
+press right
+wait 20
 press a
 wait 40
-press a
-wait 60
-expect STROJ 1
+expect mode 1
+expect UB_PLASZCZ 35
+debug ubranie komplet 0
+expect UB_PLASZCZ 0
 # salon: auto na własność
 debug lokal miejsce salon_aut 1.5
 wait 30
@@ -140,7 +158,7 @@ wait 200
 expect mode 1
 expect mieszkan 1
 expect wlasne 1
-expect STROJ 1
+expect UB_SPODNIE 40
 debug time 20
 debug lokal miejsce czynszowka 1.6
 wait 30

@@ -1061,7 +1061,7 @@ static void draw_scene(int what) {
   r_tag("ulica"); streetlife_draw();
   r_tag("działki"); if (S.maps[W.map].city) { lots_draw(); station_draw(); }
   r_tag("postacie");
-  scena_hero_draw();
+  scena_hero_draw(); fit_world_draw(what == 1);
   domy_draw();
   if (nlineup) draw_lineup();
   if (dbgMan.type >= 0) {
@@ -1076,7 +1076,7 @@ static void draw_scene(int what) {
 
 static void scene_lights(const MapDef *m) {
   int night = m->interior ? m->night : g_nightK > 0.45f;
-  city_lights(g_time); combat_lights(); cars_lights(night); streetlife_lights(night); domy_lights(); wyrok_lights(); scena_lights(); patrol_lights();
+  city_lights(g_time); combat_lights(); cars_lights(night); streetlife_lights(night); domy_lights(); fit_light(); wyrok_lights(); scena_lights(); patrol_lights();
 }
 /* pokój po drugiej stronie drzwi (po side_push): bez fizyki, więc rzeczy stoją tam, gdzie je zostawiono */
 static void side_scene(int what) {
@@ -1119,7 +1119,7 @@ void world_draw(void) {
   float ey = camY + cb + jump; /* pływak trzyma głowę nad falą: oko tuż pod powierzchnią dawało zielony pas na dole obrazu; w nurkowaniu po skoku nic się nie zmienia */
   if (plyw_on()) { float top = kxwa_h(cx, cz) + 0.085f, d = top - ey; if (d > 0 && d < 0.40f) { float k = CLAMP((d - 0.18f) / 0.22f, 0, 1); ey = top - d * k * k * (3 - 2 * k); } }
   RCam cam = {v3(cx, ey, cz), W.yaw, W.pitch, (float)g_cfg.fov * (1 - 0.24f * combat_aim())};
-  int scene = (!scena_on() && patrol_cam(&cam)) || scena_cam(&cam) || garage_cam(&cam), driving = scene || cars_camera(&cam, a) || streetlife_ride_cam(&cam, a);
+  int scene = (!scena_on() && patrol_cam(&cam)) || scena_cam(&cam) || garage_cam(&cam) || fit_cam(&cam), driving = scene || cars_camera(&cam, a) || streetlife_ride_cam(&cam, a);
   if (scene) cam.roll = 0;
   if (!scene && (akcja_cam(&cam) || sen_cam(&cam))) driving = 1;
   if (dbgCamOn) { cam.pos = v3(dbgCam[0], dbgCam[1], dbgCam[2]); cam.yaw = dbgCam[3]; cam.pitch = dbgCam[4]; driving = 1; }

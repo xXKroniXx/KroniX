@@ -50,8 +50,24 @@ void kxp_layers_begin(int n) {
 }
 static float scanSat = 1;
 void kxp_scan_saturation(float k) { scanSat = k; } /* na następny skan: 1 = kolory zdjęcia, 0 = sam odcień docelowy */
+static float scanEven;
+void kxp_scan_even(float k) { scanEven = k; } /* na następny skan: 1 = bez plam większych niż splot */
+/* odejmuje od obrazu jego rozmytą wersję (zawijaną na brzegach): zostaje sam splot, znikają zagniecenia i cienie ze zdjęcia */
+static void even(uint8_t *px, int ch, float k) {
+  const int R = N / 26; float *a = (float *)malloc(sizeof(float) * N * N), *b = (float *)malloc(sizeof(float) * N * N);
+  for (int q = 0; q < ch; q++) {
+    double av = 0; for (int i = 0; i < N * N; i++) { a[i] = px[i * 3 + q]; av += a[i]; } av /= N * N;
+    for (int pass = 0; pass < 4; pass++) { /* dwa razy w poziomie i w pionie */
+      for (int l = 0; l < N; l++) { double s = 0; for (int t = -R; t <= R; t++) s += pass & 1 ? a[(t & (N - 1)) * N + l] : a[l * N + (t & (N - 1))];
+        for (int t = 0; t < N; t++) { int o = pass & 1 ? t * N + l : l * N + t, in = (t + R + 1) & (N - 1), ou = (t - R) & (N - 1); b[o] = (float)(s / (2 * R + 1)); s += pass & 1 ? a[in * N + l] - a[ou * N + l] : a[l * N + in] - a[l * N + ou]; } }
+      float *z = a; a = b; b = z;
+    }
+    for (int i = 0; i < N * N; i++) { float v = px[i * 3 + q] - k * (a[i] - (float)av); px[i * 3 + q] = (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v + 0.5f); }
+  }
+  free(a); free(b);
+}
 int kxp_scan(const char *name, uint32_t mean, float detail, int rep, float nstr) {
-  float sat = scanSat; scanSat = 1;
+  float sat = scanSat, ev = scanEven; scanSat = 1; scanEven = 0;
   char fn[64];
   int len = 0, w = 0, h = 0, w2 = 0, h2 = 0;
   snprintf(fn, sizeof fn, "%s_c.jpg", name);
@@ -61,6 +77,7 @@ int kxp_scan(const char *name, uint32_t mean, float detail, int rep, float nstr)
   d = kxp_asset ? kxp_asset(fn, &len) : NULL;
   uint8_t *n = kx_jpg(d, len, &w2, &h2, 3);
   if (!c || !n || w != N || h != N || w2 != N || h2 != N) { kx_jpg_free(c); kx_jpg_free(n); return 0; }
+  if (ev > 0) { even(c, 3, ev); even(n, 2, ev); }
   double m[3] = {0, 0, 0};
   for (int i = 0; i < N * N; i++) for (int k = 0; k < 3; k++) m[k] += c[i * 3 + k];
   float av[3], k3[3], lum;

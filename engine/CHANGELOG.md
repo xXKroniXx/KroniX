@@ -2,6 +2,17 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## 2.8.0 — szafa
+**Ubrania w osobnych, pełnych częściach (`kx_wear`, `kxwe_*`)**
+* Szafa jednej budowy ciała to zbiór całych rzeczy (koszula z kołnierzem i mankietami, kamizelka, marynarka, płaszcz), każda uszyta raz.
+  `kxwe_compose` składa dowolny zestaw w chwilę: rzecz spodnia przechodzi w układ „pod wierzchnią”, zasłonięte miejsca znikają, a na brzegach zostaje cień.
+  Dziesiątki strojów mieszczą się w pamięci jednego, a gracz może ubierać postać część po części.
+* `KxDrape` / `r_drape`: poły płaszczy i spódnice układają się na nogach w biegu i na siedząco, w obrazie i w cieniu. Jedna funkcja w shaderze, bez symulacji.
+* **Kontrola jakości wbudowana w silnik:** `kxwe_poke` liczy punkty obrazu, w których spodnia warstwa wychodzi spod wierzchniej, a `kxwe_gap` szuka dziur po wyciętych miejscach.
+  Gra sprawdza tak każdy zestaw w czternastu pozach, z sześciu stron, przy każdym uruchomieniu testów.
+**Tkaniny (`kxp_scan_even`)**
+* Skan materiału bez plam i zagnieceń ze zdjęcia: zostaje sam splot, więc garnitur jest równy, a nie zamszowy.
+
 ## 2.7.0 — miasto z bliska
 **Ulice (`kx_road`)**
 * `kxr_rail`: szyny w jezdni z prawdziwymi łukami, także przez skrzyżowania. Kolejne linie jadą po wspólnym torze i nigdzie nie krzyżują się na skos.

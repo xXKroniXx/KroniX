@@ -302,6 +302,36 @@ class Szata:
                 best = (q, L)
         return np.array(best[1])
 
+    def dense(self, loop, d):
+        """brzeg bez długich odcinków: dłuższe niż d dostają punkty pośrednie. Zwraca nowy brzeg po kolei"""
+        out, F, T, par = [], [], self.T, []
+        n = len(self.P)
+        key = {}
+        for i, f in enumerate(T.tolist()):
+            for j in range(3):
+                key[f[j], f[(j + 1) % 3]] = i, f[(j + 2) % 3]
+        rm = np.zeros(len(T), bool)
+        for a, b in zip(loop.tolist(), np.roll(loop, -1).tolist()):
+            out.append(a)
+            m = int(np.linalg.norm(self.P[a] - self.P[b]) / d)
+            if m < 1:
+                continue
+            i, c = key[a, b]
+            if rm[i]:  # trójkąt już podzielony od innej krawędzi
+                continue
+            rm[i] = True
+            q = [a, *range(n, n + m), b]; n += m
+            par += [(a, b, x / (m + 1)) for x in range(1, m + 1)]
+            out += q[1:-1]
+            F += [[u, v, c] for u, v in zip(q, q[1:])]
+        if par:
+            a, b, x = (np.array(v) for v in zip(*par))
+            for k in ('P', 'G', 'axis', 'along', 'c', 'arm', 'leg', *self.extra):
+                v = getattr(self, k); xx = x.reshape(-1, *([1] * (v.ndim - 1)))
+                setattr(self, k, np.concatenate([v, v[a] * (1 - xx) + v[b] * xx]))
+            self.T = np.r_[T[~rm], np.array(F)]
+        return np.array(out)
+
     def skirt(self, loop, ys, shape):
         """dół (poły, spódnica) doszyty do brzegu loop; shape(j, x, z): obrys wiersza j dla punktów brzegu"""
         n0, n, t = len(self.P), len(loop), self.t
@@ -326,9 +356,33 @@ class Szata:
         S = np.zeros((len(y), 24))
         k = smooth(t.yhip + 0.035, t.yhip - 0.05, y); l = smooth(-0.035, 0.035, self.P[:, 0])
         S[:, SKIRT_L], S[:, SKIRT_R], S[:, PELVIS] = k * l, k * (1 - l), 1 - k
+        kn = t.b.piv[SHIN_L]  # tył poniżej kolana leży na łydce: gdy noga się zgina, unosi materiał, zamiast przez niego przechodzić
+        c = 0.82 * smooth(kn[1] + 0.030, kn[1] - 0.060, y) * smooth(0.040, -0.040, self.P[:, 2] - kn[2])
+        l2 = smooth(-0.045, 0.045, self.P[:, 0])
+        S[:, SHIN_L], S[:, SHIN_R] = c * k * l2, c * k * (1 - l2)
+        S[:, SKIRT_L] *= 1 - c; S[:, SKIRT_R] *= 1 - c
         q = (smooth(t.yhip + 0.085, t.yhip + 0.035, y) * (self.arm.max(1) < 0.4))[:, None]
         self.G = self.G * (1 - q) + S * q
         return id_
+
+    def okryj(self, P, F, y1, luz=0.0030):
+        """poły leżą na spodniach (P, F), a nie w nich: poniżej y1 materiał odsuwa się na zewnątrz tyle, ile trzeba, łagodnie na boki"""
+        m = trimesh.Trimesh(P, F, process=False)
+        i = np.flatnonzero((self.P[:, 1] < y1) & (self.arm.max(1) < 0.4))
+        cx, cz = self.mid(self.P[i, 1])
+        D = np.c_[self.P[i, 0] - cx, np.zeros(len(i)), self.P[i, 2] - cz]
+        D /= np.maximum(np.linalg.norm(D, axis=1, keepdims=True), 1e-9)
+        loc, ray, _ = m.ray.intersects_location(self.P[i] + D * 0.12, -D, multiple_hits=False)
+        q = np.zeros(len(self.P)); h = 0.12 - np.linalg.norm(loc - (self.P[i] + D * 0.12)[ray], axis=1)
+        q[i[ray]] = np.where(h > -0.05, h + luz, 0)
+        q = np.maximum(q, 0)
+        A, d = self.lap()
+        r = q.copy()
+        for _ in range(30):
+            r = np.maximum((A @ r) / np.ravel(d), q)
+        w = np.zeros((len(self.P), 3)); w[i] = D
+        self.P = self.P + w * (r * smooth(y1, y1 - 0.02, self.P[:, 1]))[:, None]
+        return q.max()
 
     def sim(self, sdf, **kw):
         """układanie; tułów i poły nie widzą rąk, więc o nie nie zaczepiają"""
@@ -419,7 +473,7 @@ class Szata:
             for ix in np.ndindex(a.shape):
                 q = []
                 for i in (i0[ix], i0[ix] + 1):
-                    u = np.interp(a[ix], s[i], np.arange(nth + 1)); k = min(int(u), nth - 1); e = u - k
+                    u = np.interp((a[ix] - s[i, 0]) % (s[i, -1] - s[i, 0]) + s[i, 0], s[i], np.arange(nth + 1)); k = min(int(u), nth - 1); e = u - k
                     q.append(np.r_[P[i, k] * (1 - e) + P[i, k + 1] * e, N[i, k] * (1 - e) + N[i, k + 1] * e])
                 q = q[0] * (1 - w[ix]) + q[1] * w[ix]
                 out[ix] = q[:3] + q[3:] / max(np.linalg.norm(q[3:]), 1e-9) * off[ix]
@@ -439,8 +493,8 @@ class Szata:
         return g(i) * (1 - w) + g(i + 1) * w
 
     # ---- zapis
-    def emit(self, slot, fab, lods, lip=0.0026, sh=1.0, seam=True, legs=False):
-        """dodaje warstwę do zbieracza: UV wzdłuż nitki, szew rękawa, grubość brzegu, trzy poziomy szczegółu"""
+    def emit(self, slot, fab, lods, lip=0.0026, sh=1.0, seam=True, legs=False, memo=None):
+        """dodaje warstwę do zbieracza: UV wzdłuż nitki, szew rękawa, grubość brzegu, trzy poziomy szczegółu; memo: ta sama siatka w drugim układzie dostaje te same trójkąty"""
         from heads import decimate
         t, P, T, R0, cu = self.t, self.P, self.T, self.R0, self.cu
         N = self.N
@@ -459,7 +513,9 @@ class Szata:
         for L in lods:
             if not L:
                 FL.append(None); continue
-            F = decimate(P, T, L)
+            F = memo[L] if memo and L in memo else decimate(P, T, L)
+            if memo is not None:
+                memo[L] = F
             if os.environ.get('GADAJ'):
                 print('   ', slot, len(T), '->', len(F), 'cel', L)
             b = edge(F) if b is None else b

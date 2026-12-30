@@ -39,6 +39,13 @@ for g in 0 1 2 3; do
     timeout 120 ../kronix_test --render --size 64 36 --script s.txt >out 2>&1 ) &
 done
 wait
+# ubrania warstwami: czternaście póz, sześć stron, każda budowa ciała osobno; spod wierzchniej części nic nie wychodzi, nigdzie nie ma dziury, a każdy losowy zestaw da się złożyć
+for b in m0 m1 m2 d; do
+  ( mkdir -p "$TMP/ubrania.$b" && cd "$TMP/ubrania.$b" && { sed "s/BUDOWA/$b/" "$ROOT/tests/obraz/ubrania.txt"; [ "$b" = m0 ] && echo "expect stroje 0"; echo quit; } >s.txt &&
+    LP_NUM_THREADS=1 timeout 300 ../kronix_test --render --size 160 90 --script s.txt --frames 4000 >out 2>&1 ) &
+done
+wait
+wait
 # ruch uliczny i piesi w trzech dzielnicach: nikt nie jedzie na czerwonym ani nie chodzi po jezdni
 for p in "1842 1396" "1250 1012" "1700 2323"; do
   ( d="$TMP/ruch.${p% *}"; mkdir -p "$d" && cd "$d" && { cat "$ROOT/tests/miasto/ruch.txt"; echo "debug warp chicago $p 1"; echo "wait 5"; echo "debug ruch 1"; echo "wait 2405"; echo "debug ruch 0"; echo quit; } >s.txt &&
@@ -57,6 +64,8 @@ for t in tests/*.txt; do
   echo "$n: ukończono $ok/$N"; [ "$ok" = "$N" ] || bad=1
 done
 if grep -q "OK   stawy" "$TMP/stawy/out"; then echo "stawy: $(sed -n 's/^\[stawy\] //p' "$TMP/stawy/out" | tail -1)"; else echo "stawy: BŁĄD"; grep "ŹLE" "$TMP/stawy/out" | head -8; bad=1; fi
+zle=$(cat "$TMP"/ubrania.*/out | grep -c "ŹLE\|nie da się\|BŁĄD"); ile=$(cat "$TMP"/ubrania.*/out | sed -n 's/^\[przeswity\] zestawów: \([0-9]*\),.*/\1/p' | awk '{ s += $1 } END { print s + 0 }')
+echo "ubrania: $zle prześwitów i dziur w $ile zestawach"; [ "$zle" = 0 ] && [ "$ile" -ge 100 ] && grep -q "OK   stroje" "$TMP/ubrania.m0/out" || { bad=1; cat "$TMP"/ubrania.*/out | grep "ŹLE\|nie da się\|BŁĄD" | head -8; }
 zle=$(cat "$TMP"/kabina.*/out | grep -c "ŹLE"); typy=$(cat "$TMP"/kabina.*/out | grep -c "^\[kabina\] prze")
 echo "kabiny: $zle przenikań w $typy autach"; [ "$zle" = 0 ] && [ "$typy" = 20 ] || { bad=1; cat "$TMP"/kabina.*/out | grep "ŹLE" | head -8; }
 if grep -hiE "^(shader|link) .*error" "$TMP"/stawy/out "$TMP"/kabina.*/out | sort -u | grep .; then echo "shadery: BŁĄD"; bad=1; fi

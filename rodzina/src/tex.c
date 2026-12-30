@@ -1402,6 +1402,7 @@ void tex_generate(void) {
     const Mat *mt = mat_of(L);
     r_set_material(L, mt ? mt->mul : 1, mt ? mt->nrm : 1, mt ? mt->kind : MK_PLAIN, mt ? mt->macro : 0);
     if (L == L_DIRT) kxp_scan_saturation(0.30f); else if (L == L_GRASS) kxp_scan_saturation(0.40f); else kxp_scan_saturation(1); /* ruda ziemia i jesienne liście z oryginałów dawały czerwone plamy */
+    if (L == L_CLOTH || L == L_TWEED || L == L_HERRINGBONE || L == L_PINSTRIPE) kxp_scan_even(0.9f); else kxp_scan_even(0); /* wełna ma być równa: plamy ze zdjęcia robiły z garnituru zamsz */
     if (mt && mt->scan && mt->detail < 0 && kxp_scan(mt->scan, mt->mean, -1, mt->rep, mt->nscan)) { kxp_layer_store(L); continue; }
     switch (L) {
       case L_WHITE: t_white(); break;

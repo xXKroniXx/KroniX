@@ -1,6 +1,7 @@
 /* KroniX Engine — Renderer GPU (OpenGL 3.3 core): matematyka, budowanie siatek, oświetlenie, postprocess, UI 2D. */
 #ifndef RENDER_H
 #define RENDER_H
+#include "kx_wear.h"
 #include <math.h>
 #include <stdint.h>
 
@@ -265,6 +266,7 @@ void r_draw_skin(const GMesh *m, const M4 *model, const M4 *bones, int nbones, i
 #define VERT_LAYER(tex, order) ((float)(tex) + (float)(order) / 32.0f)
 #define KX_LAYER_STEP 0.00052f /* odstęp jednego stopnia kolejności w jednostkach świata (ok. 1 mm), z bliska */
 void r_skin_layers(int lining);
+void r_drape(const KxDrape *d); /* przed r_draw_skin: poły i spódnica układają się na nogach zamiast w nie wchodzić (kx_wear) */
 /* Mimika (kx_face): wspólny dla wszystkich głów zestaw kształtów. d = nch * nv * 6 liczb: różnica położenia i normalnej (snorm16), ps i ns = ich skale.
  * Wierzchołek siatki wskazuje swój kształt numerem i+1 w pierwszych dwóch bajtach atrybutu kości 3-4 (młodszy, starszy) przy zerowych wagach.
  * r_face działa na następne r_draw_skin: w = n czwórek {kształt, waga lewej (x > 0), waga prawej strony, -}, wrinkle = siła zmarszczek w czterech strefach

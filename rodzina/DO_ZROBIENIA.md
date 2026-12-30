@@ -138,14 +138,15 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
 - [ ] **Bogatsze wnętrza** (życzenie z testów): ostre tekstury mebli i drobiazgów (słoje drewna, obicia, mosiądz, ceramika, dywany, tapety), po kilka
       odmian każdego mebla od rudery do rezydencji. Każde mieszkanie ma własny zestaw: styl, drewno, tapeta, obrazy, dywan, bałagan albo porządek,
       ślady życia tych, którzy w nim mieszkają. Dwa sąsiednie mieszkania nigdy nie wyglądają tak samo.
-- [ ] **Ubrania w osobnych, pełnych warstwach** (życzenie z testów). Koszula to jedna całość z kołnierzem, mankietami i plisą, marynarka druga, kamizelka
-      i płaszcz następne. Każdą zakłada się i zdejmuje osobno.
-      - Podwójne kołnierze już zniknęły (zrobione w etapie 2): kołnierz należy do jednej rzeczy, a klapy marynarki układają się na nim.
-      - Rzecz spodnia dopasowuje się do wierzchniej: pod marynarką koszula przylega do ciała, więc postać prawie nie grubieje i nigdzie nic nie prześwituje.
-      - Automatyczne sprawdzenie w silniku: wszystkie zestawy w ruchu, licznik miejsc, w których spodnia warstwa wychodzi na wierzch. Ma być zero.
-- [ ] **Przymierzalnia zamiast osobnej zakładki**: w sklepie z ubraniami i u krawca bohater staje przed lustrem, kamera pokazuje całą
-      jego postać w tym wnętrzu, a wybrany strój od razu jest na nim. Obrót postaci myszą, cena i nazwa małym drukiem obok, sprzedawca
-      komentuje, w lustrze widać odbicie. Kupno albo odejście bez wychodzenia ze sceny. (życzenie z testów)
+- [x] **Ubrania w osobnych, pełnych warstwach** (życzenie z testów). Koszula to jedna całość z kołnierzem, mankietami i plisą, marynarka druga, kamizelka
+      i płaszcz następne. Każdą zakłada się i zdejmuje osobno: 64 rzeczy w dziesięciu miejscach, do tego rozpięty kołnierzyk, podwinięte rękawy, rozpięta marynarka.
+      - Rzecz spodnia dopasowuje się do wierzchniej: pod marynarką koszula przylega do ciała, więc postać nie grubieje.
+      - Automatyczne sprawdzenie w silniku: 110 zestawów, 14 póz, sześć stron. Zero prześwitów i zero dziur, sprawdzane przy każdych testach.
+      - Poły płaszczy i sukienki układają się na nogach w biegu i na siedząco. Zniknęły plamy na garniturach i odstające biodra płaszczy.
+- [x] **Przymierzalnia w grze** (życzenie z testów): bohater stoi tam, gdzie jest, kamera pokazuje go z przodu, a każda zmiana jest od razu na nim.
+      Kadr sam przechodzi na głowę, tułów, nogi albo całą postać, myszą obraca się postać, kółkiem przybliża. Płaci się dopiero za to, w czym się wychodzi.
+      Krawiec, konfekcja, dom mody, sklep z używanymi rzeczami i kapelusznik mają różny towar. Ta sama szafa działa w domu.
+      Do dołożenia przy bogatszych wnętrzach: prawdziwe lustro w sklepie i komentarze sprzedawcy.
 - [ ] **Zakupy, siatka i lodówka** (życzenie z testów). Jedzenie jest rzeczą, którą się niesie, a nie cyfrą w ekwipunku:
       - *W sklepie dwie drogi.* "Na teraz": jedna bułka, butelka mleka, lemoniada od razu do ręki. Je się i pije z animacją, resztkę można wyrzucić
         do kosza. "Do siatki": sprzedawca pakuje wybrane rzeczy, liczy raz, a bohater dostaje siatkę, w której widać, co kupił.

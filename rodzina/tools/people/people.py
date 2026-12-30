@@ -18,6 +18,7 @@ import trimesh
 from scipy.spatial import cKDTree
 
 import kosci
+import szafa
 import tailor as T
 from body import (ARM_L, ARM_R, FORE_L, FORE_R, HAIR, HAND_L, HAND_R, HEAD, JAW, LEG_L, LID, NECK, Body, base)
 from heads import WOODB, Head, canon, decimate, head_uv, tris
@@ -43,36 +44,32 @@ def P(body, fit, face, old, hair='men', hat=None, iris=PIW, weight=None, sex=1, 
     return o
 
 
-S = lambda **k: (T.suit, k)
-V = lambda **k: (T.vest, k)
-R = lambda **k: (T.shirt, k)
-C = lambda **k: (T.coat, k)
-D = lambda **k: (T.dress, k)
+D = lambda **k: (T.dress, k)  # kobiety i mundury: strój szyty w całości; mężczyźni: zestaw części z szafy (szafa.py)
 ASIA = {'asian': 1.0}
 CAST = {
-    'vincenzo': P('m1', S(three=True), M1, 0.18, hat='fedora', tilt=(.05, .03), amp=0.15, headscale=1.0, detail={'chin/chin-width-incr': .25, 'chin/chin-prominent-incr': .25, 'cheek/lr-cheek-bones-incr': .45, 'eyebrows/eyebrows-angle-down': .35, **IT}),
-    'vincenzo_c': P('m1', S(three=True), M1, 0.18, hat='cap', tilt=(.05, .03), amp=0.15, headscale=1.0, like='vincenzo'),
-    'vincenzo_n': P('m1', S(three=True), M1, 0.18, amp=0.15, headscale=1.0, like='vincenzo'),
+    'vincenzo': P('m1', 'kosz+krawat+kam+mar+posz', M1, 0.18, hat='fedora', tilt=(.05, .03), amp=0.15, headscale=1.0, detail={'chin/chin-width-incr': .25, 'chin/chin-prominent-incr': .25, 'cheek/lr-cheek-bones-incr': .45, 'eyebrows/eyebrows-angle-down': .35, **IT}),
+    'vincenzo_c': P('m1', 'kosz+krawat+kam+mar+posz', M1, 0.18, hat='cap', tilt=(.05, .03), amp=0.15, headscale=1.0, like='vincenzo'),
+    'vincenzo_n': P('m1', 'kosz+krawat+kam+mar+posz', M1, 0.18, amp=0.15, headscale=1.0, like='vincenzo'),
     # ---- nowa fabuła
-    'wujek': P('m1', C(), M3, 0.55, 'men', hat='fedora', must='chevron', iris=ORZ, weight=0.60, tilt=(.05, .02), detail={'nose/nose-hump-incr': .55, 'nose/nose-volume-incr': .35, 'mouth/mouth-angles-up': .35, 'cheek/lr-cheek-volume-incr': .25}),
-    'wujek_w': P('m1', V(), M3, 0.55, 'men', must='chevron', iris=ORZ, weight=0.60, like='wujek', detail={'nose/nose-hump-incr': .55, 'nose/nose-volume-incr': .35, 'mouth/mouth-angles-up': .35, 'cheek/lr-cheek-volume-incr': .25}),
+    'wujek': P('m1', 'kosz+krawat+plaszcz', M3, 0.55, 'men', hat='fedora', must='chevron', iris=ORZ, weight=0.60, tilt=(.05, .02), detail={'nose/nose-hump-incr': .55, 'nose/nose-volume-incr': .35, 'mouth/mouth-angles-up': .35, 'cheek/lr-cheek-volume-incr': .25}),
+    'wujek_w': P('m1', 'kosz+krawat+kam+dewizka', M3, 0.55, 'men', must='chevron', iris=ORZ, weight=0.60, like='wujek', detail={'nose/nose-hump-incr': .55, 'nose/nose-volume-incr': .35, 'mouth/mouth-angles-up': .35, 'cheek/lr-cheek-volume-incr': .25}),
     'tessa': P('f1', D(wrap=True, sleeves='long'), K4, 0.0, 'bob', sex=0, iris=ORZ, amp=0.15, weight=0.36, detail={'head/head-oval': .4, 'eyes/lr-eye-scale-incr': .2, 'nose/nose-point-up': .2, 'nose/nose-volume-decr': .3, 'chin/chin-width-decr': .25, 'mouth/mouth-angles-up': .2}),
-    'sandro': P('m0', S(square='tie'), M1, 0.0, 'men', part=1, iris=ORZ, amp=0.15, detail={'chin/chin-prominent-incr': .2, 'cheek/lr-cheek-bones-incr': .4, 'chin/chin-width-decr': .2, **IT}),
-    'tom': P('m1', S(op='nad'), M7, 0.14, 'men', part=1, iris=NIE, detail={'head/head-rectangular': .35, 'chin/chin-cleft-incr': .4, 'mouth/mouth-angles-up': .25}),
-    'hale': P('m1', C(), M1, 0.46, 'men', hat='fedora', iris=SZA, tilt=(.0, .01), detail={'cheek/lr-cheek-inner-decr': .6, 'head/head-rectangular': .4, 'nose/nose-scale-horiz-decr': .3, 'mouth/mouth-lowerlip-volume-decr': .4}),
-    'polityk': P('m1', S(three=True), M3, 0.48, 'men', part=1, must='chevron', iris=ORZ, detail={'head/head-rectangular': .3}),
-    'don': P('m2', S(three=True, square='tie'), M4, 0.62, 'men', must=None, weight=1.0, man=0.55, iris=ORZ, detail={'head/head-fat-incr': .5, 'neck/neck-double-incr': 1.0, 'nose/nose-hump-incr': .4, 'nose/nose-volume-incr': .35, 'cheek/lr-cheek-volume-incr': .65, 'cheek/lr-cheek-inner-incr': .3, 'neck/neck-scale-horiz-incr': .8, 'neck/neck-scale-depth-incr': .5, 'mouth/mouth-angles-down': .25}),
-    'nico': P('m1', S(), M1, 0.10, hat='fedora', tilt=(.10, .04), detail={'chin/chin-prominent-incr': .4, 'nose/nose-point-up': .2, 'mouth/mouth-angles-up': .3}),
+    'sandro': P('m0', 'kosz+krawat+mar+poszk', M1, 0.0, 'men', part=1, iris=ORZ, amp=0.15, detail={'chin/chin-prominent-incr': .2, 'cheek/lr-cheek-bones-incr': .4, 'chin/chin-width-decr': .2, **IT}),
+    'tom': P('m1', 'koszn+mar', M7, 0.14, 'men', part=1, iris=NIE, detail={'head/head-rectangular': .35, 'chin/chin-cleft-incr': .4, 'mouth/mouth-angles-up': .25}),
+    'hale': P('m1', 'kosz+krawat+plaszcz', M1, 0.46, 'men', hat='fedora', iris=SZA, tilt=(.0, .01), detail={'cheek/lr-cheek-inner-decr': .6, 'head/head-rectangular': .4, 'nose/nose-scale-horiz-decr': .3, 'mouth/mouth-lowerlip-volume-decr': .4}),
+    'polityk': P('m1', 'kosz+krawat+kam+mar+posz', M3, 0.48, 'men', part=1, must='chevron', iris=ORZ, detail={'head/head-rectangular': .3}),
+    'don': P('m2', 'kosz+krawat+kam+mar+poszk', M4, 0.62, 'men', must=None, weight=1.0, man=0.55, iris=ORZ, detail={'head/head-fat-incr': .5, 'neck/neck-double-incr': 1.0, 'nose/nose-hump-incr': .4, 'nose/nose-volume-incr': .35, 'cheek/lr-cheek-volume-incr': .65, 'cheek/lr-cheek-inner-incr': .3, 'neck/neck-scale-horiz-incr': .8, 'neck/neck-scale-depth-incr': .5, 'mouth/mouth-angles-down': .25}),
+    'nico': P('m1', 'kosz+krawat+mar+posz', M1, 0.10, hat='fedora', tilt=(.10, .04), detail={'chin/chin-prominent-incr': .4, 'nose/nose-point-up': .2, 'mouth/mouth-angles-up': .3}),
     'lucia': P('f1', D(style='evening', long=True, beads=0.020), K6, 0.04, 'long', sex=0, amp=0, ear=1, weight=0.40, detail={
         'head/head-oval': .55, 'chin/chin-width-decr': .30, 'chin/chin-height-decr': .18, 'chin/chin-prominent-incr': .10, 'chin/chin-cleft-decr': .5, 'cheek/lr-cheek-bones-incr': .45, 'cheek/lr-cheek-volume-incr': .12, 'cheek/lr-cheek-inner-decr': .10,
         'nose/nose-scale-horiz-decr': .45, 'nose/nose-volume-decr': .40, 'nose/nose-point-width-decr': .45, 'nose/nose-point-up': .10, 'nose/nose-hump-decr': .15, 'nose/nose-width2-decr': .40, 'nose/nose-scale-vert-decr': .20, 'nose/nose-nostrils-width-decr': .35,
         'nose/nose-flaring-decr': .35, 'nose/nose-scale-depth-decr': .15, 'mouth/mouth-upperlip-volume-incr': .38, 'mouth/mouth-lowerlip-volume-incr': .42, 'mouth/mouth-cupidsbow-incr': .40, 'mouth/mouth-angles-up': .32, 'mouth/mouth-scale-horiz-decr': .10,
         'eyes/lr-eye-scale-incr': .25, 'eyes/lr-eye-corner2-up': .35, 'eyes/lr-eye-bag-decr': .60, 'eyebrows/eyebrows-trans-up': .06, 'eyebrows/eyebrows-angle-up': .22, 'eyebrows/eyebrows-trans-backward': .35, 'forehead/forehead-nubian-decr': .20,
         'forehead/forehead-scale-vert-decr': .45}),
-    'sean': P('m1', S(), M1, 0.15, hat='fedora', iris=NIE, tilt=(-.06, .03), detail={'head/head-rectangular': .5}),
-    'paddy': P('m2', V(sleeves='rolled', tied=False), M2, 0.55, hat='cap', iris=NIE, must='walrus', detail={'nose/nose-volume-incr': .6}),
+    'sean': P('m1', 'kosz+krawat+mar+posz', M1, 0.15, hat='fedora', iris=NIE, tilt=(-.06, .03), detail={'head/head-rectangular': .5}),
+    'paddy': P('m2', 'koszro+kam', M2, 0.55, hat='cap', iris=NIE, must='walrus', detail={'nose/nose-volume-incr': .6}),
     'doyle': P('m2', (T.uniform, {}), M2, 0.50, hat='police', iris=NIE, must='chevron', detail={'neck/neck-double-incr': .5}),
-    'walsh': P('m1', C(belted=True), M3, 0.45, 'men', hat='fedora', iris=SZA, detail={'head/head-rectangular': .5, 'chin/chin-cleft-incr': .5}),
+    'walsh': P('m1', 'kosz+krawat+plaszczp', M3, 0.45, 'men', hat='fedora', iris=SZA, detail={'head/head-rectangular': .5, 'chin/chin-cleft-incr': .5}),
     'gliniarz': P('m1', (T.uniform, {}), M1, 0.25, hat='police', iris=NIE),
     'gliniarz2': P('m2', (T.uniform, {}), M4, 0.55, hat='police', iris=PIW, must='walrus', detail={'nose/nose-volume-incr': .5, 'neck/neck-double-incr': .4}),
     'gliniarz3': P('m1', (T.uniform, {}), M3, 0.38, hat='police', iris=SZA, must='chevron', detail={'head/head-rectangular': .5, 'chin/chin-width-incr': .4}),
@@ -80,53 +77,53 @@ CAST = {
     'motorniczy': P('m2', (T.uniform, dict(odznaka=False)), M2, 0.52, hat='kolej', iris=NIE, must='walrus', detail={'nose/nose-volume-incr': .4}),
     'konduktor': P('m1', (T.uniform, dict(odznaka=False)), M1, 0.30, hat='kolej', iris=PIW, must='chevron', detail={'head/head-oval': .4}),
     'konduktor2': P('m1', (T.uniform, dict(odznaka=False)), M3, 0.20, hat='kolej', iris=SZA, detail={'chin/chin-prominent-incr': .3}),
-    'zbir': P('m1', S(dbl=True), M2, 0.35, hat='fedora', detail={'nose/nose-scale-horiz-incr': .5, 'chin/chin-width-incr': .6, 'forehead/forehead-nubian-incr': .4}),
-    'zbir2': P('m1', S(op=True), M8, 0.44, 'men', part=1, iris=ORZ, detail={'chin/chin-bones-incr': .5, 'chin/chin-width-incr': .5, 'forehead/forehead-nubian-incr': .3}),
-    'dokowiec': P('m2', R(kerchief=True), M2, 0.40, hat='cap', beard=1, must='walrus', iris=ORZ),
+    'zbir': P('m1', 'kosz+krawat+mar2+posz', M2, 0.35, hat='fedora', detail={'nose/nose-scale-horiz-incr': .5, 'chin/chin-width-incr': .6, 'forehead/forehead-nubian-incr': .4}),
+    'zbir2': P('m1', 'koszo+marr+pas', M8, 0.44, 'men', part=1, iris=ORZ, detail={'chin/chin-bones-incr': .5, 'chin/chin-width-incr': .5, 'forehead/forehead-nubian-incr': .3}),
+    'dokowiec': P('m2', 'koszr+chustka+szelki', M2, 0.40, hat='cap', beard=1, must='walrus', iris=ORZ),
     'bokser': P('m2', (T.bare, {}), M2, 0.18, iris=NIE, weight=0.55, detail={'nose/nose-scale-horiz-incr': .7, 'nose/nose-hump-decr': .4, 'chin/chin-width-incr': .7}),
     'piekarz': P('m2', (T.apron, {}), M3, 0.55, 'old', hat='toque', must='handle', iris=ORZ, detail={'cheek/lr-cheek-volume-incr': .6}),
-    'feliks': P('m0', V(), M5, 0.72, 'bald', must='handle', glasses=1, iris=SZA),
-    'santo': P('m0', V(), M1, 0.10, hat='cap', tilt=(-.07, -.02), detail={'chin/chin-width-decr': .4}),
-    'gazeciarz': P('d', R(sleeves='long'), KID, -0.72, hat='cap', tilt=(-.08, -.03), iris=ORZ, amp=0.2),
-    'fabrizio': P('m1', S(three=True), M4, 0.80, 'old', must='pencil', iris=SZA, detail={'head/head-rectangular': .6, 'cheek/lr-cheek-inner-decr': .5, 'nose/nose-hump-incr': .6}),
-    'bosman': P('m2', (T.peacoat, {}), M4, 0.70, 'old', hat='navy', beard=1, must='walrus', iris=NIE),
-    'sedzia': P('m1', V(watch=True), M4, 0.75, 'old', must='walrus', glasses=1, iris=SZA),
-    'mickey': P('m0', R(kerchief=True), M1, 0.0, hat='cap', iris=NIE, tilt=(-.05, .03), detail={'chin/chin-width-decr': .5, 'head/head-oval': .4, 'nose/nose-point-up': .4}),
-    'kelner': P('m0', V(bow=True, watch=False), M1, 0.20, 'men', part=1, must=None, detail={'nose/nose-hump-incr': .5}),
+    'feliks': P('m0', 'kosz+krawat+kam+dewizka', M5, 0.72, 'bald', must='handle', glasses=1, iris=SZA),
+    'santo': P('m0', 'kosz+krawat+kam+dewizka', M1, 0.10, hat='cap', tilt=(-.07, -.02), detail={'chin/chin-width-decr': .4}),
+    'gazeciarz': P('d', 'kosz+szelki', KID, -0.72, hat='cap', tilt=(-.08, -.03), iris=ORZ, amp=0.2),
+    'fabrizio': P('m1', 'kosz+krawat+kam+mar+posz', M4, 0.80, 'old', must='pencil', iris=SZA, detail={'head/head-rectangular': .6, 'cheek/lr-cheek-inner-decr': .5, 'nose/nose-hump-incr': .6}),
+    'bosman': P('m2', 'golf+bosmanka', M4, 0.70, 'old', hat='navy', beard=1, must='walrus', iris=NIE),
+    'sedzia': P('m1', 'kosz+krawat+kam+dewizka', M4, 0.75, 'old', must='walrus', glasses=1, iris=SZA),
+    'mickey': P('m0', 'koszr+chustka+szelki', M1, 0.0, hat='cap', iris=NIE, tilt=(-.05, .03), detail={'chin/chin-width-decr': .5, 'head/head-oval': .4, 'nose/nose-point-up': .4}),
+    'kelner': P('m0', 'kosz+muszka+kam', M1, 0.20, 'men', part=1, must=None, detail={'nose/nose-hump-incr': .5}),
     'helena': P('f2', D(sleeves='long'), K3, 0.90, None, hat='scarf', sex=0, iris=NIE),
-    'pan': P('m1', S(three=True, square=False), M3, 0.40, 'men', hat='fedora', iris=ORZ, detail={'cheek/lr-cheek-inner-decr': .3}),
+    'pan': P('m1', 'kosz+krawat+kam+mar', M3, 0.40, 'men', hat='fedora', iris=ORZ, detail={'cheek/lr-cheek-inner-decr': .3}),
     'pani': P('f1', D(wrap=True), K4, 0.18, 'short', hat='brim', tilt=(-.07, .01), sex=0, iris=NIE, beads=0, detail={'cheek/lr-cheek-bones-incr': .35, 'chin/chin-width-decr': .2, 'nose/nose-volume-decr': .3}),
-    'robotnik': P('m2', R(overalls=True, sus=False), M2, 0.30, hat='cap', iris=ORZ, weight=0.62),
-    'menel': P('m0', C(tied=False, shabby=True), M4, 0.70, 'old', beard=1, must='walrus', iris=SZA, weight=0.25, detail={'cheek/lr-cheek-inner-decr': .7}),
-    'mafioso': P('m1', S(three=True, square=False), M2, 0.28, 'men', hat='cap', tilt=(.05, .02), iris=ORZ, detail={'cheek/lr-cheek-bones-incr': .5, 'chin/chin-width-incr': .4, **IT}),
-    'lucky': P('m1', S(dbl=True, spat=True), M2, 0.35, hat='fedora', tilt=(.13, .04), must='pencil', detail={'mouth/mouth-angles-up': .4, **IT}),
-    'bronek': P('m2', V(sleeves='rolled', tied=False), M7, 0.16, 'men', hat='cap', iris=NIE, weight=0.62, tilt=(-.06, .03), detail={'nose/nose-scale-horiz-incr': .5, 'chin/chin-width-incr': .5, 'mouth/mouth-angles-up': .4, 'head/head-square': .4}),
+    'robotnik': P('m2', 'koszr+ogr', M2, 0.30, hat='cap', iris=ORZ, weight=0.62),
+    'menel': P('m0', 'kosz+szalik+plaszcz', M4, 0.70, 'old', beard=1, must='walrus', iris=SZA, weight=0.25, detail={'cheek/lr-cheek-inner-decr': .7}),
+    'mafioso': P('m1', 'kosz+krawat+kam+mar', M2, 0.28, 'men', hat='cap', tilt=(.05, .02), iris=ORZ, detail={'cheek/lr-cheek-bones-incr': .5, 'chin/chin-width-incr': .4, **IT}),
+    'lucky': P('m1', 'kosz+krawat+mar2+posz+getry', M2, 0.35, hat='fedora', tilt=(.13, .04), must='pencil', detail={'mouth/mouth-angles-up': .4, **IT}),
+    'bronek': P('m2', 'koszro+kam', M7, 0.16, 'men', hat='cap', iris=NIE, weight=0.62, tilt=(-.06, .03), detail={'nose/nose-scale-horiz-incr': .5, 'chin/chin-width-incr': .5, 'mouth/mouth-angles-up': .4, 'head/head-square': .4}),
     'zoska': P('f1', D(apr=True), K2, 0.10, 'bun', sex=0, iris=NIE),
     'ksiadz': P('m1', (T.cassock, {}), M4, 0.60, 'old', iris=SZA, detail={'mouth/mouth-angles-up': .3}),
     'mama': P('f2', D(sleeves='long'), K3, 0.75, 'bun', sex=0, detail={**IT}),
-    'janek': P('m0', R(sleeves='long'), M1, 0.02, hat='cap', tilt=(-.08, -.03), iris=NIE, detail={'chin/chin-width-decr': .3}),
-    'lee': P('m1', (T.coat, dict(collar='robe')), M4, 0.62, 'old', must='pencil', race=ASIA),
-    'triada': P('m1', R(sus=False), M1, 0.20, hat='cap', race=ASIA),
-    'kane': P('m2', S(three=True, spat=True), M4, 0.72, 'old', hat='top', must='walrus', cigar=1, iris=NIE, detail={'neck/neck-double-incr': .9, 'cheek/lr-cheek-volume-incr': .8}),
-    'ochroniarz': P('m2', C(), M2, 0.30, hat='fedora', weight=0.60, detail={'chin/chin-width-incr': .7, 'head/head-square': .6}),
-    'russo': P('m1', S(), M2, 0.45, hat='fedora', tilt=(.09, .03), cigar=1, detail={'nose/nose-hump-incr': .8, 'nose/nose-scale-depth-incr': .5}),
-    'agent': P('m1', S(), M1, 0.35, hat='fedora', iris=SZA, detail={'head/head-square': .5, 'chin/chin-cleft-incr': .4}),
-    'gino': P('m1', V(sleeves='rolled', tied=False), M2, 0.40, hat='cap', must='chevron'),
-    'silvio': P('m0', S(three=True), M4, 0.70, 'old', detail={'cheek/lr-cheek-inner-decr': .5, 'nose/nose-scale-vert-incr': .5}),
-    'sal': P('m2', S(dbl=True), M2, 0.45, hat='fedora', tilt=(.12, .04), must='pencil', cigar=1, detail={'neck/neck-double-incr': .6, 'nose/nose-volume-incr': .6}),
+    'janek': P('m0', 'kosz+szelki', M1, 0.02, hat='cap', tilt=(-.08, -.03), iris=NIE, detail={'chin/chin-width-decr': .3}),
+    'lee': P('m1', 'kosz+szata', M4, 0.62, 'old', must='pencil', race=ASIA),
+    'triada': P('m1', 'kosz+pas', M1, 0.20, hat='cap', race=ASIA),
+    'kane': P('m2', 'kosz+krawat+kam+mar+posz+getry', M4, 0.72, 'old', hat='top', must='walrus', cigar=1, iris=NIE, detail={'neck/neck-double-incr': .9, 'cheek/lr-cheek-volume-incr': .8}),
+    'ochroniarz': P('m2', 'kosz+krawat+plaszcz', M2, 0.30, hat='fedora', weight=0.60, detail={'chin/chin-width-incr': .7, 'head/head-square': .6}),
+    'russo': P('m1', 'kosz+krawat+mar+posz', M2, 0.45, hat='fedora', tilt=(.09, .03), cigar=1, detail={'nose/nose-hump-incr': .8, 'nose/nose-scale-depth-incr': .5}),
+    'agent': P('m1', 'kosz+krawat+mar+posz', M1, 0.35, hat='fedora', iris=SZA, detail={'head/head-square': .5, 'chin/chin-cleft-incr': .4}),
+    'gino': P('m1', 'koszro+kam', M2, 0.40, hat='cap', must='chevron'),
+    'silvio': P('m0', 'kosz+krawat+kam+mar+posz', M4, 0.70, 'old', detail={'cheek/lr-cheek-inner-decr': .5, 'nose/nose-scale-vert-incr': .5}),
+    'sal': P('m2', 'kosz+krawat+mar2+posz', M2, 0.45, hat='fedora', tilt=(.12, .04), must='pencil', cigar=1, detail={'neck/neck-double-incr': .6, 'nose/nose-volume-incr': .6}),
     'dolores': P('f1', D(style='evening', long=True), K1, 0.08, 'bob', sex=0, ear=1, amp=0.25, detail={'eyes/lr-eye-corner2-up': .4}),
     'flapper': P('f1', D(style='evening', beads=0.075), K1, 0.02, 'short', hat='cloche', sex=0, iris=SZA, ear=1),
-    'muzyk': P('m1', S(bow=True, square=False), M1, 0.25, 'men', must='pencil', race={'african': 0.55, 'caucasian': 0.45}),
-    'barman': P('m1', (T.barman, {}), M1, 0.36, 'men', part=1, must='chevron', iris=ORZ, detail={'nose/nose-hump-incr': .4}),
-    'kessler': P('m1', C(belted=True), M1, 0.35, hat='fedora', iris=NIE, detail={'cheek/lr-cheek-inner-decr': .4, 'head/head-rectangular': .5}),
+    'muzyk': P('m1', 'kosz+muszka+mar', M1, 0.25, 'men', must='pencil', race={'african': 0.55, 'caucasian': 0.45}),
+    'barman': P('m1', 'kosz+muszka+kam+fartuch', M1, 0.36, 'men', part=1, must='chevron', iris=ORZ, detail={'nose/nose-hump-incr': .4}),
+    'kessler': P('m1', 'kosz+krawat+plaszczp', M1, 0.35, hat='fedora', iris=NIE, detail={'cheek/lr-cheek-inner-decr': .4, 'head/head-rectangular': .5}),
     'bokser2': P('m2', (T.bare, {}), M2, 0.20, weight=0.50, race={'african': 0.6, 'caucasian': 0.4}, detail={'chin/chin-width-incr': .5}),
-    'pan2': P('m2', S(dbl=True), M3, 0.55, 'old', hat='fedora', must='chevron', iris=ORZ),
-    'pan3': P('m0', V(), M1, 0.30, 'men', part=1, glasses=1, iris=ORZ),
-    'elegant': P('m1', C(), M4, 0.62, 'old', hat='fedora', must='chevron', iris=SZA),
+    'pan2': P('m2', 'kosz+krawat+mar2+posz', M3, 0.55, 'old', hat='fedora', must='chevron', iris=ORZ),
+    'pan3': P('m0', 'kosz+krawat+kam+dewizka', M1, 0.30, 'men', part=1, glasses=1, iris=ORZ),
+    'elegant': P('m1', 'kosz+krawat+plaszcz', M4, 0.62, 'old', hat='fedora', must='chevron', iris=SZA),
     'pani2': P('f1', D(beads=0.020), K2, 0.30, 'bob', sex=0, iris=NIE, ear=1),
     'pani3': P('f1', D(wrap=True, sleeves='long'), K2, 0.25, 'short', hat='cloche', sex=0),
-    'robotnik2': P('m1', R(overalls=True, sus=False), M8, 0.42, 'men', hat='cap', iris=NIE, detail={'chin/chin-width-incr': .4, 'head/head-square': .4}),
-    'marynarz': P('m2', (T.peacoat, {}), M2, 0.30, hat='navy', beard=1, must='chevron', iris=NIE, weight=0.55),
+    'robotnik2': P('m1', 'koszr+ogr', M8, 0.42, 'men', hat='cap', iris=NIE, detail={'chin/chin-width-incr': .4, 'head/head-square': .4}),
+    'marynarz': P('m2', 'golf+bosmanka', M2, 0.30, hat='navy', beard=1, must='chevron', iris=NIE, weight=0.55),
 }
 
 
@@ -137,9 +134,8 @@ for a_ in CAST.values():  # ta sama osoba w innym nakryciu głowy
 
 # ---------------------------------------------------------------- mieszkańcy: głowy i stroje, z których gra składa przechodniów
 W_ = lambda **k: (T.wcoat, k)
-EXTRA_FITS = [('m0', S()), ('m0', C()), ('m0', S(dbl=True)), ('m1', R(overalls=True, sus=False)), ('m1', R(sleeves='long')), ('m2', S()), ('m2', V(watch=True)), ('m2', C(belted=True)),
-              ('f1', W_()), ('f1', W_(fur=False)), ('f1', D(sleeves='long')), ('f1', D(sleeves='long', long=True)), ('f2', D()), ('f2', W_()), ('d', D()), ('d', C(tied=False, shabby=True)),
-              ('m0', S(op='nad')), ('m2', S(op=True)), ('m2', S(three=True, square=False)), ('m0', R(overalls=True, sus=False)), ('f2', D(wrap=True)), ('m1', R(sleeves='long', op=True))]
+EXTRA_FITS = [('f1', W_()), ('f1', W_(fur=False)), ('f1', D(sleeves='long')), ('f1', D(sleeves='long', long=True)), ('f2', D()), ('f2', W_()), ('d', D()), ('f2', D(wrap=True))]
+SZAFY = ('m0', 'm1', 'm2', 'd')  # budowy ciała, które mają szafę
 
 
 HATL = {None: 'n', 'fedora': 'f', 'cap': 'c', 'bowler': 'b', 'boater': 's', 'cloche': 'l', 'brim': 'r', 'beret': 't'}
@@ -149,7 +145,7 @@ def residents():
     """x_<budowa>_<nr><rasa><wiek><kapelusz>[b/g]: losowane raz, stałym ziarnem"""
     r = np.random.default_rng(1933)
     out = {}
-    fit = {'m0': V(), 'm1': S(), 'm2': S(dbl=True), 'f1': D(), 'f2': D(sleeves='long'), 'd': R(sleeves='long')}
+    fit = {'m0': 'kosz+krawat+kam', 'm1': 'kosz+krawat+mar', 'm2': 'kosz+krawat+mar2', 'f1': D(), 'f2': D(sleeves='long'), 'd': 'kosz+szelki'}
     for body, n in (('m1', 17), ('m2', 10), ('m0', 9), ('f1', 16), ('f2', 7), ('d', 6)):
         man = body[0] == 'm'
         for i in range(n):
@@ -275,7 +271,9 @@ def add_skin(o, b, info, budget=(2600, 420, 90)):
     if not info.get('evening') and not info.get('bare'):  # skóra przy karku schowana pod ramionami ubrania
         nb = T.smooth(0.026, 0.040, np.abs(P_[:, 0])) * (P_[:, 1] > info['neck'] - 0.03) * (b.G[i][:, [FORE_L, FORE_R, HAND_L, HAND_R]].sum(1) < 0.05)
         P_ = P_ - N * (0.0065 * nb)[:, None] - np.array([0, 0.004, 0]) * nb[:, None]
-    if info.get('evening') or info.get('legs') or info.get('bare') or info.get('open'):  # skóra przykryta materiałem znika, a przy brzegu chowa się głębiej
+    if info.get('sama'):  # skóra jako osobna część szafy: co ją zakrywa, wiadomo dopiero przy składaniu, więc tułów cofa się cały o włos
+        P_ = P_ - N * (0.0030 * T.smooth(canon()['ycut'] - 0.004, canon()['ycut'] - 0.030, P_[:, 1]) * (b.G[i][:, [FORE_L, FORE_R, HAND_L, HAND_R]].sum(1) < 0.3))[:, None]
+    elif info.get('evening') or info.get('legs') or info.get('bare') or info.get('open'):  # skóra przykryta materiałem znika, a przy brzegu chowa się głębiej
         m = trimesh.Trimesh(np.concatenate(o.P), np.concatenate(o.F[0]), process=False)
         hit = m.ray.intersects_location(P_ - N * 0.004, N, multiple_hits=False)
         cov = np.zeros(len(P_), bool); cov[hit[1]] = np.linalg.norm(hit[0] - (P_ - N * 0.004)[hit[1]], axis=1) < 0.024
@@ -320,8 +318,7 @@ UVQ = 4096.0
 
 # kolejność warstw 0..12 (0 = skóra, 12 = wierzch): gdy w ruchu dwie warstwy miną się o parę milimetrów, silnik zostawia na wierzchu tę wyższą (r_draw_skin)
 SUITLIKE = {T.SK: 0, T.HR: 3, T.SHIRT: 3, T.TIE: 6, T.PANTS: 4, T.TOP2: 8, T.TOP: 12, T.SHOES: 2, T.BLACK: 13, T.METAL: 13, T.WHITE: 13}
-LAYERS = {'shirt': {T.TOP: 3, T.TIE: 7, T.PANTS: 6, T.TOP2: 8, T.BLACK: 9, T.METAL: 10, T.SHIRT: 5}, 'dress': {T.TOP: 8, T.TOP2: 10}, 'cassock': {T.TOP2: 11}, 'wcoat': {T.TOP2: 11},
-          'bare': {T.TIE: 12, T.TOP2: 7}, 'coat': {T.TOP2: 9}}
+LAYERS = {'dress': {T.TOP: 8, T.TOP2: 10}, 'cassock': {T.TOP2: 11}, 'wcoat': {T.TOP2: 11}, 'bare': {T.TIE: 12, T.TOP2: 7}}
 
 
 def outfit_layers(fn, o, piv):
@@ -332,7 +329,6 @@ def outfit_layers(fn, o, piv):
     l = m[o.slot].astype(float)
     y = o.P[:, 1]
     l = np.where(o.slot == T.SHOES, np.maximum(l, 12 * (1 - T.smooth(0.010, 0.030, y))), l)  # podeszwa stoi na ziemi
-    l = np.where((o.slot == T.SHIRT) & (o.fab == F_PLAIN) & (fn == 'suit'), 13, l)  # kołnierzyk wyłożony na klapy
     hand = np.isin(o.b1, (HAND_L, HAND_R)) | (o.b1 >= 40)
     return np.where((o.slot == T.SK) & hand, 12 * T.smooth(0.004, 0.020, piv[HAND_L][1] - y), l)  # dłoń leży na ubraniu, ale nadgarstek chowa się w rękawie
 
@@ -345,14 +341,18 @@ def head_layers(o, piv):
     return np.where(o.slot == T.HR, l + 9 * (1 - T.smooth(piv[NECK][1] - 0.005, piv[NECK][1] + 0.030, o.P[:, 1])), l)
 
 
-def part_bytes(o, lay):
-    F = [f for f in o.F]
+def part_order(o):
+    """kolejność wierzchołków wg pierwszego użycia: pamięć podręczna GPU i lepsza kompresja"""
+    F = o.F
     used = np.unique(np.concatenate([f.ravel() for f in F])) if sum(map(len, F)) else np.zeros(0, int)
-    # kolejność wierzchołków wg pierwszego użycia: pamięć podręczna GPU i lepsza kompresja
     first = np.unique(F[0].ravel(), return_index=True)
     order = first[0][np.argsort(first[1])]
     rest = np.setdiff1d(used, order)
-    order = np.r_[order, rest].astype(int)
+    return np.r_[order, rest].astype(int)
+
+
+def part_bytes(o, lay):
+    F, order = o.F, part_order(o)
     m = np.full(len(o.P), -1)
     m[order] = np.arange(len(order))
     assert len(order) < 65536
@@ -363,7 +363,7 @@ def part_bytes(o, lay):
     uv = np.clip(uv, -32767, 32767)
     nrm = np.round(np.nan_to_num(o.N[order]) * 127)
     b = struct.pack('<I', len(order)) + put16(pos) + put8(nrm) + put16(uv)
-    b += put8(o.slot[order]) + put8(o.fab[order].astype(int) + 16 * np.round(np.clip(lay[order], 0, 12)).astype(int)) + put8(np.round(np.clip(o.sh[order], 0, 1) * 255))
+    b += put8(o.slot[order]) + put8(o.fab[order].astype(int) + 16 * np.round(np.clip(lay[order], 0, 13)).astype(int)) + put8(np.round(np.clip(o.sh[order], 0, 1) * 255))
     b += put8(o.b1[order]) + put8(o.b2[order]) + put8(np.round(np.clip(o.w2[order], 0, 0.5) * 255)) + put8(np.round(o.ed[order] * 255))
     b += put8(o.b3[order]) + put8(o.b4[order]) + put8(np.round(o.w3[order] * 255)) + put8(np.round(o.w4[order] * 255))
     for f in F:
@@ -372,6 +372,8 @@ def part_bytes(o, lay):
 
 
 def fit_key(a):
+    if isinstance(a['fit'], str):
+        return a['body'] + '=' + a['fit']
     fn, kw = a['fit']
     return a['body'] + '_' + fn.__name__ + '_' + '_'.join(f'{k}{v}' for k, v in sorted(kw.items()))
 
@@ -381,13 +383,13 @@ def kept(files):
     def dec(fn):
         import functools
         here = os.path.dirname(os.path.abspath(__file__))
-        src = inspect.getsource(fn) + ''.join(inspect.getsource(f) for f in (skin_faces, canonbody, add_skin, one_outfit))  # to, co w tym pliku wpływa na wynik
+        src = inspect.getsource(fn) + ''.join(inspect.getsource(f) for f in (skin_faces, canonbody, add_skin, one_outfit, cien))  # to, co w tym pliku wpływa na wynik
         h0 = hashlib.sha1(b''.join(open(os.path.join(here, f), 'rb').read() for f in files) + src.encode()).hexdigest()
 
         @functools.wraps(fn)
         def f(*a):
             d = os.path.join(os.environ.get('KX_CACHE', os.path.join(tempfile.gettempdir(), 'kx_people')), fn.__name__)
-            q = [(v.__name__ if callable(v) else v) for x in a for v in ([x] if not isinstance(x, dict) else [(k, (y[0].__name__, y[1]) if k == 'fit' else y) for k, y in sorted(x.items())]) if not isinstance(x, Out)]
+            q = [(v.__name__ if callable(v) else v) for x in a for v in ([x] if not isinstance(x, dict) else [(k, (y[0].__name__, y[1]) if k == 'fit' and not isinstance(y, str) else y) for k, y in sorted(x.items())]) if not isinstance(x, Out)]
             q += [hashlib.sha1(x.P.tobytes() + x.sh.tobytes()).hexdigest() for x in a if isinstance(x, Out)]
             p = os.path.join(d, hashlib.sha1((h0 + repr(q)).encode()).hexdigest())
             if os.path.exists(p):
@@ -403,13 +405,8 @@ def kept(files):
 SEW = ('siatka.py', 'tailor.py', 'szata.py', 'body.py', 'kosci.py', '../../../engine/tools/cloth/kx_cloth.c', '../../../engine/tools/cloth/kx_cloth.py')
 
 
-@kept(SEW)
-def job_outfit(a):
-    """strój: szycie + zacienienie zagłębień (z neutralną głową)"""
-    b = Body(**BODY[a['body']]); b.build = a['body']
-    fn, kw = a['fit']
-    o = one_outfit(fit_key(a), b, fn, kw)
-    # ręce liczone osobno: cień dłoni wypalony na biodrze zostałby tam, gdy ręka się ruszy
+def cien(o, b):
+    """zacienienie zagłębień; ręce liczone osobno: cień dłoni wypalony na biodrze zostałby tam, gdy ręka się ruszy"""
     m = merged(o, b.P, tris(canon()['F']))
     palm = np.isin(o.b1, [HAND_L, HAND_R]) | (o.b1 >= kosci.HALF)
     arm = palm | np.isin(o.b1, [FORE_L, FORE_R]) | (np.isin(o.b1, [ARM_L, ARM_R]) & (o.P[:, 1] < b.piv[ARM_L][1] - 0.05))
@@ -425,6 +422,61 @@ def job_outfit(a):
     k = np.where(o.P[:, 1] > b.piv[NECK][1] - 0.03, np.maximum(k, 0.50), k)
     k = np.where(o.slot == T.SHIRT, 0.62 + 0.38 * k, k)  # jasne płótno samo się doświetla: pod rogiem kołnierzyka jest półcień, nie dziura
     o.sh = o.sh * k
+
+
+@kept((*SEW, 'szafa.py'))
+def job_szafa(bd):
+    """wszystkie części szafy dla budowy bd i to, co która zasłania"""
+    b = Body(**BODY[bd]); b.build = bd
+    cz = szafa.uszyj(b, lambda o, info: add_skin(o, b, info))
+    for c in cz.values():
+        cien(c.st[0], b)
+    pary = {}
+    for w in cz:
+        for z in cz:
+            if szafa.zaslania(w, z):
+                u = szafa.uklad(w, z)
+                F, sh, _ = szafa.para(cz[w].at(u), cz[z].at(0), cz[w].wolne, b.piv, 0.007 if w == 'kam' else 0.010, cz[w].ark, w.startswith('mar') and z.startswith('plaszcz'))
+                if any(f.any() for f in F) or sh.min() < 0.97:
+                    pary[w, z] = F, np.where(cz[w].st[0].slot == T.SHIRT, 0.62 + 0.38 * sh, sh)
+    return (cz, pary), b.piv
+
+
+def szafa_bytes(sz, piv):
+    """format opisany w src/human.c (rd_szafa)"""
+    cz, pary = sz
+    nr = {n: i for i, n in enumerate(cz)}
+    b = struct.pack('<I', len(cz))
+    ords = {}
+    for n, c in cz.items():
+        o = c.st[0]
+        q = ords[n] = part_order(o)
+        b += struct.pack('<12s4B', n.encode(), szafa.CZESCI[n][0], szafa.CZESCI[n][1], len(c.st), szafa.uklad(None, n)) + part_bytes(o, szafa.warstwy(n, c, piv))
+        for u in range(1, len(c.st)):
+            zas = [p for (w, z), p in pary.items() if w == n and szafa.uklad(w, z) == u]
+            m = np.zeros(len(o.P), bool)  # układ zapisany tylko tam, gdzie coś widać
+            for p in zas:
+                for f, h in zip(o.F, p[0]):
+                    m[f[~h]] = True
+            s = c.st[u]
+            dp = np.round(s.P * Q) - np.round(o.P * Q); dn = np.round(np.nan_to_num(s.N) * 127) - np.round(np.nan_to_num(o.N) * 127)
+            b += put16((dp * m[:, None])[q]) + put16((dn * m[:, None])[q])
+    b += struct.pack('<I', len(pary))
+    for (w, z), (F, sh) in pary.items():
+        b += struct.pack('<2B', nr[w], nr[z])
+        for h in F:
+            b += np.packbits(h, bitorder='little').tobytes()
+        b += put8(np.round(np.clip(sh, 0, 1) * 31)[ords[w]] * 8 + 7)
+    return b
+
+
+@kept(SEW)
+def job_outfit(a):
+    """strój: szycie + zacienienie zagłębień (z neutralną głową)"""
+    b = Body(**BODY[a['body']]); b.build = a['body']
+    fn, kw = a['fit']
+    o = one_outfit(fit_key(a), b, fn, kw)
+    cien(o, b)
     return o, b.piv
 
 
@@ -435,7 +487,7 @@ def job_char(name, a, o):
     cls = Body(**BODY[a['body']])
     look = dict(sex=a['sex'], old=a['old'], weight=a['weight'], race=a.get('race'), amp=a.get('amp', 0.38), man=a.get('man', 1.0), detail=a.get('detail', {}), headscale=a.get('headscale', 1.0))
     h = Head(cls, a.get('like', name), look)
-    fn, kw = a['fit']
+    fn, kw = (None, {}) if isinstance(a['fit'], str) else a['fit']
     if fn is not T.bare and kw.get('style') != 'evening':  # dolny brzeg siatki głowy chowa się pod ramionami ubrania
         x, y = np.abs(h.P[:, 0]), c['P'][:, 1]
         w = T.smooth(0.024, 0.036, x) * T.smooth(c['ycut'] + 0.026, c['ycut'] + 0.010, y)
@@ -479,6 +531,27 @@ def job_char(name, a, o):
     return h, sh
 
 
+def szafy_bytes(sz):
+    return struct.pack('<I', len(SZAFY)) + b''.join(struct.pack('<8s', bd.encode()) + sz[bd][1].astype('<f4').tobytes() + szafa_bytes(*sz[bd]) for bd in SZAFY)
+
+
+def sama_szafa(budowy):
+    """`people.py szafa [m1 ...]`: szybka podmiana samych ubrań w gotowym pliku (głowy bez zmian), do prób kroju"""
+    from concurrent.futures import ProcessPoolExecutor
+    C = os.environ['KX_CACHE']
+    a, z = pickle.load(open(C + '/ludzie_reszta.pkl', 'rb'))
+    with ProcessPoolExecutor(4) as ex:
+        n = [bd for bd in SZAFY if not budowy or bd in budowy]
+        sz = dict(zip(n, ex.map(job_szafa, n)))
+    for bd in SZAFY:
+        if bd in sz:
+            pickle.dump(sz[bd], open(f'{C}/szafa_{bd}.pkl', 'wb'))
+        else:
+            sz[bd] = pickle.load(open(f'{C}/szafa_{bd}.pkl', 'rb'))
+    b = a + szafy_bytes(sz) + z
+    open('../../assets/people/ludzie.bin', 'wb').write(struct.pack('<I', len(b)) + zlib.compress(b, 1))
+
+
 def main(only=None):
     from concurrent.futures import ProcessPoolExecutor
     t0 = time.time()
@@ -496,13 +569,18 @@ def main(only=None):
     for bd, ft in ([] if only else EXTRA_FITS):
         a = dict(body=bd, fit=ft)
         keys.setdefault(fit_key(a), a)
-    kl = list(keys)
+    kl = [k for k in keys if '=' not in k]          # stroje szyte w całości
+    zl = [k for k in keys if '=' in k]              # zestawy z szafy: gra złoży je sama
     with ProcessPoolExecutor(4) as ex:
-        res = list(ex.map(job_outfit, keys.values()))
+        sz = {bd: ex.submit(job_szafa, bd) for bd in SZAFY}
+        res = list(ex.map(job_outfit, [keys[k] for k in kl]))
+        sz = {bd: f.result() for bd, f in sz.items()}
         outs = [(k, piv, o) for k, (o, piv) in zip(kl, res)]
+        cale = {k: o for k, _, o in outs}
+        cale.update((k, szafa.zloz(sz[k.split('=')[0]][0], k.split('=')[1])) for k in zl)
         names = list(cast)
-        fo = [kl.index(fit_key(cast[n])) for n in names]
-        heads = list(ex.map(job_char, names, [cast[n] for n in names], [outs[i][2] for i in fo], chunksize=3))
+        fo = [kl.index(k) if k in kl else 0x10000 + zl.index(k) for k in (fit_key(cast[n]) for n in names)]
+        heads = list(ex.map(job_char, names, [cast[n] for n in names], [cale[fit_key(cast[n])] for n in names], chunksize=3))
     chars = [(n, i, h, sh, cast[n]) for n, i, (h, sh) in zip(names, fo, heads)]
     b = bytearray(b'LUD1')
     b += struct.pack('<III', len(idx), len(outs), len(chars))
@@ -512,6 +590,10 @@ def main(only=None):
         b += struct.pack('<I', f.size) + put16(f.ravel())
     for key, piv, o in outs:
         b += struct.pack('<48s', key.encode()[:47]) + piv.astype('<f4').tobytes() + part_bytes(o, outfit_layers(keys[key]['fit'][0].__name__, o, piv))
+    i0 = len(b)
+    b += szafy_bytes(sz)
+    i1 = len(b)
+    b += struct.pack('<I', len(zl)) + b''.join(struct.pack('<64s', k.encode()[:63]) for k in zl)
     for name, k, h, sh, a in chars:
         b += struct.pack('<24sII', name.encode(), k, a['face']) + h.piv.astype('<f4').tobytes()
         b += put16(np.round(h.P[idx] * Q)) + put8(np.round(h.N[idx] * 127)) + put8(np.round(sh * 255)) + part_bytes(h.o, head_layers(h.o, h.piv))
@@ -519,12 +601,14 @@ def main(only=None):
     b += struct.pack('<I', len(BODY))
     for k in BODY:
         b += struct.pack('<8s', k.encode()) + kosci.rig_bytes(k)
+    if os.environ.get('KX_CACHE'):
+        pickle.dump((bytes(b[:i0]), bytes(b[i1:])), open(os.environ['KX_CACHE'] + '/ludzie_reszta.pkl', 'wb'))
     z = zlib.compress(bytes(b), 9)
     open('../../assets/people/ludzie.bin', 'wb').write(struct.pack('<I', len(b)) + z)
     tr = [sum(len(f) for f in o.F[0:1]) for _, _, o in outs]
-    print(f'{len(chars)} postaci, {len(outs)} strojów, {len(b)/1e6:.1f} MB -> {len(z)/1e6:.2f} MB, trójkąty stroju {min(tr)}..{max(tr)}, {time.time()-t0:.0f} s')
+    print(f'{len(chars)} postaci, {len(outs)} strojów w całości, {len(zl)} zestawów z szafy, {len(b)/1e6:.1f} MB -> {len(z)/1e6:.2f} MB, trójkąty stroju {min(tr)}..{max(tr)}, {time.time()-t0:.0f} s')
     return outs, chars
 
 
 if __name__ == '__main__':
-    main(set(sys.argv[1:]) or None)
+    sama_szafa(sys.argv[2:]) if sys.argv[1:2] == ['szafa'] else main(set(sys.argv[1:]) or None)

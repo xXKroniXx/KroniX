@@ -46,7 +46,7 @@ void hero_new(void) {
 
 void game_free(void) { /* nowe miasto bez fabuły: przy stacji, z autem przy krawężniku i pistoletem w kieszeni */
   int m = map_find("chicago"); if (m < 0) return;
-  script_abort(); hero_new(); combat_init(); tycoon_init(); g_free = 1; { int a = var_find("STROJE_MAM", 1), b = var_find("STROJ", 1); if (a >= 0) H.vars[a] = 3; if (b >= 0) H.vars[b] = 2; } /* kamizelka i podwinięte rękawy: garnitur trzeba sobie kupić */ H.gold = 500; H.clock = 11 * 60; H.hasWpn[WPN_PISTOL] = 1; H.ammo[WPN_PISTOL] = 42;
+  script_abort(); hero_new(); combat_init(); tycoon_init(); g_free = 1; stroj_zaloz(1); stroj_daj(0); /* kamizelka i podwinięte rękawy: garnitur trzeba sobie kupić */ H.gold = 500; H.clock = 11 * 60; H.hasWpn[WPN_PISTOL] = 1; H.ammo[WPN_PISTOL] = 42;
   world_load_map(m, 1945, 1168, DIR_LEFT); game_set_mode(MODE_WORLD); g_fade = 255; g_autofade = 1;
   float x, y, z, yw; kol_station(5, 0, &x, &y, &z, &yw); W.px = W.ppx = x; W.pz = W.ppz = z; W.gy = y; W.yaw = yw; W.vx = W.vz = W.jumpY = 0; city_stream(x, z, 1);
   W.px = W.ppx = x - sinf(yw) * 1.2f; W.pz = W.ppz = z - cosf(yw) * 1.2f; auta_debug("put", 0); auta_debug("own", 1);
@@ -319,6 +319,8 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "stroj")) kokpit_tune(n > 1 ? atoi(t[1]) : 0, n > 2 ? atoi(t[2]) : 1, n > 3 ? (float)atof(t[3]) : 10);
   else if (!strcmp(t[0], "wsiadanie")) kokpit_board_qa(n > 1 ? atoi(t[1]) : -1);
   else if (!strcmp(t[0], "rosliny")) { extern int mi_audyt(int); mi_audyt(1); } /* krzaki, żywopłoty i kwiaty nad chodnikami na całej mapie */
+  else if (!strcmp(t[0], "ubranie") && n >= 2) fit_debug(t[1], n > 2 ? atoi(t[2]) : 0); /* otworz 0/1/2/4/8, komplet NR, rzad NR, obrot STOPNIE, wszystko */
+  else if (!strcmp(t[0], "przeswity")) human_wear_qa(n > 1 ? t[1] : NULL);
   else if (!strcmp(t[0], "stawy")) { if (n > 1) human_joint_watch(atoi(t[1])); else human_joint_qa(1); }
   else if (!strcmp(t[0], "slepi")) law_blind(n > 1 ? (float)atof(t[1]) : 10);
   else if (!strcmp(t[0], "blokada")) law_block(n > 1 ? (float)atof(t[1]) : 14);
@@ -402,6 +404,8 @@ static int td_probe(const char *n) { /* wartości dla expect i until: stan gry a
   if (!strcmp(n, "wagon") || !strcmp(n, "stacja") || !strcmp(n, "drzwi") || !strcmp(n, "sklad") || !strcmp(n, "bot") || !strcmp(n, "naulicy") || !strcmp(n, "pasazerowie")) return kol_var(n);
   { int lok_var(const char *, int *), w; if (lok_var(n, &w)) return w; }
   if (!strcmp(n, "stawy")) return human_joint_qa(0);
+  if (!strcmp(n, "stroje")) return stroj_proba(200);
+  if (!strcmp(n, "przeswity")) return human_wear_qa(NULL);
   if (!strcmp(n, "rosliny")) { extern int mi_audyt(int); return mi_audyt(1); }
   if (!strcmp(n, "kabina")) return kokpit_qa(-1, 0);
   if (!strcmp(n, "kurtyna")) return g_fade;
@@ -536,7 +540,7 @@ int story_fuzz(int rounds) { /* cele misji w trybie automatycznym spełniają si
       int f;
       for (f = 0; f < 20000; f++) {
         kx_game_frame();
-        if (g_mode == MODE_TYCOON || g_mode == MODE_TRAVEL || g_mode == MODE_PLAN || g_mode == MODE_GARAGE || g_mode == MODE_SHOP || g_mode == MODE_INV || g_mode == MODE_ENDING) game_set_mode(MODE_WORLD);
+        if (g_mode == MODE_TYCOON || g_mode == MODE_TRAVEL || g_mode == MODE_PLAN || g_mode == MODE_GARAGE || g_mode == MODE_SHOP || g_mode == MODE_INV || g_mode == MODE_FIT || g_mode == MODE_ENDING) game_set_mode(MODE_WORLD);
         if (!script_running()) break;
       }
       if (f >= 20000) { fprintf(stderr, "fuzz: skrypt '%s' się nie kończy\n", S.scripts[i].name); stuck++; script_stop(); }
@@ -633,6 +637,7 @@ void kx_game_frame(void) {
     case MODE_PLAN: plan_update(); break;
     case MODE_GARAGE: garage_update(); break;
     case MODE_INV: inv_update(); break;
+    case MODE_FIT: fit_update(); break;
     case MODE_COURT: wyrok_ui_update(); break;
   }
   g_want_mouse_capture = g_mode == MODE_WORLD && !script_blocking();
@@ -640,7 +645,7 @@ void kx_game_frame(void) {
     g_fade -= 12;
     if (g_fade <= 0) { g_fade = 0; g_autofade = 0; }
   }
-  if (g_autoplay && (g_mode == MODE_MENU || g_mode == MODE_INV)) game_set_mode(MODE_WORLD);
+  if (g_autoplay && (g_mode == MODE_MENU || g_mode == MODE_INV || g_mode == MODE_FIT)) game_set_mode(MODE_WORLD);
   if (g_shake > 0) g_shake--;
   g_frame++;
 }
@@ -649,7 +654,7 @@ void kx_game_frame(void) {
 void kx_game_draw(void) {
   if (!g_render) return;
   g_time = (g_frame - 1 + (g_alpha < 0 ? 0 : g_alpha > 1 ? 1 : g_alpha)) / 60.0f;
-  int world = g_mode == MODE_WORLD || g_mode == MODE_MENU || g_mode == MODE_SHOP || g_mode == MODE_GAMEOVER || g_mode == MODE_TITLE || g_mode == MODE_GARAGE;
+  int world = g_mode == MODE_WORLD || g_mode == MODE_MENU || g_mode == MODE_SHOP || g_mode == MODE_GAMEOVER || g_mode == MODE_TITLE || g_mode == MODE_GARAGE || g_mode == MODE_FIT;
   float sy = 0, sp = 0;
   if (g_shake > 0) { sy = ((rand() % 200) - 100) / 100.0f * 0.004f * g_shake; sp = ((rand() % 200) - 100) / 100.0f * 0.003f * g_shake; W.yaw += sy; W.pitch += sp; }
   /* menu nad światem: świat stoi, więc wystarcza jeden kadr i jego rozmyta kopia; potem rysujemy już tylko interfejs */
@@ -689,6 +694,7 @@ void kx_game_draw(void) {
     case MODE_PLAN: plan_draw(); break;
     case MODE_GARAGE: garage_draw(); break;
     case MODE_INV: inv_draw(); break;
+    case MODE_FIT: fit_draw(); break;
     case MODE_COURT: wyrok_ui_draw(); break;
   }
   if (g_fade > 0) d2_rect(-400, -400, UI_W + 800, UI_H + 800, WITH_A(0x000000, g_fade));

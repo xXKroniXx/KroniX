@@ -252,7 +252,7 @@ class Tailor:
             u = np.r_[0, e, u0[1:-1], 1 - e, 1] if edge else u0
             u = np.sort(np.clip(u, 0, 1))
             q = lf[i] + (rt[i] - lf[i]) * u[:, None]
-            o = np.full(len(u), off if off2 is None else off + (off2 - off) * smooth(0.45, 0.95, t[i] / L[-1])) + curl * np.sin(u * np.pi)
+            o = np.full(len(u), off(q[:, 1].mean()) if callable(off) else off if off2 is None else off + (off2 - off) * smooth(0.45, 0.95, t[i] / L[-1])) + curl * np.sin(u * np.pi)
             if edge:
                 o[[0, -1]] = -0.0006
                 if i in (0, len(t) - 1):
@@ -632,14 +632,8 @@ def no_bone(W, a, b):
 
 
 # ---------------------------------------------------------------- stroje
-def shirt_front(t, sf, y0, y1, a0, vest=False):
-    """gors koszuli z plisą i guzikami w wycięciu"""
-    k = t.k
-    t.patch(sf, [(-a0, y0), (-0.002, y1)], [(a0, y0), (0.002, y1)], 0.0012, SHIRT, F_FINE, nu=9, edge=0, lod=(1, 1, 1))
-
-
-def tie(t, sf, y0, y1, slot=TIE, v=None):
-    """krawat; v = (dół, góra, pół szerokości) wycięcia: szerszy koniec chowa się pod kamizelką albo klapami"""
+def tie(t, sf, y0, y1, slot=TIE, spod=None):
+    """cały krawat od węzła do paska, szeroki koniec w szpic; spod: poniżej tej wysokości leży pod kamizelką albo marynarką, więc płasko"""
     k = t.k
     ym = y0 - 0.0165 * k
     # węzeł: trapez wciśnięty w szczelinę kołnierzyka, pod nim zakładka i łezka
@@ -654,61 +648,11 @@ def tie(t, sf, y0, y1, slot=TIE, v=None):
     t.tube(P, P[..., 0], slot, F_FINE, t.weights(P.reshape(-1, 3), 'szata'), ((1, 1), (2, 2), (4, 5)), uv=s, flip=nn[4, 5, 2] < 0, closed=False)
     for sg in (1, -1):  # dwie połówki pod węzłem dają zagłębienie pośrodku
         t.patch(sf, [(0.0 if sg > 0 else -0.0066 * k, ym + 0.004 * k), (0.0 if sg > 0 else -0.0092 * k, ym - 0.022 * k)], [(0.0066 * k if sg > 0 else 0.0, ym + 0.004 * k), (0.0092 * k if sg > 0 else 0.0, ym - 0.022 * k)], 0.0038, slot, F_FINE, nu=4, edge=0, lod=(1, 0, 0), curl=0.0016)
-    y = np.linspace(ym + 0.004 * k, y1, 14)
-    hw = np.interp(-y, [-(ym + 0.004 * k), -(ym - 0.05 * k), -(ym - 0.13 * k)], [0.0060 * k, 0.0135 * k, 0.0195 * k])
-    if v is not None:
-        hw = np.minimum(hw, v[2] * np.clip((y - v[0]) / (v[1] - v[0]), 0, 1) ** 0.9 + 0.0022)
-    t.patch(sf, list(zip(-hw, y)), list(zip(hw, y)), 0.0036, slot, F_FINE, nu=5, edge=0.0016, lod=(1, 1, 1), curl=0.0016)
-
-
-def collar(t, slot, fab, y0, h, fall, a0=0.10, gap=0.0014, spread=0.0, dip=0.005, back=0.008, off=0.0042, lay=0.40, nu=68, thick=0.0016, lod=((1, 1), (2, 3), (4, 6)), sh=1.0, rest=0.0):
-    """wykładany kołnierz jednym kawałkiem: stójka, załamanie i wyłóg; fall(w) = długość wyłogu w odległości kątowej w od przodu"""
-    from scipy.interpolate import CubicSpline
-    from szata import body_sdf
-    k = t.k
-    if not hasattr(t, 'nk'):
-        t.neck_probe()
-    H0, C0, dC, yc, m = t.nk
-    f = np.linspace(a0, TAU - a0, nu)
-    # zagęszczenie przy rogach z przodu
-    f = np.pi + (f - np.pi) * (1 - 0.25 * np.cos(np.clip(np.abs(f - np.pi) / (np.pi - a0), 0, 1) * np.pi / 2)) / 1.0
-    f = a0 + (f - f[0]) / (f[-1] - f[0]) * (TAU - 2 * a0)
-    P, _, _ = t.ring(H0[None] + gap, C0[None], np.array([yc]), 180)
-    a, r = np.arctan2(P[0, :-1, 0], P[0, :-1, 2] - C0[1]), np.hypot(P[0, :-1, 0], P[0, :-1, 2] - C0[1])
-    o = np.argsort(a); a, r = np.r_[a[o], a[o][0] + TAU], np.r_[r[o], r[o][0]]
-    R = CubicSpline(a, r, bc_type='periodic')
-    w = np.abs((f + np.pi) % TAU - np.pi)
-    sgn = np.where(f < np.pi, 1, -1)
-    yb = y0 - dip * k * gauss(w, 0.9) + back * k * (1 - np.cos(w)) / 2
-    L = np.array([fall(x) for x in w]) * k
-    rows = []
-    def row(ang, y, rr):
-        cz = C0[1] + (y - yc) * dC[1]
-        rows.append(np.c_[np.sin(ang) * rr, y, cz + np.cos(ang) * rr])
-    for s in (0.0, 0.5, 0.92):
-        row(f, yb + h * k * s, R(f))
-    row(f, yb + h * k + 0.0008, R(f) + 0.0012)
-    row(f, yb + h * k + 0.0004, R(f) + 0.0030)
-    for s in np.linspace(0.12, 1, 7):
-        row(f + sgn * spread * gauss(w - a0, 0.42) * s, yb + h * k - L * s * np.sqrt(1 - lay ** 2), R(f) + 0.0036 + L * s * lay)
-    Q = np.array(rows)
-    sd = body_sdf(t, (t.G[:, [HAND_L, HAND_R]].sum(1) < 0.99) & (t.G[:, [HEAD, JAW, LID]].sum(1) < 0.99), 'cale')
-    lo = np.linspace(0.0032, off, 7)[:, None] * np.ones(nu)
-    Q[5:] = sd.wrap(Q[5:], lo, it=10, inside=True)
-    if rest:  # rogi leżą na piersi, zamiast sterczeć
-        Q[5:] = sd.wrap(Q[5:], lo, k=rest * smooth(1.15, 0.55, w)[None] * smooth(0.0, 0.55, np.linspace(0, 1, 7))[:, None], it=14)
-    for _ in range(3):  # wygładzenie po dociśnięciu, bez ruszania brzegów
-        Q[6:-1, 1:-1] = (Q[6:-1, 1:-1] * 2 + Q[5:-2, 1:-1] + Q[7:, 1:-1]) / 4
-    N = grid_normals(Q, False)
-    if (N[8] * (Q[8] - [0, 0, C0[1]]) * [1, 0, 1]).sum() < 0:
-        N = -N
-    e = Q[-1] - N[-1] * thick
-    Q = np.r_[Q, e[None], (Q[-2] - N[-2] * thick)[None]]
-    us = np.cumsum(np.c_[np.zeros(len(Q)), np.linalg.norm(np.diff(Q, axis=1), axis=2)], 1)
-    vs = np.cumsum(np.r_[np.zeros((1, nu)), np.linalg.norm(np.diff(Q, axis=0), axis=2)], 0)
-    n = grid_normals(Q, False)
-    flip = (n[8] * (Q[8] - [0, 0, C0[1]]) * [1, 0, 1]).sum() < 0
-    t.tube(Q, us, slot, fab, t.weights(Q.reshape(-1, 3), m), lod, uv=np.stack([us, -vs], 2), sh=sh, flip=flip, closed=False)
+    y = np.r_[np.linspace(ym + 0.004 * k, y1 + 0.024 * k, 20), y1 + 0.0238 * k, y1 + 0.012 * k, y1]
+    hw = np.interp(-y, [-(ym + 0.004 * k), -(ym - 0.05 * k), -(ym - 0.13 * k), -(y1 + 0.024 * k)], [0.0060 * k, 0.0135 * k, 0.0195 * k, 0.0225 * k])
+    hw[-3:] = hw[-4] * np.array([1.0, 0.52, 0.02])
+    off = 0.0036 if spod is None else lambda q: 0.0002 + 0.0034 * smooth(spod + 0.002 * k, spod + 0.050 * k, q)
+    t.patch(sf, list(zip(-hw, y)), list(zip(hw, y)), off, slot, F_FINE, nu=5, edge=0.0016, lod=(1, 1, 1), curl=0.0016 if spod is None else 0.0004)
 
 
 def shirt_collar(t, slot=SHIRT, dy=0.0, bow=False, op=0.0, fab=F_FINE, th=0.0, tip=None, edge=None, on=None, oh=0.0030):
@@ -874,7 +818,7 @@ def onto(P, T):
     return f
 
 
-def lapels(t, sf, yb, wide=1.0, peak=False, slot=TOP, a_top=0.036, off=0.0062):
+def lapels(t, sf, yb, wide=1.0, peak=False, slot=TOP, a_top=0.036, gap=0.0):
     """klapy i kołnierz marynarki z jednej linii załamania: od guzika yb, przez obojczyk, dookoła karku. Wcięcie albo ostry czubek"""
     from scipy.interpolate import CubicSpline
     k = t.k
@@ -882,13 +826,13 @@ def lapels(t, sf, yb, wide=1.0, peak=False, slot=TOP, a_top=0.036, off=0.0062):
         t.neck_probe()
     yt = t.yneck + 0.002 * k
     L, fg, wd = yt - yb, 0.80, 0.5 + 0.5 * wide
-    inn = lambda f: a_top * k * np.maximum(f, 0) ** 0.9 + 0.001
+    inn = lambda f: gap + (a_top * k - gap) * np.maximum(f, 0) ** 0.9 + 0.001
     G0 = np.array([inn(fg), yb + L * fg])
     A = G0 + np.array([0.0235 * wd, -0.0050]) * k                                    # koniec szwu klapy z kołnierzem
     LP = A + np.array([0.0205, 0.0072] if peak else [0.0150, -0.0032]) * k * wd      # czubek klapy
     CP = A + np.array([0.0078, 0.0090] if peak else [0.0105, 0.0095]) * k * wd       # róg kołnierza
     q = np.linspace(0, 1, 11)
-    ox = LP[0] * (1 - q) + 0.0045 * q + 0.0075 * k * wide * np.sin(np.pi * q) * (1 - q) ** 0.6
+    ox = LP[0] * (1 - q) + (gap + 0.0045) * q + 0.0075 * k * wide * np.sin(np.pi * q) * (1 - q) ** 0.6
     oy = LP[1] * (1 - q) + (yb - 0.001) * q
     f = fg * (1 - q)
     for sg in (1, -1):
@@ -983,15 +927,21 @@ def upper(t, slot, fab, y_low, ease, thick, R=None, end=None, hull=None, skirt=N
         g.P = g.P + np.c_[np.sign(g.P[:, 0]) * q * 0.70, pad * k * (0.62 * gauss(x - t.xsh - 0.004, 0.024) + 0.80 * gauss(x - 0.62 * t.xsh, 0.026)) * smooth(0.1, 0.7, n[:, 1]), 0 * q]
     if skirt:
         yh, fl, nr = skirt
-        L = g.loop(yc)
+        L = g.dense(g.loop(yc), 0.0036 * k)
         cx, cz = g.mid(np.array([yc]))
         g._hull = (*g._hull[:3], np.maximum.accumulate(g._hull[3] + 0, axis=0))
         ys = yc - (yc - yh) * np.linspace(0, 1, nr + 1)[1:]
-        L0 = g.P[L]; th = np.arctan2(L0[:, 0] - cx, L0[:, 2] - cz); r0 = np.hypot(L0[:, 0] - cx, L0[:, 2] - cz)
+        L0 = g.P[L]; th = np.unwrap(np.arctan2(L0[:, 0] - cx, L0[:, 2] - cz))
+        sg = np.sign(th[-1] - th[0]) or 1.0  # kąt rośnie wzdłuż brzegu bez cofania: poły nie składają się w zaszewkę
+        from scipy.ndimage import gaussian_filter1d
+        th = gaussian_filter1d(np.r_[th - sg * TAU, th, th + sg * TAU], 4)[len(L):2 * len(L)] * sg
+        th = np.maximum.accumulate(th) * sg
+        r0 = np.hypot(L0[:, 0] - cx, L0[:, 2] - cz)
         g.P[L, 1] = yc
 
         def shape(j, x, z):
             rr = np.maximum(r0, g.rho(th, np.full(len(th), max(ys[j], t.ycrotch + 0.002))) ) + fl(ys[j], th) - fm(max(ys[j], t.ycrotch + 0.002))
+            rr = gaussian_filter1d(rr, 0.5 + min(j, 8), mode='wrap')
             return cx + np.sin(th) * rr, cz + np.cos(th) * rr
 
         g.skirt(L, ys, shape)
@@ -1012,34 +962,12 @@ def upper(t, slot, fab, y_low, ease, thick, R=None, end=None, hull=None, skirt=N
     A = A + 45 * smooth(end - 0.016, end - 0.004, g.along) * (a > 0.5)  # brzeg rękawa trzyma okrągły kształt
     dn = 1 - up
     g.sim(sd, lu=1 + (lu - 1) * dn, lv=1 + (lv - 1) * dn * np.where(a > 0.5, 1.25, 1), thick=thick, pin=pin, anc=A, seed=seed, bend=bend, time=time)
+    if skirt and getattr(t, 'pod', None):
+        g.okryj(*t.pod, t.yhip + 0.095 * k)
     g.chart(y[y > -1].min(), t.yneck - 0.002 * k)
     t.g = g
     t.linen = g.P.copy(), g.T.copy(), g.sf
     return g
-
-
-def under_panel(t, slot, fab, ease, yb, av, seed=0, v=None, op=False):
-    """widoczny kawałek warstwy pod marynarką (gors koszuli, kamizelka): tylko to, co w wycięciu i trochę pod klapami"""
-    from szata import Szata, body_sdf
-    k = t.k
-    he, ar = t.G[:, [HEAD, JAW, LID]].sum(1), t.arm[0] + t.arm[1]
-    g = Szata(t, (he < 0.7) & (ar < 0.5) & (t.P[:, 1] > yb - 0.05 * k) & (t.P[:, 1] < t.yneck + 0.045 * k))
-    g.cut(t.yneck + 0.007 * k - g.P[:, 1])
-    sd = body_sdf(t, (t.G[:, [HAND_L, HAND_R]].sum(1) < 0.99) & (he < 0.99), 'cale')
-    g.taut(sd, ease, it=40)
-    g.hull(lambda y: ease, smooth(t.ysh - 0.02 * k, t.ysh - 0.07 * k, g.P[:, 1]))
-    g.chart(yb - 0.03 * k, t.yneck + 0.001 * k); g.mark()
-    s_, a = g.sf, g.arc(g.P)
-    if slot == SHIRT:
-        t.linen = g.P.copy(), g.T.copy(), s_
-    front = np.where(g.P[:, 2] > np.interp(g.P[:, 1], g.ys[::-1], g.cz[::-1]), av * k - np.abs(a), -1)
-    g.cut(np.minimum(front, g.P[:, 1] - (yb - 0.010 * k)))
-    if v:
-        cut_v(t, g, v)
-        if op:
-            t.linen = g.P.copy(), g.T.copy(), s_
-    g.emit(slot, fab, (900, 260, 80), lip=0.0016 if v else 0, seam=False)
-    return s_
 
 
 def open_v(f, av):
@@ -1061,15 +989,6 @@ def placket(t, sf, v, lod=(1, 1, 0)):
         t.button(sf, -(float(open_v(q, av)) + 0.0036 * k), yb + (yv - yb) * q, 0.0023, WHITE, off=0.0036)
 
 
-def front_strip(t, sf, y0, y1):
-    """zapięta część plisy pod rozpięciem"""
-    k = t.k
-    t.patch(sf, [(-0.0045 * k, y0 + 0.002), (-0.0045 * k, y1)], [(0.0045 * k, y0 + 0.002), (0.0045 * k, y1)], 0.0016, SHIRT, F_FINE, nu=4, nv=10, edge=0.0009, lod=(1, 1, 0), sh=0.97)
-    for i in range(2):
-        if y0 - (0.010 + 0.026 * i) * k > y1 + 0.004:
-            t.button(sf, 0, y0 - (0.010 + 0.026 * i) * k, 0.0023, WHITE, off=0.0032)
-
-
 def neck_clear(t, g, m=0.0060):
     """wierzchnie ubranie kończy się na zewnątrz stójki koszuli: nic nie wystaje między kołnierzem a szyją"""
     if not hasattr(t, 'nk'):
@@ -1082,17 +1001,17 @@ def neck_clear(t, g, m=0.0060):
     g.cut(np.where((y > t.yneck - 0.016 * t.k) & (g.arm.max(1) < 0.4), np.hypot(x, z) - np.interp(np.arctan2(x, z), ra[o], rr[o], period=TAU) - m, 0.05))
 
 
-def cut_v(t, g, v):
-    """wycięcie z przodu po gładkiej linii: v = (dół, góra, pół szerokości u góry[, rozpięta koszula])"""
+def cut_v(t, g, v, gap=0.0):
+    """wycięcie z przodu po gładkiej linii: v = (dół, góra, pół szerokości u góry[, rozpięta koszula]); gap: poły rozchylone aż do dołu"""
     yb, yv, av = v[:3]
     a, y = g.arc(g.P), g.P[:, 1]
     f = (y - yb) / (yv - yb)
-    inn = np.where(f > 0, open_v(f, av) if len(v) > 3 else av * np.maximum(f, 0) ** 0.9 + 0.001, 0.001 + f * 0.25)
+    inn = np.where(f > 0, open_v(f, av) if len(v) > 3 else gap + (av - gap) * np.maximum(f, 0) ** 0.9 + 0.001, gap + (yb - y) * 0.13 if gap else 0.001 + f * 0.25)
     g.cut(np.where((g.P[:, 2] > np.interp(y, g.ys[::-1], g.cz[::-1])) & (g.arm.max(1) < 0.4), np.abs(a) - inn, 0.05))
 
 
-def jacket(t, y_hem, ease=0.0105, waist=-0.004, pad=0.006, slot=TOP, seed=0, buttons=2, yb=None, hem_cut=0.016, flare=0.010, nrow=40, lap=1.0, peak=False, dbl=False, y_cuff=None, v=True, fab=F_MAIN):
-    """marynarka, płaszcz, tunika: krojona na obrysie, usztywniona na piersi i barkach, luźna w rękawach i połach"""
+def jacket(t, y_hem, ease=0.0105, waist=-0.004, pad=0.006, slot=TOP, seed=0, buttons=2, yb=None, hem_cut=0.016, flare=0.010, nrow=40, lap=1.0, peak=False, dbl=False, y_cuff=None, v=True, fab=F_MAIN, roz=False):
+    """marynarka, płaszcz, tunika: krojona na obrysie, usztywniona na piersi i barkach, luźna w rękawach i połach; roz: rozpięta"""
     k = t.k
     yw = t.yhip + 0.115 * k
     if yb is None:
@@ -1113,15 +1032,21 @@ def jacket(t, y_hem, ease=0.0105, waist=-0.004, pad=0.006, slot=TOP, seed=0, but
     if hem_cut:  # poły zaokrąglone z przodu
         a = g.arc(g.P)
         g.cut(np.where((g.P[:, 2] > 0) & (g.arm.max(1) < 0.4), g.P[:, 1] - (y_hem + hem_cut * gauss(a, 0.017 * k)), 1))
+    gap = 0.015 * k if roz else 0.0
     if v:
-        cut_v(t, g, (yb, t.yneck + 0.002 * k, 0.036 * k))
+        cut_v(t, g, (yb, t.yneck + 0.002 * k, 0.036 * k), gap)
     t.cloth = g.P.copy(), g.T.copy()
     if v:
         neck_clear(t, g)
     g.emit(slot, fab, (7800, 1400, 290), lip=0.0030)
     if v:
-        lapels(t, sf, yb, wide=lap, peak=peak, slot=slot)
+        lapels(t, sf, yb, wide=lap, peak=peak, slot=slot, gap=gap)
     # krawędź zapięcia: cień szczeliny i zakładka
+    if roz:  # guziki zostają na prawej pole
+        for i in range(2):
+            y = yb - 0.004 - i * 0.046 * k
+            t.button(sf, -(gap + (yb - y) * 0.13 + 0.009 * k), y, off=0.0045)
+        return sf, yb
     ax = 0.030 * k if dbl else 0.0055
     lo = y_hem + hem_cut + 0.004
     t.patch(sf, [(-0.002, yb + 0.002), (-0.002, lo)], [(ax, yb + 0.002), (ax, lo)], 0.0018, slot, nu=4, nv=26, edge=0.0010, lod=(1, 1, 0))
@@ -1179,42 +1104,6 @@ def spats(t):
         t.tube(P, s, WHITE, F_FINE, t.bone(P, (FOOT_L, FOOT_R)[side]), ((1, 1), (2, 2), None))
 
 
-def suit(t, seed=0, dbl=False, three=False, square=True, bow=False, spat=False, op=False):
-    k = t.k
-    t.shoes(); t.trousers()
-    if spat:
-        spats(t)
-    yb = t.yhip + 0.127 * k
-    top = t.yneck + 0.006 * k
-    vo = (t.yneck - 0.080 * k, t.yneck + 0.0066 * k, 0.0215 * k, 1)
-    ss = under_panel(t, SHIRT, F_FINE, 0.0030, yb, 0.052, v=vo if op else None, op=op)
-    if three:  # kamizelka widoczna w wycięciu
-        yv = yb + 0.052 * k
-        sv = under_panel(t, TOP2, F_MAIN, 0.0050, yb, 0.056, v=(yv, t.yneck, 0.038 * k))
-        for i in range(2):
-            t.button(sv, 0.0008, yv - 0.010 * k - i * 0.024 * k, 0.0031, off=0.0026)
-    if bow:
-        bowtie(t, ss, top - 0.012 * k)
-    elif not op:
-        tie(t, ss, top - 0.002, yb + (0.050 if three else 0.002) * k, v=(yv, t.yneck, 0.038 * k) if three else (yb, t.yneck + 0.002 * k, 0.036 * k))
-    if op != 'nad':
-        shirt_collar(t, bow=bow, op=0.75 * bool(op), edge=(ss, vo) if op else None)
-    if op:
-        placket(t, ss, vo)
-        front_strip(t, ss, vo[0], yb)
-    sf, yb = jacket(t, t.yhip - 0.062 * k, seed=seed, buttons=2 if not dbl else 3, dbl=dbl, peak=dbl)
-    if op == 'nad':  # duży kołnierz wyłożony na klapy marynarki
-        t.linen = (*t.cloth, sf)
-        shirt_collar(t, fab=F_PLAIN, op=0.80, th=0.0060, tip=(0.0470, -0.0330), edge=(ss, vo))
-    for sg in (1, -1):
-        pocket(t, sf, sg * 0.062 * k, t.yhip + 0.030 * k, 0.050 * k, 0.017 * k)
-        t.cuff(0 if sg > 0 else 1, t.b.piv[HAND_L][1] + 0.016, t.b.piv[HAND_L][1] - 0.003, 0.0052, SHIRT, F_FINE)
-    pocket(t, sf, 0.064 * k, t.ysh - 0.060 * k, 0.034 * k, 0.0085 * k, off=0.0026, tilt=0.002)
-    if square and not op:
-        t.patch(sf, [(0.053 * k, t.ysh - 0.044 * k), (0.053 * k, t.ysh - 0.056 * k)], [(0.066 * k, t.ysh - 0.040 * k), (0.072 * k, t.ysh - 0.056 * k)], 0.0022, TIE if square == 'tie' else SHIRT, F_FINE, nu=4, edge=0.001, lod=(1, 0, 0))
-    return dict(neck=t.yneck + 0.006 * k, hands=t.b.piv[HAND_L][1] + 0.012, open=0.092 * k if op else 0)
-
-
 # ---- wspólne kawałki
 def belt(t, sf, y, h=0.0085, slot=BLACK, buckle=True, off=0.0042, fab=F_LEATHER):
     """pas na obrysie tułowia: pierścień trochę większy od ubrania pod spodem"""
@@ -1231,12 +1120,6 @@ def belt(t, sf, y, h=0.0085, slot=BLACK, buckle=True, off=0.0042, fab=F_LEATHER)
 
 def sf_len(t, y):
     return float(np.interp(y, t._ly, t._ll))
-
-
-def remember(t, P, s):
-    y = P[:, P.shape[1] // 2, 1]
-    o = np.argsort(y)
-    t._ly, t._ll = y[o], ((s.max(1) - s.min(1)) / 2)[o]
 
 
 def blouse(t, slot, fab=F_FINE, sleeves='long', seed=0, y_low=None, ease=0.0030, full=1.0, tuck=True, sl=None, lods=(7600, 1300, 270), hull=0.0050, neck=(0.004, 0.012), keep=None, lv=1.055):
@@ -1304,149 +1187,33 @@ def over(t, sg, xf, yf, xs, xb, yb, k):
     return [f(0), f(0.35), f(0.7), f(0.92), hit([sg * xs * k, 2, t.b.piv[NECK][2]], [0, -1, 0], 1, 1), b(0.12), b(0.4), b(0.7), b(1.0)]
 
 
-def braces(t, sf, y0, y1, slot=TOP2):
+def bib(t, sf, yw):
+    """ogrodniczki: wysoki karczek z kieszeniami, plecy i szelki z klamrami, wszyty pas zakrywa szew ze spodniami"""
     k = t.k
+    yb, y1 = t.ysh - 0.034 * k, yw - 0.017 * k  # zachodzi na spodnie
+    hf = lambda y: sf_len(t, y)
+    y = np.linspace(yb, y1, 9); q = np.linspace(0, 1, 9)
+    wf = 0.0415 * k * (1 - q) + 0.092 * k * smooth(0.10, 1.0, q) ** 1.1 + 0.012 * k * q
+    Bp, Bn = t.patch(sf, list(zip(-wf, y)), list(zip(wf, y)), 0.0060, PANTS, F_MAIN, nu=13, edge=0.0014, lod=(1, 1, 1), sm=12, off2=0.0010)
+    from scipy.ndimage import map_coordinates
+    my = Bp[:, Bp.shape[1] // 2, 1]; mx = Bp[..., 0]
+    ry = np.r_[-0.0220, -0.0230, np.linspace(-0.0232, -0.0600, 8), -0.0610] * k + yb
+    rx = np.r_[-0.0262, -0.0254, np.linspace(-0.0250, 0.0250, 9), 0.0254, 0.0262] * k
+    ii = np.interp(-ry, -my, np.arange(len(my)))[:, None] * np.ones(len(rx))
+    jj = np.array([[np.interp(x, mx[int(round(i))], np.arange(mx.shape[1])) for x in rx] for i in ii[:, 0]])
+    at = lambda A: np.stack([map_coordinates(A[..., c], [ii, jj], order=1, mode='nearest') for c in range(3)], -1)
+    h = np.full(ii.shape, 0.0021); h[0] = h[-1] = 0; h[:, 0] = h[:, -1] = 0; h[2:-2, 6] = 0.0009  # przeszycie: przegródka na ołówek
+    K = at(Bp) + at(Bn) * h[..., None]
+    n = grid_normals(K, False)
+    t.tube(K, K[..., 0], PANTS, F_MAIN, t.weights(K.reshape(-1, 3), 'szata'), ((1, 1), (2, 3), None), uv=np.stack([K[..., 0], -K[..., 1]], 2), sh=0.95, flip=(n * at(Bn)).sum() < 0, closed=False)
+    yt = t.ysh - 0.060 * k
+    z = np.linspace(yt, y1, 7); q = np.linspace(0, 1, 7); wb = 0.030 * k + 0.060 * k * smooth(0.0, 1.0, q)
+    h = np.array([hf(v) for v in z])  # plecy jednym kawałkiem przez środek
+    t.patch(sf, list(zip(h - wb, z)), list(zip(h + wb, z)), 0.0044, PANTS, F_MAIN, nu=13, edge=0.0010, lod=(1, 1, 1), sm=10, off2=0.0010)
     for sg in (1, -1):
-        strap(t, over(t, sg, 0.043, y1, 0.047, 0.016, y1, k), 0.0050 * k, 0.0022, slot, F_PLAIN)
-
-
-def vest(t, seed=0, sleeves='long', tied=True, watch=True, bow=False):
-    from szata import Szata
-    k = t.k
-    t.shoes(); t.trousers()
-    yw = t.yhip + 0.115 * k
-    yb, top = t.ysh - 0.055 * k, t.yneck + 0.004 * k
-
-    yc, xc = t.ysh - 0.018 * k, t.xsh + 0.012 * k  # wycięcie na rękaw: gładki owal, który u góry przechodzi przez całe ramię
-    op = not tied and not bow  # bez krawata: rozpięty pod szyją
-    vo = (t.yneck - 0.050 * k, t.yneck + 0.0038 * k, 0.0185 * k, 1)
-    hole = lambda P: np.hypot(np.minimum(np.abs(P[:, 0]) - xc, 0) / (0.0335 * k), (P[:, 1] - yc) / np.where(P[:, 1] > yc, 0.080 * k, 0.046 * k))
-
-    def hide(g):  # koszula zostaje tylko tam, gdzie ją widać: rękawy z barkiem i wycięcie kamizelki
-        x, y = np.abs(g.P[:, 0]), g.P[:, 1]
-        arm = 0.030 * (1.10 - hole(g.P))
-        v = np.clip((y - yb) / (t.yneck + 0.002 * k - yb), 0, 1)  # wycięcie kamizelki z zakładką 1 cm
-        front = np.where(g.P[:, 2] > 0, np.minimum((0.008 + 0.027 * v ** 0.8) * k - np.abs(g.arc(g.P)), y - (yb - 0.004 * k)), -0.02)
-        szyja = np.where((g.P[:, 2] > 0) & (np.abs(g.arc(g.P)) < 0.030 * k), y - (t.yneck - 0.004 * k), -0.02)  # dalej wszystko zakrywa wyłóg kołnierzyka
-        return np.where(g.arm.max(1) > 0.5, 0.02, np.maximum(np.maximum(arm, front), szyja))
-
-    def press(g):  # pod kamizelką koszula leży płasko na ciele
-        from szata import body_sdf
-        q = smooth(0.72, 0.96, hole(g.P)) * (g.arm.max(1) < 0.6)
-        g.P = body_sdf(t, None, 'cale').wrap(g.P, 0.0012, q)
-        if op:
-            cut_v(t, g, vo)
-        return hide(g)
-    g, hands = blouse(t, SHIRT, sleeves=sleeves, seed=seed, y_low=yw - 0.050 * k, keep=press)
-    ss = g.sf
-    if bow:
-        bowtie(t, ss, top - 0.012 * k)
-    elif tied:
-        tie(t, ss, top - 0.002, yb + 0.002 * k, v=(yb, t.yneck + 0.002 * k, 0.036 * k))
-    if op:
-        placket(t, ss, vo)
-        front_strip(t, ss, vo[0], yb)
-    koszula = t.linen
-    g = upper(t, TOP, F_MAIN, yw - 0.062 * k, 0.0052, 0.0050, hull=lambda y: 0.0062 + 0.003 * smooth(yw, yw - 0.04, y), lv=1.0, lu=1.0, anc=(60, 60, 30), neck=(0.002, 0.009), seed=seed, bend=3e-9, time=0.35, end=0.05)
-    sf = g.sf
-    kamizelka, t.linen = t.linen[:2], koszula
-    shirt_collar(t, bow=bow, op=0.6 * op, edge=(ss, vo) if op else None, on=kamizelka)
-    g.cut(np.where(g.P[:, 1] > t.ysh - 0.10 * k, hole(g.P) - 1, 1)).island()
-    a = np.abs(g.arc(g.P))
-    front = g.P[:, 2] > np.interp(g.P[:, 1], g.ys[::-1], g.cz[::-1])
-    g.cut(g.P[:, 1] - yw - k * np.where(front, np.interp(a, [0, 0.022 * k, 0.062 * k], [-0.038, -0.054, -0.030]), -0.030))  # dwa szpice z przodu
-    cut_v(t, g, (yb, t.yneck + 0.002 * k, 0.036 * k))
-    neck_clear(t, g)
-    g.emit(TOP, F_MAIN, (4200, 800, 170), lip=0.0032, seam=False)
-    for sg in (1, -1):  # obszycie wycięcia
-        pocket(t, sf, sg * 0.045 * k, yw + 0.030 * k, 0.034 * k, 0.0075 * k, off=0.0026, tilt=0.003)
-    t.patch(sf, [(-0.002, yb + 0.001), (-0.002, yw - 0.022 * k)], [(0.0055, yb + 0.001), (0.0055, yw - 0.022 * k)], 0.0018, TOP, nu=4, nv=16, edge=0.0010, lod=(1, 1, 0))
-    for i in range(5):
-        t.button(sf, 0.0018, yb - 0.008 * k - i * 0.0205 * k, 0.0033, off=0.0042)
-    if watch:  # dewizka
-        a = np.linspace(0, 1, 12)
-        t.patch(sf, [(0.002 + 0.043 * k * x, yw + 0.034 * k - 0.016 * k * np.sin(np.pi * x)) for x in a], [(0.002 + 0.043 * k * x, yw + 0.0315 * k - 0.016 * k * np.sin(np.pi * x)) for x in a], 0.0045, METAL, F_METAL, nu=2, edge=0, lod=(1, 0, 0))
-    return dict(neck=top, hands=hands, open=0.062 * k if op else 0)
-
-
-def shirt(t, seed=0, sleeves='rolled', sus=True, kerchief=False, overalls=False, op=False):
-    k = t.k
-    t.shoes(); t.trousers()
-    yw = t.yhip + 0.100 * k
-    top = t.yneck + 0.004 * k
-    g, hands = blouse(t, TOP, sleeves=sleeves, seed=seed, y_low=yw - 0.010 * k, full=1.05, hull=0.0075, lv=1.07,
-                      keep=(lambda g: (cut_v(t, g, (t.yneck - 0.044 * k, t.yneck + 0.003 * k, 0.020 * k, 1)), np.ones(len(g.P)))[1]) if op else None)
-    sf = g.sf
-    yp = t.yneck - (0.046 if op else 0.008) * k
-    t.patch(sf, [(-0.0045, yp), (-0.0045, yw)], [(0.0045, yp), (0.0045, yw)], 0.0014, TOP, F_FINE, nu=4, nv=30, edge=0.0008, lod=(1, 1, 0), sh=0.96)
-    for i in range(op, 2 if overalls else 6):
-        t.button(sf, 0, t.yneck - 0.024 * k - i * 0.030 * k, 0.0025, SHIRT, off=0.0028)
-    if sus:
-        braces(t, sf, t.yneck - 0.006 * k, yw)
-    shirt_collar(t, slot=TOP, op=0.6 * op, edge=(sf, (t.yneck - 0.044 * k, t.yneck + 0.003 * k, 0.020 * k, 1)) if op else None, on=t.linen[:2], oh=0.0062 if sus else 0.0030)
-    if kerchief:  # chustka na szyi
-        t.neck_ring(top + 0.012 * k, top - 0.006 * k, 0.0050, 0.0105, 0, TAU, TIE, F_FINE, nu=33, nv=5, roll=0.004, back=0.005 * k, points=0.0)
-        t.patch(sf, [(-0.0060, top - 0.002), (-0.0150, top - 0.026 * k), (-0.0040, top - 0.044 * k)], [(0.0060, top - 0.002), (0.0110, top - 0.022 * k), (-0.0010, top - 0.044 * k)], 0.0060, TIE, F_FINE, nu=5, edge=0.0014, lod=(1, 1, 0), curl=0.002)
-    if overalls:  # ogrodniczki: wysoki karczek z kieszeniami, plecy i szelki z klamrami
-        yb, y1 = t.ysh - 0.034 * k, yw - 0.017 * k  # zachodzi na spodnie
-        hf = lambda y: sf_len(t, y)
-        y = np.linspace(yb, y1, 9); q = np.linspace(0, 1, 9)
-        wf = 0.0415 * k * (1 - q) + 0.092 * k * smooth(0.10, 1.0, q) ** 1.1 + 0.012 * k * q
-        Bp, Bn = t.patch(sf, list(zip(-wf, y)), list(zip(wf, y)), 0.0060, PANTS, F_MAIN, nu=13, edge=0.0014, lod=(1, 1, 1), sm=12, off2=0.0010)
-        from scipy.ndimage import map_coordinates
-        my = Bp[:, Bp.shape[1] // 2, 1]; mx = Bp[..., 0]
-        ry = np.r_[-0.0220, -0.0230, np.linspace(-0.0232, -0.0600, 8), -0.0610] * k + yb
-        rx = np.r_[-0.0262, -0.0254, np.linspace(-0.0250, 0.0250, 9), 0.0254, 0.0262] * k
-        ii = np.interp(-ry, -my, np.arange(len(my)))[:, None] * np.ones(len(rx))
-        jj = np.array([[np.interp(x, mx[int(round(i))], np.arange(mx.shape[1])) for x in rx] for i in ii[:, 0]])
-        at = lambda A: np.stack([map_coordinates(A[..., c], [ii, jj], order=1, mode='nearest') for c in range(3)], -1)
-        h = np.full(ii.shape, 0.0021); h[0] = h[-1] = 0; h[:, 0] = h[:, -1] = 0; h[2:-2, 6] = 0.0009  # przeszycie: przegródka na ołówek
-        K = at(Bp) + at(Bn) * h[..., None]
-        n = grid_normals(K, False)
-        t.tube(K, K[..., 0], PANTS, F_MAIN, t.weights(K.reshape(-1, 3), 'szata'), ((1, 1), (2, 3), None), uv=np.stack([K[..., 0], -K[..., 1]], 2), sh=0.95, flip=(n * at(Bn)).sum() < 0, closed=False)
-        yt = t.ysh - 0.060 * k
-        z = np.linspace(yt, y1, 7); q = np.linspace(0, 1, 7); wb = 0.030 * k + 0.060 * k * smooth(0.0, 1.0, q)
-        for sg in (1, -1):
-            h = np.array([hf(v) for v in z])
-            t.patch(sf, list(zip(sg * (h + 0.0004), z)), list(zip(sg * (h - wb), z)), 0.0044, PANTS, F_MAIN, nu=7, edge=0, lod=(1, 1, 1), sm=10, off2=0.0010)
-            strap(t, over(t, sg, 0.033, yb - 0.012 * k, 0.050, 0.012, yt - 0.004 * k, k), 0.0078 * k, 0.0050, PANTS, F_MAIN)
-            t.button(sf, sg * 0.033 * k, yb - 0.008 * k, 0.0044, METAL, F_METAL, off=0.0074)
-    if overalls:
-        belt(t, sf, yw - 0.007 * k, 0.0105 * k, PANTS, False, 0.0078, F_MAIN)  # wszyty pas zakrywa szew ze spodniami
-    else:
-        belt(t, sf, yw - 0.001)
-    return dict(neck=top, hands=hands, open=0.052 * k if op else 0)
-
-
-def coat(t, seed=0, tied=True, belted=False, collar='lapel', shabby=False):
-    """płaszcz do pół łydki, dwurzędowy"""
-    k = t.k
-    t.shoes(); t.trousers()
-    kn = t.b.piv[SHIN_L][1]
-    y_hem = kn - 0.045 * k
-    v = collar == 'lapel'
-    top = t.yneck + 0.006 * k
-    if v:
-        y0 = t.yhip + 0.127 * k
-        ss = under_panel(t, SHIRT, F_FINE, 0.0030, y0, 0.052)
-        if tied:
-            tie(t, ss, top - 0.002, y0 + 0.004 * k, v=(y0, t.yneck + 0.002 * k, 0.036 * k))
-        if not shabby:
-            shirt_collar(t)
-        else:  # szalik zamiast kołnierzyka
-            t.neck_ring(top + 0.016 * k, top - 0.010 * k, 0.0060, 0.0130, 0, TAU, SHIRT, F_PLAIN, nu=33, nv=6, roll=0.006, back=0.004 * k)
-    else:  # kurtka marynarska / szata: stójka
-        t.neck_ring(top - 0.004 * k, top + 0.016 * k, 0.0060, 0.0072, 0.10, TAU - 0.10, TOP2, F_MAIN, nu=33, nv=4, back=0.007 * k, dip=0.004 * k)
-    sf, yb = jacket(t, y_hem, ease=0.0165, waist=-0.003, pad=0.010, seed=seed, buttons=3, dbl=True, hem_cut=0, flare=0.013, lap=1.35, y_cuff=t.b.piv[HAND_L][1] - 0.002, v=v)
-    for sg in (1, -1):
-        pocket(t, sf, sg * 0.070 * k, t.yhip + 0.022 * k, 0.050 * k, 0.020 * k, off=0.0040)
-    if belted:
-        P = np.zeros((2, 3, 3))
-        yb2 = t.yhip + 0.095 * k
-        t._ly, t._ll = np.array([0, 2.0]), np.array([1, 1]) * abs(np.interp(yb2, t._jy, t._jl))
-        belt(t, sf, yb2, 0.011 * k, TOP, True, 0.0050)
-        del P
-    return dict(neck=top, hands=t.b.piv[HAND_L][1] + 0.004)
+        strap(t, over(t, sg, 0.033, yb - 0.012 * k, 0.050, 0.012, yt - 0.004 * k, k), 0.0078 * k, 0.0050, PANTS, F_MAIN)
+        t.button(sf, sg * 0.033 * k, yb - 0.008 * k, 0.0044, METAL, F_METAL, off=0.0092)
+    belt(t, sf, yw - 0.007 * k, 0.0105 * k, PANTS, False, 0.0078, F_MAIN)
 
 
 def wcoat(t, seed=0, fur=True, belted=True):
@@ -1471,18 +1238,6 @@ def wcoat(t, seed=0, fur=True, belted=True):
         t._ly, t._ll = t._jy, t._jl
         belt(t, sf, t.yhip + 0.115 * k, 0.009 * k, TOP2 if not fur else TOP, True, 0.0050)
     return dict(neck=top, hands=t.b.piv[HAND_L][1] + 0.004, legs=True)
-
-
-def peacoat(t, seed=0):
-    k = t.k
-    t.shoes(); t.trousers()
-    top = t.yneck + 0.006 * k
-    under_panel(t, SHIRT, F_PLAIN, 0.0040, t.ysh - 0.045 * k, 0.052)
-    sf, yb = jacket(t, t.yhip - 0.075 * k, ease=0.0150, waist=0.0, pad=0.010, seed=seed, buttons=4, dbl=True, hem_cut=0, flare=0.008, lap=1.35, yb=t.ysh - 0.045 * k, y_cuff=t.b.piv[HAND_L][1] - 0.002)
-    t.neck_ring(top - 0.008 * k, top + 0.020 * k, 0.0032, 0.0052, 0, TAU, SHIRT, F_PLAIN, nu=33, nv=5, roll=0.003, back=0.005 * k)  # golf
-    for sg in (1, -1):
-        pocket(t, sf, sg * 0.062 * k, t.yhip + 0.020 * k, 0.010 * k, 0.040 * k, off=0.0032)
-    return dict(neck=top, hands=t.b.piv[HAND_L][1] + 0.004)
 
 
 def uniform(t, seed=0, odznaka=True):
@@ -1552,16 +1307,6 @@ def cassock(t, seed=0):
     return dict(neck=top, hands=t.b.piv[HAND_L][1] + 0.010)
 
 
-def barman(t, seed=0):
-    """barman: kamizelka, muszka i długi czarny fartuch przewiązany w pasie, aż za kolana"""
-    k = t.k
-    i = vest(t, seed=seed, bow=True, watch=False)
-    y0, y1 = t.yhip + 0.088 * k, t.b.piv[SHIN_L][1] - 0.085 * k
-    t.torso(y0 - (y0 - y1) * np.linspace(0, 1, 30), lambda y: 0.0125 + 0.0020 * smooth(y0, t.yhip, y), BLACK, F_MAIN, cols=(-2.35, 2.35), flare=lambda y: 0.010 * smooth(t.yhip, y1, y), lod=((1, 1), (2, 2), (4, 3)))
-    belt(t, t.g.sf, y0 - 0.006 * k, 0.0085 * k, BLACK, False, 0.0092)
-    return i
-
-
 def apron(t, seed=0):
     """piekarz: koszula z podwiniętymi rękawami i długi fartuch na szelkach"""
     k = t.k
@@ -1576,13 +1321,8 @@ def apron(t, seed=0):
     t.torso(y0 - (y0 - y1) * u, lambda y: 0.0125, TOP, F_PLAIN, cols=(-1.75, 1.75), neckline=nl, flare=lambda y: 0.010 * smooth(t.yhip, y1, y), lod=((1, 1), (2, 2), (4, 3)))
     for sg in (1, -1):
         t.patch(sf, [(sg * 0.036 * k, t.yneck + 0.001), (sg * 0.036 * k, y0 - 0.004)], [(sg * 0.045 * k, t.yneck + 0.001), (sg * 0.045 * k, y0 - 0.004)], 0.0046, TOP, F_PLAIN, nu=3, edge=0.0008, lod=(1, 1, 0))
-    remember_from(t, sf)
     belt(t, sf, yw + 0.004, 0.006 * k, TOP, False, 0.0105, F_PLAIN)
     return dict(neck=t.yneck + 0.004 * k, hands=hands)
-
-
-def remember_from(t, sf):
-    pass
 
 
 def bare(t, seed=0):
@@ -1618,6 +1358,56 @@ def pearls(t, sf, y0, drop, w=0.034):
     for i in range(n):
         q = 2 * i / (n - 1) - 1
         t.button(sf, w * k * q, y0 - drop * k * (1 - q * q), 0.0026, WHITE, F_LEATHER, off=0.0044)
+
+
+def collar(t, slot, fab, y0, h, fall, a0=0.10, gap=0.0014, spread=0.0, dip=0.005, back=0.008, off=0.0042, lay=0.40, nu=68, thick=0.0016, lod=((1, 1), (2, 3), (4, 6)), sh=1.0, rest=0.0):
+    """wykładany kołnierz jednym kawałkiem: stójka, załamanie i wyłóg; fall(w) = długość wyłogu w odległości kątowej w od przodu"""
+    from scipy.interpolate import CubicSpline
+    from szata import body_sdf
+    k = t.k
+    if not hasattr(t, 'nk'):
+        t.neck_probe()
+    H0, C0, dC, yc, m = t.nk
+    f = np.linspace(a0, TAU - a0, nu)
+    # zagęszczenie przy rogach z przodu
+    f = np.pi + (f - np.pi) * (1 - 0.25 * np.cos(np.clip(np.abs(f - np.pi) / (np.pi - a0), 0, 1) * np.pi / 2)) / 1.0
+    f = a0 + (f - f[0]) / (f[-1] - f[0]) * (TAU - 2 * a0)
+    P, _, _ = t.ring(H0[None] + gap, C0[None], np.array([yc]), 180)
+    a, r = np.arctan2(P[0, :-1, 0], P[0, :-1, 2] - C0[1]), np.hypot(P[0, :-1, 0], P[0, :-1, 2] - C0[1])
+    o = np.argsort(a); a, r = np.r_[a[o], a[o][0] + TAU], np.r_[r[o], r[o][0]]
+    R = CubicSpline(a, r, bc_type='periodic')
+    w = np.abs((f + np.pi) % TAU - np.pi)
+    sgn = np.where(f < np.pi, 1, -1)
+    yb = y0 - dip * k * gauss(w, 0.9) + back * k * (1 - np.cos(w)) / 2
+    L = np.array([fall(x) for x in w]) * k
+    rows = []
+    def row(ang, y, rr):
+        cz = C0[1] + (y - yc) * dC[1]
+        rows.append(np.c_[np.sin(ang) * rr, y, cz + np.cos(ang) * rr])
+    for s in (0.0, 0.5, 0.92):
+        row(f, yb + h * k * s, R(f))
+    row(f, yb + h * k + 0.0008, R(f) + 0.0012)
+    row(f, yb + h * k + 0.0004, R(f) + 0.0030)
+    for s in np.linspace(0.12, 1, 7):
+        row(f + sgn * spread * gauss(w - a0, 0.42) * s, yb + h * k - L * s * np.sqrt(1 - lay ** 2), R(f) + 0.0036 + L * s * lay)
+    Q = np.array(rows)
+    sd = body_sdf(t, (t.G[:, [HAND_L, HAND_R]].sum(1) < 0.99) & (t.G[:, [HEAD, JAW, LID]].sum(1) < 0.99), 'cale')
+    lo = np.linspace(0.0032, off, 7)[:, None] * np.ones(nu)
+    Q[5:] = sd.wrap(Q[5:], lo, it=10, inside=True)
+    if rest:  # rogi leżą na piersi, zamiast sterczeć
+        Q[5:] = sd.wrap(Q[5:], lo, k=rest * smooth(1.15, 0.55, w)[None] * smooth(0.0, 0.55, np.linspace(0, 1, 7))[:, None], it=14)
+    for _ in range(3):  # wygładzenie po dociśnięciu, bez ruszania brzegów
+        Q[6:-1, 1:-1] = (Q[6:-1, 1:-1] * 2 + Q[5:-2, 1:-1] + Q[7:, 1:-1]) / 4
+    N = grid_normals(Q, False)
+    if (N[8] * (Q[8] - [0, 0, C0[1]]) * [1, 0, 1]).sum() < 0:
+        N = -N
+    e = Q[-1] - N[-1] * thick
+    Q = np.r_[Q, e[None], (Q[-2] - N[-2] * thick)[None]]
+    us = np.cumsum(np.c_[np.zeros(len(Q)), np.linalg.norm(np.diff(Q, axis=1), axis=2)], 1)
+    vs = np.cumsum(np.r_[np.zeros((1, nu)), np.linalg.norm(np.diff(Q, axis=0), axis=2)], 0)
+    n = grid_normals(Q, False)
+    flip = (n[8] * (Q[8] - [0, 0, C0[1]]) * [1, 0, 1]).sum() < 0
+    t.tube(Q, us, slot, fab, t.weights(Q.reshape(-1, 3), m), lod, uv=np.stack([us, -vs], 2), sh=sh, flip=flip, closed=False)
 
 
 def dress(t, seed=0, style='day', long=False, sleeves='short', apr=False, beads=0.0, wrap=False):

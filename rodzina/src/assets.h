@@ -130,7 +130,7 @@ void human_hair_step(HairState *h, float speed, float turn, float dt);
  * po odejściu postaci human_variant_free oddaje miejsce. cold: ubranie na chłód */
 enum { VK_GENT, VK_CLERK, VK_RICH, VK_WORKER, VK_THUG, VK_BUM, VK_LADY, VK_LADYRICH, VK_MATRON, VK_BOY, VK_GIRL, VK_N };
 enum { TOP_SUIT, TOP_VEST, TOP_SHIRT, TOP_COAT, TOP_DRESS, TOP_APRON, TOP_UNIFORM, TOP_CASSOCK, TOP_BARE };
-typedef struct { const char *key; int top; uint32_t topc, top2, pants, shirt, tie, shoes, hatc, band; char hat; unsigned char cloth; float wear, dirt; } HumanStroj; /* hat: 'f' kapelusz, 'c' kaszkiet, 'n' nic; wear, dirt 0..1: wytarcie i brud */
+typedef struct { const char *key; int top; uint32_t topc, top2, pants, shirt, tie, shoes, hatc, band; char hat; unsigned char cloth; float wear, dirt; uint32_t coat, vest; unsigned char wz[4], denim; } HumanStroj; /* coat, vest: barwa płaszcza i kamizelki (0 = topc, top2); wz: wzór marynarki, kamizelki, spodni, płaszcza */ /* hat: 'f' kapelusz, 'c' kaszkiet, 'n' nic; wear, dirt 0..1: wytarcie i brud */
 int human_dress(int type, const HumanStroj *s);            /* postać fabularna w innym ubraniu; NULL = jak w obsadzie */
 uint32_t human_hat_color(int type, uint32_t *band); /* barwa kapelusza, 0 = goła głowa */
 int human_variant(int kind, unsigned seed, int cold);
@@ -171,6 +171,7 @@ const char *human_name(int i);
 void humans_build(void);
 void human_anim_qa(int type);
 int human_joint_qa(int all); /* przegląd stawów: ile ustawień poza zakresem ruchu (0 = wszystko w normie); all = wypisz też dobre */
+int human_wear_qa(const char *only); /* przebicia warstw ubrań w ruchu */
 void human_joint_watch(int on); /* to samo na żywo, z tego, co gra właśnie rysuje */
 const char *human_clip_name(int clip); /* NULL = nie ma takiego klipu */
 uint32_t tex_mean(int layer);
