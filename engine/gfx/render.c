@@ -639,6 +639,7 @@ static struct {
   int smCasc;                  /* bieżąca kaskada + 1 podczas przebiegu cieni */
   int smModel, smBones, smFold, wFold, wLay; float fall;
   /* drugi widok w kadrze (r_portal_*) */
+  int grOn; /* trawa (render_trawa.h) */
   int poOn; unsigned poProg, poVao, poVbo; REnv poEnv; V3 poCam; M4 poView, poProj, poVP; float poRight[3], poUp[3], poK, poNight; int poSky;
 } R;
 #define SH R.sh[R.smSet]
@@ -1346,7 +1347,7 @@ static void view_begin(unsigned fbo, int w, int h, const REnv *env) {
   glDepthMask(GL_TRUE);
   glClearColor(env->fogCol[0], env->fogCol[1], env->fogCol[2], 0);
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
-  R.ncone = R.npuff = R.nmark = 0; R.waOn = R.waNd = 0;
+  R.ncone = R.npuff = R.nmark = 0; R.waOn = R.waNd = R.grOn = 0;
   glDisable(GL_BLEND);
   skyDone = env->interior; /* niebo rysuje się po scenie: tylko tam, gdzie naprawdę je widać */
   glEnable(GL_DEPTH_TEST);
@@ -1703,9 +1704,10 @@ void r_mark(const V3 q[4], const float *rgb, float a0, float a1, float u) {
 }
 
 #include "render_woda.h"
+#include "render_trawa.h"
 void r_glow_flush(void) {
   if (!gmScene) { gmScene = 1; gmark(GM_SCENE); }
-  clip_gl(0); sky_draw(); water_flush();
+  clip_gl(0); sky_draw(); grass_flush(); water_flush();
   clip_gl(1); glass_flush();
   clip_gl(0); puff_flush();
   cone_flush();

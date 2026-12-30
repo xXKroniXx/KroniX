@@ -30,6 +30,7 @@ void city_frame(float x, float y, float z, float yaw, float kx, float kz, float 
 /* ---- town.c */
 void town_build(MapDef *m, KxColl *coll);
 void town_stream(float x, float z, int sync);
+void mi_grass(int sync);                 /* źdźbła trawy wokół kamery (trawa.c) */
 void town_draw(float maxD);
 float town_ground(float x, float y, float z);
 const unsigned char *town_ray_skip(void);

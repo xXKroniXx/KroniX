@@ -64,6 +64,7 @@ void ul_yard(int i, int lev);
 void gr_front(int i, int lev, KxColl *c);       /* graty pod fasadą (graty.c); c: tylko kolizje */
 void gr_leaves(float x, float z, float R, int n, uint32_t h); /* opadłe liście pod drzewem */
 void gr_litter(float x0, float z0, float x1, float z1); /* papiery i liście na chodnikach */
+void ul_hedge(V3 p, V3 q, float hh, float gr, int lev); /* sama bryła żywopłotu, bez terenu */
 void ul_fence(V3 a, V3 b, int kind, uint32_t col, int lev, KxColl *c); /* płot po ziemi: 1 deski, 2 sztachety, 3 żelazny, 4 żywopłot, 5 drut */
 void ul_shed(float x, float z, float yaw, float hx, float hz, float h, float roof, uint32_t col, uint32_t rcol, int door); /* szopa albo garaż z dwuspadowym dachem */
 /* place.c: zagospodarowane działki */
@@ -76,7 +77,17 @@ int pl_truck(int i, int k, float *x, float *z, float *ang);
 void pl_dynamic(void);
 void pl_ground(const float p[3][2], const float w[3], float up, int la, uint32_t col, int lb, uint32_t cb); /* trójkąt nawierzchni na terenie: w = udział gruntu lb */
 /* park.c */
+#define PK_KRAW 0.09f                         /* szerokość krawężnika alejki */
 const KxPaths *pk_paths(void);
+/* trawa.c: zajęty grunt, odstępy dla krzaków i mapa gruntu dla źdźbeł */
+void zj_reset(void);
+void zj_add(float x, float z, float yaw, float hx, float hz, int elipsa);
+float mi_wolne(float x, float z);             /* wolny grunt do najbliższego chodnika, drogi albo krawężnika alejki, najwyżej 1; < 0: na nich */
+float mi_miejsce(float x, float z);           /* to samo, ale liczą się też rzeczy stojące na ziemi */
+void mi_grass(int sync);
+void mi_zielen(MB *out, float x0, float z0, float x1, float z1);
+int mi_audyt(int gadaj);                      /* rośliny nad chodnikami: 0 = wszystko się mieści */
+void pl_alejki(void (*cb)(void *ctx, const float (*p)[2], int n, float hw), void *ctx); /* żwirowe ścieżki parków i skwerów z place.c */
 float pk_path(float x, float z);              /* odległość od brzegu alejki (< 0: na niej), najwyżej 3 */
 void pk_build(float x0, float z0, float x1, float z1, int lev);
 void pk_scan(KxColl *c);

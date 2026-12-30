@@ -872,7 +872,7 @@ void town_stream(float x, float z, int sync) {
     fprintf(stderr, "miasto: wczytano %d kwartałów, %d wierzchołków szczegółowych, najgorszy kwartał: budowa %.2f ms, wysłanie %.2f ms\n", n, hi, Ts.msBuild, Ts.msUpload);
   }
 }
-const unsigned char *town_ray_skip(void) { static unsigned char k[256]; k[L_FENCE] = k[L_GRATE] = k[L_SKYLINE] = k[L_FOLIAGE] = k[L_LEAF] = k[L_FIR] = k[L_WATER] = 1; return k; } /* siatki, kraty i liście: kula leci dalej */
+const unsigned char *town_ray_skip(void) { static unsigned char k[256]; k[L_FENCE] = k[L_GRATE] = k[L_SKYLINE] = k[L_FOLIAGE] = k[L_LIGUSTR] = k[L_KWIATY] = k[L_LEAF] = k[L_FIR] = k[L_WATER] = 1; return k; } /* siatki, kraty i liście: kula leci dalej */
 int town_ray(V3 a, V3 b, KxRayHit *h) { if (Mi) return mi_ray(a, b, h); return kxs_loaded(&Ts, b.x, b.z) ? kxs_ray(&Ts, a, b, h) : -1; }
 void town_draw(float maxD) {
   if (Mi) { mi_draw(maxD); return; }

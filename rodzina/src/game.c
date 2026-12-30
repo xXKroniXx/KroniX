@@ -317,6 +317,7 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "kierowcy")) kokpit_drivers();
   else if (!strcmp(t[0], "stroj")) kokpit_tune(n > 1 ? atoi(t[1]) : 0, n > 2 ? atoi(t[2]) : 1, n > 3 ? (float)atof(t[3]) : 10);
   else if (!strcmp(t[0], "wsiadanie")) kokpit_board_qa(n > 1 ? atoi(t[1]) : -1);
+  else if (!strcmp(t[0], "rosliny")) { extern int mi_audyt(int); mi_audyt(1); } /* krzaki, żywopłoty i kwiaty nad chodnikami na całej mapie */
   else if (!strcmp(t[0], "stawy")) { if (n > 1) human_joint_watch(atoi(t[1])); else human_joint_qa(1); }
   else if (!strcmp(t[0], "slepi")) law_blind(n > 1 ? (float)atof(t[1]) : 10);
   else if (!strcmp(t[0], "blokada")) law_block(n > 1 ? (float)atof(t[1]) : 14);
@@ -398,6 +399,7 @@ static int td_probe(const char *n) { /* wartości dla expect i until: stan gry a
   if (!strcmp(n, "wagon") || !strcmp(n, "stacja") || !strcmp(n, "drzwi") || !strcmp(n, "sklad") || !strcmp(n, "bot") || !strcmp(n, "naulicy") || !strcmp(n, "pasazerowie")) return kol_var(n);
   { int lok_var(const char *, int *), w; if (lok_var(n, &w)) return w; }
   if (!strcmp(n, "stawy")) return human_joint_qa(0);
+  if (!strcmp(n, "rosliny")) { extern int mi_audyt(int); return mi_audyt(1); }
   if (!strcmp(n, "kabina")) return kokpit_qa(-1, 0);
   if (!strcmp(n, "kurtyna")) return g_fade;
   if (!strcmp(n, "gold")) return H.gold;

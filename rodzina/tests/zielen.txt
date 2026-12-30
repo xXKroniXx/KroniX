@@ -1,0 +1,6 @@
+debug free
+debug warp chicago 2210 1160 1
+wait 5
+expect rosliny 0
+log rosliny gotowe
+quit

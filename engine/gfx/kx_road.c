@@ -204,6 +204,18 @@ int kxr_query(const KxRoads *r, float x, float z, KxrHit *q) {
   return 1;
 }
 
+float kxr_out(const KxRoads *r, float x, float z) { /* odcinki są wpisane do kratek z zapasem 1, więc wystarcza jedna */
+  int c = cell_of(r, x, z); float b = 1; if (c < 0) return b;
+  for (int k = r->cell[c]; k < r->cell[c + 1]; k++) if (r->list[k * 2] >= 0) { float s, d = fabsf(seg_lat(r, r->list[k * 2 + 1], x, z, &s)) - kxr_full(PR(r, r->list[k * 2])); if (d < b) b = d; }
+  return b;
+}
+float kxr_lawn(const KxRoads *r, float x, float z, KxrStyleFn style, void *ctx) {
+  KxrHit q; if (!kxr_query(r, x, z, &q) || q.bridge) return -1;
+  const KxrEdge *E = &r->edge[q.edge]; const KxrProf *p = PR(r, q.edge); KxrStyle st; memset(&st, 0, sizeof st); style(ctx, r, q.edge, &st);
+  float al = fabsf(q.lat), in = kxr_half(p) + (p->curb ? 0.12f : 0), e = fminf(q.s - E->ta, E->len - E->tb - q.s), a = st.lawnw > 0 && p->walk > 0 ? fminf(al - in, in + st.lawnw - al) : -1, b = p->med > 0.4f ? fminf(p->med * 0.5f - 0.1f - al, e - 1.6f - CROSSW) : -1;
+  return fminf(e, fmaxf(a, b));
+}
+
 /* ---------------------------------------------------------------- ruch */
 int kxr_lanes(const KxRoads *r, int e) { int n = PR(r, e)->lanes; return n ? n : 1; }
 float kxr_lane_off(const KxRoads *r, int e, int lane) { const KxrProf *p = PR(r, e); return p->lanes ? p->med * 0.5f + p->lane * (lane + 0.5f) : p->lane * 0.24f; }

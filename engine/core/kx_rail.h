@@ -8,11 +8,13 @@
  *   int o = kxrl_axis(&R, pkt, n, 0, 12, wysokosc, ctx, 10);      oś z łukami o promieniu 12
  *   int a = kxrl_leg(&R, o, 0, dl, 1.05f, 0), b = kxrl_leg(&R, o, dl, 0, 1.05f, 24);   tam prawym torem i z powrotem (po 24 zmienia tor)
  *   R.leg[a].next = b; R.leg[b].next = a; kxrl_stop(&R, a, s, stacja, 9);
- *   kxrl_finish(&R); kxrl_train(&R, a, 100, 3); ... kxrl_step(&R, dt); kxrl_car(&R, t, wagon, alfa, &poza); */
+ *   kxrl_finish(&R); kxrl_train(&R, a, 100, 3); ... kxrl_step(&R, dt); kxrl_car(&R, t, wagon, alfa, &poza);
+ *
+ * Tramwaj: oś zamknięta biegnie środkiem jednego toru tam i z powrotem (leg z side = 0), a R.t[t].ahead co krok mówi, ile miejsca zostawia ruch uliczny. */
 #ifndef KX_RAIL_H
 #define KX_RAIL_H
 #define KXRL_STEP 0.5f
-#define KXRL_STOPS 24
+#define KXRL_STOPS 48
 typedef struct { float x, z, y, dx, dz; } KxrlPt;
 typedef float (*KxrlH)(void *ctx, float x, float z);
 typedef struct { KxrlPt *p; int n, closed; float len; } KxrlAxis;     /* punkty co KXRL_STEP */
@@ -23,6 +25,7 @@ enum { KXRL_RUN, KXRL_OPENING, KXRL_OPEN, KXRL_CLOSING, KXRL_READY };
 typedef struct {
   int leg, ncar, rev /* skład jedzie tyłem naprzód: kolejność wagonów odwrócona */, state, at /* przystanek, na którym stoi, albo -1 */, hold /* ktoś stoi w drzwiach: gra ustawia co krok */;
   float s, ps, v, door /* 0 zamknięte, 1 otwarte */, tm, idle /* ile stoi poza stacją */, len;
+  float ahead;            /* ile wolnej drogi przed czołem widzi gra: światła, auta, ludzie (tramwaj w ulicy); domyślnie bez ograniczeń */
   int held[48], nheld;
 } KxrlTrain;
 typedef struct { float vmax, acc, brk, alat, car, gap, bogie, clear /* odstęp osi, przy którym składy się ocierają */; } KxrlPar;
@@ -35,6 +38,7 @@ typedef struct { float x, y, z, yaw, slope; } KxrlPose;               /* yaw jak
 void kxrl_init(KxRail *R, const KxrlPar *par);
 void kxrl_free(KxRail *R);
 int kxrl_axis(KxRail *R, const float (*v)[2], int n, int closed, float radius, KxrlH h, void *ctx, float smooth); /* wysokość: najwyższy grunt w pobliżu, wygładzony na smooth */
+int kxrl_axis_r(KxRail *R, const float (*v)[2], const float *rad, int n, int closed, KxrlH h, void *ctx, float smooth); /* to samo, każdy wierzchołek ma własny promień łuku */
 void kxrl_at(const KxrlAxis *a, float s, KxrlPt *o);
 float kxrl_near(const KxrlAxis *a, float x, float z, float *lat);     /* położenie na osi najbliżej punktu; lat > 0 po prawej */
 int kxrl_leg(KxRail *R, int axis, float s0, float s1, float side, float cross); /* side: odległość toru w prawo od osi; cross > 0: pierwsze tyle jedzie lewym torem, potem zmienia */

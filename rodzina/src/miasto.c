@@ -244,6 +244,7 @@ static void ground(float x0, float z0, float x1, float z1, int st, int lod) {
       int cnt[8], ly[8], nl = 0;
       for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) { int l = sf[j + 1 + b][i + 1 + a].layer, k = 0; if (l == la) continue; while (k < nl && ly[k] != l) k++; if (k == nl) { ly[nl] = l; cnt[nl++] = 0; } cnt[k]++; if (cnt[k] > bn) { bn = cnt[k]; lb = l; } }
       if (lb >= 0) for (int k = 0; k < 4; k++) { int ci = i + (k >= 2), cj = j + (k == 1 || k == 2), na = 0, nb = 0; for (int t = 0; t < 4; t++) { int l = sf[cj + (t >> 1)][ci + (t & 1)].layer; na += l == la; nb += l == lb; } q[k].w = nb / (float)(na + nb); }
+      if (lb >= 0 && lb < la) { int l = la; la = lb; lb = l; for (int k = 0; k < 4; k++) q[k].w = 1 - q[k].w; } /* stała kolejność warstw: przejście nie przeskakuje na krawędzi kafla */
     }
     if (mur && mx > 0.05f) { /* nabrzeże: grunt kończy się dokładnie na murze */
       GV o[8]; int n = 0;
@@ -325,9 +326,10 @@ static void trees(float x0, float z0, float x1, float z1, int lev) {
 static void grass(float x0, float z0, float x1, float z1) { /* kępy trawy, paprocie i krzewy tuż przy graczu */
   for (int z = (int)z0; z < (int)z1; z++) for (int x = (int)x0; x < (int)x1; x++) {
     int c = tl(x, z); if (c != ';' && c != '{' && c != '(') continue; /* strzyżony trawnik kęp nie ma */ uint32_t h = H32(x, z, 311); int pole = c == '('; if (h % 9 >= (pole ? 9u : 4u)) continue;
-    int big = !pole && h % 23 == 0, qd = big ? 2 : h >> 23 & 1; float cx = x + 0.15f + (h >> 16 & 7) * 0.1f, cz = z + 0.15f + (h >> 19 & 7) * 0.1f; KxrHit q; if (kxr_query(&Md->road, cx, cz, &q) || mi_sd(cx, cz) > -0.4f) continue;
+    int big = !pole && h % 23 == 0, qd = big ? 2 : h >> 23 & 1; float cx = x + 0.15f + (h >> 16 & 7) * 0.1f, cz = z + 0.15f + (h >> 19 & 7) * 0.1f; if (mi_sd(cx, cz) > -0.4f) continue;
     float qu = (qd & 1) * 0.5f, qv = (qd >> 1) * 0.5f, a = (h >> 5 & 31) * 0.2f, r = 0.17f + (h >> 10 & 7) * 0.016f, hh = 0.12f + (h >> 13 & 7) * 0.018f, y = mi_terrain(cx, cz) - 0.02f;
     if (big) { r *= 2.2f; hh *= 3.0f; } else if (pole) { r *= 1.3f; hh *= 2.1f; } else if (c == '{') hh *= 1.3f;
+    if (mi_miejsce(cx, cz) < r + 0.06f) { if (!big || mi_miejsce(cx, cz) < 0.30f) continue; hh *= 0.5f; r = mi_miejsce(cx, cz) - 0.06f; } /* cała kępa obok chodnika, alejki i tego, co stoi na ziemi */
     mb_paint(big ? 0xFFA0B084 : pole ? 0xFFF0D898 : c == '{' ? 0xFFB0BC88 : 0xFFE4DEA8, L_FOLIAGE); P_.flags = VF_ALPHATEST | VF_FOLIAGE; int n0 = O->n;
     for (int k = 0; k < (big ? 3 : 2); k++) { float dx = cosf(a + k * (big ? 1.05f : 1.57f)) * r, dz = sinf(a + k * (big ? 1.05f : 1.57f)) * r; mb_quad(O, v3(cx - dx, y, cz - dz), v3(cx + dx, y, cz + dz), v3(cx + dx, y + hh, cz + dz), v3(cx - dx, y + hh, cz - dz), qu, qv, qu + 0.5f, qv + 0.5f); mb_quad(O, v3(cx + dx, y, cz + dz), v3(cx - dx, y, cz - dz), v3(cx - dx, y + hh, cz - dz), v3(cx + dx, y + hh, cz + dz), qu + 0.5f, qv, qu, qv + 0.5f); }
     for (int k = n0; k < O->n; k++) { O->v[k].n[0] *= 0.25f; O->v[k].n[1] = 0.97f; O->v[k].n[2] *= 0.25f; } /* świecą się jak murawa pod nimi */
@@ -392,6 +394,7 @@ static void cell_build(void *ctx, int lev, float x0, float z0, float x1, float z
   pl_build(x0, z0, x1, z1, lev);
   if (!lev) city_tag(-1);
 }
+void mi_zielen(MB *out, float x0, float z0, float x1, float z1) { O = out; city_tag(TAG_MESHONLY); grass(x0, z0, x1, z1); ul_build(x0, z0, x1, z1, 0); pl_build(x0, z0, x1, z1, 0); city_tag(-1); } /* same rośliny i to, co stoi na ziemi: do przeglądu mapy */
 static void cell_event(void *ctx, int cell, int on) { (void)ctx; if (on) city_phys_props(); else city_drop_tag(cell); }
 
 /* ---------------------------------------------------------------- woda */
@@ -440,7 +443,7 @@ int town_wide(void) { return Mi && town_active(); }
 static KxColl *collFor;
 void mi_build(MapDef *m, KxColl *coll) {
   Mi = m->city->mi; G = m->city;
-  if (collFor != coll) { collFor = coll; ul_init(); brk_clear(coll); ul_scan(coll); bld_colls(coll); pl_scan(coll); pk_scan(coll); Tcoll = coll; Tscan = 1; for (int i = 0; i < G->ndeco; i++) deco_scan(i); Tscan = 0; Tcoll = NULL; }
+  if (collFor != coll) { collFor = coll; ul_init(); zj_reset(); brk_clear(coll); ul_scan(coll); bld_colls(coll); pl_scan(coll); pk_scan(coll); Tcoll = coll; Tscan = 1; for (int i = 0; i < G->ndeco; i++) deco_scan(i); Tscan = 0; Tcoll = NULL; }
   if (built) return;
   built = 1;
   double t0 = kx_time_now();

@@ -1442,3 +1442,9 @@ void people_debug_spot(const char *n) { /* gracz przed najbliższym miejscem dan
   for (int i = 0; i < nspot; i++) if (!in_hours(clock_hour(), spots[i].h0, spots[i].h1)) continue; else if (fabsf(spots[i].x - s->x) + fabsf(spots[i].z - s->z) < 1.2f) { spots[i].who = -1; spawn_spot(i); }
   for (int i = 0; i < 40; i++) people_spawn_step(1);
 }
+
+/* kto depcze trawę przy kamerze: x, z i promień stopy */
+int people_feet(float (*o)[4], int max, float x, float z, float R) {
+  int n = 0; for (int i = 0; i < MAXP && n < max; i++) { const Ped *p = &peds[i]; if (!p->alive || p->in || p->high || p->rail) continue; float dx = p->x - x, dz = p->z - z; if (dx * dx + dz * dz > R * R) continue; o[n][0] = p->x; o[n][1] = p->z; o[n][2] = 0.24f; o[n++][3] = 0; }
+  return n;
+}

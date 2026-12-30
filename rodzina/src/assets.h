@@ -32,6 +32,8 @@ enum {
   L_SIGNS4, L_SIGNS_LAST = L_SIGNS4 + 3, /* szyldy nowego miasta */
   L_PLANKS, /* zwietrzałe deski bez farby: perony kolei, pomosty */
   L_DENIM, L_TIE, /* dżins; jedwab krawatów w drobny rzut */
+  L_LIGUSTR, /* żywopłot: u wzdłuż, v 0..0.70 gęsta ściana liści, 0.72..1 gałązki nad wierzchem (wycięte) */
+  L_KWIATY, /* chryzantemy w kępach, cztery ćwiartki: kremowe, żółte, rdzawe, bordowe */
   L_COUNT
 };
 

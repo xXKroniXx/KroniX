@@ -238,6 +238,16 @@ typedef struct { float x, y, z, r, dx, dy, dz, rough; } RDent;
 #define R_MAXDENT 12
 void r_deform(const RDent *d, int n);
 void r_water_dry(V3 c, V3 x, V3 y, V3 z, V3 he); /* co klatkę, do 4: wnętrze bez lustra wody (kabina auta): środek, osie, połówki wymiarów */
+/* żywa trawa (render_trawa.h): źdźbła powstają na karcie z mapy gruntu, którą gra oddaje kaflami RGR_N x RGR_N próbek co RGR_Q
+ *   static void grunt(void *ctx, float x0, float z0, float q, int n, RGrassPt *o);   o[j * n + i] = punkt (x0 + (i + 0.5) * q, z0 + (j + 0.5) * q)
+ *   RGrass g = {.fn = grunt, .radius = 30, .density = 1, .layer = {MURAWA, LAKA}, .tint = {...}}; r_grass(&g);   co klatkę, przed r_glow_flush */
+#define RGR_N 20
+#define RGR_Q 0.4f
+typedef struct { float y, d, h, t; } RGrassPt; /* wysokość gruntu; odległość od brzegu lub przeszkody (rośnie tylko, gdzie > 0); wysokość źdźbeł; 0 = murawa, 1 = dzika trawa */
+typedef void (*RGrassFn)(void *ctx, float x0, float z0, float q, int n, RGrassPt *out);
+typedef struct { RGrassFn fn; void *ctx; float radius, density, dry; int budget; int layer[2]; uint32_t tint[2]; int npush; float push[8][4]; } RGrass; /* dry: ile pożółkło; budget: kafli na klatkę, < 0 = wszystkie od razu; push: x, z, promień (stopy, koła) */
+void r_grass(const RGrass *g);
+void r_grass_reset(void);  /* świat się zmienił: mapa gruntu policzy się od nowa */
 void r_water(float at);   /* woda z kx_water: rysuje się po scenie, przed szkłem; at = sekundy od ostatniego kroku logiki */
 void r_near_cut(float d); /* piksele bliżej kamery niż d znikają (własne ciało w widoku z oczu); 0 = wyłącz po narysowaniu */
 void r_draw_bones(const GMesh *m, const M4 *model, const M4 *bones, int nbones, uint32_t tint);

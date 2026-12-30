@@ -50,6 +50,13 @@ static void limb(V3 a, V3 b, float ra, float rb, int seg) {
     for (int k = n0; k < O->n; k++) { V3 q = v3(O->v[k].p[0], O->v[k].p[1], O->v[k].p[2]), w = v3sub(q, a); w = v3norm(v3sub(w, v3mul(d, v3dot(w, d)))); O->v[k].n[0] = w.x; O->v[k].n[1] = w.y; O->v[k].n[2] = w.z; }
   }
 }
+/* pień jako jedna rura: pierścienie leżą poziomo i są wspólne dla sąsiednich odcinków, więc nie ma szpar na złączach; przy ziemi rozchodzą się korzenie */
+static void pien(const V3 *p, const float *r, int n, int seg, float korz) {
+  float v = 0; for (int k = 0; k + 1 < n; k++) { float L = v3len(v3sub(p[k + 1], p[k])) * 1.6f, sl = (r[k] - r[k + 1]) / fmaxf(0.02f, p[k + 1].y - p[k].y);
+    for (int i = 0; i < seg; i++) { V3 q[4]; float nx[4], nz[4]; for (int c = 0; c < 4; c++) { int u = i + (c == 1 || c == 2), w = k + (c > 1); float a = u * 6.2832f / seg, kr = w ? w == 1 ? korz * 0.35f : 0 : korz, R = r[w] * (1 + kr * cosf(a * 5 + p[n - 1].x * 40)); nx[c] = cosf(a); nz[c] = -sinf(a); q[c] = v3(p[w].x + nx[c] * R, p[w].y, p[w].z + nz[c] * R); }
+      int n0 = O->n; mb_quad(O, q[0], q[1], q[2], q[3], i * 1.0f / seg, v - L, (i + 1) * 1.0f / seg, v); for (int e = n0; e < O->n; e++) { static const int M_[6] = {0, 1, 2, 0, 2, 3}; int c = O->n - n0 == 6 ? M_[e - n0] : (e - n0) & 3; V3 m = v3norm(v3(nx[c], sl, nz[c])); O->v[e].n[0] = m.x; O->v[e].n[1] = m.y; O->v[e].n[2] = m.z; } }
+    v -= L; }
+}
 static uint32_t leafcol(float l, float warm) { int r = (int)(255 * fminf(1, l * (1 + warm))), g = (int)(255 * fminf(1, l)), b = (int)(255 * fminf(1, l * (1 - warm))); return 0xFF000000u | (uint32_t)(r << 16 | g << 8 | b); }
 #define RT(k) ((H32(k, q * 7 + kind, 777) & 1023) / 1023.0f)
 void trees_init(void) {
@@ -86,7 +93,7 @@ void trees_init(void) {
           }
         } else if (kind == 3) { /* wierzba płacząca: krótki pień, konary w górę i na boki, z nich zasłona długich witek */
           float tr = 0.95f + q * 0.12f, R = 1.55f + q * 0.12f, H = 2.55f + q * 0.2f; int na = lod == 2 ? 5 : lod ? 7 : 11, id = 0; V3 ctr = v3(0, H * 0.62f, 0);
-          mb_paint(0xFFA8987E, L_BARK); if (!lod) limb(v3(0, -0.12f, 0), v3(0.02f, 0.14f, 0), 0.27f, 0.17f, 10); limb(v3(0.02f, lod ? -0.1f : 0.14f, 0), v3(0.05f, tr, 0.03f), 0.17f, 0.13f, lod ? 4 : 10);
+          mb_paint(0xFFA8987E, L_BARK); if (!lod) pien((const V3[4]){v3(0, -0.10f, 0), v3(0.01f, 0.05f, 0), v3(0.02f, 0.22f, 0), v3(0.05f, tr, 0.03f)}, (const float[4]){0.28f, 0.215f, 0.17f, 0.13f}, 4, 15, 0.16f); else limb(v3(0.02f, -0.1f, 0), v3(0.05f, tr, 0.03f), 0.17f, 0.13f, 4);
           for (int k = 0; k < na; k++) { float a = k * 2.399f, rr = R * (0.45f + 0.5f * RT(k + 10)), y = H * (0.86f + 0.16f * RT(k + 30)) - rr * 0.10f; V3 m = v3(cosf(a) * rr * 0.45f, tr + (y - tr) * 0.72f, sinf(a) * rr * 0.45f), e = v3(cosf(a) * rr, y, sinf(a) * rr);
             if (lod < 2) { mb_paint(0xFFA8987E, L_BARK); limb(v3(0.05f, tr - 0.04f, 0.03f), m, 0.085f, 0.05f, lod ? 3 : 6); if (!lod) limb(m, e, 0.05f, 0.018f, 5); }
             int nw = lod == 2 ? 2 : lod ? 3 : mid ? 4 : 6; for (int j = 0; j < nw; j++, id++) { float b = a + (RT(60 + id) - 0.5f) * 1.5f, o = rr * (0.55f + 0.62f * (j + 0.5f) / nw), top = y + 0.10f - 0.12f * (float)j / nw, len = (1.15f + 0.75f * RT(100 + id)) * (top - 0.35f) / 2.1f, w = lod == 2 ? 0.95f : lod ? 0.62f : mid ? 0.46f : 0.36f;
@@ -102,16 +109,17 @@ void trees_init(void) {
             for (int k = 0; k < 3; k++) { float a = k * 1.0472f + RT(3); mb_paint(leafcol(0.80f + 0.14f * RT(5 + k), 0.05f), L_LEAF); P_.flags = VF_ALPHATEST | VF_FOLIAGE; card(v3add(ctr, v3(0, 0.1f, 0)), v3norm(v3(sinf(a) * 0.35f, 1, cosf(a) * 0.35f)), a, R * 1.18f, k, v3(ctr.x, ctr.y - R * 0.4f, ctr.z)); }
             continue;
           }
-          mb_paint(street ? 0xFFC8BCAA : 0xFFB4A694, L_BARK);
+          mb_paint(street ? 0xFFBEBBA4 : 0xFFAAA68E, L_BARK);
           float tw = street ? 0.085f : 0.115f + q * 0.012f;
-          if (!lod) limb(v3(0, -0.12f, 0), v3(lean.x * 0.1f, 0.12f, lean.z * 0.1f), tw * 1.7f, tw * 1.08f, 10);
-          limb(v3(lean.x * 0.1f, lod ? -0.1f : 0.12f, lean.z * 0.1f), lean, tw * 1.08f, tw * 0.80f, lod ? 5 : 10); V3 cz = v3(ctr.x + (RT(7) - 0.5f) * 0.2f, ctr.y + R * 0.25f, ctr.z + (RT(8) - 0.5f) * 0.2f); limb(v3(lean.x, lean.y - 0.02f, lean.z), cz, tw * 0.78f, tw * 0.22f, lod ? 4 : 8); /* przewodnik: pień idzie dalej przez koronę, konary odchodzą od niego na różnych wysokościach */
+          if (!lod) pien((const V3[4]){v3(0, -0.10f, 0), v3(lean.x * 0.03f, 0.04f, lean.z * 0.03f), v3(lean.x * 0.12f, 0.19f, lean.z * 0.12f), lean}, (const float[4]){tw * 1.80f, tw * 1.36f, tw * 1.06f, tw * 0.80f}, 4, 15, 0.16f);
+          else limb(v3(lean.x * 0.1f, -0.1f, lean.z * 0.1f), lean, tw * 1.08f, tw * 0.80f, 5);
+          V3 cz = v3(ctr.x + (RT(7) - 0.5f) * 0.2f, ctr.y + R * 0.25f, ctr.z + (RT(8) - 0.5f) * 0.2f); limb(v3(lean.x, lean.y - 0.02f, lean.z), cz, tw * 0.78f, tw * 0.22f, lod ? 4 : 8); /* przewodnik: pień idzie dalej przez koronę, konary odchodzą od niego na różnych wysokościach */
           int nl = lod ? 6 : mid ? 8 : 10, id = 0;
           for (int k = 0; k <= nl; k++) {
             float a = k * 2.399f + RT(3), up = k == nl ? 1.0f : 0.02f + 0.86f * (k + 0.6f * RT(10 + k)) / nl, rr = k == nl ? 0.12f : sqrtf(1 - up * up * 0.72f) * (0.84f + 0.32f * RT(90 + k));
             V3 e = v3(ctr.x + cosf(a) * rr * R * 0.66f, ctr.y - R * 0.28f + up * R * 0.92f, ctr.z + sinf(a) * rr * R * 0.66f);
             float on = CLAMP(up * 0.72f - 0.10f, -0.10f, 0.62f); V3 od = on < 0 ? v3(lean.x, lean.y + on, lean.z) : v3add(lean, v3mul(v3sub(cz, lean), on)), kn = v3(od.x + (e.x - od.x) * 0.52f + (RT(20 + k) - 0.5f) * 0.16f, od.y + (e.y - od.y) * 0.40f + 0.02f, od.z + (e.z - od.z) * 0.52f + (RT(30 + k) - 0.5f) * 0.16f);
-            mb_paint(street ? 0xFFC8BCAA : 0xFFB4A694, L_BARK);
+            mb_paint(street ? 0xFFBEBBA4 : 0xFFAAA68E, L_BARK);
             if (k < nl) { float gr = tw * (0.56f - 0.26f * up); if (lod) { if (k < 4) limb(od, e, gr, gr * 0.3f, 3); } else { limb(od, kn, gr, gr * 0.62f, mid ? 4 : 6); limb(kn, e, gr * 0.62f, gr * 0.18f, mid ? 3 : 5); if (!mid) for (int j = 0; j < 2; j++) { float ja = a + (j ? -0.75f : 0.75f); limb(kn, v3(kn.x + cosf(ja) * R * 0.34f, kn.y + R * (0.16f + 0.14f * RT(320 + k * 2 + j)), kn.z + sinf(ja) * R * 0.34f), gr * 0.42f, gr * 0.10f, 4); } } }
             int nc = lod ? 1 : mid ? 2 : k == nl ? 2 : 3;
             for (int j = 0; j < nc; j++, id++) {

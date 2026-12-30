@@ -65,6 +65,7 @@ float kxr_full(const KxrProf *p);           /* pół pasa drogowego (z chodnikie
 void kxr_pt(const KxRoads *r, int e, float s, float *x, float *z, float *dx, float *dz); /* oś odcinka; kierunek a -> b, gładki */
 float kxr_y(const KxRoads *r, int e, float s, float lat);   /* poziom terenu (chodnika) na drodze, z mostami */
 int kxr_near(const KxRoads *r, float x, float z, float maxd, float *s, float *lat); /* najbliższy odcinek albo -1 */
+float kxr_out(const KxRoads *r, float x, float z);     /* odległość od zewnętrznego brzegu chodnika lub pobocza (< 0: w pasie drogowym), najwyżej 1 */
 int kxr_near_mask(const KxRoads *r, float x, float z, float maxd, uint32_t profs, float *s, float *lat); /* tylko odcinki o przekrojach z maski (bit = numer przekroju) */
 int kxr_query(const KxRoads *r, float x, float z, KxrHit *q);  /* 0 = poza drogą */
 int kxr_corner(const KxRoads *r, int arm, float f, KxrPt *out); /* chodnik za rogiem, od ramienia arm do następnego: do 8 punktów; f: 0 krawężnik, 1 ściany */
@@ -79,5 +80,6 @@ void kxr_turn(const KxRoads *r, KxrTurn *t, int e, int dir, int lane, int ne, in
 void kxr_turn_pt(const KxRoads *r, const KxrTurn *t, float s, float *x, float *y, float *z, float *dx, float *dz);
 float kxr_stop(const KxRoads *r, int e, int dir);  /* położenie linii zatrzymania od początku odcinka w kierunku jazdy */
 /* geometria; lod 0 pełna, 1 bez krawężników i drobiazgów, 2 sama wstęga */
+float kxr_lawn(const KxRoads *r, float x, float z, KxrStyleFn style, void *ctx); /* jak głęboko punkt leży w pasie trawy (przy krawężniku albo na wysepce); <= 0: poza nim */
 void kxr_emit(const KxRoads *r, MB *o, float x0, float z0, float x1, float z1, int lod, KxrStyleFn style, void *ctx);
 #endif

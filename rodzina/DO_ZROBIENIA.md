@@ -115,6 +115,9 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
       Każda linia ma własną trasę ze skrętami: tory biegną łukiem przez skrzyżowania, nigdzie nie krzyżują się w „X”, a na końcach linii
       jest pętla wokół kwartału. (życzenie z testów)
 - [x] **Parki od nowa**, pierwszy Garfield Park: alejki, ławki, latarnie, fontanna, altana, plac zabaw, gołębie, łódki, ludzie. Domy poza granicą parku.
+- [x] **Alejki i zieleń z bliska** (życzenie z testów): żwir kończy się równo na krawężniku i nie wchodzi na płyty ani chodniki, kamienny krawężnik
+      oddziela ścieżkę od trawnika, z murawy wystają prawdziwe źdźbła, które ruszają się na wietrze. Krzaki, żywopłoty i płoty mieszczą się obok
+      chodników. Pilnuje tego automatyczne sprawdzenie całej mapy.
 - [ ] **Jesień:** żółte i rude drzewa, liście na ziemi i w powietrzu, mgła rano. Drzewa same zmieniają się z kalendarzem gry.
 - [ ] Smugi chmur, zbyt ciemne dalekie dachy, białe punkty na dalekich ścianach.
 - [x] Parkingi: policja, kino zachodnie, hotel Lexington, salon aut, gospoda. Droga do farmy numer 9.
@@ -127,6 +130,17 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
 - [ ] **Statek pasażerski**, sceny na pokładzie i na molu.
 - [ ] Trasa z mola przez śródmieście do Małej Italii dopracowana dom po domu, bo jedzie się nią w pierwszych minutach gry.
 - [ ] Sprawdzone od początku do końca: kupno domu, włamanie, lekarz, kino.
+- [ ] **Molo pełne życia** (życzenie z testów): restauracja nad wodą z salą i tarasem, bar z ostrygami, kapela i parkiet w hali, strzelnica, budki
+      z jedzeniem, fotograf, kasy statków, poczekalnia, wypożyczalnia łódek, skład rybny, magazyny z rozładunkiem. Wszędzie ludzie, którzy mają tam zajęcie.
+      Przy okazji przegląd całej mapy: spis miejsc, na których na dużej powierzchni nic nie ma, i plan, co gdzie stanie.
+- [ ] **Bogatsze wnętrza** (życzenie z testów): ostre tekstury mebli i drobiazgów (słoje drewna, obicia, mosiądz, ceramika, dywany, tapety), po kilka
+      odmian każdego mebla od rudery do rezydencji. Każde mieszkanie ma własny zestaw: styl, drewno, tapeta, obrazy, dywan, bałagan albo porządek,
+      ślady życia tych, którzy w nim mieszkają. Dwa sąsiednie mieszkania nigdy nie wyglądają tak samo.
+- [ ] **Ubrania w osobnych, pełnych warstwach** (życzenie z testów). Koszula to jedna całość z kołnierzem, mankietami i plisą, marynarka druga, kamizelka
+      i płaszcz następne. Każdą zakłada się i zdejmuje osobno.
+      - Koniec podwójnych kołnierzy: kołnierz należy do jednej rzeczy, a klapy marynarki układają się na nim.
+      - Rzecz spodnia dopasowuje się do wierzchniej: pod marynarką koszula przylega do ciała, więc postać prawie nie grubieje i nigdzie nic nie prześwituje.
+      - Automatyczne sprawdzenie w silniku: wszystkie zestawy w ruchu, licznik miejsc, w których spodnia warstwa wychodzi na wierzch. Ma być zero.
 - [ ] **Przymierzalnia zamiast osobnej zakładki**: w sklepie z ubraniami i u krawca bohater staje przed lustrem, kamera pokazuje całą
       jego postać w tym wnętrzu, a wybrany strój od razu jest na nim. Obrót postaci myszą, cena i nazwa małym drukiem obok, sprzedawca
       komentuje, w lustrze widać odbicie. Kupno albo odejście bez wychodzenia ze sceny. (życzenie z testów)

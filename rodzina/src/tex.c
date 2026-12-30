@@ -790,6 +790,30 @@ static void t_foliage(void) {
     }
   }
 }
+/* ligustr: ściana drobnych liści powtarzalna w poziomie, a nad nią pasek gałązek na przezroczystym tle */
+static void lisc_l(float cx, float cy, float L, float a, C4 c, int y1) { /* jeden listek: ostry, z jaśniejszym nerwem, zawija się w poziomie */
+  float ca = cosf(a), sa = sinf(a); int r = (int)L + 1;
+  for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x++) { float u = (x * ca + y * sa) / L, v = (-x * sa + y * ca) / L, w = 0.40f * (1 - u * u); if (fabsf(u) >= 1 || fabsf(v) > w) continue; int px = ((int)cx + x + N * 2) % N, py = (int)cy + y; if (py < 0 || py >= y1) continue; C4 q = mulc(c, (fabsf(v) < 0.07f ? 1.22f : v < 0 ? 1.05f : 0.86f) * (0.92f + 0.14f * u)); q.a = 1; PX(px, py) = q; }
+}
+static void t_ligustr(void) {
+  int H = (int)(N * 0.70f); for (int i = 0; i < N * N; i++) { int y = i / N; I[i] = y < H ? rgb(0x0E140A) : rgb(0x2E3A1E); I[i].a = 0; }
+  for (int k = 0; k < 15000; k++) { float t = k / 15000.0f, x = rnd01(k, 1, 611) * N, y = rnd01(k, 2, 611) * (H + 8) - 4; C4 c = mixc(rgb(0x1A2412), rgb(0x66783E), 0.06f + 0.58f * t * t + 0.36f * rnd01(k, 3, 611)); if (rnd01(k, 4, 611) > 0.965f) c = mixc(c, rgb(0xA89A48), 0.6f); lisc_l(x, y, 5.0f + rnd01(k, 5, 611) * 3.2f, rnd01(k, 6, 611) * 6.2832f, c, H); }
+  for (int i = 0; i < H * N; i++) I[i].a = 0.03f; /* ściana jest pełna: alfa oznacza tu połysk */
+  for (int k = 0; k < 54; k++) { float x = (k + rnd01(k, 1, 612)) * N / 54.0f, y = N * 0.735f - 2, h = N * (0.06f + 0.17f * rnd01(k, 2, 612) * rnd01(k, 3, 612) + 0.03f), l = (rnd01(k, 4, 612) - 0.5f) * 40; /* v rośnie w górę arkusza: podstawa gałązek przy 0.735 */
+    for (int s = 0; s < 40; s++) { float t = s / 39.0f; int px = ((int)(x + l * t * t) + N) % N, py = (int)(y + h * t); for (int e = 0; e < 3; e++) if (py < N) { C4 c = rgb(0x4A3A24); c.a = 1; PX((px + e) % N, py) = c; } }
+    int m = 8 + (int)(h / 5); for (int s = 0; s < m; s++) { float t = (s + 0.5f) / m, a = 1.57f + ((s & 1) ? 0.85f : -0.85f) + (rnd01(k, s, 613) - 0.5f) * 0.7f; C4 c = mixc(rgb(0x33421E), rgb(0x74864A), 0.25f + 0.75f * t * rnd01(k, s, 614)); lisc_l(x + l * t * t + cosf(a) * 6, y + h * t + sinf(a) * 5, 6.2f + 2.2f * rnd01(k, s, 615), a, c, N); } }
+}
+static void glowka(float cx, float cy, float r, C4 c, C4 srod, int s, const int b[4]) { /* chryzantema: trzy wieńce płatków, coraz ciemniejsze ku środkowi */
+  for (int y = (int)(cy - r); y <= (int)(cy + r) + 1; y++) for (int x = (int)(cx - r); x <= (int)(cx + r) + 1; x++) {
+    if (x < b[0] || y < b[1] || x >= b[2] || y >= b[3]) continue; float dx = (x - cx) / r, dy = (y - cy) / (r * 0.86f), d = sqrtf(dx * dx + dy * dy), a = atan2f(dy, dx); int w = d > 0.66f ? 0 : d > 0.36f ? 1 : 2; float n = w == 0 ? 17 : w == 1 ? 13 : 8, f = 0.5f + 0.5f * cosf(a * n + s * 1.7f + w); if (d > 0.84f + 0.16f * f) continue;
+    C4 q = mulc(w == 2 && d < 0.17f ? srod : c, (0.70f + 0.34f * f) * (w == 0 ? 1.0f : w == 1 ? 0.92f : 0.80f) * (1.06f - 0.16f * dy)); q.a = 1; PX(x, y) = q; }
+}
+static void t_kwiaty(void) {
+  static const uint32_t C[4] = {0xCFC8B6, 0xC2A052, 0x9C6242, 0x7C4656}, D[4] = {0xB4A066, 0x8E6C30, 0x6A3E2A, 0x523040}; const int H = N / 2; for (int i = 0; i < N * N; i++) { I[i] = rgb(0x3A4A26); I[i].a = 0; }
+  for (int q = 0; q < 4; q++) { int ox = (q & 1) * H, oy = (q >> 1) * H, b[4] = {ox + 1, oy + 1, ox + H - 1, oy + H - 1}; float mx = ox + H * 0.5f, my = oy + H * 0.99f; /* v rośnie w dół arkusza: dół kępy przy końcu ćwiartki */
+    for (int k = 0; k < 620; k++) { float t = k / 620.0f, a = rnd01(k, q, 621) * 3.1416f, r = sqrtf(rnd01(k, q, 622)) * H; float x = mx + cosf(a) * r * 0.46f, y = my - sinf(a) * r * 0.80f; leaf(x, y, 5 + 5 * rnd01(k, q, 623), 0.6f, mixc(rgb(0x1E2C14), rgb(0x5E7A3A), t * 0.7f + 0.3f * rnd01(k, q, 624)), b[0], b[1], b[2], b[3]); }
+    for (int k = 0; k < 46; k++) { float a = rnd01(k, q, 625) * 3.1416f, r = (0.42f + 0.58f * sqrtf(rnd01(k, q, 626))) * H; float x = mx + cosf(a) * r * 0.42f, y = my - sinf(a) * r * 0.84f + 6; if (y > oy + H * 0.80f) continue; glowka(x, y, 14 + 7 * rnd01(k, q, 627), mulc(rgb(C[q]), 0.82f + 0.26f * rnd01(k, q, 628)), rgb(D[q]), k, b); } }
+}
 static void t_fence(void) {
   for (int i = 0; i < N * N; i++) { I[i] = rgb(0x1A1A1E); I[i].a = 0; }
   for (int y = 0; y < N; y++)
@@ -1313,7 +1337,7 @@ static const Mat MT[] = {
   {L_RIVET, "blue_metal_plate", 0, 0.5f, 1, 0.6f, 1, 1, MK_PLAIN, 0.22f},
   {L_METAL, "blue_metal_plate", 0, 0.6f, 1, 0.5f, 1, 1, MK_PLAIN, 0},
   {L_GHOST, "red_brick_03", 0, 0.5f, 1, 0.9f, 1, 1, MK_PLAIN, 0.2f},
-  {L_LEAF, "lisc", 0, -1, 1, 1.0f, 1, 1, MK_LEAF, 0}, {L_FIR, "jodla", 0, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0}, {L_FOLIAGE, "zielen", 0, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0},
+  {L_LEAF, "lisc", 0, -1, 1, 1.0f, 1, 1, MK_LEAF, 0}, {L_FIR, "jodla", 0, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0}, {L_FOLIAGE, "zielen", 0, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0}, {L_LIGUSTR, "ligustr", 0, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0}, {L_KWIATY, "kwiaty", 0, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0},
   {L_BRASS, NULL, 0, 0, 1, 0, 1, 0, MK_METAL, 0},
   {L_CARPAINT, NULL, 0, 0, 1, 0, 1, 0, MK_COAT, 0},
   {L_CHROME, NULL, 0, 0, 1, 0, 1, 0, MK_METAL, 0},
@@ -1350,7 +1374,7 @@ void tex_generate(void) {
   kxp_asset = kx_asset;
   kxp_begin();
   kxp_layers_begin(L_COUNT);
-  kxp_layer_cutout(L_LEAF); kxp_layer_cutout(L_FIR); kxp_layer_cutout(L_FOLIAGE); kxp_layer_cutout(L_FENCE); kxp_layer_cutout(L_GRATE); kxp_layer_cutout(L_PROP0 + 12); for (int k = 0; k < 3; k++) kxp_layer_cutout(L_RAMA + k);
+  kxp_layer_cutout(L_LEAF); kxp_layer_cutout(L_FIR); kxp_layer_cutout(L_FOLIAGE); kxp_layer_cutout(L_LIGUSTR); kxp_layer_cutout(L_KWIATY); kxp_layer_cutout(L_FENCE); kxp_layer_cutout(L_GRATE); kxp_layer_cutout(L_PROP0 + 12); for (int k = 0; k < 3; k++) kxp_layer_cutout(L_RAMA + k);
   for (int L = 0; L < L_COUNT; L++) {
     const Mat *mt = mat_of(L);
     r_set_material(L, mt ? mt->mul : 1, mt ? mt->nrm : 1, mt ? mt->kind : MK_PLAIN, mt ? mt->macro : 0);
@@ -1417,6 +1441,8 @@ void tex_generate(void) {
       case L_WAINSCOT: t_wainscot(); break;
       case L_TILE_WHITE: t_tile_white(); break;
       case L_FOLIAGE: t_foliage(); break;
+      case L_LIGUSTR: t_ligustr(); break;
+      case L_KWIATY: t_kwiaty(); break;
       case L_FENCE: t_fence(); break;
       case L_GRATE: t_grate(); break;
       case L_SKYLINE: t_skyline(); break;

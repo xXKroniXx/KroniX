@@ -33,7 +33,11 @@ void kxpa_free(KxPaths *w) { free(w->head); free(w->next); free(w->seg); memset(
 
 static float segd(const KxpaPath *p, int i, float x, float z) {
   const float *a = p->p[i]; if (p->n < 2) return hypotf(x - a[0], z - a[1]) - p->hw;
-  const float *b = p->p[i + 1]; float dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, t = l2 > 1e-9f ? ((x - a[0]) * dx + (z - a[1]) * dz) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const float *b = p->p[i + 1]; float dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, t = l2 > 1e-9f ? ((x - a[0]) * dx + (z - a[1]) * dz) / l2 : 0;
+  if (p->flat && l2 > 1e-9f && ((t < 0 && !i) || (t > 1 && i + 2 == p->n))) { /* prosto ucięty koniec: jak bok prostokąta */
+    float L = sqrtf(l2), e = (t < 0 ? -t : t - 1) * L, q = fabsf((x - a[0]) * dz - (z - a[1]) * dx) / L - p->hw; return q > 0 ? hypotf(q, e) : e; }
+  if (p->flat && l2 > 1e-9f) { float L = sqrtf(l2), q = fabsf((x - a[0]) * dz - (z - a[1]) * dx) / L - p->hw, e = -1e9f; if (!i) e = -t * L; if (i + 2 == p->n) e = fmaxf(e, (t - 1) * L); if (t >= 0 && t <= 1) return fmaxf(q, e); }
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
   return hypotf(x - a[0] - dx * t, z - a[1] - dz * t) - p->hw;
 }
 float kxpa_dist(const KxPaths *w, float x, float z, float maxd, int *path) {
@@ -42,6 +46,63 @@ float kxpa_dist(const KxPaths *w, float x, float z, float maxd, int *path) {
   int i0 = ci((fx - maxd) / w->cell, w->cw), i1 = ci((fx + maxd) / w->cell, w->cw), j0 = ci((fz - maxd) / w->cell, w->ch), j1 = ci((fz + maxd) / w->cell, w->ch);
   for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) for (int k = w->head[j * w->cw + i]; k >= 0; k = w->next[k]) { float d = segd(&w->path[w->seg[k].path], w->seg[k].i, x, z); if (d < best) { best = d; if (path) *path = w->seg[k].path; } }
   return best;
+}
+float kxpa_dist_kind(const KxPaths *w, float x, float z, float maxd, int kind) {
+  float best = maxd; if (!w->head) return best; float fx = (x - w->x0), fz = (z - w->z0); if (fx < -maxd || fz < -maxd || fx > w->cw * w->cell + maxd || fz > w->ch * w->cell + maxd) return best;
+  int i0 = ci((fx - maxd) / w->cell, w->cw), i1 = ci((fx + maxd) / w->cell, w->cw), j0 = ci((fz - maxd) / w->cell, w->ch), j1 = ci((fz + maxd) / w->cell, w->ch);
+  for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) for (int k = w->head[j * w->cw + i]; k >= 0; k = w->next[k]) { const KxpaPath *p = &w->path[w->seg[k].path]; if (p->kind != kind) continue; float d = segd(p, w->seg[k].i, x, z); if (d < best) best = d; }
+  return best;
+}
+
+/* ---------------------------------------------------------------- podział na nawierzchnie z ostrym brzegiem */
+typedef struct { float x, z, f[KXPA_NK + 1]; } AV; /* f[k]: odległość od nawierzchni k; ostatnie: granica (dodatnia = wolno) */
+static AV alerp(const AV *a, const AV *b, float t) { AV r; r.x = a->x + (b->x - a->x) * t; r.z = a->z + (b->z - a->z) * t; for (int k = 0; k <= KXPA_NK; k++) r.f[k] = a->f[k] + (b->f[k] - a->f[k]) * t; return r; }
+typedef struct { const KxPaths *w; KxpaFace face; KxpaEdge edge; void *ctx; int mask; KxpaCut cut; } Ar;
+/* gdzie na odcinku a..b przebiega brzeg k: od przybliżenia liniowego do prawdziwej odległości, dzięki czemu łuki i styki ścieżek nie falują */
+static AV brzeg(const Ar *r, const AV *a, const AV *b, int k) {
+  int zam = a->x > b->x || (a->x == b->x && a->z > b->z); if (zam) { const AV *t = a; a = b; b = t; } float u0 = 0, u1 = 1, f0 = a->f[k], f1 = b->f[k], t = f0 / (f0 - f1);
+  for (int q = 0; q < 3; q++) { float x = a->x + (b->x - a->x) * t, z = a->z + (b->z - a->z) * t, f = k == KXPA_NK ? r->cut ? r->cut(r->ctx, x, z) : 1 : kxpa_dist_kind(r->w, x, z, 2, k); if (fabsf(f) < 0.004f) break; if ((f > 0) == (f0 > 0)) { u0 = t; f0 = f; } else { u1 = t; f1 = f; } t = u0 + (u1 - u0) * f0 / (f0 - f1); }
+  AV o = alerp(a, b, t); o.f[k] = 0; return o;
+}
+static int aclip(const Ar *r, const AV *a, int n, AV *o, int k, float sg) { /* zostaje część, w której sg * f[k] > 0 */
+  int m = 0; for (int i = 0; i < n; i++) { const AV *p = &a[i], *q = &a[(i + 1) % n]; float u = p->f[k] * sg, v = q->f[k] * sg; if (u > 0) o[m++] = *p; if ((u > 0) != (v > 0)) o[m++] = u == 0 ? *p : v == 0 ? *q : brzeg(r, p, q, k); }
+  return m;
+}
+static int sclip(const Ar *r, AV *a, AV *b, int k, float sg) { /* odcinek; 0 = nic nie zostało */
+  float u = a->f[k] * sg, v = b->f[k] * sg; if (u <= 0 && v <= 0) return 0; if (u > 0 && v > 0) return 1; AV c = u == 0 ? *a : v == 0 ? *b : brzeg(r, a, b, k); if (u > 0) *b = c; else *a = c; return 1;
+}
+static void anorm(const Ar *r, int k, const AV *a, float dx, float dz, float n[2]) { /* zwrot na zewnątrz: z pola odległości, więc odcinki schodzą się bez szpar */
+  const float e = 0.03f; float gx = kxpa_dist_kind(r->w, a->x + e, a->z, 2, k) - kxpa_dist_kind(r->w, a->x - e, a->z, 2, k), gz = kxpa_dist_kind(r->w, a->x, a->z + e, 2, k) - kxpa_dist_kind(r->w, a->x, a->z - e, 2, k), l = hypotf(gx, gz);
+  if (l < e || (gx * -dz + gz * dx) < 0) { gx = -dz; gz = dx; l = hypotf(dx, dz); } n[0] = gx / l; n[1] = gz / l;
+}
+static void aedge(const Ar *r, int in, int out, const AV *a, const AV *b) {
+  float dx = b->x - a->x, dz = b->z - a->z; if (dx * dx + dz * dz < 1e-7f) return; const float p[2][2] = {{a->x, a->z}, {b->x, b->z}}; float n[2][2]; anorm(r, in, a, dx, dz, n[0]); anorm(r, in, b, dx, dz, n[1]); r->edge(r->ctx, in, out, p, n);
+}
+static void atri(const Ar *r, const AV *a, const AV *b, const AV *c) {
+  float ar = (b->x - a->x) * (c->z - a->z) - (b->z - a->z) * (c->x - a->x); if (ar > 0) { const AV *t = b; b = c; c = t; }
+  for (int k = 0; k < KXPA_NK; k++) {
+    if (!(r->mask >> k & 1) || (a->f[k] >= 0 && b->f[k] >= 0 && c->f[k] >= 0)) continue;
+    AV A[12], B[12]; A[0] = *a; A[1] = *b; A[2] = *c; int n = aclip(r, A, 3, B, KXPA_NK, 1), sw = 1;
+    for (int j = k + 1; j < KXPA_NK && n > 2; j++) if (r->mask >> j & 1) { n = sw ? aclip(r, B, n, A, j, 1) : aclip(r, A, n, B, j, 1); sw = !sw; }
+    if (n > 2) { n = sw ? aclip(r, B, n, A, k, -1) : aclip(r, A, n, B, k, -1); sw = !sw; const AV *q = sw ? B : A; for (int i = 1; i + 1 < n; i++) { const float p[3][2] = {{q[0].x, q[0].z}, {q[i].x, q[i].z}, {q[i + 1].x, q[i + 1].z}}, d[3] = {q[0].f[k], q[i].f[k], q[i + 1].f[k]}; r->face(r->ctx, k, p, d); } }
+    if (!r->edge) continue;
+    const AV *v[3] = {a, b, c}; AV e[2]; int ne = 0; for (int i = 0; i < 3; i++) { const AV *p = v[i], *q = v[(i + 1) % 3]; if ((p->f[k] < 0) != (q->f[k] < 0) && ne < 2) e[ne++] = brzeg(r, p, q, k); }
+    if (ne < 2) continue; int bad = 0; for (int i = 0; i < 2; i++) e[i].f[k] = 0;
+    { float dx = e[1].x - e[0].x, dz = e[1].z - e[0].z; const AV *in = a->f[k] < 0 ? a : b->f[k] < 0 ? b : c; if ((in->x - e[0].x) * dz - (in->z - e[0].z) * dx < 0) { AV t = e[0]; e[0] = e[1]; e[1] = t; } } /* wnętrze po lewej */
+    if (!sclip(r, &e[0], &e[1], KXPA_NK, 1)) continue; for (int j = k + 1; j < KXPA_NK && !bad; j++) if (r->mask >> j & 1 && !sclip(r, &e[0], &e[1], j, 1)) bad = 1;
+    for (int m = k - 1; m >= 0 && !bad; m--) if (r->mask >> m & 1) { AV p = e[0], q = e[1]; if (sclip(r, &p, &q, m, -1)) aedge(r, k, m, &p, &q); if (!sclip(r, &e[0], &e[1], m, 1)) bad = 1; }
+    if (!bad) aedge(r, k, -1, &e[0], &e[1]);
+  }
+}
+void kxpa_area(const KxPaths *w, float x0, float z0, float x1, float z1, float step, KxpaCut cut, KxpaFace face, KxpaEdge edge, void *ctx) {
+  if (!w->head || !face) return; enum { B = 8 }; Ar r = {w, face, edge, ctx, 0, cut}; for (int q = 0; q < w->npath; q++) { int k = w->path[q].kind; if (k >= 0 && k < KXPA_NK) r.mask |= 1 << k; }
+  int nx = (int)((x1 - x0) / step + 0.5f), nz = (int)((z1 - z0) / step + 0.5f); if (nx < 1 || nz < 1) return; float sx = (x1 - x0) / nx, sz = (z1 - z0) / nz, md = 2.2f * step, br = 0.71f * B * step + step;
+  for (int bj = 0; bj < nz; bj += B) for (int bi = 0; bi < nx; bi += B) { /* bloki bez alejki odpadają po jednym pytaniu */
+    if (kxpa_dist(w, x0 + (bi + B * 0.5f) * sx, z0 + (bj + B * 0.5f) * sz, br, NULL) >= br) continue;
+    AV g[B + 1][B + 1]; int mx = bi + B > nx ? nx - bi : B, mz = bj + B > nz ? nz - bj : B;
+    for (int j = 0; j <= mz; j++) for (int i = 0; i <= mx; i++) { AV *v = &g[j][i]; v->x = x0 + (bi + i) * sx; v->z = z0 + (bj + j) * sz; for (int k = 0; k < KXPA_NK; k++) v->f[k] = r.mask >> k & 1 ? kxpa_dist_kind(w, v->x, v->z, md, k) : 1; v->f[KXPA_NK] = cut ? cut(ctx, v->x, v->z) : 1; }
+    for (int j = 0; j < mz; j++) for (int i = 0; i < mx; i++) { atri(&r, &g[j][i], &g[j + 1][i], &g[j + 1][i + 1]); atri(&r, &g[j][i], &g[j + 1][i + 1], &g[j][i + 1]); }
+  }
 }
 
 /* ---------------------------------------------------------------- siatka */

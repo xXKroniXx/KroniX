@@ -43,13 +43,18 @@ float kxrl_near(const KxrlAxis *a, float x, float z, float *lat) {
   return b * d + (x - p->x) * p->dx + (z - p->z) * p->dz;
 }
 int kxrl_axis(KxRail *R, const float (*v)[2], int n, int closed, float rad, KxrlH h, void *ctx, float smooth) {
+  float *r = (float *)malloc(sizeof(float) * (size_t)(n + 1)); if (!r) return -1;
+  for (int i = 0; i < n; i++) r[i] = rad;
+  int a = kxrl_axis_r(R, v, r, n, closed, h, ctx, smooth); free(r); return a;
+}
+int kxrl_axis_r(KxRail *R, const float (*v)[2], const float *rads, int n, int closed, KxrlH h, void *ctx, float smooth) {
   KxrlAxis *A = (KxrlAxis *)realloc(R->ax, sizeof *A * (size_t)(R->nax + 1)); if (!A) return -1;
   R->ax = A; A += R->nax; memset(A, 0, sizeof *A); A->closed = closed;
   float (*q)[2] = (float (*)[2])malloc(sizeof(float[2]) * (size_t)(n * 90 + 2)); int m = 0;
   for (int i = 0; i < n; i++) {
     if (!closed && (i == 0 || i == n - 1)) { q[m][0] = v[i][0]; q[m++][1] = v[i][1]; continue; }
     const float *a = v[(i + n - 1) % n], *b = v[i], *c = v[(i + 1) % n]; float ax = b[0] - a[0], az = b[1] - a[1], bx = c[0] - b[0], bz = c[1] - b[1], la = hypotf(ax, az), lb = hypotf(bx, bz);
-    ax /= la; az /= la; bx /= lb; bz /= lb; float dot = ax * bx + az * bz, cr = ax * bz - az * bx, th = atan2f(cr, dot), T;
+    ax /= la; az /= la; bx /= lb; bz /= lb; float dot = ax * bx + az * bz, cr = ax * bz - az * bx, th = atan2f(cr, dot), T, rad = rads[i];
     float r = fabsf(th) < 0.12f ? rad * 6 : rad; T = r * tanf(fabsf(th) * 0.5f); T = mini(T, 0.48f * mini(la, lb)); if (T < 0.05f) { q[m][0] = b[0]; q[m++][1] = b[1]; continue; }
     r = T / tanf(fabsf(th) * 0.5f); float sg = th > 0 ? 1.0f : -1.0f, ox = b[0] - ax * T - az * r * sg, oz = b[1] - az * T + ax * r * sg, a0 = atan2f(b[1] - az * T - oz, b[0] - ax * T - ox); int k = (int)(fabsf(th) * r / 0.4f) + 2; if (k > 80) k = 80;
     for (int j = 0; j <= k; j++) { float g = a0 + th * j / k; q[m][0] = ox + cosf(g) * r; q[m++][1] = oz + sinf(g) * r; }
@@ -161,7 +166,7 @@ static float signal_(KxRail *R, int ti, int commit) {
 }
 int kxrl_train(KxRail *R, int leg, float s, int ncar) {
   KxrlTrain *t = (KxrlTrain *)realloc(R->t, sizeof *t * (size_t)(R->nt + 1)); if (!t) return -1;
-  R->t = t; t += R->nt; memset(t, 0, sizeof *t); t->leg = leg; t->ncar = ncar; t->at = -1; t->len = ncar * R->par.car + (ncar - 1) * R->par.gap; if (!R->leg[leg].closed && s < t->len) s = t->len; t->s = t->ps = s;
+  R->t = t; t += R->nt; memset(t, 0, sizeof *t); t->leg = leg; t->ncar = ncar; t->at = -1; t->ahead = 1e9f; t->len = ncar * R->par.car + (ncar - 1) * R->par.gap; if (!R->leg[leg].closed && s < t->len) s = t->len; t->s = t->ps = s;
   R->nt++; if (signal_(R, R->nt - 1, 0) < 0) { R->nt--; return -1; }
   return R->nt - 1;
 }
@@ -186,13 +191,15 @@ static void step(KxRail *R, int ti, float dt) {
   }
   float wolne = signal_(R, ti, 1), d = l->closed ? l->len / l->n : l->len / (l->n - 1); int k = kxrl_next(R, ti), stop = -1;
   float D = wolne; if (k >= 0) { float e = l->stop[k].s - t->s; if (l->closed && e < -0.02f) e += l->len; if (e <= D) { D = e; stop = k; } } else if (!l->closed) D = mini(D, l->len - t->s);
+  int gra = t->ahead < D; if (gra) { D = t->ahead > 0 ? t->ahead : 0; stop = -1; }
   if (D <= 0.025f && t->v < 0.6f) {
     t->v = 0; if (stop >= 0) { t->s = l->stop[stop].s; t->at = stop; t->state = KXRL_OPENING; t->tm = 0; t->idle = 0; } else t->idle += dt;
     return;
   }
   int i = (int)(t->s / d); if (i < 0) i = 0; if (i >= l->n) i = l->n - 1;
   float lim = mini(l->v[i], sqrtf(2 * R->par.brk * (D > 0 ? D : 0)) + 0.03f), up = t->v + R->par.acc * dt * (t->v < 1 ? 0.4f + 0.6f * t->v : 1);
-  t->v = up < lim ? up : lim; float m = t->v * dt; if (m > D) m = D > 0 ? D : 0;
+  if (gra && lim < t->v - R->par.brk * 3 * dt) lim = t->v - R->par.brk * 3 * dt; /* ktoś wszedł przed wóz: hamuje nagle, ale nie staje w miejscu */
+  t->v = up < lim ? up : lim; float m = t->v * dt; if (m > D && !gra) m = D > 0 ? D : 0;
   t->s += m; if (t->at >= 0 && (t->s > l->stop[t->at].s + 3 || t->s < l->stop[t->at].s)) t->at = -1;
   if (t->v < 0.05f) t->idle += dt; else t->idle = 0;
   if (l->closed && t->s >= l->len) { t->s -= l->len; t->ps -= l->len; }
