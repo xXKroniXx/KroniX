@@ -135,9 +135,12 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
 - [ ] **Molo pełne życia** (życzenie z testów): restauracja nad wodą z salą i tarasem, bar z ostrygami, kapela i parkiet w hali, strzelnica, budki
       z jedzeniem, fotograf, kasy statków, poczekalnia, wypożyczalnia łódek, skład rybny, magazyny z rozładunkiem. Wszędzie ludzie, którzy mają tam zajęcie.
       Przy okazji przegląd całej mapy: spis miejsc, na których na dużej powierzchni nic nie ma, i plan, co gdzie stanie.
-- [ ] **Bogatsze wnętrza** (życzenie z testów): ostre tekstury mebli i drobiazgów (słoje drewna, obicia, mosiądz, ceramika, dywany, tapety), po kilka
-      odmian każdego mebla od rudery do rezydencji. Każde mieszkanie ma własny zestaw: styl, drewno, tapeta, obrazy, dywan, bałagan albo porządek,
-      ślady życia tych, którzy w nim mieszkają. Dwa sąsiednie mieszkania nigdy nie wyglądają tak samo.
+- [x] **Bogatsze wnętrza** (życzenie z testów). 52 nowe meble ze skanów (kanapy, fotele, krzesła, kredensy, szafy, komody, łóżka, stoły, zegary, konsole),
+      każdy z osobno barwioną ramą i obiciem, do tego nowe drobiazgi na półkach, blatach i ścianach.
+      - Osiem rodzin tapet, tynk malowany i odrapany, sześć wzorów dywanów, dziewięć podłóg (deski, parkiety, linoleum, lastryko, posadzka), firanki z haftem.
+      - Każde mieszkanie losuje własny gust: drewno, obicie, tapetę, dywan, drzwi, klamki i lampy. Biedne ma odrapany tynk i patchwork, bogate boazerię i kryształy.
+      - Sklepy mają jedną z siedmiu podłóg, fryzjer do pięciu stanowisk z lustrami i umywalkami, magazyny i warsztaty wyglądają jak hale.
+      - Rysują się tylko pokoje, które widać, więc mimo dwa razy większej liczby mebli ulica chodzi tak samo szybko.
 - [x] **Ubrania w osobnych, pełnych warstwach** (życzenie z testów). Koszula to jedna całość z kołnierzem, mankietami i plisą, marynarka druga, kamizelka
       i płaszcz następne. Każdą zakłada się i zdejmuje osobno: 64 rzeczy w dziesięciu miejscach, do tego rozpięty kołnierzyk, podwinięte rękawy, rozpięta marynarka.
       - Rzecz spodnia dopasowuje się do wierzchniej: pod marynarką koszula przylega do ciała, więc postać nie grubieje.

@@ -2,6 +2,24 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## 2.9.0 — wnętrza
+**Pokoje, które widać (`kxho_visible`)**
+* Wzrok idzie z oka przez okna, łuki i otwarte drzwi, za każdym otworem coraz węższym klinem. Meble, drobiazgi i ludzie rysują się tylko tam, dokąd sięga.
+  Umeblowany dom kosztuje przez to tyle, co widoczne pokoje (średnio jedna piąta), a test na 200 tysiącach promieni pilnuje, że żaden pokój nie znika za wcześnie.
+**Bogatsze pokoje (`kx_house`, `kx_batch`)**
+* `kxho_leaf`, `kxho_knob`: skrzydła drzwi z ramiaków i wypukłych płycin w czterech wzorach, okucia osobno (mosiądz, porcelana, żelazo).
+* `KxhoStyle`: dwubarwne tapety i podłogi, boazeria w kwaterach, listwa do obrazów, firanki prawdziwie półprzezroczyste. `kxho_split` dzieli gotowy pokój.
+* `kxho_fixture`: miska na łańcuchach i rozety, `kxho_light` jaśniejszy w głębi pokoju, a stół można dosunąć tak, żeby zostało do niego dojście.
+* Żyrandole ze skanów: klosze i żarówki świecą mlecznym szkłem, a po zmroku lampy zapalają się już o szarej godzinie.
+* `kxbt_add2`: jeden model, dwie barwy (drewno i obicie), więc jeden mebel daje dziesiątki odmian bez dodatkowych tekstur.
+**Barwienie (`MK_DYE`, `vert_dye`)**
+* Faktura z dwiema częściami, z których każdą gra barwi osobno: tło i wzór tapety, rama i obicie, farba i odrapany tynk.
+**Słoje wzdłuż deski (`mb_layer_grain`)**
+* Warstwy drewna same układają słoje wzdłuż dłuższego boku każdej deski.
+**Szybszy start i mniej pamięci (`kx_jobs`, `kx_bc`)**
+* `kx_parallel`: praca rozłożona na rdzenie. Tekstury powstają równolegle, a zapis na dysku nie jest potrzebny.
+* `kx_bc`: kompresja BC3 i BC5 w silniku, więc dwieście czterdzieści warstw materiałów zajmuje na karcie czwartą część miejsca.
+
 ## 2.8.0 — szafa
 **Ubrania w osobnych, pełnych częściach (`kx_wear`, `kxwe_*`)**
 * Szafa jednej budowy ciała to zbiór całych rzeczy (koszula z kołnierzem i mankietami, kamizelka, marynarka, płaszcz), każda uszyta raz.

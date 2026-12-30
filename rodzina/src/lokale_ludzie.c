@@ -199,6 +199,7 @@ void lok_ludzie_update(float dt) {
   for (int i = 0; i < NPIE; i++) { Pietro *F = Lk.pie[i]; if (!F || !F->D || !F->gotowe) continue; for (int k = 0; k < F->P.no; k++) if (F->samo[k] && --F->samo[k] == 0) { const KxhoHole *o = &F->P.o[k]; float m = (o->a + o->b) * 0.5f, x = o->side < 2 ? m : o->p, z = o->side < 2 ? o->p : m, px, pz; lok_lok(F->D, W.px, W.pz, &px, &pz); int kto = hypotf(px - x, pz - z) < 0.6f; for (int q = 0; q < ngs && !kto; q++) if (gs[q].D == F->D && gs[q].f == F->f && hypotf(gs[q].x - x, gs[q].z - z) < 0.5f) kto = 1; if (kto) F->samo[k] = 30; else F->tgt[k] = 0; } }
 }
 void lok_ludzie_reset(void) { for (int i = 0; i < ngs; i++) if (gs[i].D) zwolnij(&gs[i]); memset(Ob, 0, sizeof Ob); ngs = 0; }
+void lok_ludzie_widac(void) { for (int i = 0; i < ngs; i++) { Gosc *g = &gs[i]; if (!g->D || !people_rail_ok(g->ped)) continue; const Pietro *F = pietro(g->D, g->f); if (!F || !F->gotowe) continue; int r = kxho_at(&F->P, g->x, g->z); people_in_hid(g->ped, r >= 0 && !F->vis[r]); } }
 int lok_people_push(float *x, float *z, float y, float r) { int hit = 0; for (int i = 0; i < ngs; i++) { const Gosc *g = &gs[i]; if (!g->D || g->st == GS_SPI || !people_rail_ok(g->ped)) continue; V3 w; float yw; if (!people_rail_at(g->ped, &w, &yw) || fabsf(w.y - y) > 0.6f) continue; float dx = *x - w.x, dz = *z - w.z, d = sqrtf(dx * dx + dz * dz), R = r + 0.13f; if (d >= R || d < 1e-4f) continue; *x += dx / d * (R - d); *z += dz / d * (R - d); hit = 1; } return hit; }
 
 /* ---------------------------------------------------------------- dla czynności */

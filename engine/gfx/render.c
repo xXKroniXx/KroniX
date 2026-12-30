@@ -43,7 +43,7 @@ static const char *VS_WORLD =
   "/* miękki skinning do czterech kości; numery kości, których nie wysłano, idą na kości zastępcze (daleka postać: palce razem z dłonią) */\n"
   "layout(location=5) in vec4 aSk; uniform ivec4 uFold;\n"
   "int bi(float f){ int i = int(f); return i < uFold.x ? i : i < uFold.y ? uFold.z : uFold.w; }\n"
-  "mat4 skin(){ if (aBF.x > 252.5) return uBones[0]; mat4 M = uBones[bi(aBF.x)]; float a = aBF.w, b = aSk.z + aSk.w; if (a + b > 0.0) { M = M*((255.0 - a - b)/255.0) + uBones[bi(aBF.z)]*(a/255.0); if (b > 0.0) M += uBones[bi(aSk.x)]*(aSk.z/255.0) + uBones[bi(aSk.y)]*(aSk.w/255.0); } return M; }\n"
+  "mat4 skin(){ if (aBF.x > 251.5) return uBones[0]; mat4 M = uBones[bi(aBF.x)]; float a = aBF.w, b = aSk.z + aSk.w; if (a + b > 0.0) { M = M*((255.0 - a - b)/255.0) + uBones[bi(aBF.z)]*(a/255.0); if (b > 0.0) M += uBones[bi(aSk.x)]*(aSk.z/255.0) + uBones[bi(aSk.y)]*(aSk.w/255.0); } return M; }\n"
   "/* mimika (r_face): wierzchołek z numerem w aSk.xy (bez wag) dodaje różnice kształtów twarzy z tekstury; każda strona twarzy ma własną wagę */\n"
   "uniform sampler2D uMor; uniform int uFN; uniform vec4 uFw[24]; uniform vec4 uFS; /* wiersze na kształt, skala położeń, skala normalnych */\n"
   "out vec3 vPos; out vec3 vNrm; out vec3 vUV; out vec4 vCol; flat out int vFlags; flat out float vL2; out float vMx; /* grunt: druga warstwa i jej udział (VB_BLEND) */\n"
@@ -51,7 +51,7 @@ static const char *VS_WORLD =
   "uniform float uLay; /* warstwy na ciele (VERT_LAYER): 1 = rysowana jest postać */\n"
   "uniform float uPix; out vec4 vLn; /* linia na jezdni (VB_LINE): wzór wzdłuż, odległość od osi, pół szerokości, wypełnienie */\n"
   "void main(){\n"
-  "  mat4 Sk = skin(), M = uModel * Sk; vL2 = aBF.z; vMx = aBF.x > 254.5 ? aBF.w/255.0 : 0.0;\n"
+  "  mat4 Sk = skin(), M = uModel * Sk; vL2 = aBF.x > 251.5 && aBF.x < 252.5 ? aBF.z + aBF.w*256.0 : aBF.z; vMx = aBF.x > 254.5 ? aBF.w/255.0 : 0.0;\n"
   "  vec3 p = aPos; int fl = int(aBF.y);\n"
   "  if ((fl & 16) != 0) p.xz += (sin(uTime*1.3 + aPos.y*2.0 + aPos.z)*0.02 + sin(uTime*3.7 + aPos.x*3.0 + aPos.y)*0.012*uWind)*aPos.y*vec2(1.0, 0.4)*(0.6 + uWind*1.6);\n"
   "  vec3 nr = aNrm; float worn = 1.0; bool fc = false;\n"
@@ -183,7 +183,7 @@ static const char *FS_WORLD =
   "      t = textureGrad(uTex, vec3(clamp(s, 0.004, 0.996), uv.z), d1, d2); }\n"
   "#endif\n"
   "    if (frm < 0.5) { t.a = 0.95; mat.yw = vec2(0.0); if (okno) t.rgb = mix(t.rgb, fr.rgb*pow(vCol.rgb, vec3(0.4545)), fr.a); } else mat.yw = vec2(1.0, 0.0); }\n"
-  "  if ((vFlags & 1) != 0 && t.a < 0.5) discard;\n"
+  "  if ((vFlags & 1) != 0 && uGlass <= 0.0 && t.a < 0.5) discard;\n"
   "  if (kind == 11) { bool lying = (vFlags & 16) == 0; float n = lying ? vnoise(vUV.xy*31.0 + floor(vPos.xz*0.7)*3.7)*0.35 + vnoise(vUV.xy*83.0)*0.65 : vnoise(vUV.xy*23.0 + floor(vPos.xz*0.7)*3.7)*0.75 + vnoise(vUV.xy*61.0)*0.25; if (lying ? n > uLeaf.z*1.15 : n < uLeaf.y*1.15 - 0.08) discard; /* każde drzewo żółknie w swoim tempie i na swój kolor */\n"
   "    float h = vnoise(vPos.xz*0.19 + 3.0), g = vnoise(vPos.zx*0.27 + 41.0), k = lying ? 0.97 : clamp(uLeaf.x*2.2 - clamp((h - 0.5)*2.0 + 0.5, 0.0, 1.0)*1.1 - (n - 0.45)*0.6, 0.0, 1.0), l = dot(t.rgb, vec3(0.30, 0.60, 0.10)); g = clamp((g - 0.5)*1.9 + 0.5 + (n - 0.5)*0.35, 0.0, 1.0);\n"
   "    vec3 au = g < 0.5 ? mix(vec3(1.30, 1.08, 0.46), vec3(1.40, 0.88, 0.38), g*2.0) : mix(vec3(1.40, 0.88, 0.38), vec3(1.16, 0.58, 0.38), g*2.0 - 1.0); if (lying) au *= 0.74; t.rgb = mix(t.rgb, min(l*au*1.68 + au*0.04, 1.0), k); kind = 0; }\n"
@@ -191,6 +191,9 @@ static const char *FS_WORLD =
   "  if (uGlass > 0.0 && uGW.x > 0.01) { vec4 w = pane(vUV.xy, uGW.x); dg = w.xy; drop = w.z; film = w.w; }\n"
   "  vec3 alb = pow(t.rgb, vec3(2.2)) * (okno && frm < 0.5 ? vec3((vFlags & 64) != 0 ? mix(0.42, 1.0, uNight) : 1.0) : vCol.rgb) * uTint.rgb;\n"
   "  float gloss = ((vFlags & 1) != 0) ? 0.2 : t.a, glass = 0.0, emv = vCol.a*(1.0 - frm);\n"
+  "  if (kind == 12) { /* sprzęt barwiony w grze: faktura ma średnią 0.5, a alfa mówi, czy to część A (barwa wierzchołka), czy B (barwa w vL2: 5-6-5), i niesie połysk obu */\n"
+  "    float k = smoothstep(0.35, 0.65, t.a), q = floor(vL2 + 0.5); vec3 cb = pow(vec3(floor(q/2048.0)/31.0, mod(floor(q/32.0), 64.0)/63.0, mod(q, 32.0)/31.0), vec3(2.2));\n"
+  "    alb = 2.0*pow(t.rgb, vec3(2.2))*mix(cb, vCol.rgb, k)*uTint.rgb; gloss = k > 0.5 ? clamp((t.a - 0.65)/0.35, 0.0, 1.0) : clamp(1.0 - t.a/0.35, 0.0, 1.0); kind = 0; }\n"
   "  if (kind == 2) { /* skóra: alfa = włoski (brwi, zarost, linia włosów) w tonie z vCol.a */\n"
   "    vec3 hc = emv < 0.5 ? mix(vec3(0.010, 0.007, 0.006), vec3(0.23, 0.115, 0.045), emv*2.0) : mix(vec3(0.09, 0.085, 0.08), vec3(0.50, 0.49, 0.47), emv*2.0 - 1.0);\n"
   "    alb = mix(alb, hc*(0.35 + 0.65*dot(vCol.rgb, vec3(0.4))), t.a); gloss = mix(0.44, 0.10, t.a); emv = 0.0;\n"
@@ -226,7 +229,7 @@ static const char *FS_WORLD =
   "  if (drop > 0.0) { vec2 e1 = dFdx(vUV.xy), e2 = dFdy(vUV.xy); vec3 a = cross(dp2, Ng), b = cross(Ng, dp1), T = a*e1.x + b*e2.x, B = a*e1.y + b*e2.y; float im = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-24)); vec3 o = (T*dg.x + B*dg.y)*im;\n"
   "    N = normalize(Ng + o*0.9); dD = normalize(-V - o*1.25); dO = vec2(dot(o, uScX), dot(o, uScY)); } /* kropla to mała soczewka: u góry widać w niej ziemię, u dołu niebo */\n"
   "  int rm = -1; vec4 rg = vec4(0.0); if (uRmN > 0) { vec2 rq; rm = roomAt(uViewModel == 1 ? uCam : vPos + Ng*0.02, rq); if (rm >= 0) rg = roomLight(rm, rq, uViewModel == 1 ? vec3(0.0) : N); }\n"
-  "  bool oo = uOut > 0.5 && rm < 0; vec3 rday = (uAmbSky*0.72 + uAmbGround*0.38 + uSunCol*0.10)*rg.a, rlamp = rg.rgb*1.5; /* pokój w otwartym świecie: światło z okien i z lamp */\n"
+  "  bool oo = uOut > 0.5 && rm < 0; vec3 rday = (uAmbSky*1.04 + uAmbGround*0.54 + uSunCol*0.15)*rg.a, rlamp = rg.rgb*1.5; /* pokój w otwartym świecie: światło z okien i z lamp */\n"
   "  bool world = uViewModel == 0 && oo, leaf = (vFlags & 16) != 0, water = (vFlags & 8) != 0;\n"
   "  if (mat.w > 0.0) { /* plamy i zabrudzenia w skali metrów rozbijają powtarzalność kafla */\n"
   "    vec2 q = abs(Ng.y) > 0.6 ? vPos.xz : vec2(vPos.x + vPos.z, vPos.y);\n"
@@ -301,7 +304,7 @@ static const char *FS_WORLD =
   "  if (kind == 10) { col += alb*amb*iris*0.9; vec3 q = normalize(V + vec3(0.0, 0.62, 0.0) + normalize(vec3(V.z, 0.001, -V.x))*0.34); col += (amb*1.5 + uSunCol*0.10)*smoothstep(0.978, 0.990, dot(normalize(V + q), Ng))*dot(vCol.rgb, vec3(0.333)); } /* błysk w oku: w rogówce zawsze odbija się jakieś okno albo niebo */\n"
   "  if (skin) col += alb*amb*pow(1.0 - nv, 4.0)*0.45*por;\n"
   "  if (!leaf) { vec3 R = reflect(-V, N), ec; float up1 = smoothstep(0.5, 0.85, Ng.y);\n"
-  "    if (rm >= 0) ec = (rday + rlamp)*(0.45 + 0.75*smoothstep(-0.4, 0.8, R.y))*vec3(1.02, 0.86, 0.66)*mix(metal > 0.5 ? 0.9 : 0.34, metal > 0.5 ? 0.6 : 0.16, smoothstep(0.15, 0.60, rough)); /* sufit i ściany są ciemniejsze od okien: matowa podłoga ich nie odbija */\n"
+  "    if (rm >= 0) ec = (rday + rlamp)*(0.45 + 0.75*smoothstep(-0.4, 0.8, R.y))*(metal > 0.5 ? vec3(1.02, 0.97, 0.88) : vec3(1.02, 0.86, 0.66))*mix(metal > 0.5 ? 0.9 : 0.34, metal > 0.5 ? 0.6 : 0.16, smoothstep(0.15, 0.60, rough)); /* sufit i ściany są ciemniejsze od okien: matowa podłoga ich nie odbija */\n"
   "    else if (uOut > 0.5) { ec = mix(skyc(vec3(R.x, abs(R.y), R.z)), uAmbGround, smoothstep(0.02, -0.35, R.y)*(water ? 0.0 : 1.0)); ec = mix(ec, amb, water ? 0.0 : smoothstep(0.10, 0.52, rough)); /* matowa powierzchnia nie pokazuje kształtu chmur */ ec *= 0.45 + 0.55*sh; if (uViewModel == 0 && (glass > 0.5 || ((kind == 7 || kind == 1) && rough < 0.32))) { ec = TIER > 0 ? street(vPos, R) : mix(uAmbGround*0.30 + uAmbSky*0.10, ec, smoothstep(0.05, 0.65, R.y)); if (kind != 6 && glass < 0.5) ec = mix(ec, uAmbGround*0.24 + uSunCol*0.025*sh, smoothstep(0.03, -0.10, R.y)); }\n"
   "      if (wet > 0.0 && uViewModel == 0 && glass < 0.5 && kind != 7 && kind != 1) { vec3 we = uSSRon > 0.5 || TIER == 0 ? wetEnv(R) : street(vPos, vec3(R.x, abs(R.y), R.z)); ec = mix(ec, mix(we, amb*0.6, rough*rough), wet*up1); } /* mokra ulica nisko odbija kamienice, nie samo niebo */\n"
   "    } /* lakier i chrom: ulica, niebo i jezdnia */\n"
@@ -322,6 +325,7 @@ static const char *FS_WORLD =
   "  else if (water) refl = -0.75*(1.0 - fogF);\n"
   "  else if (world && glass < 0.5) { se = min(se, 1.0)*(1.0 - fogF); if (se > 0.012) refl = floor(clamp(se*31.0 + 0.5, 1.0, 31.0)) + clamp(rough, 0.0, 1.0)*0.96; }\n"
   "  if (any(isnan(col))) col = vec3(0.0);\n"
+  "  if (uGlass > 0.0 && (vFlags & 1) != 0) { float a = 1.0 - pow(1.0 - clamp(t.a*0.74, 0.0, 0.96), 1.0/max(nv, 0.35)), k = a*(1.0 - fogF); frag = vec4(min(col + alb*uAmbSky*0.34, vec3(64.0))*k, k); return; } /* firanka: nitka przepuszcza dzień z dworu, spomiędzy nitek widać ulicę */\n"
   "  if (uGlass > 0.0) { float k = 1.0 - fogF, f = clamp(uGlass + 0.9*pow(1.0 - nv, 4.0), 0.0, 0.92); col *= k; if (uGW.x > 0.0 && !gl_FrontFacing) { col *= 0.15; f = uGlass*0.5; } /* od środka odbija się ciemna kabina */\n"
   "    if (film > 0.0) { vec3 fc = uAmbSky*0.30 + uSunCol*0.03; float a = film*0.13*k; col = col*(1.0 - a) + fc*a; f = f*(1.0 - a) + a; }\n"
   "#if TIER > 0\n    if (uScR.w > 0.5 && film > 0.0) { /* przez krople i warstwę wody widać prawdziwą ulicę: w kropli odwróconą, w warstwie wody rozmazaną */\n"
@@ -345,7 +349,7 @@ static const char *VS_SHADOW =
   "/* miękki skinning do czterech kości; numery kości, których nie wysłano, idą na kości zastępcze (daleka postać: palce razem z dłonią) */\n"
   "layout(location=5) in vec4 aSk; uniform ivec4 uFold;\n"
   "int bi(float f){ int i = int(f); return i < uFold.x ? i : i < uFold.y ? uFold.z : uFold.w; }\n"
-  "mat4 skin(){ if (aBF.x > 252.5) return uBones[0]; mat4 M = uBones[bi(aBF.x)]; float a = aBF.w, b = aSk.z + aSk.w; if (a + b > 0.0) { M = M*((255.0 - a - b)/255.0) + uBones[bi(aBF.z)]*(a/255.0); if (b > 0.0) M += uBones[bi(aSk.x)]*(aSk.z/255.0) + uBones[bi(aSk.y)]*(aSk.w/255.0); } return M; }\n"
+  "mat4 skin(){ if (aBF.x > 251.5) return uBones[0]; mat4 M = uBones[bi(aBF.x)]; float a = aBF.w, b = aSk.z + aSk.w; if (a + b > 0.0) { M = M*((255.0 - a - b)/255.0) + uBones[bi(aBF.z)]*(a/255.0); if (b > 0.0) M += uBones[bi(aSk.x)]*(aSk.z/255.0) + uBones[bi(aSk.y)]*(aSk.w/255.0); } return M; }\n"
   GLSL_DRAPE
   "out vec3 vUV; flat out int vFlags;\n"
   "void main(){ vec3 p = aPos; int fl = int(aBF.y); if ((fl & 16) != 0) p.x += sin(uTime*1.3 + aPos.y*2.0 + aPos.z) * 0.02 * aPos.y;\n"
@@ -895,6 +899,8 @@ void r_set_material(int layer, float uvMul, float nrmK, int kind, float macro) {
   R.mat[layer][0] = uvMul; R.mat[layer][1] = nrmK; R.mat[layer][2] = (float)kind; R.mat[layer][3] = macro; R.matDirty = 1;
 }
 
+enum { KX_BC3_SRGB = 0x8C4F, KX_BC5_RG = 0x8DBD };
+static void texfiltr(void);
 static unsigned texarray(int layers, const uint8_t *px, int comp) {
   unsigned t;
   glGenTextures(1, &t);
@@ -917,6 +923,9 @@ static unsigned texarray(int layers, const uint8_t *px, int comp) {
     free(q);
   }
   glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+  texfiltr(); return t;
+}
+static void texfiltr(void) {
   glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
   glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
   glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
@@ -925,7 +934,20 @@ static unsigned texarray(int layers, const uint8_t *px, int comp) {
   glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY, &an);
   glGetError();
   if (an > 1) { glTexParameterf(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY, an > 8 ? 8 : an); glGetError(); }
-  return t;
+}
+/* próba na jednym bloku zamiast listy rozszerzeń: sterowniki różnie ją podają. Na rasteryzatorze programowym rozpakowywanie jest wolniejsze od zwykłych tekstur */
+int r_texbc_ok(void) {
+  const char *e = KX_ENV("KX_BC"), *n = (const char *)glGetString(GL_RENDERER); if (e) { if (!atoi(e)) return 0; } else if (n && (strstr(n, "llvmpipe") || strstr(n, "softpipe") || strstr(n, "GDI Generic"))) return 0;
+  static const uint8_t z[16]; unsigned t; int ok = 1; while (glGetError()) {}
+  glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D_ARRAY, t);
+  glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, KX_BC3_SRGB, 4, 4, 1, 0, 16, z); if (glGetError()) ok = 0;
+  glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, 0, KX_BC5_RG, 4, 4, 1, 0, 16, z); if (glGetError()) ok = 0;
+  glDeleteTextures(1, &t); return ok;
+}
+unsigned r_texarray_bc(int layers, int levels, const uint8_t *const *lev, int nrm) {
+  unsigned t; texHalf = g_cfg.texLow != 0; glGenTextures(1, &t); glBindTexture(GL_TEXTURE_2D_ARRAY, t); glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+  for (int l = texHalf; l < levels; l++) { int n = TEXSZ >> l, b = (n + 3) / 4; glCompressedTexImage3D(GL_TEXTURE_2D_ARRAY, l - texHalf, nrm ? KX_BC5_RG : KX_BC3_SRGB, n, n, layers, 0, b * b * 16 * layers, lev[l]); }
+  glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_LEVEL, levels - 1 - texHalf); texfiltr(); return t;
 }
 
 unsigned r_texarray(int layers, const uint8_t *rgba) { return texarray(layers, rgba, 4); }

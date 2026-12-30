@@ -956,7 +956,18 @@ void world_debug_lineup(const int *types, int n, int anim, float yaw) {
   nlineup = n > 8 ? 8 : n; for (int i = 0; i < nlineup; i++) lineup[i] = types[i];
   lineupAnim = anim; lineupYaw = yaw;
 }
+/* debug: rząd modeli przed kamerą (wystawa OD ILE ODLEGŁOŚĆ OBRÓT ODSTĘP) */
+static float wyst[5];
+void world_debug_models(const float *w) { memcpy(wyst, w, sizeof wyst); }
+static void draw_models(void) {
+  int n = (int)wyst[1]; float fx = sinf(W.yaw), fz = cosf(W.yaw), rx = cosf(W.yaw), rz = -sinf(W.yaw);
+  for (int i = 0; i < n; i++) {
+    int md = (int)wyst[0] + i; if (md >= MD_COUNT) break; float o = (i - (n - 1) * 0.5f) * wyst[4], x = W.px + fx * wyst[2] + rx * o, z = W.pz + fz * wyst[2] + rz * o;
+    M4 m = m4_mul(m4_translate(x, world_ground_at(x, W.gy, z) - fminf(MODELS[md].bmin[1], 0), z), m4_roty(W.yaw + wyst[3])); r_draw(&MODELS[md], &m, 0);
+  }
+}
 static void draw_lineup(void) {
+  if (wyst[1] > 0) draw_models();
   float fx = sinf(W.yaw), fz = cosf(W.yaw), rx = cosf(W.yaw), rz = -sinf(W.yaw);
   for (int i = 0; i < nlineup; i++) {
     float o = (i - (nlineup - 1) * 0.5f) * 0.42f;
@@ -1063,7 +1074,7 @@ static void draw_scene(int what) {
   r_tag("postacie");
   scena_hero_draw(); fit_world_draw(what == 1);
   domy_draw();
-  if (nlineup) draw_lineup();
+  if (nlineup || wyst[1] > 0) draw_lineup();
   if (dbgMan.type >= 0) {
     HumanPose hp; memset(&hp, 0, sizeof hp); hp.t = g_time; hp.st = &dbgMan.an; hp.anim = dbgMan.anim; hp.weapon = dbgMan.anim == AN_AIM;
     if (!r_shadow_active()) { dbgMan.x += dbgMan.vx * drawDt; dbgMan.z += dbgMan.vz * drawDt; }

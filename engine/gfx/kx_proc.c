@@ -5,6 +5,8 @@
 #include "kx_proc.h"
 #include "font_data.h"
 #include "kx_img.h"
+#include "kx_bc.h"
+#include "kx_jobs.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,12 +15,16 @@
 #define N KXP_N
 #define HX(x, y) kxp_hgt[(((y) & (N - 1)) * N) + ((x) & (N - 1))]
 #define PX(x, y) kxp_img[(((y) & (N - 1)) * N) + ((x) & (N - 1))]
-KxC4 *kxp_img;
-float *kxp_hgt;
+KX_TLS KxC4 *kxp_img; /* każdy wątek rysuje na własnym płótnie */
+KX_TLS float *kxp_hgt;
 const unsigned char *(*kxp_asset)(const char *name, int *len);
 static uint8_t *atlasA;
 static uint8_t *layers;
 static int nlayers;
+enum { NLEV = 10 };                          /* 512, 256 .. 1 */
+static uint8_t *bcC[NLEV], *bcN[NLEV];       /* warstwy skompresowane, poziom po poziomie: gotowe do wysłania jednym poleceniem */
+static int bcOn;
+static size_t bcs(int l) { return kx_bc_size(N >> l, N >> l); }
 
 void kxp_begin(void) {
   kxp_img = (KxC4 *)malloc(sizeof(KxC4) * N * N);
@@ -34,23 +40,23 @@ void kxp_end(void) {
   kxp_img = NULL; kxp_hgt = NULL; atlasA = NULL; layers = NULL;
 }
 static uint8_t *nrms;     /* RG na warstwę */
-static float *scanN;      /* normalne skanu dla bieżącej warstwy */
-static int scanOn;
-static float nrmK;
+static KX_TLS float *scanN; /* normalne skanu dla bieżącej warstwy */
+static KX_TLS int scanOn;
+static KX_TLS float nrmK;
 static unsigned nrmTex;
 void kxp_normal(float strength) { nrmK = strength; }
 unsigned kxp_normals(void) { return nrmTex; }
 void kxp_layers_begin(int n) {
-  nlayers = n;
-  layers = (uint8_t *)malloc((size_t)N * N * 4 * n);
-  nrms = (uint8_t *)malloc((size_t)N * N * 2 * n);
+  nlayers = n; bcOn = g_render && !getenv("KX_DUMP_LAYER") && !getenv("KRONIX_DUMP_TEX") && r_texbc_ok();
+  if (bcOn) { kx_bc_init(); for (int l = 0; l < NLEV; l++) { bcC[l] = (uint8_t *)malloc(bcs(l) * n); bcN[l] = (uint8_t *)malloc(bcs(l) * n); } }
+  else { layers = (uint8_t *)malloc((size_t)N * N * 4 * n); nrms = (uint8_t *)malloc((size_t)N * N * 2 * n); }
   scanN = (float *)malloc(sizeof(float) * 2 * N * N);
   scanOn = 0; nrmK = 0;
   for (int i = 0; i < N * N; i++) kxp_hgt[i] = 1;
 }
-static float scanSat = 1;
+static KX_TLS float scanSat = 1;
 void kxp_scan_saturation(float k) { scanSat = k; } /* na następny skan: 1 = kolory zdjęcia, 0 = sam odcień docelowy */
-static float scanEven;
+static KX_TLS float scanEven;
 void kxp_scan_even(float k) { scanEven = k; } /* na następny skan: 1 = bez plam większych niż splot */
 /* odejmuje od obrazu jego rozmytą wersję (zawijaną na brzegach): zostaje sam splot, znikają zagniecenia i cienie ze zdjęcia */
 static void even(uint8_t *px, int ch, float k) {
@@ -116,14 +122,33 @@ int kxp_scan(const char *name, uint32_t mean, float detail, int rep, float nstr)
 }
 static uint8_t cutout[256];
 void kxp_layer_cutout(int L) { if (L >= 0 && L < 256) cutout[L] = 1; }
+/* cała warstwa z pomniejszeniami od razu skompresowana. Pomniejszenia liczone w świetle, a nie w kodzie sRGB; warstwa z testem alfa zachowuje na każdym
+ * poziomie to samo krycie (liście i kraty nie znikają z daleka) */
+static void bc_store(int L, uint8_t *c, uint8_t *g) {
+  kx_bc3(c, N, N, bcC[0] + bcs(0) * L); kx_bc5(g, N, N, bcN[0] + bcs(0) * L);
+  float *a = (float *)malloc(sizeof(float) * 4 * N * N); double cov = 0; int n = N;
+  for (int i = 0; i < N * N; i++) { for (int k = 0; k < 3; k++) { float v = c[i * 4 + k] / 255.0f; a[i * 4 + k] = v * v; } a[i * 4 + 3] = c[i * 4 + 3] / 255.0f; cov += c[i * 4 + 3] >= 128; }
+  cov /= N * N;
+  for (int l = 1; l < NLEV; l++) {
+    n /= 2; float hi = 1;
+    for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { /* w miejscu: zapis nigdy nie wyprzedza odczytu */
+      const float *q = a + ((size_t)y * 2 * n * 2 + x * 2) * 4; float *o = a + ((size_t)y * n + x) * 4; for (int k = 0; k < 4; k++) { float v = (q[k] + q[4 + k] + q[n * 8 + k] + q[n * 8 + 4 + k]) * 0.25f; o[k] = v; }
+      const uint8_t *r = g + ((size_t)y * 2 * n * 2 + x * 2) * 2; for (int k = 0; k < 2; k++) { int v = (r[k] + r[2 + k] + r[n * 4 + k] + r[n * 4 + 2 + k] + 2) >> 2; g[((size_t)y * n + x) * 2 + k] = (uint8_t)v; }
+    }
+    if (L < 256 && cutout[L]) { float lo = 0.5f; hi = 8; for (int it = 0; it < 12; it++) { float m = (lo + hi) * 0.5f; int t = 0; for (int i = 0; i < n * n; i++) t += a[i * 4 + 3] * m >= 0.5f; if (t < cov * n * n) lo = m; else hi = m; } }
+    for (int i = 0; i < n * n; i++) { for (int k = 0; k < 3; k++) c[i * 4 + k] = (uint8_t)(sqrtf(a[i * 4 + k]) * 255 + 0.5f); c[i * 4 + 3] = (uint8_t)(fminf(a[i * 4 + 3] * hi, 1) * 255 + 0.5f); }
+    kx_bc3(c, n, n, bcC[l] + bcs(l) * L); kx_bc5(g, n, n, bcN[l] + bcs(l) * L);
+  }
+  free(a);
+}
 void kxp_layer_store(int L) {
-  uint8_t *dst = layers + (size_t)L * N * N * 4;
+  uint8_t *tmp = bcOn ? (uint8_t *)malloc((size_t)N * N * 6) : NULL, *dst = bcOn ? tmp : layers + (size_t)L * N * N * 4;
   for (int i = 0; i < N * N; i++) {
     float c[4] = {kxp_img[i].r, kxp_img[i].g, kxp_img[i].b, kxp_img[i].a};
     for (int k = 0; k < 4; k++) dst[i * 4 + k] = (uint8_t)(c[k] < 0 ? 0 : c[k] > 1 ? 255 : c[k] * 255 + 0.5f);
   }
   /* normalna = wysokość narysowana proceduralnie + skan (Y w górę obrazu) */
-  uint8_t *q = nrms + (size_t)L * N * N * 2;
+  uint8_t *q = bcOn ? tmp + N * N * 4 : nrms + (size_t)L * N * N * 2;
   for (int y = 0; y < N; y++)
     for (int x = 0; x < N; x++) {
       int i = y * N + x;
@@ -136,6 +161,19 @@ void kxp_layer_store(int L) {
     }
   scanOn = 0; nrmK = 0;
   for (int i = 0; i < N * N; i++) kxp_hgt[i] = 1;
+  if (bcOn) { bc_store(L, dst, q); free(tmp); }
+}
+/* wszystkie warstwy na wszystkich rdzeniach: draw(L) rysuje na swoim płótnie i woła kxp_layer_store(L) */
+typedef struct { KxC4 *img; float *hgt, *scan; } Plotno;
+typedef struct { void (*draw)(int); Plotno p[8]; } Budowa;
+static void warstwa(int L, int w, void *ctx) {
+  Budowa *b = (Budowa *)ctx; Plotno *p = &b->p[w]; if (!p->img) { p->img = (KxC4 *)malloc(sizeof(KxC4) * N * N); p->hgt = (float *)malloc(sizeof(float) * N * N); p->scan = (float *)malloc(sizeof(float) * 2 * N * N); for (int i = 0; i < N * N; i++) p->hgt[i] = 1; }
+  kxp_img = p->img; kxp_hgt = p->hgt; scanN = p->scan; scanOn = 0; nrmK = 0; scanSat = 1; scanEven = 0; b->draw(L);
+}
+void kxp_layers_build(void (*draw)(int layer)) {
+  Budowa b; memset(&b, 0, sizeof b); b.draw = draw; KxC4 *i0 = kxp_img; float *h0 = kxp_hgt, *s0 = scanN;
+  kx_parallel(nlayers, warstwa, &b);
+  kxp_img = i0; kxp_hgt = h0; scanN = s0; for (int i = 0; i < 8; i++) { free(b.p[i].img); free(b.p[i].hgt); free(b.p[i].scan); }
 }
 unsigned kxp_layers_finish(const char *dumpPpm) {
   { const char *one = getenv("KX_DUMP_LAYER"); /* KX_DUMP_LAYER=numer: cała warstwa 1:1 do pliku podanego w dumpPpm */
@@ -154,6 +192,10 @@ unsigned kxp_layers_finish(const char *dumpPpm) {
         }
       fclose(f);
     }
+  }
+  if (bcOn) {
+    unsigned t = r_texarray_bc(nlayers, NLEV, (const uint8_t *const *)bcC, 0); nrmTex = r_texarray_bc(nlayers, NLEV, (const uint8_t *const *)bcN, 1);
+    for (int l = 0; l < NLEV; l++) { free(bcC[l]); free(bcN[l]); bcC[l] = bcN[l] = NULL; } free(scanN); scanN = NULL; return t;
   }
   unsigned t = g_render ? r_texarray(nlayers, layers) : 0;
   if (t) for (int L = 0; L < nlayers && L < 256; L++) if (cutout[L]) r_tex_cutout(t, L, layers + (size_t)L * N * N * 4);

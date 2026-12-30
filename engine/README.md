@@ -36,6 +36,8 @@ Gry na silniku: **KroniX: Rodzina** (`../rodzina`) — FPP + tycoon mafii, Chica
 | `gfx/kx_house.*` | piętro domu z prawdziwymi pokojami: plan, siatka, kolizje, światło i ustawianie mebli z ziarna | `kx_house.h` (`kxho_*`) |
 | `gfx/kx_batch.*` | wiele gotowych modeli sklejonych w jedną siatkę w ułamku milisekundy (umeblowany pokój) | `kx_batch.h` (`kxbt_*`) |
 | `gfx/render_pokoj.h` | wnętrza w tym samym świecie co ulica: światło z okien i lamp, w środku nie pada | `r_room*` w `render.h` |
+| `gfx/kx_bc.*` | kompresja tekstur BC3/BC5 przy starcie, na wszystkich rdzeniach | `kx_bc.h` (`kx_bc*`) |
+| `core/kx_jobs.*` | praca na wielu rdzeniach: `kx_parallel` | `kx_jobs.h` |
 | `gfx/kx_leaf.*` | liście: lecą z drzew, leżą, podrywa je wiatr, auto i krok | `kx_leaf.h` (`kxlf_*`) |
 | `gfx/kx_wear.*` | szafa: ubrania w osobnych częściach, składanie zestawów, poły na nogach, wykrywanie prześwitów i dziur | `kx_wear.h` (`kxwe_*`), `r_drape` |
 | `core/kx_level.*` | podłogi, schody i ściany na wielu poziomach, także ruchome (wagony, windy) | `kx_level.h` (`kxlv_*`) |

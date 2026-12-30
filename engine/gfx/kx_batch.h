@@ -14,7 +14,8 @@ typedef struct { Vert *v; uint32_t *ix, *lo; int nv, cv, ni, ci, nl, cl; } KxbtB
 typedef struct { GMesh m; int full, low; } KxbtMesh;        /* indeksy dokładne leżą pierwsze, uproszczone za nimi */
 int kxbt_model(const MB *src, float cell);                  /* ten sam src zwraca ten sam numer */
 void kxbt_begin(KxbtBuild *b);
-void kxbt_add(KxbtBuild *b, int model, const M4 *tf, uint32_t tint); /* tint 0 = bez zmiany barwy */
+void kxbt_add(KxbtBuild *b, int model, const M4 *tf, uint32_t tint); /* tint 0 = bez zmiany barwy; siatka VB_DYE dostaje barwę części A */
+void kxbt_add2(KxbtBuild *b, int model, const M4 *tf, uint32_t tint, uint32_t tint2); /* także barwa części B (drewno pod obiciem, okucia) */
 void kxbt_mb(KxbtBuild *b, const MB *m, const M4 *tf, int low);      /* zwykła siatka; low = 1: widoczna także z daleka */
 KxbtMesh kxbt_upload(KxbtBuild *b);
 void kxbt_draw(const KxbtMesh *m, int low);                 /* współrzędne świata; w przebiegu cieni zawsze wersja uproszczona */

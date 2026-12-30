@@ -228,6 +228,47 @@ int lok_theme(const Pietro *F, int r) {
     case PK_MAGAZYN: case PK_STODOLA: return TH_WAREHOUSE; case PK_FABRYKA: return TH_FOUNDRY; case PK_WARSZTAT: return TH_GARAGE; case PK_AUTA: return TH_SALON; case PK_NAWA: return TH_CHURCH; case PK_WIDOWNIA: return TH_CINEMA; case PK_TARG: return TH_SHOP; default: return TH_HOME;
   }
 }
+/* tapety: wzór, barwa tła i barwa ornamentu (0xFFBCBCBC = ornament w swoich kolorach). Każde mieszkanie losuje osobno salon, sypialnie i korytarz */
+typedef struct { short w; uint32_t a, b; } Tap;
+#define NEUT 0xFFBCBCBC
+static const Tap T_BIEDA[12] = {{L_TYNK_ZLY, 0xFFA9B59A, NEUT}, {L_TYNK_ZLY, 0xFFCDBE9A, NEUT}, {L_TYNK_ZLY, 0xFF93A5AA, NEUT}, {L_TYNK_ZLY, 0xFFB8917C, NEUT}, {L_TYNK, 0xFFCABF9F, 0}, {L_TYNK, 0xFFA8B3A4, 0},
+  {L_TAP0 + TAP_GAZKI, 0xFFCBBE98, 0xFF9A9280}, {L_TAP0 + TAP_PASY, 0xFFBFB08E, 0xFF968E7C}, {L_TAP0 + TAP_ROZE, 0xFFC4B28C, 0xFF9C9080}, {L_TAP0 + TAP_GAZKI, 0xFFA6AFA2, 0xFF959385}, {L_TAP0 + TAP_MEDAL, 0xFFA3917A, 0xFF8E8676}, {L_TAP0 + TAP_PASY, 0xFF9FA8A8, 0xFF93928A}};
+static const Tap T_SALON[14] = {{L_TAP0 + TAP_ROZE, 0xFFE0D0AA, NEUT}, {L_TAP0 + TAP_ROZE, 0xFFB4C4C4, NEUT}, {L_TAP0 + TAP_PASY, 0xFFD8C8A8, NEUT}, {L_TAP0 + TAP_PASY, 0xFFA9BAA0, NEUT}, {L_TAP0 + TAP_WIERZ, 0xFFD9CDA8, NEUT}, {L_TAP0 + TAP_WIERZ, 0xFF45564A, NEUT}, {L_TAP0 + TAP_DECO, 0xFFC9BA98, NEUT},
+  {L_TAP0 + TAP_MEDAL, 0xFF8F9C80, NEUT}, {L_TAP0 + TAP_MEDAL, 0xFFB58A6C, NEUT}, {L_TAP0 + TAP_WACHL, 0xFFCDBB92, 0xFF9C8C78}, {L_TAP0 + TAP_WACHL, 0xFF7E9490, NEUT}, {L_TAP0 + TAP_ADAM, 0xFFC4AE7E, 0xFFBDA87C}, {L_TAP0 + TAP_ADAM, 0xFF97A88E, 0xFF9AAA90}, {L_TAP0 + TAP_ROZE, 0xFFCFA893, NEUT}};
+static const Tap T_SYP[12] = {{L_TAP0 + TAP_GAZKI, 0xFFC4D0BC, NEUT}, {L_TAP0 + TAP_GAZKI, 0xFFE6D8BC, NEUT}, {L_TAP0 + TAP_GAZKI, 0xFFB6C6D2, NEUT}, {L_TAP0 + TAP_GAZKI, 0xFFDDBDB0, NEUT}, {L_TAP0 + TAP_ROZE, 0xFFE8DCC4, NEUT}, {L_TAP0 + TAP_ROZE, 0xFFBCCABA, NEUT}, {L_TAP0 + TAP_PASY, 0xFFCFD2C8, NEUT}, {L_TAP0 + TAP_PASY, 0xFFDCC4B4, NEUT},
+  {L_TAP0 + TAP_WIERZ, 0xFFC3D0C6, NEUT}, {L_TAP0 + TAP_MEDAL, 0xFF9DB0BC, NEUT}, {L_TAP0 + TAP_MEDAL, 0xFFCDB79C, NEUT}, {L_TYNK, 0xFFD8D2B8, 0}};
+static const Tap T_BOGAT[14] = {{L_TAP0 + TAP_ADAM, 0xFF6E302C, 0xFF8C4C40}, {L_TAP0 + TAP_ADAM, 0xFF3F5746, 0xFF5E7A62}, {L_TAP0 + TAP_ADAM, 0xFF34465E, 0xFF587090}, {L_TAP0 + TAP_ADAM, 0xFFB08E50, 0xFFC4A468}, {L_TAP0 + TAP_WACHL, 0xFF24484C, NEUT}, {L_TAP0 + TAP_WACHL, 0xFF26242A, NEUT}, {L_TAP0 + TAP_WACHL, 0xFF5E2A32, NEUT},
+  {L_TAP0 + TAP_WIERZ, 0xFF2C3C34, NEUT}, {L_TAP0 + TAP_WIERZ, 0xFF33405A, NEUT}, {L_TAP0 + TAP_DECO, 0xFFD6CAB0, NEUT}, {L_TAP0 + TAP_DECO, 0xFF50685F, NEUT}, {L_TAP0 + TAP_ADAM, 0xFFD2C6AA, 0xFFC0B294}, {L_TAP0 + TAP_PASY, 0xFFE0D4B8, NEUT}, {L_TAP0 + TAP_MEDAL, 0xFF6C3A38, NEUT}};
+static const Tap T_BOGATS[8] = {{L_TAP0 + TAP_ROZE, 0xFFE4D6BE, NEUT}, {L_TAP0 + TAP_ADAM, 0xFFA9B8C0, 0xFFB4C2CA}, {L_TAP0 + TAP_ADAM, 0xFFCFA8A0, 0xFFD2B0A8}, {L_TAP0 + TAP_WIERZ, 0xFFCAD0BC, NEUT}, {L_TAP0 + TAP_PASY, 0xFFB9C4D0, NEUT}, {L_TAP0 + TAP_WACHL, 0xFFCDC2AC, NEUT}, {L_TAP0 + TAP_MEDAL, 0xFFA7B49C, NEUT}, {L_TAP0 + TAP_GAZKI, 0xFFE8DCC6, NEUT}};
+static void tapeta(KxhoStyle *s, const Tap *t, int n, unsigned h) { t += h % (unsigned)n; s->wall = t->w; s->wallC = t->a; s->wallC2 = t->b; s->wuv = t->w == L_TYNK ? 0.6f : t->w == L_TYNK_ZLY ? 0.8f : 1.22f; }
+static uint32_t jasn(uint32_t c, float k) { uint32_t o = 0xFF000000u; for (int i = 0; i < 24; i += 8) o |= (uint32_t)cl((c >> i & 255) * k, 0, 255) << i; return o; }
+static void podloga(KxhoStyle *s, int L, uint32_t c, float uv) { s->floor = L; s->floorC = c; s->fuv = uv; s->floorC2 = 0; }
+static void lino(KxhoStyle *s, int L, unsigned h, float uv) { static const uint32_t P[8][2] = {{0xFFD8CCB0, 0xFF5A6E5E}, {0xFFD6D0C0, 0xFF7A3C32}, {0xFFC8C6B4, 0xFF46586A}, {0xFFD9C79C, 0xFF6E5236}, {0xFFB9C4B8, 0xFF3E4A48}, {0xFFD4B8A0, 0xFF6A4438}, {0xFFC9CCD0, 0xFF3A3E46}, {0xFFCFC2A2, 0xFF8A7A5C}}; podloga(s, L, P[h & 7][0], uv); s->floorC2 = P[h & 7][1]; }
+static void mieszkanie(Pietro *F, KxhoStyle *s, int t, int zle, unsigned sd) { /* wykończenie pokoju w mieszkaniu: klasa 0 (czynszówka) .. 4 (willa) */
+  int kl = F->kl, syp = t == PK_SYPIALNIA || t == PK_DZIECI; unsigned a = lok_h(sd, 3), b = lok_h(sd, 5), c = lok_h(sd, 7), dom = lok_h(F->D->h, 77); static const uint32_t KREM[4] = {0xFFE6DEC8, 0xFFDDD6C4, 0xFFE8E4D8, 0xFFD6CDB4}, OLEJ[8] = {0xFF7E8E74, 0xFFA8906A, 0xFF7A8C94, 0xFF9A6E58, 0xFFC9BFA2, 0xFF6E7A62, 0xFFB4A88C, 0xFF8A7A8C};
+  static const uint32_t Z[10] = {0xFF7A3430, 0xFF4A5E4A, 0xFFB89A60, 0xFF56607A, 0xFF8A5A3E, 0xFFD8CDB4, 0xFFA87A6A, 0xFF6E8088, 0xFF8E8A5A, 0xFFC4A8A0}, AK[6] = {0xFF6A2428, 0xFF2E4A3C, 0xFF2C3C5C, 0xFF9A7434, 0xFF5A3442, 0xFF7A6A54}; int bialo = dom >> 3 & 1; /* stolarka jednakowa w całym budynku */
+  s->net = L_FIRANKA; s->netC = kl ? 0xFFF4EEE0 : 0xFFD0C4A8; s->ceil = kl >= 2 ? L_PAINT : L_TYNK; s->ceilC = kl ? 0xFFEDE6D8 : 0xFFCFC4AC; s->pict = 0; s->panel = 0; s->wauv = 1;
+  if (zle || kl == 0) {
+    tapeta(s, T_BIEDA, 12, a); s->corn = 0; s->trim = L_PAINT; s->trimC = OLEJ[dom & 7]; s->railC = jasn(s->trimC, 0.8f); s->wain = b % 3 ? -1 : L_PAINT; s->wainC = jasn(OLEJ[b >> 4 & 7], 0.9f); s->wainH = 0.60f; s->curt = c % 3 ? L_CLOTH : -1; s->curtC = jasn(Z[c >> 3 & 7], 0.85f); s->blind = c >> 7 & 1 ? 0.35f : 0; if (c >> 8 & 1) s->net = 0;
+    switch (b >> 9 & 3) { case 0: podloga(s, L_DESKI_C, 0xFFE8D8C8, 1); break; case 1: lino(s, L_LINO, b >> 12, 1); s->floorC = jasn(s->floorC, 0.82f); break; default: podloga(s, L_DESKI_S, dom & 32 ? 0xFFF2E4D0 : 0xFFD8C4AC, 1); } return;
+  }
+  s->trim = bialo ? L_PAINT : L_WOOD; s->trimC = bialo ? KREM[dom >> 5 & 3] : dom & 64 ? 0xFF7A5438 : 0xFF94683F; s->railC = s->trimC; s->blind = b >> 5 & 1 ? 0.35f : 0; s->curt = L_CLOTH; s->curtC = Z[c % 10]; s->corn = 0.06f;
+  if (kl <= 2) {
+    if (syp) tapeta(s, T_SYP, 12, a); else tapeta(s, T_SALON, 14, a);
+    int w = syp ? 0 : (int)(b % 4); s->wain = -1; if (w == 1 && bialo) { s->wain = L_PAINT; s->wainC = s->trimC; s->wainH = 0.50f; s->panel = 0.42f; } else if (w == 2 && !bialo) { s->wain = L_WOOD; s->wainC = s->trimC; s->wainH = 0.54f; s->panel = 0.34f; } else if (w == 3) { s->wain = L_WAINSCOT; s->wainC = bialo ? 0xFFFFF0E0 : 0xFFE8C8A8; s->wainH = 0.50f; }
+    if (b >> 8 & 1) s->pict = 0.17f; if (kl == 2 && !syp) { s->corn = 0.09f; }
+    static const uint32_t FC[4] = {0xFFFFF4E4, 0xFFF0DCC4, 0xFFFFE8CC, 0xFFDCC8B4}; static const short FL[4] = {L_DESKI, L_WOODFLOOR, L_KLEPKA, L_DESKI_C}; int k = (int)(dom >> 9 & 3); if (kl == 2 && !k && !syp) podloga(s, L_PARQUET, FC[dom >> 11 & 3], 1); else podloga(s, FL[k], FC[dom >> 11 & 3], 1);
+  } else {
+    if (syp) tapeta(s, T_BOGATS, 8, a); else tapeta(s, T_BOGAT, 14, a);
+    s->corn = 0.13f; s->curt = L_VELVET; s->curtC = AK[c % 6]; s->ceilC = 0xFFF2EDE2; s->blind = 0; if (b & 1 && !syp) { s->wain = L_WOOD; s->wainC = bialo ? 0xFF6E4A32 : s->trimC; s->railC = s->wainC; s->panel = 0.40f; s->wainH = t == PK_GABINET || t == PK_JADALNIA ? 0.74f : 0.50f; } else { s->wain = L_PAINT; s->wainC = bialo ? s->trimC : 0xFFE2D9C4; if (!bialo) s->railC = s->wainC; s->panel = 0.46f; s->wainH = 0.42f; }
+    if (b >> 2 & 1) s->pict = 0.15f; podloga(s, dom & 1024 ? L_PARQUET : L_KLEPKA, dom & 2048 ? 0xFFFFF2E2 : 0xFFD8BCA0, 1); if (t == PK_HOL && dom & 4096) podloga(s, L_POSADZKA, 0xFFFFFFFF, 1);
+  }
+}
+static void barwiona(KxhoStyle *s, unsigned h) { /* lokale: dawne wzory rysowane zamieniają się w barwione tapety o tym samym tle */
+  static const short D[4] = {L_TAP0 + TAP_ADAM, L_TAP0 + TAP_WACHL, L_TAP0 + TAP_MEDAL, L_TAP0 + TAP_ADAM}, P[3] = {L_TAP0 + TAP_PASY, L_TAP0 + TAP_DECO, L_TAP0 + TAP_MEDAL}, K[3] = {L_TAP0 + TAP_ROZE, L_TAP0 + TAP_WIERZ, L_TAP0 + TAP_GAZKI};
+  int w = s->wall; if (w == L_PLASTER) { s->wall = L_TYNK; s->wuv = 0.6f; } if (s->ceil == L_PLASTER) s->ceil = L_TYNK; if (w != L_WP_DAMASK && w != L_WP_STRIPE && w != L_WP_FLORAL) return;
+  s->wall = w == L_WP_DAMASK ? D[h & 3] : w == L_WP_STRIPE ? P[h % 3] : K[h % 3]; s->wuv = 1.22f; s->wallC2 = s->wall == L_TAP0 + TAP_ADAM ? jasn(s->wallC, 1.12f) : NEUT;
+}
 static int styl(Pietro *F, int r) {
   const KxhoRoom *R = &F->P.r[r]; int t = R->type, th = lok_theme(F, r); unsigned seed = lok_h(F->D->h, (unsigned)(F->flat[r] * 17 + (t == PK_SALON || t == PK_JADALNIA || t == PK_HOL || t == PK_KORYTARZ ? 1 : t == PK_SYPIALNIA || t == PK_DZIECI || t == PK_GABINET ? 2 + (r & 1) : t)));
   int key = th * 64 + t; if (t == PK_JADALNIA || t == PK_HOL || (t == PK_KORYTARZ && F->D->prog < PR_SKLEPY)) key = th * 64 + PK_SALON; if (t == PK_DZIECI || t == PK_GABINET) key = th * 64 + PK_SYPIALNIA;
@@ -236,22 +277,41 @@ static int styl(Pietro *F, int r) {
   static const int WL[4] = {L_WOOD, L_TILE_WHITE, L_PLASTER, L_MARBLE}; static const uint32_t KC[6] = {0xFF7A3430, 0xFF4A5E4A, 0xFFB89A60, 0xFF56607A, 0xFF8A5A3E, 0xFFD8CDB4}, KZ[4] = {0xFFD8C08A, 0xFFB4C4B0, 0xFFC8D0D4, 0xFFE4C8A0};
   *s = (KxhoStyle){q.wall, WL[q.wain & 3], q.fl, L_PLASTER, q.wain ? L_PAINT : L_WOOD, q.wallC, q.wainC, q.railC, q.floorC, 0xFFE8E0D0, q.railC, 0.42f, 0.9f, q.wain == 1 ? 1.4f : 1.0f, 0.62f, 0.06f, L_CLOTH, KC[seed >> 9 & 3], 0};
   if (q.wain == 0) s->wainC = 0xFF7A5234;
-  if (th == TH_HOME) { if (F->kl <= 1) { s->wall = seed & 64 ? L_PLASTER : s->wall; s->corn = 0; if (seed & 128) s->wain = -1; } s->trimC = seed >> 8 & 1 ? 0xFFE8E0CC : 0xFF5A3A24; s->trim = seed >> 8 & 1 ? L_PAINT : L_WOOD; s->blind = seed >> 10 & 1 ? 0.35f : 0; if (F->kl == 2) s->floor = seed & 256 ? L_PARQUET : s->floor; { static const uint32_t PC[4] = {0xFFFFF0DC, 0xFFFFE0BC, 0xFFE8CCA8, 0xFFFFF8E8}; s->floorC = PC[seed >> 13 & 3]; } }
-  if (th == TH_RICH) { s->floorC = 0xFFFFF4E4; s->wainH = 0.46f; s->corn = 0.10f; s->ceilC = 0xFFF4EEE2; s->curt = L_VELVET; s->curtC = KC[seed >> 11 & 3]; }
-  if (t == PK_KUCHNIA) { s->wall = L_PLASTER; s->wallC = KZ[seed & 3]; s->wain = seed & 4 ? L_TILE_WHITE : L_PAINT; s->wainC = seed & 4 ? 0xFFF4F4EE : KZ[(seed >> 3) + 1 & 3]; s->wauv = 1.6f; s->floor = L_CHECKER; s->floorC = seed & 8 ? 0xFFFFFFFF : 0xFFD8C8B0; s->fuv = 1.3f; s->trim = L_PAINT; s->trimC = 0xFFE8E4D8; s->railC = 0xFFD8D4C4; s->corn = 0; s->curtC = 0xFFE8DCC8; }
-  if (th == TH_HOSPITAL) { s->floor = L_HEXTILE; s->floorC = 0xFFFFFFFF; s->fuv = 1.6f; s->wainH = 0.62f; s->wauv = 1.8f; s->trim = L_PAINT; s->trimC = 0xFFE8E8E0; s->railC = 0xFFC8D0CC; s->corn = 0; s->curt = -1; s->blind = 0.5f; if (t == PK_WC || t == PK_LAZIENKA) s->wallC = KZ[seed >> 4 & 3]; }
+  if (th == TH_HOME || th == TH_RICH) mieszkanie(F, s, t == PK_JADALNIA || t == PK_HOL || t == PK_KORYTARZ ? PK_SALON : t, 0, seed);
+  if (t == PK_KUCHNIA) { /* kuchnia: linoleum, olejna lamperia albo kafelki */
+    mieszkanie(F, s, PK_SYPIALNIA, 0, seed); s->pict = 0; s->corn = 0; unsigned k = lok_h(seed, 21); static const uint32_t OL[6] = {0xFFA9BFA8, 0xFFE4D49C, 0xFFA8BCC8, 0xFFE2C4A4, 0xFFD8D8C8, 0xFFC4A090}; int kaf = F->kl >= 2 && k & 1;
+    if (F->kl) { if (k >> 1 & 1) { s->wall = L_TYNK; s->wallC = jasn(OL[k >> 3 & 3], 1.08f); s->wallC2 = 0; s->wuv = 0.6f; } s->trim = L_PAINT; s->trimC = 0xFFE4DFD0; s->railC = OL[(k >> 5) % 6]; s->wain = kaf ? L_TILE_WHITE : L_PAINT; s->wainC = kaf ? 0xFFF2F2EC : OL[(k >> 8) % 6]; s->wauv = kaf ? 1.6f : 1; s->wainH = 0.64f; s->panel = 0; s->curt = L_LINEN; s->curtC = 0xFFE8DCC8; if (k >> 12 & 3) lino(s, k >> 14 & 1 ? L_LINO2 : L_LINO, k >> 16, 1); else podloga(s, L_CHECKER, k >> 14 & 1 ? 0xFFFFFFFF : 0xFFD8C8B0, 1.3f); }
+  }
+  if (th == TH_HOSPITAL) { s->floor = L_HEXTILE; s->floorC = 0xFFFFFFFF; s->fuv = 1.6f; s->wainH = 0.62f; s->wauv = 1.8f; s->trim = L_PAINT; s->trimC = 0xFFE8E8E0; s->railC = 0xFFC8D0CC; s->corn = 0; s->curt = -1; s->blind = 0.5f; if (t == PK_WC || t == PK_LAZIENKA) { unsigned k = lok_h(seed, 31); s->wallC = KZ[seed >> 4 & 3]; if (t == PK_LAZIENKA) { static const uint32_t KF[5] = {0xFFF2F4EE, 0xFFC4DCD0, 0xFFE8D8B8, 0xFFBCD0DC, 0xFFE4C4BC}; s->wainC = KF[k % 5]; if (k >> 4 & 1) lino(s, L_LINO2, k >> 6, 1); else if (F->kl >= 3) podloga(s, L_POSADZKA, 0xFFFFFFFF, 1.2f); if (F->kl == 0) { s->wain = L_PAINT; s->wainC = jasn(KF[k % 5], 0.8f); s->wauv = 1; podloga(s, L_DESKI_S, 0xFFE0D0BC, 1); } } } }
   if (t == PK_KLATKA) { s->curt = -1; s->corn = 0; if (F->D->prog >= PR_BIURO) { s->floor = L_MARBLE; s->floorC = 0xFFD8D0C0; } else { s->floor = L_HEXTILE; s->floorC = 0xFFE8E0D0; s->fuv = 1.4f; } }
   if (t == PK_LOBBY || t == PK_RECEPCJA || t == PK_BANK || t == PK_POCZEKALNIA) { s->floor = L_MARBLE; s->floorC = seed & 16 ? 0xFFE8E0D0 : 0xFFC8CCC4; s->fuv = 0.55f; s->wainH = 0.62f; s->corn = 0.14f; s->curt = -1; if (t == PK_POCZEKALNIA) { s->floor = L_CHECKER; s->fuv = 0.9f; } }
   if (t == PK_KORYTARZ && F->D->prog >= PR_BIURO) { s->wall = L_PLASTER; s->wallC = 0xFFE4DCC4; s->wain = L_WOOD; s->wainC = 0xFF7A5638; s->floor = L_HEXTILE; s->floorC = 0xFFE0DCD0; s->curt = -1; }
   if (t == PK_BIURO) { s->curt = -1; s->blind = 0.4f; }
   if (th == TH_ARCHIVE || t == PK_CELA || t == PK_KLASA) { s->curt = -1; s->corn = 0; if (t != PK_KLASA) { s->floor = L_CONCRETE; s->floorC = 0xFFD0CCC0; } }
-  if (F->D->prog == PR_SKLEPY && t != PK_KUCHNIA) { s->curt = -1; if (th == TH_SHOP || th == TH_BAKERY || th == TH_PHARMACY || t == PK_FRYZJER || F->sign[r] == 20 || F->sign[r] == SG_LUNCH || F->sign[r] == SG_ICECREAM) { s->floor = L_CHECKER; s->floorC = 0xFFE8E4DC; s->fuv = 0.9f; } if (t == PK_SKLEP || t == PK_BAR || t == PK_RESTAURACJA) { s->ceil = L_TIN_CEILING; s->ceilC = 0xFFE8DEC8; } if (t == PK_ZAPLECZE) s->wall = L_BRICK, s->wallC = 0xFFD8CCC0, s->wain = -1, s->wuv = 0.8f; }
-  if (F->D->prog == PR_HALA && R->h > 1.6f) {
+  if (F->D->prog == PR_SKLEPY && t != PK_KUCHNIA) { s->curt = -1; if (th == TH_SHOP || th == TH_BAKERY || th == TH_PHARMACY || t == PK_FRYZJER || F->sign[r] == 20 || F->sign[r] == SG_LUNCH || F->sign[r] == SG_ICECREAM) { unsigned k = lok_h(seed, 41); switch (k % 7) { case 0: case 1: podloga(s, L_CHECKER, k >> 4 & 1 ? 0xFFE8E4DC : 0xFFD8CDB8, k >> 5 & 1 ? 0.9f : 1.25f); break; case 2: podloga(s, L_POSADZKA, 0xFFFFFFFF, 0.9f); break; case 3: podloga(s, L_LASTRYKO, k >> 4 & 1 ? 0xFFF2ECE0 : 0xFFDCE0D8, 0.7f); break; case 4: podloga(s, L_HEXTILE, 0xFFF0ECE2, 1.6f); break; case 5: podloga(s, L_DESKI_S, 0xFFE8D8C4, 1); break; default: lino(s, k >> 4 & 1 ? L_LINO2 : L_LINO, k >> 6, 1); } } if (t == PK_SKLEP || t == PK_BAR || t == PK_RESTAURACJA) { s->ceil = L_TIN_CEILING; s->ceilC = 0xFFE8DEC8; } if (t == PK_ZAPLECZE) s->wall = L_BRICK, s->wallC = 0xFFD8CCC0, s->wain = -1, s->wuv = 0.8f; }
+  if (F->D->prog == PR_HALA && (R->h > 1.6f || t >= PK_MAGAZYN)) {
     s->curt = -1; s->corn = 0; s->wain = -1; s->wuv = 0.7f; s->wall = t == PK_NAWA || t == PK_WIDOWNIA || t == PK_AUTA || t == PK_POCZEKALNIA ? L_PLASTER : t == PK_STODOLA ? L_PLANKS : L_BRICK; s->wallC = t == PK_NAWA ? 0xFFF0E8D8 : t == PK_WIDOWNIA ? 0xFFB06050 : t == PK_AUTA || t == PK_POCZEKALNIA ? 0xFFF0E6D0 : t == PK_STODOLA ? 0xFFC8B090 : 0xFFE0D4C8;
     s->floor = t == PK_NAWA || t == PK_AUTA || t == PK_PALMY || t == PK_POCZEKALNIA ? L_MARBLE : t == PK_WIDOWNIA ? L_CARPET : t == PK_STODOLA ? L_PLANKS : L_CONCRETE; s->floorC = t == PK_WIDOWNIA ? 0xFF8A3030 : 0xFFD8D4CC; s->fuv = 0.5f; s->ceil = t == PK_NAWA || t == PK_STODOLA ? L_WOOD : t == PK_AUTA || t == PK_WIDOWNIA || t == PK_POCZEKALNIA ? L_TIN_CEILING : L_CORRUGATED; s->ceilC = t == PK_NAWA ? 0xFF8A6444 : 0xFFD8D0C4;
     if (t == PK_AUTA || t == PK_POCZEKALNIA || t == PK_NAWA) { s->wain = t == PK_NAWA ? L_WOOD : L_MARBLE; s->wainC = t == PK_NAWA ? 0xFF7A5234 : 0xFFC8C4B8; s->wainH = 0.6f; }
   }
-  return F->nst++;
+  barwiona(s, lok_h(seed, 9)); return F->nst++;
+}
+
+/* za duże pokoje dzielą się na dwa: w mieszkaniu nie ma pustych sal. Druga część dostaje brakujący pokój tego mieszkania, a pokój hotelowy własną łazienkę */
+static int maOkno(const KxhoPlan *P, int r) { const KxhoRoom *R = &P->r[r]; for (int i = 0; i < P->no; i++) { const KxhoHole *o = &P->o[i]; if (o->r0 >= 0 || o->kind == KXHO_DOOR || o->kind == KXHO_BLIND) continue; float m = fmid(o->a, o->b); if (o->side < 2 ? m > R->x0 && m < R->x1 && fabsf((o->side ? R->z1 : R->z0) - o->p) < 0.05f : m > R->z0 && m < R->z1 && fabsf((o->side == 3 ? R->x1 : R->x0) - o->p) < 0.05f) return 1; } return 0; }
+static int maDrzwi(const KxhoPlan *P, int r) { int n = 0; for (int i = 0; i < P->no; i++) n += P->o[i].r1 >= 0 && (P->o[i].r0 == r || P->o[i].r1 == r); return n; }
+static void podziel(Dom *D, Pietro *F) {
+  KxhoPlan *P = &F->P; int pr = D->prog, dom = pr == PR_PARTER || pr == PR_DOM || pr == PR_KAMIENICA; if (!dom && pr != PR_HOTEL) return;
+  static const float LIM[PK_N][5] = {[PK_SALON] = {3.2f, 3.4f, 3.8f, 4.6f, 5.4f}, [PK_JADALNIA] = {2.9f, 3.1f, 3.4f, 4.0f, 4.6f}, [PK_KUCHNIA] = {3.0f, 3.1f, 3.3f, 3.7f, 4.0f}, [PK_SYPIALNIA] = {2.8f, 2.9f, 3.2f, 3.8f, 4.3f}, [PK_DZIECI] = {2.7f, 2.8f, 3.0f, 3.4f, 3.9f}, [PK_GABINET] = {2.7f, 2.8f, 3.0f, 3.7f, 4.2f}, [PK_LAZIENKA] = {1.9f, 2.0f, 2.2f, 2.7f, 3.1f}, [PK_HOTELOWY] = {3.3f, 3.3f, 3.3f, 3.6f, 3.6f}, [PK_SPIZARNIA] = {3.4f, 3.4f, 3.4f, 3.6f, 3.8f}};
+  int kl = F->kl < 0 ? 0 : F->kl > 4 ? 4 : F->kl; for (int r = 0; r < P->nr && P->nr < 34; r++) {
+    int t = P->r[r].type, fl = F->flat[r]; float lim = LIM[t][kl], w = P->r[r].x1 - P->r[r].x0, d = P->r[r].z1 - P->r[r].z0, L = fmaxf(w, d); int lz = w >= d; if (lim < 1 || L <= lim || (pr == PR_HOTEL && t != PK_HOTELOWY)) continue; float a = lz ? P->r[r].x0 : P->r[r].z0, mn = t == PK_LAZIENKA || t == PK_SPIZARNIA ? 1.05f : t == PK_HOTELOWY ? 1.25f : 1.65f; int ma[PK_N] = {0}; for (int q = 0; q < P->nr; q++) if (F->flat[q] == fl) ma[P->r[q].type]++;
+    int nr = -1, main_ = r; if (t == PK_HOTELOWY) { if (fminf(w, d) < 1.2f) continue; /* łazienka po stronie bez wejścia, a jak się da, to i bez okna */ for (int k = 0; k < 2 && nr < 0; k++) { nr = kxho_split(P, r, lz, k ? a + 1.35f : a + L - 1.35f, k ? a + 1.25f : a + L - 1.7f, k ? a + 1.7f : a + L - 1.25f); if (nr >= 0) { main_ = k ? nr : r; if (k) { P->r[r].type = PK_LAZIENKA; } else P->r[nr].type = PK_LAZIENKA; } } }
+    else { if (L < mn * 2) continue; float czesc = L - lim * 0.92f < mn ? L * 0.5f : lim * 0.92f; if (L > lim * 1.9f) czesc = L * 0.5f; nr = kxho_split(P, r, lz, a + czesc, a + mn, a + L - mn); if (nr < 0 && fminf(w, d) > fmaxf(lim * 0.9f, 2 * mn)) { lz = !lz; a = lz ? P->r[r].x0 : P->r[r].z0; L = fminf(w, d); nr = kxho_split(P, r, lz, a + L * 0.5f, a + mn, a + L - mn); } }
+    if (nr < 0) continue; int q = main_ == r ? nr : r; F->flat[nr] = (u8)fl; F->towar[nr] = 0; F->sign[nr] = -1; if (t == PK_HOTELOWY) { if (drz(F, main_, q, 0.5f, 0.42f, KXHO_DOOR, 0.35f) < 0) P->r[q].type = PK_SPIZARNIA; continue; }
+    int no = maOkno(P, nr), ro = maOkno(P, r), nd = maDrzwi(P, nr), rd = maDrzwi(P, r), zam = 0; /* co zostaje sobą: część z oknem, a przy równych ta, do której się wchodzi */ if (no != ro) zam = no; else if (nd > rd) zam = 1; int g = zam ? nr : r, m = zam ? r : nr; float A = (P->r[m].x1 - P->r[m].x0) * (P->r[m].z1 - P->r[m].z0); int okn = maOkno(P, m), n;
+    if (t == PK_SALON) n = !ma[PK_JADALNIA] ? PK_JADALNIA : kl >= 2 && !ma[PK_GABINET] ? PK_GABINET : okn ? PK_SYPIALNIA : PK_JADALNIA; else if (t == PK_KUCHNIA) n = !ma[PK_JADALNIA] && A > 4 ? PK_JADALNIA : PK_SPIZARNIA; else if (t == PK_LAZIENKA) n = A > 4.5f && okn ? PK_SYPIALNIA : PK_SPIZARNIA; else if (t == PK_SPIZARNIA) n = PK_SPIZARNIA; else if (t == PK_JADALNIA) n = kl >= 2 && !ma[PK_GABINET] ? PK_GABINET : PK_SYPIALNIA; else if (!okn && A < 5.5f) n = ma[PK_SPIZARNIA] ? PK_DZIECI : PK_SPIZARNIA; else n = !ma[PK_DZIECI] ? PK_DZIECI : kl >= 2 && !ma[PK_GABINET] ? PK_GABINET : PK_SYPIALNIA;
+    P->r[g].type = t; P->r[m].type = n; int hd = maDrzwi(P, m); if (n == PK_JADALNIA && (t == PK_SALON || t == PK_KUCHNIA)) drz(F, g, m, 0.5f, 0.92f, KXHO_ARCH, 1); else if (!hd || !maDrzwi(P, g) || t == PK_SALON) drz(F, g, m, t == PK_SALON ? 0.5f : 0.2f, 0.46f, KXHO_DOOR, 0.6f); r--; /* obie części mogą się dzielić dalej */
+  }
 }
 
 static void dolacz(Pietro *F, int f) { /* pokój, do którego nie da się dojść, dostaje drzwi od sąsiada */
@@ -265,7 +325,7 @@ static void dolacz(Pietro *F, int f) { /* pokój, do którego nie da się dojś�
 }
 
 int lok_plan(Dom *D, Pietro *F, int f) {
-  const CBld *b = lok_b(D); float y = lok_fy(D, f), top = f + 1 < D->nfl ? lok_fy(D, f + 1) - 0.12f : fminf(lok_fy(D, f + 1) - 0.12f, D->hh - 0.05f); if (b->style == BS_DECO && !f) top = 2.25f - 0.12f;
+  const CBld *b = lok_b(D); float y = lok_fy(D, f), top = f + 1 < D->nfl ? lok_fy(D, f + 1) - 0.12f : fminf(lok_fy(D, f + 1) - 0.12f, D->hh - 0.10f /* pod podbitką okapu */); if (b->style == BS_DECO && !f) top = 2.25f - 0.12f;
   if (D->prog == PR_HALA) top = fminf(D->hh - 0.3f, b->style == BS_CHURCH || b->style == BS_THEATRE ? 5.0f : 3.8f); if (D->prog == PR_NIC || f >= D->nfl) return 0;
   float ya = y - 0.05f, yb = top, i = 0.16f, x0 = -edge(D, 2, ya, yb) + i, x1 = edge(D, 3, ya, yb) - i, z0 = -edge(D, 0, ya, yb) + i, z1 = edge(D, 1, ya, yb) - i;
   F->D = D; F->f = f; F->h = lok_h(D->h, (unsigned)f + 11); F->nst = F->nsch = F->nit = F->nsit = F->npor = F->nlampa = 0; F->kl = b->kl; memset(F->wej, 0, sizeof F->wej); memset(F->zapal, 0, sizeof F->zapal); for (int k = 0; k < KXHO_NHOLE; k++) { F->opk[k] = -1; F->did[k] = -1; }
@@ -288,6 +348,6 @@ int lok_plan(Dom *D, Pietro *F, int f) {
   }
   if (D->prog == PR_SKLEPY) sklepy(D, F); else if (D->prog == PR_HALA) hala(D, F); else if (D->prog == PR_PARTER) parter(D, F); else rdzen(D, F, f);
   if (!F->P.nr) return 0;
-  dolacz(F, f); kxho_assign(&F->P); for (int r = 0; r < F->P.nr; r++) { F->P.r[r].style = styl(F, r); lampy(F, r); }
+  podziel(D, F); dolacz(F, f); kxho_assign(&F->P); for (int r = 0; r < F->P.nr; r++) { F->P.r[r].style = styl(F, r); lampy(F, r); }
   return 1;
 }

@@ -97,10 +97,14 @@ static void kes(void) { if (J.bx > 0 || J.kesy <= 0) return; J.bx = 0.55f; J.kes
 /* ---------------------------------------------------------------- przeszukiwanie */
 static unsigned szkey(const Pietro *F, int it) { return lok_h((unsigned)F->D->b * 613u + (unsigned)F->f, (unsigned)it * 31u + (unsigned)H.day) | 1; }
 static int szbyl(const Pietro *F, int it) { return lok_okradzione(F, it, 0); }
-static const char *szname(int md) { switch (md) { case MD_DRESSER: return "komodę"; case MD_WARDROBE: return "szafę"; case MD_DESK: return "biurko"; case -5: return "kasę"; case MD_CABINET: return "szafkę na akta"; case MD_ICEBOX: return "lodówkę"; case MD_SIDEBOARD: return "kredens"; default: return "mebel"; } }
+static int jak(int md) { /* nowe meble zachowują się jak ich starsze odpowiedniki */
+  switch (md) { case MD_SOFA3: case MD_LEZANKA: case MD_LAWA_MAL: return MD_COUCH; case MD_FOTEL_L: case MD_BUJAK: case MD_TRON: case MD_FRYZJER: return MD_ARMCHAIR; case MD_KRZESLO_T: case MD_KRZESLO_B: case MD_KRZESLO_R: return MD_CHAIR; case MD_LOZKO_Z: case MD_LOZKO_ZD: case MD_LOZKO_F: case MD_LOZKO_FD: return MD_BED;
+    case MD_SZUFLADY: case MD_KREDENS_N: case MD_KOMODA_C: return MD_DRESSER; case MD_KREDENS_D: case MD_KREDENS_W: case MD_SZAFKA_C: return MD_SIDEBOARD; case MD_BIURKO_P: return MD_DESK; } return md;
+}
+static const char *szname(int md) { switch (jak(md)) { case MD_DRESSER: return "komodę"; case MD_WARDROBE: return "szafę"; case MD_DESK: return "biurko"; case -5: return "kasę"; case MD_CABINET: return "szafkę na akta"; case MD_ICEBOX: return "lodówkę"; case MD_SIDEBOARD: return "kredens"; default: return "mebel"; } }
 static void lup(Pietro *F, int it) {
   int md = F->it[it].md, bog = F->kl >= 3 ? 3 : F->kl >= 2 ? 2 : 1, cash = 0; unsigned r = lok_h(szkey(F, it), 9); const char *co = NULL; char b[128]; int q = (int)(r % 100); lok_okradzione(F, it, 1); sfx_play(SFX_CHEST);
-  switch (md) {
+  md = jak(md); switch (md) {
     case MD_DRESSER: if (q < 55) cash = 2 + (int)(r >> 8) % 9; else if (q < 80) co = (r >> 12) % 3 == 0 ? "lup_zegarek" : (r >> 12) % 3 == 1 ? "lup_bizuteria" : "lup_srebra"; break; case MD_WARDROBE: if (q < 25) cash = 3 + (int)(r >> 8) % 12; else if (q < 25 + 8 * bog) co = "lup_futro"; break;
     case MD_DESK: if (q < 65) cash = 4 + (int)(r >> 8) % 16; else if (q < 75) co = "lup_zegarek"; break; case -5: cash = 14 + (int)(r >> 8) % 40; break; case MD_CABINET: if (q < 20) cash = 5 + (int)(r >> 8) % 10; break; case MD_ICEBOX: co = q < 45 ? "kanapka" : q < 70 ? "piwo" : NULL; break; case MD_SIDEBOARD: if (q < 50) co = "lup_srebra"; else if (q < 80) co = "whisky"; break;
     case MD_SAFE: case MD_BIGSAFE: cash = (md == MD_BIGSAFE ? 400 : 60) + (int)(r >> 8) % 140; co = q < 50 ? "lup_bizuteria" : NULL; break;
@@ -113,7 +117,7 @@ void lok_sejf_otwarty(Pietro *F, int it) { lup(F, it); }
 /* ---------------------------------------------------------------- co jest przed graczem */
 static int rodzaj(const Pietro *F, const LokIt *q) {
   int t = F->P.r[q->room].type, nr = lok_nr(F, q->room), m = lok_moje(F->D, F->f, nr);
-  switch (q->md) {
+  switch (jak(q->md)) {
     case MD_CHAIR: case MD_STOOL: case MD_COUCH: case MD_ARMCHAIR: case MD_PEW: case MD_BENCH: case MD_SEATSROW: return CE_SIAD; case MD_BED: case MD_BUNK: return CE_LOZKO;
     case MD_DRESSER: return t == PK_FRYZJER ? 0 : m == 1 ? CE_SCHOWEK : m ? 0 : CE_LUP; case MD_WARDROBE: return m == 1 ? CE_SZAFA : m ? 0 : CE_LUP; case MD_ICEBOX: return m ? CE_LODOWKA : CE_LUP; case MD_DESK: case MD_CABINET: case MD_SIDEBOARD: case MD_SAFE: case MD_BIGSAFE: case -5: return m ? 0 : CE_LUP;
     case MD_RADIO: case MD_GRAMOPHONE: case MD_PHONOCAB: return CE_RADIO; case MD_FLOORLAMP: return CE_LAMPA; case MD_SLOTM: return CE_AUTOMAT; case MD_POOL: return CE_BILARD;

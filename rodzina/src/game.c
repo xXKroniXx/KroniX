@@ -280,6 +280,7 @@ void game_debug(const char *cmdline) {
     for (int i = 3; i < n && k < 8; i++) { int h = t[i][0] == '@' ? human_variant(atoi(t[i] + 1), (unsigned)atoi(strchr(t[i], '.') ? strchr(t[i], '.') + 1 : "1"), t[i][strlen(t[i]) - 1] == 'z') : human_find(t[i]); if (h >= 0) ty[k++] = h; } /* @RODZAJ.ZIARNO[z] = przechodzień (z: ubrany na chłód) */
     world_debug_lineup(ty, k, atoi(t[1]), (float)atof(t[2]));
   }
+  else if (!strcmp(t[0], "wystawa") && n >= 3) { float w[5] = {0, 1, 2, 0.5f, 1}; for (int i = 1; i < n && i < 6; i++) w[i - 1] = (float)atof(t[i]); extern int model_debug_find(const char *); int k = model_debug_find(t[1]); if (k >= 0) w[0] = (float)k; world_debug_models(w); } /* wystawa NAZWA ILE ODLEGŁOŚĆ OBRÓT ODSTĘP */
   else if (!strcmp(t[0], "hud") && n >= 2) { extern int g_hudOff; g_hudOff = !atoi(t[1]); }
   else if (!strcmp(t[0], "toshop") && n >= 2) { float x, z, y; if (city_shop_find(atoi(t[1]), &x, &z, &y)) { W.px = x; W.pz = z; W.yaw = y; W.pitch = 0; } else printf("brak sklepu %s\n", t[1]); }
   else if (!strcmp(t[0], "cfg") && n >= 3) {

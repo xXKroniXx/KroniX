@@ -66,12 +66,12 @@ RoomStyle room_style_of(int th, uint32_t h) {
     case TH_TEA: s.wall = L_WP_DAMASK; s.wallC = k & 1 ? 0xFFB04038 : 0xFFC8A050; s.floorC = 0xFFB88A60; s.wainC = 0xFFE07A5A; break;
     case TH_OFFICE: case TH_BOOKIE: case TH_ATELIER: { static const uint32_t C[4] = {0xFFB8B890, 0xFFC8B48A, 0xFF9AAAA0, 0xFFC4A888}; s.wall = th == TH_BOOKIE ? L_PLASTER : L_WP_STRIPE; s.wallC = C[k]; if (th == TH_OFFICE) s.fl = L_PARQUET; break; }
     case TH_POLICE: case TH_ARCHIVE: s.wall = L_PLASTER; s.wallC = 0xFFE4E2C8; s.wain = 2; s.wainC = th == TH_POLICE ? 0xFF6E8A72 : 0xFF8A7A5E; s.railC = 0xFF3E4E42; break;
-    case TH_BANK: case TH_LOBBY: case TH_HOTEL: s.wall = L_PLASTER; s.wallC = th == TH_BANK ? 0xFFF0E8D4 : k & 1 ? 0xFFE0C8A0 : 0xFFD8D4C0; s.wain = 3; s.wainC = k & 1 ? 0xFFD8C0A0 : 0xFFB8C4B8; s.railC = 0xFFB08A3A; if (th == TH_HOTEL) { s.wall = L_WP_DAMASK; s.wallC = k & 1 ? 0xFFB88A5A : 0xFF8A9A72; s.fl = L_PARQUET; } break;
+    case TH_BANK: case TH_LOBBY: case TH_HOTEL: s.wall = L_PLASTER; s.wallC = th == TH_BANK ? 0xFFF0E8D4 : k & 1 ? 0xFFE0C8A0 : 0xFFD8D4C0; s.wain = 3; s.wainC = k & 1 ? 0xFFD8C0A0 : 0xFFB8C4B8; { static const uint32_t L_[4] = {0xFF6A4A32, 0xFFE2DAC6, 0xFF54402E, 0xFF7E5C40}; s.railC = L_[q]; } if (th == TH_HOTEL) { s.wall = L_WP_DAMASK; s.wallC = k & 1 ? 0xFFB88A5A : 0xFF8A9A72; s.fl = L_PARQUET; } break;
     case TH_HOSPITAL: case TH_PHARMACY: s.wall = L_PLASTER; s.wallC = th == TH_HOSPITAL ? 0xFFE0F0E6 : 0xFFF4EEDC; s.wain = 1; s.railC = 0xFFDDE4DE; s.cornC = 0xFFF0F0E8; s.tile = L_HEXTILE; break;
     case TH_BAKERY: s.wall = L_PLASTER; s.wallC = 0xFFF2DEB4; s.wain = 1; s.railC = 0xFF8A5A34; s.tile = L_HEXTILE; break;
     case TH_SHOP: case TH_TOBACCO: case TH_HARDWARE: case TH_PAWN: case TH_GASSHOP: { static const uint32_t C[4] = {0xFFD8D8B4, 0xFFE8CC9C, 0xFFBCCEC8, 0xFFE0C0A8}; s.wall = k & 1 ? L_WP_STRIPE : L_PLASTER; s.wallC = C[k]; break; }
     case TH_STATION: s.wall = L_PLASTER; s.wallC = 0xFFEADCC0; s.wain = 3; s.wainC = 0xFFD0B898; s.railC = 0xFF6A5438; break;
-    case TH_SALON: s.wall = L_PLASTER; s.wallC = 0xFFE8DCC4; s.wain = 3; s.wainC = 0xFFC8C4B8; s.railC = 0xFFB08A3A; break;
+    case TH_SALON: s.wall = L_PLASTER; s.wallC = 0xFFE8DCC4; s.wain = 3; s.wainC = 0xFFC8C4B8; s.railC = 0xFF6A4E38; break;
     case TH_STAIRS: { static const uint32_t C[4] = {0xFFE4D8BC, 0xFFD0D8C8, 0xFFE0CCB0, 0xFFCCD2D8}, W[4] = {0xFF6E4A30, 0xFF4E6A58, 0xFF7A3E34, 0xFF4A5A70}; s.wall = L_PLASTER; s.wallC = C[k]; s.wain = 2; s.wainC = W[(k + q) & 3]; s.railC = 0xFF4A3020; s.tile = q & 1 ? L_HEXTILE : 0; break; }
     case TH_JAIL: s.wall = L_PLASTER; s.wallC = 0xFFB0BCC0; s.wain = 2; s.wainC = 0xFF55686A; s.railC = 0xFF3A4440; s.cornC = 0xFFA8ACA2; break;
     case TH_CINEMA: s.wall = L_WP_DAMASK; s.wallC = 0xFF7A2428; s.railC = 0xFFB08A3A; break;
@@ -371,18 +371,18 @@ void room_clutter(MB *mb, KxColl *co) {
   }
 }
 /* dywan z bordiurą i frędzlami: leży na podłodze, bez kolizji */
-void room_rug(MB *mb, float x, float z, float hw, float hd, uint32_t h) {
-  static const uint32_t A[5] = {0xFF8E3A34, 0xFF3E5470, 0xFF4E6A4E, 0xFF8A6A3E, 0xFF6A3A52}, B[5] = {0xFFD8B878, 0xFFD0C4A8, 0xFFD8C08A, 0xFF5A2A22, 0xFFC8B4A0};
-  int k = (int)(h % 5); const float t = 0.007f; float w[4] = {1.0f, 0.90f, 0.84f, 0.60f}; uint32_t c[4] = {A[k], B[k], A[k], B[(k + 2) % 5]};
-  for (int r = 0; r < 4; r++) { /* pierścienie w jednej płaszczyźnie: nic na siebie nie nachodzi */
-    float ow = r == 0 ? hw : hw - (1 - w[r]) * hd, od = r == 0 ? hd : hd * w[r], iw = r == 3 ? 0 : hw - (1 - w[r + 1]) * hd, id = r == 3 ? 0 : hd * w[r + 1];
-    mb_paint(c[r], L_CLOTH); P_.uvs = 1.5f;
-    if (r == 3) { mb_quad_world(mb, v3(x - ow, t, z - od), v3(x - ow, t, z + od), v3(x + ow, t, z + od), v3(x + ow, t, z - od)); break; }
-    mb_quad_world(mb, v3(x - ow, t, z - od), v3(x - ow, t, z - id), v3(x + ow, t, z - id), v3(x + ow, t, z - od)); mb_quad_world(mb, v3(x - ow, t, z + id), v3(x - ow, t, z + od), v3(x + ow, t, z + od), v3(x + ow, t, z + id));
-    mb_quad_world(mb, v3(x - ow, t, z - id), v3(x - ow, t, z + id), v3(x - iw, t, z + id), v3(x - iw, t, z - id)); mb_quad_world(mb, v3(x + iw, t, z - id), v3(x + iw, t, z + id), v3(x + ow, t, z + id), v3(x + ow, t, z - id));
-  }
-  mb_paint(0xFFE0D4B8, L_CLOTH); for (int s = -1; s <= 1; s += 2) for (int i = 0; i < 22; i++) { float q = -hd + (i + 0.5f) * hd / 11; mb_box(mb, v3(s > 0 ? x + hw : x - hw - 0.035f, 0, z + q - 0.004f), v3(s > 0 ? x + hw + 0.035f : x - hw, 0.004f, z + q + 0.004f)); }
+uint32_t room_rug_col(int k, uint32_t h) { /* barwa tła dywanu DYWAN_k: zestawy dobrane do jego ornamentu */
+  static const uint32_t T[6][4] = {{0xFF8A2F2A, 0xFF2F4A5A, 0xFF43593F, 0xFF6E4A2E}, {0xFF8C3A3C, 0xFF2F4F4A, 0xFFB39A6E, 0xFF3C4A66}, {0xFF8A3626, 0xFF5E2C2C, 0xFF4A4A56, 0xFF9A6A40}, {0xFF2C5A62, 0xFF6E2E44, 0xFFC0A468, 0xFF3F5A44}, {0xFF8A8A80, 0xFF6E7A84, 0xFF8E7A62, 0xFF7E8A6E}, {0xFF9A6A3E, 0xFF55646C, 0xFFA59C86, 0xFF66765A}}; return T[k % 6][h & 3];
 }
+void room_rug2(MB *mb, float hw, float hd, int layer, uint32_t c) { /* cały dywan z tkanym szlakiem; bardzo długi powtarza środek, a końce zostają */
+  int obr = hw > hd; float a = obr ? hd : hw, l = obr ? hw : hd, k = l / (a * 1.5f), q[12]; const float t = 0.007f; int n = 0; if (k < 1.35f) { q[0] = -l; q[1] = l; n = 1; } else { float e = a * 1.5f * 0.5f, m = 2 * l - 2 * e; int c2 = (int)(m / (e * 2) + 0.5f); if (c2 < 1) c2 = 1; if (c2 > 3) c2 = 3; q[0] = -l; n = 1; for (int i = 0; i <= c2; i++) q[n++] = -l + e + m * i / c2; q[n] = l; }
+  mb_paint(c, layer); P_.dye = 0xFFBCBCBC;
+  for (int i = 0; i < n; i++) { float y0 = q[i], y1 = q[i + 1], v0, v1; if (k < 1.35f) { v0 = 0; v1 = 1; } else if (i == 0) { v0 = 0; v1 = 0.25f; } else if (i == n - 1) { v0 = 0.75f; v1 = 1; } else { v0 = 0.25f; v1 = 0.75f; }
+    V3 p[4] = {{-a, t, y1}, {a, t, y1}, {a, t, y0}, {-a, t, y0}}; if (obr) for (int j = 0; j < 4; j++) p[j] = v3(p[j].z, t, -p[j].x); mb_quad(mb, p[0], p[1], p[2], p[3], 0, v0, 1, v1); }
+  float s = 0.008f; mb_paint(0xFF6E5E4A, L_CLOTH); for (int j = 0; j < 4; j++) { float x0 = j == 3 ? hw : -hw, x1 = j == 2 ? -hw : hw, z0 = j == 1 ? hd : -hd, z1 = j == 0 ? -hd : hd; (void)s; V3 A = v3(x0, 0, z0), B = v3(x1, 0, z1); if (j == 0 || j == 3) { V3 T_ = A; A = B; B = T_; } mb_quad_world(mb, A, B, v3(B.x, t, B.z), v3(A.x, t, A.z)); } /* brzeg na grubość runa */
+  mb_paint(0xFFA89A7C, L_CLOTH); for (int e = -1; e <= 1; e += 2) for (int i = 0; i < 24; i++) { float u = -a + (i + 0.5f) * a / 12, w = a / 12 * 0.41f, y0 = e > 0 ? l : -l - 0.020f, y1 = e > 0 ? l + 0.020f : -l; V3 p[4] = {{u - w, 0.003f, y1}, {u + w, 0.003f, y1}, {u + w, 0.003f, y0}, {u - w, 0.003f, y0}}; if (obr) for (int j = 0; j < 4; j++) p[j] = v3(p[j].z, 0.003f, -p[j].x); mb_quad_world(mb, p[0], p[1], p[2], p[3]); }
+}
+void room_rug(MB *mb, float x, float z, float hw, float hd, uint32_t h) { int n = mb->n, k = (int)(h % 5); k += k == 4; room_rug2(mb, hw, hd, L_DYWAN0 + k, room_rug_col(k, h >> 4)); for (int i = n; i < mb->n; i++) { mb->v[i].p[0] += x; mb->v[i].p[2] += z; } }
 int room_table(const MapDef *m, uint32_t h) { /* zwykły stolik z mapy ('t') dobrany do lokalu */
   switch (room_theme(m)) { case TH_HOME: case TH_BAKERY: case TH_GASSHOP: case TH_ATELIER: case TH_SHOP: return MD_KTABLE; case TH_BAR: case TH_BOOKIE: return MD_PUBTABLE; case TH_TEA: return MD_TEATABLE; case TH_CASINO: return MD_CARDTABLE; case TH_CLUB: return h % 3 ? MD_TABLE : MD_PUBTABLE; }
   return MD_TABLE;

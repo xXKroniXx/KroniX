@@ -55,7 +55,7 @@ V3 m4_dir(M4 m, V3 d) {
 }
 
 /* ---------------------------------------------------------------- budowniczy */
-Paint P_ = {0xFFFFFFFFu, 0, 0, 0, 0, 1.0f};
+Paint P_ = {0xFFFFFFFFu, 0, 0, 0, 0, 1.0f, 0};
 
 void mb_init(MB *b) { b->v = NULL; b->n = b->cap = 0; P_.bone = 0; P_.flags = 0; }
 void mb_reset(MB *b) { b->n = 0; P_.bone = 0; P_.flags = 0; } /* nowa siatka: kość 0 (statyczna) */
@@ -113,7 +113,7 @@ void mb_cluster(const MB *in, float cell, MB *out) {
   free(hash); free(id); free(c); free(done);
 }
 void mb_paint(uint32_t col, int layer) {
-  P_.col = col; P_.layer = layer; P_.emis = 0; P_.flags = 0; P_.uvs = 1.0f;
+  P_.col = col; P_.layer = layer; P_.emis = 0; P_.flags = 0; P_.uvs = 1.0f; P_.dye = 0;
 }
 
 static void setv(Vert *v, V3 p, V3 n, float u, float vv) {
@@ -124,6 +124,7 @@ static void setv(Vert *v, V3 p, V3 n, float u, float vv) {
   float e = P_.emis < 0 ? 0 : P_.emis > 1 ? 1 : P_.emis;
   v->c[3] = (uint8_t)(e * 255);
   v->bone = (uint8_t)P_.bone; v->flags = (uint8_t)P_.flags; v->bone2 = v->w2 = 0;
+  if (P_.dye) { v->bone = VB_DYE; vert_dye(v, 1, 0, P_.dye); }
 }
 
 void mb_tri(MB *b, V3 a, V3 c, V3 d, const float *uva, const float *uvc, const float *uvd) {
@@ -168,11 +169,17 @@ static void world_uv(V3 p, V3 n, float *u, float *v) {
   *u *= P_.uvs; *v *= P_.uvs;
 }
 
+static unsigned char sloje[256]; /* warstwy ze słojami wzdłuż u */
+void mb_layer_grain(int layer) { if (layer >= 0 && layer < 256) sloje[layer] = 1; }
 void mb_quad_world(MB *b, V3 a, V3 c, V3 d, V3 e) {
   V3 n = v3norm(v3cross(v3sub(c, a), v3sub(e, a)));
   Vert *v = mb_push(b, 6);
   V3 ps[6] = {a, c, d, a, d, e};
-  for (int i = 0; i < 6; i++) { float u, vv; world_uv(ps[i], n, &u, &vv); setv(v + i, ps[i], n, u, vv); }
+  float q[6][2]; for (int i = 0; i < 6; i++) world_uv(ps[i], n, &q[i][0], &q[i][1]);
+  if (P_.layer >= 0 && P_.layer < 256 && sloje[P_.layer]) { /* słoje biegną wzdłuż dłuższego boku deski */
+    float lo[2] = {q[0][0], q[0][1]}, hi[2] = {q[0][0], q[0][1]}; for (int i = 1; i < 6; i++) for (int k = 0; k < 2; k++) { if (q[i][k] < lo[k]) lo[k] = q[i][k]; if (q[i][k] > hi[k]) hi[k] = q[i][k]; }
+    if (hi[1] - lo[1] > (hi[0] - lo[0]) * 1.05f) for (int i = 0; i < 6; i++) { float t = q[i][0]; q[i][0] = q[i][1]; q[i][1] = t; } }
+  for (int i = 0; i < 6; i++) setv(v + i, ps[i], n, q[i][0], q[i][1]);
 }
 
 void mb_box_faces(MB *b, V3 mn, V3 mx, int m) {
@@ -656,6 +663,17 @@ void gm_free(GMesh *g) {
   memset(g, 0, sizeof *g);
 }
 
+void vert_dim(Vert *v, float k) {
+  for (int c = 0; c < 3; c++) v->c[c] = (uint8_t)(v->c[c] * k); if (v->bone != VB_DYE) return;
+  unsigned q = v->bone2 | (unsigned)v->w2 << 8, r = (unsigned)((q >> 11) * k + 0.5f), g = (unsigned)((q >> 5 & 63) * k + 0.5f), b = (unsigned)((q & 31) * k + 0.5f); q = r << 11 | g << 5 | b; v->bone2 = (uint8_t)q; v->w2 = (uint8_t)(q >> 8);
+}
+void vert_dye(Vert *v, int n, uint32_t a, uint32_t b) {
+  unsigned q = (b >> 19 & 31) << 11 | (b >> 10 & 63) << 5 | (b >> 3 & 31);
+  for (int i = 0; i < n; i++) if (v[i].bone == VB_DYE) {
+    if (a) { v[i].c[0] = (uint8_t)(a >> 16); v[i].c[1] = (uint8_t)(a >> 8); v[i].c[2] = (uint8_t)a; }
+    if (b) { v[i].bone2 = (uint8_t)q; v[i].w2 = (uint8_t)(q >> 8); }
+  }
+}
 void mb_line(MB *o, V3 a, V3 b, V3 side, float hw, const float uva[2], const float uvb[2], float us, int layer, uint32_t c0, uint32_t c1, int across, float P, float duty, float phase, int kind) {
   Vert *v = mb_push(o, 6); if (!v) return;
   float d = (b.x - a.x) * side.z - (b.z - a.z) * side.x, q = floorf(hw * 1000 + 0.5f), f = fminf(P > 0 ? P / 16 : 0.5f, 0.996f);

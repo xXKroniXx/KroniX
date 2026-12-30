@@ -35,9 +35,16 @@ enum {
   L_LIGUSTR, /* żywopłot: u wzdłuż, v 0..0.70 gęsta ściana liści, 0.72..1 gałązki nad wierzchem (wycięte) */
   L_KWIATY, /* chryzantemy w kępach, cztery ćwiartki: kremowe, żółte, rdzawe, bordowe */
   L_AFISZE, /* afisze na murach: 5 druków 170x256 (3 kolumny, 2 rzędy), w szóstej kratce tarcza zegara 170x170 i dwie tabliczki 170x43; wycinane */
+  L_MEB0, L_MEB_LAST = L_MEB0 + 37, /* dalszy ciąg L_PROP0: meble i drobiazgi do mieszkań (tools/props/meble_spec.py) */
+  L_DESKI, L_DESKI_C, L_DESKI_S, L_KLEPKA, /* podłogi: dębowe deseczki, ciemne i wytarte, surowe z czynszówki, klepka w cegiełkę */ L_LINO, L_LINO2, L_LASTRYKO, L_POSADZKA, /* linoleum (barwione), lastryko, marmurowa szachownica */
+  L_TYNK, L_TYNK_ZLY, /* gładki i odłażący tynk wewnętrzny */
+  L_TAP0, L_TAP_LAST = L_TAP0 + 7, /* tapety barwione: TAP_* (tools/props/tapety.py) */
+  L_DYWAN0, L_DYWAN_LAST = L_DYWAN0 + 5, /* całe dywany, tło barwione */ L_FIRANKA,
   L_COUNT
 };
 
+int prop_layer(int li);                     /* numer warstwy wypieku (bake.py) -> warstwa tekstur */
+int prop_layer_flags(int L);                /* flagi modeli na tej warstwie: 1 liście z alfą, 16 barwione (MK_DYE); -1 = to nie warstwa mebli */
 int street_sign_row(const char *name);
 int street_sign_uv(const char *name, int *layer, float uv[4]); /* tabliczka z nazwą ulicy: warstwa i prostokąt u0 v0 u1 v1 */
 void kokpit_tex(int k); /* tarcze zegarów (kokpit.c) */
@@ -49,6 +56,17 @@ enum { SG_STEAK = 48, SG_CAFE, SG_OYSTER, SG_CAFETERIA, SG_LUNCH, SG_PIEROGI, SG
        SG_AUTOPARTS, SG_AUTOSALON, SG_USEDCARS, SG_DEPARTMENT, SG_OPERA, SG_MUSEUM, SG_LIBRARY, SG_CITYHALL, SG_COURT, SG_EXCHANGE, SG_BREWERY, SG_LUMBER, SG_PIER, SG_CASKET, SG_TOYS, SG_OPTICIAN, NSIGNS };
 extern const char *SIGN_TEXT[NSIGNS]; /* szyldy (po 8 rzędów x 2 w warstwach L_SIGNS, L_SIGNS2, L_SIGNS3 i L_SIGNS4..7) */
 int street_sign_row(const char *name); /* wiersz tabliczki z nazwą ulicy w L_STREETS (32 wiersze) albo -1 */
+
+enum { TAP_ROZE, TAP_GAZKI, TAP_ADAM, TAP_WACHL, TAP_PASY, TAP_WIERZ, TAP_DECO, TAP_MEDAL };
+/* meble i drobiazgi ze skanów (tools/props/meble_spec.py): MD_nazwa to model o tej nazwie w modele.bin */
+#define MEBLE_SKANY(X) \
+  X(SOFA3) X(FOTEL_L) X(KRZESLO_T) X(KRZESLO_B) X(TABORET) X(STOLEK) X(BUJAK) X(PUFA) X(LEZANKA) X(LAWA_MAL) X(FRYZJER) X(TRON) X(KRZESLO_R) X(STOL_F) \
+  X(KWIETNIK) X(TABORET_R) X(STOL_O) X(STOL_C) X(LAWA_G) X(LAWA_C) X(LAWA_K) X(KONSOLA) X(BIURKO_P) X(STOL_K) X(STOL_T) X(SZAFN_M) X(SZAFN_K) X(KREDENS_D) \
+  X(KREDENS_N) X(POLKA_S) X(LAWKA) X(KREDENS_W) X(SZAFKA_C) X(KOMODA_C) X(SZUFLADY) X(REGAL_P) X(ZEGAR_ST) X(ZEGAR_KOM) X(LOZKO_Z) X(LOZKO_ZD) \
+  X(LOZKO_F) X(LOZKO_FD) X(POSC_S) X(POSC_D) X(POSC_Z) X(POSC_P) X(OBRUS_K) X(OBRUS_O) X(OBRUS_F) X(SERWIS) X(DZBANEK) X(CZAJNIK) X(GAR) X(RONDEL) \
+  X(POPIERSIE) X(KON) X(WAZA) X(SWIECZNIK) X(BUDZIK) X(SZACHY) X(ENCYKLOP) X(RAMKA_S) X(WAZON1) X(WAZON2) X(WAZON3) X(APARAT) X(SLON) X(WALIZKA) \
+  X(WIADRO) X(BALIA) X(KOSZ_W) X(LATARNIA) X(KUFER) X(OWOCE) X(BANANY) X(TORT) X(ROGAL) X(BULKA) X(CEBULA) X(SER) X(JABLKO) X(PARAWAN_C) X(KASA) \
+  X(ZYR_K) X(ZYR_L) X(ZYR_S) X(PAPROC) X(KALATEA) X(ROSLINKA) X(LUSTRO_O) X(POJ_NARZ) X(SKRZ_NARZ) X(DRABINA) X(WOZEK_R) X(PODUSZKI) X(KOLO_R)
 
 /* modele rekwizytów */
 enum {
@@ -69,7 +87,11 @@ enum {
   MD_SPITTOON, MD_UMBRELLAS, MD_BUCKET, MD_BOXES, MD_NEWSBUNDLE, MD_BOTTLECRATE, MD_BOOKPILE, MD_TOYS, MD_PLANTSTAND, MD_BICYCLE, MD_PRAM, MD_MILK, MD_CELLBARS, MD_CELLGATE, MD_BUNK,
   /* na ścianę: ściana w z = 0, rzecz wystaje ku -z */
   MD_WPHOTOS, MD_WCLOCK, MD_WMIRROR, MD_WCALENDAR, MD_WSHELF, MD_WHOOKS, MD_WPOSTER1, MD_WPOSTER2, MD_WPOSTER3, MD_WNOTICE, MD_WPIPES, MD_WFUSE,
-  MD_WDART, MD_WBEER, MD_WMENU, MD_WCROSS, MD_WPHONE, MD_WTOOLS, MD_WEXT, MD_WPLATES, MD_WMAP, MD_WPENNANTS, MD_WMEDCAB, MD_COUNT
+  MD_WDART, MD_WBEER, MD_WMENU, MD_WCROSS, MD_WPHONE, MD_WTOOLS, MD_WEXT, MD_WPLATES, MD_WMAP, MD_WPENNANTS, MD_WMEDCAB,
+#define X(n) MD_##n,
+  MEBLE_SKANY(X)
+#undef X
+  MD_COUNT, MD_SKAN0 = MD_SOFA3
 };
 extern float g_windK; /* 0..1: wiatr działający na ubrania (0 we wnętrzu) */
 extern GMesh MODELS[MD_COUNT];
@@ -80,6 +102,7 @@ int objmodel_find(const char *name); /* model przedmiotu dla obiektu na mapie (n
 
 void furniture_build(int md, MB *out); /* furniture.c: meble mieszkań (MD_STOVE..MD_COATRACK) */
 void cash_register(MB *out, M4 tf); /* kasa na ladę (meble.c) */
+void meble_tarcza(MB *o, float y, float z, float r); /* tarcza zegara stojącego: blacha, cyferblat, indeksy, wskazówki, księżyc nad nią */
 void meble_build(int md, MB *out);     /* meble.c: wyposażenie lokali i drobiazgi (MD_COFFEETABLE..MD_WMEDCAB) */
 /* towar na regałach i ladach (goods.c) */
 enum { GD_SPOZYWCZE, GD_ALKOHOL, GD_AKTA, GD_APTEKA, GD_PIEKARNIA, GD_NARZEDZIA, GD_ZEGARY, GD_HERBATA, GD_LOMBARD, GD_TYTON, GD_KSIAZKI, GD_BAR, GD_KAPELUSZE, GD_BUTY, GD_ZABAWKI, GD_TKANINY, GD_KWIATY, GD_RADIA, GD_BIZUTERIA, GD_MIESO, GD_KOSMETYKI, GD_COUNT };

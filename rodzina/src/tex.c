@@ -563,7 +563,7 @@ static void t_brass(void) {
   for (int y = 0; y < N; y++)
     for (int x = 0; x < N; x++) {
       float u = (float)x / N, v = (float)y / N;
-      C4 c = mixc(rgb(0x8A6A2A), rgb(0xD8B460), fbm(u, v, 4, 4, 171));
+      C4 c = mixc(rgb(0xB0A878), rgb(0xECE6B8), fbm(u, v, 4, 4, 171));
       c.a = 0.85f;
       PX(x, y) = c;
     }
@@ -1321,10 +1321,17 @@ static const Mat MT[] = {
   {L_ROOF, "gravel_concrete_03", 0x7C776E, -1, 1, 1.0f, 2, 1, MK_PLAIN, 1.30f},
   {L_SHINGLE, "roof_slates_03", 0x56483E, -1, 1, 1.2f, 1, 1, MK_PLAIN, 0.20f},
   {L_CORRUGATED, "corrugated_iron_02", 0x656669, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0.30f},
-  {L_WOODFLOOR, "wood_floor", 0x7A5636, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0.14f},
-  {L_PARQUET, "herringbone_parquet", 0x70492C, -1, 1, 1.0f, 0.5f, 1, MK_PLAIN, 0.12f},
-  {L_WOOD, "oak_veneer_01", 0xAA7C54, -1, 1, 1.0f, 2.3f, 1, MK_PLAIN, 0},
-  {L_WOOD_LIGHT, "oak_veneer_01", 0x8F6840, -1, 1, 1.0f, 2.3f, 1, MK_PLAIN, 0},
+  {L_WOODFLOOR, "wood_floor", 0x7E6650, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0.14f},
+  {L_PARQUET, "herringbone_parquet", 0x78593F, -1, 1, 1.0f, 0.5f, 1, MK_PLAIN, 0.12f},
+  {L_WOOD, "walnut_veneer", 0xB4A48C, -1, 1, 1.4f, 1.2f, 1, MK_PLAIN, 0.05f},
+  {L_WOOD_LIGHT, "white_oak_veneer", 0xA48C6A, -1, 1, 1.2f, 1.2f, 1, MK_PLAIN, 0.05f},
+  {L_DESKI, "old_wooden_floor_01", 0x82664A, -1, 1, 1.0f, 0.95f, 1, MK_PLAIN, 0.12f}, {L_DESKI_C, "old_wooden_floor_02", 0x735C48, -1, 1, 1.0f, 0.95f, 1, MK_PLAIN, 0.12f}, {L_DESKI_S, "old_wood_floor", 0x5C4C3E, -1, 1, 1.0f, 0.95f, 1, MK_PLAIN, 0.14f}, {L_KLEPKA, "rectangular_parquet", 0x7A5A38, -1, 1, 1.0f, 0.85f, 1, MK_PLAIN, 0.12f},
+  {L_LINO, "lino_0", 0, -1, 1, 1, 1.0f, 1, MK_DYE, 0.08f}, {L_LINO2, "lino_1", 0, -1, 1, 1, 1.6f, 1, MK_DYE, 0.08f}, {L_LASTRYKO, "terrazzo_tiles", 0, -1, 1, 1, 1.0f, 1, MK_PLAIN, 0.08f}, {L_POSADZKA, "floor_tiles_06", 0, -1, 1, 1, 0.9f, 1, MK_PLAIN, 0.08f},
+  {L_TYNK, "painted_plaster_wall", 0xE0DCD4, -1, 1, 0.7f, 1.0f, 1, MK_PLAIN, 0.06f}, {L_TYNK_ZLY, "tynk_zly", 0, -1, 1, 1.0f, 0.8f, 1, MK_DYE, 0.10f},
+  {L_TAP0 + TAP_ROZE, "tap_roze", 0, -1, 1, 1, 3.6f, 1, MK_DYE, 0.05f}, {L_TAP0 + TAP_GAZKI, "tap_gazki", 0, -1, 1, 1, 3.9f, 1, MK_DYE, 0.05f}, {L_TAP0 + TAP_ADAM, "tap_adam", 0, -1, 1, 1, 3.2f, 1, MK_DYE, 0.05f}, {L_TAP0 + TAP_WACHL, "tap_wachl", 0, -1, 1, 1, 3.4f, 1, MK_DYE, 0.05f},
+  {L_TAP0 + TAP_PASY, "tap_pasy", 0, -1, 1, 1, 3.6f, 1, MK_DYE, 0.05f}, {L_TAP0 + TAP_WIERZ, "tap_wierz", 0, -1, 1, 1, 3.4f, 1, MK_DYE, 0.05f}, {L_TAP0 + TAP_DECO, "tap_deco", 0, -1, 1, 1, 3.0f, 1, MK_DYE, 0.05f}, {L_TAP0 + TAP_MEDAL, "tap_medal", 0, -1, 1, 1, 3.6f, 1, MK_DYE, 0.05f},
+  {L_DYWAN0 + 0, "dywan_0", 0, -1, 1, 1, 1, 1, MK_DYE, 0}, {L_DYWAN0 + 1, "dywan_1", 0, -1, 1, 1, 1, 1, MK_DYE, 0}, {L_DYWAN0 + 2, "dywan_2", 0, -1, 1, 1, 1, 1, MK_DYE, 0}, {L_DYWAN0 + 3, "dywan_3", 0, -1, 1, 1, 1, 1, MK_DYE, 0}, {L_DYWAN0 + 4, "dywan_4", 0, -1, 1, 1, 1, 1, MK_DYE, 0}, {L_DYWAN0 + 5, "dywan_5", 0, -1, 1, 1, 1, 1, MK_DYE, 0},
+  {L_FIRANKA, "firanka", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0},
   {L_WAINSCOT, "boazeria", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0.16f},
   {L_DOOR, "wood_table_001", 0, 0.55f, 1, 0.4f, 1, 1, MK_PLAIN, 0},
   {L_CRATE, "wood_planks_grey", 0, 0.6f, 1, 0.5f, 1, 1, MK_PLAIN, 0},
@@ -1369,10 +1376,6 @@ static const Mat MT[] = {
   {L_SHOPWIN + 4, "wit_04", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 5, "wit_05", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 6, "wit_06", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 7, "wit_07", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f},
   {L_SHOPWIN + 8, "wit_08", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 9, "wit_09", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 10, "wit_10", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 11, "wit_11", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f},
   {L_SHOPWIN + 12, "wit_12", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 13, "wit_13", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 14, "wit_14", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f}, {L_SHOPWIN + 15, "wit_15", 0, -1, 1, 0, 1, 0.43f, MK_DISPLAY, 1.632f},
-  {L_PROP0 + 0, "mebel_00", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_PROP0 + 1, "mebel_01", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_PROP0 + 2, "mebel_02", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_PROP0 + 3, "mebel_03", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0},
-  {L_PROP0 + 4, "mebel_04", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_PROP0 + 5, "mebel_05", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_PROP0 + 6, "mebel_06", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_PROP0 + 7, "mebel_07", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0},
-  {L_PROP0 + 8, "mebel_08", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_PROP0 + 9, "mebel_09", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_PROP0 + 10, "mebel_10", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_PROP0 + 11, "mebel_11", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0},
-  {L_PROP0 + 12, "mebel_12", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_PROP0 + 13, "mebel_13", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0},
   {L_OKNO + 0, "okno_00", 0, -1, 1, 0, L_RAMA + 0, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 1, "okno_01", 0, -1, 1, 0, L_RAMA + 0, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 2, "okno_02", 0, -1, 1, 0, L_RAMA + 2, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 3, "okno_03", 0, -1, 1, 0, L_RAMA + 0, 0.747f, MK_DISPLAY, 2.0f},
   {L_OKNO + 4, "okno_04", 0, -1, 1, 0, L_RAMA + 1, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 5, "okno_05", 0, -1, 1, 0, L_RAMA + 0, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 6, "okno_06", 0, -1, 1, 0, L_RAMA + 0, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 7, "okno_07", 0, -1, 1, 0, L_RAMA + 2, 0.747f, MK_DISPLAY, 2.0f},
   {L_OKNO + 8, "okno_08", 0, -1, 1, 0, L_RAMA + 0, 0.747f, MK_DISPLAY, 2.0f}, {L_OKNO + 9, "okno_09", 0, -1, 1, 0, L_RAMA + 1, 0.747f, MK_DISPLAY, 2.0f},
@@ -1392,118 +1395,126 @@ static const Mat MT[] = {
 };
 /* średnia barwa warstwy (do przejść gruntu: żeby środek przejścia nie był jaśniejszy od obu stron) */
 uint32_t tex_mean(int layer) { for (unsigned i = 0; i < sizeof MT / sizeof MT[0]; i++) if (MT[i].layer == layer && MT[i].mean) return MT[i].mean; return 0x808080; }
-static const Mat *mat_of(int L) { for (unsigned i = 0; i < sizeof MT / sizeof MT[0]; i++) if (MT[i].layer == L) return &MT[i]; return NULL; }
+static const Mat *mat_of(int L) {
+  int f = prop_layer_flags(L); static KX_TLS char nm[16]; static KX_TLS Mat q; /* meble: kolejne pliki mebel_NN, rodzaj z pliku modeli */
+  if (f >= 0) { snprintf(nm, sizeof nm, "mebel_%02d", L >= L_MEB0 ? L - L_MEB0 + L_PROP_LAST - L_PROP0 + 1 : L - L_PROP0); q = (Mat){L, nm, 0, -1, 1, 1, 1, 1, f & 16 ? MK_DYE : MK_PLAIN, 0}; return &q; }
+  for (unsigned i = 0; i < sizeof MT / sizeof MT[0]; i++) if (MT[i].layer == L) return &MT[i]; return NULL; }
+/* jedna warstwa (woła wiele wątków naraz) */
+static void warstwa(int L) {
+  const Mat *mt = mat_of(L);
+  if (L == L_DIRT) kxp_scan_saturation(0.30f); else if (L == L_GRASS) kxp_scan_saturation(0.40f); else kxp_scan_saturation(1); /* ruda ziemia i jesienne liście z oryginałów dawały czerwone plamy */
+  if (L == L_CLOTH || L == L_TWEED || L == L_HERRINGBONE || L == L_PINSTRIPE) kxp_scan_even(0.9f); else kxp_scan_even(0); /* wełna ma być równa: plamy ze zdjęcia robiły z garnituru zamsz */
+  if (mt && mt->scan && mt->detail < 0 && kxp_scan(mt->scan, mt->mean, -1, mt->rep, mt->nscan)) { kxp_layer_store(L); return; }
+  switch (L) {
+    case L_WHITE: t_white(); break;
+    case L_CLOTH: case L_LINEN: case L_DENIM: t_cloth(); break;
+    case L_TWEED: t_tweed(); break;
+    case L_TIE: t_tie(); break;
+    case L_SKIN: t_skin(); break;
+    case L_HAIR: t_hair(); break;
+    case L_PINSTRIPE: t_pinstripe(); break;
+    case L_HERRINGBONE: t_herringbone(); break;
+    case L_EYES: t_eyes(); break;
+    case L_ASPHALT: t_asphalt(); break;
+    case L_SIDEWALK: t_sidewalk(); break;
+    case L_COBBLE: t_cobble(); break;
+    case L_BRICK: bricks(0x84493A, 0xA2654F, 0xAAA294, 16, 6, 401); break;
+    case L_BRICK_DARK: bricks(0x54392E, 0x74503F, 0x8A8478, 16, 6, 411); break;
+    case L_STONE: t_stone(); break;
+    case L_PLASTER: t_plaster(); break;
+    case L_WALLPAPER_RED: damask(rgb(0x5A1218), rgb(0x7A2A26), 421); break;
+    case L_WALLPAPER_GREEN: t_wall_green(); break;
+    case L_WP_FLORAL: t_wp_floral(); break;
+    case L_WP_DAMASK: damask(rgb(0xDCD2BE), rgb(0xF0E9DA), 423); break;
+    case L_WP_STRIPE: t_wp_stripe(); break;
+    case L_HEXTILE: t_hextile(); break;
+    case L_WOODFLOOR: planks(0x745030, 0x9C6E44, 6, 0.5f, 431, 1); break;
+    case L_PARQUET: t_parquet(); break;
+    case L_CHECKER: t_checker(); break;
+    case L_CARPET: t_carpet(); break;
+    case L_CONCRETE: t_concrete(); break;
+    case L_ROOF: t_roof(); break;
+    case L_WINDOW: t_window(); break;
+    case L_DOOR: t_door(); break;
+    case L_AWNING: t_awning(); break;
+    case L_WOOD: t_wood(0x9A6A44, 0xCC9A6C, 0.45f, 441); break;
+    case L_WOOD_LIGHT: t_wood(0x7A5634, 0xA47A4C, 0.4f, 451); break;
+    case L_METAL: t_metal(); break;
+    case L_BRASS: t_brass(); break;
+    case L_CRATE: t_crate(); break;
+    case L_BARREL: t_barrel(); break;
+    case L_CORRUGATED: t_corrugated(); break;
+    case L_WATER: t_water(); break;
+    case L_POSTER1: poster("THE BLUE MOON", "JAZZ", "NIGHTLY \xe2\x80\xa2 DANCING", 0x1A2A4A, 0xD0C4A8, 0xC49A42, 461); break;
+    case L_POSTER2: poster("VOTE FOR", "KANE", "ALDERMAN \xe2\x80\xa2 1933", 0x5A1A1A, 0xD6CAB2, 0xD6CAB2, 471); break;
+    case L_POSTER3: poster("A CENTURY OF", "1933", "PROGRESS \xe2\x80\xa2 CHICAGO", 0x1A3A3A, 0xD6CAB2, 0xBE9040, 481); break;
+    case L_SIGNS: t_signs(0); break;
+    case L_SIGNS2: t_signs(16); break;
+    case L_SIGNS3: t_signs(32); break;
+    case L_SIGNS4: case L_SIGNS4 + 1: case L_SIGNS4 + 2: case L_SIGNS_LAST: t_signs(48 + (L - L_SIGNS4) * 16); break;
+    case L_LIVERY: t_livery(); break;
+    case L_DIAL: case L_DIAL + 1: case L_DIAL + 2: case L_DIAL + 3: case L_DIAL + 4: case L_ENGTURN: kokpit_tex(L - L_DIAL); break;
+    case L_NEON: t_neon(); break;
+    case L_TABLECLOTH: t_tablecloth(); break;
+    case L_LEATHER: case L_LEATHER_PALE: t_leather(); break;
+    case L_VELVET: t_velvet(); break;
+    case L_BOOKS: t_books(); break;
+    case L_STAINED: t_stained(); break;
+    case L_PRISM: t_prism(); kxp_normal(2.5f); break;
+    case L_GRASS: t_grass(); break;
+    case L_TIN_CEILING: t_tin(); break;
+    case L_WAINSCOT: t_wainscot(); break;
+    case L_TILE_WHITE: t_tile_white(); break;
+    case L_FOLIAGE: t_foliage(); break;
+    case L_LIGUSTR: t_ligustr(); break;
+    case L_KWIATY: t_kwiaty(); break;
+    case L_FENCE: t_fence(); break;
+    case L_GRATE: t_grate(); break;
+    case L_SKYLINE: t_skyline(); break;
+    case L_NEWSPAPER: t_newspaper(); break;
+    case L_MAPWALL: t_mapwall(); break;
+    case L_MARBLE: t_marble(); break;
+    case L_BOTTLES: t_bottles(); break;
+    case L_PAINTING: t_painting(); break;
+    case L_FIRE: t_fire(); break;
+    case L_GRAVEL: t_gravel(); break;
+    case L_PAINT: t_paint(); break;
+    case L_CARPAINT: fill(rgb(0xF6F6F6), 0.91f); break;
+    case L_CHROME: t_chrome(); break;
+    case L_TIRE: t_tire(); break;
+    case L_GRANITE: t_granite(); break;
+    case L_SAND: t_sand(); break;
+    case L_DIRT: t_dirt(); break;
+    case L_ROCK: t_rock(); break;
+    case L_WILDGRASS: t_wildgrass(); break;
+    case L_SIDING: t_siding(); break;
+    case L_SHINGLE: t_shingle(); break;
+    case L_TERRACOTTA: t_terracotta(); break;
+    case L_RIVET: t_rivet(); break;
+    case L_MULLION: t_mullion(); break;
+    case L_GARAGE: t_garage(); break;
+    case L_GHOST: t_ghost(); break;
+    case L_AFISZE: t_afisze(); break;
+    case L_STREETS: t_streets(0); break;
+    case L_STREETS2: t_streets(1); break;
+    case L_STREETS3: t_streets(2); break;
+    case L_FAR_BRICK: t_far(0); break;
+    case L_FAR_STONE: t_far(1); break;
+    case L_FAR_DECO: t_far(2); break;
+  }
+  if (mt && mt->scan && mt->detail >= 0) kxp_scan(mt->scan, 0, mt->detail, mt->rep, mt->nscan);
+  kxp_layer_store(L);
+  }
 void tex_generate(void) {
   kxp_asset = kx_asset;
   kxp_begin();
   kxp_layers_begin(L_COUNT);
-  kxp_layer_cutout(L_LEAF); kxp_layer_cutout(L_FIR); kxp_layer_cutout(L_FOLIAGE); kxp_layer_cutout(L_LIGUSTR); kxp_layer_cutout(L_KWIATY); kxp_layer_cutout(L_FENCE); kxp_layer_cutout(L_AFISZE); kxp_layer_cutout(L_GRATE); kxp_layer_cutout(L_PROP0 + 12); for (int k = 0; k < 3; k++) kxp_layer_cutout(L_RAMA + k);
+  kxp_layer_cutout(L_LEAF); kxp_layer_cutout(L_FIR); kxp_layer_cutout(L_FOLIAGE); kxp_layer_cutout(L_LIGUSTR); kxp_layer_cutout(L_KWIATY); kxp_layer_cutout(L_FENCE); kxp_layer_cutout(L_AFISZE); kxp_layer_cutout(L_GRATE); for (int k = 0; k < 3; k++) kxp_layer_cutout(L_RAMA + k);
   for (int L = 0; L < L_COUNT; L++) {
-    const Mat *mt = mat_of(L);
+    const Mat *mt = mat_of(L); if (prop_layer_flags(L) > 0 && prop_layer_flags(L) & 1) kxp_layer_cutout(L);
     r_set_material(L, mt ? mt->mul : 1, mt ? mt->nrm : 1, mt ? mt->kind : MK_PLAIN, mt ? mt->macro : 0);
-    if (L == L_DIRT) kxp_scan_saturation(0.30f); else if (L == L_GRASS) kxp_scan_saturation(0.40f); else kxp_scan_saturation(1); /* ruda ziemia i jesienne liście z oryginałów dawały czerwone plamy */
-    if (L == L_CLOTH || L == L_TWEED || L == L_HERRINGBONE || L == L_PINSTRIPE) kxp_scan_even(0.9f); else kxp_scan_even(0); /* wełna ma być równa: plamy ze zdjęcia robiły z garnituru zamsz */
-    if (mt && mt->scan && mt->detail < 0 && kxp_scan(mt->scan, mt->mean, -1, mt->rep, mt->nscan)) { kxp_layer_store(L); continue; }
-    switch (L) {
-      case L_WHITE: t_white(); break;
-      case L_CLOTH: case L_LINEN: case L_DENIM: t_cloth(); break;
-      case L_TWEED: t_tweed(); break;
-      case L_TIE: t_tie(); break;
-      case L_SKIN: t_skin(); break;
-      case L_HAIR: t_hair(); break;
-      case L_PINSTRIPE: t_pinstripe(); break;
-      case L_HERRINGBONE: t_herringbone(); break;
-      case L_EYES: t_eyes(); break;
-      case L_ASPHALT: t_asphalt(); break;
-      case L_SIDEWALK: t_sidewalk(); break;
-      case L_COBBLE: t_cobble(); break;
-      case L_BRICK: bricks(0x84493A, 0xA2654F, 0xAAA294, 16, 6, 401); break;
-      case L_BRICK_DARK: bricks(0x54392E, 0x74503F, 0x8A8478, 16, 6, 411); break;
-      case L_STONE: t_stone(); break;
-      case L_PLASTER: t_plaster(); break;
-      case L_WALLPAPER_RED: damask(rgb(0x5A1218), rgb(0x7A2A26), 421); break;
-      case L_WALLPAPER_GREEN: t_wall_green(); break;
-      case L_WP_FLORAL: t_wp_floral(); break;
-      case L_WP_DAMASK: damask(rgb(0xDCD2BE), rgb(0xF0E9DA), 423); break;
-      case L_WP_STRIPE: t_wp_stripe(); break;
-      case L_HEXTILE: t_hextile(); break;
-      case L_WOODFLOOR: planks(0x745030, 0x9C6E44, 6, 0.5f, 431, 1); break;
-      case L_PARQUET: t_parquet(); break;
-      case L_CHECKER: t_checker(); break;
-      case L_CARPET: t_carpet(); break;
-      case L_CONCRETE: t_concrete(); break;
-      case L_ROOF: t_roof(); break;
-      case L_WINDOW: t_window(); break;
-      case L_DOOR: t_door(); break;
-      case L_AWNING: t_awning(); break;
-      case L_WOOD: t_wood(0x9A6A44, 0xCC9A6C, 0.45f, 441); break;
-      case L_WOOD_LIGHT: t_wood(0x7A5634, 0xA47A4C, 0.4f, 451); break;
-      case L_METAL: t_metal(); break;
-      case L_BRASS: t_brass(); break;
-      case L_CRATE: t_crate(); break;
-      case L_BARREL: t_barrel(); break;
-      case L_CORRUGATED: t_corrugated(); break;
-      case L_WATER: t_water(); break;
-      case L_POSTER1: poster("THE BLUE MOON", "JAZZ", "NIGHTLY \xe2\x80\xa2 DANCING", 0x1A2A4A, 0xD0C4A8, 0xC49A42, 461); break;
-      case L_POSTER2: poster("VOTE FOR", "KANE", "ALDERMAN \xe2\x80\xa2 1933", 0x5A1A1A, 0xD6CAB2, 0xD6CAB2, 471); break;
-      case L_POSTER3: poster("A CENTURY OF", "1933", "PROGRESS \xe2\x80\xa2 CHICAGO", 0x1A3A3A, 0xD6CAB2, 0xBE9040, 481); break;
-      case L_SIGNS: t_signs(0); break;
-      case L_SIGNS2: t_signs(16); break;
-      case L_SIGNS3: t_signs(32); break;
-      case L_SIGNS4: case L_SIGNS4 + 1: case L_SIGNS4 + 2: case L_SIGNS_LAST: t_signs(48 + (L - L_SIGNS4) * 16); break;
-      case L_LIVERY: t_livery(); break;
-      case L_DIAL: case L_DIAL + 1: case L_DIAL + 2: case L_DIAL + 3: case L_DIAL + 4: case L_ENGTURN: kokpit_tex(L - L_DIAL); break;
-      case L_NEON: t_neon(); break;
-      case L_TABLECLOTH: t_tablecloth(); break;
-      case L_LEATHER: case L_LEATHER_PALE: t_leather(); break;
-      case L_VELVET: t_velvet(); break;
-      case L_BOOKS: t_books(); break;
-      case L_STAINED: t_stained(); break;
-      case L_PRISM: t_prism(); kxp_normal(2.5f); break;
-      case L_GRASS: t_grass(); break;
-      case L_TIN_CEILING: t_tin(); break;
-      case L_WAINSCOT: t_wainscot(); break;
-      case L_TILE_WHITE: t_tile_white(); break;
-      case L_FOLIAGE: t_foliage(); break;
-      case L_LIGUSTR: t_ligustr(); break;
-      case L_KWIATY: t_kwiaty(); break;
-      case L_FENCE: t_fence(); break;
-      case L_GRATE: t_grate(); break;
-      case L_SKYLINE: t_skyline(); break;
-      case L_NEWSPAPER: t_newspaper(); break;
-      case L_MAPWALL: t_mapwall(); break;
-      case L_MARBLE: t_marble(); break;
-      case L_BOTTLES: t_bottles(); break;
-      case L_PAINTING: t_painting(); break;
-      case L_FIRE: t_fire(); break;
-      case L_GRAVEL: t_gravel(); break;
-      case L_PAINT: t_paint(); break;
-      case L_CARPAINT: fill(rgb(0xF6F6F6), 0.91f); break;
-      case L_CHROME: t_chrome(); break;
-      case L_TIRE: t_tire(); break;
-      case L_GRANITE: t_granite(); break;
-      case L_SAND: t_sand(); break;
-      case L_DIRT: t_dirt(); break;
-      case L_ROCK: t_rock(); break;
-      case L_WILDGRASS: t_wildgrass(); break;
-      case L_SIDING: t_siding(); break;
-      case L_SHINGLE: t_shingle(); break;
-      case L_TERRACOTTA: t_terracotta(); break;
-      case L_RIVET: t_rivet(); break;
-      case L_MULLION: t_mullion(); break;
-      case L_GARAGE: t_garage(); break;
-      case L_GHOST: t_ghost(); break;
-      case L_AFISZE: t_afisze(); break;
-      case L_STREETS: t_streets(0); break;
-      case L_STREETS2: t_streets(1); break;
-      case L_STREETS3: t_streets(2); break;
-      case L_FAR_BRICK: t_far(0); break;
-      case L_FAR_STONE: t_far(1); break;
-      case L_FAR_DECO: t_far(2); break;
-    }
-    if (mt && mt->scan && mt->detail >= 0) kxp_scan(mt->scan, 0, mt->detail, mt->rep, mt->nscan);
-    kxp_layer_store(L);
   }
+  kxp_layers_build(warstwa);
   { unsigned arr = kxp_layers_finish(getenv("KRONIX_DUMP_TEX")); r_set_world_textures(arr, kxp_normals()); }
   kxp_end();
 }

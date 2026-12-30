@@ -197,9 +197,9 @@ static void m_fireplace(void) {
   PNT(0xFF2A1A10, L_WOOD);
   mb_cyl_x(M_, v3(0, 0.05f, 0.06f), 0.04f, 0.4f, 6, 3);
   /* obraz nad kominkiem */
-  PNT(0xFF3A2818, L_WOOD); box(-0.31f, 0.995f, -0.100f, 0.31f, 1.465f, -0.078f);
+  PNT(0xFF3A2818, L_WOOD); box(-0.29f, 0.915f, 0.176f, 0.29f, 1.355f, 0.198f);
   PNT(0xFFFFFFFF, L_PAINTING);
-  mb_quad(M_, v3(0.32f, 0.985f, -0.102f), v3(-0.32f, 0.985f, -0.102f), v3(-0.32f, 1.475f, -0.102f), v3(0.32f, 1.475f, -0.102f), 0.003f, 0.003f, 0.497f, 0.497f);
+  mb_quad(M_, v3(0.30f, 0.905f, 0.174f), v3(-0.30f, 0.905f, 0.174f), v3(-0.30f, 1.365f, 0.174f), v3(0.30f, 1.365f, 0.174f), 0.003f, 0.003f, 0.497f, 0.497f);
 }
 static void m_crate(void) { /* skrzynia z desek: rama, szpary i zastrzały na dwóch bokach */
   const float s = 0.27f, t = 0.016f; static const uint32_t C[4] = {0xFFC8AE86, 0xFFB49A72, 0xFFD2BA94, 0xFFA68C66};
@@ -644,17 +644,25 @@ static void baked_open(Baked *k) {
   k->d = d && len > 4 ? kx_inflate(d + 4, len - 4, (int)le32(d) + 64, &k->n) : NULL;
   if (k->d && (k->n != (int)le32(d) || memcmp(k->d, "MOD1", 4))) { kx_jpg_free(k->d); k->d = NULL; }
 }
-/* flagi modelu: 1 = liście z alfą (widać z obu stron), 2 = ósmy kanał to cień własny, nie świecenie, 8 = cztery kości na wierzchołek i wagi trzech ostatnich (trzecia i czwarta trafiają do *s4, do zwolnienia) */
+int prop_layer(int li) { const int n = L_PROP_LAST - L_PROP0 + 1; return li < n ? L_PROP0 + li : L_MEB0 + li - n; }
+int prop_layer_flags(int L) {
+  const int n = L_PROP_LAST - L_PROP0 + 1; static int fl[(L_PROP_LAST - L_PROP0 + 1) + (L_MEB_LAST - L_MEB0 + 1)], got; int k = L >= L_PROP0 && L <= L_PROP_LAST ? L - L_PROP0 : L >= L_MEB0 && L <= L_MEB_LAST ? L - L_MEB0 + n : -1; if (k < 0) return -1;
+  if (!got) { got = 1; Baked *b = &BK[0]; if (!b->open) baked_open(b);
+    if (b->d) for (const unsigned char *p = b->d + 8, *end = b->d + b->n; p + 32 <= end;) { int li = (int)le32(p + 16), f = (int)le32(p + 20), nv = (int)le32(p + 24), ni = (int)le32(p + 28); if (nv < 0 || ni < 0) break; if (li >= 0 && li < (int)(sizeof fl / sizeof fl[0])) fl[li] |= f; p += 32 + (f & 16 ? 8 : 0) + (size_t)nv * 14 + (f & 8 ? (size_t)nv * 7 : 0) + (size_t)ni * 2; } }
+  return fl[k];
+}
+/* flagi modelu: 1 = liście z alfą (widać z obu stron), 4 = zapisana połowa, druga to odbicie w osi x, 32 = to samo w osi z, 16 = siatka barwiona (VB_DYE, za nagłówkiem domyślne barwy części A i B), 2 = ósmy kanał to cień własny, nie świecenie, 8 = cztery kości na wierzchołek i wagi trzech ostatnich (trzecia i czwarta trafiają do *s4, do zwolnienia) */
 static int baked_model(Baked *k, const char *name, MB *out, uint8_t **s4) {
   int found = 0;
   if (!k->open) baked_open(k);
   if (!k->d) return 0;
   for (const unsigned char *p = k->d + 8, *end = k->d + k->n; p + 32 <= end;) {
     int layer = (int)le32(p + 16), fl = (int)le32(p + 20), nv = (int)le32(p + 24), ni = (int)le32(p + 28);
-    const unsigned char *P = p + 32, *N = P + nv * 6, *T = N + nv * 3, *E = T + nv * 4, *B = E + nv, *I = B + (fl & 8 ? nv * 7 : 0), *nx = I + ni * 2;
+    const unsigned char *D = p + 32, *P = D + (fl & 16 ? 8 : 0), *N = P + nv * 6, *T = N + nv * 3, *E = T + nv * 4, *B = E + nv, *I = B + (fl & 8 ? nv * 7 : 0), *nx = I + ni * 2;
     if (nv < 0 || ni < 0 || nx > end) return found;
     if (strncmp((const char *)p, name, 16)) { p = nx; continue; }
     int flat = layer >= 254; uint32_t fc = layer == 254 ? 0xFF2C2E33 : 0xFF5E3820; /* uproszczona broń: jednolity metal albo drewno */
+    int n0 = out->n;
     for (int side = 0; side < (fl & 1 ? 2 : 1); side++) {
       uint8_t *s = NULL; if (s4 && fl & 8) s = *s4 = (uint8_t *)realloc(*s4, (size_t)(out->n + ni) * 4), s += out->n * 4;
       Vert *v = mb_push(out, ni);
@@ -663,11 +671,16 @@ static int baked_model(Baked *k, const char *name, MB *out, uint8_t **s4) {
         memset(q, 0, sizeof *q);
         for (int c = 0; c < 3; c++) { q->p[c] = (int16_t)(P[i * 6 + c * 2] | P[i * 6 + c * 2 + 1] << 8) / 8192.0f; q->n[c] = (int8_t)N[i * 3 + c] / 127.0f * (side ? -1 : 1); }
         for (int c = 0; c < 2; c++) q->uv[c] = (T[i * 4 + c * 2] | T[i * 4 + c * 2 + 1] << 8) / 65535.0f;
-        q->uv[2] = (float)(flat ? (layer == 254 ? L_METAL : L_WOOD) : k->base + layer);
+        q->uv[2] = (float)(flat ? (layer == 254 ? L_METAL : L_WOOD) : k->base == L_PROP0 ? prop_layer(layer) : k->base + layer);
         for (int c = 0; c < 3; c++) q->c[c] = flat ? (uint8_t)(fc >> (16 - 8 * c)) : fl & 2 ? E[i] : 255;
         q->c[3] = fl & 2 ? 0 : E[i]; q->flags = fl & 1 ? VF_ALPHATEST : 0;
+        if (fl & 16) q->bone = VB_DYE;
         if (fl & 8) { q->bone = B[i]; q->bone2 = B[nv + i]; q->w2 = B[nv * 4 + i]; if (s) { s[m * 4] = B[nv * 2 + i]; s[m * 4 + 1] = B[nv * 3 + i]; s[m * 4 + 2] = B[nv * 5 + i]; s[m * 4 + 3] = B[nv * 6 + i]; } }
       }
+    }
+    if (fl & 16) vert_dye(out->v + n0, out->n - n0, (uint32_t)D[0] << 16 | D[1] << 8 | D[2], (uint32_t)D[4] << 16 | D[5] << 8 | D[6]);
+    for (int ax = 0; ax < 3; ax += 2) if (fl & (ax ? 32 : 4)) { /* druga połowa: odbicie, trójkąty nawinięte odwrotnie */
+      int n = out->n - n0; Vert *v = mb_push(out, n), *s = out->v + n0; for (int m = 0; m < n; m++) { v[m] = s[m - m % 3 + 2 - m % 3]; v[m].p[ax] = -v[m].p[ax]; v[m].n[ax] = -v[m].n[ax]; }
     }
     found = 1; p = nx; /* część może mieć kilka materiałów pod tą samą nazwą */
   }
@@ -765,7 +778,14 @@ static int car_static(const char *name, const char *wheel, float W, float wr, fl
 static const char *const SCAN_OF[MD_COUNT] = {
   [MD_CHAIR] = "CHAIR", [MD_STOOL] = "STOOL", [MD_TABLE] = "TABLE", [MD_ARMCHAIR] = "ARMCHAIR", [MD_COUCH] = "COUCH", [MD_SOFA] = "SOFA", [MD_BED] = "BED",
   [MD_DRESSER] = "DRESSER", [MD_WARDROBE] = "WARDROBE", [MD_BARREL] = "BARREL", [MD_CHANDELIER] = "CHANDELIER", [MD_CEILLAMP] = "CEILLAMP",
-  [MD_PLANT] = "PLANT", [MD_HYDRANT] = "HYDRANT", [MD_TRASH] = "TRASH"};
+  [MD_PLANT] = "PLANT", [MD_HYDRANT] = "HYDRANT", [MD_TRASH] = "TRASH",
+#define X(n) [MD_##n] = #n,
+  MEBLE_SKANY(X)
+#undef X
+};
+int model_debug_find(const char *n) { for (int i = 0; i < MD_COUNT; i++) if (SCAN_OF[i] && !strcmp(SCAN_OF[i], n)) return i; return -1; }
+/* barwy wyjściowe mebli barwionych (część A i B): mieszkania dobierają własne, a te widać tam, gdzie nikt nie wybiera */
+static const struct { short md; uint32_t a, b; } DYE0[] = {{MD_CHAIR, 0xFF7E5234, 0}, {MD_STOOL, 0xFF6E2A22, 0xFFA8856A}, {MD_ARMCHAIR, 0xFF7A3630, 0xFF5E3E28}, {MD_COUCH, 0xFF5E7058, 0xFF5E3E28}, {MD_SOFA, 0xFF6E3C26, 0xFF4A3020}, {MD_BED, 0xFF6A452C, 0}, {MD_DRESSER, 0xFF75492D, 0}, {MD_WARDROBE, 0xFF75492D, 0}, {MD_FRYZJER, 0xFF3A2A26, 0xFFE2DCCE}};
 void models_build(void) {
   void (*fn[MD_COUNT])(void) = {
     m_lamp, m_hydrant, m_trash, m_bench, m_newsstand, m_table, m_chair, m_bar, m_stool, m_shelf,
@@ -774,11 +794,14 @@ void models_build(void) {
     m_mailbox, m_phone, m_radio, m_gramophone, m_counter, m_safe, m_ring, m_tank, m_ceillamp,
     m_sofa, m_boat, m_ledger, m_photo, m_money, m_bottle, m_briefcase, m_sconce,
     m_upbass, m_drumkit, m_mic, m_boxring, m_roulette, m_chalkboard, m_sax, m_clock, m_lockers};
+  mb_layer_grain(L_WOOD); mb_layer_grain(L_WOOD_LIGHT);
   for (int i = 0; i < MD_COUNT; i++) {
     mb_init(&MODEL_MB[i]);
     M_ = &MODEL_MB[i];
     mb_paint(0xFFFFFFFF, L_WHITE);
-    if (SCAN_OF[i] && scan_model(SCAN_OF[i], M_)) { /* gotowe */ } else if (fn[i]) fn[i](); else if (i >= MD_COFFEETABLE) meble_build(i, M_); else furniture_build(i, M_);
+    if (SCAN_OF[i] && scan_model(SCAN_OF[i], M_)) { for (unsigned k = 0; k < sizeof DYE0 / sizeof DYE0[0]; k++) if (DYE0[k].md == i) vert_dye(M_->v, M_->n, DYE0[k].a, DYE0[k].b); } else if (fn[i]) fn[i](); else if (i >= MD_COFFEETABLE) meble_build(i, M_); else furniture_build(i, M_);
+    if (i == MD_ZEGAR_ST) meble_tarcza(M_, 0.885f, -0.062f, 0.084f); /* skan nie ma tarczy */
+    if (i >= MD_POSC_S && i <= MD_POSC_P) for (int k = 0; k < M_->n; k++) { float *p = M_->v[k].p; if (p[1] < 0.36f) p[2] = p[2] > 0.525f ? 0.525f : p[2] < -0.53f ? -0.53f : p[2]; } /* zwis pościeli chowa się za szczytami łóżka */
     if (i == MD_WARDROBE || i == MD_DRESSER) { /* ciemne wnętrze: przez szpary skanu nie widać ściany */
       float a[3] = {9, 9, 9}, b[3] = {-9, -9, -9}; for (int k = 0; k < M_->n; k++) for (int c = 0; c < 3; c++) { a[c] = fminf(a[c], M_->v[k].p[c]); b[c] = fmaxf(b[c], M_->v[k].p[c]); }
       float w = (b[0] - a[0]) * 0.055f, d = (b[2] - a[2]) * 0.14f, h = b[1] - a[1]; mb_paint(0xFF17100C, L_PLASTER); mb_box(M_, v3(a[0] + w, a[1] + h * 0.10f, a[2] + d), v3(b[0] - w, b[1] - h * 0.12f, b[2] - d));

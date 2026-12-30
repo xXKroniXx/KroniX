@@ -3,17 +3,19 @@
 #define KX_PROC_H
 #include <stdint.h>
 #include "render.h"
+#include "kx_jobs.h"
 
 #define KXP_N TEXSZ
 typedef struct { float r, g, b, a; } KxC4; /* a = połysk albo wycięcie */
-extern KxC4 *kxp_img;  /* bieżące płótno KXP_N x KXP_N */
-extern float *kxp_hgt; /* mapa wysokości do reliefu */
+extern KX_TLS KxC4 *kxp_img;  /* bieżące płótno KXP_N x KXP_N */
+extern KX_TLS float *kxp_hgt; /* mapa wysokości do reliefu */
 
 /* skąd brać skany: gra z paczką zasobów ustawia kxp_asset = kx_asset */
 extern const unsigned char *(*kxp_asset)(const char *name, int *len);
 void kxp_begin(void);              /* przydziela płótno i dekoduje atlas czcionek */
 void kxp_end(void);
 void kxp_layers_begin(int n);      /* tablica warstw dla GPU */
+void kxp_layers_build(void (*draw)(int layer)); /* rysuje wszystkie warstwy na wszystkich rdzeniach; draw nie może używać zwykłych zmiennych statycznych (KX_TLS) */
 void kxp_layer_store(int layer);   /* kopiuje płótno do warstwy */
 void kxp_layer_cutout(int layer); /* warstwa z testem alfa: mipmapy zachowają krycie */
 void kxp_normal(float strength);   /* siła normalnych liczonych z kxp_hgt przy zapisie warstwy (0 = płasko) */

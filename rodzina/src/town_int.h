@@ -158,4 +158,6 @@ void room_decor_begin(MapDef *m);
 void room_face_decor(MB *mb, const Face *f, int tx, int tz);
 void room_clutter(MB *mb, KxColl *co);
 void room_rug(MB *mb, float x, float z, float hw, float hd, uint32_t h);
+void room_rug2(MB *mb, float hw, float hd, int layer, uint32_t c); /* L_DYWAN0 + k i barwa tła z room_rug_col(k, los) */
+uint32_t room_rug_col(int k, uint32_t h);
 #endif

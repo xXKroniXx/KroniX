@@ -158,6 +158,13 @@ static void clocktall(void) {
   pt(0xFF120E0C, L_CHROME); bx(-0.07f, 0.25f, -0.078f, 0.07f, 0.69f, -0.074f); pt(0xFFE8C050, L_BRASS); bx(-0.004f, 0.36f, -0.083f, 0.004f, 0.68f, -0.079f); cz(0.0f, 0.35f, -0.083f, 0.036f, 0.010f, 18); for (int s = -1; s <= 1; s += 2) cy(s * 0.045f, 0.44f, -0.084f, 0.011f, 0.011f, 0.13f, 8, 3);
   pt(0xFFD8B050, L_BRASS); cz(0, 0.87f, -0.097f, 0.105f, 0.008f, 26); pt(0xFFF6F0DE, L_PAINT); cz(0, 0.87f, -0.099f, 0.092f, 0.010f, 26); pt(0xFF1A1612, L_PAINT); for (int k = 0; k < 12; k++) { float a = k * 0.5236f; bx(sinf(a) * 0.076f - 0.004f, 0.87f + cosf(a) * 0.076f - 0.008f, -0.1055f, sinf(a) * 0.076f + 0.004f, 0.87f + cosf(a) * 0.076f + 0.008f, -0.104f); } bm(0, 0.87f, -0.106f, 0.035f, 0.895f, -0.106f, 0.0035f); bm(0, 0.87f, -0.107f, -0.03f, 0.93f, -0.107f, 0.0028f);
 }
+void meble_tarcza(MB *o, float y, float z, float r) {
+  MB *old = F_; F_ = o; pt(0xFFD0B478, L_BRASS); bx(-r - 0.012f, y - r - 0.012f, z - 0.004f, r + 0.012f, y + r + 0.012f, z - 0.0005f); cz(0, y + r + 0.012f, z - 0.0025f, r * 0.62f, 0.003f, 22);
+  pt(0xFF2A3C5C, L_PAINT); cz(0, y + r + 0.016f, z - 0.0045f, r * 0.50f, 0.002f, 22); pt(0xFFE8D8A8, L_PAINT); cz(0.010f, y + r + 0.028f, z - 0.0060f, r * 0.20f, 0.002f, 16);
+  pt(0xFFD0B478, L_BRASS); cz(0, y, z - 0.0060f, r, 0.005f, 30); pt(0xFFF2EBD6, L_PAINT); cz(0, y, z - 0.0090f, r * 0.94f, 0.003f, 30); pt(0xFFB8A070, L_BRASS); cz(0, y, z - 0.0105f, r * 0.50f, 0.0015f, 24); pt(0xFFF2EBD6, L_PAINT); cz(0, y, z - 0.0112f, r * 0.47f, 0.0015f, 24);
+  pt(0xFF1A1612, L_PAINT); for (int k = 0; k < 12; k++) { float a = k * 0.5235988f, x = sinf(a) * r * 0.74f, v = y + cosf(a) * r * 0.74f, dx = sinf(a) * r * 0.13f, dy = cosf(a) * r * 0.13f; bm(x - dx, v - dy, z - 0.0118f, x + dx, v + dy, z - 0.0118f, k % 3 ? 0.0013f : 0.0024f); }
+  bm(0, y, z - 0.0128f, r * 0.36f, y + r * 0.26f, z - 0.0128f, 0.0022f); bm(0, y, z - 0.0138f, -r * 0.24f, y + r * 0.70f, z - 0.0138f, 0.0017f); cz(0, y, z - 0.0145f, r * 0.07f, 0.003f, 10); F_ = old;
+}
 static void phonocab(void) { /* radioodbiornik w szafce */
   pt(WOOD, L_WOOD); legs4(0.16f, 0.07f, 0.012f, 0.020f, 0.07f); rb(-0.21f, 0.06f, -0.11f, 0.21f, 0.60f, 0.10f, 0.022f); pt(WOOD_L, L_WOOD); rb(-0.18f, 0.09f, -0.118f, 0.18f, 0.57f, -0.105f, 0.010f);
   pt(0xFF6A5030, L_LINEN); P_.uvs = 2; bx(-0.14f, 0.12f, -0.121f, 0.14f, 0.36f, -0.117f); pt(WOOD_D, L_WOOD); for (int k = -2; k <= 2; k++) bx(k * 0.055f - 0.007f, 0.11f, -0.126f, k * 0.055f + 0.007f, 0.37f - abs(k) * 0.02f, -0.118f);

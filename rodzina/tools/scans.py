@@ -27,6 +27,8 @@ SCANS = {
     'dirty_carpet': 0, 'denim_fabric_04': 0, 'poly_wool_herringbone': 0, 'caban': 0, 'rough_linen': 0, 'bark_brown_02': 0,
     'leafy_grass': 0, 'forrest_ground_01': 0, 'dense_sand': 0, 'brown_mud_leaves_01': 0, 'rock_face_03': 0,
     'rocky_trail': 0, 'snow_02': 0,
+    'walnut_veneer': 1, 'white_oak_veneer': 1, 'old_wooden_floor_01': 0, 'old_wooden_floor_02': 0, 'old_wood_floor': 0, 'rectangular_parquet': 0,
+    'painted_plaster_wall': 0, 'terrazzo_tiles': 0, 'floor_tiles_06': 0,
 }
 UA = {'User-Agent': 'texture-fetch/1.0'}
 
@@ -82,4 +84,5 @@ def main():
     print(len(SCANS), 'materiałów,', total // 1024, 'KB')
 
 
-main()
+if __name__ == '__main__':
+    main()

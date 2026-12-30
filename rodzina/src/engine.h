@@ -898,6 +898,7 @@ int garage_kup(int type, int col);                         /* auto z salonu: od 
 void people_rail_free(int i, int toStreet);
 int people_in_new(const Osoba *o, int hat, const char *typ); /* ktoś we wnętrzu; dalej jak people_rail_* */
 void people_in_act(int i, int clip, int prop, int how /* 0 stoi, 1 leży, 2 siedzi */);
+void people_in_hid(int i, int hid); /* nie widać go: nie rysuje się */
 int people_in_front(float r); void people_in_role(int i, const char *r); int people_in_sex(int i);
 void people_in_name(int i, char *b, int n);
 void people_in_say(int i, const char *line);
@@ -928,7 +929,7 @@ void world_debug_man(int type, float yaw);
 void world_debug_drop(float push, float ang, float h);
 void world_debug_raise(void);
 void world_debug_go(float yaw, float fwd, float side, int anim);
-void world_debug_lineup(const int *types, int n, int anim, float yaw);
+void world_debug_lineup(const int *types, int n, int anim, float yaw); void world_debug_models(const float *w);
 void combat_damage_ent(Ent *e, int dmg);
 void combat_min_ammo(void); /* co najmniej dwa magazynki do posiadanej broni */
 /* znacznik celu misji: mapa+kafel albo NPC (id); map<0 i id NULL = brak */

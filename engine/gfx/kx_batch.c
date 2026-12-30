@@ -4,7 +4,7 @@
 #include <string.h>
 #include <math.h>
 
-typedef struct { const MB *src; Vert *v; uint32_t *ix; int nv, ni, n0; /* pierwsze n0 indeksów: dokładny model, reszta: uproszczony */ } Mdl;
+typedef struct { const MB *src; Vert *v; uint32_t *ix; int nv, ni, n0, dye; /* pierwsze n0 indeksów: dokładny model, reszta: uproszczony; dye: siatka VB_DYE */ } Mdl;
 static struct { Mdl *m; int n, cap; } B_;
 
 static int weld(const MB *in, Vert *out, uint32_t *ix, int nv0) { /* dopisuje nowe wierzchołki od nv0; zwraca, ile ich jest razem */
@@ -23,7 +23,7 @@ int kxbt_model(const MB *src, float cell) {
   if (B_.n == B_.cap) { int c = B_.cap ? B_.cap * 2 : 64; Mdl *q = (Mdl *)realloc(B_.m, sizeof(Mdl) * (size_t)c); if (!q) return -1; B_.m = q; B_.cap = c; }
   MB lo; mb_init(&lo); if (src->n > 240 && cell > 0) mb_cluster(src, cell, &lo);
   const MB *L = lo.n && lo.n < src->n * 0.8f ? &lo : src; int tot = src->n + L->n + 1;
-  Mdl m = {src, (Vert *)malloc(sizeof(Vert) * (size_t)tot), (uint32_t *)malloc(4 * (size_t)tot), 0, src->n + L->n, src->n}; if (!m.v || !m.ix) { free(m.v); free(m.ix); mb_free(&lo); return -1; }
+  Mdl m = {src, (Vert *)malloc(sizeof(Vert) * (size_t)tot), (uint32_t *)malloc(4 * (size_t)tot), 0, src->n + L->n, src->n, src->n && src->v[0].bone == VB_DYE}; if (!m.v || !m.ix) { free(m.v); free(m.ix); mb_free(&lo); return -1; }
   m.nv = weld(src, m.v, m.ix, 0); if (L == src) memcpy(m.ix + src->n, m.ix, 4 * (size_t)src->n); else m.nv = weld(L, m.v, m.ix + src->n, m.nv);
   mb_free(&lo); Vert *t = (Vert *)realloc(m.v, sizeof(Vert) * (size_t)(m.nv + 1)); if (t) m.v = t;
   B_.m[B_.n] = m; return B_.n++;
@@ -38,11 +38,13 @@ static void xform(Vert *v, int n, const M4 *tf) {
     float q[3]; for (int k = 0; k < 3; k++) q[k] = m[k] * a + m[k + 4] * b + m[k + 8] * c; float l = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2]); if (l < 1e-6f) l = 1; for (int k = 0; k < 3; k++) v[i].n[k] = q[k] / l;
   }
 }
-void kxbt_add(KxbtBuild *b, int id, const M4 *tf, uint32_t tint) {
+void kxbt_add(KxbtBuild *b, int id, const M4 *tf, uint32_t tint) { kxbt_add2(b, id, tf, tint, 0); }
+void kxbt_add2(KxbtBuild *b, int id, const M4 *tf, uint32_t tint, uint32_t tint2) {
   if (id < 0 || id >= B_.n) return;
   const Mdl *m = &B_.m[id]; int nl = m->ni - m->n0; if (!grow(b, m->nv, m->n0, nl)) return;
   Vert *v = b->v + b->nv; memcpy(v, m->v, sizeof(Vert) * (size_t)m->nv); if (tf) xform(v, m->nv, tf);
-  if (tint && (tint & 0xFFFFFF) != 0xFFFFFF) { int r = tint >> 16 & 255, g = tint >> 8 & 255, l = tint & 255; for (int i = 0; i < m->nv; i++) { v[i].c[0] = (uint8_t)(v[i].c[0] * r / 255); v[i].c[1] = (uint8_t)(v[i].c[1] * g / 255); v[i].c[2] = (uint8_t)(v[i].c[2] * l / 255); } }
+  if (m->dye) vert_dye(v, m->nv, tint, tint2);
+  else if (tint && (tint & 0xFFFFFF) != 0xFFFFFF) { int r = tint >> 16 & 255, g = tint >> 8 & 255, l = tint & 255; for (int i = 0; i < m->nv; i++) { v[i].c[0] = (uint8_t)(v[i].c[0] * r / 255); v[i].c[1] = (uint8_t)(v[i].c[1] * g / 255); v[i].c[2] = (uint8_t)(v[i].c[2] * l / 255); } }
   uint32_t o = (uint32_t)b->nv; for (int i = 0; i < m->n0; i++) b->ix[b->ni + i] = m->ix[i] + o; for (int i = 0; i < nl; i++) b->lo[b->nl + i] = m->ix[m->n0 + i] + o;
   b->nv += m->nv; b->ni += m->n0; b->nl += nl;
 }

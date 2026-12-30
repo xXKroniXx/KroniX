@@ -162,6 +162,7 @@ typedef void GLvoid;
   X(void, glTexSubImage2D, (GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, const void *)) \
   X(void, glTexImage3D, (GLenum, GLint, GLint, GLsizei, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *)) \
   X(void, glTexSubImage3D, (GLenum, GLint, GLint, GLint, GLint, GLsizei, GLsizei, GLsizei, GLenum, GLenum, const void *)) \
+  X(void, glCompressedTexImage3D, (GLenum, GLint, GLenum, GLsizei, GLsizei, GLsizei, GLint, GLsizei, const void *)) \
   X(void, glTexParameteri, (GLenum, GLenum, GLint)) \
   X(void, glTexParameterf, (GLenum, GLenum, GLfloat)) \
   X(void, glGenerateMipmap, (GLenum)) \

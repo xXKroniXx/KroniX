@@ -25,6 +25,9 @@ typedef struct {
   float wainH, wuv, wauv, fuv, corn;                  /* wysokość boazerii, skale tekstur, wysokość gzymsu pod sufitem (0 = brak) */
   int curt; uint32_t curtC;                           /* warstwa i barwa zasłon; curt < 0: bez zasłon */
   float blind;                                        /* roleta: jaka część okna zasłonięta (0 = brak) */
+  uint32_t wallC2, floorC2;                           /* druga barwa ściany i podłogi, gdy ich warstwa jest barwiona (MK_DYE); 0 = zwykła */
+  int net; uint32_t netC;                             /* firanka: warstwa z alfą (0 = brak) i barwa; trafia do siatki szyb i jest prawdziwie półprzezroczysta */
+  float panel, pict;                                  /* szerokość kwater boazerii (0 = gładka) i odstęp listwy do obrazów od sufitu (0 = brak) */
 } KxhoStyle;
 typedef struct { float x0, z0, x1, z1; int type, style; float h; } KxhoRoom;      /* granice na osiach ścianek */
 typedef struct { int r0, r1, side, kind, id; float p, a, b, y0, y1, dep, t; } KxhoHole; /* r1 = -1: na zewnątrz; side: ściana pokoju r0; a..b wzdłuż x albo z */
@@ -47,11 +50,13 @@ int kxho_open(KxhoPlan *P, int side, float a, float b, float y0, float y1, int k
 int kxho_open_at(KxhoPlan *P, int side, float edge, float a, float b, float y0, float y1, int kind, float dep); /* na innej krawędzi niż obrys (skrzydła domu) */
 void kxho_assign(KxhoPlan *P);                                                     /* po dodaniu wszystkich pokoi: który otwór jest w którym pokoju */
 float kxho_cut(const KxhoPlan *P, int alongZ, float want, float lo, float hi);     /* położenie ścianki (alongZ: x = const) omijające okna */
+int kxho_split(KxhoPlan *P, int room, int alongZ, float want, float lo, float hi); /* dzieli gotowy pokój ścianką (przed kxho_assign); zwraca nowy pokój po dalszej stronie albo -1 */
 int kxho_door(KxhoPlan *P, int r0, int r1, float at, float w, float h, int kind);  /* at 0..1 wzdłuż wspólnej ściany; zwraca numer otworu albo -1 */
 void kxho_void(KxhoPlan *P, float x0, float z0, float x1, float z1, int inFloor, int inCeil);
 int kxho_porches(const KxhoPlan *P, float hx, float hz, float y, float (*out)[5], int max); /* wnęki przed cofniętymi drzwiami, od środka planu, w skali połówek hx, hz (dla r_room_out) */
 void kxho_lamp(KxhoPlan *P, int room, float x, float y, float z, float r, float g, float b);
 int kxho_at(const KxhoPlan *P, float x, float z);                                  /* pokój w punkcie albo -1 */
+int kxho_visible(const KxhoPlan *P, float x, float z, int same, const unsigned char *shut, unsigned char *vis); /* które pokoje widać z punktu przez okna, łuki i otwarte drzwi (shut[otwór] = 1: zamknięte): vis[pokój] = 1, zwraca ile. same = 1: oko na tym piętrze albo na dworze; 0: oko w tym domu, ale na innym piętrze, wtedy patrzy się przez otwory w stropie */
 void kxho_clear(const KxhoPlan *P, int room, float *x0, float *z0, float *x1, float *z1); /* pokój w świetle ścianek */
 /* zajmowanie miejsca */
 void kxho_block(KxhoPlan *P, int room, float x0, float z0, float x1, float z1, float h, int zone);
@@ -65,6 +70,10 @@ void kxho_light(const KxhoPlan *P, float gx0, float gz0, float gx1, float gz1, f
 /* oprawa lampy zwisająca z punktu na suficie; on 0..1: jak mocno świeci klosz, metal i shade: kolory oprawy i klosza */
 enum { KXHO_L_GLOBE /* mleczna kula */, KXHO_L_CONE /* blaszany klosz */, KXHO_L_ARMS /* żyrandol */, KXHO_L_DOME /* plafon przy suficie */, KXHO_L_BULB /* goła żarówka */, KXHO_L_BOWL /* szklana misa na łańcuchach */ };
 void kxho_fixture(MB *o, int kind, float x, float y, float z, float drop, float on, uint32_t metal, uint32_t shade, int layMetal, int layGlass);
+/* skrzydło drzwi z ramiaków i płycin, zawias przy x = 0, grubość 2t; okucia osobno, żeby barwa skrzydła ich nie farbowała */
+enum { KXHO_D_CZTERY /* dwie wysokie i dwie niskie płyciny */, KXHO_D_PIEC /* pięć poziomych */, KXHO_D_DWIE /* jedna wysoka, jedna niska */, KXHO_D_SZESC /* sześć, układ z rezydencji */, KXHO_D_N };
+void kxho_leaf(MB *o, int kind, float w, float h, float t, uint32_t c, int layer);
+void kxho_knob(MB *o, float w, float h, float t, uint32_t plate, int layPlate, uint32_t knob, int layKnob);
 int kxho_path(const KxhoPlan *P, float ax, float az, float bx, float bz, float r, float (*pts)[2], int max); /* droga po piętrze między meblami; liczba punktów, 0 = nie ma */
 /* bieg schodów wzdłuż dir (0 +x, 1 -x, 2 +z, 3 -z): z poziomu y na y + rise; poręcz po stronach rail (1 lewa, 2 prawa, patrząc w górę);
  * +4: bieg zabudowany pełną ścianką aż do podłogi po stronach poręczy, +8: także na końcu (parter; wyżej tamtędy wychodzi się z niższego biegu) */

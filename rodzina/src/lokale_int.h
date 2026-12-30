@@ -14,10 +14,10 @@ enum { PK_NIC, PK_KLATKA, PK_HOL, PK_KORYTARZ, PK_SALON, PK_JADALNIA, PK_KUCHNIA
        PK_MAGAZYN, PK_FABRYKA, PK_WARSZTAT, PK_AUTA, PK_NAWA, PK_WIDOWNIA, PK_TARG, PK_STODOLA, PK_PALMY, PK_N };
 /* program budynku */
 enum { PR_NIC, PR_PARTER, PR_DOM, PR_KAMIENICA, PR_SKLEPY, PR_BIURO, PR_HOTEL, PR_URZAD, PR_POLICJA, PR_SZPITAL, PR_SZKOLA, PR_BANK, PR_HALA };
-enum { LF = 24 /* pięter w spisie */, NDOM = 8, NPIE = R_NROOM, NIT = 520, NSIT = 110, NSTY = 14 };
+enum { LF = 24 /* pięter w spisie */, NDOM = 8, NPIE = R_NROOM, NIT = 1000, NSIT = 110, NSTY = 24 };
 #define FLO 1.5f
 
-typedef struct { short md; u8 room, low; float x, y, z, yaw, s; uint32_t tint; } LokIt;      /* mebel: układ planu */
+typedef struct { short md; u8 room, low; float x, y, z, yaw, s; uint32_t tint, tint2; } LokIt;      /* mebel: układ planu */
 enum { SI_KRZESLO, SI_LOZKO, SI_LADA /* sprzedawca */, SI_STOI /* klient, ktoś przy pracy */, SI_KUCHARZ, SI_KANAPA };
 typedef struct { float x, z, yaw, h; u8 kind, room; short grp; int who; } LokSit;              /* miejsce dla człowieka; yaw: dokąd patrzy; grp: wspólny stół */
 typedef struct { float x0, z0, x1, z1, rise; int dir, rail, base; } LokSch;                    /* bieg schodów w górę */
@@ -47,8 +47,8 @@ typedef struct Pietro {
   struct { float x, z, y, r, g, b; int room; } lampa[48]; int nlampa; /* świecące punkty: kinkiety i lampy stojące */
   int towar[KXHO_NROOM];                      /* GD_* + 1 dla sklepu */
   int sign[KXHO_NROOM];
-  GMesh shell, glass, szyb; int hasShell; /* szyb: ściany nad otworem na schody, dopóki wyższe piętro nie stoi */ KxbtMesh meb[KXHO_NROOM]; u8 mebOk[KXHO_NROOM]; int mebRoom;
-  unsigned swiatlo; GMesh klosz; u8 zapal[KXHO_NROOM]; /* podpis policzonego światła, oprawy lamp, ręczny włącznik (0 sam, 1 zapalone, 2 zgaszone) */
+  GMesh shell, glass, szyb; int hasShell; /* szyb: ściany nad otworem na schody, dopóki wyższe piętro nie stoi */ KxbtMesh meb[KXHO_NROOM]; u8 mebOk[KXHO_NROOM], vis[KXHO_NROOM]; /* pokoje, które widać z oka kamery */ int mebRoom;
+  unsigned swiatlo; KxbtMesh klosz; u8 nzyr /* żyrandoli na piętrze */; u8 zapal[KXHO_NROOM]; /* podpis policzonego światła, oprawy lamp, ręczny włącznik (0 sam, 1 zapalone, 2 zgaszone) */
 } Pietro;
 
 extern struct LokStan { Dom dom[NDOM]; Pietro *pie[NPIE]; struct KxLevel *lv; int in, inf; /* dom i piętro gracza albo -1 */ int tagn; } Lk;
@@ -65,9 +65,11 @@ int lok_plan(Dom *D, Pietro *F, int f);      /* pokoje, drzwi, schody, lampy; 0 
 int lok_theme(const Pietro *F, int room);
 /* lokale_meble.c */
 void lok_meble(Pietro *F, int room);         /* rozstawia wyposażenie jednego pokoju (plan i spis) */
+void lok_ludzie_widac(void); /* kto siedzi w pokoju, którego nie widać, ten się nie rysuje */
 void lok_meble_siatka(Pietro *F, int room);  /* jedna siatka z całego pokoju */
 void lok_meble_free(Pietro *F);
 const float *model_bb(int md);
+int lok_polki(int md, float *y, int max);     /* wysokości półek i blatu */
 /* lokale.c */
 Pietro *lok_drzwi_teraz(int *k);             /* drzwi przed graczem */
 /* lokale_ludzie.c */

@@ -40,6 +40,7 @@ typedef struct {
   uint8_t bone, flags, bone2, w2; /* druga kość i jej waga (0..255): miękkie zgięcia */
 } Vert;
 #define VB_BLEND 255 /* bone siatki gruntu: bone2 to druga warstwa tekstury (ta sama w całym trójkącie), w2 jej udział; uv drugiej warstwy = pozycja * 0,5 * mnożnik materiału */
+#define VB_DYE 252 /* bone siatki z materiałem MK_DYE: barwa części A to zwykła barwa wierzchołka, części B to 5-6-5 w bone2 | w2 << 8 (vert_dye) */
 #define VB_WIRE 253 /* bone drutu (mb_wire): oś i kierunek, szerokość liczy shader */
 #define VB_LINE 254 /* bone linii malowanej na jezdni: rysuje ją mb_line */
 
@@ -53,6 +54,8 @@ void mb_reset(MB *b);
  * uva, uvb = położenie obu końców w układzie drogi {lat, s}, takie jak faktury jezdni; us = skala tej faktury, c0, c1 = barwa jezdni na końcach.
  * across = 1: linia biegnie w poprzek (wzdłuż lat). Kreska zajmuje duty okresu P (poniżej 16 jednostek) i zaczyna się w ułamku okresu phase; duty >= 1 = ciągła. yellow: żółta zamiast białej. */
 void mb_line(MB *o, V3 a, V3 b, V3 side, float hw, const float uva[2], const float uvb[2], float us, int layer, uint32_t c0, uint32_t c1, int across, float P, float duty, float phase, int kind);
+void vert_dye(Vert *v, int n, uint32_t a, uint32_t b); /* barwy części A i B siatki VB_DYE; 0 = bez zmiany (inne wierzchołki zostają) */
+void vert_dim(Vert *v, float k); /* przyciemnia wierzchołek; w siatce VB_DYE obie barwy */
 enum { KXL_WHITE, KXL_YELLOW, KXL_RAIL /* wyślizgana stal szyny */, KXL_GROOVE /* rowek przy szynie */ }; /* kind w mb_line; szyna i rowek tylko jako linie ciągłe */
 void mb_wire(MB *o, V3 a, V3 b, float hw); /* cienki drut albo lina bieżącym kolorem: nie rozpada się na kropki w oddali */
 Vert *mb_push(MB *b, int n);
@@ -60,12 +63,13 @@ Vert *mb_push(MB *b, int n);
  * albo powtórzyły. Bryła się nie dziurawi, więc nadaje się też do cieni. out musi być zainicjowane; dopisuje na końcu. */
 void mb_cluster(const MB *in, float cell, MB *out);
 /* wspólne parametry „malowania” kolejnych prymitywów */
-typedef struct { uint32_t col; int layer; float emis; int bone; int flags; float uvs; } Paint;
+typedef struct { uint32_t col; int layer; float emis; int bone; int flags; float uvs; uint32_t dye; /* barwa części B warstwy MK_DYE (col = część A); 0 = zwykła warstwa */ } Paint;
 extern Paint P_; /* bieżący pędzel */
 void mb_paint(uint32_t col, int layer); /* ustawia kolor i warstwę tekstury, zeruje resztę */
 void mb_tri(MB *b, V3 a, V3 c, V3 d, const float *uva, const float *uvc, const float *uvd);
 void mb_quad(MB *b, V3 a, V3 c, V3 d, V3 e, float u0, float v0, float u1, float v1); /* a-c-d-e CCW, uv a=(u0,v1) */
 void mb_quad_world(MB *b, V3 a, V3 c, V3 d, V3 e); /* uv z położenia w świecie * P_.uvs */
+void mb_layer_grain(int layer); /* warstwa ze słojami wzdłuż u (drewno): mb_quad_world, mb_box i mb_rbox kładą je wzdłuż dłuższego boku każdej deski */
 void mb_box(MB *b, V3 mn, V3 mx);                    /* prostopadłościan, uv w skali świata */
 void mb_box_faces(MB *b, V3 mn, V3 mx, int faceMask); /* bity: 1 -x, 2 +x, 4 -y, 8 +y, 16 -z, 32 +z */
 void mb_cyl(MB *b, V3 base, float r0, float r1, float h, int seg, int caps);
@@ -313,6 +317,8 @@ void r_grade(float sat, float warm, float vignette, float flash); /* korekcja ko
 
 /* tekstury: tablica warstw 512x512 + osobne */
 #define TEXSZ 512
+int r_texbc_ok(void);        /* czy karta czyta BC3 (sRGB) i BC5; KX_BC=0/1 wymusza */
+unsigned r_texarray_bc(int layers, int levels, const uint8_t *const *lev, int normals); /* lev[l]: wszystkie warstwy poziomu l pod rząd (kx_bc3 albo kx_bc5) */
 unsigned r_texarray(int layers, const uint8_t *rgba);
 void r_tex_cutout(unsigned arr, int layer, const uint8_t *rgba); /* mipmapy warstwy z testem alfa zachowujące krycie: liście i kraty nie znikają z daleka */ /* RGBA 512x512 x layers */
 unsigned r_texarray_rg(int layers, const uint8_t *rg); /* normalne: RG 512x512 x layers */
@@ -321,6 +327,7 @@ void r_set_world_textures(unsigned arr, unsigned normals);
 #define R_MAXMAT 256
 enum { MK_PLAIN, MK_METAL, MK_SKIN, MK_CLOTH, MK_HAIR, MK_ROAD /* jezdnia: śnieg zamienia się w breję */,
        MK_GROUND = 8 /* chodnik, żwir, ziemia: mogą na nich stać kałuże (na MK_ROAD też) */,
+       MK_DYE = 12 /* mebel, obicie, sprzęt barwiony w grze: faktura sprowadzona do średniej 0.5, alfa = część (0.65..1 A, 0..0.35 B) razem z połyskiem; wierzchołki VB_DYE */,
        MK_LEAF = 11 /* liść drzewa zrzucającego liście: barwę i gęstość zmienia pora roku; bez VF_FOLIAGE = liść leżący na ziemi */,
        MK_EYE = 10 /* gałka oczna: atlas 2 x 2 tęczówek w rzucie od przodu, mokry odblask i wklęsła tęczówka */,
        MK_FACADE = 9 /* ściana z oknami na odległość: 8 x 8 okien na jednostkę uv (faktura może mieć ich mniej), alfa = szyba; rolety i światła w oknach losuje shader */,

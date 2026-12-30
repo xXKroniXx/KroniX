@@ -770,6 +770,9 @@ static void ped_walk(Ped *p, float dt) {
   if (d > p->lastD - sp * dt * 0.2f) { p->stuckT += dt; if (p->stuckT > 1.4f) { p->stuckT = 0; p->shift = p->shift > 0 ? -0.3f : 0.3f; p->side = -p->side; if (++p->jam > 2) { p->jam = 0; p->ghost = 1.0f; } } } else if (p->stuckT > 0) p->stuckT -= dt * 0.5f;
   p->lastD = d;
   ped_go(p, vx, vz, sp, dt);
+  if (!p->far && p->panicT <= 0 && wk_kind(p->x, p->z) == WK_ROAD) { /* tłum zepchnął go z pasów albo z krawężnika: wraca bokiem na swoją linię */
+    float e = (p->z - az) * sx - (p->x - ax) * sz, k = CLAMP(e, -2.0f * dt, 2.0f * dt); p->x += sz * k; p->z -= sx * k;
+  }
   /* drobne odruchy w marszu */
   if (!p->far && p->panicT <= 0 && (p->gestT -= dt) < 0) {
     p->gestT = 14 + rnd(300) / 10.0f;
@@ -1183,6 +1186,7 @@ void people_in_act(int i, int clip, int prop, int how) { /* how: 0 stoi (klip ca
   Ped *p = &peds[i]; p->clip = how == 2 ? -1 : clip; p->prop = prop; p->lie = how == 1; int g = how == 2 ? clip : -1; if (g >= 0 || p->gest) { human_gesture(&p->an, g, 1); p->gest = g >= 0; }
 }
 int people_in_front(float r) { Ped *p = ped_front(r); return p && p->rail ? (int)(p - peds) : -1; }
+void people_in_hid(int i, int hid) { peds[i].hid = (u8)(hid != 0); }
 void people_in_role(int i, const char *r) { peds[i].rola = r; }
 int people_in_sex(int i) { return peds[i].sex; }
 void people_in_name(int i, char *b, int n) { ped_name(&peds[i], b, n); }
@@ -1336,14 +1340,14 @@ void people_update(float dt) {
       Ped *p = &peds[i]; if (!p->alive || p->st == P_DOWN || p->spot >= 0 || p->rail) continue;
       int c = wk_kind(p->x, p->z), k = p->st == P_WAIT ? 4 : c == WK_ZEBRA ? 1 : c == WK_ROAD ? p->panicT > 0 ? 5 : 2 : p->st != P_DOOR && (wk_wall(p->x, p->z) || (Mi && kxc_overlap(city_coll(), p->x, p->z, 0.02f, KXC_SOLID))) ? 3 : 0;
       n[k]++;
-      if ((k == 2 || k == 3) && W.time % 30 == 0) fprintf(stderr, "pieszy %d: %s %.1f,%.1f st %d\n", i, k == 2 ? "na jezdni" : "w murze", p->x, p->z, p->st);
+      if ((k == 2 || k == 3) && W.time % 10 == 0) fprintf(stderr, "pieszy %d: %s %.1f,%.1f st %d ip %d/%d cel %.1f,%.1f skad %.1f,%.1f krok w bok %.2f przejscie %d dalej %d akt %d daleki %d\n", i, k == 2 ? "na jezdni" : "w murze", p->x, p->z, p->st, p->ip, p->np, p->ip < p->np ? p->path[p->ip].x : 0, p->ip < p->np ? p->path[p->ip].z : 0, p->px, p->pz, p->shift, p->cross, p->more, p->act, p->far);
     }
     if (W.time % 600 == 0) { float t = 0; for (int i = 0; i < 6; i++) t += n[i]; fprintf(stderr, "piesi: chodnik %.1f%% pasy %.1f%% jezdnia %.2f%% mur %.2f%% czeka %.1f%% ucieka po jezdni %.1f%%\n", 100 * n[0] / t, 100 * n[1] / t, 100 * n[2] / t, 100 * n[3] / t, 100 * n[4] / t, 100 * n[5] / t); }
   }
 }
 
 static void look_hid(int i) { /* kto stoi za domami: po kilku na klatkę, z zapasem na boki, żeby wyszedł zza rogu już narysowany */
-  Ped *p = &peds[i]; V3 c = g_camPos; p->hid = 0; if (!p->alive || p->spot >= 0 || p->rail || c.y > world_ground(c.x, c.z) + 2.6f) return;
+  Ped *p = &peds[i]; V3 c = g_camPos; if (p->alive && p->rail && p->in) return; /* wnętrza liczą to same */ p->hid = 0; if (!p->alive || p->spot >= 0 || p->rail || c.y > world_ground(c.x, c.z) + 2.6f) return;
   float dx = p->x - c.x, dz = p->z - c.z, d = sqrtf(dx * dx + dz * dz), k = 1.6f / (d + 0.01f); if (d < 7 || tile_blocks_sight(tile_at((int)floorf(c.x), (int)floorf(c.z)))) return;
   p->hid = !world_los(c.x, c.z, p->x, p->z) && !world_los(c.x, c.z, p->x - dz * k, p->z + dx * k) && !world_los(c.x, c.z, p->x + dz * k, p->z - dx * k);
 }
