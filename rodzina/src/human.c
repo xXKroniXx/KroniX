@@ -36,12 +36,12 @@ static const CharParam CP[] = {
   {"lucia",   SK, C(0x16,0x12,0x14), HAT_NONE, 0,0, TOP_DRESS, C(0xa8,0x1e,0x30), C(0x7a,0x14,0x22), 0, 0, C(0xa8,0x1e,0x30), BLK, 0,0,0,1,0},
   {"sean",    SK, C(0xc8,0x5a,0x2a), HAT_FEDORA, C(0x1e,0x40,0x2c), C(0x0e,0x20,0x16), TOP_SUIT, C(0x1e,0x44,0x2e), C(0x14,0x30,0x20), C(0xe8,0xb0,0x30), C(0xf0,0xf0,0xf0), C(0x1e,0x44,0x2e), BLK, 0,0,1,0,0},
   {"paddy",   SK, C(0xc8,0x5a,0x2a), HAT_CAP,    C(0x2a,0x4a,0x30), C(0x1a,0x30,0x20), TOP_VEST, C(0x7a,0x7a,0x82), C(0x2a,0x2a,0x30), 0, C(0xd8,0xd0,0xc0), C(0x4a,0x4a,0x52), BLK, 1,0,2,0,0},
-  {"doyle",   SK, C(0x5a,0x3a,0x28), HAT_POLICE, C(0x1c,0x24,0x4a), C(0xe8,0xb0,0x30), TOP_UNIFORM, C(0x22,0x2c,0x5a), C(0x16,0x1e,0x40), 0, C(0xe8,0xb0,0x30), C(0x16,0x1e,0x40), BLK, 1,0,2,0,0},
+  {"doyle",   SK, C(0x5a,0x3a,0x28), HAT_POLICE, C(0x18,0x1c,0x2c), C(0xe8,0xb0,0x30), TOP_UNIFORM, C(0x1c,0x21,0x34), C(0x16,0x1a,0x2a), 0, C(0xe8,0xb0,0x30), C(0x16,0x1e,0x40), BLK, 1,0,2,0,0},
   {"walsh",   SK, C(0x5a,0x3a,0x28), HAT_FEDORA, C(0x6a,0x52,0x3a), C(0x2a,0x1e,0x14), TOP_COAT, C(0xb0,0x94,0x6a), C(0x8a,0x70,0x4e), C(0x5a,0x2a,0x2a), C(0xe0,0xe0,0xe0), C(0x4a,0x40,0x38), BLK, 0,0,1,0,0},
-  {"gliniarz",SK, C(0x5a,0x3a,0x28), HAT_POLICE, C(0x1c,0x24,0x4a), C(0xb8,0xb8,0xc0), TOP_UNIFORM, C(0x26,0x32,0x66), C(0x1a,0x24,0x4c), 0, C(0xb8,0xb8,0xc0), C(0x1a,0x24,0x4c), BLK, 0,0,1,0,0},
-  {"gliniarz2",SK, C(0x3a,0x30,0x2a), HAT_POLICE, C(0x1c,0x24,0x4a), C(0xb8,0xb8,0xc0), TOP_UNIFORM, C(0x26,0x32,0x66), C(0x1a,0x24,0x4c), 0, C(0xb8,0xb8,0xc0), C(0x1a,0x24,0x4c), BLK, 0,0,1,0,0},
-  {"gliniarz3",SK, C(0x2a,0x1c,0x14), HAT_POLICE, C(0x1c,0x24,0x4a), C(0xb8,0xb8,0xc0), TOP_UNIFORM, C(0x26,0x32,0x66), C(0x1a,0x24,0x4c), 0, C(0xb8,0xb8,0xc0), C(0x1a,0x24,0x4c), BLK, 0,0,1,0,0},
-  {"gliniarz4",SK, C(0x8a,0x5a,0x30), HAT_POLICE, C(0x1c,0x24,0x4a), C(0xb8,0xb8,0xc0), TOP_UNIFORM, C(0x26,0x32,0x66), C(0x1a,0x24,0x4c), 0, C(0xb8,0xb8,0xc0), C(0x1a,0x24,0x4c), BLK, 0,0,1,0,0},
+  {"gliniarz",SK, C(0x5a,0x3a,0x28), HAT_POLICE, C(0x18,0x1c,0x2c), C(0xb8,0xb8,0xc0), TOP_UNIFORM, C(0x1e,0x24,0x38), C(0x18,0x1d,0x2e), 0, C(0xb8,0xb8,0xc0), C(0x1b,0x20,0x32), BLK, 0,0,1,0,0},
+  {"gliniarz2",SK, C(0x3a,0x30,0x2a), HAT_POLICE, C(0x18,0x1c,0x2c), C(0xb8,0xb8,0xc0), TOP_UNIFORM, C(0x1e,0x24,0x38), C(0x18,0x1d,0x2e), 0, C(0xb8,0xb8,0xc0), C(0x1b,0x20,0x32), BLK, 0,0,1,0,0},
+  {"gliniarz3",SK, C(0x2a,0x1c,0x14), HAT_POLICE, C(0x18,0x1c,0x2c), C(0xb8,0xb8,0xc0), TOP_UNIFORM, C(0x1e,0x24,0x38), C(0x18,0x1d,0x2e), 0, C(0xb8,0xb8,0xc0), C(0x1b,0x20,0x32), BLK, 0,0,1,0,0},
+  {"gliniarz4",SK, C(0x8a,0x5a,0x30), HAT_POLICE, C(0x18,0x1c,0x2c), C(0xb8,0xb8,0xc0), TOP_UNIFORM, C(0x1e,0x24,0x38), C(0x18,0x1d,0x2e), 0, C(0xb8,0xb8,0xc0), C(0x1b,0x20,0x32), BLK, 0,0,1,0,0},
   {"zbir",    SK, C(0x1a,0x16,0x14), HAT_FEDORA, C(0x1a,0x18,0x20), C(0x0a,0x0a,0x0e), TOP_SUIT, C(0x2a,0x28,0x32), C(0x1c,0x1a,0x22), C(0x1c,0x1a,0x22), C(0xd8,0xd8,0xd8), C(0x2a,0x28,0x32), BLK, 0,0,1,0,0},
   {"zbir2",   SK, C(0xb8,0x6a,0x3a), HAT_CAP,    C(0x2a,0x4a,0x30), C(0x1a,0x30,0x20), TOP_VEST, C(0x8a,0x8a,0x92), C(0x3a,0x2e,0x24), 0, C(0xd8,0xd0,0xc0), C(0x4a,0x44,0x3e), BLK, 0,0,1,0,0},
   {"dokowiec",SK2, C(0x4a,0x30,0x20), HAT_CAP,   C(0x2a,0x3a,0x6a), C(0x1a,0x24,0x4a), TOP_SHIRT, C(0x9a,0x5a,0x3a), C(0x7a,0x44,0x2a), 0, 0, C(0x2a,0x32,0x5a), BLK, 0,1,2,0,0},
@@ -104,12 +104,12 @@ static const CharParam *cparam(int t) { return t == dressT ? &DP : t < NCP ? &CP
 #define PQ (1.0f / 24000.0f)
 typedef struct { int nv; int16_t *pos, *uv; int8_t *nrm; uint8_t *slot, *fab, *sh, *b0, *b1, *b2, *w2, *ed, *s4; uint16_t *ix[3]; int ni[3]; } Part; /* b0: kość z pliku (wybór części), s4: trzecia i czwarta kość z wagami */
 typedef struct { char key[49]; V3 piv[NBONES]; Part p; float boot, bootW, lap; } Outfit;
-/* kości skóry: 24 ciała, półobroty 12 stawów, skręt przedramion (w połowie i przy nadgarstku), palce lewe i prawe (15 kości i 15 półobrotów) */
-enum { B_HALF = NBONES, B_TWIST = 36, B_FING_L = 40, B_FING_R = 70, NSKIN = 100 };
+/* kości skóry: 24 ciała, półobroty 12 stawów, skręt przedramion (w połowie i przy nadgarstku), gałki oczne, palce lewe i prawe (15 kości i 15 półobrotów) */
+enum { B_HALF = NBONES, B_TWIST = 36, B_EYE_L = 40, B_EYE_R, B_FING_L = 42, B_FING_R = 72, NSKIN = 102 }; /* w pliku palce zaczynają się od 40 (bez oczu) */
 #define FMM (1 / 1900.0f) /* milimetr w jednostkach ciała */
 /* dłoń danej budowy ciała: opis stawów (prawa, układ ciała w spoczynku), środek pięści, chwyty prętów o różnej grubości i wieńca kierownicy */
 typedef struct { char key[9]; V3 gc; float f[203], size; KxHandRig g; KxBarGrip bar[2][26], wheel; uint8_t barOk[2][26]; V3 pinch, cig, cigD; } Hand; /* pinch: między kciukiem a wskazującym, cig: między wskazującym a środkowym */
-typedef struct { GMesh lod[3]; V3 piv[NBONES]; int outfit, face, hand, cane; float scale, blink; unsigned portrait; Part acc; int16_t *hpos; int8_t *hnrm; uint8_t *hsh; } HType;
+typedef struct { GMesh lod[3]; V3 piv[NBONES]; int outfit, face, hand, cane; float scale, blink, eyeX; unsigned portrait, seed; Part acc; int16_t *hpos; int8_t *hnrm; uint8_t *hsh; } HType;
 static HType HT[sizeof(CP) / sizeof(CP[0]) + NVAR];
 /* głowy mieszkańców (x_<budowa>_<nr><rasa><wiek><kapelusz>): nie są postaciami, tylko materiałem dla human_variant */
 #define NXH 128
@@ -124,6 +124,7 @@ static uint8_t *HB1, *HB2, *HW2;
 static uint16_t *HIX[3];
 static int HNI[3];
 
+static int portraitPass;
 static const uint8_t *rd, *rdEnd;
 static uint32_t rd32(void) { uint32_t v = rd[0] | rd[1] << 8 | rd[2] << 16 | (uint32_t)rd[3] << 24; rd += 4; return v; }
 static void rdV3(V3 *v, int n) { memcpy(v, rd, sizeof(V3) * (size_t)n); rd += sizeof(V3) * (size_t)n; }
@@ -145,6 +146,7 @@ static void rd_part(Part *p) {
   p->slot = (uint8_t *)rd8(n, 1); p->fab = (uint8_t *)rd8(n, 1); p->sh = (uint8_t *)rd8(n, 1);
   p->b1 = (uint8_t *)rd8(n, 1); p->b2 = (uint8_t *)rd8(n, 1); p->w2 = (uint8_t *)rd8(n, 1); p->ed = (uint8_t *)rd8(n, 1);
   p->s4 = (uint8_t *)rd8(n, 4); p->b0 = (uint8_t *)malloc((size_t)n + 1); memcpy(p->b0, p->b1, (size_t)n);
+  for (int i = 0; i < n; i++) { uint8_t *s = p->s4 + i * 4; if (p->b1[i] >= 40) p->b1[i] += 2; if (p->b2[i] >= 40) p->b2[i] += 2; if (s[2] && s[0] >= 40) s[0] += 2; if (s[3] && s[1] >= 40) s[1] += 2; }
   for (int k = 0; k < 3; k++) { p->ni[k] = (int)rd32(); p->ix[k] = (uint16_t *)rd16(p->ni[k], 1); }
 }
 /* rodzic, górna, dolna, końcowa kość każdej kończyny; ten sam układ mają półobroty: B_HALF + kończyna * 3 + staw */
@@ -158,7 +160,8 @@ static void skin_joints(Part *p, const V3 *piv) {
       V3 a = piv[k ? B_ARM_R : B_ARM_L]; float d = v3len(v3(p->pos[i * 3] * PQ - a.x, p->pos[i * 3 + 1] * PQ + 0.035f - a.y, p->pos[i * 3 + 2] * PQ - a.z)), m = 215 * fmaxf(0, fminf(1, (0.17f - d) / 0.06f));
       if (p->sh[i] < m) p->sh[i] = (uint8_t)m;
     }
-    uint8_t *s = p->s4 + i * 4; int b[4] = {p->b1[i], p->b2[i], s[0], s[1]}; float w[4] = {(float)(255 - p->w2[i] - s[2] - s[3]), p->w2[i], s[2], s[3]};
+    uint8_t *s = p->s4 + i * 4; if (!s[2] && !s[3] && (s[0] || s[1])) continue; /* zarost, brwi, rzęsy: zamiast kości numer kształtu mimiki */
+    int b[4] = {p->b1[i], p->b2[i], s[0], s[1]}; float w[4] = {(float)(255 - p->w2[i] - s[2] - s[3]), p->w2[i], s[2], s[3]};
     int id[12], n = 0; float ww[12];
 #define PUT(B, W_) do { float w_ = (W_); int b_ = (B), k_ = 0; if (w_ > 0.01f) { while (k_ < n && id[k_] != b_) k_++; if (k_ == n) { id[n] = b_; ww[n++] = 0; } ww[k_] += w_; } } while (0)
     for (int k = 0; k < 4; k++) for (int m = k + 1; m < 4; m++) if (w[k] > 0 && w[m] > 0 && b[k] < NBONES && b[m] < NBONES) for (int l = 0; l < 4; l++) for (int j = 0; j < 3; j++) {
@@ -225,10 +228,12 @@ static int one_of(const CharParam *p, const char *list) { /* " a b c " */
 /* paleta postaci: barwa, warstwa tekstury i zagęszczenie uv na slot */
 enum { SL_SKIN, SL_HAIR, SL_TOP, SL_TOP2, SL_TIE, SL_SHIRT, SL_PANTS, SL_SHOES, SL_BLACK, SL_METAL, SL_EYE, SL_TEETH, SL_WHITE, SL_HAT, SL_BAND, SL_EMBER, SL_WOOD, SL_RED, SL_N };
 typedef struct { uint32_t col[SL_N]; uint32_t skin; float hairTone; int cloth; float clothUv, clothK; } Pal;
-/* barwniki sprzed wojny: wełna i filc są przygaszone, jaskrawe kolory z palety schodzą w stronę szarości */
+/* barwniki sprzed wojny: im czystszy kolor w palecie, tym mocniej schodzi w stronę ciemnej, ciepłej wełny; biel zostaje bielą */
 static uint32_t dye(uint32_t c, float k) {
   float r = (float)((c >> 16) & 255), g = (float)((c >> 8) & 255), b = (float)(c & 255), l = r * 0.35f + g * 0.45f + b * 0.20f;
-  return 0xFF000000u | (uint32_t)(r + (l - r) * k) << 16 | (uint32_t)(g + (l - g) * k) << 8 | (uint32_t)(b + (l - b) * k);
+  float mx = fmaxf(r, fmaxf(g, b)), sat = mx > 1 ? (mx - fminf(r, fminf(g, b))) / mx : 0, q = fminf(0.85f, k + sat * 0.34f), d = 1 - 0.30f * fminf(1, sat * 1.6f) * k * 2;
+  r = (r + (l - r) * q) * d; g = (g + (l - g) * q) * d * 0.985f; b = (b + (l - b) * q) * d * 0.95f;
+  return 0xFF000000u | (uint32_t)r << 16 | (uint32_t)g << 8 | (uint32_t)b;
 }
 
 static void palette(const CharParam *p, Pal *o) {
@@ -249,12 +254,13 @@ static void palette(const CharParam *p, Pal *o) {
   c[SL_WHITE] = 0xFFF2EFE8; c[SL_HAT] = p->hat == HAT_TOQUE ? 0xFFF2F2F2 : p->hatc; c[SL_BAND] = p->band ? p->band : shade(p->hatc, 0.5f);
   c[SL_EMBER] = 0xFFFF7A30; c[SL_WOOD] = 0xFF4A2C1A; c[SL_RED] = 0xFF8A3A34;
   { static const uint8_t S[] = {SL_TOP, SL_TOP2, SL_PANTS, SL_HAT, SL_BAND, SL_TIE};
-    for (int i = 0; i < 6; i++) c[S[i]] = dye(c[S[i]], S[i] == SL_TIE ? 0.14f : 0.36f); }
+    for (int i = 0; i < 6; i++) c[S[i]] = dye(c[S[i]], S[i] == SL_TIE ? 0.34f : female ? 0.34f : 0.42f); }
   int r = (int)((p->hair >> 16) & 255), b = (int)(p->hair & 255);
   float l = lum(p->hair);
   o->hairTone = r - b > 0x28 ? fminf(0.5f, 0.08f + l * 0.75f) : l < 0.25f ? 0.04f : 0.5f + fminf(0.5f, l * 0.55f);
   o->cloth = L_CLOTH; o->clothUv = 3.4f; o->clothK = 1.05f;
   if (female) { o->cloth = L_LINEN; o->clothUv = 8; }
+  if (p->top == TOP_UNIFORM || p->top == TOP_CASSOCK) { o->cloth = L_LINEN; o->clothUv = 9; o->clothK = 0.95f; } /* gładka, gęsta wełna mundurowa */
   if (one_of(p, " don mafioso lucky sal nico fabrizio kane ")) { o->cloth = L_PINSTRIPE; o->clothUv = 3; o->clothK = 1.35f; }
   if (one_of(p, " walsh santo pan russo paddy bronek elegant pan3 menel sean ")) { o->cloth = L_HERRINGBONE; o->clothUv = 2.6f; o->clothK = 1.15f; }
   if (one_of(p, " feliks pan2 gino zbir2 agent robotnik ")) { o->cloth = L_TWEED; o->clothUv = 2.6f; o->clothK = 1.15f; }
@@ -271,11 +277,11 @@ static void put_vert(Vert *v, const Part *p, int i, const Pal *pal) {
   int L = L_CLOTH;
   switch (f) {
     case FB_SKIN: L = L_SKIN; break;
-    case FB_MAIN: L = s == SL_HAT ? (lum(c) > 0.12f && pal->cloth != L_PINSTRIPE ? pal->cloth : L_CLOTH) : pal->cloth; if (lum(c) > 0.62f) { L = L_LINEN; uvs = 7; k *= 1.05f; break; } uvs = L == L_CLOTH ? 3.4f : pal->clothUv; k *= L == L_CLOTH ? 1.05f : pal->clothK; break;
+    case FB_MAIN: L = s == SL_HAT ? ((lum(c) > 0.12f || pal->cloth == L_LINEN) && pal->cloth != L_PINSTRIPE ? pal->cloth : L_CLOTH) : pal->cloth; if (lum(c) > 0.62f) { L = L_LINEN; uvs = 7; k *= 1.05f; break; } uvs = L == L_CLOTH ? 3.4f : pal->clothUv; k *= L == L_CLOTH ? 1.05f : pal->clothK; break;
     case FB_PLAIN: uvs = 3.4f; if (lum(c) > 0.62f) { L = L_LINEN; uvs = 7; } break;
     case FB_FINE: L = L_LINEN; uvs = 9; k *= 1.06f; break;
-    case FB_LEATHER: L = L_LEATHER; uvs = 2; if (s == SL_SHOES || s == SL_BLACK) k *= 1.7f; if (s == SL_WHITE) L = L_WHITE; break;
-    case FB_METAL: L = L_BRASS; break;
+    case FB_LEATHER: L = L_LEATHER; uvs = 9; if (s == SL_SHOES || s == SL_BLACK) k *= s == SL_BLACK ? 1.15f : 1.6f; if (s == SL_WHITE) L = L_WHITE; break;
+    case FB_METAL: L = ((c >> 16) & 255) < (c & 255) + 24 ? L_CHROME : L_BRASS; break;
     case FB_HAIR: L = L_HAIR; k *= 1.15f; break;
     case FB_EYE: L = L_EYES; break;
   }
@@ -295,6 +301,7 @@ static void build_type(int t) {
   palette(cparam(t), &pal);
   int nv = nHV + o->nv + a->nv;
   Vert *v = (Vert *)malloc(sizeof(Vert) * (size_t)nv); uint8_t *s4 = (uint8_t *)calloc((size_t)nv, 4); memcpy(s4 + nHV * 4, o->s4, (size_t)o->nv * 4); memcpy(s4 + (nHV + o->nv) * 4, a->s4, (size_t)a->nv * 4);
+  for (int i = 0; i < nHV; i++) { s4[i * 4] = (uint8_t)((i + 1) & 255); s4[i * 4 + 1] = (uint8_t)((i + 1) >> 8); } /* numer kształtu mimiki (r_face) */
   uint8_t tone = (uint8_t)(pal.hairTone * 255);
   for (int i = 0; i < nHV; i++) {
     Vert *q = &v[i];
@@ -397,6 +404,7 @@ static int skin_bones(const HType *h, M4 *b, const float (*ang)[KXSK_ANG]) {
   const V3 *pv = h->piv; const Hand *H = &HD[h->hand];
   for (int k = 0; k < 2; k++) { const KxArmBones *a = &ARMB[k]; kxsk_twist(&b[a->fore], &b[a->hand], pv[a->fore], pv[a->hand], &b[B_TWIST + 2 * k], &b[B_TWIST + 2 * k + 1]); }
   for (int l = 0; l < 4; l++) for (int j = 0; j < 3; j++) { int c = LIMB[l][j + 1]; b[B_HALF + l * 3 + j] = kxsk_half(l < 2 && j == 2 ? &b[B_TWIST + 2 * l + 1] : &b[LIMB[l][j]], &b[c], pv[c]); }
+  b[B_EYE_L] = b[B_EYE_R] = b[B_HEAD];
   if (!ang) return B_FING_L;
   for (int k = 0; k < 2; k++) { KxHandPose p; kxsk_pose(&H->g, ang[k], &p); kxsk_fingers(&H->g, &p, &b[ARMB[k].hand], !k, &b[k ? B_FING_R : B_FING_L]); }
   return NSKIN;
@@ -418,6 +426,7 @@ static int fingers(HumanAnim *st, float (*a)[KXSK_ANG]) {
 }
 
 /* grupa ruchu: z niej losowany jest chód, postawa i gesty */
+#include "twarz.h"
 int human_group(int t) {
   static const char *const G[HG_COUNT] = {"", " zbir zbir2 mafioso ochroniarz triada dokowiec bokser bokser2 marynarz bosman gino sean ", " don kane lucky sal russo silvio walsh kessler ", " feliks fabrizio sedzia mickey bronek ",
     " lucia pani pani2 pani3 dolores flapper zoska ", " helena mama ", " gazeciarz ", "", " doyle gliniarz gliniarz2 gliniarz3 gliniarz4 agent ", " robotnik robotnik2 piekarz kelner barman santo janek paddy ", " menel "};
@@ -465,16 +474,17 @@ void humans_build(void) {
     rdV3(h->piv, NBONES);
     h->hpos = (int16_t *)rd16(nHV, 3); h->hnrm = (int8_t *)rd8(nHV, 3); h->hsh = (uint8_t *)rd8(nHV, 1);
     rd_part(&h->acc); skin_joints(&h->acc, h->piv);
+    { float ex = 0; int en = 0; Part *q = &h->acc; for (int v = 0; v < q->nv; v++) if (q->fab[v] == FB_EYE) { int r = q->pos[v * 3] < 0; q->b1[v] = q->b2[v] = (uint8_t)(r ? B_EYE_R : B_EYE_L); q->w2[v] = 0; ex += fabsf(q->pos[v * 3] * PQ); en++; } h->eyeX = en ? ex / en : 0.0159f; }
     uint32_t hs = 2166136261u;
     for (const char *q = nm; *q; q++) hs = (hs ^ (uint8_t)*q) * 16777619u;
     h->scale = 0.985f + ((hs >> 8) & 255) / 255.0f * 0.035f; /* wzrost: każdy trochę inny */
     if (!strcmp(nm, "vincenzo")) h->scale = 1;
-    h->blink = (hs & 1023) / 1023.0f * 7; h->cane = !strcmp(nm, "fabrizio") || !strcmp(nm, "kane") || !strcmp(nm, "elegant");
+    h->blink = (hs & 1023) / 1023.0f * 7; h->seed = hs >> 3; h->cane = !strcmp(nm, "fabrizio") || !strcmp(nm, "kane") || !strcmp(nm, "elegant");
   }
   nHand = (int)rd32();
   for (int i = 0; i < nHand && i < 8; i++) { rd_hand(&HD[i]); hand_points(&HD[i]); }
   if (rd != rdEnd) fprintf(stderr, "ludzie.bin: niezgodny rozmiar\n");
-  kx_jpg_free(b);
+  kx_jpg_free(b); face_load();
   for (int t = 0; t < NCP; t++) {
     if (!HT[t].hpos) { fprintf(stderr, "ludzie.bin: brak postaci %s\n", CP[t].name); continue; }
     HT[t].hand = hand_of(HT[t].outfit);
@@ -705,7 +715,8 @@ static void body_solve(int type, const KxStance *b, const M4 *car, HumanAnim *st
     V3 e = m4_point(bones[g[1]], piv[g[2]]); float ry = -(b->footYaw[k] - b->yaw) + sg * 0.10f, rx = b->footPitch[k];
     bones[g[2]] = m4_mul(m4_translate(e.x, e.y, e.z), m4_mul(m4_roty(ry), m4_mul(m4_rotx(rx), m4_translate(-piv[g[2]].x, -piv[g[2]].y, -piv[g[2]].z))));
     M4 rel = m_rel(&bones[B_PELVIS], &bones[g[0]]); float q[4]; static const float I[4] = {0, 0, 0, 1}; kxsk_quat(&rel, q); if (q[3] < 0) for (int i = 0; i < 4; i++) q[i] = -q[i];
-    kxq_nlerp(I, q, 0.82f + 0.15f * b->seat, q); bones[g[3]] = m4_mul(bones[B_PELVIS], kxq_mat(q, piv[g[3]]));
+    kxq_nlerp(I, q, 0.82f + 0.15f * b->seat, q); float zs = 1 - 0.10f * b->seat, xs = zs, ys = 1 - 0.25f * b->seat; V3 pv = piv[g[3]]; /* spódnica siedzącej osoby opada na uda i podciąga się do kolan */
+    bones[g[3]] = m4_mul(bones[B_PELVIS], m4_mul(kxq_mat(q, pv), m4_mul(m4_translate(pv.x * (1 - xs), pv.y * (1 - ys), pv.z * (1 - zs)), m4_scale(xs, ys, zs))));
   }
   /* ręce: palce zamykają się na drążku, dłoń przetacza się po nim tak, żeby nadgarstek był prosto, łokieć nisko i szeroko */
   Hand *H = &HD[h->hand]; float edt = st ? g_time - st->elbT : 0; if (st) { if (edt < 0) edt = 1; st->elbT = g_time; }
@@ -773,7 +784,7 @@ void human_body(int type, const KxStance *b, const M4 *car, const M4 *pre, Human
   if (eye) { /* głowa znika w kołnierzu */
     V3 q = piv[B_NECK];
     M4 z = m4_mul(m4_translate(q.x, q.y - 0.03f, q.z - 0.02f), m4_mul(m4_scale(0.001f, 0.001f, 0.001f), m4_translate(-q.x, -q.y, -q.z)));
-    static const int HB[] = {B_NECK, B_HEAD, B_HAIR, B_JAW, B_LID};
+    static const int HB[] = {B_NECK, B_HEAD, B_HAIR, B_JAW, B_LID, B_EYE_L, B_EYE_R};
     for (unsigned i = 0; i < sizeof HB / sizeof HB[0]; i++) bones[HB[i]] = m4_mul(bones[B_CHEST], z);
     if (eye > 1) bones[B_CHEST] = chestZ;
     else if (g_body_noarms) bones[B_CHEST] = m4_mul(bones[B_CHEST], m4_mul(m4_translate(0, -0.02f, -0.11f), m4_scale(1, 1, 0.35f))); /* w aucie tak samo: kieszonka i klapy nie wiszą przed oczami */
@@ -783,6 +794,7 @@ void human_body(int type, const KxStance *b, const M4 *car, const M4 *pre, Human
   if (pre) model = m4_mul(*pre, model);
   if (eye) r_near_cut(0.115f);
   if (QA.on && !noarm && nb > B_FING_L) qa_add(h, bones, nb, o.ang);
+  if (!eye) { HumanPose fp; memset(&fp, 0, sizeof fp); fp.anim = AN_BODY; fp.talk = talk; fp.st = st; V3 c = m4_point(model, piv[B_HEAD]), dd = v3sub(c, g_camPos); face_apply(h, &fp, st, bones, &model, 0, v3dot(dd, dd)); }
   draw_skin(&h->lod[lod], &model, bones, nb, 0);
   if (eye) r_near_cut(0);
 }
@@ -810,7 +822,6 @@ void human_body_drop(int type, const KxStance *b, const M4 *car, HumanAnim *st, 
   M4 bones[NBONES]; BodyOut o; body_solve(type, b, car, NULL, 0, bones, &o); ruch_drop_pose(st, type, bones, &o.root, vel, fall);
 }
 
-static int portraitPass;
 /* palce, gdy dłoń niczego nie trzyma: w spoczynku lekko zgięte, w biegu na wpół zaciśnięte, w rozmowie żywsze, przy fortepianie grają */
 static void hand_rest(const HumanPose *p, int rag, float (*a)[KXSK_ANG]) {
   int f = rag ? 0 : ruch_fists(p); float t = (p->st ? g_time : p->t) + p->seed * 3;
@@ -932,6 +943,7 @@ void human_draw(int type, float x, float y, float z, float yaw, const HumanPose 
   int nb = skin_bones(h, bones, fingers(portraitPass ? NULL : pose->st, ang) && (lod < 1 || (lod < 2 && (armed || crate || prop || ps.anim == AN_CLIP || ps.anim == AN_AIM))) ? (const float (*)[KXSK_ANG])ang : NULL);
   if (QA.on == 1 || (QA.on && nb > B_FING_L)) qa_add(h, bones, nb, ang); /* dłoń w spoczynku ma krótszą drogę bez kości palców */
   if (QA.on == 1) return;
+  if (lod < 2 || portraitPass) face_apply(h, &ps, pose->st, bones, &model, rag, d2);
   draw_skin(&h->lod[lod], &model, bones, nb, tint);
   if (armed) { M4 g = m4_mul(model, gun); r_draw(gun_mesh(w, lod > 0), &g, tint); }
   if (prop) hand_prop_draw(ps.prop, &model, pm, tint);

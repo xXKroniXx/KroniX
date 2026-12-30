@@ -55,7 +55,7 @@ typedef struct {
   uint8_t hid; /* zasłonięty domami: nie rysuje się */ int far, skip; float slack; /* daleko w głębi ulicy: prosty krok co kilka klatek, bez rozsuwania się i odruchów */
   int side, jam; float ghost; /* strona omijania; zakleszczony: przez chwilę przeciska się na wprost */
   HairState hair; float prevAng; HumanAnim an; HumanStyle style; const char *rola; /* zajęcie we wnętrzu zamiast zawodu: kelner, barman */
-  uint8_t act, actMv, once, lookAt; float runV, clipT, sayT, lookX, lookZ, ax, az; /* scenka: act 1 gra, 2 spłoszony, 3 na muszce; runV: własne tempo biegu; ax, az: dokąd liczona była droga */
+  uint8_t act, actMv, once, lookAt; float runV, clipT, sayT, sayT0, sayK, lookX, lookZ, ax, az; const char *say; int8_t sayMood; /* scenka: act 1 gra, 2 spłoszony, 3 na muszce; runV: własne tempo biegu; ax, az: dokąd liczona była droga */
   uint8_t kind, job, sex, umbr, lie /* leży na wznak */, in /* we wnętrzu domu */, rail /* 1 stoi, 2 idzie, 3 siedzi */, high; /* high: nad ulicą, wysokość w yy */
 } Ped;
 static Ped peds[MAXP];
@@ -1217,7 +1217,7 @@ void people_act_face(int i, float x, float z, float dt) { Ped *p = &peds[i]; if 
 void people_act_look(int i, float x, float z, float t) { Ped *p = &peds[i]; p->lookAt = 1; p->lookX = x; p->lookZ = z; p->lookT = t; }
 void people_act_clip(int i, int clip, int once) { Ped *p = &peds[i]; p->clip = clip; p->clipT = 0; p->once = (uint8_t)once; }
 void people_act_gest(int i, int clip) { human_gesture(&peds[i].an, clip, 1); }
-void people_act_talk(int i, float t) { peds[i].sayT = t; }
+void people_act_talk(int i, float t, const char *txt) { Ped *p = &peds[i]; float k = 0; p->sayT = p->sayT0 = t; p->say = txt; p->sayMood = (int8_t)kxf_mood_of_text(txt, &k); p->sayK = k; }
 int *people_act_prop(int i) { return &peds[i].prop; }
 int people_act_kind(int i) { return peds[i].kind; }
 int people_act_cop(int i) { const Ped *p = &peds[i]; return p->spot >= 0 && spots[p->spot].kind == S_BEAT; }
@@ -1246,12 +1246,57 @@ int people_jostle(int who, float r, float *hx, float *hz) { /* biegnący potrąc
   return -1;
 }
 int people_count(void) { return active ? npeds() : 0; }
+/* gracz wbiega w przechodnia: ten się zatacza (albo siada na chodniku), ogląda się i mówi, co o tym myśli */
+static struct { int i; float t; } Bump[4]; static float bumpWait;
+static void player_bump(float dt) {
+  for (int k = 0; k < 4; k++) if (Bump[k].t > 0) { /* po zatoczeniu się wygraża */
+    Ped *p = &peds[Bump[k].i]; float t0 = Bump[k].t; Bump[k].t -= dt; if (!p->alive || p->act || p->st != P_STAND || p->panicT > 0) { Bump[k].t = 0; continue; }
+    p->lookX = W.px; p->lookZ = W.pz; p->lookT = 0.5f; turn_to(p, atan2f(W.px - p->x, W.pz - p->z), 4, dt); if (t0 > 2.6f && Bump[k].t <= 2.6f) { p->clip = clipn("talk_angry"); p->animT = 0; }
+  }
+  if ((bumpWait -= dt) > 0 || car_player() >= 0 || W.ride) return;
+  float v = sqrtf(W.vx * W.vx + W.vz * W.vz); if (v < 2.2f * g_spaceK) return;
+  for (int i = 0; i < MAXP; i++) {
+    Ped *q = &peds[i]; if (!q->alive || q->act || q->far || q->rail || q->high || q->spot >= 0 || q->panicT > 0 || (q->st != P_WALK && q->st != P_STAND)) continue;
+    float dx = q->x - W.px, dz = q->z - W.pz, d = sqrtf(dx * dx + dz * dz); if (d > 0.46f || (dx * W.vx + dz * W.vz) < 0.55f * d * v) continue;
+    unsigned h = hsh(q->seed, (unsigned)W.time); static const char *const L[] = {"Ej! Oczy masz do ozdoby?", "Patrz, jak leziesz!", "Mój kapelusz! Prawie mój kapelusz!", "Pali się gdzieś, młody?", "Chodnik ma trzy metry, a on akurat we mnie!", "Moje żebra! Miałem je całe życie!", "Bokser się znalazł!", "Przepraszam by wystarczyło!"};
+    static const char *const LF[] = {"Co za maniery!", "Ej! Prawie mi pończocha poszła!", "Proszę uważać, tu ludzie chodzą!", "Matka cię nie uczyła chodzić?", "Wariat! Istny wariat!", "Moje zakupy! Dobrze, że nie jajka!"};
+    if (q->sex == 0 && q->kind != VK_BOY && h % 7 == 0) people_act_fall(i, W.vx * 0.8f, W.vz * 0.8f, 0.4f);
+    else {
+      if (q->gest) { human_gesture(&q->an, -1, 0); q->gest = 0; } int b = 0; for (int k = 1; k < 4; k++) if (Bump[k].t < Bump[b].t) b = k;
+      Bump[b].i = i; Bump[b].t = 4.4f; q->st = P_STAND; q->stT = 4.6f; q->clip = clipn("shoved"); q->animT = 0; q->lookAt = 1; q->lookX = W.px; q->lookZ = W.pz; q->lookT = 4;
+    }
+    W.vx *= 0.35f; W.vz *= 0.35f; bumpWait = 1.6f; sfx_play(SFX_PUNCH);
+    static char nm[96]; ped_name(q, nm, sizeof nm); people_say(nm, q->sex ? LF[(h >> 8) % 6] : L[(h >> 8) % 8]);
+    people_stare(q->x, q->z, 5, 1.6f, i); return;
+  }
+}
+
+/* ciało przechodnia jest przeszkodą: gracz ślizga się po nim bokiem; gdy długo napiera (tłok, wąskie przejście), przeciska się */
+int people_push(float *x, float *z, float y, float r) {
+  static float tlok; static int cl; int hit = 0; if (!active) return 0;
+  for (int i = 0; i < MAXP; i++) {
+    const Ped *p = &peds[i]; if (!p->alive || p->far || p->rail || p->high || p->st == P_DOWN || p->st == P_DOOR || p->in) continue;
+    float dx = *x - p->x, dz = *z - p->z, d2 = dx * dx + dz * dz, m = (r + 0.13f) * (tlok > 0.5f ? 0.45f : 1); if (d2 >= m * m || d2 < 1e-6f || fabsf(world_ground(p->x, p->z) - y) > 0.8f) continue;
+    float d = sqrtf(d2); *x += dx / d * (m - d); *z += dz / d * (m - d); hit = 1;
+  }
+  if (W.time != cl) { float dt = (float)(W.time - cl) / 60; cl = W.time; tlok = hit ? fminf(1.2f, tlok + fminf(dt, 0.1f)) : fmaxf(0, tlok - fminf(dt, 0.1f) * 1.5f); }
+  return hit;
+}
+
+/* do testów: staje dwa kroki przed najbliższym idącym przechodniem i patrzy na niego; co < 0: tylko wypisuje, co robi potrącony */
+int people_debug_bump(int co) {
+  static int last = -1; int b = -1; float bd = 1e9f;
+  if (co < 0) { if (last < 0) return 0; Ped *p = &peds[last]; printf("potrącony %d: stan %d ruch %d (%.2f s) odległość %.2f, mówi: %s\n", last, p->st, p->clip, p->animT, sqrtf((p->x - W.px) * (p->x - W.px) + (p->z - W.pz) * (p->z - W.pz)), Say.t > 0 ? Say.line : "-"); return 1; }
+  for (int i = 0; i < MAXP; i++) { Ped *p = &peds[i]; if (!p->alive || p->st != P_WALK || p->far || p->act || p->rail || p->high) continue; float dx = p->x - W.px, dz = p->z - W.pz, d = dx * dx + dz * dz; if (d < bd) { bd = d; b = i; } }
+  if (b < 0) return 0;
+  Ped *p = &peds[b]; W.px = p->x + sinf(p->ang) * 2.2f; W.pz = p->z + cosf(p->ang) * 2.2f; W.yaw = atan2f(p->x - W.px, p->z - W.pz); W.pitch = 0; last = b; return 1;
+}
 
 void people_update(float dt) {
   if (Say.t > 0) Say.t -= dt;
   if (!active) return;
   planUsed = 0;
-  work_update(dt);
+  work_update(dt); player_bump(dt);
   spawnT -= dt;
   if (spawnT <= 0) { people_spawn_step(0); spawnT = npeds() < g_pedBudget * crowd() * 0.6f ? 0.10f : 0.25f; }
   static int first; first = (first + 7) % MAXP; /* wyznaczanie drogi po kolei, żeby nikt nie czekał wiecznie */
@@ -1305,7 +1350,7 @@ void people_draw(void) {
     int moving = p->st == P_WALK || p->st == P_DOOR || p->rail == 2 || p->actMv;
     hp.anim = p->st == P_DOWN ? AN_DEAD : p->st == P_TALK ? AN_TALK : moving ? (p->panicT > 0 || p->actMv == 2 ? AN_RUN : AN_WALK) : p->clip >= 0 ? AN_CLIP : AN_IDLE;
     if (p->spot >= 0 && spots[p->spot].kind == S_BENCH && p->st == P_SPOT) { hp.anim = AN_SIT; gy += spots[p->spot].h - 0.25f; }
-    if (p->act) { if (p->sayT > 0) { hp.talk = 1; if (hp.anim == AN_IDLE) hp.anim = AN_TALK; } if (p->once && hp.anim == AN_CLIP) hp.clipT = CLAMP(p->clipT, 0.001f, human_clip_dur(p->clip) - 0.02f); }
+    if (p->act) { if (p->sayT > 0) { hp.talk = 1; hp.say = p->say; hp.sayAt = (p->sayT0 - p->sayT) * 16; if (p->sayMood) { hp.mood = p->sayMood; hp.moodK = p->sayK; } if (hp.anim == AN_IDLE) hp.anim = AN_TALK; } if (p->once && hp.anim == AN_CLIP) hp.clipT = CLAMP(p->clipT, 0.001f, human_clip_dur(p->clip) - 0.02f); }
     if (p->rail == 3) { hp.anim = AN_SIT; if (!p->in) hp.prop = PR_NONE; }
     if (p->rail && p->lie) { hp.anim = AN_IDLE; hp.lie = 1; hp.prop = PR_NONE; hp.clip = -1; }
     if (work) { /* tragarze: chód ze skrzynią, podnoszenie i odstawianie */
@@ -1327,7 +1372,12 @@ void people_draw(void) {
       human_hair_step(&p->hair, moving ? p->speed : 0, da / (dt > 0 ? dt : 1.0f / 60), dt);
       hp.hairX = p->hair.ax; hp.hairZ = p->hair.az;
     }
-    if (p->st == P_DOWN) ranny_pose(&p->an, &hp);
+    if (p->st == P_DOWN) { if (!ranny_pose(&p->an, &hp) && !ranny_zyje(&p->an)) hp.mood = -1; }
+    else if (p->panicT > 0) { hp.mood = KXF_FEAR; hp.moodK = 1; }
+    else if (hp.anim == AN_TALK) { /* pogawędka: mówią na zmianę, a mina zmienia się co kilka zdań */
+      static const signed char M[8] = {KXF_HAPPY, KXF_NEUTRAL, KXF_DOUBT, KXF_LAUGHING, KXF_NEUTRAL, KXF_SURPRISE, KXF_HAPPY, KXF_ANGRY}; unsigned q = (unsigned)(g_time / 3.7f + (float)(i % 17)) * 2654435761u; hp.talk = p->act || (q >> 13 & 3) ? 1 : 0.01f;
+      if (!hp.mood && !p->act) { hp.mood = M[q >> 20 & 7]; hp.moodK = 0.35f + 0.3f * (float)(q >> 24 & 3) / 3; }
+    }
     hp.st = &p->an; hp.style = &p->style;
     human_draw(p->type, x, gy, z, p->ang, &hp, 0);
   }

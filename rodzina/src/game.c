@@ -271,6 +271,8 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "go") && n >= 5) world_debug_go((float)atof(t[1]), (float)atof(t[2]), (float)atof(t[3]), atoi(t[4])); /* obrót, przód, bok, animacja */
   else if (!strcmp(t[0], "clip") && n >= 2) world_debug_clip(human_clip(t[1]), n > 2 ? (float)atof(t[2]) : -1); /* clip NAZWA [0..1]: poza ustawionych postaci */
   else if (!strcmp(t[0], "hold") && n >= 2) world_debug_hold(atoi(t[1]), n > 2 ? atoi(t[2]) : 0, n > 3 ? (float)atof(t[3]) : 0); /* hold RZECZ [BROŃ [ODLEGŁOŚĆ]] */
+  else if (!strcmp(t[0], "potrac")) { if (!people_debug_bump(n > 1 ? atoi(t[1]) : 0)) printf("potrac: brak przechodnia\n"); }
+  else if (!strcmp(t[0], "mina")) { extern int g_faceTest, g_faceTalk; g_faceTest = n > 1 ? kxf_mood(t[1]) : -1; g_faceTalk = n > 2; if (n > 1 && g_faceTest < 0) printf("mina: BŁĄD, nie ma %s\n", t[1]); } /* mina NAZWA [mowi]: ta sama mina u wszystkich, samo mina = zwykłe */
   else if (!strcmp(t[0], "reach")) world_reach_test();
   else if (!strcmp(t[0], "lineup") && n >= 4) { /* lineup ANIM YAW typ1 typ2 ... */
     int ty[8], k = 0;

@@ -233,7 +233,7 @@ void r_glass_wet(const RGlassWet *w);
  * (x,y,z) środek, r promień, (dx,dy,dz) przesunięcie w środku, rough 0..1 pogniecenie i otarcie. n = 0 wyłącza.
  * Tablica d musi żyć do końca klatki (szyby rysują się później). */
 typedef struct { float x, y, z, r, dx, dy, dz, rough; } RDent;
-#define KX_MAX_BONES 100 /* kości jednej siatki w r_draw_bones (człowiek z palcami, półobrotami stawów i skrętem ramion: 100) */
+#define KX_MAX_BONES 102 /* kości jednej siatki w r_draw_bones (człowiek z palcami, oczami, półobrotami stawów i skrętem ramion: 102) */
 #define R_MAXDENT 12
 void r_deform(const RDent *d, int n);
 void r_water_dry(V3 c, V3 x, V3 y, V3 z, V3 he); /* co klatkę, do 4: wnętrze bez lustra wody (kabina auta): środek, osie, połówki wymiarów */
@@ -242,6 +242,14 @@ void r_near_cut(float d); /* piksele bliżej kamery niż d znikają (własne cia
 void r_draw_bones(const GMesh *m, const M4 *model, const M4 *bones, int nbones, uint32_t tint);
 /* jak wyżej, ale wierzchołki przypięte do kości, których nie podano (numer >= nbones), idą za kością a (numery < mid) albo b: daleka postać nie wysyła palców */
 void r_draw_skin(const GMesh *m, const M4 *model, const M4 *bones, int nbones, int mid, int a, int b, uint32_t tint);
+/* Mimika (kx_face): wspólny dla wszystkich głów zestaw kształtów. d = nch * nv * 6 liczb: różnica położenia i normalnej (snorm16), ps i ns = ich skale.
+ * Wierzchołek siatki wskazuje swój kształt numerem i+1 w pierwszych dwóch bajtach atrybutu kości 3-4 (młodszy, starszy) przy zerowych wagach.
+ * r_face działa na następne r_draw_skin: w = n czwórek {kształt, waga lewej (x > 0), waga prawej strony, -}, wrinkle = siła zmarszczek w czterech strefach
+ * (kanały RGBA warstwy ze zmarszczkami), flush -1 blady..1 rumiany, k = skala kształtów (dziecko ma mniejszą twarz). */
+void r_face_shapes(const int16_t *d, int nv, int nch, float ps, float ns);
+void r_face_layers(int wrinkle, int pores); /* warstwy tekstur: maski i rzeźba zmarszczek, pory skóry; -1 = brak */
+int r_face_ready(void); /* 0 także w przebiegu cieni: tam mimiki nie trzeba */
+void r_face(const float *w, int n, const float *wrinkle, float flush, float k);
 void r_glow(float x, float y, float z, float size, float r, float g, float b); /* addytywna poświata */
 void r_glow_flush(void);
 void r_rain(float intensity);
@@ -285,6 +293,7 @@ void r_set_world_textures(unsigned arr, unsigned normals);
 #define R_MAXMAT 256
 enum { MK_PLAIN, MK_METAL, MK_SKIN, MK_CLOTH, MK_HAIR, MK_ROAD /* jezdnia: śnieg zamienia się w breję */,
        MK_GROUND = 8 /* chodnik, żwir, ziemia: mogą na nich stać kałuże (na MK_ROAD też) */,
+       MK_EYE = 10 /* gałka oczna: atlas 2 x 2 tęczówek w rzucie od przodu, mokry odblask i wklęsła tęczówka */,
        MK_FACADE = 9 /* ściana z oknami na odległość: 8 x 8 okien na jednostkę uv (faktura może mieć ich mniej), alfa = szyba; rolety i światła w oknach losuje shader */,
        MK_COAT = 7 /* lakier: barwa pod gładką, bezbarwną warstwą, w której odbija się ulica i niebo (karoserie, porcelana) */,
        MK_DISPLAY = 6 /* wystawa za szybą: gotowy obraz z głębią w alfie (0 szyba, 1 tło), silnik liczy paralaksę; nrmK = głębokość / szerokość kafla,

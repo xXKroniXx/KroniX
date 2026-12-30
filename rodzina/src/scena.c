@@ -42,6 +42,7 @@ static struct {
   int mapSeq;
   int sp, to, prevSp;                /* mówca, słuchacz, poprzedni inny mówca (numery w obsadzie) */
   float sayT, sayLen;                /* ruch ust */
+  const char *txt; int txt0, txtN; int mood; float moodK; /* wypowiadany tekst, początek i długość strony [znaki], mina mówiącego */
   int voice, manual, lines, first;
   int car;                           /* scena w aucie */
   float blend; RCam last; int lastOk, lastMap;
@@ -394,7 +395,7 @@ void scena_line(int sp, int to, const char *text, int chars) {
   if (!was) scene_begin(); else cast_around();
   camOwnCar = Z.car;
   int s = to == -2 ? -1 : resolve(sp), flags = 0; Arr.sp = sp; Arr.to = to; Arr.text = text; Arr.chars = chars;
-  Z.sayT = 0; Z.sayLen = thought ? 0 : 0.35f + chars / 15.0f; Z.voice = s < 0 && sp >= 0;
+  Z.sayT = 0; Z.sayLen = thought ? 0 : 0.35f + chars / 15.0f; Z.voice = s < 0 && sp >= 0; Z.txt = thought ? NULL : text; Z.txt0 = 0; Z.txtN = chars; Z.mood = kxf_mood_of_text(text, &Z.moodK);
   if (s > 0 && !Arr.e && cast[s].kind == C_ENT) { Rola *r = rola_of(cast[s].e, 0); if (r && r->go && r->comes && dist2p(cast[s].e) > 3.2f * g_spaceK) { Arr.e = cast[s].e; Arr.t = 0; } }
   int L = to >= 0 ? resolve(to) : -1;
   if (s >= 0 && !thought) { /* do kogo: ostatni inny mówca, a na początku bohater */
@@ -431,7 +432,7 @@ void scena_line(int sp, int to, const char *text, int chars) {
   Z.lines++;
   if (KX_ENV("KX_SCENA")) printf("[scena] linia %d: rodzaj %d podmiot %d (%.2f,%.2f ang %.2f) do %d (%.2f,%.2f) kamera %.2f,%.2f\n", Z.lines, D.kind, subj, act[subj].p.x, act[subj].p.z, act[subj].yaw, L, L >= 0 ? act[L].p.x : 0, L >= 0 ? act[L].p.z : 0, D.cam.x * D.K, D.cam.z * D.K);
 }
-void scena_page(int chars) { Z.sayT = 0; Z.sayLen = Z.sayLen > 0 ? 0.3f + chars / 15.0f : 0; }
+void scena_page(int chars) { Z.txt0 += Z.txtN; Z.txtN = chars; Z.sayT = 0; Z.sayLen = Z.sayLen > 0 ? 0.3f + chars / 15.0f : 0; }
 void scena_cut_short(void) { Rv.on = 0; if (!Z.on && D.clear) kxd_end(&D); }
 void scena_menu(void) { /* wybór: patrzymy na bohatera */
   if (g_autoplay || W.ride || !Z.on || mission_cam_on()) return;
@@ -752,6 +753,18 @@ void scena_lights(void) { /* miękkie światło na twarz, gdy wokół ciemno */
   r_light(p.x + (dx * 0.55f + dz * 0.55f) * K, p.y + 0.42f, p.z + (dz * 0.55f - dx * 0.55f) * K, 1.05f * k, 0.88f * k, 0.66f * k, 1.7f);
 }
 /* spojrzenie i mowa; e = NULL to bohater */
+/* mimika w rozmowie: mówiący ma minę do słów i usta do liter, słuchacz reaguje słabiej i po chwili */
+static void mina(int me, HumanPose *p) {
+  if (me < 0) return;
+  if (me == Z.sp && !Z.voice) {
+    int on = Z.sayT < Z.sayLen; p->talk = on ? 1.0f : 0.01f;
+    if (on && Z.txt) { p->say = Z.txt; p->sayAt = (float)Z.txt0 + (float)Z.txtN * fminf(Z.sayT / (Z.sayLen - 0.3f), 1); }
+    if (Z.mood && !p->mood) { p->mood = Z.mood; p->moodK = Z.moodK; }
+  } else if (Z.mood && !p->mood && Z.sayT > 0.5f && (me == Z.to || me == 0)) {
+    static const signed char RE[KXF_MOODS] = {[KXF_HAPPY] = KXF_HAPPY, [KXF_LAUGHING] = KXF_HAPPY, [KXF_ANGRY] = KXF_DOUBT, [KXF_SAD] = KXF_SAD, [KXF_FEAR] = KXF_SURPRISE, [KXF_PAIN] = KXF_SAD, [KXF_SURPRISE] = KXF_DOUBT, [KXF_DISGUST] = KXF_DOUBT, [KXF_DOUBT] = KXF_NEUTRAL, [KXF_SMUG] = KXF_DOUBT, [KXF_TIRED] = KXF_SAD};
+    if (RE[Z.mood]) { p->mood = RE[Z.mood]; p->moodK = Z.moodK * 0.55f * fminf((Z.sayT - 0.5f) / 0.4f, 1) + 0.02f; }
+  }
+}
 static void pose_common(const Ent *e, HumanPose *p, float x, float z, float eyeY) {
   int me = -1;
   for (int i = 0; i < ncast; i++) if (e ? cast[i].e == e && cast[i].kind == C_ENT : cast[i].kind == C_HERO) me = i;
@@ -774,10 +787,10 @@ static void pose_common(const Ent *e, HumanPose *p, float x, float z, float eyeY
     int ty = e ? e->htype : hero_type(), g = human_group(ty), c = human_clip(g == HG_LADY || g == HG_OLDLADY ? "sit_cross2" : "sit_cross");
     if (c > 0) p->clip = c;
   }
-  if (me == Z.sp && !Z.voice) p->talk = Z.sayT < Z.sayLen ? 1.0f : 0.01f;
+  mina(me, p);
 }
 void scena_pose(const Ent *e, HumanPose *p) {
-  if (ranny_pose(&e->an, p)) { if (Z.on) { int me = -1; for (int i = 0; i < ncast; i++) if (cast[i].kind == C_ENT && cast[i].e == e) me = i; if (me >= 0 && me == Z.sp) p->talk = Z.sayT < Z.sayLen ? 1.0f : 0.01f; } return; }
+  if (ranny_pose(&e->an, p)) { if (Z.on) { int me = -1; for (int i = 0; i < ncast; i++) if (cast[i].kind == C_ENT && cast[i].e == e) me = i; mina(me, p); } return; }
   if (e->limp && !e->dead) { static HumanStyle st; static int w[3]; if (!w[1]) { w[1] = human_clip("walk_belly"); w[2] = human_clip("walk_drag"); } human_style(e->htype, 0, &st); if (w[e->limp] > 0) st.walk = (short)w[e->limp]; st.mirror = 0; p->style = &st; }
   Rola *r = rola_of(e, 0);
   if (r && r->go && !e->dead) p->anim = r->run ? AN_RUN : AN_WALK;

@@ -1313,12 +1313,14 @@ static const Mat MT[] = {
   {L_VIEW_DAY, "widok_d", 0, -1, 1, 0, 1, 1.3f, MK_DISPLAY, 1.2f}, {L_VIEW_NIGHT, "widok_n", 0, -1, 1, 0, 1, 1.3f, MK_DISPLAY, 1.2f}, /* ulica za oknem wnętrza */
   {L_HAIR, "wlosy", 0, -1, 1, 1.0f, 1, 1, MK_HAIR, 0},
   {L_SKIN, "skora", 0, -1, 1, 1.0f, 1, 1, MK_SKIN, 0},
-  {L_EYES, "oczy", 0, -1, 1, 0, 1, 0, MK_PLAIN, 0},
+  {L_EYES, "oczy", 0, -1, 1, 0, 1, 0, MK_EYE, 0},
   {L_GUN0 + 0, "bron_0", 0, -1, 1, 1, 1, 1, MK_METAL, 0}, {L_GUN0 + 1, "bron_1", 0, -1, 1, 1, 1, 1, MK_METAL, 0}, {L_GUN0 + 2, "bron_2", 0, -1, 1, 1, 1, 1, MK_METAL, 0}, {L_GUN0 + 3, "bron_3", 0, -1, 1, 1, 1, 1, MK_METAL, 0},
   {L_GUN0 + 4, "bron_4", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_GUN0 + 5, "bron_5", 0, -1, 1, 1, 1, 1, MK_METAL, 0}, {L_HAND, "dlon", 0, -1, 1, 1, 1, 1, MK_SKIN, 0},
   {L_FACE0, "twarz_m1", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 1, "twarz_m2", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 2, "twarz_m3", 0, -1, 1, 1, 1, 1, MK_SKIN, 0},
   {L_FACE0 + 3, "twarz_m4", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 4, "twarz_m5", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 5, "twarz_k1", 0, -1, 1, 1, 1, 1, MK_SKIN, 0},
   {L_FACE0 + 6, "twarz_k2", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 7, "twarz_k3", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 8, "twarz_d", 0, -1, 1, 1, 1, 1, MK_SKIN, 0},
+  {L_FACE0 + 9, "twarz_m6", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 10, "twarz_m7", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 11, "twarz_m8", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 12, "twarz_k4", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 13, "twarz_k5", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 14, "twarz_k6", 0, -1, 1, 1, 1, 1, MK_SKIN, 0},
+  {L_FWR, "zmarszczki", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0},
 };
 static const Mat *mat_of(int L) { for (unsigned i = 0; i < sizeof MT / sizeof MT[0]; i++) if (MT[i].layer == L) return &MT[i]; return NULL; }
 void tex_generate(void) {

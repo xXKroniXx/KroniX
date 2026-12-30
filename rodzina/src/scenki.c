@@ -103,7 +103,7 @@ static void say(int role, const char *txt, int shout) {
   int k = rnd(n); while (k > 0) { s = strchr(s, '|') + 1; k--; }
   float x, z; if (A[role].ped < 0 || !people_act_at(A[role].ped, &x, &z, NULL)) return;
   cur = (cur + 1) & 3; int l = (int)strcspn(s, "|"); snprintf(buf[cur], sizeof buf[cur], "%.*s", l > 199 ? 199 : l, s);
-  float d = hypotf(x - W.px, z - W.pz); people_act_talk(A[role].ped, 0.6f + l / 16.0f);
+  float d = hypotf(x - W.px, z - W.pz); people_act_talk(A[role].ped, 0.6f + l / 16.0f, buf[cur]);
   if (d < (shout ? 26 : 13)) people_say(A[role].imie ? A[role].imie : IMIE[people_act_kind(A[role].ped)], buf[cur]);
 }
 static float say_len(const char *s) { float n = (float)strlen(s); int k = 1; for (; *s; s++) k += *s == '|'; return 0.9f + n / (float)k / 17.0f; }

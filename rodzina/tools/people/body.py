@@ -130,6 +130,25 @@ def lerp_macro(sex, old, muscle, weight, race):
     return {k: v for k, v in out.items() if v > 1e-4}
 
 
+def chest_cap(P, ysh, k):
+    """zastępuje szczyt piersi gładką czaszą dopasowaną do otoczenia (kwadryka z pierścienia wokół)"""
+    P = P.copy()
+    n = min(len(P), 13380)
+    x, y, z = P[:n].T
+    for s in (1, -1):
+        m = (x * s > 0.018 * k) & (x * s < 0.075 * k) & (y < ysh - 0.055 * k) & (y > ysh - 0.150 * k)
+        c = P[:n][m][np.argmax(z[m])]
+        dx, dy = (x - c[0]) / k, (y - c[1]) / k
+        r = np.hypot(dx, dy)
+        near_ = (r < 0.026) & (np.abs(z - c[2]) < 0.040 * k)
+        q = near_ & (r > 0.0115)
+        f = lambda i: np.c_[np.ones(i.sum()), dx[i], dy[i], dx[i] ** 2, dy[i] ** 2, dx[i] * dy[i]]
+        w = np.linalg.lstsq(f(q), z[q], rcond=None)[0]
+        h = np.clip((0.0165 - r[near_]) / 0.0060, 0, 1); h = h * h * (3 - 2 * h)
+        P[np.flatnonzero(near_), 2] += (f(near_) @ w - z[near_]) * h
+    return P
+
+
 class Body:
     """gotowe ciało w pozie spoczynkowej gry: ręce wzdłuż tułowia, stopy pod biodrami"""
 
@@ -248,6 +267,8 @@ class Body:
         self.sc = sc
         self.P = (P + off) * sc
         self.jt = {k: (v + off) * sc for k, v in self.jt.items()}
+        if sex < 0.5:
+            self.P = chest_cap(self.P, (self.jt['upperarm01.L'][1] + self.jt['upperarm01.R'][1]) / 2, 1.0)
         self.R163 = M[:, :3, :3]
         gb = np.array([game_bone(b) for b in bones])
         G = np.zeros((len(P), 24))

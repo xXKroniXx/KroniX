@@ -133,6 +133,7 @@ int ranny_pose(const HumanAnim *an, HumanPose *p) {
   p->anim = AN_CLIP; p->clip = r->clip; p->fade = r->fade; p->weapon = 0; p->hitT = 0; p->prop = PR_NONE; p->lie = 0;
   if (r->st == RS_HURT && !ranny_lezy(an) && dist(r) < 3 * g_spaceK) { V3 h; if (human_head_at(r->an, r->type, *r->x, *r->z, *r->ang, &h)) { p->look = 1; p->lx = W.px; p->lz = W.pz; p->ly = W.gy + (talk == r ? 0.6f : 0.8f) - h.y; } }
   if (r->st == RS_RISE) p->clipT = fmaxf(r->t, 0.001f);
+  if (r->st == RS_HURT) { p->mood = r->stun ? KXF_ASLEEP : KXF_PAIN; p->moodK = r->stun ? 1 : r->band ? 0.45f : 0.75f + 0.25f * sinf(r->t * 1.3f); }
   return 1;
 }
 int ranny_eye(const Ent *e, V3 *o) { const Ranny *r = of(&e->an); return r && r->st == RS_HURT ? human_head_at(r->an, r->type, *r->x, *r->z, *r->ang, o) : 0; }

@@ -120,6 +120,11 @@ Do rannego podchodzisz i wciskasz `E`. Możesz go wypytać, opatrzyć bandażem 
 Drugi strzał kończy sprawę. W misjach ważni przeciwnicy też tak działają: strzał w głowę zamyka trop, a gra podsuwa wtedy słabszą poszlakę.
 Nikt nie pojawia się i nie znika na oczach gracza: ludzie przychodzą zza rogu albo z bramy i tak samo odchodzą.
 
+### Twarze i zachowanie
+Ludzie mają mimikę: złoszczą się, boją, śmieją, krzywią z bólu, a usta poruszają się zgodnie z tym, co mówią. Słuchacz reaguje na słowa.
+Przechodnie są prawdziwą przeszkodą. Gdy w kogoś wbiegniesz, zatoczy się, odwróci i powie, co o tym myśli, a czasem wyląduje na chodniku.
+Ubrania szyje program (`tools/people/tailor.py`, tkanina: `engine/tools/cloth`), a wszystkie postacie przelicza `python3 tools/people/people.py` (ok. 3–4 minut).
+
 ### Scenki uliczne
 Miasto gra samo. Co minutę lub dwie przechodnie w pobliżu odgrywają krótką scenkę: złodziej wyrywa kobiecie torebkę, wiatr porywa kapelusz,
 narzeczeni się kłócą, ktoś ucieka z restauracji bez płacenia, pijak kłania się latarni. Każdy ruch jest animowany, a gapie stają i patrzą.

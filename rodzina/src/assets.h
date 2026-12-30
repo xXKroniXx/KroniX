@@ -5,6 +5,7 @@
 #include "render.h"
 #include "kx_ray.h"
 #include "kx_anim.h"
+#include "kx_face.h"
 
 enum {
   L_WHITE, L_CLOTH, L_SKIN, L_ASPHALT, L_SIDEWALK, L_COBBLE, L_BRICK, L_BRICK_DARK, L_STONE, L_PLASTER,
@@ -27,7 +28,7 @@ enum {
   L_STREETS2, L_STREETS3, /* dalsze nazwy ulic; dolna ćwiartka trzeciej warstwy: znaki drogowe */
   L_LIVERY, /* napisy na burtach, tablice rejestracyjne, boki skrzyń (car_signs, praca.c) */
   L_DIAL, L_DIAL_LAST = L_DIAL + 4, L_ENGTURN, L_LEATHER_PALE, /* jasna skóra: barwę dają odcienie w modelach (kanapy aut) */ /* tarcze zegarów, cyfry i tabliczki na deskach aut; blacha giloszowana (kokpit.c) */
-  L_FACE0, L_FACE_LAST = L_FACE0 + 8, /* twarze: 5 męskich, 3 kobiece, dziecko */
+  L_FACE0, L_FACE_LAST = L_FACE0 + 14, /* twarze: 5 męskich, 3 kobiece, dziecko, 3 męskie, 3 kobiece */ L_FWR, /* zmarszczki od mimiki */
   L_SIGNS4, L_SIGNS_LAST = L_SIGNS4 + 3, /* szyldy nowego miasta */
   L_PLANKS, /* zwietrzałe deski bez farby: perony kolei, pomosty */
   L_COUNT
@@ -92,7 +93,7 @@ enum { AN_IDLE, AN_WALK, AN_RUN, AN_AIM, AN_SHOOT, AN_HIT, AN_DEAD, AN_TALK, AN_
 /* styl ruchu postaci: numery klipów z bazy (assets/people/ruch.bin), dobrane do wieku, budowy i zawodu */
 typedef struct { short walk, run, idle[2], talk[2], sit; float rate; uint8_t mirror, group; } HumanStyle;
 /* pamięć animacji jednej postaci (wystarczy wyzerować): przejścia między klipami, faza kroku z drogi, spojrzenie, szmaciana lalka */
-typedef struct { KxAnimator a; float ly, lp, lw, stopT, wph, lean; float kick, hit, ft[4]; /* odrzut, unoszenie stóp przy obrocie */ V3 elb[2]; float elbT; /* łokcie przy uchwytach */ float cl[2][3], cv[2][3], cyaw; /* sprężynująca tkanina: poły i spódnica */ short rag; float ha[2][21], haT; /* kąty palców (kx_skel) */ } HumanAnim;
+typedef struct { KxAnimator a; float ly, lp, lw, stopT, wph, lean; float kick, hit, ft[4]; /* odrzut, unoszenie stóp przy obrocie */ V3 elb[2]; float elbT; /* łokcie przy uchwytach */ float cl[2][3], cv[2][3], cyaw; /* sprężynująca tkanina: poły i spódnica */ short rag; float ha[2][21], haT; /* kąty palców (kx_skel) */ KxFace face; float faceT; /* mimika */ } HumanAnim;
 typedef struct {
   int anim;
   float t;          /* czas animacji */
@@ -115,6 +116,8 @@ typedef struct {
   float seed;       /* wypełnia human_draw: przesunięcie mrugania */
   const KxStance *body; /* AN_BODY */
   float hairX, hairZ; /* wychylenie włosów (bezwładność, human_hair_step) */
+  int mood; float moodK; /* mina KXF_* i jej siła; 0 = dobrana do animacji, -1 = martwy (szmaciana lalka) */
+  const char *say; float sayAt; /* wypowiadany tekst i miejsce w nim [znaki]: usta układają się do liter */
 } HumanPose;
 /* bezwładność włosów: sprężyna z tłumieniem; speed = prędkość postaci, turn = prędkość obrotu [rad/s] */
 typedef struct { float ax, vx, az, vz; } HairState;

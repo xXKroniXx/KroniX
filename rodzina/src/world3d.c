@@ -429,6 +429,7 @@ void move_circle(float *x, float *z, float dx, float dz, float r, Ent *self) {
     if (!tile_blocked(rx, rz, r)) { *x = rx; *z = rz; }
     else { *x = ox; *z = oz; }
   }
+  if (x == &W.px && Mi && car_player() < 0) { float kx = *x, kz = *z; if (people_push(&kx, &kz, W.gy, 0.15f) && !tile_blocked(kx, kz, r) && !kxc_overlap(city_coll(), kx, kz, r * 0.8f, MASKA(kx, kz))) { *x = kx; *z = kz; } }
   /* odpychanie od postaci */
   for (int i = 0; i < W.n; i++) {
     Ent *e = &W.ents[i];
@@ -1011,6 +1012,8 @@ static void draw_ent(Ent *e) {
     if (e->talkT > 0 && !e->d->lie) { p.look = 1; p.lx = W.px; p.lz = W.pz; p.ly = -0.04f; }
   }
   if (e->cop) patrol_pose(e, &p);
+  if (e->dead && !ranny_zyje(&e->an)) p.mood = -1;
+  else if (e->hostile && e->state >= 2 && !e->dead) { p.mood = KXF_ANGRY; p.moodK = 0.8f; }
   scena_pose(e, &p);
   if (p.anim == AN_AIM || p.anim == AN_SHOOT) {
     float d = sqrtf(dx * dx + dz * dz);

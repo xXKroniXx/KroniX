@@ -2,6 +2,19 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## 2.6.0 — żywe twarze i szyte ubrania
+**Mimika (`anim/kx_face`, `kxf_*`, `r_face*`)**
+* Stan postaci (nastrój, mowa, na co patrzy) zamienia się w 21 składowych mimiki, powieki, żuchwę, kierunek gałek ocznych i rumieniec.
+  Jest 16 nastrojów, mruganie, skoki wzroku, krótkie grymasy (`kxf_flinch`) i usta zgodne z literami wypowiadanego tekstu.
+  `kxf_mood_of_text` zgaduje nastrój z samego zdania, więc istniejące dialogi ożywają bez dopisywania czegokolwiek.
+* Kształty twarzy liczy karta graficzna z jednego bufora. Zmarszczki pojawiają się tam, gdzie skóra naprawdę się marszczy (czoło, brwi, oczy, usta).
+* Skóra ma pory i miękkie światło, a oko (`MK_EYE`) mokrą rogówkę z tęczówką w głębi. Powieka zasłania mu niebo, więc oczy nie są szklane.
+**Krawiec (`tools/cloth`)**
+* `kx_cloth` układa ubranie na postaci jak prawdziwą tkaninę: ciężar, sztywność, tarcie o ciało, szwy i naddatek. Liczy się to raz, przed wydaniem gry,
+  a gra dostaje zwykłą siatkę z fałdami, więc na słabym komputerze nie kosztuje to nic.
+**Cienie**
+* Miękki brzeg cienia nie ma już szumu, który na ubraniach wyglądał jak kreskowanie.
+
 ## 2.5.0 — małe sztuki na ulicy
 **Reżyser scenek (`core/kx_stage`, `kxst_*`)**
 * Scenki grane w otwartym świecie przez zwykłych przechodniów opisuje się tekstem: role, warunki, godziny i osobna kolejka kroków dla każdej roli.

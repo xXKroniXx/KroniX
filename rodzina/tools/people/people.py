@@ -3,13 +3,19 @@
 Uruchom: python3 skin.py && python3 people.py. Wynik jest w repozytorium, więc do zbudowania gry nie jest to potrzebne.
 Format opisany w src/people.c.
 """
+import hashlib
+import inspect
+import os
+import pickle
 import struct
 import sys
+import tempfile
 import time
 import zlib
 
 import numpy as np
 import trimesh
+from scipy.spatial import cKDTree
 
 import kosci
 import tailor as T
@@ -25,7 +31,7 @@ BODY = {
     'f2': dict(sex=0, old=0.55, muscle=0.42, weight=0.72),
     'd': dict(sex=1, old=-0.72, muscle=0.5, weight=0.45),
 }
-M1, M2, M3, M4, M5, K1, K2, K3, KID = range(9)
+M1, M2, M3, M4, M5, K1, K2, K3, KID, M6, M7, M8, K4, K5, K6 = range(15)
 IT = {'nose/nose-hump-incr': 0.35, 'nose/nose-scale-vert-incr': 0.2}
 PIW, ORZ, NIE, SZA = range(4)  # tęczówki
 
@@ -47,7 +53,12 @@ CAST = {
     'vincenzo': P('m1', S(three=True), M1, 0.18, hat='fedora', tilt=(.05, .03), amp=0.15, headscale=1.0, detail={'chin/chin-width-incr': .25, 'chin/chin-prominent-incr': .25, 'cheek/lr-cheek-bones-incr': .45, 'eyebrows/eyebrows-angle-down': .35, **IT}),
     'don': P('m2', S(three=True), M4, 0.78, 'old', must='chevron', detail={'neck/neck-double-incr': .7, 'nose/nose-hump-incr': .7, 'nose/nose-volume-incr': .4, 'cheek/lr-cheek-volume-incr': .4}),
     'nico': P('m1', S(), M1, 0.10, hat='fedora', tilt=(.10, .04), detail={'chin/chin-prominent-incr': .4, 'nose/nose-point-up': .2, 'mouth/mouth-angles-up': .3}),
-    'lucia': P('f1', D(style='evening', long=True, beads=0.020), K1, 0.03, 'long', sex=0, amp=0.18, ear=1, detail={'cheek/lr-cheek-bones-incr': .4, 'mouth/mouth-upperlip-volume-incr': .3}),
+    'lucia': P('f1', D(style='evening', long=True, beads=0.020), K6, 0.04, 'long', sex=0, amp=0, ear=1, weight=0.40, detail={
+        'head/head-oval': .55, 'chin/chin-width-decr': .30, 'chin/chin-height-decr': .18, 'chin/chin-prominent-incr': .10, 'chin/chin-cleft-decr': .5, 'cheek/lr-cheek-bones-incr': .45, 'cheek/lr-cheek-volume-incr': .12, 'cheek/lr-cheek-inner-decr': .10,
+        'nose/nose-scale-horiz-decr': .45, 'nose/nose-volume-decr': .40, 'nose/nose-point-width-decr': .45, 'nose/nose-point-up': .10, 'nose/nose-hump-decr': .15, 'nose/nose-width2-decr': .40, 'nose/nose-scale-vert-decr': .20, 'nose/nose-nostrils-width-decr': .35,
+        'nose/nose-flaring-decr': .35, 'nose/nose-scale-depth-decr': .15, 'mouth/mouth-upperlip-volume-incr': .38, 'mouth/mouth-lowerlip-volume-incr': .42, 'mouth/mouth-cupidsbow-incr': .40, 'mouth/mouth-angles-up': .32, 'mouth/mouth-scale-horiz-decr': .10,
+        'eyes/lr-eye-scale-incr': .25, 'eyes/lr-eye-corner2-up': .35, 'eyes/lr-eye-bag-decr': .60, 'eyebrows/eyebrows-trans-up': .06, 'eyebrows/eyebrows-angle-up': .22, 'eyebrows/eyebrows-trans-backward': .35, 'forehead/forehead-nubian-decr': .20,
+        'forehead/forehead-scale-vert-decr': .45}),
     'sean': P('m1', S(), M1, 0.15, hat='fedora', iris=NIE, tilt=(-.06, .03), detail={'head/head-rectangular': .5}),
     'paddy': P('m2', V(sleeves='rolled', tied=False), M2, 0.55, hat='cap', iris=NIE, must='walrus', detail={'nose/nose-volume-incr': .6}),
     'doyle': P('m2', (T.uniform, {}), M2, 0.50, hat='police', iris=NIE, must='chevron', detail={'neck/neck-double-incr': .5}),
@@ -156,6 +167,9 @@ def residents():
             if body != 'd' and r.random() < (0.30 if old > 0.5 else 0.10):
                 a['glasses'] = 1
             a['iris'] = PIW if race else int(r.integers(0, 4))
+            a['face'] = {M1: (M1, M7), M2: (M2, M6, M2, M8), M3: (M3, M8), K1: (K1, K6, K4), K2: (K2, K4, K2), K3: (K3, K5)}.get(a['face'], (a['face'],))[(i * 7 + int(old * 97)) % {M1: 2, M2: 4, M3: 2, K1: 3, K2: 3, K3: 2}.get(a['face'], 1)]
+            if race and a['face'] in (M7, K4):  # piegi zostają przy jasnej cerze
+                a['face'] = {M7: M1, K4: K2}[a['face']]
             a['weight'] = float(np.clip(a['weight'] + r.uniform(-0.14, 0.14), 0.15, 0.95))
             a['tilt'] = (float(r.uniform(-0.08, 0.10)), float(r.uniform(-0.02, 0.05)))
             out[f'x_{body}_{i:02d}{rc}{int(max(old, 0) * 99):02d}{HATL[a["hat"]]}{"g" if girl else "b" if body == "d" else ""}'] = a
@@ -198,7 +212,7 @@ def skin_faces(b, info):
     if info.get('evening'):
         k |= (Y > info['neck']) | (arms > 0.02)
     elif info.get('legs'):  # rozchylony kołnierz sukienki: skóra aż po dekolt
-        k |= (Y > info['neck']) & (arms < 0.2)
+        k |= (Y > info['neck'] - 0.035 * (np.abs(b.P[:13380, 0]) < 0.060)) & (arms < 0.2)
     if info.get('legs'):
         k |= (Y < b.piv[LEG_L][1] - 0.06) & (Y > 0.018) & (arms < 0.5)
     # szyja: także ściany przecinające granicę z siatką głowy, żeby na styku nie było dziurek
@@ -232,14 +246,23 @@ def add_skin(o, b, info, budget=(2600, 420, 90)):
     vt = base()[1][m[i]] * 4
     vt[:, 1] *= -1
     big = len(t) / 3000
-    n = [int(x * max(1, min(big, 2.2))) for x in budget]
+    n = [int(x * max(1, min(big, 1.6))) for x in budget]
     N = vnormals(P_, t)
-    P_ = P_ - N * np.where(tuck, 0.0012, 0.0)[:, None]
+    P_ = P_ - N * (tuck * (0.0012 + 0.0040 * T.smooth(canon()['ycut'] + 0.004, canon()['ycut'] + 0.014, canon()['P'][i, 1])))[:, None]
     if info.get('evening'):  # pod brzegiem sukni skóra cofnięta, żeby nie przebijała
         P_ = P_ - N * (0.0030 * (1 - T.smooth(info['neck'] + 0.020, info['neck'] + 0.050, P_[:, 1])) * (b.G[i][:, [FORE_L, FORE_R, HAND_L, HAND_R]].sum(1) < 0.3) * (P_[:, 1] > b.piv[LEG_L][1]))[:, None]
     if not info.get('evening') and not info.get('bare'):  # skóra przy karku schowana pod ramionami ubrania
         nb = T.smooth(0.026, 0.040, np.abs(P_[:, 0])) * (P_[:, 1] > info['neck'] - 0.03) * (b.G[i][:, [FORE_L, FORE_R, HAND_L, HAND_R]].sum(1) < 0.05)
         P_ = P_ - N * (0.0065 * nb)[:, None] - np.array([0, 0.004, 0]) * nb[:, None]
+    if info.get('evening') or info.get('legs') or info.get('bare'):  # skóra przykryta materiałem znika, a przy brzegu chowa się głębiej
+        m = trimesh.Trimesh(np.concatenate(o.P), np.concatenate(o.F[0]), process=False)
+        hit = m.ray.intersects_location(P_ - N * 0.004, N, multiple_hits=False)
+        cov = np.zeros(len(P_), bool); cov[hit[1]] = np.linalg.norm(hit[0] - (P_ - N * 0.004)[hit[1]], axis=1) < 0.024
+        rim = np.zeros(len(P_), bool); rim[t[~cov[t].all(1)].ravel()] = True  # pierwszy rząd pod brzegiem zostaje
+        neck = (P_[:, 1] > info['neck'] - 0.040) & (np.abs(P_[:, 0]) < 0.060)  # w wycięciu pod kołnierz zagląda się z góry i z boku: tu skóra zostaje cała
+        t = t[~(cov & ~rim & ~neck)[t].all(1)]
+        t = t[~cov[t].all(1) | rim[t].all(1) | neck[t].all(1)]
+        P_ = P_ - N * ((0.0022 + 0.0020 * (neck & (not info.get('evening')))) * cov)[:, None]
     hand = b.G[i][:, [HAND_L, HAND_R]].sum(1)
     o.add(P_, vt, SK, F_SKIN, kosci.skin4(b.build, i, b.top2(i)), [decimate(P_, t, x) for x in n], 1 - 0.0 * hand, N)
 
@@ -305,6 +328,34 @@ def fit_key(a):
     return a['body'] + '_' + fn.__name__ + '_' + '_'.join(f'{k}{v}' for k, v in sorted(kw.items()))
 
 
+def kept(files):
+    """wynik zostaje na dysku pod skrótem źródeł i argumentów: poprawka jednej części nie przelicza reszty"""
+    def dec(fn):
+        import functools
+        here = os.path.dirname(os.path.abspath(__file__))
+        src = inspect.getsource(fn) + ''.join(inspect.getsource(f) for f in (skin_faces, canonbody, add_skin, one_outfit))  # to, co w tym pliku wpływa na wynik
+        h0 = hashlib.sha1(b''.join(open(os.path.join(here, f), 'rb').read() for f in files) + src.encode()).hexdigest()
+
+        @functools.wraps(fn)
+        def f(*a):
+            d = os.path.join(os.environ.get('KX_CACHE', os.path.join(tempfile.gettempdir(), 'kx_people')), fn.__name__)
+            q = [(v.__name__ if callable(v) else v) for x in a for v in ([x] if not isinstance(x, dict) else [(k, (y[0].__name__, y[1]) if k == 'fit' else y) for k, y in sorted(x.items())]) if not isinstance(x, Out)]
+            q += [hashlib.sha1(x.P.tobytes() + x.sh.tobytes()).hexdigest() for x in a if isinstance(x, Out)]
+            p = os.path.join(d, hashlib.sha1((h0 + repr(q)).encode()).hexdigest())
+            if os.path.exists(p):
+                return pickle.load(open(p, 'rb'))
+            r = fn(*a)
+            os.makedirs(d, exist_ok=True)
+            pickle.dump(r, open(p + '.tmp', 'wb'), 4); os.replace(p + '.tmp', p)
+            return r
+        return f
+    return dec
+
+
+SEW = ('siatka.py', 'tailor.py', 'szata.py', 'body.py', 'kosci.py', '../../../engine/tools/cloth/kx_cloth.c', '../../../engine/tools/cloth/kx_cloth.py')
+
+
+@kept(SEW)
 def job_outfit(a):
     """strój: szycie + zacienienie zagłębień (z neutralną głową)"""
     b = Body(**BODY[a['body']]); b.build = a['body']
@@ -326,6 +377,7 @@ def job_outfit(a):
     return o, b.piv
 
 
+@kept(('siatka.py', 'heads.py', 'tailor.py', 'body.py', 'skin.py', 'kosci.py'))
 def job_char(name, a, o):
     c = canon()
     idx, T_ = c['idx'], tris(c['F'])
@@ -338,6 +390,11 @@ def job_char(name, a, o):
         w = T.smooth(0.024, 0.036, x) * T.smooth(c['ycut'] + 0.026, c['ycut'] + 0.010, y)
         h.P = h.P - np.array([0, 0.016, 0]) * w[:, None]
     h.eyes(a['iris']); h.teeth()
+    fem = a['sex'] < 0.5
+    glam = fem and a['face'] in (K1, K5, K6)
+    h.lashes(up=1.0 if glam else 0.75 if fem else 0.40 if a['old'] < 0.8 else 0.25, low=0.6 if glam else 0.35 if fem else 0.15)
+    if a.get('brow3d'):  # brwi maluje skóra; bryła zostaje dla wyjątkowo krzaczastych
+        h.brows(bushy={3: 1.2, 4: 1.3, 9: 1.2}.get(a['face'], 1.0) * (0.8 if glam else 1.0), female=fem)
     hat = a['hat']
     under = hat is not None
     if a['hair'] in ('men', 'old', 'bald', 'peak'):
@@ -360,7 +417,14 @@ def job_char(name, a, o):
     full = trimesh.Trimesh(np.r_[h.o.P, h.P, o.P], np.r_[h.o.F[0], T_ + len(h.o.P), o.F[0] + len(h.o.P) + len(h.P)], process=False)
     w = ao(h.o.P, h.o.N, full, 32)
     h.o.sh = h.o.sh * np.where(h.o.fab == F_EYE, np.clip(0.55 + 0.45 * w, 0, 1), w)
-    return h, ao(h.P[idx], h.N[idx], full, 40)
+    sh = ao(h.P[idx], h.N[idx], full, 40)
+    sk = np.flatnonzero(o.fab == F_SKIN)  # przy szwie szyi to samo zacienienie co na ciele
+    if len(sk):
+        q = T.smooth(c['ycut'] + 0.026, c['ycut'] + 0.006, c['P'][idx, 1])
+        d, j = cKDTree(o.P[sk]).query(h.P[idx])
+        q = q * (d < 0.012)
+        sh = sh * (1 - q) + o.sh[sk][j] * q
+    return h, sh
 
 
 def main(only=None):

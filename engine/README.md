@@ -27,6 +27,7 @@ Gry na silniku: **KroniX: Rodzina** (`../rodzina`) — FPP + tycoon mafii, Chica
 | `anim/` | klipy animacji, mieszanie póz, stopy na ziemi, szmaciana lalka | `kx_anim.h`, `kx_ragdoll.h` |
 | `anim/kx_skel.*` | szkielet człowieka: zakresy ruchu palców i nadgarstków, chwyt, który staje na powierzchni przedmiotu, ręka z naturalnym łokciem | `kx_skel.h` |
 | `anim/kx_board.*`, `kx_head.*`, `kx_hands.*` | wsiadanie do pojazdu, głowa kierowcy, dłonie z widoku oczu | `kx_board.h`, `kx_head.h`, `kx_hands.h` |
+| `anim/kx_face.*` | żywa twarz: nastroje, mowa, mruganie, wzrok, zmarszczki, rumieniec | `kx_face.h` (`kxf_*`), `r_face*` w `render.h` |
 | `core/kx_pak.*`, `gfx/kx_img.*` | pliki wbudowane w `.exe`, zdjęcia JPG, zlib | `kx_pak.h`, `kx_img.h` |
 | `phys/` | bryły sztywne, pojazdy z napędem, wyporność, liny | `kx_phys.h`, `kx_rope.h` |
 | `phys/kx_bullet.*`, `gfx/kx_ray.*` | pociski z prawdziwym lotem: przebijanie, rykoszety, wyprzedzanie celu; promień po dokładnie tych trójkątach, które widać | `kx_bullet.h` (`kxbl_*`), `kx_ray.h` (`kxtris_*`), `kxs_ray`, `kxp_ray`, `r_decal` |
@@ -40,7 +41,7 @@ Gry na silniku: **KroniX: Rodzina** (`../rodzina`) — FPP + tycoon mafii, Chica
 | `third_party/` | stb_image (domena publiczna / MIT) | — |
 | `audio/` | syntezator muzyki (MML), efekty, tło dźwiękowe, pogłos, silnik auta, opony, deszcz, brzeg wody | `kx_audio.h`, `kx_motor.h` |
 | `platform/` | `win32.c` (Windows), `macos.c` (Mac: Cocoa z czystego C, bez SDK), `headless.c` (testy na Linuksie, OSMesa), `macos_atrapa.c` (sprawdzanie `macos.c` na Linuksie) | — |
-| `tools/` | `make_fonts.py` — generator atlasu czcionek SDF | — |
+| `tools/` | `make_fonts.py` — generator atlasu czcionek SDF; `cloth/` — układanie ubrań na postaciach przed wydaniem gry | `tools/cloth/kx_cloth.py` |
 | `examples/demo/` | minimalna gra: od tego zaczynasz nowy projekt | — |
 
 ## Nowa gra w 5 krokach

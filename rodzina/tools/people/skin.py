@@ -68,7 +68,14 @@ def save(name, col, h, k, alpha=None):
     Image.fromarray((np.clip(n, 0, 1) * 255 + 0.5).astype(np.uint8)).save(d + name + '_n.jpg', quality=86, subsampling=0)
 
 
-BASE = np.array([0.860, 0.762, 0.700])  # sRGB; gra mnoży przez odcień postaci
+BASE = np.array([0.842, 0.712, 0.630])  # sRGB; gra mnoży przez odcień postaci
+HEMO = np.array([0.035, 0.300, 0.255])  # krew pod skórą: pochłania zieleń i błękit
+MELA = np.array([0.120, 0.215, 0.330])  # pigment
+
+
+def tone(col, blood, pig):
+    """barwa skóry z dwóch barwników (prawo Beera-Lamberta): dodatnie = więcej krwi / pigmentu"""
+    return col * np.exp(-(blood[..., None] * HEMO + pig[..., None] * MELA))
 
 
 EAR = None
@@ -86,58 +93,102 @@ def strokes(px, py, ang, long_, short_, seed):
     return r / r.std()
 
 
-def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, female=False, freckles=0.0, seed=1):
+SKIN_BODY = tone(BASE[None, None], np.full((1, 1), 0.13), np.full((1, 1), 0.05))[0, 0]
+
+
+def brow_arc(female):
+    """oś i pół szerokości brwi na głowie wzorcowej"""
+    X = [0.0060, 0.0110, 0.0185, 0.0240, 0.0290]
+    if female:
+        return X, [0.0100, 0.0117, 0.0142, 0.0139, 0.0108], [0.0016, 0.0019, 0.0016, 0.0011, 0.0004]
+    return X, [0.0098, 0.0112, 0.0132, 0.0126, 0.0098], [0.0026, 0.0028, 0.0024, 0.0017, 0.0005]
+
+
+def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, female=False, freckles=0.0, seed=1, blood=0.0, tan=0.0, scar=None, moles=3, capil=0.0, pencil=False, soft=0.0):
+    """blood: rumiana cera, tan: opalona, scar: 'policzek' / 'brew' / 'warga', capil: popękane naczynka na nosie i policzkach, soft: gładka, młoda cera i staranny, delikatny makijaż"""
     ye = canon()['ye']
+    r_ = np.random.default_rng(seed * 7 + 3)
     x, y, z = np.abs(Q[..., 0]), Q[..., 1] - ye, Q[..., 2]
     sx = Q[..., 0]
     a = np.abs(np.arctan2(Q[..., 0], Q[..., 2] - 0.012))
     front = smooth(0.0, 0.03, z)
     col = np.tile(BASE, (N, N, 1))
     mul = lambda m, c: col.__imul__(1 + m[..., None] * (np.array(c) - 1))
-    # plamistość: ukrwienie, piegi, różne partie twarzy
-    mul(np.clip(0.5 + 0.22 * fnoise(11, seed), 0, 1), [1.0, 0.982, 0.972])
-    mul(np.clip(0.5 + 0.25 * fnoise(3, seed + 9), 0, 1), [0.992, 0.978, 0.970])
-    mul(np.clip(fnoise(0.7, seed + 12) - 0.9, 0, 1) * front, [0.972, 0.965, 0.960])  # pory i drobne przebarwienia
-    blush = gauss(np.hypot(x - 0.031, (y + 0.017) * 1.15), 0.017) * front
-    nose = gauss(np.hypot(x * 1.2, y + 0.020), 0.010) * smooth(0.075, 0.085, z)
-    mul(blush, [1.0, 0.968 - 0.035 * makeup, 0.962 - 0.025 * makeup])
-    mul(nose, [1.0, 0.965, 0.957])
-    mul(gauss(np.hypot(x, y + 0.055), 0.010) * front, [1.0, 0.975, 0.97])
     ear = np.clip(EAR * 1.3, 0, 1)
-    mul(ear, [1.0, 0.972, 0.965])
-    mul(smooth(0.022, 0.038, y) * front, [1.0, 0.985, 0.95])
     # odległość od brzegu powiek, zmierzona na siatce (ujemna w szparze oka)
     ec, eg, ed_, _ = eye_rim()
     ex, ey = x - ec[0], Q[..., 1] - ec[1]
     rim = map_coordinates(ed_, [(ey - eg[0]) / (eg[1] - eg[0]), (ex - eg[0]) / (eg[1] - eg[0])], order=1, mode='nearest')
     rim = np.where((np.maximum(np.abs(ex), np.abs(ey)) < eg[-1]) & (z > 0.055), rim, 1.0)
     upl = smooth(-0.0032, -0.0008, ey + 0.10 * ex)  # powieka górna
-    mul(gauss(rim, 0.0062) * front * (rim < 0.5), [0.965 - 0.04 * age, 0.950 - 0.05 * age, 0.945 - 0.04 * age])  # oczodół
-    bag = gauss(rim - 0.0052, 0.0026) * (1 - upl) * front
-    mul(bag * (0.18 + age * 0.55), [0.90, 0.87, 0.875])
     # usta: łuk Kupidyna, wypełnienie, linia zwarcia
     ym = -0.0372
     hw = 0.0165
     t = np.clip(x / hw, 0, 1.2)
     upy = ym + 0.0052 * np.sqrt(np.clip(1 - t ** 2.2, 0, 1)) - 0.0010 * gauss(x, 0.0022) - 0.0004
     loy = ym - 0.0066 * np.sqrt(np.clip(1 - t ** 2.0, 0, 1))
-    lip = smooth(-0.0010, 0.0016, np.minimum(upy - y, y - loy)) * front * (t < 1.0)
-    lc = np.array([0.900, 0.845, 0.835]) if not female else np.array([0.92, 0.755, 0.75])
+    sharp = 0.0016 if makeup > 0.5 else 0.0026
+    lip = smooth(-0.0012, sharp, np.minimum(upy - y, y - loy) + (0.00010 if makeup > 0.5 else 0.0003) * fnoise(2.5, seed + 3)) * front * (t < 1.0)
+
+    # ukrwienie i pigment: strefy twarzy i nieregularne plamy w kilku skalach
+    big, mid, sml, fine = fnoise(26, seed), fnoise(9, seed + 1), fnoise(3.2, seed + 2), fnoise(1.1, seed + 4)
+    cheek = gauss(np.hypot(x - 0.0305, (y + 0.0185) * 1.10), 0.0150) * front
+    nose = gauss(np.hypot(x * 1.15, y + 0.021), 0.0095) * smooth(0.072, 0.085, z)
+    chin = gauss(np.hypot(x, y + 0.056), 0.0100) * front
+    wing = gauss(np.hypot(x - 0.0098, y + 0.0225), 0.0036) * front  # przy skrzydełkach nosa
+    sock = gauss(rim, 0.0062) * front * (rim < 0.5)
+    fore = smooth(0.016, 0.032, y) * front
+    tri = gauss(np.hypot((x - 0.0165) * 0.9, (y + 0.0125) * 1.3), 0.0062) * front  # jaśniejszy trójkąt pod okiem
+    hb = 0.10 + 0.040 * mid + 0.034 * sml + 0.035 * fine + 0.030 * big
+    hb += (0.15 + 0.34 * blood) * cheek * (1 + 0.16 * sml) + (0.20 + 0.42 * blood) * nose + 0.09 * chin + 0.07 * wing + 0.22 * ear + 0.10 * sock + 0.06 * blood
+    hb += 0.45 * gauss(y - 0.006, 0.006) * gauss(x, 0.006) * front * 0.5 - 0.20 * fore - 0.16 * tri
+    pg = 0.022 * mid + 0.022 * big + 0.10 * fore + 0.20 * tan * (0.6 + 0.4 * front) + (0.20 + 0.30 * age) * sock + 0.10 * gauss(y + 0.046, 0.005) * gauss(x, 0.02) * front - 0.10 * tri * (1 - age)
+    if female:
+        hb = hb * 0.75; pg = pg * 0.75
+    if makeup > 0:  # puder wyrównuje cerę, róż wraca na kości policzkowe
+        hb = hb * (1 - 0.55 * makeup) + 0.62 * makeup * gauss(np.hypot((x - 0.034) * 0.75, (y + 0.0155) * 1.35 - (x - 0.034) * 0.35), 0.0115) * front
+        pg = pg * (1 - 0.5 * makeup)
+    if soft:
+        hb = hb * (1 - 0.45 * soft) + 0.045 * soft; pg = pg * (1 - 0.55 * soft)
+    if capil:  # pajączki naczyń: cienkie, kręte linie
+        v = np.abs(fnoise(3.0, seed + 40) + 0.5 * fnoise(1.4, seed + 41))
+        hb += capil * 1.5 * smooth(0.14, 0.02, v) * np.clip(nose * 1.3 + cheek * 0.8, 0, 1)
+        hb += capil * 0.7 * nose
+    pore = np.clip(fnoise(0.75, seed + 12) - 0.7, 0, 1.6)
+    pz = np.clip(nose * 1.2 + cheek * 0.7 + 0.35 * fore + chin * 0.5, 0, 1)
+    pg += pore * pz * (0.26 if not female else 0.12)
+    col[:] = tone(col, hb, pg)
+    col *= 1 + (0.012 * big + 0.008 * sml)[..., None] * front[..., None]
+    # oczodół: sinawy cień, worki, wilgotne brzegi
+    mul(sock * (1 - 0.8 * soft), [0.965 - 0.05 * age, 0.945 - 0.05 * age, 0.955 - 0.03 * age])
+    bag = gauss(rim - 0.0052, 0.0026) * (1 - upl) * front
+    mul(bag * (0.16 + age * 0.60) * (1 - soft), [0.87, 0.83, 0.86])
+    inner = gauss(np.hypot(ex + 0.0078, ey + 0.0008), 0.0026) * front  # kącik przy nosie
+    mul(inner, [0.95, 0.80, 0.79])
+    # usta
+    lc = np.array([0.905, 0.735, 0.720]) if not female else np.array([0.93, 0.665, 0.66])
     if makeup > 0:
-        lc = lc * (1 - makeup) + np.array([0.80, 0.44, 0.44]) * makeup
-    mul(lip, lc)
+        lc = lc * (1 - max(makeup, 0.9 * soft)) + np.array([0.70 - 0.02 * soft, 0.235 + 0.045 * soft, 0.255 + 0.075 * soft]) * max(makeup, 0.9 * soft)
+    lstr = 0.5 + 0.5 * np.clip(fnoise(1.0, seed + 6) * 0.35 + np.sin(sx * 4300 + 1.8 * fnoise(5, seed + 5)) * 0.6, -1, 1)  # pionowe bruzdki
+    mul(lip * (0.86 + 0.14 * lstr), lc)
+    mul(lip * smooth(ym + 0.0004, ym + 0.0030, y), [0.93, 0.90, 0.90])  # górna warga leży w cieniu
+    mul(lip * gauss(y - ym + 0.0030, 0.0016) * gauss(x, 0.008), [1.05, 1.05, 1.05])
     line = gauss(y - ym - 0.0002 * (t ** 2), 0.0006) * smooth(1.06, 0.85, t) * front
-    mul(line, [0.45, 0.30, 0.29])
+    mul(line, [0.42, 0.26, 0.25])
+    mul(gauss(np.hypot(x - hw * 0.98, y - ym), 0.0016) * front, [0.80, 0.68, 0.66])
+    mul(gauss(y - ym + 0.0092, 0.0020) * gauss(x, 0.0095) * front, [0.90, 0.86, 0.85])  # cień pod dolną wargą
+    mul(gauss(np.hypot(x - 0.0050, (y + 0.0262) * 1.5), 0.0024) * front, [0.62, 0.48, 0.46])  # nozdrza
+    mul(gauss(x - 0.0106 - 0.10 * (y + 0.021), 0.0011) * smooth(-0.0290, -0.0250, y) * smooth(-0.0165, -0.0215, y) * front, [0.95, 0.90, 0.89])  # skrzydełko
     # brzeg powieki i rzęsy
-    mul(smooth(0.0002, -0.0004, rim), [0.96, 0.82, 0.79])  # wilgotny, różowy brzeg
-    lash = gauss(rim - 0.00035, 0.00042 + 0.00022 * max(makeup, 0.4 * female)) * smooth(-0.0042, 0.0, ex + 0.0008 * upl)
-    mul(lash * (0.34 + 0.66 * upl) * (0.62 + 0.38 * max(makeup, 0.4 * female)), [0.20, 0.15, 0.13])
+    mul(smooth(0.0002, -0.0004, rim), [0.95, 0.78, 0.76])
+    lash = gauss(rim - 0.00035, 0.00045 + 0.00030 * max(makeup, 0.4 * female)) * smooth(-0.0042, 0.0, ex + 0.0008 * upl)
+    mul(lash * (0.40 + 0.60 * upl) * (0.72 + 0.28 * max(makeup, 0.4 * female)), [0.16, 0.11, 0.09])
     crease = gauss(rim - 0.0031 - 0.0004 * np.cos(ex * 250), 0.00055) * upl * front  # załamek powieki
-    mul(crease * (0.55 + 0.35 * age), [0.74, 0.62, 0.59])
+    mul(crease * (0.60 + 0.35 * age), [0.68, 0.55, 0.52])
     if makeup > 0:  # cień do powiek do załamka
-        mul(smooth(0.0052, 0.0012, rim) * upl * front * makeup, [0.80, 0.72, 0.75])
-    h = pores(seed + 20, 0.55 if female else 0.85) * (0.75 + 0.25 * front) * (1 - 0.6 * lip) * (1 - 0.7 * smooth(0.005, 0.002, rim)) - crease * 1.6
-    h = h + lip * np.sin(sx * 5200 + 2 * fnoise(6, seed + 5)) * 0.35
+        mul(smooth(0.0052, 0.0012, rim) * upl * front * makeup, [0.70, 0.60, 0.64])
+    h = pores(seed + 20, 0.50 if female else 0.85) * (0.70 + 0.30 * front) * (1 - 0.6 * lip) * (1 - 0.7 * smooth(0.005, 0.002, rim)) - crease * 1.6 - pore * pz * 0.55
+    h = h - lip * (1 - lstr) * 0.75
     # zmarszczki: czoło, lwia, kurze łapki, bruzdy nosowo-wargowe, szyja
     w = np.zeros((N, N))
     wob = 0.0007 * fnoise(30, seed + 30)
@@ -154,6 +205,11 @@ def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, fema
     nx = 0.0128 + 0.40 * np.clip(-0.0205 - y, 0, 0.03)  # bruzda nosowo-wargowa
     nl = gauss(x - nx, 0.0011) * smooth(-0.044, -0.036, y) * smooth(-0.0190, -0.0235, y) * front
     w += 1.3 * nl
+    if age > 0.55:  # siateczka drobnych linii i linie marionetki
+        w += 0.35 * age * smooth(0.10, 0.02, np.abs(fnoise(2.6, seed + 33))) * np.clip(cheek * 1.2 + sock + chin, 0, 1)
+        w += 0.8 * gauss(x - 0.0190 - 0.10 * (y + 0.042), 0.0009) * smooth(-0.058, -0.052, y) * smooth(-0.039, -0.043, y) * front
+        for k in range(5):  # zmarszczki nad górną wargą
+            w += 0.35 * age * gauss(x - 0.0022 - 0.0028 * k - 0.05 * (y + 0.03), 0.00035) * smooth(-0.0335, -0.0315, y) * smooth(-0.0265, -0.0285, y) * front
     for k in range(2):
         w += 0.55 * gauss(rim - 0.0046 - 0.0016 * k, 0.00042) * (1 - upl) * smooth(0.028, 0.022, x) * front
     neck = smooth(-0.060, -0.066, y)
@@ -161,49 +217,102 @@ def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, fema
         w += 0.8 * gauss(y - yy - 0.004 * x / 0.04 - wob, 0.0005) * neck
     k_age = np.clip((age - 0.15) * 1.25, 0.08, 1)
     h = h - gaussian_filter(w, 0.8) * 2.6 * k_age
-    mul(gaussian_filter(np.clip(w, 0, 1), 1.0) * k_age * 0.6, [0.86, 0.78, 0.76])
-    mul(gauss(x - nx, 0.0030) * smooth(-0.046, -0.036, y) * smooth(-0.0190, -0.0250, y) * front * (0.25 + 0.4 * age), [0.90, 0.83, 0.82])
+    mul(gaussian_filter(np.clip(w, 0, 1), 1.0) * k_age * 0.75, [0.80, 0.70, 0.68])
+    mul(gauss(x - nx, 0.0030) * smooth(-0.046, -0.036, y) * smooth(-0.0190, -0.0250, y) * front * (0.22 + 0.4 * age), [0.90, 0.82, 0.81])
     if age > 0.6:  # plamy starcze
         sp = smooth(2.1, 2.9, fnoise(2.4, seed + 50)) * (0.4 + 0.6 * smooth(0.02, 0.035, y))
         mul(sp * 0.6, [0.84, 0.74, 0.66])
     if freckles:
-        sp = smooth(1.5, 2.6, fnoise(1.1, seed + 60)) * gauss(np.hypot(x * 0.8, y + 0.010), 0.030) * front
-        mul(sp * freckles, [0.86, 0.74, 0.66])
+        sp = smooth(1.5, 2.6, fnoise(1.1, seed + 60)) * np.clip(gauss(np.hypot(x * 0.8, y + 0.010), 0.024) + 0.25 * fore, 0, 1) * front
+        mul(sp * freckles, [0.82, 0.68, 0.58])
+    for _ in range(moles):  # pieprzyki
+        mx, my, mr = r_.uniform(-0.040, 0.040), r_.uniform(-0.058, 0.034), r_.uniform(0.0004, 0.0008)
+        q = np.hypot(sx - mx, y - my)
+        if np.hypot(abs(mx) - ec[0], my) < 0.013 or (abs(mx) < 0.020 and abs(my - ym) < 0.010):
+            continue
+        mul(smooth(mr * 1.25, mr * 0.7, q) * front, [0.62, 0.48, 0.40]); h = h + 1.2 * smooth(mr * 1.6, 0, q) * front
+    if scar:
+        P0, P1 = {'policzek': ((0.0205, -0.0085), (0.0360, -0.0390)), 'brew': ((0.0135, 0.0245), (0.0225, 0.0030)), 'warga': ((-0.0075, -0.0270), (-0.0105, -0.0400))}[scar]
+        d = np.array(P1) - P0; L = np.hypot(*d); d = d / L
+        u, vv = (sx - P0[0]) * d[0] + (y - P0[1]) * d[1], -(sx - P0[0]) * d[1] + (y - P0[1]) * d[0]
+        vv = vv + 0.0006 * np.sin(u * 420) + 0.00025 * fnoise(4, seed + 95)
+        sc_ = gauss(vv, 0.00065 + 0.00035 * np.sin(np.clip(u / L, 0, 1) * np.pi)) * smooth(-0.001, 0.002, u) * smooth(L + 0.001, L - 0.002, u) * front
+        mul(sc_ * 0.8, [1.07, 0.98, 0.98]); mul((gauss(vv, 0.0019) * smooth(-0.001, 0.002, u) * smooth(L + 0.001, L - 0.002, u) * front - sc_).clip(0, 1) * 0.5, [0.95, 0.76, 0.74])
+        h = h + sc_ * 1.8 - gauss(np.abs(vv) - 0.0011, 0.0004) * smooth(-0.001, 0.002, u) * smooth(L + 0.001, L - 0.002, u) * front * 0.9
+    else:
+        sc_ = np.zeros((N, N))
     # zarost: sinawy cień i kropki włosów
     if stubble > 0:
         top = np.interp(a, [0, 0.22, 0.42, 0.75, 1.05, 1.22], [-0.0255, -0.0260, -0.031, -0.030, -0.016, -0.006])
         bot = np.interp(a, [0, 0.6, 1.1, 1.3], [-0.078, -0.074, -0.060, -0.030])
-        m = smooth(-0.001, 0.007, top - y) * smooth(-0.002, 0.010, y - bot) * smooth(1.30, 1.18, a) * (1 - lip)
-        m = m * (1 - 0.55 * gauss(np.hypot((x - 0.024), (y + 0.034)), 0.007))
-        mul(m * min(1, stubble * 0.9), [0.80, 0.815, 0.835])
-        dots = smooth(0.4, 1.6, fnoise(0.55, seed + 70)) * m
+        m = smooth(-0.001, 0.007, top - y + 0.0012 * mid) * smooth(-0.002, 0.010, y - bot) * smooth(1.30, 1.18, a) * (1 - lip) * (1 - 0.9 * sc_)
+        m = m * (1 - 0.55 * gauss(np.hypot((x - 0.024), (y + 0.034)), 0.007)) * np.clip(0.92 + 0.06 * mid + 0.04 * big, 0.6, 1.1)
+        mul(m * min(1, stubble * 0.9), [0.78, 0.800, 0.825])
+        dots = smooth(0.25, 1.4, fnoise(0.55, seed + 70)) * m
         h = h + dots * 0.5 * stubble
     # brwi: łuk z pojedynczych włosków; linia włosów: rzednące korzonki pod fryzurą
-    X, Y = [0.0060, 0.0110, 0.0185, 0.0240, 0.0290], [0.0098, 0.0112, 0.0132, 0.0126, 0.0098]
-    W = [0.0026, 0.0028, 0.0024, 0.0017, 0.0005]
-    if female:
-        Y, W = [0.0110, 0.0128, 0.0150, 0.0145, 0.0112], [0.0013, 0.0015, 0.0013, 0.0010, 0.0004]
+    X, Y, W = brow_arc(female)
     bw = np.interp(x, X, W) * bushy
     d = 1 - np.abs(y - np.interp(x, X, Y)) / np.maximum(bw, 1e-5)
     d = np.minimum(d, np.minimum((x - 0.0042) / 0.0042, (0.0305 - x) / 0.0035))
     st = strokes(x, y, np.interp(x, [0.006, 0.014, 0.03], [1.15, 0.45, -0.35]), 0.0034, 0.00042, seed + 80)
-    hairm = np.maximum(smooth(0.0, 0.95, d + 0.16 * st), 0.66 * smooth(0.0, 0.8, d)) * smooth(-0.35, 0.15, d) * front * 0.80
+    hairm = np.maximum(smooth(0.0, 0.95, d + 0.16 * st), 0.66 * smooth(0.0, 0.8, d)) * smooth(-0.35, 0.15, d) * front * (0.97 if pencil else 0.86) * (1 - 0.85 * sc_)
     s_ = hair_region(hline)(Q.reshape(-1, 3)).reshape(N, N)
     st2 = strokes(sx, Q[..., 1] + 0.4 * z, 1.45, 0.0030, 0.00035, seed + 90)
     root = smooth(-0.0018, 0.0052, s_ + 0.0014 * st2) * (1 - 0.8 * ear)
     hairm = np.maximum(hairm, root * 0.95)
     if stubble > 0:
-        hairm = np.maximum(hairm, dots * min(1, stubble) * 0.62)
+        hairm = np.maximum(hairm, dots * min(1, stubble) * 0.70)
     # szyja i kark przechodzą w jednolitą skórę ciała
-    f = smooth(-0.078, -0.092, y)[..., None]
-    col[:] = col * (1 - f) + BASE * np.array([1.0, 0.965, 0.95]) * f
+    f = smooth(-0.066, -0.080, y)[..., None]
+    col[:] = col * (1 - f) + SKIN_BODY * f
     save(name, col, h + hairm * 0.8, 0.40, hairm)
 
 
+def wrinkles(Q):
+    """zmarszczki, które robi mimika: RGBA = strefy (czoło, między brwiami, wokół oczu, wokół ust i nosa), normalne = rzeźba"""
+    ye = canon()['ye']
+    x, y, z, sx = np.abs(Q[..., 0]), Q[..., 1] - ye, Q[..., 2], Q[..., 0]
+    front = smooth(0.0, 0.03, z)
+    ec, eg, ed_, _ = eye_rim()
+    ex, ey = x - ec[0], Q[..., 1] - ec[1]
+    rim = map_coordinates(ed_, [(ey - eg[0]) / (eg[1] - eg[0]), (ex - eg[0]) / (eg[1] - eg[0])], order=1, mode='nearest')
+    rim = np.where((np.maximum(np.abs(ex), np.abs(ey)) < eg[-1]) & (z > 0.055), rim, 1.0)
+    upl = smooth(-0.0032, -0.0008, ey + 0.10 * ex)
+    wob = 0.0008 * fnoise(26, 601)
+    brk = np.clip(0.80 + 0.35 * fnoise(12, 602), 0.25, 1.2)
+    w = np.zeros((N, N))
+    for i, yy in enumerate((0.0190, 0.0228, 0.0268, 0.0308, 0.0345, 0.0378)):  # czoło
+        w += gauss(y - yy - wob * (1 + 0.5 * (i % 3)) - 0.0014 * np.cos(sx * 85 + 0.5 * i), 0.00075) * smooth(0.036 - 0.004 * (i % 2), 0.020, x) * brk * (0.75 + 0.25 * (i % 2))
+    for s in (1, -1):  # lwia zmarszczka
+        w += 1.2 * gauss(sx - s * (0.0040 + 0.12 * np.clip(y - 0.008, 0, 1)), 0.0007) * smooth(0.002, 0.007, y) * smooth(0.0200, 0.0140, y)
+        w += 0.6 * gauss(sx - s * (0.0072 + 0.25 * np.clip(y - 0.008, 0, 1)), 0.0007) * smooth(0.005, 0.009, y) * smooth(0.0175, 0.0125, y)
+    for k in range(3):  # nasada nosa
+        w += 0.7 * gauss(y - 0.0005 + 0.0036 * k - 0.10 * x, 0.0006) * smooth(0.0085, 0.0045, x) * smooth(0.0, 0.0015, x + 0.001)
+    for k in range(5):  # kurze łapki
+        an = -0.62 + k * 0.30
+        dx, dy = x - 0.0258, y - 0.0002
+        r = dx * np.cos(an) + dy * np.sin(an)
+        w += 0.85 * gauss(-dx * np.sin(an) + dy * np.cos(an) - 0.0004 * np.sin(r * 500), 0.00050) * smooth(0.0003, 0.0022, r) * smooth(0.0135, 0.0055, r)
+    for k in range(3):  # pod okiem
+        w += 0.7 * gauss(rim - 0.0032 - 0.0019 * k - wob, 0.00050) * (1 - upl) * smooth(0.030, 0.022, x)
+    nx = 0.0126 + 0.42 * np.clip(-0.0190 - y, 0, 0.03)
+    w += 1.9 * gauss(x - nx, 0.0012) * smooth(-0.047, -0.039, y) * smooth(-0.0150, -0.0205, y)
+    w += 1.1 * gauss(x - 0.0232 - 0.0040 * np.cos((y + 0.037) * 170), 0.0010) * smooth(-0.051, -0.046, y) * smooth(-0.0255, -0.0300, y)
+    for k in range(2):  # bruzdy boczne nosa
+        w += 0.6 * gauss(y + 0.0075 + 0.0034 * k + 0.55 * (x - 0.006), 0.0006) * smooth(0.0030, 0.0050, x) * smooth(0.0115, 0.0085, x)
+    m = np.dstack([smooth(0.0150, 0.0185, y) * smooth(0.0, 0.8, front) * smooth(0.044, 0.036, x), smooth(0.0110, 0.0085, x) * smooth(-0.004, 0.001, y) * smooth(0.0215, 0.0175, y),
+                   smooth(0.0162, 0.0120, np.abs(y + 0.0005)) * smooth(0.0100, 0.0125, x), smooth(-0.0045, -0.0085, y) * smooth(-0.058, -0.052, y)]) * front[..., None]
+    m[..., 0] *= 1 - m[..., 1]; m[..., 2] *= 1 - m[..., 3]
+    d = '../../assets/people/'
+    n = normal_map(-gaussian_filter(w * front, 0.7) * 3.4, 0.40)
+    n[..., 2] = 1 - m[..., 3]
+    Image.fromarray((np.clip(m[..., :3], 0, 1) * 255 + 0.5).astype(np.uint8)).save(d + 'zmarszczki_c.jpg', quality=88, subsampling=0)
+    Image.fromarray((np.clip(n, 0, 1) * 255 + 0.5).astype(np.uint8)).save(d + 'zmarszczki_n.jpg', quality=90, subsampling=0)
+
+
 def body_skin():
-    col = np.tile(BASE * np.array([1.0, 0.965, 0.95]), (N, N, 1))
-    m = np.clip(0.5 + 0.2 * fnoise(14, 5), 0, 1)[..., None]
-    col *= 1 + m * (np.array([1.0, 0.95, 0.93]) - 1)
+    col = tone(np.tile(BASE, (N, N, 1)), 0.13 + 0.030 * fnoise(14, 5) + 0.022 * fnoise(4, 6), 0.05 + 0.014 * fnoise(20, 7) + 0.03 * np.clip(fnoise(0.75, 8) - 0.8, 0, 1))
     save('skora', col, pores(77, 1.0), 0.40)
 
 
@@ -216,9 +325,9 @@ def eyes():
     r, a = np.hypot(X, Y), np.arctan2(Y, X)
     out = np.zeros((N, N, 3)); hh = np.zeros((N, N))
     R = 0.50
-    for k, (c0, c1, rim) in enumerate(((( .20, .11, .06), (.40, .24, .12), .35), ((.33, .24, .12), (.55, .42, .22), .4), ((.17, .23, .29), (.40, .48, .54), .4), ((.20, .23, .19), (.42, .44, .35), .4))):
+    for k, (c0, c1, rim) in enumerate(((( .15, .075, .038), (.33, .18, .085), .35), ((.24, .16, .075), (.44, .32, .15), .4), ((.13, .19, .26), (.33, .43, .52), .4), ((.16, .19, .15), (.36, .39, .30), .4))):
         rr = np.random.default_rng(10 + k)
-        sc = np.tile(np.array([0.80, 0.77, 0.745]), (H, H, 1))
+        sc = np.tile(np.array([0.745, 0.710, 0.680]), (H, H, 1))
         sc *= 1 - 0.28 * smooth(0.55, 1.0, r)[..., None] * np.array([0.6, 1.0, 1.05])
         ve = np.zeros((H, H))
         for _ in range(26):  # żyłki
@@ -259,21 +368,40 @@ def hair():
     save('wlosy', col, h, 0.42, 0.04 + 0.92 * r)
 
 
+def share(e):
+    global EAR
+    EAR = e
+
+
+def job(a):
+    face(*a[0], **a[1])
+
+
 if __name__ == '__main__':
     import os
     os.makedirs('../../assets/people', exist_ok=True)
     Q = raster()
-    face('twarz_m1', Q, stubble=0.30, age=0.22, seed=1)
-    face('twarz_m2', Q, stubble=0.85, age=0.50, bushy=1.15, seed=2)
-    face('twarz_m3', Q, 'old', stubble=0.40, age=0.65, bushy=1.1, seed=3)
-    face('twarz_m4', Q, 'old', stubble=0.25, age=1.0, bushy=1.35, seed=4)
-    face('twarz_m5', Q, 'bald', stubble=0.45, age=0.85, bushy=1.2, seed=9)
-    face('twarz_k1', Q, 'women', age=0.10, makeup=0.85, female=True, seed=5)
-    face('twarz_k2', Q, 'women', age=0.40, makeup=0.30, female=True, seed=6)
-    face('twarz_k3', Q, 'women', age=1.0, female=True, bushy=1.2, seed=7)
-    face('twarz_d', Q, age=0.0, freckles=1.0, seed=8)
+    from concurrent.futures import ProcessPoolExecutor
+    F = [(('twarz_m1', Q), dict(stubble=0.30, age=0.20, seed=1)),
+         (('twarz_m2', Q), dict(stubble=0.85, age=0.45, bushy=1.15, seed=2, tan=0.5)),
+         (('twarz_m3', Q, 'old'), dict(stubble=0.45, age=0.65, bushy=1.1, seed=3, blood=0.3)),
+         (('twarz_m4', Q, 'old'), dict(stubble=0.25, age=1.0, bushy=1.35, seed=4, capil=0.35)),
+         (('twarz_m5', Q, 'bald'), dict(stubble=0.45, age=0.80, bushy=1.2, seed=9, blood=0.5, capil=0.3)),
+         (('twarz_k1', Q, 'women'), dict(age=0.10, makeup=0.85, female=True, seed=5, pencil=True, moles=1)),
+         (('twarz_k2', Q, 'women'), dict(age=0.38, makeup=0.30, female=True, seed=6, moles=2)),
+         (('twarz_k3', Q, 'women'), dict(age=1.0, female=True, bushy=1.2, seed=7)),
+         (('twarz_d', Q), dict(age=0.0, freckles=1.0, seed=8, moles=1, blood=0.4)),
+         (('twarz_m6', Q), dict(stubble=1.0, age=0.50, bushy=1.25, seed=11, scar='policzek', capil=0.25, tan=0.2)),
+         (('twarz_m7', Q), dict(stubble=0.35, age=0.28, freckles=1.1, bushy=0.95, seed=12, blood=0.9)),
+         (('twarz_m8', Q), dict(stubble=0.70, age=0.72, bushy=1.1, seed=13, tan=1.1, capil=0.5, blood=0.4, scar='brew')),
+         (('twarz_k4', Q, 'women'), dict(age=0.12, makeup=0.12, female=True, freckles=0.8, seed=14, bushy=1.25, blood=0.5, moles=2)),
+         (('twarz_k5', Q, 'women'), dict(age=0.66, makeup=0.70, female=True, seed=15, pencil=True, moles=2)),
+         (('twarz_k6', Q, 'women'), dict(age=0.0, makeup=0.55, female=True, seed=16, moles=0, soft=1.0, pencil=True))]
+    with ProcessPoolExecutor(4, initializer=share, initargs=(EAR,)) as ex:
+        list(ex.map(job, F))
+    wrinkles(Q)
     body_skin(); eyes(); hair()
-    ims = [Image.open('../../assets/people/' + n) for n in ('twarz_m1_c.jpg', 'twarz_m2_c.jpg', 'twarz_m4_c.jpg', 'twarz_k1_c.jpg', 'twarz_m4_n.jpg', 'oczy_c.jpg', 'wlosy_c.jpg', 'twarz_d_c.jpg')]
+    ims = [Image.open('../../assets/people/' + n) for n in ('twarz_m1_c.jpg', 'twarz_m6_c.jpg', 'twarz_m4_c.jpg', 'twarz_k1_c.jpg', 'twarz_m4_n.jpg', 'zmarszczki_c.jpg', 'zmarszczki_n.jpg', 'twarz_k4_c.jpg')]
     o = Image.new('RGB', (N * 4, N * 2))
     for i, im in enumerate(ims):
         o.paste(im, (N * (i % 4), N * (i // 4)))

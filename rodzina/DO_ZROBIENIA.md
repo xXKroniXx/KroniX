@@ -36,11 +36,26 @@ Wszystkie postacie w grze mają trzymać jeden, wysoki poziom, nie tylko główn
 - [x] Każda scenka ma początek, środek i koniec grany ciałem, a nie napisem. Część jest po prostu zabawna.
 
 **Ciało i twarz**
-- [ ] Mimika: strach, złość, ból, śmiech, zdziwienie, mruganie, wzrok, ruch ust przy mówieniu.
-- [ ] Dokładniejsze twarze i więcej różnych: rysy, wiek, zmarszczki, zarost, blizny. Lepsza skóra, oczy i włosy.
-- [ ] Animacje do sytuacji: potrącenie, potknięcie, bieg w panice, szarpanina, podnoszenie rzeczy, wołanie, śmianie się, zmęczenie, zimno.
+- [x] Mimika: 16 nastrojów (strach, złość, ból, śmiech, zdziwienie, pijany…), mruganie, wzrok, ruch ust zgodny z tekstem.
+- [x] Piętnaście nowych twarzy, zmarszczki, które robi mimika, żywe oczy, nowe fryzury damskie. Córka dona jest ładną kobietą.
+- [x] Ubrania szyte z prawdziwej tkaniny: spodnie, kamizelki, kołnierze, marynarki i suknie bez dziur i strzępów, przygaszone kolory epoki, granatowy mundur.
+- [x] Potrącenie: przechodzień jest przeszkodą, zatacza się, odwraca i ma pretensje, czasem się przewraca.
+- [ ] Kolejne animacje do sytuacji: potknięcie, szarpanina, wołanie, zmęczenie, zimno.
 - [ ] Przejścia bez przeskoków, ruch zależny od wieku, tuszy, nastroju i pogody.
-- [ ] Lekkie wersje dla dalekich ludzi, żeby tłum nie zwalniał gry.
+- [x] Lekkie wersje dla dalekich ludzi, żeby tłum nie zwalniał gry.
+
+## Paczka 0d. Wielka baza postaci według planszy gracza (21, 22)
+Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polityk, barman, kobieta, przestępca, cywil w kapeluszu, robotnik.
+- [ ] Każdy typ jako przepis: budowa ciała, wiek, twarze, fryzury, zarost, strój, tkaniny, zniszczenie ubrania, postawa. Z jednego przepisu wychodzą dziesiątki różnych ludzi.
+- [ ] Męskie twarze od nowa: mocniejsza szczęka i kości policzkowe, matowa skóra zamiast różowej, cień zarostu, gęste zaczesane włosy.
+- [ ] Naturalne sylwetki: węższe ramiona, szczuplejsze rękawy, spokojna postawa bez rąk na biodrach.
+- [ ] Brakujące stroje: długi fartuch barmana, garnitur bez krawata z rozpiętą koszulą, ogrodniczki pod szyję, sukienka z paskiem i kapeluszem z kwiatem, mundur z pasem i naszywkami.
+- [ ] Tkaniny z bliska: tweed, jodełka, prążek, dżins; przybrudzenia u robotników, przetarcia u biednych.
+- [ ] Klasa społeczna widoczna od razu; bohater na początku gry ubrany biednie.
+- [ ] Arkusz porównawczy dla każdego typu: przód, bok, tył i twarz, obok planszy.
+- [ ] Wsiadanie i wysiadanie: nogi i biodra przechodzą po drodze przez próg, drzwi i słupki (`debug wsiadanie`: ok. 90 miejsc na auto; samo siedzenie jest czyste, `debug kabina`: 0).
+- [ ] Kołnierz munduru i marynarki z bliska: poszarpany brzeg; pukle włosów kobiet gładsze.
+- [ ] Mimika w osobnym programie cieniowania, żeby wierzchołki miasta nie nosiły jej kodu.
 
 ## Paczka 1. Prolog: dzień 1 i 2 (8, 9, 19, 21)
 - [ ] Fabuła na nowej mapie: cele, sceny i postacie w prawdziwych mieszkaniach i lokalach nowego miasta, zapis w trakcie.

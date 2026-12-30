@@ -846,7 +846,9 @@ void people_act_face(int i, float x, float z, float dt);
 void people_act_look(int i, float x, float z, float t);
 void people_act_clip(int i, int clip, int once);
 void people_act_gest(int i, int clip);
-void people_act_talk(int i, float t);
+void people_act_talk(int i, float t, const char *txt); /* mówi przez t s; tekst daje minę i ruch ust */
+int people_debug_bump(int co);
+int people_push(float *x, float *z, float y, float r);
 int *people_act_prop(int i);
 int people_unseen(float x, float z);
 int people_act_kind(int i);
