@@ -1,6 +1,6 @@
 # Nowa fabuła. Propozycja do akceptacji
 
-**Stan: czeka na zgodę. Nic z tego nie jest jeszcze w grze.**
+**Stan: czeka na zgodę. Nic z tego nie jest jeszcze w grze.** Kolejność wszystkich prac: `DO_ZROBIENIA.md`.
 
 Podstawą jest pomysł gracza: powrót statkiem, wujek, warsztat, dwie wizyty, śmierć wujka, przejęcie warsztatu, droga w górę mafii.
 Tu nie ma największych tajemnic: kim naprawdę był wujek, co padło w zamkniętym biurze, kto za tym stał i jakie są zakończenia. To jest w
@@ -65,13 +65,23 @@ To długość planowana. Prawdziwą zmierzymy, grając w każdą gotową częś�
    ściszyć radio i łapać strzępy słów, możesz podejść pod szybę, możesz udawać, że nie słyszysz.
 4. **Napiwek.** Wychodzą bez pośpiechu. Pan w rękawiczkach kładzie Vincentowi na dłoni srebrnego dolara: "Ładna robota, chłopcze". Ta moneta zostaje
    w kieszeni do końca gry.
-5. **Drzwi.** Gino siedzi za biurkiem z podbitym okiem. "Uderzyłem się o drzwi." Na podłodze stłuczona ramka ze zdjęciem rodziny. Ręce tak mu się
-   trzęsą, że to Vincent musi wykręcić za niego numer. Wujek mówi do słuchawki jedno słowo: "Przyjedźcie".
-6. **Stali klienci.** Godzinę później drugie auto. Ci są weseli, znają Bronka po imieniu, żartują. Widzą oko wujka i żarty się kończą. Drzwi biura
-   się zamykają, żaluzje opadają. Widać tylko cienie. **Co tam padło, dowiemy się na samym końcu gry.**
-7. **"Wiem."** Jeden z nich przy wyjściu pyta o imię. "Vincent." "Wiem."
-8. **Orkiestra.** Wieczorem ulicą idzie festyn, a w zamkniętym warsztacie wujek polewa po kieliszku i wreszcie mówi: kim są jedni, kim drudzy, dlaczego
-   przyjeżdżają właśnie tu i jakie są trzy zasady warsztatu. Mówi prawdę, ale nie całą.
+5. **Drzwi.** Gino siedzi za biurkiem z podbitym okiem. "Uderzyłem się o drzwi." Na podłodze stłuczona ramka ze zdjęciem rodziny. Prosi, żeby
+   wrócić do roboty i nikomu nie mówić. Zamyka się w biurze i nie wychodzi.
+6. **Przypadkowi goście.** Godzinę później podjeżdża drugie auto. Nikt ich nie wzywał, po prostu przejeżdżali i coś im piszczy. Vincent widzi tych
+   ludzi pierwszy raz w życiu i bierze ich za bogatych klientów. Są weseli, zaglądają pod maskę, wypytują: skąd, od kiedy, czy zna się na robocie.
+7. **Co palniesz?** Wybierasz odpowiedź, a oni naprawdę na nią reagują:
+   - "Ładne auto. Szkoda, że słychać je aż w Milwaukee." Chwila ciszy i ryk śmiechu.
+   - "Robota kosztuje, gadanie jest za darmo." Jeden dorzuca banknot: "To gadaj dalej".
+   - "A kto pyta?" Uśmiechy na moment znikają. Potem wracają, ale trochę inne.
+   - Nic nie mówisz i dokręcasz śrubę. "Cichy. Lubię cichych."
+   **Od tej odpowiedzi dostajesz ksywę, którą będą cię nazywać do końca gry.**
+8. **Wujek wychodzi.** Gino otwiera drzwi biura w połowie żartu. Zauważają oko i nikt już się nie śmieje. "To nic wielkiego, chłopaki." "Gino. Chodź do
+   biura, opowiesz nam." Mówią to łagodnie, bo to jego starzy przyjaciele. Vincent pierwszy raz widzi, że ci ludzie go **lubią**.
+9. **Zamknięte drzwi.** Żaluzje opadają, widać tylko cienie. **Co tam padło, dowiemy się na samym końcu gry.** Pierwszy wychodzi ten wesoły i poprawia
+   Vincentowi kołnierz: "Pilnuj wujka, młody". Drugi zostaje w środku jeszcze pięć minut.
+10. **Orkiestra.** Wieczorem ulicą idzie festyn, a w zamkniętym warsztacie wujek polewa po kieliszku i wreszcie mówi, kto jest kim. Ci drudzy to rodzina
+    Marino. **Kiedyś sam do nich należał.** Kiedy trzeba było wybrać, wybrał własną rodzinę, a stary szef, który go lubił, pozwolił mu odejść w zgodzie.
+    To zdarza się raz na pokolenie. O tych pierwszych mówi mniej. Mówi prawdę, ale nie całą.
 
 ### Dni 4-7. Tydzień, za którym będzie się tęsknić
 Śmierć wujka zaboli tylko wtedy, gdy zdążymy go polubić, dlatego nie ginie następnego dnia.
@@ -177,7 +187,8 @@ Siedem misji i kilka zakończeń. Pomagają ci ci, którym pomogłeś, od mlecza
 - Drugie przejście gry ma wyglądać inaczej, bo od początku będzie widać, co wujek naprawdę robił.
 
 ## Co trzeba do tego zbudować
-- **Tramwaje.** Dziś na Halsted i Cermak są tylko tory. Potrzebne wozy, przystanki, bilet, wsiadanie i jazda.
+- **Tramwaje.** Dziś na Halsted i Cermak są tylko tory, które wyglądają jak białe pasy. Potrzebne szyny, wozy, przystanki, bilet, wsiadanie i jazda.
+- **Molo.** W projekcie miasta jest, w grze go nie ma: młyn i latarnia stoją w wodzie.
 - **Warsztat wujka** przeniesiony około kilometra dalej wzdłuż Halsted. Dziś stoi parę minut od domu matki, więc droga do pracy nie miałaby sensu.
   Do tego biuro za mleczną szybą, z żaluzjami i telefonem.
 - **Statek pasażerski** i sceny na pokładzie i na molu. Vincent dociera do Chicago przez Wielkie Jeziora, z Buffalo, więc to się zgadza z mapą.

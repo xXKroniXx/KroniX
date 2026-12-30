@@ -18,12 +18,15 @@ Po akceptacji zastąpi `SCENARIUSZ_SPOILERY.md`.
 Chicago, od poniedziałku 10 października 1932 do wtorku 5 grudnia 1933.
 
 ## Największa tajemnica
-**Wujek Gino żyje.** Jego śmierć została upozorowana, a uzgodniono to za zamkniętymi drzwiami biura trzeciego dnia, kiedy my dokręcaliśmy koło
+**Wujek Gino żyje.** Jego śmierć została upozorowana, a pomysł padł za zamkniętymi drzwiami biura trzeciego dnia, kiedy my dokręcaliśmy koło
 kilka metrów dalej. Don obiecał powiedzieć Vincentowi prawdę w ciągu miesiąca. Nie powiedział. Vincent poszedł do mafii mścić człowieka, który żył,
 a ten człowiek przez rok nakrywał do stołu na dwie osoby i myślał, że siostrzeniec nie przyjeżdża, bo nie chce.
 
 ## Prawda po kolei
-1. Warsztat Gina był **ziemią niczyją**. Przerabiał auta wszystkim rodzinom: skrytki, pancerz, ciche silniki. Stąd mieszkanie z widokiem na jezioro.
+1. Gino należał kiedyś do rodziny Marino: jeździł dla nich i przerabiał im auta. Odszedł w zgodzie, kiedy zmarł jego ojciec i ktoś musiał zadbać
+   o siostrę i jej dzieci. Don go lubił i jako jedynemu pozwolił odejść.
+   Od tej pory warsztat Gina był **ziemią niczyją**: przerabiał auta wszystkim rodzinom, budował skrytki, pancerz i ciche silniki. Stąd mieszkanie
+   z widokiem na jezioro.
 2. Dla bezpieczeństwa notował każde auto w zwykłym **zeszycie napraw**: przebieg, błoto, wymienione szyby, wyprane tapicerki. Z takich notatek można
    odtworzyć, kto i gdzie był w noc każdej zbrodni ostatnich dziesięciu lat.
 3. Zeszyt leży na ladzie. **To ten sam, w którym gracz od Aktu I wybiera zlecenia.** Wszyscy go szukają, a my go używamy codziennie.
@@ -34,7 +37,9 @@ a ten człowiek przez rok nakrywał do stołu na dwie osoby i myślał, że sios
 7. Trzech mężczyzn z jednej rodziny nosi po kawałku tej samej winy: **jeden polecił, drugi prowadził, trzeci załadował.**
 8. Ludzie w drogich garniturach (pan Hale) pracują dla majora Victora Kane'a: bohatera wojennego, dobroczyńcy, przyjaciela burmistrzów. Kane przemyca
    broń i chce mieć haki na wszystkie rodziny, zanim skończy się prohibicja. Dali Ginowi czas do soboty: ma oddać zeszyt i zamontować bombę w aucie Dona.
-9. Stali klienci to rodzina Marino. Do biura wszedł sam Don Salvatore. Umowa: Gino znika, Don dostaje spokój, a Vincent ma się o wszystkim dowiedzieć.
+9. Trzeciego dnia do warsztatu przypadkiem wpadają **Nico i Fabrizio**. Nico chce od razu iść na wojnę za Gina, Gino się nie zgadza, bo chodzi o siostrę
+   i dzieci. Nico wychodzi pierwszy i dalej wie tylko tyle, że Gina pobito. Fabrizio zostaje pięć minut dłużej i podsuwa pomysł: "Umrzesz, Gino.
+   Na niby". W czwartek zgadza się na to Don. Prawdę znają trzy osoby: Gino, Don i Fabrizio. Warunek Gina: Vincent ma się o wszystkim dowiedzieć.
 10. Spalone ciało to bezdomny z kostnicy szpitala.
 11. Don najpierw milczał, bo Hale obserwował rodzinę. Potem dlatego, że zrozpaczony mechanik był bardzo dobrym człowiekiem do pracy. A gdy Vincent
     zabił pierwszego człowieka z zemsty, nie dało się już tego powiedzieć.
@@ -44,7 +49,8 @@ a ten człowiek przez rok nakrywał do stołu na dwie osoby i myślał, że sios
 
 ## Ślady, które widać dopiero za drugim razem
 - **Dzień 1.** Gino o śmierci ojca: "pisałem do ciebie, listy wracały". Ten sam motyw wróci w sejfie.
-- **Dzień 3.** Numer, który Vincent wykręca za wujka, można zadzwonić później. Tessa, telefonistka, wie, czyj jest.
+- **Dzień 3.** Nico wychodzi z biura pierwszy, Fabrizio pięć minut po nim. Cała prawda mieści się w tych pięciu minutach.
+- **Dzień 3.** Wujek wieczorem mówi, że "stary pozwolił mu odejść". Za drugim razem słychać, że już wie, że odejdzie jeszcze raz.
 - **Czwartek.** Miejsce, które wujek pokazuje za miastem, to domek nad jeziorem. Tam go w końcu znajdziemy.
 - **Sobota.** "Drobna przysługa" to zawiezienie walizki na stację Riverside. To jego własne rzeczy.
 - **Niedziela.** Ściska wszystkich o sekundę za długo. "Naprawia" osiem zegarów ojca i od tej pory każdy chodzi źle. To wiadomość.
@@ -69,7 +75,7 @@ a ten człowiek przez rok nakrywał do stołu na dwie osoby i myślał, że sios
 | **Lucia Ferrante**, 25 | córka krawca, kroi lepiej od ojca | nie robią na niej wrażenia pistolety |
 | **Tom Hollis** | kumpel z oddziału, wysiada z nami ze statku | uratował nam życie; znajdzie dom u Kane'a |
 | **Don Salvatore Marino** | stary szef | łagodny; to on nas okłamał |
-| **Nico Marino** | bratanek Dona, dusza towarzystwa | przyjaciel, który o niczym nie wiedział |
+| **Nico Marino** | bratanek Dona, dusza towarzystwa, stary przyjaciel wujka | nadaje nam ksywę; o niczym nie wiedział |
 | **Fabrizio Conti** | doradca | zawsze grzeczny, zawsze liczy |
 | **Pan Hale** | rękawiczki, srebrny dolar | twarz tego, co przyszło do warsztatu |
 | **Major Victor Kane** | dobroczyńca weteranów | lubimy go naprawdę |
@@ -116,7 +122,7 @@ w którą niedzielę". Ostatni: "Rozumiem, że nie przyjedziesz".
 
 ## AKT V. Ostatnia naprawa
 1. **Drzwi.** Trzeci dzień jeszcze raz, ale tym razem **jesteśmy Ginem w biurze**. Słyszymy wszystko. Przez mleczną szybę widać chłopaka, który dokręca koło
-   i nie wie, że mowa o nim.
+   i nie wie, że mowa o nim. Najpierw Nico, który chce bić się za przyjaciela, potem pięć minut z Fabriziem.
 2. **Trzecie piętro.** Powiedzieć matce? Policzek, potem talerz.
 3. **Propozycja.** Kane chce kupić wszystko, co po prohibicji będzie legalne. Wie, że mamy zeszyt.
 4. **Oblężenie Halsted.** Przychodzą ci, którym pomogliśmy: mleczarz, pani od pierścionka, piekarz, Russo, jeśli go oszczędziliśmy. I tylko oni.
