@@ -117,8 +117,10 @@ static const CharParam *cparam(int t) { return t == dressT ? &DP : t < NCP ? &CP
 #define PQ (1.0f / 24000.0f)
 typedef struct { int nv; int16_t *pos, *uv; int8_t *nrm; uint8_t *slot, *fab, *lay, *sh, *b0, *b1, *b2, *w2, *ed, *s4; uint16_t *ix[3]; int ni[3]; } Part; /* b0: kość z pliku (wybór części), s4: trzecia i czwarta kość z wagami */
 typedef struct { char key[64]; V3 piv[NBONES]; Part p; float boot, bootW, lap; unsigned ma; uint8_t *part; int poly; /* ma poły albo spódnicę: 1 tak, -1 nie, 0 niesprawdzone */ } Outfit; /* ma: z jakich części szafy złożony (WM_*), part: numer części na wierzchołek */
-/* kości skóry: 24 ciała, półobroty 12 stawów, skręt przedramion (w połowie i przy nadgarstku), gałki oczne, palce lewe i prawe (15 kości i 15 półobrotów) */
-enum { B_HALF = NBONES, B_TWIST = 36, B_EYE_L = 40, B_EYE_R, B_FING_L = 42, B_FING_R = 72, NSKIN = 102 }; /* w pliku palce zaczynają się od 40 (bez oczu) */
+/* kości skóry: 24 ciała, półobroty 12 stawów (u rąk zamiast pierwszego: obojczyk z łopatką), skręt przedramion (w połowie i przy nadgarstku), gałki oczne,
+ * wachlarze barków (po 5, kx_skel), palce lewe i prawe (15 kości i 15 półobrotów) */
+enum { B_HALF = NBONES, B_TWIST = 36, B_EYE_L = 40, B_EYE_R, B_FAN = 42, B_FING_L = B_FAN + 2 * KXSK_FAN, B_FING_R = B_FING_L + 30, NSKIN = B_FING_R + 30 }; /* w pliku palce zaczynają się od 40 (bez oczu i wachlarzy) */
+#define B_CLAV(k) (B_HALF + (k) * 3)
 #define FMM (1 / 1900.0f) /* milimetr w jednostkach ciała */
 /* dłoń danej budowy ciała: opis stawów (prawa, układ ciała w spoczynku), środek pięści, chwyty prętów o różnej grubości i wieńca kierownicy */
 typedef struct { char key[9]; V3 gc; float f[203], size; KxHandRig g; KxBarGrip bar[2][26], wheel; uint8_t barOk[2][26]; V3 pinch, cig, cigD; } Hand; /* pinch: między kciukiem a wskazującym, cig: między wskazującym a środkowym */
@@ -165,12 +167,12 @@ static void rd_part(Part *p) {
   p->lay = (uint8_t *)malloc((size_t)n + 1); for (int i = 0; i < n; i++) { p->lay[i] = p->fab[i] >> 4; p->fab[i] &= 15; } /* starszy półbajt: kolejność warstwy ubrania */
   p->b1 = (uint8_t *)rd8(n, 1); p->b2 = (uint8_t *)rd8(n, 1); p->w2 = (uint8_t *)rd8(n, 1); p->ed = (uint8_t *)rd8(n, 1);
   p->s4 = (uint8_t *)rd8(n, 4); p->b0 = (uint8_t *)malloc((size_t)n + 1); memcpy(p->b0, p->b1, (size_t)n);
-  for (int i = 0; i < n; i++) { uint8_t *s = p->s4 + i * 4; if (p->b1[i] >= 40) p->b1[i] += 2; if (p->b2[i] >= 40) p->b2[i] += 2; if (s[2] && s[0] >= 40) s[0] += 2; if (s[3] && s[1] >= 40) s[1] += 2; }
+  for (int i = 0; i < n; i++) { uint8_t *s = p->s4 + i * 4; const int o = B_FING_L - 40; if (p->b1[i] >= 40) p->b1[i] += o; if (p->b2[i] >= 40) p->b2[i] += o; if (s[2] && s[0] >= 40) s[0] += o; if (s[3] && s[1] >= 40) s[1] += o; }
   for (int k = 0; k < 3; k++) { p->ni[k] = (int)rd32(); p->ix[k] = (uint16_t *)rd16(p->ni[k], 1); }
 }
 /* rodzic, górna, dolna, końcowa kość każdej kończyny; ten sam układ mają półobroty: B_HALF + kończyna * 3 + staw */
 static const uint8_t LIMB[4][4] = {{B_CHEST, B_ARM_L, B_FORE_L, B_HAND_L}, {B_CHEST, B_ARM_R, B_FORE_R, B_HAND_R}, {B_PELVIS, B_LEG_L, B_SHIN_L, B_FOOT_L}, {B_PELVIS, B_LEG_R, B_SHIN_R, B_FOOT_R}};
-static const KxArmBones ARMB[2] = {{B_CHEST, B_ARM_L, B_FORE_L, B_HAND_L}, {B_CHEST, B_ARM_R, B_FORE_R, B_HAND_R}};
+static const KxArmBones ARMB[2] = {{B_CHEST, B_ARM_L, B_FORE_L, B_HAND_L, B_NECK}, {B_CHEST, B_ARM_R, B_FORE_R, B_HAND_R, B_NECK}};
 enum { FB_SKIN, FB_MAIN, FB_PLAIN, FB_LEATHER, FB_METAL, FB_HAIR, FB_EYE, FB_FACE, FB_FINE };
 /* skóra i materiał na stawach: zamiast mieszać dwie kości wprost (staw się wtedy zapada) wierzchołek przechodzi przez półobrót, a przedramię skręca się wzdłuż */
 static void skin_joints(Part *p, const V3 *piv) {
@@ -181,20 +183,24 @@ static void skin_joints(Part *p, const V3 *piv) {
     }
     uint8_t *s = p->s4 + i * 4; if (!s[2] && !s[3] && (s[0] || s[1])) continue; /* zarost, brwi, rzęsy: zamiast kości numer kształtu mimiki */
     int b[4] = {p->b1[i], p->b2[i], s[0], s[1]}; float w[4] = {(float)(255 - p->w2[i] - s[2] - s[3]), p->w2[i], s[2], s[3]};
-    int id[12], n = 0; float ww[12];
+    int id[24], n = 0; float ww[24]; V3 at = v3(p->pos[i * 3] * PQ, p->pos[i * 3 + 1] * PQ, p->pos[i * 3 + 2] * PQ);
 #define PUT(B, W_) do { float w_ = (W_); int b_ = (B), k_ = 0; if (w_ > 0.01f) { while (k_ < n && id[k_] != b_) k_++; if (k_ == n) { id[n] = b_; ww[n++] = 0; } ww[k_] += w_; } } while (0)
     for (int k = 0; k < 4; k++) for (int m = k + 1; m < 4; m++) if (w[k] > 0 && w[m] > 0 && b[k] < NBONES && b[m] < NBONES) for (int l = 0; l < 4; l++) for (int j = 0; j < 3; j++) {
-      int pk = LIMB[l][j], ch = LIMB[l][j + 1], x = b[k] == pk && b[m] == ch ? k : b[k] == ch && b[m] == pk ? m : -1; if (x < 0 || (l < 2 && !j)) continue; /* bark bez półobrotu: luźny rękaw nie wybrzusza się nad ramieniem */
+      int pk = LIMB[l][j], ch = LIMB[l][j + 1], x = b[k] == pk && b[m] == ch ? k : b[k] == ch && b[m] == pk ? m : -1; if (x < 0 || (l < 2 && !j)) continue; /* bark ma własny wachlarz kości, niżej */
       int y = x == k ? m : k; float sum = w[x] + w[y], t = w[y] / sum, h = t < 0.5f ? 2 * t : 2 - 2 * t; w[x] = t < 0.5f ? sum * (1 - 2 * t) : 0; w[y] = t < 0.5f ? 0 : sum * (2 * t - 1); PUT(B_HALF + l * 3 + j, sum * h);
+    }
+    { float a[2] = {0, 0}, c[2] = {0, 0}, ch = 0; int ic = -1; for (int k = 0; k < 4; k++) if (w[k] > 0) { if (b[k] == B_CHEST) { ch += w[k]; ic = k; } for (int q = 0; q < 2; q++) { if (b[k] == ARMB[q].arm) { a[q] += w[k]; w[k] = 0; } if (b[k] == B_CLAV(q)) { c[q] += w[k]; w[k] = 0; } } }
+      float all = a[0] + c[0] + a[1] + c[1]; if (all > 0) { if (ic >= 0) w[ic] = 0; for (int q = 0; q < 2; q++) if (a[q] + c[q] > 0) { float o[KXSK_FAN + 3]; kxsk_shoulder_weights(piv, ARMB[q], at, ch * (a[q] + c[q]) / all, c[q], a[q], o); PUT(B_CHEST, o[0]); PUT(B_CLAV(q), o[1]); for (int f = 0; f < KXSK_FAN; f++) PUT(B_FAN + q * KXSK_FAN + f, o[2 + f]); PUT(ARMB[q].arm, o[KXSK_FAN + 2]); } }
     }
     for (int k = 0; k < 4; k++) {
       if (b[k] != B_FORE_L && b[k] != B_FORE_R) { PUT(b[k], w[k]); continue; }
-      int r = b[k] == B_FORE_R, tw = B_TWIST + r * 2; V3 e = piv[b[k]], d = v3sub(piv[r ? B_HAND_R : B_HAND_L], e), q = v3(p->pos[i * 3] * PQ, p->pos[i * 3 + 1] * PQ, p->pos[i * 3 + 2] * PQ);
-      float u = 2 * v3dot(v3sub(q, e), d) / v3dot(d, d); u = u < 0 ? 0 : u > 2 ? 2 : u;
+      int r = b[k] == B_FORE_R, tw = B_TWIST + r * 2; V3 e = piv[b[k]], d = v3sub(piv[r ? B_HAND_R : B_HAND_L], e);
+      float u = 2 * v3dot(v3sub(at, e), d) / v3dot(d, d); u = u < 0 ? 0 : u > 2 ? 2 : u;
       if (u < 1) { PUT(b[k], w[k] * (1 - u)); PUT(tw, w[k] * u); } else { PUT(tw, w[k] * (2 - u)); PUT(tw + 1, w[k] * (u - 1)); }
     }
 #undef PUT
-    for (int k = 0; k < 4 && k < n; k++) for (int m = k + 1; m < n; m++) if (ww[m] > ww[k]) { float t = ww[k]; int q = id[k]; ww[k] = ww[m]; id[k] = id[m]; ww[m] = t; id[m] = q; }
+    for (int k = 0; k < 5 && k < n; k++) for (int m = k + 1; m < n; m++) if (ww[m] > ww[k]) { float t = ww[k]; int q = id[k]; ww[k] = ww[m]; id[k] = id[m]; ww[m] = t; id[m] = q; }
+    if (n > 4) { float t = ww[4] * 0.999f; for (int k = 0; k < 4; k++) ww[k] -= t; } /* odjęta piąta waga: tam, gdzie czwórka kości się zmienia, skóra nie ma uskoku */
     float sum = 0; int v[4] = {0}; for (int k = 0; k < 4 && k < n; k++) sum += ww[k];
     for (int k = 1; k < 4 && k < n; k++) v[k] = (int)(ww[k] * 255 / sum + 0.5f);
     p->b1[i] = (uint8_t)id[0]; p->b2[i] = (uint8_t)(v[1] ? id[1] : id[0]); p->w2[i] = (uint8_t)v[1]; s[0] = (uint8_t)(v[2] ? id[2] : 0); s[1] = (uint8_t)(v[3] ? id[3] : 0); s[2] = (uint8_t)v[2]; s[3] = (uint8_t)v[3];
@@ -491,8 +497,8 @@ static M4 hold_mat(const Hand *h, int hp, int left) {
 /* wszystkie kości skóry z 24 kości ciała i kątów palców; bez palców (NULL = dłoń rozluźniona) zwraca B_FING_L */
 static int skin_bones(const HType *h, M4 *b, const float (*ang)[KXSK_ANG]) {
   const V3 *pv = h->piv; const Hand *H = &HD[h->hand];
-  for (int k = 0; k < 2; k++) { const KxArmBones *a = &ARMB[k]; kxsk_twist(&b[a->fore], &b[a->hand], pv[a->fore], pv[a->hand], &b[B_TWIST + 2 * k], &b[B_TWIST + 2 * k + 1]); }
-  for (int l = 0; l < 4; l++) for (int j = 0; j < 3; j++) { int c = LIMB[l][j + 1]; b[B_HALF + l * 3 + j] = kxsk_half(l < 2 && j == 2 ? &b[B_TWIST + 2 * l + 1] : &b[LIMB[l][j]], &b[c], pv[c]); }
+  for (int k = 0; k < 2; k++) { const KxArmBones *a = &ARMB[k]; kxsk_arm_plane(b, pv, *a); kxsk_shoulder_skin(b, pv, *a, &b[B_CLAV(k)], &b[B_FAN + k * KXSK_FAN]); kxsk_twist(&b[a->fore], &b[a->hand], pv[a->fore], pv[a->hand], &b[B_TWIST + 2 * k], &b[B_TWIST + 2 * k + 1]); }
+  for (int l = 0; l < 4; l++) for (int j = l < 2; j < 3; j++) { int c = LIMB[l][j + 1]; b[B_HALF + l * 3 + j] = kxsk_half(l < 2 && j == 2 ? &b[B_TWIST + 2 * l + 1] : &b[LIMB[l][j]], &b[c], pv[c]); }
   b[B_EYE_L] = b[B_EYE_R] = b[B_HEAD];
   if (!ang) return B_FING_L;
   for (int k = 0; k < 2; k++) { KxHandPose p; kxsk_pose(&H->g, ang[k], &p); kxsk_fingers(&H->g, &p, &b[ARMB[k].hand], !k, &b[k ? B_FING_R : B_FING_L]); }
@@ -501,7 +507,7 @@ static int skin_bones(const HType *h, M4 *b, const float (*ang)[KXSK_ANG]) {
 /* kończyna l (0, 1 ręce, 2, 3 nogi) razem z palcami i półobrotami idzie za jedną macierzą: chowa się w tułowiu */
 static void hide_limb(M4 *b, int l, const M4 *m) {
   for (int j = 0; j < 3; j++) b[LIMB[l][j + 1]] = b[B_HALF + l * 3 + j] = *m;
-  if (l < 2) { b[B_TWIST + 2 * l] = b[B_TWIST + 2 * l + 1] = *m; for (int i = 0; i < 30; i++) b[(l ? B_FING_R : B_FING_L) + i] = *m; }
+  if (l < 2) { b[B_CLAV(l)] = b[B_CHEST]; for (int i = 0; i < KXSK_FAN; i++) b[B_FAN + l * KXSK_FAN + i] = *m; b[B_TWIST + 2 * l] = b[B_TWIST + 2 * l + 1] = *m; for (int i = 0; i < 30; i++) b[(l ? B_FING_R : B_FING_L) + i] = *m; }
 }
 static void draw_skin(const GMesh *g, const M4 *model, const M4 *b, int nb, uint32_t tint) { r_draw_skin(g, model, b, nb, B_FING_R, B_HAND_L, B_HAND_R, tint); }
 /* palce dochodzą do pozy w czasie; zwraca, czy różnią się od rozluźnionych na tyle, żeby je w ogóle liczyć */
@@ -798,7 +804,9 @@ void human_hair_step(HairState *h, float speed, float turn, float dt) {
   h->az += h->vz * dt;
 }
 
-static void compute_bones(int type, const HumanPose *p, float x, float z, float yaw, M4 *out) { ruch_bones(type, p, HT[type].piv, HT[type].scale, x, z, yaw, out); }
+static void compute_bones(int type, const HumanPose *p, float x, float z, float yaw, M4 *out) {
+  ruch_bones(type, p, HT[type].piv, HT[type].scale, x, z, yaw, out); for (int k = 0; k < 2; k++) kxsk_shoulder_fk(out, HT[type].piv, ARMB[k]); out[B_GUN] = out[B_FORE_R];
+}
 
 /* ---------------------------------------------------------------- człowiek w układzie pojazdu */
 static M4 fist_mat(V3 P, V3 X, V3 Y, V3 Z) { M4 q = m4_identity(); q.m[0] = X.x; q.m[1] = X.y; q.m[2] = X.z; q.m[4] = Y.x; q.m[5] = Y.y; q.m[6] = Y.z; q.m[8] = Z.x; q.m[9] = Z.y; q.m[10] = Z.z; q.m[12] = P.x; q.m[13] = P.y; q.m[14] = P.z; return q; }
@@ -855,14 +863,14 @@ static void body_solve(int type, const KxStance *b, const M4 *car, HumanAnim *st
     if (w <= 0.001f && b->seat > 0.9f) { /* wolna dłoń siedzącego leży na jego udzie */
       V3 h0 = m4_point(bones[LG[k][0]], piv[LG[k][0]]), h1 = m4_point(bones[LG[k][0]], piv[LG[k][1]]), d = v3norm(v3sub(h1, h0)), n = v3norm(v3sub(v3(0, 1, 0), v3mul(d, d.y))); float e = (b->seat - 0.9f) * 10;
       if (st) st->elb[k] = v3(0, 0, 0);
-      kxsk_arm_palm(bones, piv, ARMB[k], &H->g, !k, v3add(v3add(h0, v3mul(v3sub(h1, h0), 0.70f - 0.06f * k)), v3mul(n, OUTF[h->outfit].lap + 0.004f)), v3mul(n, -1), v3add(d, v3(-(k ? -1.0f : 1.0f) * 0.30f, 0, 0)), v3((k ? -1.0f : 1.0f) * 0.8f, -0.55f, -0.5f), e); kxsk_mix(a, KXSK_RELAX, 0.35f); continue;
+      kxsk_arm_palm(bones, piv, ARMB[k], &H->g, !k, v3add(v3add(h0, v3mul(v3sub(h1, h0), 0.70f - 0.06f * k)), v3mul(n, OUTF[h->outfit].lap + 0.004f)), v3mul(n, -1), v3add(d, v3(-(k ? -1.0f : 1.0f) * 0.30f, 0, 0)), v3mul(v3((k ? -1.0f : 1.0f) * (0.8f - 0.65f * b->tight), -0.55f, -0.5f), 1 + 8 * b->tight), e); kxsk_mix(a, KXSK_RELAX, 0.35f); continue;
     }
     if (w <= 0.001f) { if (st) st->elb[k] = v3(0, 0, 0); kxsk_wrist_fix(bones, piv, ARMB[k], &H->g, !k); continue; }
     const KxArmBones *g = &ARMB[k]; float sg = k ? -1.0f : 1.0f; float ww = b->rim >> k & 1 ? 1 : fmaxf(0, fminf(1, b->wheelW * 2 - 0.5f)); int wheel = ww > 0.5f; KxBarGrip mg; const KxBarGrip *bg = ww > 0 ? &H->wheel : bar_grip(H, 0.0056f, 0);
     if (ww > 0 && ww < 1) { mg = *bar_grip(H, 0.0056f, 0); mg.c = v3add(v3mul(mg.c, 1 - ww), v3mul(bg->c, ww)); mg.y = v3norm(v3add(v3mul(mg.y, 1 - ww), v3mul(bg->y, ww))); kxsk_mix(mg.a, bg->a, ww); bg = &mg; } /* z klamki na wieniec: chwyt przechodzi płynnie */
     V3 P = to_model(&rot, car, hw, s, hy, b->hand[k]), Y = v3norm(m_dirT(&rot, m4_dir(*car, b->bar[k]))); if (Y.y < -0.02f && !wheel) Y = v3mul(Y, -1); /* na wieńcu kciuk zostaje po swojej stronie */
     V3 A = m4_point(bones[g->hand], piv[g->hand]), O = m4_point(bones[B_CHEST], piv[g->arm]), T = v3add(P, v3mul(v3norm(v3sub(O, P)), 0.05f));
-    V3 E0 = m4_point(bones[g->fore], piv[g->fore]), mid = v3mul(v3add(A, O), 0.5f), p0 = v3norm(v3sub(E0, mid)), p1 = v3(sg * (0.75f - 0.60f * b->tight), -0.8f, -0.2f - 0.25f * b->tight);
+    V3 E0 = m4_point(bones[g->fore], piv[g->fore]), mid = v3mul(v3add(A, O), 0.5f), p0 = v3norm(v3sub(E0, mid)), p1 = v3(sg * (0.75f - 0.75f * b->tight), -0.8f, -0.2f - 0.25f * b->tight);
     V3 Tw = v3add(v3mul(A, 1 - w), v3mul(T, w)), pl = v3add(v3mul(p0, 1 - w), v3mul(p1, w)); if (st) pl = kxb_pole(&st->elb[k], O, Tw, pl, edt * (w < 0.3f ? 1 + 5 * (1 - w / 0.3f) : 1)); /* puszczany uchwyt oddaje łokieć ręce */
     kxsk_arm_bar(bones, piv, *g, &H->g, !k, P, Y, bg, wheel ? 0.95f : 1.2f, b->tight > 0 ? v3mul(v3norm(pl), 1 + 12 * b->tight) : pl, w);
     if (b->grip[k] > 0.5f) kxsk_mix(a, bg->a, fminf(1, w * 1.2f)); else kxsk_mix(a, KXSK_OPEN, fminf(1, w * 2.5f)); /* w drodze dłoń jest otwarta */
@@ -873,7 +881,7 @@ int g_body_noarms; /* 1 = następne ciało z oczu bez rąk (rysuje je kabina) */
 /* ---------------------------------------------------------------- przegląd stawów: `expect stawy 0`
  * Każdy klip, każda rzecz i broń na pięciu budowach ciała: nadgarstek w owalu zakresu, skręt przedramienia, łokieć, palce i rozciąganie skóry dłoni. */
 #define QH 400
-static struct { int on; float wrist, bend, dev, twist, elbow, finger; int hist[QH], n; } QA;
+static struct { int on; float wrist, bend, dev, twist, elbow, finger, reach; int hist[QH], n, bh[QH], bn; } QA; /* reach: ile ramię wychodzi poza zakres barku; bh: rozciąganie skóry i ubrania na barkach */
 static void qa_add(const HType *h, const M4 *b, int nb, float (*ang)[KXSK_ANG]) {
   const V3 *pv = h->piv; const KxHandRig *g = &HD[h->hand].g;
   for (int k = 0; k < 2; k++) {
@@ -881,15 +889,17 @@ static void qa_add(const HType *h, const M4 *b, int nb, float (*ang)[KXSK_ANG]) 
     float f, v, s; kxsk_wrist_get(g, v3norm(d), &f, &v); s = kxsk_wrist_strain(f, v); if (s > QA.wrist) { QA.wrist = s; QA.bend = f; QA.dev = v; }
     M4 r = m_rel(&b[a->fore], &b[B_TWIST + 2 * k + 1]); s = acosf(fmaxf(-1, fminf(1, (r.m[0] + r.m[5] + r.m[10] - 1) * 0.5f))); if (s > QA.twist) QA.twist = s;
     s = acosf(fmaxf(-1, fminf(1, v3dot(v3norm(v3sub(S, E)), v3mul(e, -1))))); if (s < QA.elbow) QA.elbow = s;
+    { V3 u = v3norm(m_dirT(&b[a->chest], v3sub(E, S))); s = acosf(fmaxf(-1, fminf(1, -u.y))) - kxsk_arm_reach(u, !k); if (s > QA.reach) QA.reach = s; }
     for (int i = 0; i < KXSK_ANG; i++) QA.finger = fmaxf(QA.finger, fmaxf(ang[k][i] - KXSK_HI[i], KXSK_LO[i] - ang[k][i]));
   }
   const Part *p = &OUTF[h->outfit].p; static V3 q[65536]; static uint8_t ok[65536]; memset(ok, 0, (size_t)p->nv);
 #define QB(x) ((x) < nb ? (x) : (x) < B_FING_R ? B_HAND_L : B_HAND_R)
   for (int i = 0; i + 2 < p->ni[0]; i += 3) {
-    const uint16_t *t = &p->ix[0][i]; int in = 0; for (int c = 0; c < 3; c++) in += p->fab[t[c]] == FB_SKIN && (p->b1[t[c]] >= B_FING_L || p->b1[t[c]] == B_HAND_L || p->b1[t[c]] == B_HAND_R); if (in < 2) continue;
+    const uint16_t *t = &p->ix[0][i]; int in = 0; for (int c = 0; c < 3; c++) in += p->fab[t[c]] == FB_SKIN && (p->b1[t[c]] >= B_FING_L || p->b1[t[c]] == B_HAND_L || p->b1[t[c]] == B_HAND_R);
+    int ba = 0; { V3 v = v3(p->pos[t[0] * 3] * PQ, p->pos[t[0] * 3 + 1] * PQ + 0.02f, p->pos[t[0] * 3 + 2] * PQ); for (int k = 0; k < 2; k++) ba |= v3len(v3sub(v, pv[ARMB[k].arm])) < 0.10f; } if (in < 2 && !ba) continue;
     for (int c = 0; c < 3; c++) { int j = t[c]; if (ok[j]) continue; ok[j] = 1; const uint8_t *s = p->s4 + j * 4; V3 v = v3(p->pos[j * 3] * PQ, p->pos[j * 3 + 1] * PQ, p->pos[j * 3 + 2] * PQ); int id[4] = {p->b1[j], p->b2[j], s[0], s[1]}, w[4] = {255 - p->w2[j] - s[2] - s[3], p->w2[j], s[2], s[3]};
       q[j] = v3(0, 0, 0); for (int m = 0; m < 4; m++) if (w[m]) q[j] = v3add(q[j], v3mul(m4_point(b[QB(id[m])], v), w[m] / 255.0f)); }
-    for (int c = 0; c < 3; c++) { int x = t[c], y = t[(c + 1) % 3]; float l0 = v3len(v3((p->pos[x * 3] - p->pos[y * 3]) * PQ, (p->pos[x * 3 + 1] - p->pos[y * 3 + 1]) * PQ, (p->pos[x * 3 + 2] - p->pos[y * 3 + 2]) * PQ)); if (l0 < 0.0009f) continue; int z = (int)(v3len(v3sub(q[x], q[y])) / l0 * 100); QA.hist[z < QH ? z : QH - 1]++; QA.n++; }
+    for (int c = 0; c < 3; c++) { int x = t[c], y = t[(c + 1) % 3]; float l0 = v3len(v3((p->pos[x * 3] - p->pos[y * 3]) * PQ, (p->pos[x * 3 + 1] - p->pos[y * 3 + 1]) * PQ, (p->pos[x * 3 + 2] - p->pos[y * 3 + 2]) * PQ)); if (l0 < (ba ? 0.003f : 0.0009f)) continue; int z = (int)(v3len(v3sub(q[x], q[y])) / l0 * 100); z = z < QH ? z : QH - 1; if (ba) { QA.bh[z]++; QA.bn++; } else { QA.hist[z]++; QA.n++; } }
   }
 #undef QB
 }
@@ -932,9 +942,9 @@ static void wq_add(const Outfit *o, const M4 *b, int nb) {
 }
 static int qa_row(const char *who, const char *what, int all) { /* 1 = coś poza zakresem */
   if (!QA.n) { printf("[stawy] ŹLE %-9s %-16s brak danych (nic nie narysowano z palcami)\n", who, what); return 1; }
-  int c = 0, z = QH - 1; while (z > 0 && c < QA.n / 200) c += QA.hist[z--]; /* 99,5% krawędzi skóry */
-  int bad = QA.wrist > 1.005f || QA.twist > RD(88) || QA.elbow < RD(24) || QA.finger > 0.001f || z > 175;
-  if (bad || all) printf("[stawy] %s %-9s %-16s nadgarstek %.2f (%.0f, %.0f) skręt %.0f łokieć %.0f palce %.3f skóra %.2f\n", bad ? "ŹLE" : "ok ", who, what, QA.wrist, QA.bend * 57.3f, QA.dev * 57.3f, QA.twist * 57.3f, QA.elbow * 57.3f, QA.finger, z / 100.0f);
+  int c = 0, z = QH - 1, y = QH - 1; while (z > 0 && c < QA.n / 200) c += QA.hist[z--]; /* 99,5% krawędzi skóry */ c = 0; while (y > 0 && c < QA.bn / 200) c += QA.bh[y--];
+  int bad = QA.wrist > 1.005f || QA.twist > RD(88) || QA.elbow < RD(24) || QA.finger > 0.001f || z > 175 || y > 390 || QA.reach > RD(25);
+  if (bad || all) printf("[stawy] %s %-9s %-16s nadgarstek %.2f (%.0f, %.0f) skręt %.0f łokieć %.0f palce %.3f skóra %.2f bark %.2f ponad zakres %.0f\n", bad ? "ŹLE" : "ok ", who, what, QA.wrist, QA.bend * 57.3f, QA.dev * 57.3f, QA.twist * 57.3f, QA.elbow * 57.3f, QA.finger, z / 100.0f, y / 100.0f, QA.reach * 57.3f);
   memset(&QA, 0, sizeof QA); QA.on = 1; QA.elbow = 9; return bad;
 }
 void human_body(int type, const KxStance *b, const M4 *car, const M4 *pre, HumanAnim *st, float talk, int lod, int eye, M4 *headM) {
@@ -976,7 +986,7 @@ int human_skin_scan(int type, const KxStance *b, const M4 *car, int step, void (
   for (int i = 0; i < p->nv; i += step) {
     const uint8_t *s = p->s4 + i * 4; V3 v = v3(p->pos[i * 3] * PQ, p->pos[i * 3 + 1] * PQ, p->pos[i * 3 + 2] * PQ), q = v3(0, 0, 0); int id[4] = {p->b1[i], p->b2[i], s[0], s[1]}, w[4] = {255 - p->w2[i] - s[2] - s[3], p->w2[i], s[2], s[3]}, m = 0;
     for (int k = 0; k < 4; k++) { if (w[k] > w[m]) m = k; if (w[k]) q = v3add(q, v3mul(m4_point(bn[id[k] < nb ? id[k] : id[k] < B_FING_R ? B_HAND_L : B_HAND_R], v), w[k] / 255.0f)); }
-    q = m4_point(o.model, q); int j = id[m]; if (j >= B_FING_R) j = B_HAND_R; else if (j >= B_FING_L) j = B_HAND_L; else if (j >= B_TWIST) j = j - B_TWIST < 2 ? B_FORE_L : B_FORE_R; else if (j >= NBONES) { int l = (j - B_HALF) / 3, e = (j - B_HALF) % 3; j = LIMB[l][e < 2 ? e + 1 : 2]; }
+    q = m4_point(o.model, q); int j = id[m]; if (j >= B_FING_R) j = B_HAND_R; else if (j >= B_FING_L) j = B_HAND_L; else if (j >= B_TWIST) j = j >= B_FAN ? j - B_FAN < KXSK_FAN ? B_ARM_L : B_ARM_R : j - B_TWIST < 2 ? B_FORE_L : B_FORE_R; else if (j == B_CLAV(0) || j == B_CLAV(1)) j = B_CHEST; else if (j >= NBONES) { int l = (j - B_HALF) / 3, e = (j - B_HALF) % 3; j = LIMB[l][e < 2 ? e + 1 : 2]; }
     V3 A = J[SG[j].a], B = SG[j].b < 0 ? top : J[SG[j].b], d = v3sub(B, A); float l2 = v3dot(d, d), t = l2 > 1e-9f ? fmaxf(0, fminf(1, v3dot(v3sub(q, A), d) / l2)) : 0; cb(u, v3add(A, v3mul(d, t)), q, SG[j].part); n++;
   }
   static const signed char BN[][3] = {{B_PELVIS, B_SPINE, HS_TORSO}, {B_SPINE, B_CHEST, HS_TORSO}, {B_CHEST, B_NECK, HS_TORSO}, {B_NECK, B_HEAD, HS_HEAD}, {B_CHEST, B_ARM_L, HS_TORSO}, {B_CHEST, B_ARM_R, HS_TORSO}, {B_ARM_L, B_FORE_L, HS_ARM}, {B_ARM_R, B_FORE_R, HS_ARM}, {B_FORE_L, B_HAND_L, HS_ARM}, {B_FORE_R, B_HAND_R, HS_ARM}, {B_PELVIS, B_LEG_L, HS_TORSO}, {B_PELVIS, B_LEG_R, HS_TORSO}, {B_LEG_L, B_SHIN_L, HS_THIGH}, {B_LEG_R, B_SHIN_R, HS_THIGH}, {B_SHIN_L, B_FOOT_L, HS_SHIN}, {B_SHIN_R, B_FOOT_R, HS_SHIN}};
@@ -1023,13 +1033,17 @@ int human_joint_qa(int all) {
     for (unsigned r = 0; r < sizeof PC / sizeof PC[0]; r++) { int c = human_clip(PC[r].clip); if (c < 0) continue; memset(&p, 0, sizeof p); p.anim = AN_CLIP; p.clip = c; p.prop = PC[r].prop; float d = human_clip_dur(c); QD(14, d * (i + 0.5f) / 14) snprintf(nm, sizeof nm, "+%s", PC[r].clip); bad += qa_row(WHO[w], nm, all); rows++; }
 #undef QD
   }
+  for (int i = 0; i < nOutf + nSz * 32; i++) { /* para numerów kości bez wag znaczy „punkt twarzy”: w ubraniu i skórze to błąd krawca, taki punkt ruszałby się z mimiką */
+    const Part *q = i < nOutf ? &OUTF[i].p : (i - nOutf) % 32 < SZ[(i - nOutf) / 32].w.nparts ? &SZ[(i - nOutf) / 32].p[(i - nOutf) % 32] : NULL; int zle = 0; if (!q) continue;
+    for (int v = 0; v < q->nv; v++) { const uint8_t *k = q->s4 + v * 4; zle += !k[2] && !k[3] && (k[0] || k[1]); } if (zle) printf("[stawy] ŹLE mimika w ubraniu: %d punktów, część %d\n", zle, i), bad++;
+  }
   QA.on = 0; printf("[stawy] poza zakresem: %d z %d\n", bad, rows); return bad;
 }
 /* `debug przeswity [zestaw|wszystko]`: każdy zestaw ubrań w kilkunastu pozach; wynik = punkty obrazu z przebiciem na milion */
 int human_wear_qa(const char *only) {
   static const struct { const char *bd, *who; } BD[] = {{"m1", "vincenzo"}, {"m2", "pan2"}, {"m0", "silvio"}, {"d", "gazeciarz"}};
   if (!HT[human_find("vincenzo")].lod[0].vao) { printf("[przeswity] pominięto: postacie nie są wczytane (potrzebne --render)\n"); return -1; }
-  static const struct { int anim, weapon; float t; const char *clip; } PZ[] = {{AN_IDLE, 0, 0.5f, 0}, {AN_WALK, 0, 0.1f, 0}, {AN_WALK, 0, 0.35f, 0}, {AN_WALK, 0, 0.6f, 0}, {AN_RUN, 0, 0.1f, 0}, {AN_RUN, 0, 0.35f, 0}, {AN_AIM, 1, 0.3f, 0}, {AN_AIM, 2, 0.3f, 0}, {AN_SIT, 0, 0.5f, 0}, {AN_CLIP, 0, 0.5f, "wave"}, {AN_CLIP, 0, 0.4f, "bend_work"}, {AN_CLIP, 0, 0.5f, "cheer"}, {AN_CLIP, 0, 0.3f, "hammer"}, {AN_CLIP, 0, 0.5f, "smoke"}, {AN_CLIP, 0, 0.6f, "hands_up"}};
+  static const struct { int anim, weapon; float t; const char *clip; } PZ[] = {{AN_IDLE, 0, 0.5f, 0}, {AN_WALK, 0, 0.1f, 0}, {AN_WALK, 0, 0.35f, 0}, {AN_WALK, 0, 0.6f, 0}, {AN_RUN, 0, 0.1f, 0}, {AN_RUN, 0, 0.35f, 0}, {AN_AIM, 1, 0.3f, 0}, {AN_AIM, 2, 0.3f, 0}, {AN_SIT, 0, 0.5f, 0}, {AN_CLIP, 0, 0.5f, "wave"}, {AN_CLIP, 0, 0.4f, "bend_work"}, {AN_CLIP, 0, 0.5f, "cheer"}, {AN_CLIP, 0, 0.3f, "hammer"}, {AN_CLIP, 0, 0.5f, "smoke"}, {AN_CLIP, 0, 0.6f, "hands_up"}, {AN_CLIP, 0, 0.5f, "kneel"}, {AN_CLIP, 0, 0.5f, "cower"}, {AN_CLIP, 0, 0.5f, "hat_fix"}};
   double all = 0, seen = 0; int rows = 0, bad = 0, bd = only && !strchr(only, '=') && strcmp(only, "calosc") && !strchr(only, '_'), jeden = only && strchr(only, '=') != NULL; WQ.on = 1; /* sama nazwa budowy: jej zestawy; pełny klucz: jeden zestaw, pozy osobno */
   static const char *const DOD[] = {"kosz+krawat+mar+plaszcz", "kosz+krawat+kam+mar+plaszczp", "kosz+krawat+mar2+plaszcz", "golf+mar+plaszcz", "koszr+krawat+kam+dewizka", "kosz+krawat+szelki+kam+mar+posz", "koszo+bosmanka", "kosz+szalik+kam+mar+plaszcz", "koszr+pas"}; /* zestawy z przymierzalni, których nie nosi nikt z obsady */
   for (int b = 0; b < nSz; b++) if (!strncmp(SZ[b].key, "m1", 2)) for (unsigned i = 0; i < sizeof DOD / sizeof DOD[0]; i++) { char k[64]; snprintf(k, sizeof k, "%s=%s", SZ[b].key, DOD[i]); outfit_find(k); }
@@ -1054,7 +1068,7 @@ int human_wear_qa(const char *only) {
     double pk = 0, sn = 0; KxPoke w; memset(&w, 0, sizeof w); int wp = -1;
     for (unsigned a = 0; a < sizeof PZ / sizeof PZ[0]; a++) {
       HumanPose p; memset(&p, 0, sizeof p); p.anim = PZ[a].anim; p.weapon = PZ[a].weapon; p.t = PZ[a].t; if (PZ[a].clip) { p.clip = human_clip(PZ[a].clip); if (p.clip < 0) continue; p.t *= human_clip_dur(p.clip); }
-      memset(&WQ.k, 0, sizeof WQ.k); WQ.k.in = -1; WQ.gora = PZ[a].clip && (!strcmp(PZ[a].clip, "cheer") || !strcmp(PZ[a].clip, "hands_up")); human_draw(ty, g_camPos.x, g_camPos.y - 0.5f, g_camPos.z, 0, &p, 0); pk += WQ.k.poke; sn += WQ.k.seen; if (WQ.k.poke > w.poke) { w = WQ.k; wp = (int)a; }
+      memset(&WQ.k, 0, sizeof WQ.k); WQ.k.in = -1; WQ.gora = PZ[a].clip && strstr("cheer hands_up kneel cower hat_fix", PZ[a].clip) != NULL; human_draw(ty, g_camPos.x, g_camPos.y - 0.5f, g_camPos.z, 0, &p, 0); pk += WQ.k.poke; sn += WQ.k.seen; if (WQ.k.poke > w.poke) { w = WQ.k; wp = (int)a; }
       if (only && WQ.k.poke) printf("[przeswity]   poza %2u: %5d pkt o %.1f mm przy %.3f %.3f %.3f\n", a, WQ.k.poke, WQ.k.over / FMM, WQ.k.at[0], WQ.k.at[1], WQ.k.at[2]);
     }
     double r = sn > 0 ? pk / sn * 1e6 : 0; all += pk; seen += sn; rows++; if (r > 600) bad++;
@@ -1084,6 +1098,7 @@ void human_draw(int type, float x, float y, float z, float yaw, const HumanPose 
   ps.seed = h->blink;
   float s = h->scale;
   int rag = pose->st && ruch_rag_bones(pose->st, type, h->piv, &ps, &model, bones);
+  if (rag) for (int k = 0; k < 2; k++) kxsk_shoulder_fk(bones, piv, ARMB[k]);
   if (!rag) {
     float sk = portraitPass ? 1 : g_spaceK;
     compute_bones(type, &ps, x / sk, z / sk, yaw, bones);

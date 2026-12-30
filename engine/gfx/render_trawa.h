@@ -11,12 +11,12 @@ static struct { unsigned prog, tex, vao; int tier, have[GR_T * GR_T][2]; RGrass 
 static const char *VS_GRASS =
   "#version 330 core\n"
   "uniform mat4 uVP; uniform vec3 uCam; uniform float uTime, uWind, uSnow, uPix; uniform sampler2D uGm; uniform vec4 uG0, uG1, uG2; uniform vec4 uPu[8]; uniform int uNPu;\n"
-  "out vec3 vPos; out vec3 vNrm; out vec3 vUV; out vec4 vCol;\n"
+  "vec3 vPos; out vec3 vRel; out vec3 vNrm; out vec3 vUV; out vec4 vCol;\n"
   "vec4 h4(ivec2 c){ uint n = (uint(c.x)*1597334677u) ^ (uint(c.y)*3812015801u); n = (n ^ (n >> 15u))*2246822519u; n ^= n >> 13u; uint m = n*3266489917u; m ^= m >> 16u; return vec4(float(n & 65535u), float(n >> 16u), float(m & 65535u), float(m >> 16u))/65535.0; }\n"
   "const vec2 K9[9] = vec2[9](vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.78, 0.52), vec2(-1.0, 0.0), vec2(0.78, 0.52), vec2(-0.78, 0.52), vec2(-0.78, 0.52), vec2(0.78, 0.52), vec2(0.0, 1.0));\n"
   "void main(){\n"
   "  int nv = int(uG2.y), b = gl_VertexID/nv, k = gl_VertexID - b*nv, nx = int(uG0.w); ivec2 c = ivec2(int(uG0.y) + b % nx, int(uG0.z) + b/nx); vec4 h = h4(c);\n"
-  "  vPos = uCam; vNrm = vec3(0.0, 1.0, 0.0); vUV = vec3(0.0); vCol = vec4(1.0); gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n"
+  "  vPos = uCam; vRel = vec3(0.0); vNrm = vec3(0.0, 1.0, 0.0); vUV = vec3(0.0); vCol = vec4(1.0); gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n"
   "  vec2 p = (vec2(c) + h.xy)*uG0.x, rl = p - uCam.xz; float r = length(rl), f = smoothstep(uG1.x, uG1.y, r)*(1.0 - smoothstep(uG1.z, uG1.w, r)); if (f < 0.03 || uG1.y < 0.0 && r > uG1.w) return;\n"
   "  vec4 M = textureLod(uGm, p/uG2.z, 0.0); float H = M.z*(0.62 + 0.76*h.z)*(1.0 - 0.88*uSnow); if (M.y < 0.012 || H < 0.006) return;\n"
   "  H *= 1.0 + 0.95*exp(-M.y*8.5)*(1.0 - M.w); /* przy krawężniku i murze kosiarka nie dosięga */\n"
@@ -29,12 +29,12 @@ static const char *VS_GRASS =
   "  for (int i = 0; i < uNPu; i++) { vec2 e = p - uPu[i].xy; float l = length(e), z = 1.0 - l/uPu[i].z; if (z > 0.0) { z = min(z*1.6, 1.0); bn += e/max(l, 0.02)*H*1.1*z; H *= 1.0 - 0.72*z; } } /* przydeptana */\n"
   "  float bl = length(bn); if (bl > H*1.15) bn *= H*1.15/bl; vec2 o = ax*(K.x*w) + bn*(t*t);\n"
   "  vPos = vec3(p.x + o.x, M.x - 0.006 + H*t*(1.0 - 0.32*t*dot(bn, bn)/(H*H + 1e-6)), p.y + o.y);\n"
-  "  vNrm = vec3(ax.y*0.55 + bn.x*0.4/H, 1.0, -ax.x*0.55 + bn.y*0.4/H); vUV = vec3(t, h.z, M.w); vCol = vec4(h.x, clamp(M.y*3.0, 0.0, 1.0), cl, 1.0); gl_Position = uVP*vec4(vPos - uCam, 1.0);\n"
+  "  vNrm = vec3(ax.y*0.55 + bn.x*0.4/H, 1.0, -ax.x*0.55 + bn.y*0.4/H); vUV = vec3(t, h.z, M.w); vCol = vec4(h.x, clamp(M.y*3.0, 0.0, 1.0), cl, 1.0); vRel = vPos - uCam; gl_Position = uVP*vec4(vRel, 1.0);\n"
   "}\n";
 
 static const char *FS_GRASS = /* dopisywane za wspólną częścią FS_WORLD */
   "uniform vec4 uGL; uniform vec3 uGT[2]; uniform float uDry;\n"
-  "void main(){\n"
+  "void main(){ vPos = vRel + uCam;\n"
   "  float t = vUV.x, wild = step(0.5, vUV.z); vec4 m = uMat[int(mix(uGL.x, uGL.y, wild) + 0.5)]; vec2 uv = vPos.xz*0.5*m.x; float la = mix(uGL.x, uGL.y, wild);\n"
   "  vec3 a0 = pow(textureLod(uTex, vec3(uv, la), 5.0).rgb, vec3(2.2)), a1 = pow(textureLod(uTex, vec3(uv, la), 2.0).rgb, vec3(2.2)), alb = mix(a1, a0, 0.35 + 0.5*t)*uGT[int(wild)];\n"
   "  float mw = fract(m.w), q = vnoise(vPos.xz*0.37)*0.6 + vnoise(vPos.xz*1.7 + 7.0)*0.4; alb *= 1.0 + (q - 0.5)*mw;\n"

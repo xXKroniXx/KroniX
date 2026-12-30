@@ -41,6 +41,11 @@ for g in 0 1 2 3; do
     timeout 120 ../kronix_test --render --size 64 36 --script s.txt >out 2>&1 ) &
 done
 wait
+# obraz na każdym poziomie jakości: woda, trawa, deszcz nocą, ulica i kabina bez czarnych i wypalonych plam
+for q in 0 1 2 3; do
+  ( mkdir -p "$TMP/obraz.$q" && cd "$TMP/obraz.$q" && { sed "s/JAKOSC/$q/" "$ROOT/tests/obraz/obraz.txt"; echo quit; } >s.txt && timeout 200 ../kronix_test --render --size 240 135 --script s.txt >out 2>&1 ) &
+done
+wait
 # ubrania warstwami i stroje szyte w całości (calosc): piętnaście póz, sześć stron, każda budowa ciała osobno; spod wierzchniej części nic nie wychodzi, nigdzie nie ma dziury, a każdy losowy zestaw da się złożyć
 for b in m0 m1 m2 d calosc; do
   ( mkdir -p "$TMP/ubrania.$b" && cd "$TMP/ubrania.$b" && { sed "s/BUDOWA/$b/" "$ROOT/tests/obraz/ubrania.txt"; [ "$b" = m0 ] && echo "expect stroje 0"; echo quit; } >s.txt &&
@@ -74,7 +79,9 @@ zle=$(cat "$TMP"/ubrania.*/out | grep -c "ŹLE\|nie da się\|BŁĄD"); ile=$(cat
 echo "ubrania: $zle prześwitów i dziur w $ile zestawach"; [ "$zle" = 0 ] && [ "$ile" -ge 100 ] && grep -q "OK   stroje" "$TMP/ubrania.m0/out" || { bad=1; cat "$TMP"/ubrania.*/out | grep "ŹLE\|nie da się\|BŁĄD" | head -8; }
 zle=$(cat "$TMP"/kabina.*/out | grep -c "ŹLE"); typy=$(cat "$TMP"/kabina.*/out | grep -c "^\[kabina\] prze")
 echo "kabiny: $zle przenikań w $typy autach"; [ "$zle" = 0 ] && [ "$typy" = 20 ] || { bad=1; cat "$TMP"/kabina.*/out | grep "ŹLE" | head -8; }
-if grep -hiE "^(shader|link) .*error" "$TMP"/stawy/out "$TMP"/kabina.*/out | sort -u | grep .; then echo "shadery: BŁĄD"; bad=1; fi
+zle=$(cat "$TMP"/obraz.*/out | grep -c "^\[obraz\] ŹLE"); ile=$(cat "$TMP"/obraz.*/out | grep -c "^\[obraz\]")
+echo "obraz: $zle zepsutych ujęć z $ile"; [ "$zle" = 0 ] && [ "$ile" = 24 ] || { bad=1; grep "^\[obraz\] ŹLE" "$TMP"/obraz.*/out | sed 's/.*obraz\.\(.\).out:/jakość \1 /' | head -8; }
+if grep -hiE "^(shader|link) .*error" "$TMP"/stawy/out "$TMP"/kabina.*/out "$TMP"/obraz.*/out | sort -u | grep .; then echo "shadery: BŁĄD"; bad=1; fi
 for d in "$TMP"/ruch.*; do
   r=$(sed -n 's/^\[ruch\] .*wjazdów na skrzyżowania \([0-9]*\), na czerwonym \([0-9]*\), bez zatrzymania na STOP \([0-9]*\), stłuczek \([0-9]*\).*/\1 \2 \3 \4/p' "$d/out" | tail -1)
   l=$(sed -n 's/^piesi: .*jezdnia \([0-9.]*\)% mur \([0-9.]*\)%.*/\1 \2/p' "$d/out" | tail -1)

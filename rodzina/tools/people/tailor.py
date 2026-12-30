@@ -11,7 +11,7 @@ from scipy.ndimage import gaussian_filter1d
 from scipy.spatial import cKDTree
 
 from body import (ARM_L, ARM_R, CHEST, FOOT_L, FOOT_R, FORE_L, FORE_R, HAND_L, HAND_R, HEAD, JAW, LEG_L, LEG_R, LID,
-                  NECK, PELVIS, SHIN_L, SHIN_R, SKIRT_L, SKIRT_R, SPINE, base)
+                  NECK, PELVIS, SHIN_L, SHIN_R, SKIRT_L, SKIRT_R, SPINE, base, top4)
 
 SK, HR, TOP, TOP2, TIE, SHIRT, PANTS, SHOES, BLACK, METAL, EYE, TEETH, WHITE = range(13)
 F_SKIN, F_MAIN, F_PLAIN, F_LEATHER, F_METAL, F_HAIR, F_EYE, F_FACE, F_FINE = range(9)
@@ -43,6 +43,7 @@ class Out:
         self.fab.append(np.full(n, fab, np.uint8) if np.isscalar(fab) else fab.astype(np.uint8))
         self.sh.append(np.broadcast_to(np.asarray(sh, float), (n,)).copy())
         if len(W) == 2:  # cztery kości: numery (n, 4) i wagi (n, 4)
+            m = np.round(W[1] * 255) >= 1; m[:, :2] = True; W = W[0] * m, W[1] * m  # kość bez wagi nie zostawia numeru: para numerów bez wag to punkt mimiki twarzy
             for k, (a, b) in enumerate(((self.b1, None), (self.b2, self.w2), (self.b3, self.w3), (self.b4, self.w4))):
                 a.append(W[0][:, k])
                 if b is not None:
@@ -192,14 +193,16 @@ class Tailor:
             d, i = self.wsrc[0].query(P, k=6)
             w = 1 / (d + 0.002) ** 2
             G = (self.wsrc[1][i] * (w / w.sum(1, keepdims=True))[..., None]).sum(1)
-            G = self.stoi(P, G)
-            o = np.argsort(-G, 1)[:, :5]; g = np.take_along_axis(G, o, 1); w = np.maximum(g[:, :4] - g[:, 4:], 0)
-            return o[:, :4], w / np.maximum(w.sum(1, keepdims=True), 1e-9)
+            return self.kosci4(P, G)
         m = np.arange(len(self.P)) if mask is None else np.flatnonzero(mask)
         d, i = cKDTree(self.P[m]).query(P, k=12)
         w = 1 / (d + 0.004) ** 2
         G = (self.G[m][i] * (w / w.sum(1, keepdims=True))[..., None]).sum(1)
-        return top2(self.stoi(P, G))
+        return self.kosci4(P, G)
+
+    def kosci4(self, P, G):
+        """gotowe wagi czterech kości: bark jak w skórze pod spodem, przy szyi wszystkie warstwy jednakowo"""
+        return top4(self.stoi(P, self.b.bark(P, G)))
 
     def skirt_weights(self, P, y0, y1):
         """poły i spódnice: góra na miednicy, niżej na kościach idących za udami"""
@@ -207,7 +210,7 @@ class Tailor:
         k = smooth(y0, y1, P[:, 1])
         l = smooth(-0.035, 0.035, P[:, 0])
         G[:, SKIRT_L], G[:, SKIRT_R], G[:, PELVIS] = k * l, k * (1 - l), 1 - k
-        return top2(G)
+        return top4(G)
 
     # ---- części
     def tube(self, P, s, slot, fab, W, lod=((1, 1), (2, 2), (4, 4)), uv=None, sh=1.0, flip=False, closed=True):
@@ -388,7 +391,7 @@ class Tailor:
         sk = self.skirt_weights(q, self.yhip + 0.035, self.yhip - 0.05)
         W = self.weights(q, self.torso_mask)
         low = q[:, 1] < self.yhip + 0.035
-        W = tuple(np.where(low, a, b) for a, b in zip(sk, W))
+        W = tuple(np.where(low[:, None], a, b) for a, b in zip(sk, W))
         if callable(slot):
             slot = slot(q)
         n = grid_normals(P, not cols)
@@ -409,7 +412,7 @@ class Tailor:
         if (N[:, 0] * P[:, 0]).sum() < 0:
             N = -N; T = T[:, ::-1]
         o = np.argsort(-self.G[i], 1)
-        self.o.add(P + N * off, P[:, [2, 1]], slot, fab, top2(self.G[i]), [T, None, None], 0.92, N)
+        self.o.add(P + N * off, P[:, [2, 1]], slot, fab, top4(self.b.bark(P, self.G[i])), [T, None, None], 0.92, N)
 
     def neck_probe(self):
         """czysty przekrój szyi i jej oś (szyja jest pochylona do przodu)"""
@@ -634,8 +637,7 @@ def jak_skora(b, P, N, nb):
     m = trimesh.Trimesh(b.P[:13380], F, process=False)
     loc, r, f = m.ray.intersects_location(P + N * 0.012, -N, multiple_hits=False)
     ok = np.linalg.norm(loc - P[r], axis=1) < 0.02; loc, r, f = loc[ok], r[ok], f[ok]
-    i1, i2, w2 = b.top2(np.arange(13380))
-    W = np.zeros((13380, nb)); q = np.arange(13380); np.add.at(W, (q, i1), 1 - w2); np.add.at(W, (q, i2), w2)
+    W = b.G[:13380, :nb]
     G = W[cKDTree(b.P[:13380]).query(P)[1]]
     bc = trimesh.triangles.points_to_barycentric(m.triangles[f], loc)
     G[r] = (W[F[f]] * np.clip(bc, 0, 1)[..., None]).sum(1)

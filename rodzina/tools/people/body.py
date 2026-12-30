@@ -102,6 +102,15 @@ def game_bone(n):
     return PELVIS
 
 
+CLAV_L, CLAV_R, NS = 24, 27, 28  # kolumny pełnych wag skóry: obojczyk z łopatką (w pliku numery 24 i 27)
+
+
+def top4(G):
+    """cztery najsilniejsze kości; odjęta piąta waga usuwa skok tam, gdzie zmienia się czwórka"""
+    o = np.argsort(-G, 1)[:, :5]; g = np.take_along_axis(G, o, 1); w = np.maximum(g[:, :4] - g[:, 4:5] * 0.999, 0)
+    return o[:, :4], w / np.maximum(w.sum(1, keepdims=True), 1e-9)
+
+
 def rot_between(a, b):
     a, b = a / np.linalg.norm(a), b / np.linalg.norm(b)
     v, c = np.cross(a, b), a @ b
@@ -275,6 +284,9 @@ class Body:
         for i, b in enumerate(gb):
             G[:, b] += w[:, i]
         self.G = G  # pełne wagi 24 kości
+        self.S = np.zeros((nb, NS))  # to samo z osobnym obojczykiem
+        for i, b in enumerate(bones):
+            self.S[:, (CLAV_L if b[-1] == 'L' else CLAV_R) if b.startswith(('clavicle', 'shoulder')) else gb[i]] += w[:nb, i]
         j = self.jt
         piv = np.zeros((24, 3))
         mid = lambda a: (j[a + '.L'] + j[a + '.R']) / 2
@@ -292,6 +304,39 @@ class Body:
         piv[LID] = [0, mid('eye')[1], mid('eye')[2]]
         piv[HAIR] = j['head'] + np.array([0, 0.055, -0.03])
         self.piv = piv
+        self._bark()
+
+    def _bark(self, it=20):
+        """Skóra barku i pachy: wagi klatki, obojczyka i ramienia rozchodzą się po powierzchni ciała, więc przy uniesionej ręce rozciąga się cały bark po trochu,
+        a nie jeden pasek pod pachą. Szyja zostaje bez zmian (ten sam pierścień ma głowa)"""
+        from scipy.sparse import coo_matrix
+        F, g = base()[2], base()[4]; F = F[g == 'body']; F = np.r_[F[:, [0, 1, 2]], F[:, [0, 2, 3]]]; P, n = self.P[:13380], 13380
+        E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); w = 1 / np.maximum(np.linalg.norm(P[E[:, 0]] - P[E[:, 1]], axis=1), 1e-3)
+        A = coo_matrix((np.r_[w, w], (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), shape=(n, n)).tocsr(); d = np.maximum(np.asarray(A.sum(1)).ravel(), 1e-9)
+        st = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); k = self.piv[ARM_L][0] / 0.0953; lam = np.zeros(n)
+        for a in (ARM_L, ARM_R):
+            lam = np.maximum(lam, st(0.135 * k, 0.085 * k, np.linalg.norm((P - self.piv[a] + [0, 0.030 * k, 0]) / [1, 1.15, 1], axis=1)))
+        ny = self.piv[NECK][1]; szyja = st(ny - 0.042, ny - 0.020, P[:, 1]) * st(0.075, 0.060, np.abs(P[:, 0])); lam *= (d > 1e-6) * (1 - szyja)
+        S = self.S
+        for _ in range(it):
+            S = S + (0.6 * lam)[:, None] * (A @ S / d[:, None] - S)
+        S = S / np.maximum(S.sum(1, keepdims=True), 1e-9); S0 = np.zeros_like(S); S0[:, :24] = self.G[:n]
+        self.S = S * (1 - szyja)[:, None] + S0 * szyja[:, None]; self.dS = self.S - S0
+        m = (np.abs(P[:, 1] - self.piv[ARM_L][1]) < 0.24 * k) & (d > 1e-6); from scipy.spatial import cKDTree
+        self.bt = np.flatnonzero(m), cKDTree(P[m])
+
+    def bark(self, P, G):
+        """wagi 24 kości punktów ubrania -> 28 kolumn: dochodzi do nich to, co na tym samym miejscu zmienia się w skórze pod spodem"""
+        O = np.zeros((len(P), NS)); O[:, :G.shape[1]] = G; i0, t = self.bt; d, j = t.query(P, k=24, distance_upper_bound=0.12); r = np.flatnonzero(np.isfinite(d[:, 0]))
+        if not len(r):
+            return O
+        d, j = d[r], np.minimum(j[r], len(i0) - 1); j = i0[j]
+        w = np.where(np.isfinite(d), 1 / (np.minimum(d, 1) + 0.004) ** 2, 0) * (np.exp(-((self.G[j] - G[r][:, None, :24]) ** 2).sum(2) / 0.10) + 1e-6)  # sąsiad z drugiej strony pachy nie miesza się do rękawa
+        O[r] += (self.dS[j] * (w / w.sum(1, keepdims=True))[..., None]).sum(1); O = np.maximum(O, 0)
+        return O / np.maximum(O.sum(1, keepdims=True), 1e-9)
+
+    def top4(self, idx):
+        return top4(self.S[idx])
 
     def top2(self, idx=None):
         G = self.G if idx is None else self.G[idx]

@@ -160,10 +160,10 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
   - [x] przy przystankach tramwajowych przejazd zamiast miejsc parkingowych
   - [x] nowe światła nocne: latarnie oświetlają chodnik, ściany i ludzi, a neony świecą własną poświatą. Słowa użytkownika: „popraw ten system lamp na dworze bo one strasznie dziwnie swieca tak samo neony tez trzeba poprawic bo jest jakby zdjecie smugi swiatlo przyklejone ktore wyglada srednio zrob jakis lepszy ale tez zoptymalizowany system”
   - [x] nowy dźwięk klaksonu i wjeżdżania w kałuże. Słowa użytkownika: „a i trzeba naprawić dźwięk trąbienia bo jest wkurwiający i wjeżdżania w kałuże”
-- [ ] **Barki i skóra (2.9.3), przed molem.** Słowa użytkownika: „ej ale te ramie jakoś dziwnie jest skonstruowane xDDD wez ogarnij tez kosci mniej wiecej jak w palcach zrobiles i prawdziwy zakres ruchu barkow i ruchu kosci i skora tez musi sie jakos dobrze rozciagac a nie ze jest jeden punkt od rozciaganie i takie ciwne sie robi i ulepsz wlasnie ten system skory zeby po prawnie sie rozciagal na barkach i rekach”.
-  - [ ] obojczyk i łopatka jako prawdziwe kości: idą za ręką (bark unosi się, gdy ręka jest wysoko), z prawdziwym zakresem ruchu barku
-  - [ ] skręt ramienia rozłożony na całą długość, jak w przedramieniu
-  - [ ] skóra i ubranie na barku, pod pachą i w łokciu rozciągają się na wielu punktach naraz; automatyczna kontrola rozciągania w ruchu
+- [x] **Barki i skóra (2.9.3), przed molem.** Słowa użytkownika: „ej ale te ramie jakoś dziwnie jest skonstruowane xDDD wez ogarnij tez kosci mniej wiecej jak w palcach zrobiles i prawdziwy zakres ruchu barkow i ruchu kosci i skora tez musi sie jakos dobrze rozciagac a nie ze jest jeden punkt od rozciaganie i takie ciwne sie robi i ulepsz wlasnie ten system skory zeby po prawnie sie rozciagal na barkach i rekach”.
+  - [x] obojczyk i łopatka jako prawdziwe kości: idą za ręką (bark unosi się, gdy ręka jest wysoko), z prawdziwym zakresem ruchu barku
+  - [x] skręt ramienia rozłożony na całą długość, jak w przedramieniu
+  - [x] skóra i ubranie na barku, pod pachą i w łokciu rozciągają się na wielu punktach naraz; automatyczna kontrola rozciągania w ruchu
 - [ ] **Zakupy, siatka i lodówka** (życzenie z testów). Jedzenie jest rzeczą, którą się niesie, a nie cyfrą w ekwipunku:
       - *W sklepie dwie drogi.* "Na teraz": jedna bułka, butelka mleka, lemoniada od razu do ręki. Je się i pije z animacją, resztkę można wyrzucić
         do kosza. "Do siatki": sprzedawca pakuje wybrane rzeczy, liczy raz, a bohater dostaje siatkę, w której widać, co kupił.

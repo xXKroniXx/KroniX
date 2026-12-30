@@ -45,7 +45,21 @@ void kxsk_mix(float *a, const float *to, float w);                    /* a := mi
 void kxsk_follow(float *cur, const float *to, float dt, float rate);  /* palce dochodzą do pozy w czasie: chwyt i puszczenie nigdy nie przeskakują */
 
 /* ---------------------------------------------------------------- ręka całej postaci (macierze kości: spoczynek -> poza, w układzie modelu) */
-typedef struct { int chest, arm, fore, hand; } KxArmBones;
+typedef struct { int chest, arm, fore, hand, neck; } KxArmBones; /* neck: nasada szyi, z niej silnik zna miejsce obojczyka; 0 = bark przykręcony do klatki */
+
+/* Bark. Obojczyk z łopatką idzie za ręką (unosi się do 28 stopni, wysuwa do przodu i cofa), więc staw barkowy zmienia miejsce, a ręka sięga dalej, jak u człowieka.
+ * Kolejność w klatce gry: poza z animacji -> kxsk_shoulder_fk -> ewentualne kxsk_arm* -> przed skórą kxsk_arm_plane i kxsk_shoulder_skin. */
+V3 kxsk_shoulder(const M4 *bones, const V3 *piv, KxArmBones b, V3 dir);            /* gdzie w modelu jest staw barkowy, gdy ramię wskazuje dir */
+float kxsk_arm_reach(V3 u, int left);                                              /* zakres ruchu: największe uniesienie ramienia od zwisu w kierunku u (układ klatki) [rad] */
+void kxsk_shoulder_fk(M4 *bones, const V3 *piv, KxArmBones b);                     /* poza z animacji: bark na swoje miejsce; zgięta ręka trzyma dłoń tam, gdzie była */
+/* ramię obrócone wokół własnej osi tak, że łokieć zgina się w swoim zawiasie, a nie w bok; skręt dłoni robi przedramię. Położenie łokcia i dłoni bez zmian */
+void kxsk_arm_plane(M4 *bones, const V3 *piv, KxArmBones b);
+/* Kości skóry barku: obojczyk i wachlarz pięciu kości (ćwierć, pół i trzy czwarte ruchu, nasada ramienia, środek ramienia). Skóra przechodzi przez nie po kolei,
+ * więc zgina się na całym barku zamiast w jednym punkcie, a skręt rozkłada się od barku po łokieć. */
+#define KXSK_FAN 5
+void kxsk_shoulder_skin(const M4 *bones, const V3 *piv, KxArmBones b, M4 *clav, M4 *fan);
+/* wagi wierzchołka p (klatka, obojczyk, ramię) -> wagi kości: out[0] klatka, [1] obojczyk, [2..6] wachlarz, [7] ramię; suma bez zmian */
+int kxsk_shoulder_weights(const V3 *piv, KxArmBones b, V3 p, float chest, float clav, float arm, float *out);
 /* Dłoń ma się znaleźć w `hand` (macierz kości dłoni); point = trzymane miejsce w modelu. Łokieć sam szuka położenia, w którym nadgarstek nie jest
  * wygięty, a gdy to nie wystarcza, dłoń obraca się wokół trzymanego miejsca. Skręt nadgarstka przejmuje przedramię, a nadmiar ramię. g i left jak wyżej. */
 void kxsk_arm(M4 *bones, const V3 *piv, KxArmBones b, const KxHandRig *g, int left, const M4 *hand, V3 point, V3 pole);

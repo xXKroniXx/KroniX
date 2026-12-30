@@ -1,4 +1,4 @@
-"""Kości palców dla całej postaci. Numery jak w src/assets.h: 0-23 ciało, 24-35 półobroty dużych stawów, 36-39 skręt przedramion,
+"""Kości palców dla całej postaci. Numery jak w src/assets.h: 0-23 ciało, 24-35 półobroty dużych stawów (24 i 27: obojczyki), 36-39 skręt przedramion,
 40-69 lewa dłoń (15 kości i 15 półobrotów stawów), 70-99 prawa. Opis dłoni (stawy, osie, spoczynek) jest osobny dla każdej budowy ciała."""
 import functools
 import os
@@ -31,9 +31,9 @@ def ids33(left):
     return o
 
 
-def skin4(build, idx, top2):
+def skin4(build, idx, W4):
     """wagi czterech kości dla wierzchołków ciała idx: dłonie według skora.py, reszta jak była"""
-    H = hand(build); n = len(idx); B = np.zeros((n, 4), int); W = np.zeros((n, 4)); B[:, 0], B[:, 1] = top2[0], top2[1]; W[:, 1] = top2[2]; W[:, 0] = 1 - top2[2]
+    H = hand(build); n = len(idx); B, W = W4[0].copy(), W4[1].copy()
     pos = np.full(20000, -1); pos[idx] = np.arange(n)
     for left in (1, 0):
         at = pos[H.left if left else H.ids]; ok = at >= 0; B[at[ok]] = ids33(left)[H.B4[ok]]; W[at[ok]] = H.W4[ok]

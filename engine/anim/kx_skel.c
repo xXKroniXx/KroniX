@@ -158,38 +158,113 @@ void kxsk_fingers(const KxHandRig *g, const KxHandPose *h, const M4 *hand, int l
   }
 }
 
-static V3 mirror(V3 v, int left) { return left ? v3(-v.x, v.y, v.z) : v; }
-static float strain_at(const KxHandRig *g, const M4 *hand, int left, V3 W, V3 E) { float b, d; kxsk_wrist_get(g, mirror(dirT(hand, v3norm(v3sub(E, W))), left), &b, &d); return kxsk_wrist_strain(b, d); }
+/* ---------------------------------------------------------------- bark
+ * Staw barkowy nie jest przykręcony do klatki: wisi na obojczyku i łopatce. Ręka uniesiona w bok albo w górę zabiera je ze sobą, wyciągnięta do przodu wysuwa, cofnięta ściąga. */
+static float sm01(float x) { x = cl(x, 0, 1); return x * x * (3 - 2 * x); }
+static V3 clav_root(const V3 *piv, KxArmBones b) { V3 a = piv[b.arm]; return v3(a.x * 0.135f, a.y + (piv[b.neck].y - a.y) * 0.30f, a.z + 0.003f); } /* staw przy mostku */
+static float sane_acos(float x) { return acosf(cl(x, -1, 1)); }
+static V3 shoulder_at(const M4 *bones, const V3 *piv, KxArmBones b, V3 dir, float slide) { /* slide: jaka część wysunięcia do przodu */
+  V3 sh = piv[b.arm]; if (!b.neck) return m4_point(bones[b.chest], sh);
+  V3 u = v3norm(dirT(&bones[b.chest], dir)), sc = clav_root(piv, b); float s = sh.x < 0 ? -1.0f : 1.0f, el = sane_acos(-u.y);
+  float up = D(28) * sm01((el - D(25)) / D(145)), fw = (u.z > 0 ? D(16) * slide : D(20)) * u.z + D(12) * slide * fmaxf(0, -s * u.x), a[4], c[4], q[4];
+  aq(v3(0, 1, 0), -s * fw, a); aq(v3(0, 0, 1), s * up, c); kxq_mul(a, c, q); return m4_point(bones[b.chest], v3add(sc, kxq_rot(q, v3sub(sh, sc))));
+}
+V3 kxsk_shoulder(const M4 *bones, const V3 *piv, KxArmBones b, V3 dir) { return shoulder_at(bones, piv, b, dir, 1); }
+/* Jak wysoko ramię da się unieść w danym kierunku (u: kierunek ramienia w układzie klatki, do przodu +z): z przodu i z boku nad głowę, przed siebie na skos
+ * do drugiego barku i trochę wyżej, za plecy tylko kawałek. Kąty od zwisu, co 45 stopni: przód, przód-bok, bok, tył-bok, tył, tył-środek, środek, przód-środek */
+float kxsk_arm_reach(V3 u, int left) {
+  static const float R[8] = {D(172), D(178), D(174), D(108), D(62), D(38), D(60), D(134)};
+  float x = left ? u.x : -u.x, h = sqrtf(x * x + u.z * u.z); if (h < 1e-5f) return D(180);
+  float t = atan2f(x, u.z) / 0.785398163f; if (t < 0) t += 8; int i = (int)t & 7; t = sm01(t - floorf(t)); t = R[i] + (R[(i + 1) & 7] - R[i]) * t; return t + (D(180) - t) * sm01((u.y - 0.80f) / 0.12f); /* prosto do góry kierunek w poziomie przestaje cokolwiek znaczyć */
+}
+static float reach_over(const M4 *chest, V3 dir, int left) { V3 u = v3norm(dirT(chest, dir)); return fmaxf(0, sane_acos(-u.y) - kxsk_arm_reach(u, left)); }
 /* łokieć na okręgu wokół osi bark-nadgarstek; ang = obrót względem strony, w którą wskazuje pole */
 typedef struct { V3 O, c, n, m; float h; } Ring;
-static Ring ring_of(const M4 *bones, const V3 *piv, KxArmBones b, V3 T, V3 pole) {
-  Ring r; r.O = m4_point(bones[b.chest], piv[b.arm]); float a = v3len(v3sub(piv[b.fore], piv[b.arm])), f = v3len(v3sub(piv[b.hand], piv[b.fore])); V3 d = v3sub(T, r.O); float l = v3len(d);
+static Ring ring_of(V3 O, const V3 *piv, KxArmBones b, V3 T, V3 pole) {
+  Ring r; r.O = O; float a = v3len(v3sub(piv[b.fore], piv[b.arm])), f = v3len(v3sub(piv[b.hand], piv[b.fore])); V3 d = v3sub(T, r.O); float l = v3len(d);
   d = l > 1e-5f ? v3mul(d, 1 / l) : v3(0, -1, 0); l = cl(l, fabsf(a - f) * 1.02f + 1e-4f, (a + f) * 0.996f); float x = (a * a - f * f + l * l) / (2 * l), h = a * a - x * x;
   r.c = v3add(r.O, v3mul(d, x)); r.h = h > 0 ? sqrtf(h) : 0; r.n = v3norm(v3sub(pole, v3mul(d, v3dot(pole, d)))); r.m = v3cross(d, r.n); return r;
 }
 static V3 ring_at(const Ring *r, float a) { return v3add(r->c, v3mul(v3add(v3mul(r->n, cosf(a)), v3mul(r->m, sinf(a))), r->h)); }
-static void place(M4 *bones, const V3 *piv, KxArmBones b, V3 E, V3 T, const M4 *hand) {
-  V3 O = m4_point(bones[b.chest], piv[b.arm]), u0 = v3sub(piv[b.fore], piv[b.arm]), w0 = v3sub(piv[b.hand], piv[b.fore]), u = v3norm(v3sub(E, O)), w = v3norm(v3sub(T, E)); (void)O;
+/* łokieć zgina się najwyżej do 150 stopni: gdy dłoń trzyma się przy twarzy, a unoszący się bark by ją do siebie przycisnął, idzie tylko tak daleko, jak się da (C: bark w spoczynku) */
+static V3 no_squeeze(V3 C, V3 O, V3 T, float a, float f) {
+  float L = a * a + f * f - 2 * a * f * 0.8829f; V3 d = v3sub(O, C), e = v3sub(C, T); float c0 = v3dot(e, e); if (L > c0) L = c0; if (v3dot(v3sub(O, T), v3sub(O, T)) >= L) return O;
+  float A = v3dot(d, d), B = v3dot(d, e), D2 = B * B - A * (c0 - L); if (A < 1e-9f || D2 <= 0) return C; return v3add(C, v3mul(d, cl((-B - sqrtf(D2)) / A, 0, 1)));
+}
+void kxsk_shoulder_fk(M4 *bones, const V3 *piv, KxArmBones b) {
+  if (!b.neck) return;
+  V3 O0 = m4_point(bones[b.arm], piv[b.arm]), E0 = m4_point(bones[b.fore], piv[b.fore]), T0 = m4_point(bones[b.hand], piv[b.hand]), O = kxsk_shoulder(bones, piv, b, v3sub(E0, O0)), dl = v3sub(O, O0); if (v3dot(dl, dl) < 1e-8f) return;
+  float a = v3len(v3sub(piv[b.fore], piv[b.arm])), f = v3len(v3sub(piv[b.hand], piv[b.fore])), k = sm01((v3len(v3sub(T0, O0)) / (a + f) - 0.90f) / 0.08f);
+  if (k > 0.999f) { for (int i = 0; i < 3; i++) { M4 *m = &bones[i == 0 ? b.arm : i == 1 ? b.fore : b.hand]; m->m[12] += dl.x; m->m[13] += dl.y; m->m[14] += dl.z; } return; }
+  /* zgięta ręka: dłoń zostaje tam, gdzie była (papieros przy ustach, ręka na biodrze), a dopasowuje się łokieć. Prosta idzie cała za barkiem */
+  if (k <= 0) O = no_squeeze(O0, O, T0, a, f);
+  V3 T = v3add(T0, v3mul(dl, k)), d = v3sub(T, O), E; float l = v3len(d), mx = (a + f) * 0.996f, y0; if (l > mx) T = v3add(O, v3mul(d, mx / l));
+  Ring r = ring_of(O, piv, b, T, v3sub(E0, v3mul(v3add(O0, T0), 0.5f))); E = ring_at(&r, 0); const int left = piv[b.arm].x > 0;
+  if ((y0 = reach_over(&bones[b.chest], v3sub(E, O), left)) > 0) { /* ramię poza zakresem barku: łokieć przechodzi dookoła, dłoń zostaje */
+    float c[13], bc = 1e9f; const float st = 0.21f; int m = 6; for (int i = 0; i < 13; i++) { float w = (i - 6) * st, y = i == 6 ? y0 : reach_over(&bones[b.chest], v3sub(ring_at(&r, w), O), left); c[i] = y * y * 14 + w * w * 0.45f; if (c[i] < bc) { bc = c[i]; m = i; } }
+    float w = (m - 6) * st; if (m > 0 && m < 12) { float q = c[m - 1] - 2 * c[m] + c[m + 1]; if (q > 1e-6f) w += st * 0.5f * (c[m - 1] - c[m + 1]) / q; } E = ring_at(&r, w); }
+  bones[b.arm] = m4_mul(kxb_aim(v3sub(E0, O0), v3sub(E, O), O0, O), bones[b.arm]); bones[b.fore] = m4_mul(kxb_aim(v3sub(T0, E0), v3sub(T, E), E0, E), bones[b.fore]);
+  d = v3sub(T, T0); bones[b.hand].m[12] += d.x; bones[b.hand].m[13] += d.y; bones[b.hand].m[14] += d.z;
+}
+void kxsk_arm_plane(M4 *bones, const V3 *piv, KxArmBones b) {
+  V3 O = m4_point(bones[b.arm], piv[b.arm]), E = m4_point(bones[b.fore], piv[b.fore]), T = m4_point(bones[b.hand], piv[b.hand]), u0 = v3norm(v3sub(piv[b.fore], piv[b.arm])), w0 = v3norm(v3sub(piv[b.hand], piv[b.fore])), u = v3norm(v3sub(E, O)), w = v3norm(v3sub(T, E));
+  V3 f0 = v3sub(w0, v3mul(u0, v3dot(u0, w0))), z = v3(0, 0, 0); float l = v3len(f0); if (l < 0.03f) f0 = v3sub(v3(0, 0, 1), v3mul(u0, u0.z)); f0 = v3norm(f0); /* dokąd łokieć zgina się w spoczynku */
+  M4 A = m4_mul(kxb_aim(m4_dir(bones[b.arm], u0), u, z, z), bones[b.arm]); A.m[12] = A.m[13] = A.m[14] = 0; float fl = sane_acos(v3dot(u, w)), k = sm01((fl - D(9)) / D(24)), qa[4], qf[4], qh[4], t[4]; kxsk_quat(&A, qa);
+  if (k > 0) { V3 c = m4_dir(A, f0), p = v3sub(w, v3mul(u, v3dot(u, w))); float x = v3dot(c, p), y = v3dot(v3cross(c, p), u), an = atan2f(y, x); /* zły bok zawiasu dalej niż 150 stopni: lepiej nie skręcać wcale niż przeskoczyć */ float m = fabsf(an) > D(150) ? sm01((D(180) - fabsf(an)) / D(30)) : 1; aq(u, an * k * m, t); kxq_mul(t, qa, qa); A = kxq_mat(qa, z); }
+  M4 F = m4_mul(kxb_aim(m4_dir(A, w0), w, z, z), A); kxsk_quat(&F, qf); kxsk_quat(&bones[b.hand], qh);
+  float tw = twist_of(qf, qh, w0), ex = tw - soft(tw, D(66), D(22)); if (fabsf(ex) > 1e-4f) { aq(w, ex, t); kxq_mul(t, qf, qf); aq(u, ex, t); kxq_mul(t, qa, qa); } /* więcej przedramię nie skręci */
+  bones[b.arm] = bring(qa, piv[b.arm], O); bones[b.fore] = bring(qf, piv[b.fore], E);
+}
+void kxsk_shoulder_skin(const M4 *bones, const V3 *piv, KxArmBones b, M4 *clav, M4 *fan) {
+  static const float SW[KXSK_FAN] = {0.25f, 0.50f, 0.75f, 1, 1}, TW[KXSK_FAN] = {0.0875f, 0.175f, 0.2625f, 0.35f, 0.70f};
+  const M4 *C = &bones[b.chest], *A = &bones[b.arm]; V3 sh = piv[b.arm], O = m4_point(*A, sh), z = v3(0, 0, 0), u0 = v3norm(v3sub(piv[b.fore], sh)); M4 R = *C; R.m[12] = R.m[13] = R.m[14] = 0;
+  if (b.neck) { V3 sc = clav_root(piv, b), S = m4_point(*C, sc); R = m4_mul(kxb_aim(m4_dir(*C, v3sub(sh, sc)), v3sub(O, S), z, z), R); V3 p = m4_dir(R, sc); *clav = R; clav->m[12] = S.x - p.x; clav->m[13] = S.y - p.y; clav->m[14] = S.z - p.z; } else *clav = *C;
+  float qc[4], qa[4], q[4], t[4], sw[4]; kxsk_quat(&R, qc); kxsk_quat(A, qa); float ci[4] = {-qc[0], -qc[1], -qc[2], qc[3]}; kxq_mul(ci, qa, q);
+  float tw = wrap_(2 * atan2f(q[0] * u0.x + q[1] * u0.y + q[2] * u0.z, q[3])); aq(u0, -tw, t); kxq_mul(q, t, sw); if (sw[3] < 0) for (int i = 0; i < 4; i++) sw[i] = -sw[i]; /* odwiedzenie i skręt wzdłuż osi osobno */
+  float sn = sqrtf(sw[0] * sw[0] + sw[1] * sw[1] + sw[2] * sw[2]), an = 2 * atan2f(sn, sw[3]); V3 ax = sn > 1e-6f ? v3(sw[0] / sn, sw[1] / sn, sw[2] / sn) : u0;
+  for (int i = 0; i < KXSK_FAN; i++) { float a[4], c[4], g[4]; aq(ax, an * SW[i], a); aq(u0, tw * TW[i], c); kxq_mul(a, c, g); kxq_mul(qc, g, a); fan[i] = bring(a, sh, O); }
+}
+int kxsk_shoulder_weights(const V3 *piv, KxArmBones b, V3 p, float chest, float clav, float arm, float *out) {
+  float s = chest + clav + arm; memset(out, 0, sizeof(float) * (KXSK_FAN + 3)); if (s <= 0) return 0;
+  float x = 4 * arm / s, f; int k = (int)x; if (k > 3) k = 3; f = x - (float)k; float w0 = s * (1 - f), w1 = s * f, up = k == 3 ? w1 : 0;
+  if (k == 0) { float r = chest + clav > 0 ? chest / (chest + clav) : 1; out[0] = w0 * r; out[1] = w0 * (1 - r); } else out[1 + k] = w0;
+  if (k < 3) out[2 + k] = w1;
+  if (up > 0) { V3 d = v3sub(piv[b.fore], piv[b.arm]); float u = cl(v3dot(v3sub(p, piv[b.arm]), d) / v3dot(d, d), 0, 1); if (u < 0.45f) { u /= 0.45f; out[5] = up * (1 - u); out[6] = up * u; } else { u = (u - 0.45f) / 0.55f; out[6] = up * (1 - u); out[7] = up * u; } }
+  return 1;
+}
+
+static V3 mirror(V3 v, int left) { return left ? v3(-v.x, v.y, v.z) : v; }
+static float strain_at(const KxHandRig *g, const M4 *hand, int left, V3 W, V3 E) { float b, d; kxsk_wrist_get(g, mirror(dirT(hand, v3norm(v3sub(E, W))), left), &b, &d); return kxsk_wrist_strain(b, d); }
+static V3 lift(const M4 *bones, const V3 *piv, KxArmBones b, V3 dir, V3 T) { /* łopatka wysuwa bark dopiero, gdy dłoń sięga daleko; do rzeczy przed samą piersią (kierownica) nie */
+  V3 C = m4_point(bones[b.chest], piv[b.arm]); float a = v3len(v3sub(piv[b.fore], piv[b.arm])), f = v3len(v3sub(piv[b.hand], piv[b.fore]));
+  return no_squeeze(C, shoulder_at(bones, piv, b, dir, 0.15f + 0.85f * sm01((v3len(v3sub(T, C)) / (a + f) - 0.70f) / 0.26f)), T, a, f);
+}
+static V3 joint_for(const M4 *bones, const V3 *piv, KxArmBones b, V3 T, V3 pole) { /* bark dla ręki sięgającej do T: jego miejsce zależy od kierunku ramienia, a kierunek od miejsca */
+  V3 O = m4_point(bones[b.chest], piv[b.arm]); for (int i = 0; i < 2 && b.neck; i++) { Ring r = ring_of(O, piv, b, T, pole); O = lift(bones, piv, b, v3sub(ring_at(&r, 0), O), T); } return O;
+}
+static void place(M4 *bones, const V3 *piv, KxArmBones b, V3 O, V3 E, V3 T, const M4 *hand) {
+  V3 u0 = v3sub(piv[b.fore], piv[b.arm]), w0 = v3sub(piv[b.hand], piv[b.fore]), u = v3norm(v3sub(E, O)), w = v3norm(v3sub(T, E));
   bones[b.arm] = kxb_aim(u0, u, piv[b.arm], O); V3 z = v3(0, 0, 0); M4 f = kxb_aim(m4_dir(bones[b.arm], w0), w, z, z); M4 a0 = bones[b.arm]; a0.m[12] = a0.m[13] = a0.m[14] = 0; f = m4_mul(f, a0);
   float qf[4], qh[4], qa[4], t[4]; kxsk_quat(&f, qf); kxsk_quat(hand, qh); kxsk_quat(&bones[b.arm], qa); float tw = twist_of(qf, qh, v3norm(w0)), ex = tw - soft(tw, D(50), D(28)); /* więcej przedramię nie skręci: resztę bierze ramię */
   if (fabsf(ex) > 1e-4f) { aq(w, ex, t); kxq_mul(t, qf, qf); aq(u, ex, t); kxq_mul(t, qa, qa); bones[b.arm] = bring(qa, piv[b.arm], O); }
   bones[b.fore] = bring(qf, piv[b.fore], E); bones[b.hand] = *hand;
 }
-static float best_swivel(const Ring *r, const KxHandRig *g, const M4 *hand, int left, V3 T, float stiff) { /* najmniejszy wysiłek nadgarstka, ale łokieć niechętnie odchodzi ze swojej strony */
+static float best_swivel(const Ring *r, const M4 *chest, const KxHandRig *g, const M4 *hand, int left, V3 T, float stiff) { /* najmniejszy wysiłek nadgarstka i barku, ale łokieć niechętnie odchodzi ze swojej strony */
   float bc = 1e9f, ba = 0; const float st = 0.21f; float c[13];
-  for (int i = 0; i < 13; i++) { float a = (i - 6) * st, e = strain_at(g, hand, left, T, ring_at(r, a)), x = fmaxf(0, e - 0.70f); c[i] = x * x * 6 + a * a * 0.45f * stiff; if (c[i] < bc) { bc = c[i]; ba = a; } }
+  for (int i = 0; i < 13; i++) { float a = (i - 6) * st, e = strain_at(g, hand, left, T, ring_at(r, a)), x = fmaxf(0, e - 0.70f), y = reach_over(chest, v3sub(ring_at(r, a), r->O), left); c[i] = x * x * 6 + y * y * 14 + a * a * 0.45f * stiff; if (c[i] < bc) { bc = c[i]; ba = a; } }
   int i = (int)(ba / st + 6.5f); if (i > 0 && i < 12) { float d = c[i - 1] - 2 * c[i] + c[i + 1]; if (d > 1e-6f) ba += st * 0.5f * (c[i - 1] - c[i + 1]) / d; }
   return ba;
 }
 void kxsk_arm(M4 *bones, const V3 *piv, KxArmBones b, const KxHandRig *g, int left, const M4 *hand0, V3 P, V3 pole) {
-  M4 H = *hand0; V3 T = m4_point(H, piv[b.hand]), E = T; const float stiff = fmaxf(1, v3len(pole) - 2); /* pole dłuższe niż 3: łokieć trzyma się swojej strony (ciasno, ściana obok) */
+  M4 H = *hand0; V3 T = m4_point(H, piv[b.hand]), E = T, O = T; const float stiff = fmaxf(1, v3len(pole) - 2); /* pole dłuższe niż 3: łokieć trzyma się swojej strony (ciasno, ściana obok) */
   for (int it = 0; it < 3; it++) {
-    Ring r = ring_of(bones, piv, b, T, pole); E = ring_at(&r, best_swivel(&r, g, &H, left, T, stiff));
+    Ring r = ring_of(joint_for(bones, piv, b, T, pole), piv, b, T, pole); float sv = best_swivel(&r, &bones[b.chest], g, &H, left, T, stiff); E = ring_at(&r, sv);
+    if (b.neck) { r = ring_of(lift(bones, piv, b, v3sub(E, r.O), T), piv, b, T, pole); E = ring_at(&r, sv); } O = r.O;
     V3 l = v3sub(T, r.O); float mx = (v3len(v3sub(piv[b.fore], piv[b.arm])) + v3len(v3sub(piv[b.hand], piv[b.fore]))) * 0.996f; if (v3len(l) > mx) { V3 T2 = v3add(r.O, v3mul(v3norm(l), mx)), d = v3sub(T2, T); T = T2; H.m[12] += d.x; H.m[13] += d.y; H.m[14] += d.z; P = v3add(P, d); } /* za daleko: ręka nie robi się dłuższa */
     V3 e = v3norm(v3sub(E, T)), d = mirror(dirT(&H, e), left); if (kxsk_wrist_limit(g, &d) <= 0.72f || it == 2) { if (it == 2) { /* reszta: dłoń w zakresie, nawet jeśli minimalnie zejdzie z przedmiotu */ M4 z = kxb_aim(m4_dir(H, mirror(d, left)), e, T, T); H = m4_mul(z, H); } break; }
     H = m4_mul(kxb_aim(m4_dir(H, mirror(d, left)), e, P, P), H); T = m4_point(H, piv[b.hand]);
   }
-  place(bones, piv, b, E, T, &H);
+  place(bones, piv, b, O, E, T, &H);
 }
 static M4 frame_to(V3 a, V3 b, V3 c, V3 A, V3 B, V3 C) { /* obrót, który przenosi osie a, b, c na A, B, C */
   M4 m = m4_identity(); const float *p = &a.x, *q = &b.x, *r = &c.x;
@@ -207,7 +282,7 @@ void kxsk_arm_bar(M4 *bones, const V3 *piv, KxArmBones b, const KxHandRig *g, in
   for (int it = 0; it < 3; it++) {
     V3 f = m4_dir(about(Y, a, v3(0, 0, 0)), F), n = left ? v3cross(f, Y) : v3cross(Y, f); H = frame_to(ax, y, pn, f, Y, n);
     V3 o = m4_dir(H, c); H.m[12] = P.x - o.x; H.m[13] = P.y - o.y; H.m[14] = P.z - o.z; if (it == 2) break;
-    V3 T = m4_point(H, wr); Ring r = ring_of(bones, piv, b, T, pole); V3 e = mirror(dirT(&H, v3norm(v3sub(ring_at(&r, 0), T))), left); float bd, dv; kxsk_wrist_get(g, e, &bd, &dv);
+    V3 T = m4_point(H, wr); Ring r = ring_of(joint_for(bones, piv, b, T, pole), piv, b, T, pole); V3 e = mirror(dirT(&H, v3norm(v3sub(ring_at(&r, 0), T))), left); float bd, dv; kxsk_wrist_get(g, e, &bd, &dv);
     float want = soft(bd + D(12), D(12), D(18)) - D(12); /* dłoń zostaje w lekkim wyproście, resztę robi przetoczenie po pręcie */
     a = cl(a + (left ? 1 : -1) * (bd - want), -roll, roll);
   }

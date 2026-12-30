@@ -3,6 +3,7 @@
 Uruchom: python3 skin.py && python3 people.py. Wynik jest w repozytorium, więc do zbudowania gry nie jest to potrzebne.
 Format opisany w src/people.c.
 """
+import functools
 import hashlib
 import inspect
 import os
@@ -276,6 +277,41 @@ def twarda_klatka(P, ysh, k):
     return P
 
 
+@functools.lru_cache(1)
+def uv_punktow():
+    """(19158, 4) numery uv każdego punktu ciała; pierwszy jak dotąd, dalsze ma tylko punkt na szwie rozkładu"""
+    F0, Fu, g = base()[2], base()[3], base()[4]; m = np.full(19158, 0); f, u = F0[g == 'body'], Fu[g == 'body']; m[f.ravel()] = u.ravel(); C = np.repeat(m[:, None], 4, 1); n = np.ones(19158, int)
+    for v, k in np.unique(np.c_[f.ravel(), u.ravel()], axis=0):
+        if k != m[v] and n[v] < 4: C[v, n[v]] = k; n[v] += 1
+    return C, n
+
+
+def szew_uv(i, F3, P):
+    """trójkąty na szwie rozkładu dostają uv z jednej strony szwu: punkt szwu się podwaja (to samo miejsce, inna faktura). Bez tego faktura skóry ściskała się tam w smugi.
+    Zwraca: które punkty powielić, uv wszystkich punktów, siatki. Trójkąt, któremu uproszczenie zabrało punkty szwu, przedłuża uv od swojego pierwszego rogu."""
+    C, n = uv_punktow(); vt = base()[1] * 4 * [1, -1]; C = C[i]; skad = list(range(len(i))); uv = [vt[c] for c in C[:, 0]]; nowe = {}; out = []; kom = np.array(list(np.ndindex(4, 4, 4)))
+    dl = lambda T: np.linalg.norm(T - np.roll(T, 1, -2), axis=-1)
+    for f in F3:
+        f = np.array(f); U = vt[C[f]]; T = np.stack([U[:, 0][:, kom[:, 0]], U[:, 1][:, kom[:, 1]], U[:, 2][:, kom[:, 2]]], 2); d = dl(T).sum(-1) + kom.sum(1) * 1e-6; j = d.argmin(1); k = kom[j]; T = T[np.arange(len(f)), j]
+        g = dl(T).max(1) / np.maximum(dl(P[f]).max(1), 1e-4); zly = g > 3 * np.median(g); f2 = f.copy()
+        for t, c in zip(*np.nonzero(k > 0)):
+            if not zly[t]:
+                w = (f[t, c], C[f[t, c], k[t, c]])
+                if w not in nowe: nowe[w] = len(skad); skad.append(f[t, c]); uv.append(vt[w[1]])
+                f2[t, c] = nowe[w]
+        out.append((f2, np.flatnonzero(zly)))
+    # przedłużenie: najlepsze przybliżenie liniowe uv wokół pierwszego rogu, liczone z jego dobrych trójkątów
+    F3 = []
+    for f2, zle in out:
+        for t in zle:
+            v = f2[t, 0]; s = np.unique(f2[np.isin(f2, [v]).any(1) & ~np.isin(np.arange(len(f2)), zle)]); s = s[s != v]
+            if len(s) < 2: continue
+            X = np.array([P[skad[q]] - P[skad[v]] for q in s]); Y = np.array([uv[q] - uv[v] for q in s]); J = np.linalg.lstsq(np.r_[X, np.eye(3) * 1e-3], np.r_[Y, np.zeros((3, 2))], rcond=None)[0]
+            for c in (1, 2): q = skad[f2[t, c]]; f2[t, c] = len(skad); skad.append(q); uv.append(uv[v] + (P[q] - P[skad[v]]) @ J)
+        F3.append(f2)
+    return np.array(skad), np.array(uv), F3, sum(len(z) for _, z in out)
+
+
 def add_skin(o, b, info, budget=(2600, 420, 90)):
     f = skin_faces(b, info)
     if not len(f):
@@ -289,11 +325,6 @@ def add_skin(o, b, info, budget=(2600, 420, 90)):
     pod = not info.get('evening') and not info.get('bare')
     rP, rN = szew(b, pod)
     at = {int(q): k for k, q in enumerate(canon()['ring'])}; at = np.array([at.get(int(q), -1) for q in i[ring]], int)
-    F0, Fu, g = base()[2], base()[3], base()[4]
-    m = np.full(19158, -1)
-    m[F0[g == 'body'].ravel()] = Fu[g == 'body'].ravel()
-    vt = base()[1][m[i]] * 4
-    vt[:, 1] *= -1
     big = len(t) / 3000
     n = [int(x * max(1, min(big, 1.6))) for x in budget]
     N = vnormals(P_, t)
@@ -327,7 +358,9 @@ def add_skin(o, b, info, budget=(2600, 420, 90)):
         F3 = [decimate(P_, t, n[0], lock), decimate(P_, t, n[1] + 60, lock), decimate(P_, far, n[2] + 30, np.unique(no[na][ok]))]
     else:
         F3 = [decimate(P_, t, x) for x in n]
-    o.add(P_, vt, SK, F_SKIN, kosci.skin4(b.build, i, b.top2(i)), F3, 1, N)
+    W4, r2 = b.top4(i), np.flatnonzero(ring); a1, a2, w2 = b.top2(i[r2]); W4[0][r2] = np.c_[a1, a2, 0 * a1, 0 * a1]; W4[1][r2] = np.c_[1 - w2, w2, 0 * w2, 0 * w2]  # pierścień szyi: dwie kości, dokładnie jak w siatce głowy
+    K = kosci.skin4(b.build, i, W4); s, vt, F3, _ = szew_uv(i, F3, P_)
+    o.add(P_[s], vt, SK, F_SKIN, [k[s] for k in K], F3, 1, N[s])
 
 
 def one_outfit(key, b, fn, kw):
@@ -427,7 +460,7 @@ def kept(files):
     def dec(fn):
         import functools
         here = os.path.dirname(os.path.abspath(__file__))
-        src = inspect.getsource(fn) + ''.join(inspect.getsource(f) for f in (skin_faces, canonbody, add_skin, one_outfit, cien))  # to, co w tym pliku wpływa na wynik
+        src = inspect.getsource(fn) + ''.join(inspect.getsource(f) for f in (skin_faces, canonbody, szew_uv, add_skin, one_outfit, cien))  # to, co w tym pliku wpływa na wynik
         h0 = hashlib.sha1(b''.join(open(os.path.join(here, f), 'rb').read() for f in files) + src.encode()).hexdigest()
 
         @functools.wraps(fn)
@@ -452,7 +485,7 @@ SEW = ('siatka.py', 'tailor.py', 'szata.py', 'body.py', 'kosci.py', '../../../en
 def cien(o, b):
     """zacienienie zagłębień; ręce liczone osobno: cień dłoni wypalony na biodrze zostałby tam, gdy ręka się ruszy"""
     m = merged(o, b.P, tris(canon()['F']))
-    palm = np.isin(o.b1, [HAND_L, HAND_R]) | (o.b1 >= kosci.HALF)
+    palm = np.isin(o.b1, [HAND_L, HAND_R, *kosci.HALF_HAND]) | (o.b1 >= kosci.FING_L)
     arm = palm | np.isin(o.b1, [FORE_L, FORE_R]) | (np.isin(o.b1, [ARM_L, ARM_R]) & (o.P[:, 1] < b.piv[ARM_L][1] - 0.05))
     va = np.r_[arm, np.zeros(len(m.vertices) - len(arm), bool)][m.faces]
     A = trimesh.Trimesh(m.vertices, m.faces[va.any(1)], process=False)

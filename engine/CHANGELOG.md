@@ -2,6 +2,24 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## 2.9.3 — prawdziwy bark
+**Obojczyk i łopatka (`kx_skel`)**
+* Staw barkowy nie jest przykręcony do klatki. `kxsk_shoulder` prowadzi go za ręką: ręka w górze unosi bark, wyciągnięta daleko do przodu go wysuwa, cofnięta ściąga.
+  Do rzeczy tuż przed piersią (kierownica) bark się nie wysuwa.
+* `kxsk_arm_reach`: zakres ruchu ramienia w każdym kierunku (w górę prawie pionowo, za plecy tylko kawałek). Gdy animacja prosi o więcej, łokieć obraca się wokół dłoni,
+  a dłoń zostaje na miejscu (`kxsk_shoulder_fk`). Łokieć nie składa się ciaśniej, niż pozwala ciało.
+* Ramię skręca się na całej długości (`kxsk_arm_plane`), a łokieć zgina się zawsze w swojej osi.
+**Skóra i ubranie na barku**
+* Wachlarz pięciu kości między łopatką a ramieniem (`kxsk_shoulder_skin`, `kxsk_shoulder_weights`). Skóra, koszula i marynarka rozciągają się na całym barku i pod pachą, a nie w jednym punkcie.
+* W zgięciach (pacha, łokieć) światło liczy się z prawdziwej powierzchni materiału, więc złożona tkanina nie ma jasnych plam.
+* Pochodne powierzchni w shaderze liczą się względem oka: daleko od środka mapy faktury nie tracą dokładności.
+**Krawiec i testy**
+* Tekstura skóry nie przechodzi przez szew siatki po uproszczeniu modelu (`szew_uv`).
+* Kość bez wagi nie zostawia numeru w wierzchołku. Taki numer znaczył „punkt twarzy”, więc kawałki rękawów i przedramion ruszały się z mimiką. Test `stawy` tego pilnuje.
+* `silnik_barku.py`: krawiec sprawdza stroje na tym samym barku, którego używa gra (11 poz). Test `stawy` mierzy też rozciąganie na barku i wyjście poza zakres, a `przeswity` ma 18 poz.
+* Nowy test `obraz` (`r_image_stats`): sześć ujęć na każdym z czterech poziomów jakości porównuje barwę wody, trawy, bruku, deszczu nocą, ulicy i kabiny z wzorcem
+  i szuka czarnych oraz wypalonych plam. Zepsuty shader nie przejdzie już niezauważony.
+
 ## 2.9.2 — miasto bez przeskoków i prawdziwe światła nocy
 **Świat bez przeskoków (`kx_world` 2.0, `kx_pop`)**
 * Kwartał z daleka i z bliska to ten sam rysunek z innej liczby trójkątów, a zmiana poziomu przenika się przez chwilę (`r_fade`), zamiast przeskoczyć.

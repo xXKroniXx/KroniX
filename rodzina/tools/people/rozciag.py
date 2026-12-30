@@ -1,4 +1,4 @@
-"""kontrola krawca: podnosi ręce w bok i do przodu i szuka materiału, który ciągnie się za nimi jak skrzydło,
+"""kontrola krawca: ustawia ręce w kilkunastu pozach (bark z silnika gry) i szuka materiału, który ciągnie się za nimi jak skrzydło,
    oraz skóry, która wychodzi przez materiał na wierzch.
    python3 rozciag.py  (używa KX_CACHE po people.py)"""
 import os
@@ -10,33 +10,32 @@ import trimesh
 
 import people as Q
 import tailor as T
-from body import ARM_L, ARM_R, FORE_L, FORE_R, HAND_L, HAND_R
+import silnik_barku as SB
+from body import ARM_L, ARM_R, FORE_L, FORE_R, HAND_L, HAND_R, rot_axis
 
 
-def poza(o, piv, kat, os_):
-    """obrót całych rąk w barkach (dłonie i palce jak przedramię)"""
-    n = len(o.P); P = np.zeros((n, 3)); H = np.c_[o.P, np.ones(n)]; NB = 24; M = np.tile(np.eye(4), (NB, 1, 1))
-    for s, bones in ((1, (ARM_L, FORE_L, HAND_L)), (-1, (ARM_R, FORE_R, HAND_R))):
-        p = piv[bones[0]]; a = kat * (s if os_ == 2 else 1); a = a if (os_ == 2) else -kat
-        a *= np.sign(p[0]) * s if os_ == 2 else 1
-        c, d = np.cos(a), np.sin(a); R = np.eye(4)
-        R[:3, :3] = [[c, -d, 0], [d, c, 0], [0, 0, 1]] if os_ == 2 else [[1, 0, 0], [0, c, -d], [0, d, c]]
-        A = np.eye(4); A[:3, 3] = -p; B = np.eye(4); B[:3, 3] = p
-        for b in bones:
-            M[b] = B @ R @ A
-    B_ = np.stack([o.b1, o.b2, o.b3, o.b4], 1).astype(int); w = np.stack([1 - o.w2 - o.w3 - o.w4, o.w2, o.w3, o.w4], 1)
-    left = o.P[:, 0] * piv[ARM_L][0] > 0
-    B_ = np.where(B_ >= NB, np.where(left, HAND_L, HAND_R)[:, None], B_)
-    for k in range(4):
-        P += w[:, k:k + 1] * np.einsum('nij,nj->ni', M[B_[:, k]], H)[:, :3]
-    return P
+X, Y, Z = np.eye(3)
+POZY = {  # obrót ramienia i zgięcie łokcia (lewa ręka; prawa jest odbiciem)
+    'zwis': ([], []), 'w bok': ([(Z, 1.57)], []), 'nad głowę': ([(Z, 2.6)], []), 'przed siebie': ([(X, -1.57)], []), 'w górę przodem': ([(X, -2.7)], []), 'do tyłu': ([(X, 0.8)], []),
+    'w poprzek': ([(Y, -0.8), (X, -1.4)], [(X, -0.4)]), 'dłoń do głowy': ([(Z, 2.2)], [(X, -2.0)]), 'na biodrze': ([(Z, 0.75), (Y, -0.9)], [(X, -1.5)]), 'celuje': ([(X, -1.45), (Y, -0.5)], [(X, -0.5)]), 'pół w bok': ([(Z, 0.8)], [])}
+
+
+def poza(o, piv, nazwa):
+    """obie ręce w pozie, liczone barkiem z silnika"""
+    def obrot(l):
+        R = np.eye(3)
+        for ax, a in l: R = R @ rot_axis(ax, a)
+        return R
+    ra, rf = map(obrot, POZY[nazwa]); D = np.diag([-1.0, 1, 1]); L = piv[ARM_L][0] > 0
+    T_, fan = SB.poza(piv, {0: (ra, rf), 1: (D @ ra @ D, D @ rf @ D)} if L else {1: (ra, rf), 0: (D @ ra @ D, D @ rf @ D)})
+    return SB.skora(o.P, SB.pelne(o), piv, T_, fan)
 
 
 def sprawdz(nm, o, piv):
     F = o.F[0]; F = F[(o.slot[F] != T.SK).all(1)]; E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
     l0 = np.linalg.norm(o.P[E[:, 0]] - o.P[E[:, 1]], axis=1); zle = 0; naj = 0
-    for kat, os_ in ((1.6, 2), (1.8, 0)):
-        P = poza(o, piv, kat, os_); l = np.linalg.norm(P[E[:, 0]] - P[E[:, 1]], axis=1)
+    for nz in POZY:
+        P = poza(o, piv, nz); l = np.linalg.norm(P[E[:, 0]] - P[E[:, 1]], axis=1)
         bad = (l > 0.050) & (l > 3.0 * l0); zle += int(bad.sum()); naj = max(naj, float(l[bad].max()) if bad.any() else 0)
     return zle, naj
 
@@ -44,14 +43,14 @@ def sprawdz(nm, o, piv):
 def przebicia(o, piv):
     """udział powierzchni materiału, nad którym (do 0.024) leży skóra, w najgorszej z póz; i środek tego miejsca w pozie wyjściowej"""
     F = o.F[0]; sk = (o.slot[F] == T.SK).all(1); C = F[(o.slot[F] != T.SK).all(1) & (o.slot[F] < 8).all(1)]; zle = (0.0, None, 0)
-    reka = np.isin(o.b1, [ARM_L, ARM_R, FORE_L, FORE_R, HAND_L, HAND_R]) | (o.b1 >= 24); rs, rc = reka[F[sk]].sum(1) >= 2, reka[C].sum(1) >= 2  # dłoń przy biodrze to dotyk, nie przebicie
-    for kat, os_ in ((0.0, 2), (0.8, 2), (1.6, 2), (0.9, 0), (1.8, 0)):
-        P = poza(o, piv, kat, os_); n = np.cross(P[C[:, 1]] - P[C[:, 0]], P[C[:, 2]] - P[C[:, 0]]); A = np.linalg.norm(n, axis=1); n /= np.maximum(A, 1e-12)[:, None]
+    reka = np.isin(o.b1, [ARM_L, ARM_R, FORE_L, FORE_R, HAND_L, HAND_R, 26, 29]) | (o.b1 >= 40); rs, rc = reka[F[sk]].sum(1) >= 2, reka[C].sum(1) >= 2  # dłoń przy biodrze to dotyk, nie przebicie
+    for nz in POZY:
+        P = poza(o, piv, nz); n = np.cross(P[C[:, 1]] - P[C[:, 0]], P[C[:, 2]] - P[C[:, 0]]); A = np.linalg.norm(n, axis=1); n /= np.maximum(A, 1e-12)[:, None]
         c = P[C].mean(1); m = trimesh.Trimesh(P, F[sk], process=False); loc, ir, it = m.ray.intersects_location(c + n * 0.0002, n, multiple_hits=False)
-        hit = np.zeros(len(C), bool); d = np.linalg.norm(loc - c[ir], axis=1); front = (m.face_normals[it] * n[ir]).sum(1) > 0.2; hit[ir[(d < 0.024) & front & ((rs[it] == rc[ir]) | (kat > 1.2)) & (o.P[C[ir, 0], 1] > 0.25)]] = True
+        hit = np.zeros(len(C), bool); d = np.linalg.norm(loc - c[ir], axis=1); front = (m.face_normals[it] * n[ir]).sum(1) > 0.2; hit[ir[(d < 0.024) & front & ((rs[it] == rc[ir]) | (nz in ('w bok', 'nad głowę', 'w górę przodem'))) & (o.P[C[ir, 0], 1] > 0.25)]] = True
         a = float(A[hit].sum() / 2)
         if a > zle[0]:
-            zle = (a, o.P[C[hit]].mean(1), (kat, os_))
+            zle = (a, o.P[C[hit]].mean(1), nz)
     return zle
 
 

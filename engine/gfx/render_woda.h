@@ -22,10 +22,10 @@ static const char *VS_WATER =
   "#version 330 core\n"
   "layout(location=0) in vec2 aQ; uniform sampler2D uWl; uniform vec2 uWlR; uniform mat4 uVP; uniform vec4 uClip, uGrid; uniform vec3 uCam;\n"
   GLSL_WAVE
-  "out vec3 vPos;\n"
+  "vec3 vPos; out vec3 vRel;\n"
   "void main(){ float a = uGrid.x + aQ.x*uGrid.y, r = uGrid.z*exp(uGrid.w*aQ.y); vec2 p = uCam.xz + r*vec2(sin(a), cos(a)); vec4 A = wmap(p, 0.0), B = wmap(p, 1.0);\n"
   "  float fp = r*max(uGrid.w/160.0, uGrid.y/64.0), sf = B.z*10.0 - 2.0, h = waves(p, A.z, fp).x, e = surfE(sf, B.w); if (e > 0.0) { float c = 0.5 + 0.5*cos(surfPh(p, sf)); h += e*(c*c*1.7 - 0.55); }\n"
-  "  vPos = vec3(p.x, uWlR.x + uWlR.y*textureLod(uWl, (p - uWmA.xy)*uWmA.zw, 0.0).r + h, p.y); gl_Position = uVP*vec4(vPos - uCam, 1.0); gl_ClipDistance[0] = dot(uClip, vec4(vPos, 1.0)); }\n";
+  "  vPos = vec3(p.x, uWlR.x + uWlR.y*textureLod(uWl, (p - uWmA.xy)*uWmA.zw, 0.0).r + h, p.y); vRel = vPos - uCam; gl_Position = uVP*vec4(vRel, 1.0); gl_ClipDistance[0] = dot(uClip, vec4(vPos, 1.0)); }\n";
 
 /* dopisywane za wspólną częścią FS_WORLD (światła, cienie, niebo, szum) */
 static const char *FS_WATER =
@@ -45,7 +45,7 @@ static const char *FS_WATER =
   "    q = b; st *= G; }\n"
   "  vec4 c = uProj*vec4(q + r*st*4.0, 1.0); if (c.w > 1e-3) { uv = c.xy/c.w*0.5 + 0.5; if (all(greaterThan(uv, vec2(0.0))) && all(lessThan(uv, vec2(1.0))) && linz(uv) < q.z) { vec2 e = smoothstep(vec2(0.0), vec2(0.10), uv)*smoothstep(vec2(0.0), vec2(0.10), 1.0 - uv); return vec4(min(textureLod(uSc, uv, 0.0).rgb, vec3(4.0)), e.x*e.y); } } /* dalej niż sięga promień: dalekie domy i prawdziwe chmury */\n"
   "  return vec4(0.0); }\n"
-  "void main(){\n"
+  "void main(){ vPos = vRel + uCam;\n"
   "  vec2 p = vPos.xz; vec4 A = wmap(p, 0.0), B = wmap(p, 1.0); float sd = A.x*10.0 - 2.0, op = A.z, dep = A.w*4.0, sf = B.z*10.0 - 2.0, sea = B.w; if (sd < -0.75 && sf > 9.0 || sd < -1.9) discard;\n"
   "  for (int i = 0; i < uND; i++) { vec3 d = vPos - uDry[i*4].xyz; if (abs(dot(d, uDry[i*4 + 1].xyz)) < 1.0 && abs(dot(d, uDry[i*4 + 2].xyz)) < 1.0 && abs(dot(d, uDry[i*4 + 3].xyz)) < 1.0) discard; } /* suche wnętrze auta */\n"
   "  vec3 V = uCam - vPos; float dist = length(V); V /= max(dist, 1e-4); bool under = V.y < 0.0;\n"

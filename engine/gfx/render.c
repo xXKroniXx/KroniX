@@ -46,7 +46,7 @@ static const char *VS_WORLD =
   "mat4 skin(){ if (aBF.x > 251.5) return uBones[0]; mat4 M = uBones[bi(aBF.x)]; float a = aBF.w, b = aSk.z + aSk.w; if (a + b > 0.0) { M = M*((255.0 - a - b)/255.0) + uBones[bi(aBF.z)]*(a/255.0); if (b > 0.0) M += uBones[bi(aSk.x)]*(aSk.z/255.0) + uBones[bi(aSk.y)]*(aSk.w/255.0); } return M; }\n"
   "/* mimika (r_face): wierzchołek z numerem w aSk.xy (bez wag) dodaje różnice kształtów twarzy z tekstury; każda strona twarzy ma własną wagę */\n"
   "uniform sampler2D uMor; uniform int uFN; uniform vec4 uFw[24]; uniform vec4 uFS; /* wiersze na kształt, skala położeń, skala normalnych */\n"
-  "out vec3 vPos; out vec3 vNrm; out vec3 vUV; out vec4 vCol; flat out int vFlags; flat out float vL2; out float vMx; /* grunt: druga warstwa i jej udział (VB_BLEND) */\n"
+  "out vec3 vPos; out vec3 vRel; out vec3 vNrm; out vec3 vUV; out vec4 vCol; flat out int vFlags; flat out float vL2; out float vMx; /* grunt: druga warstwa i jej udział (VB_BLEND) */\n"
   GLSL_DRAPE
   "uniform float uLay; /* warstwy na ciele (VERT_LAYER): 1 = rysowana jest postać */\n"
   "uniform float uPix; out vec4 vLn; /* linia na jezdni (VB_LINE): wzór wzdłuż, odległość od osi, pół szerokości, wypełnienie */\n"
@@ -75,7 +75,7 @@ static const char *VS_WORLD =
   "  else if (aBF.x > 252.5 && aBF.x < 253.5) { /* drut (mb_wire) */\n"
   "    float d = max(length(wr.xyz), 0.01), hw = abs(aUV.x), w = max(hw, 0.62*uPix*d); vec3 e = normalize(cross(vNrm, wr.xyz)); wr.xyz += e*(aUV.x < 0.0 ? -w : w); if ((fl & 96) == 96) wr.xyz *= max(1.0 - (0.02 + 2.0*w)/d, 0.5); /* neon stoi przed blachą, nie w niej */ wp.xyz = wr.xyz + uOrg; vPos = wp.xyz;\n"
   "    vNrm = normalize(vec3(0.0, 0.7, 0.0) - wr.xyz/d); vUV.xy = (fl & 96) == 96 ? vec2(0.0, aUV.y) : vec2(0.5); vLn = vec4(sqrt(hw/w), 0.0, 0.0, 0.0); vFlags |= 1024; }\n"
-  "  gl_Position = uVP * wr; gl_ClipDistance[0] = dot(uClip, wp);\n"
+  "  vRel = wr.xyz; gl_Position = uVP * wr; gl_ClipDistance[0] = dot(uClip, wp);\n"
   "  if (uLay > 0.0) { /* niższa warstwa (skóra, koszula) cofa się w głębi o ułamek centymetra, a jej lewa strona jeszcze dalej: gdy materiały miną się w ruchu, na wierzchu zostaje ten właściwy */\n"
   "    float d = max(length(wr.xyz), 0.02), o = (fract(aUV.z + 0.5) - 0.5)*32.0, f = clamp(dot(vNrm, wr.xyz)*(-3.0)/(d*max(length(vNrm), 1e-4)), -1.0, 1.0);\n"
   "    vec4 c = uVP * vec4(wr.xyz*(1.0 + (12.0 - (f > 0.0 ? o*f : (o + 14.0)*f))*uLay*(1.0 + 0.2*d)/d), 1.0); if (c.w > 0.01) gl_Position.z = c.z/c.w*gl_Position.w; vFlags |= 512; }\n"
@@ -85,7 +85,7 @@ static const char *VS_WORLD =
 static const char *FS_WORLD =
   "#version 330 core\n"
   "#if TIER == 0\n#define NRS 4.0\n#elif TIER == 1\n#define NRS 7.0\n#else\n#define NRS 12.0\n#endif\n"
-  "in vec3 vPos; in vec3 vNrm; in vec3 vUV; in vec4 vCol; flat in int vFlags; flat in float vL2; in float vMx; in vec4 vLn;\n"
+  "in vec3 vRel; vec3 vPos; uniform vec3 uOrg; in vec3 vNrm; in vec3 vUV; in vec4 vCol; flat in int vFlags; flat in float vL2; in float vMx; in vec4 vLn;\n"
   "uniform sampler2DArray uTex, uNrm; uniform vec3 uCam; uniform int uNL;\n"
   "uniform vec4 uLPos[16]; uniform vec4 uLCol[16]; uniform vec4 uLDir[16];\n" GLSL_LAMPS
   "layout(std140) uniform Mater { vec4 uMat[256]; }; /* na warstwę: mnożnik uv, siła normalnych, rodzaj (1 metal, 2 skóra, 3 tkanina, 4 włosy), zmienność makro */\n"
@@ -146,12 +146,12 @@ static const char *FS_WORLD =
   "/* włos: dwa przesunięte odblaski wzdłuż pasma (biały z łuski, barwny z wnętrza), pasma rozbijają je szumem */\n"
   "vec3 hairSpec(vec3 T, vec3 N, vec3 V, vec3 L, vec3 alb, float n){ vec3 H = normalize(L + V + vec3(0.0, 1e-4, 0.0)); float k = (n - 0.80)*0.7;\n"
   "  float a = dot(normalize(T + N*(k - 0.10)), H), b = dot(normalize(T + N*(k*1.4 + 0.16)), H); return vec3(0.045)*pow(sqrt(max(1.0 - a*a, 0.0)), 90.0) + alb*0.55*pow(sqrt(max(1.0 - b*b, 0.0)), 18.0); }\n"
-  "void main(){\n"
+  "void main(){ vPos = vRel + uOrg;\n"
   "  if (uFade != 0.0) { float n = fract(52.9829189*fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); if (uFade > 0.0 ? n >= uFade : n < -uFade) discard; } /* płynna podmiana: r_fade */\n"
   "  int LY = clamp(int(vUV.z + 0.5), 0, 255); vec4 mat = uMat[LY]; int kind = int(mat.z + 0.5);\n"
   "  bool okno = kind == 6 && mat.x > 1.5; vec3 uv = vec3(okno ? vUV.xy : vUV.xy*mat.x, vUV.z);\n"
   "  if ((vFlags & 8) != 0) uv.xy += vec2(uTime*0.03, uTime*0.017);\n"
-  "  vec4 t = texture(uTex, uv); vec3 dp1 = dFdx(vPos), dp2 = dFdy(vPos); vec2 d1 = dFdx(uv.xy), d2 = dFdy(uv.xy), lnw = fwidth(vLn.xy); float mx = 0.0; vec4 m2 = vec4(0.0); vec2 uv2 = vec2(0.0);\n"
+  "  vec4 t = texture(uTex, uv); vec3 dp1 = dFdx(vRel), dp2 = dFdy(vRel); /* względem oka: daleko od początku układu współrzędne świata są za grube na pochodne */ vec2 d1 = dFdx(uv.xy), d2 = dFdy(uv.xy), lnw = fwidth(vLn.xy); float mx = 0.0; vec4 m2 = vec4(0.0); vec2 uv2 = vec2(0.0);\n"
   "  if (vMx > 0.004) { /* przejście między dwoma rodzajami gruntu: granicę rozrywa szum i jasność obu faktur (trawa wchodzi między kamyki) */\n"
   "    int L2 = clamp(int(vL2 + 0.5), 0, 255); m2 = uMat[L2]; uv2 = vPos.xz*m2.x*0.5; vec4 s = textureGrad(uTex, vec3(uv2, vL2), dp1.xz*m2.x*0.5, dp2.xz*m2.x*0.5); float sg = float(LY) < vL2 ? 1.0 : -1.0;\n"
   "    float n = (vnoise(vPos.xz*1.9)*0.55 + vnoise(vPos.xz*6.7)*0.45 - 0.5)*0.75 + (dot(s.rgb, vec3(0.33))*sg - dot(t.rgb, vec3(0.33))*sg)*0.5;\n"
@@ -212,6 +212,10 @@ static const char *FS_WORLD =
   "  if (kind != 9 && (vFlags & 128) != 0 && glass < 0.5) emv = 0.0; /* świeci szyba, nie rama */\n"
   "  if (kind == 6) glass = 1.0;\n"
   "  vec3 Ng = dot(vNrm, vNrm) > 1e-10 ? normalize(vNrm) : vec3(0.0, 1.0, 0.0); if (!gl_FrontFacing) Ng = -Ng;\n"
+  "#if TIER > 0\n"
+  "  if ((vFlags & 512) != 0 && kind != 4) { /* ubranie w ruchu: gdzie materiał się złożył (pacha, zgięcie łokcia), wygładzona normalna pamięta pozę spoczynkową i łapie słońce z niewłaściwej strony; tam liczy się prawdziwa powierzchnia */\n"
+  "    vec3 g = cross(dp1, dp2); float gl = dot(g, g); if (gl > 1e-24) { g *= inversesqrt(gl); if (dot(g, vRel) > 0.0) g = -g; Ng = normalize(mix(g, Ng, smoothstep(0.20, 0.72, dot(g, Ng)))); } }\n"
+  "#endif\n"
   "  vec3 V = uCam - vPos; float dist = length(V); V /= max(dist, 1e-4); if (dist < uNearCut) discard;\n"
   "  float emis = emv * (((vFlags & 64) != 0 && kind != 9) ? uNight : 1.0);\n"
   "  if ((vFlags & 2) != 0) { frag = vec4(alb * (1.0 + emis*6.0), 1.0); return; }\n"
@@ -2213,6 +2217,11 @@ unsigned r_backdrop(void) {
   return R.bTex[4];
 }
 
+void r_image_stats(float x0, float y0, float x1, float y1, float *black, float *white, float mean[3]) {
+  int w = g_winW, h = g_winH, b = 0, c = 0, n = 0; double s[3] = {0}; uint8_t *px = (uint8_t *)malloc((size_t)w * h * 4); glBindFramebuffer(GL_FRAMEBUFFER, 0); glPixelStorei(GL_PACK_ALIGNMENT, 1); glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px);
+  for (int y = (int)(h * (1 - y1)); y < (int)(h * (1 - y0)); y++) for (int x = (int)(w * x0); x < (int)(w * x1); x++, n++) { const uint8_t *p = px + ((size_t)y * w + x) * 4; b += p[0] < 5 && p[1] < 5 && p[2] < 5; c += p[0] > 248 && p[1] > 248 && p[2] > 248; for (int k = 0; k < 3; k++) s[k] += p[k]; }
+  free(px); if (n < 1) n = 1; *black = (float)b / n; *white = (float)c / n; for (int k = 0; k < 3; k++) mean[k] = (float)(s[k] / n / 255);
+}
 /* ---------------------------------------------------------------- zrzut ekranu (BMP 24-bit) */
 int r_screenshot(const char *path) {
   int w = g_winW, h = g_winH;

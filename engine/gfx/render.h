@@ -260,7 +260,7 @@ void r_glass_wet(const RGlassWet *w);
  * (x,y,z) środek, r promień, (dx,dy,dz) przesunięcie w środku, rough 0..1 pogniecenie i otarcie. n = 0 wyłącza.
  * Tablica d musi żyć do końca klatki (szyby rysują się później). */
 typedef struct { float x, y, z, r, dx, dy, dz, rough; } RDent;
-#define KX_MAX_BONES 102 /* kości jednej siatki w r_draw_bones (człowiek z palcami, oczami, półobrotami stawów i skrętem ramion: 102) */
+#define KX_MAX_BONES 112 /* kości jednej siatki w r_draw_bones (człowiek z palcami, oczami, półobrotami stawów i skrętem ramion: 102) */
 #define R_MAXDENT 12
 void r_deform(const RDent *d, int n);
 void r_water_dry(V3 c, V3 x, V3 y, V3 z, V3 he); /* co klatkę, do 4: wnętrze bez lustra wody (kabina auta): środek, osie, połówki wymiarów */
@@ -334,6 +334,7 @@ void r_frame_end(void);          /* postprocess na ekran */
 unsigned r_backdrop(void);
 int r_project(float x, float y, float z, float *sx, float *sy); /* do UI (współrzędne 1280x720) */
 int r_screenshot(const char *path);
+void r_image_stats(float x0, float y0, float x1, float y1, float *black, float *white, float mean[3]); /* prostokąt bieżącego obrazu (0..1, y od góry): udział pikseli czarnych i wypalonych i średnia barwa; do testów, które mają złapać zepsuty shader */
 void r_adapt_snap(void); /* oko od razu przyzwyczajone: po zmianie mapy, wczytaniu, cięciu kamery */
 void r_dof(float focus, float strength); /* głębia ostrości w tej klatce (sceny, menu): ostro na odległości focus od kamery, siła 0..1.2 */
 void r_grade(float sat, float warm, float vignette, float flash); /* korekcja koloru klatki */

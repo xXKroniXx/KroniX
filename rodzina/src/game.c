@@ -474,6 +474,11 @@ void testdrv_frame(void) {
       return;
     }
     if (!strcmp(cmd, "mouse")) { int fr = 10; sscanf(arg, "%f %f %d", &tdMouseX, &tdMouseY, &fr); g_mouse_dx = tdMouseX; g_mouse_dy = tdMouseY; tdWait = fr; return; }
+    if (!strcmp(cmd, "obraz")) { /* obraz NAZWA x0 y0 x1 y1 R G B [TOLERANCJA]: część obrazu ma mieć mniej więcej tę barwę, bez czarnych i wypalonych plam; łapie zepsute shadery */
+      char nm[48] = ""; float q[4] = {0, 0, 1, 1}, r[3] = {0.5f, 0.5f, 0.5f}, t = 0.08f, c, b, m[3]; sscanf(arg, "%47s %f %f %f %f %f %f %f %f", nm, &q[0], &q[1], &q[2], &q[3], &r[0], &r[1], &r[2], &t); if (!g_render) continue;
+      kx_game_draw(); r_image_stats(q[0], q[1], q[2], q[3], &c, &b, m); int zle = c > 0.02f || b > 0.02f || fabsf(m[0] - r[0]) > t || fabsf(m[1] - r[1]) > t || fabsf(m[2] - r[2]) > t;
+      printf("[obraz] %s %-12s czarne %.1f%%, wypalone %.1f%%, barwa %.2f %.2f %.2f\n", zle ? "ŹLE" : "ok ", nm, c * 100, b * 100, m[0], m[1], m[2]); continue;
+    }
     if (!strcmp(cmd, "shot")) { if (g_render) { kx_game_draw(); r_screenshot(arg); } continue; }
     if (!strcmp(cmd, "keep")) { /* keep PRZYCISK KLATKI: trzyma i idzie dalej ze skryptem (zdjęcia w trakcie) */
       char bn[48]; int fr = 10; sscanf(arg, "%47s %d", bn, &fr);

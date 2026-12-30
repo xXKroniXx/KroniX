@@ -646,11 +646,7 @@ class Szata:
         G = self.G[v].copy()
         for a, b in ((FOOT_L, SHIN_L), (FOOT_R, SHIN_R)):
             G[:, b] += G[:, a]; G[:, a] = 0
-        G = self.t.stoi(self.P[v], G)
-        o = np.argsort(-G, 1)[:, :5]
-        g = np.take_along_axis(G, o, 1)
-        w = np.maximum(g[:, :4] - g[:, 4:5], 0)
-        return o[:, :4], w / np.maximum(w.sum(1, keepdims=True), 1e-9)
+        return self.t.kosci4(self.P[v], G)
 
     def source(self):
         """naszywki (klapy, guziki, kieszenie) biorą wagi z tej warstwy, więc nie odstają przy ruchu"""
