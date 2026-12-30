@@ -1,10 +1,10 @@
-# Nowa fabuła. Propozycja do akceptacji
+# Nowa fabuła
 
-**Stan: czeka na zgodę. Nic z tego nie jest jeszcze w grze.** Kolejność wszystkich prac: `DO_ZROBIENIA.md`.
+**Stan: zaakceptowana. Do gry trafia od etapu 3.** Kolejność wszystkich prac: `DO_ZROBIENIA.md`.
 
 Podstawą jest pomysł gracza: powrót statkiem, wujek, warsztat, dwie wizyty, śmierć wujka, przejęcie warsztatu, droga w górę mafii.
 Tu nie ma największych tajemnic: kim naprawdę był wujek, co padło w zamkniętym biurze, kto za tym stał i jakie są zakończenia. To jest w
-`SCENARIUSZ_2_SPOILERY.md`. Otwórz tylko, jeśli wolisz wiedzieć przed grą.
+`SCENARIUSZ_SPOILERY.md`. Otwórz tylko, jeśli wolisz wiedzieć przed grą.
 
 ---
 

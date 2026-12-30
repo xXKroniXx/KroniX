@@ -1,9 +1,9 @@
 # KroniX: Rodzina. Jeden wspólny plan
 
-**Stan: czeka na akceptację. Po zgodzie robię etapy po kolei, od pierwszego do dziesiątego.**
+**Stan: zaakceptowany 30 grudnia. Etapy idą po kolei, od pierwszego do dziesiątego.**
 
 Cel: duża, realistyczna gra o mafii w Chicago 1932-34, z klimatem i jakością w stylu Mafii I i II. To wzór nastroju i jakości: własne miasto,
-własne postacie, własna fabuła. Szczegóły fabuły: `PLAN_FABULY.md`. Tajemnice i zakończenia: `SCENARIUSZ_2_SPOILERY.md`.
+własne postacie, własna fabuła. Szczegóły fabuły: `PLAN_FABULY.md`. Tajemnice i zakończenia: `SCENARIUSZ_SPOILERY.md`.
 
 Zasada pracy: każdy etap kończy się grą, w którą można zagrać, nowym exe, wersją na Maca, zrzutami ekranu i krótką listą, co sprawdzić.
 
@@ -28,7 +28,7 @@ Sprawdzone w grze, nie z pamięci. Zrobione w całości: 11. Zrobione częściow
 | 6 | Dźwięk silnika | **zrobione** | |
 | 7 | Kolej nad ulicą, wsiadanie do pociągu | **zrobione** | |
 | 8 | Misje bez teleportów i nudy | **niezrobione**: stara fabuła dalej dzieje się na starej, małej mapie | etapy 4-9 |
-| 9 | Fabuła od nowa, długie akty, samouczek | **niezrobione**: rozpisana, czeka na zgodę | etapy 4-9 |
+| 9 | Fabuła od nowa, długie akty, samouczek | **niezrobione**: rozpisana i zaakceptowana | etapy 4-9 |
 | 10 | Drogie wille, tanie domy, mieszkania na sprzedaż | częściowo: są, kupno trzeba przejść od początku do końca | etap 3 |
 | 11 | Spanie w łóżku | **zrobione** | |
 | 12 | Przejmowanie terenu bez teleportu, różne budynki | **niezrobione**: dalej te same trzy plansze | etapy 7 i 8 |
@@ -66,8 +66,7 @@ Obejrzane z góry i z ulicy, w kilkunastu miejscach.
 - Między domami zostają gołe, brązowe place.
 - Dzielnice różnią się budynkami, ale za słabo klimatem. Ma być tak, żeby po samym zrzucie było wiadomo, gdzie jesteś.
 
-**Decyzja:** zostaje 5 x 5 km. Większa mapa przy tej samej pracy byłaby jeszcze bardziej pusta, więc najpierw zagęszczam. Powiększę dopiero, jeśli po
-zagęszczeniu nadal będzie za ciasno.
+**Decyzja:** najpierw przebudowa i zagęszczenie obecnych 5 x 5 km. Powiększenie miasta i dodatkowe aktywności później, po etapie 10.
 
 **Kolejność:** nie robię całego miasta naraz. Fundamenty i miejsca prologu w etapach 2 i 3, a każda następna dzielnica razem z aktem, który się w niej dzieje.
 
@@ -239,6 +238,11 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
 - [ ] Płynność na słabych komputerach; w budynku rysować tylko to, co widać przez okna.
 - [ ] Zasoby w osobnych paczkach (plik na GitHubie może mieć 100 MB, exe ma już 67 MB).
 - [ ] Pełne przejście gry od początku do końca na Windows i na Macu.
+
+## Później, po etapie 10
+- [ ] Trochę większe miasto: nowe dzielnice i okolice, dopiero gdy obecne są gęste i ciekawe.
+- [ ] Jeszcze więcej aktywności i zajęć w mieście.
+- [ ] Wydłużenie fabuły.
 
 ---
 
