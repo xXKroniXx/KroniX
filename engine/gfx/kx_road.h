@@ -53,6 +53,8 @@ typedef struct {
   float uroad, uwalk;       /* skala tekstury na jednostkę */
   float lawnw;              /* szerokość pasa trawy między krawężnikiem a chodnikiem (0 = brak) */
   uint8_t tram, zebra, wear; /* tory; pasy: 0 brak, 1 dwie linie, 2 zebra; wear: zużycie 0..255 */
+  uint8_t detail;           /* ślady życia na jezdni: łaty, pęknięcia, studzienki, kratki, olej (0 = brak, 255 = stara, połatana ulica) */
+  short rail, setts; uint32_t csetts; /* stal szyn i studzienek; bruk w torowisku (0 = szyny wprost w jezdni) */
 } KxrStyle;
 typedef void (*KxrStyleFn)(void *ctx, const KxRoads *r, int e, KxrStyle *s);
 
@@ -69,6 +71,7 @@ int kxr_corner(const KxRoads *r, int arm, float f, KxrPt *out); /* chodnik za ro
 const KxrBridge *kxr_bridge(const KxRoads *r, int e, float s);
 /* ruch */
 int kxr_lanes(const KxRoads *r, int e);      /* pasy w jedną stronę (co najmniej 1) */
+float kxr_tram_off(const KxRoads *r, int e);  /* oś toru tramwajowego od osi ulicy */
 float kxr_lane_off(const KxRoads *r, int e, int lane); /* 0 = przy osi */
 void kxr_lane(const KxRoads *r, int e, int dir, int lane, float s, float *x, float *y, float *z, float *dx, float *dz); /* s od początku w kierunku jazdy */
 typedef struct { float p[4][2], len; float s[17]; short e, ne; uint8_t dir, nd; float y0, y1; } KxrTurn;

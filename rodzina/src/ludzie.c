@@ -37,7 +37,7 @@ static float (*door)[4];  /* x, z, nx, nz drzwi budynków */
 static short parkX[64], parkZ[64]; static int nPark;
 static short cls[BC_OTHER + 1][CM_BLD]; static int ncls[BC_OTHER + 1];
 
-enum { S_NEWSBOY, S_SHINE, S_BUSK, S_SWEEP, S_LEAN, S_BEG, S_DICE, S_TALK, S_WAIT, S_WINDOW, S_BENCH, S_BREAK, S_TRAFFIC, S_PHOTO, S_DRUNK, S_WORK /* praca.c; h = numer stanowiska */, S_BEAT /* dzielnicowy */, S_N };
+enum { S_NEWSBOY, S_SHINE, S_BUSK, S_SWEEP, S_LEAN, S_BEG, S_DICE, S_TALK, S_WAIT, S_WINDOW, S_BENCH, S_BREAK, S_TRAFFIC, S_PHOTO, S_DRUNK, S_WORK /* praca.c; h = numer stanowiska */, S_BEAT /* dzielnicowy */, S_PLAC /* działki (place.c); slot = PS_* + 16 * rola */, S_N };
 typedef struct { float x, z, yaw, h; uint8_t kind, slot, n, h0, h1; int8_t who; uint8_t dead; } Spot; /* who: indeks w peds albo -1 */
 static Spot spots[NSPOT];
 static int nspot;
@@ -289,6 +289,18 @@ static void make_spots(const CityDef *C) {
 }
 /* nowe miasto: te same rodzaje miejsc, ale tylko w okolicy gracza */
 static void bench_cb(void *ctx, float x, float z, float yaw) { (void)ctx; unsigned q = hsh((unsigned)(int)(x * 8), (unsigned)(int)(z * 8)); if (q % 5 < 2) add_spot(S_BENCH, x, z, yaw, 0, 1, 9, 21, 0.29f); }
+static void plac_cb(void *ctx, int k, float x, float z, float yaw) { (void)ctx; unsigned q = hsh((unsigned)(int)(x * 8), (unsigned)(int)(z * 8)); if (nspot >= NSPOT - 60) return;
+  switch (k & 15) {
+    case PS_LAWKA: if (q % 5 < 2) add_spot(S_BENCH, x, z, yaw, 0, 1, 9, 21, 0.29f); break;
+    case PS_GRZEJE: add_spot(S_PLAC, x, z, yaw, k, 1, 15, 11, 0); break; /* przy beczce: od popołudnia do rana */
+    case PS_PRACA: add_spot(S_PLAC, x, z, yaw, k, 1, 7, 17, 0); break;
+    case PS_OGROD: add_spot(S_PLAC, x, z, yaw, k, 1, 8, 18, 0); break;
+    case PS_MECZ: add_spot(S_PLAC, x, z, yaw, k, 1, 14, 19, 0); break; /* po szkole */
+    case PS_PRANIE: if (q % 2) add_spot(S_PLAC, x, z, yaw, k, 1, 8, 15, 0); break;
+    case PS_ZABAWA: add_spot(S_PLAC, x, z, yaw, k, 1, 10, 19, 0); break;
+    default: break;
+  }
+}
 static void make_spots_mi(float X, float Z, float rad) {
   int keep = 0; for (int i = 0; i < nspot; i++) if (spots[i].who >= 0) { peds[spots[i].who].spot = keep; spots[keep++] = spots[i]; } /* kto stoi, ten zostaje */
   nspot = keep;
@@ -307,7 +319,7 @@ static void make_spots_mi(float X, float Z, float rad) {
     if (c == BC_HOME && h % 3) continue; /* pod kamienicami spokojniej niż przy sklepach */
     wall_spot(d[0] + d[2] * 0.45f, d[1] + d[3] * 0.45f, d[2], d[3], h);
   }
-  ul_near(U_BENCH, X, Z, rad, bench_cb, NULL);
+  ul_near(U_BENCH, X, Z, rad, bench_cb, NULL); pl_spots(X, Z, rad * 0.75f, plac_cb, NULL);
   for (int i = 0; i < G->ndeco && nspot < NSPOT; i++) if ((G->deco[i].kind == DK_STATUE || G->deco[i].kind == DK_FOUNTAIN) && fabsf(G->deco[i].x - X) < rad && fabsf(G->deco[i].z - Z) < rad) add_spot(S_PHOTO, G->deco[i].x + 2.6f, G->deco[i].z + 1.2f, atan2f(-2.6f, -1.2f), 0, 1, 10, 18, 0);
 }
 static unsigned deadS[256]; static int ndeadS; static float ancX = -1e6f, ancZ;
@@ -327,7 +339,7 @@ static void region(float X, float Z) { /* gracz odszedł kawałek: mieszkańcy i
   for (int i = 0; i < nres; i++) for (int q = 0; q < ndeadS && q < 256; q++) if (deadS[q] == res[i].seed) res[i].dead = 1;
   for (int i = 0; i < MAXP; i++) if (peds[i].alive && peds[i].job != 255) { int f = -1; if (peds[i].res >= 0) for (int q = 0; q < nres && f < 0; q++) if (res[q].seed == peds[i].seed) f = q; peds[i].res = f; }
   nPark = 0; /* alejki w okolicy */
-  for (int q = 0; q < 4000 && nPark < 64; q++) { int x = (int)(X - 120 + hsh(5, (unsigned)q) % 240), z = (int)(Z - 120 + hsh(6, (unsigned)q) % 240); if (city_tile(x, z) == '/' && wk_kind(x + 0.5f, z + 0.5f) == WK_OFF) { parkX[nPark] = (short)x; parkZ[nPark++] = (short)z; } }
+  for (int q = 0; q < 4000 && nPark < 64; q++) { int x = (int)(X - 120 + hsh(5, (unsigned)q) % 240), z = (int)(Z - 120 + hsh(6, (unsigned)q) % 240); if (city_tile(x, z) == '/' && wk_kind(x + 0.5f, z + 0.5f) == WK_OFF && !pl_at(x + 0.5f, z + 0.5f)) { parkX[nPark] = (short)x; parkZ[nPark++] = (short)z; } }
   make_spots_mi(X, Z, NEAR_R);
   if (KX_ENV("KX_STAT")) fprintf(stderr, "okolica %.0f,%.0f: domów %d, mieszkańców %d, miejsc %d, alejek %d, %.2f ms\n", X, Z, nnear, nres, nspot, nPark, (kx_time_now() - t0) * 1000);
 }
@@ -528,6 +540,14 @@ static void spot_pose(Ped *p, const Spot *s) { /* wygląd i zajęcie człowieka 
     case S_TRAFFIC: p->clip = clipn(h & 1 ? "traffic" : "traffic2"); break;
     case S_PHOTO: p->clip = clipn("photo"); break;
     case S_WORK: break;
+    case S_PLAC: { int r = s->slot >> 4; switch (s->slot & 15) {
+      case PS_GRZEJE: { static const char *const T[] = {"idle_cold", "idle_shiver", "talk_calm", "idle_cold", "talk_explain", "pockets"}; p->clip = pick_clip(T, 6, h); if (h % 6 == 5) { p->clip = clipn("drink"); p->prop = PR_BOTTLE; } break; }
+      case PS_PRACA: { static const char *const T[] = {"hammer", "bend_work", "wrench", "smoke", "coffee", "stretch"}; int q = (int)(h % 6); p->clip = clipn(T[q]); p->prop = q == 3 ? PR_CIG : q == 4 ? PR_CUP : PR_NONE; break; }
+      case PS_OGROD: p->clip = clipn(h % 3 == 0 ? "bend_work" : h % 3 == 1 ? "rake" : "pick_low"); if (h % 3 == 1) p->prop = PR_BROOM; break;
+      case PS_MECZ: { static const char *const T[] = {"batter", "throw", "idle_teen", "cheer", "idle_hip"}; p->clip = clipn(T[r % 5]); break; }
+      case PS_PRANIE: p->clip = clipn(h & 1 ? "window" : "window2"); break;
+      default: { static const char *const T[] = {"cheer", "idle_teen", "wave", "laugh", "happy"}; p->clip = pick_clip(T, 5, h); break; }
+    } break; }
     case S_BEAT: p->clip = clipn(h % 3 == 0 ? "idle_look" : h % 3 == 1 ? "idle_hip" : "arms_cross"); break;
     case S_DRUNK: p->clip = clipn(h & 1 ? "idle_drunk" : "sit_ground"); p->prop = h & 1 ? PR_BOTTLE : PR_NONE; break;
   }
@@ -535,7 +555,7 @@ static void spot_pose(Ped *p, const Spot *s) { /* wygląd i zajęcie człowieka 
 static void spawn_spot(int si) {
   Spot *s = &spots[si];
   static const int8_t K[S_N][3] = {{VK_BOY, VK_BOY, VK_BOY}, {VK_GENT, VK_RICH, VK_CLERK}, {VK_GENT, VK_BUM, VK_CLERK}, {VK_WORKER, VK_WORKER, VK_CLERK}, {VK_THUG, VK_WORKER, VK_GENT}, {VK_BUM, VK_BUM, VK_BUM}, {VK_WORKER, VK_THUG, VK_WORKER},
-    {VK_GENT, VK_LADY, VK_WORKER}, {VK_CLERK, VK_LADY, VK_GENT}, {VK_WORKER, VK_WORKER, VK_WORKER}, {VK_GENT, VK_LADY, VK_MATRON}, {VK_WORKER, VK_WORKER, VK_WORKER}, {0, 0, 0}, {VK_LADYRICH, VK_GENT, VK_LADY}, {VK_BUM, VK_THUG, VK_WORKER}, {VK_WORKER, VK_WORKER, VK_WORKER}, {0, 0, 0}};
+    {VK_GENT, VK_LADY, VK_WORKER}, {VK_CLERK, VK_LADY, VK_GENT}, {VK_WORKER, VK_WORKER, VK_WORKER}, {VK_GENT, VK_LADY, VK_MATRON}, {VK_WORKER, VK_WORKER, VK_WORKER}, {0, 0, 0}, {VK_LADYRICH, VK_GENT, VK_LADY}, {VK_BUM, VK_THUG, VK_WORKER}, {VK_WORKER, VK_WORKER, VK_WORKER}, {0, 0, 0}, {0, 0, 0}};
   static const uint8_t KJ[VK_N] = {J_CLERK, J_CLERK, J_BOSS, J_WORKER, J_THUG, J_BUM, J_HOUSEWIFE, J_NIGHT, J_HOUSEWIFE, J_KID, J_KID};
   /* rano, po południu i wieczorem przychodzą inni ludzie; gazeciarz i żebrak mają stałe miejsca */
   int shift = s->kind == S_NEWSBOY || s->kind == S_BEG || s->kind == S_BUSK || s->kind == S_TRAFFIC || s->kind == S_BEAT ? 0 : H.day * 8 + H.clock / 180;
@@ -544,6 +564,8 @@ static void spawn_spot(int si) {
   if (s->n > 1 && s->kind == S_TALK && hsh(hsh((unsigned)(si - s->slot), 9), (unsigned)shift) % 3 == 0) return; /* nie zawsze ktoś tu gada */
   if (s->kind == S_WORK && !work_ready((int)s->h)) return;
   int kind = s->kind == S_SHINE && s->slot ? VK_BOY : s->kind == S_WORK && s->slot == 2 ? VK_CLERK : K[s->kind][h % 3];
+  if (s->kind == S_PLAC) { int q = s->slot & 15; if (hsh(h, 77) % 5 == 0) return; /* nie zawsze ktoś jest */
+    kind = q == PS_GRZEJE ? VK_BUM : q == PS_PRACA ? VK_WORKER : q == PS_OGROD ? (h % 3 ? VK_WORKER : VK_MATRON) : q == PS_MECZ ? VK_BOY : q == PS_PRANIE ? (h & 4 ? VK_MATRON : VK_LADY) : h & 2 ? VK_BOY : VK_GIRL; }
   Ped *p = ped_new(kind, KJ[kind], kind == VK_LADY || kind == VK_LADYRICH || kind == VK_MATRON || kind == VK_GIRL, h | 1);
   if (!p) return;
   if (s->kind == S_TRAFFIC || s->kind == S_BEAT) { human_variant_free(p->type); p->type = cop_face(-1, (int)(h % 4)); human_style(p->type, h, &p->style); }
@@ -625,7 +647,7 @@ void people_spawn_step(int first) {
     float dx = s->x - W.px, dz = s->z - W.pz, d2 = dx * dx + dz * dz;
     if (s->who >= 0 || s->dead || d2 > 40 * 40 || !in_hours(h, s->h0, s->h1)) continue;
     if (ns * 2 >= lim + 4 && !(d2 < 20 * 20 && ns * 2 < lim + 14)) continue;
-    if ((s->kind == S_DICE || s->kind == S_BENCH || s->kind == S_PHOTO || s->kind == S_TALK || s->kind == S_BUSK) && g_rainK > 0.15f) continue;
+    if ((s->kind == S_DICE || s->kind == S_BENCH || s->kind == S_PHOTO || s->kind == S_TALK || s->kind == S_BUSK || (s->kind == S_PLAC && (s->slot & 15) != PS_GRZEJE)) && g_rainK > 0.15f) continue;
     if (!first && !hidden(s->x, s->z, 30)) continue;
     if (first && d2 < 1.5f * 1.5f) continue;
     spawn_spot(scan); ns++;
@@ -831,6 +853,7 @@ static void ped_update(Ped *p, float dt) {
         else if (s->slot == 2 && d2 < 6 && p->lookT <= 0 && rnd(200) == 0) p->lookT = 1.5f;
         break;
       }
+      if (s->kind == S_PLAC && !in_hours(clock_hour(), s->h0, s->h1)) { if (hidden(p->x, p->z, 30)) ped_free(p); break; } /* za płotem: znika dopiero, gdy nikt nie patrzy */
       turn_to(p, s->yaw, 4, dt);
       if ((!in_hours(clock_hour(), s->h0, s->h1) || (g_rainK > 0.3f && (s->kind == S_DICE || s->kind == S_BENCH || s->kind == S_BUSK || s->kind == S_PHOTO))) && rnd(600) == 0) { /* koniec na dziś: idzie do domu */
         s->who = -1; p->spot = -1; p->clip = -1; p->prop = PR_NONE; p->st = P_WALK;

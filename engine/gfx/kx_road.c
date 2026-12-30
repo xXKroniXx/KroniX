@@ -428,21 +428,151 @@ static void edge_emit(Em *m) {
     else if (st->zebra) { across(m, s + d * 0.12f, 0.045f, -h + 0.05f, h - 0.05f, st->cline, 0); across(m, s + d * (CROSSW - 0.12f), 0.045f, -h + 0.05f, h - 0.05f, st->cline, 0); }
   }
 }
-/* tory tramwajowe: bruk między szynami, stalowe główki */
+static struct { V3 v[1600][3]; int n; } NM; /* trójkąty jezdni rysowanego właśnie skrzyżowania: ślady leżą dokładnie na nich */
+static float node_y(const KxRoads *r, float x, float z, float cu) {
+  for (int i = 0; i < NM.n; i++) {
+    const V3 *a = &NM.v[i][0], *b = a + 1, *c = a + 2; float d = (b->z - c->z) * (a->x - c->x) + (c->x - b->x) * (a->z - c->z); if (fabsf(d) < 1e-7f) continue;
+    float u = ((b->z - c->z) * (x - c->x) + (c->x - b->x) * (z - c->z)) / d, v = ((c->z - a->z) * (x - c->x) + (a->x - c->x) * (z - c->z)) / d; if (u < -0.002f || v < -0.002f || u + v > 1.002f) continue;
+    return a->y * u + b->y * v + c->y * (1 - u - v);
+  }
+  return r->h(r->ctx, x, z) - cu;
+}
+/* tory tramwajowe: pas bruku, stalowe główki szyn i rowek przy każdej. P, Q: oś toru na obu końcach kawałka, w: kierunek w poprzek */
+static void track(MB *o, const KxrStyle *st, V3 P, V3 Q, V3 wa, V3 wb, float s0, float s1, int lod, float up, const KxRoads *nr, float cu) {
+#define AT_(p, w, l, y) v3((p).x + (w).x * (l), (nr ? node_y(nr, (p).x + (w).x * (l), (p).z + (w).z * (l), cu) : (p).y) + (y), (p).z + (w).z * (l))
+#define STRIP(l0, l1, y, us) mb_quad(o, AT_(P, wa, l0, y), AT_(P, wa, l1, y), AT_(Q, wb, l1, y), AT_(Q, wb, l0, y), (l0) * (us), -s1 * (us), (l1) * (us), -s0 * (us))
+  float hw = st->setts ? 0.52f : 0.42f, y = up + (lod ? 0.02f : 0.003f);
+  if (st->setts) { mb_paint(st->csetts, st->setts); STRIP(-hw, hw, y, 0.8f); }
+  if (lod) return;
+  for (int k = -1; k <= 1; k += 2) {
+    float c = k * 0.375f, g = c - k * 0.034f;
+    mb_paint(0xFF3A3632, st->road); STRIP(g - 0.016f, g + 0.016f, y + 0.003f, 1); /* rowek od środka toru */
+    mb_paint(0xFFC4C2BE, st->rail ? st->rail : st->paint); STRIP(c - 0.018f, c + 0.018f, y + 0.006f, 1);
+  }
+#undef STRIP
+#undef AT_
+}
+float kxr_tram_off(const KxRoads *r, int e) { const KxrProf *p = PR(r, e); return p->med * 0.5f + p->lane * 0.55f; }
 static void tram_emit(Em *m) {
   const KxrEdge *E = &m->r->edge[m->e]; const KxrProf *p = &m->r->prof[E->prof];
-  float cu = p->curb ? KXR_CURB : 0, t0 = E->ta, t1 = E->len - E->tb;
-  int n = (int)ceilf((t1 - t0) / 2.0f);
+  float cu = p->curb ? KXR_CURB : 0, t0 = E->ta, t1 = E->len - E->tb, c = kxr_tram_off(m->r, m->e);
+  int n = (int)ceilf((t1 - t0) / (m->lod ? 4.0f : 2.0f));
   for (int i = 0; i < n; i++) {
     float s0 = t0 + (t1 - t0) * i / n, s1 = t0 + (t1 - t0) * (i + 1) / n;
     Fr a = frame(m, s0), b = frame(m, s1);
     if (!inside(m, (a.x + b.x) * 0.5f, (a.z + b.z) * 0.5f)) continue;
-    for (int sd = -1; sd <= 1; sd += 2) for (int k = -1; k <= 1; k += 2) {
-      float c = sd * (p->med * 0.5f + p->lane * 0.55f) + k * 0.375f;
-      V3 q0[2] = {at(m, &a, c - 0.03f, 0.010f - cu), at(m, &a, c + 0.03f, 0.010f - cu)}, q1[2] = {at(m, &b, c - 0.03f, 0.010f - cu), at(m, &b, c + 0.03f, 0.010f - cu)};
-      band(m, q0, q1, 0, 0.06f, s0, s1, 1, m->st->paint, 0xFF8C8A88, 0xFF8C8A88);
-    }
+    for (int sd = -1; sd <= 1; sd += 2) track(m->o, m->st, at(m, &a, sd * c, -cu), at(m, &b, sd * c, -cu), v3(-a.dz, 0, a.dx), v3(-b.dz, 0, b.dx), s0, s1, m->lod, 0, NULL, 0);
   }
+}
+
+static void tri(MB *o, V3 a, V3 b, V3 c, float us);
+/* ---------------------------------------------------------------- zużycie: łaty, pęknięcia, studzienki, kratki, olej, ślady hamowania */
+static uint32_t rnd(uint32_t *s) { uint32_t x = *s; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return *s = x; }
+static float rf(uint32_t *s, float a, float b) { return a + (b - a) * (float)(rnd(s) & 0xFFFF) / 65535.0f; }
+typedef struct { const Em *m; const KxRoads *r; MB *o; const KxrStyle *st; float nx, nz, cu; uint32_t c; } Wr; /* m == NULL: skrzyżowanie, współrzędne od jego środka */
+static V3 wp(const Wr *w, float a, float b, float up) { /* a: w poprzek, b: wzdłuż */
+  if (w->m) { Fr f = frame(w->m, b); return at(w->m, &f, a, up - w->cu); }
+  return v3(w->nx + a, node_y(w->r, w->nx + a, w->nz + b, w->cu) + up + 0.003f, w->nz + b);
+}
+static uint32_t wc(const Wr *w, float a) { return w->m ? shade(w->m, a) : w->c; }
+static void wquad(const Wr *w, float a0, float a1, float b0, float b1, float up, float k, float off, int layer, uint32_t flat) { /* prostokąt w nawierzchni, krojony co 2 jednostki, żeby leżał na nierównościach */
+  int n = (int)ceilf((b1 - b0) / (w->m ? 2.0f : 1.0f)); if (n < 1) n = 1; float us = w->st->uroad;
+  for (int i = 0; i < n; i++) {
+    float s0 = b0 + (b1 - b0) * i / n, s1 = b0 + (b1 - b0) * (i + 1) / n;
+    mb_paint(flat ? flat : mulc(wc(w, (a0 + a1) * 0.5f), k), layer);
+    V3 p = wp(w, a0, s0, up), q = wp(w, a1, s0, up), t = wp(w, a1, s1, up), u = wp(w, a0, s1, up);
+    if (w->m) mb_quad(w->o, p, q, t, u, (a0 + off) * us, -(s1 + off) * us, (a1 + off) * us, -(s0 + off) * us);
+    else mb_quad(w->o, u, t, q, p, (a0 + off) * us, (s0 + off) * us, (a1 + off) * us, (s1 + off) * us);
+  }
+}
+static void wstroke(const Wr *w, float a0, float b0, float a1, float b1, float hw, float up, uint32_t c) { /* cienka kreska: pęknięcie albo spoina ze smoły */
+  float da = a1 - a0, db = b1 - b0, l = hypotf(da, db) + 1e-6f, na = -db / l * hw, nb = da / l * hw;
+  mb_paint(c, w->st->road); P_.uvs = w->st->uroad; mb_quad_world(w->o, wp(w, a0 + na, b0 + nb, up), wp(w, a0 - na, b0 - nb, up), wp(w, a1 - na, b1 - nb, up), wp(w, a1 + na, b1 + nb, up));
+}
+static void wpatch(const Wr *w, uint32_t *s, float a, float b, float ra, float rb) {
+  float k = rf(s, 0.60f, 0.86f); uint32_t tar = 0xFF3A3836;
+  wquad(w, a - ra, a + ra, b - rb, b + rb, 0.004f, k, rf(s, 3, 17), w->st->road, 0);
+  if (w->m && w->m->lod) return;
+  float t = 0.014f; wstroke(w, a - ra, b - rb, a + ra, b - rb, t, 0.0052f, tar); wstroke(w, a + ra, b + rb, a - ra, b + rb, t, 0.0052f, tar);
+  for (float q = b - rb; q < b + rb - 0.01f; q += 2) { float e = fminf(q + 2, b + rb); wstroke(w, a - ra, e, a - ra, q, t, 0.0052f, tar); wstroke(w, a + ra, q, a + ra, e, t, 0.0052f, tar); }
+}
+static void wcrack(const Wr *w, uint32_t *s, float a, float b, float ang, float len) {
+  int tar = rnd(s) % 3 == 0, n = (int)(len / 0.28f) + 1; float hw = tar ? 0.02f : 0.008f;
+  for (int i = 0; i < n; i++) { float g = ang + rf(s, -0.75f, 0.75f), l = rf(s, 0.18f, 0.36f), a1 = a + cosf(g) * l, b1 = b + sinf(g) * l; wstroke(w, a, b, a1, b1, hw * (1 - 0.5f * i / n), 0.0046f, tar ? 0xFF343230 : 0xFF504C48); a = a1; b = b1; }
+}
+static void wblob(const Wr *w, uint32_t *s, float a, float b, float ra, float rb, float k) { /* plama oleju: środek ciemny, brzeg gaśnie w barwę jezdni */
+  float us = w->st->uroad, r0 = rf(s, 0, 6), pr[10]; for (int i = 0; i < 10; i++) pr[i] = rf(s, 0.7f, 1.1f);
+  for (int i = 0; i < 10; i++) {
+    float g0 = 2 * PIF * i / 10 + r0, g1 = 2 * PIF * (i + 1) / 10 + r0, x0 = a + cosf(g0) * ra * pr[i], y0 = b + sinf(g0) * rb * pr[i], x1 = a + cosf(g1) * ra * pr[(i + 1) % 10], y1 = b + sinf(g1) * rb * pr[(i + 1) % 10];
+    V3 c = wp(w, a, b, 0.006f), p = wp(w, x0, y0, 0.006f), q = wp(w, x1, y1, 0.006f); float sg = w->m ? -1 : 1, uc[2] = {a * us, sg * b * us}, up[2] = {x0 * us, sg * y0 * us}, uq[2] = {x1 * us, sg * y1 * us};
+    if (!w->m) { uc[0] = c.x * us; uc[1] = c.z * us; up[0] = p.x * us; up[1] = p.z * us; uq[0] = q.x * us; uq[1] = q.z * us; }
+    V3 nn = v3cross(v3sub(p, c), v3sub(q, c)); int fl = nn.y < 0, n = w->o->n;
+    mb_paint(mulc(wc(w, a), k), w->st->road); if (fl) mb_tri(w->o, c, q, p, uc, uq, up); else mb_tri(w->o, c, p, q, uc, up, uq);
+    if (w->o->n >= n + 3) { col(w->o->v + n + 1, wc(w, fl ? x1 : x0)); col(w->o->v + n + 2, wc(w, fl ? x0 : x1)); }
+  }
+}
+static void wmanhole(const Wr *w, float a, float b, float rad) {
+  for (int ring = 0; ring < 2; ring++) { float R = ring ? rad : rad * 1.22f, up = 0.0066f + ring * 0.0012f; mb_paint(ring ? 0xFFA08C78 : 0xFF4A4642, w->st->road);
+    V3 c = wp(w, a, b, up); for (int i = 0; i < 12; i++) { float g0 = 2 * PIF * i / 12, g1 = 2 * PIF * (i + 1) / 12; tri(w->o, c, wp(w, a + cosf(g0) * R, b + sinf(g0) * R, up), wp(w, a + cosf(g1) * R, b + sinf(g1) * R, up), 2); } }
+  for (int i = -2; i <= 2; i++) { float d = i * rad * 0.34f, h = sqrtf(fmaxf(0, rad * rad * 0.74f - d * d)); wstroke(w, a + d, b - h, a + d, b + h, 0.008f, 0.0088f, 0xFF4A443E); if (i) wstroke(w, a - h, b + d, a + h, b + d, 0.008f, 0.0088f, 0xFF4A443E); }
+}
+static void wdrain(const Wr *w, float a, float b) { /* kratka ściekowa przy krawężniku */
+  wquad(w, a - 0.10f, a + 0.10f, b - 0.19f, b + 0.19f, 0.0066f, 1, 0, w->st->road, 0xFF1C1A18);
+  for (int i = 0; i <= 6; i++) wstroke(w, a - 0.10f, b - 0.18f + i * 0.06f, a + 0.10f, b - 0.18f + i * 0.06f, 0.011f, 0.0082f, 0xFFA89888);
+}
+static void wear_edge(const Em *m) {
+  const KxRoads *r = m->r; const KxrEdge *E = &r->edge[m->e]; const KxrProf *p = PR(r, m->e); const KxrStyle *st = m->st;
+  float t0 = E->ta + 0.4f, t1 = E->len - E->tb - 0.4f, h = kxr_half(p) - 0.24f; if (t1 - t0 < 4 || !st->detail || !p->lanes) return;
+  Wr w = {m, r, m->o, st, 0, 0, p->curb ? KXR_CURB : 0, st->croad}; float cell = 7; int n = (int)((t1 - t0) / cell); if (n < 1) n = 1; cell = (t1 - t0) / n; float D = st->detail / 255.0f, tr = st->tram ? kxr_tram_off(r, m->e) + 0.55f : 0;
+  for (int i = 0; i < n; i++) {
+    uint32_t s = (uint32_t)(m->e * 7919 + i * 104729 + 12345) | 1; for (int k = 0; k < 4; k++) rnd(&s);
+    float b0 = t0 + cell * i, bm = b0 + cell * 0.5f; Fr f = frame(m, bm); if (!inside(m, f.x, f.z)) continue;
+    int mk = st->setts != st->road; /* w bruku nie ma łat ze smoły, tylko olej i studzienki */
+    for (int q = 0; q < 2; q++) if (mk && rf(&s, 0, 1) < 0.42f * D) {
+      float ra = rf(&s, 0.25f, 0.95f), rb = rf(&s, 0.35f, rnd(&s) % 4 ? 1.2f : 3.0f), a = rf(&s, tr + ra, h - ra) * (rnd(&s) & 1 ? 1 : -1), b = rf(&s, b0 + rb, b0 + cell - rb); if (tr + ra * 2 > h) continue; if (!st->tram && p->med <= 0 && fabsf(a) < ra + 0.12f) a += a < 0 ? -ra : ra;
+      if (fabsf(a) + ra > h) continue; wpatch(&w, &s, a, b, ra, rb);
+    }
+    if (m->lod) continue;
+    if (mk) for (int q = 0; q < 2; q++) if (rf(&s, 0, 1) < 0.5f * D) { int dl = rnd(&s) & 1; float a = rf(&s, tr + 0.3f, h - 0.9f) * (rnd(&s) & 1 ? 1 : -1); if (h - 0.9f < tr + 0.3f) break; wcrack(&w, &s, a, rf(&s, b0 + 1, b0 + cell - 2.2f), dl ? PIF * 0.5f : (a > 0 ? 0.2f : PIF - 0.2f), dl ? rf(&s, 1.0f, 2.2f) : rf(&s, 0.5f, 0.8f)); }
+    if (rnd(&s) % 4 == 0) { float a = (tr > 0 ? (tr + h) * 0.5f : p->med * 0.5f + p->lane * 0.5f) * (rnd(&s) & 1 ? 1 : -1); wmanhole(&w, a, bm + rf(&s, -2, 2), 0.17f); }
+    if (p->curb && i % 4 == 2) for (int sd = -1; sd <= 1; sd += 2) wdrain(&w, sd * (h + 0.10f), bm);
+    for (int q = 0; q < 2; q++) if (rf(&s, 0, 1) < 0.5f * D) { int pk = p->park > 0 && rnd(&s) % 3; float c = pk ? h - p->park * 0.45f : p->med * 0.5f + p->lane * (0.5f + (p->lanes > 1 ? rnd(&s) % p->lanes : 0)), a = c * (rnd(&s) & 1 ? 1 : -1), rb = rf(&s, 0.18f, 0.6f); if (fabsf(a) < tr) continue; wblob(&w, &s, a, rf(&s, b0 + 0.7f, b0 + cell - 0.7f), rf(&s, 0.14f, 0.34f), rb, rf(&s, 0.42f, 0.66f)); }
+  }
+  if (m->lod) return;
+  for (int k = 0; k < 2; k++) if (p->walk > 0 && r->node[k ? E->b : E->a].deg > 2) { /* przed linią zatrzymania: krople oleju pod stojącymi autami i ślady opon */
+    float s0 = k ? t1 - CROSSW - 0.8f : t0 + CROSSW + 0.8f, d = k ? -1 : 1; if (t1 - t0 < CROSSW * 2 + 8) continue; Fr f = frame(m, s0 + d * 2); if (!inside(m, f.x, f.z)) continue;
+    uint32_t s = (uint32_t)(m->e * 31337 + k * 77 + 5) | 1; for (int q = 0; q < 4; q++) rnd(&s);
+    for (int q = 0; q < p->lanes; q++) { float a = (k ? 1 : -1) * (p->med * 0.5f + p->lane * (q + 0.5f)); if (fabsf(a) < tr) continue; wblob(&w, &s, a, s0 + d * rf(&s, 1.0f, 1.5f), 0.24f, rf(&s, 0.8f, 1.3f), 0.55f);
+      if (rnd(&s) % 3 == 0) for (int o = -1; o <= 1; o += 2) { float x = a + o * 0.36f, l = rf(&s, 2.0f, 3.6f); wquad(&w, x - 0.055f, x + 0.055f, d > 0 ? s0 : s0 - l, d > 0 ? s0 + l : s0, 0.0058f, 0.72f, 0, st->road, 0); } }
+  }
+}
+static void wear_node(const KxRoads *r, MB *o, const KxrNode *N, const KxrStyle *st, const KxrStyle *arm, int lod) {
+  float R = 1e9f; for (int i = 0; i < N->deg; i++) { const KxrArm *a = &r->arm[N->c0 + i]; R = fminf(R, a->end ? r->edge[a->e].tb : r->edge[a->e].ta); } R = fminf(R, 12);
+  /* tory przez skrzyżowanie: ramię łączy się z tym, które leży najbardziej na wprost */
+  int nt = 0; for (int i = 0; i < N->deg; i++) nt += arm[i].tram;
+  if (nt > 1) for (int i = 0, no = 0; i < N->deg; i++) if (arm[i].tram) {
+    const KxrArm *a = &r->arm[N->c0 + i]; int bj = -1; float bd = nt == 2 ? 2 : -0.8f;
+    for (int j = 0; j < N->deg; j++) if (j != i && arm[j].tram) { const KxrArm *b = &r->arm[N->c0 + j]; float d = a->ux * b->ux + a->uz * b->uz; if (d < bd) { bd = d; bj = j; } }
+    if (bj < 0) continue;
+    const KxrArm *b = &r->arm[N->c0 + bj]; V3 P[4], e0, e1; float up = 0.0016f * (bj > i ? no++ : 0);
+    for (int q = 0; q < 2; q++) { const KxrArm *A = q ? b : a; const KxrEdge *E = &r->edge[A->e]; float s = A->end ? E->len - E->tb : E->ta, x, z, dx, dz; kxr_pt(r, A->e, s, &x, &z, &dx, &dz); float sg = A->end ? 1 : -1; if (q) sg = -sg; dx *= sg; dz *= sg; /* kierunek jazdy a -> b */
+      float c = kxr_tram_off(r, A->e); V3 w = v3(-dz, 0, dx); P[q * 3] = v3(x + w.x * c, 0, z + w.z * c); if (q) e1 = v3(dx, 0, dz); else e0 = v3(dx, 0, dz); }
+    float L = hypotf(P[3].x - P[0].x, P[3].z - P[0].z), k = L * (bd < -0.9f ? 0.33f : 0.45f); P[1] = v3add(P[0], v3mul(e0, k)); P[2] = v3sub(P[3], v3mul(e1, k));
+    float cu = PR(r, a->e)->curb ? KXR_CURB : 0; int n = (int)ceilf(L / (bd < -0.9f ? 1.0f : 0.7f)); if (n < 1) n = 1; if (lod) n = n / 2 + 1; up += lod ? 0.012f : 0.005f; V3 p0 = P[0], w0 = v3(-e0.z, 0, e0.x);
+    p0.y = node_y(r, p0.x, p0.z, cu);
+    for (int q = 1; q <= n; q++) { float u = (float)q / n, v = 1 - u; V3 p = v3add(v3add(v3mul(P[0], v * v * v), v3mul(P[1], 3 * v * v * u)), v3add(v3mul(P[2], 3 * v * u * u), v3mul(P[3], u * u * u))), d = v3add(v3add(v3mul(v3sub(P[1], P[0]), v * v), v3mul(v3sub(P[2], P[1]), 2 * v * u)), v3mul(v3sub(P[3], P[2]), u * u)); d = v3norm(d);
+      p.y = node_y(r, p.x, p.z, cu); V3 w = v3(-d.z, 0, d.x); track(o, &arm[i], p0, p, w0, w, L * (q - 1) / n, L * q / n, lod, up, r, cu); p0 = p; w0 = w; }
+  }
+  if (!st->detail || N->deg < 3 || R < 2.2f) return;
+  float cu = 0; for (int i = 0; i < N->deg; i++) cu += PR(r, r->arm[N->c0 + i].e)->curb ? KXR_CURB : 0; cu /= N->deg;
+  Wr w = {NULL, r, o, st, N->x, N->z, cu, mulc(st->croad, 1 - st->wear / 255.0f * 0.07f)}; uint32_t s = (uint32_t)((int)(N->x * 16) * 73856093 ^ (int)(N->z * 16) * 19349663) | 1; for (int k = 0; k < 5; k++) rnd(&s);
+  float D = st->detail / 255.0f, q = R * 0.62f; int mk = st->setts != st->road;
+  if (mk) for (int k = 0; k < (R > 6 ? 4 : 2); k++) if (rf(&s, 0, 1) < 0.75f * D) { float ra = rf(&s, 0.4f, 1.3f), rb = rf(&s, 0.4f, 1.6f), a = rf(&s, -q, q), b = rf(&s, -q, q); if (nt) { if (fabsf(a) < 2.6f) a += a < 0 ? -2.6f : 2.6f; if (fabsf(b) < 2.8f) b += b < 0 ? -2.8f : 2.8f; if (fabsf(a) > R * 0.72f || fabsf(b) > R * 0.72f) continue; } wpatch(&w, &s, a, b, ra, rb); }
+  if (lod) return;
+  if (mk) for (int k = 0; k < (nt ? 0 : R > 6 ? 5 : 2); k++) wcrack(&w, &s, rf(&s, -q, q), rf(&s, -q, q), rf(&s, 0, 6.28f), rf(&s, 0.8f, 2.4f));
+  if (!nt) wblob(&w, &s, rf(&s, -0.6f, 0.6f), rf(&s, -0.6f, 0.6f), R * 0.36f, R * 0.36f, 0.86f); /* środek wytarty i zaoliwiony przez skręcające auta */
+  for (int k = 0; k < (nt ? 0 : R > 6 ? 5 : 2); k++) wblob(&w, &s, rf(&s, -q, q), rf(&s, -q, q), rf(&s, 0.15f, 0.4f), rf(&s, 0.15f, 0.5f), rf(&s, 0.5f, 0.7f));
+  float ma = R * 0.38f * (rnd(&s) & 1 ? 1 : -1), mb = R * 0.42f * (rnd(&s) & 1 ? 1 : -1); wmanhole(&w, ma, mb, 0.19f); if (R > 6) wmanhole(&w, -ma * 1.2f, mb * 0.5f, 0.15f);
 }
 /* narożnik: punkty krawężnika (in) i zewnętrznej krawędzi chodnika (ou), od ramienia i do następnego; cu = obniżenie jezdni */
 typedef struct { float x, z, y, cu; int fix; } JP;
@@ -524,7 +654,8 @@ static void node_emit(const KxRoads *r, MB *o, int n, int lod, KxrStyleFn style,
   cu /= N->deg;
   /* jezdnia: dwa pierścienie od środka, żeby siatka szła za terenem */
   V3 c = v3(N->x, r->h(r->ctx, N->x, N->z) - cu + (lod == 2 ? 0.05f + cu : 0), N->z);
-  mb_paint(st.croad, st.road);
+  mb_paint(st.croad, st.road); NM.n = 0;
+#define NMT(p, q, s) do { if (NM.n < 1600) { NM.v[NM.n][0] = p; NM.v[NM.n][1] = q; NM.v[NM.n++][2] = s; } } while (0)
   uint32_t dk = mulc(st.croad, 1 - st.wear / 255.0f * 0.12f);
   for (int i = 0; i < nr; i++) {
     JP *p = &ring[i], *q = &ring[(i + 1) % nr];
@@ -535,7 +666,10 @@ static void node_emit(const KxRoads *r, MB *o, int n, int lod, KxrStyleFn style,
     V3 am = v3((a.x + c.x) * 0.5f, 0, (a.z + c.z) * 0.5f), bm = v3((b.x + c.x) * 0.5f, 0, (b.z + c.z) * 0.5f);
     am.y = r->h(r->ctx, am.x, am.z) - (k0 + cu) * 0.5f; bm.y = r->h(r->ctx, bm.x, bm.z) - (k1 + cu) * 0.5f;
     P_.col = dk; tri(o, c, am, bm, st.uroad); P_.col = st.croad; tri(o, am, a, b, st.uroad); tri(o, am, b, bm, st.uroad);
+    NMT(c, am, bm); NMT(am, a, b); NMT(am, b, bm);
   }
+#undef NMT
+  if (lod < 2) { KxrStyle sa[16]; int k = N->deg < 16 ? N->deg : 16; for (int i = 0; i < k; i++) { memset(&sa[i], 0, sizeof sa[i]); style(ctx, r, r->arm[N->c0 + i].e, &sa[i]); } if (k == N->deg) wear_node(r, o, N, &st, sa, lod); }
 }
 void kxr_emit(const KxRoads *r, MB *o, float x0, float z0, float x1, float z1, int lod, KxrStyleFn style, void *ctx) {
   if (!r->cell) return;
@@ -557,7 +691,8 @@ void kxr_emit(const KxRoads *r, MB *o, float x0, float z0, float x1, float z1, i
       KxrStyle st; memset(&st, 0, sizeof st); style(ctx, r, e, &st);
       Em m = {r, o, e, lod, x0, z0, x1, z1, &st};
       edge_emit(&m);
-      if (st.tram && lod == 0) tram_emit(&m);
+      if (st.tram && lod < 2) tram_emit(&m);
+      if (st.detail && lod < 2) wear_edge(&m);
     }
   }
   for (int i = 0; i < nu; i++) mark[used[i]] = 0;

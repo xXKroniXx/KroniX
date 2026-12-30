@@ -290,7 +290,7 @@ void streetlife_draw(void) {
   kol_draw();
   if (!active) return;
   V3 c = g_camPos;
-  people_draw(); scenki_draw();
+  r_tag("przechodnie"); people_draw(); scenki_draw(); r_tag("ulica");
   if (!trainBuilt) return;
   float al = g_alpha < 0 ? 0 : g_alpha > 1 ? 1 : g_alpha;
   for (int i = 0; i < ntrain; i++) {

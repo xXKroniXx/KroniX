@@ -170,6 +170,8 @@ void human_anim_qa(int type);
 int human_joint_qa(int all); /* przegląd stawów: ile ustawień poza zakresem ruchu (0 = wszystko w normie); all = wypisz też dobre */
 void human_joint_watch(int on); /* to samo na żywo, z tego, co gra właśnie rysuje */
 const char *human_clip_name(int clip); /* NULL = nie ma takiego klipu */
+uint32_t tex_mean(int layer);
+int human_lod(float d2); /* kwadrat odległości od kamery -> siatka 0, 1, 2 */
 void human_draw(int type, float x, float y, float z, float yaw, const HumanPose *pose, uint32_t tint);
 /* Człowiek w układzie pojazdu (kx_board): siedzi, prowadzi, wsiada albo wysiada. car: macierz auta (y = 0 pod kołami), pre: dodatkowe przekształcenie
  * świata albo NULL; st: przejście z poprzedniej animacji (NULL = sama poza); talk 0..1; eye: widok z oczu (bez głowy), head: macierz głowy w świecie albo NULL */

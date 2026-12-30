@@ -384,6 +384,7 @@ static void near_lists(void) {
     }
   }
   for (int l = 0; l < Mi->npark; l++) { const MPark *P = &Mi->park[l]; if (hypotf(P->x - X, P->z - Z) > 90) continue; float x, z, a; for (int k = 0; mi_stall(l, k, &x, &z, &a); k++) { unsigned q = H32(l, k, 77); if (q % 100 < 55) park_add(400000 + l * 512 + k, x, z, q >> 9 & 3 ? a : a + PI_F, q >> 11); } }
+  for (int l = 0; l < Mi->nplac; l++) { if (hypotf(Mi->plac[l].x - X, Mi->plac[l].z - Z) > 95) continue; float x, z, a; for (int k = 0; k < 30 && pl_truck(l, k, &x, &z, &a); k++) { unsigned q = H32(l, k, 79); if (q % 100 < 70) { int n0 = nparks; park_add(700000 + l * 32 + k, x, z, a, q >> 8); if (nparks > n0) parks[n0].type = (u8)(VT_TRUCK + (q >> 12) % 4); } } }
   for (int j = (int)((Z - 74) / 16); j <= (int)((Z + 74) / 16); j++) for (int i = (int)((X - 74) / 16); i <= (int)((X + 74) / 16); i++) {
     if (i < 0 || j < 0 || i >= Mi->bcw || j >= Mi->bcw) continue;
     for (int b = Mi->bcell[j * Mi->bcw + i]; b >= 0; b = Mi->bnext[b]) { float x, z, a; uint32_t q; if (mi_driveway(b, &x, &z, &a, &q) && q % 100 < 45) park_add(500000 + b, x, z, a, q >> 8); }

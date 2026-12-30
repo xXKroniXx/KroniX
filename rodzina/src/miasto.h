@@ -4,12 +4,16 @@
 #define MIASTO_H
 #include "town_int.h"
 #include "kx_road.h"
+#include "kx_path.h"
 #include "kx_world.h"
 typedef unsigned short u16;
 
 typedef struct { u16 name; u8 typ, kl; } MZone;                    /* dzielnica: rodzaj (kolejność TYPY z dzielnice.py) i klasa mieszkańców 0..4 */
 typedef struct { float x, z, y, w, d, yaw; u16 id, n; } MPark;     /* parking boczny */
 typedef struct { u16 id, name; short idx; u8 typ, r; float x, z, yaw; } MPlace; /* nazwane miejsce: typ 0 budynek, 1 obiekt, 2 parking; punkt przed wejściem */
+typedef struct { float x, z, w, d, yaw; u16 h; u8 k, r; } MPlac;    /* zagospodarowana działka (tools/mapa/place.py): rodzaj PL_* z place.c, h = ziarno; r bit 0: front przy ulicy */
+typedef struct { u16 n; u8 naw, r; float hw; } MAleja;              /* alejka: liczba punktów, nawierzchnia (park.c), połowa szerokości */
+typedef struct { u16 x, z; u8 r, s; } MDrzewo;                      /* drzewo w parku: miejsce * 16, rodzaj, wielkość w % */
 typedef struct { u16 name, r; int p0, n; float w; } MRail;
 typedef struct { short rail, r; float s0, s1; } MSpan;             /* wiadukt: tor idzie nad drogą albo wodą */
 enum { DT_LOOP, DT_OBRZEZE, DT_GOLD, DT_RIVERNORTH, DT_OLDTOWN, DT_WILLE, DT_POLONIA, DT_ITALIA, DT_ZACHOD, DT_ZACHODB, DT_FABRYKI, DT_LEVEE, DT_CHINATOWN, DT_MOTORY, DT_POLUDNIE, DT_KENWOOD,
@@ -22,6 +26,8 @@ typedef struct Miasto {
   KxRoads road; u16 *ename; u8 *eflag; /* nazwa i bity odcinka: 1 tramwaj, 2 kolej nad ulicą, 4 stały poziom */
   MZone *zone; int nzone;
   MPark *park; int npark;
+  MPlac *plac; int nplac;
+  MAleja *al; int nal; float (*alp)[2]; MDrzewo *drz; int ndrz; /* parki: alejki, ich punkty i drzewa */
   MPlace *pl; int npl;
   float (*wall)[2]; int (*wrun)[2], nwrun; /* mury nabrzeży: ląd po lewej */
   MRail *rail; int nrail; float (*rp)[3]; MSpan *span; int nspan;
@@ -55,6 +61,28 @@ void ul_init(void);
 void ul_scan(KxColl *c);
 void ul_build(float x0, float z0, float x1, float z1, int lev);
 void ul_yard(int i, int lev);
+void gr_front(int i, int lev, KxColl *c);       /* graty pod fasadą (graty.c); c: tylko kolizje */
+void gr_leaves(float x, float z, float R, int n, uint32_t h); /* opadłe liście pod drzewem */
+void gr_litter(float x0, float z0, float x1, float z1); /* papiery i liście na chodnikach */
+void ul_fence(V3 a, V3 b, int kind, uint32_t col, int lev, KxColl *c); /* płot po ziemi: 1 deski, 2 sztachety, 3 żelazny, 4 żywopłot, 5 drut */
+void ul_shed(float x, float z, float yaw, float hx, float hz, float h, float roof, uint32_t col, uint32_t rcol, int door); /* szopa albo garaż z dwuspadowym dachem */
+/* place.c: zagospodarowane działki */
+enum { PS_LAWKA, PS_OGIEN, PS_GRZEJE, PS_PRACA, PS_OGROD, PS_MECZ, PS_PRANIE, PS_ZABAWA, PS_FONTANNA }; /* co się na nich dzieje */
+void pl_build(float x0, float z0, float x1, float z1, int lev);
+int pl_at(float x, float z);
+void pl_scan(KxColl *c);
+void pl_spots(float x, float z, float r, void (*cb)(void *ctx, int kind, float x, float z, float yaw), void *ctx);
+int pl_truck(int i, int k, float *x, float *z, float *ang);
+void pl_dynamic(void);
+void pl_ground(const float p[3][2], const float w[3], float up, int la, uint32_t col, int lb, uint32_t cb); /* trójkąt nawierzchni na terenie: w = udział gruntu lb */
+/* park.c */
+const KxPaths *pk_paths(void);
+float pk_path(float x, float z);              /* odległość od brzegu alejki (< 0: na niej), najwyżej 3 */
+void pk_build(float x0, float z0, float x1, float z1, int lev);
+void pk_scan(KxColl *c);
+void mi_clump(float x, float z, int kind, float s, uint32_t h); /* kępa drzew z bardzo daleka */
+float mi_water(float x, float z);             /* lustro wody */
+void mi_surf(float x, float z, int *layer, uint32_t *col); /* podłoże w tym miejscu */
 void ul_draw(void);
 void ul_post_mesh(float x, float z);
 void ul_near(int kind, float x, float z, float r, void (*cb)(void *ctx, float x, float z, float yaw), void *ctx);

@@ -141,7 +141,8 @@ static int on_road(float x, float z) { KxrHit q; return kxr_query(R, x, z, &q); 
 static V3 loc(const CBld *b, float lx, float lz) { float s = sinf(b->yaw), c = cosf(b->yaw), x = b->cx + lx * c + lz * s, z = b->cz - lx * s + lz * c; return v3(x, mi_terrain(x, z), z); }
 static float reach(int i, float lx, float lz, float dx, float dz, float max, int *hit) { /* ile wolnego gruntu w tę stronę; dom sąsiada dzieli odstęp na pół */
   const CBld *b = &G->b[i]; *hit = 0;
-  for (float d = 0.5f; d <= max; d += 0.5f) { V3 p = loc(b, lx + dx * d, lz + dz * d); if (in_house(p.x, p.z, i, NULL)) { *hit = 1; return d * 0.5f - 0.05f; } if (on_road(p.x, p.z) || mi_sd(p.x, p.z) > -1.5f) return d - 0.6f; }
+  for (float d = 0.5f; d <= max; d += 0.5f) { V3 p = loc(b, lx + dx * d, lz + dz * d); if (in_house(p.x, p.z, i, NULL)) { *hit = 1; return d * 0.5f - 0.05f; } if (on_road(p.x, p.z) || mi_sd(p.x, p.z) > -1.5f || pl_at(p.x, p.z)) return d - 0.6f;
+    if (dz < 0) for (int s = -1; s <= 1; s += 2) { V3 q = loc(b, lx + s * b->fw * 0.45f, lz + dz * d); if (pl_at(q.x, q.z)) return d - 0.6f; } }
   return max;
 }
 enum { FN_NONE, FN_PLANK, FN_PICKET, FN_IRON, FN_HEDGE, FN_WIRE };
@@ -166,6 +167,7 @@ static void lots(void) {
 }
 static float drive_x(const CBld *b, const Lot *l) { return l->drive == 2 ? b->fw * 0.5f + fminf(l->r, 2.4f) * 0.5f + 0.05f : -b->fw * 0.5f - fminf(l->l, 2.4f) * 0.5f - 0.05f; }
 /* płot od a do b po ziemi; ga..gb: przerwy (w jednostkach od a) */
+static uint32_t jasniej(uint32_t c) { uint32_t r = 0xFF; for (int s = 16; s >= 0; s -= 8) { uint32_t v = (c >> s & 255) * 3 / 2; r = r << 8 | (v > 255 ? 255 : v); } return r; }
 static void run(V3 a, V3 b, int kind, uint32_t col, int lev, KxColl *c, float g0, float g1, float g2, float g3) {
   float L = hypotf(b.x - a.x, b.z - a.z); if (L < 0.4f) return;
   float st = lev ? 3.0f : 1.0f; int n = (int)(L / st + 0.5f); if (n < 1) n = 1; float dx = (b.x - a.x) / L, dz = (b.z - a.z) / L, yaw = atan2f(-dz, dx);
@@ -180,8 +182,8 @@ static void run(V3 a, V3 b, int kind, uint32_t col, int lev, KxColl *c, float g0
     V3 P1 = p, Q1 = q; P1.y += hh; Q1.y += hh; float w = u1 - u0;
 #define BOTH(la, uu0, uu1, v1) do { mb_quad(O, p, q, Q1, P1, uu0, 0, uu1, v1); mb_quad(O, q, p, P1, Q1, uu1, 0, uu0, v1); } while (0)
     switch (kind) {
-      case FN_PLANK: mb_paint(col, L_SIDING); p.y -= 0.1f; q.y -= 0.1f; { MB *o = O; mb_quad(o, p, q, Q1, P1, 0, 0, 0.9f, w); mb_quad(o, q, p, P1, Q1, 0, 0, 0.9f, w); int k = o->n - 12; /* deski pionowo */ static const float U[12][2] = {{0, 0}, {0, 1}, {1, 1}, {0, 0}, {1, 1}, {1, 0}, {0, 1}, {0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}}; for (int j = 0; j < 12 && k >= 0; j++) { o->v[k + j].uv[0] = U[j][0] * hh; o->v[k + j].uv[1] = (U[j][1] * w + u0); } }
-        if (!lev) { mb_paint(0xFF6A5C4A, L_WOOD); mb_beam(O, v3(p.x, p.y, p.z), v3(p.x, P1.y + 0.04f, p.z), 0.035f); } break;
+      case FN_PLANK: mb_paint(jasniej(col), L_PLANKS); p.y -= 0.1f; q.y -= 0.1f; { MB *o = O; mb_quad(o, p, q, Q1, P1, 0, 0, 0.9f, w); mb_quad(o, q, p, P1, Q1, 0, 0, 0.9f, w); int k = o->n - 12; /* deski pionowo */ static const float U[12][2] = {{0, 0}, {0, 1}, {1, 1}, {0, 0}, {1, 1}, {1, 0}, {0, 1}, {0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}}; for (int j = 0; j < 12 && k >= 0; j++) { o->v[k + j].uv[0] = (U[j][1] * w + u0) * 0.8f; o->v[k + j].uv[1] = 0.03f + U[j][0] * hh * 0.5f; } }
+        if (!lev) { mb_paint(0xFFA99376, L_PLANKS); mb_beam(O, v3(p.x, p.y, p.z), v3(p.x, P1.y + 0.04f, p.z), 0.035f); } break;
       case FN_PICKET: mb_paint(col, L_PAINT);
         if (lev) { p.y += 0.18f; q.y += 0.18f; P1.y -= 0.1f; Q1.y -= 0.1f; BOTH(0, 0, 1, 1); }
         else { V3 r0 = p, r1 = q; r0.y += 0.18f; r1.y += 0.18f; mb_beam(O, r0, r1, 0.018f); r0.y += 0.22f; r1.y += 0.22f; mb_beam(O, r0, r1, 0.018f); int m = (int)(w / 0.17f + 0.5f); if (m < 1) m = 1;
@@ -191,8 +193,8 @@ static void run(V3 a, V3 b, int kind, uint32_t col, int lev, KxColl *c, float g0
         break;
       case FN_IRON: mb_paint(0xFFB8B0A4, L_STONE); P_.uvs = 0.7f; if (!lev) { bar(p, q, 0, 0.08f, -0.1f, 0.14f, 5); p.y += 0.14f; q.y += 0.14f; } mb_paint(0xFFFFFFFF, L_FENCE); P_.flags = VF_ALPHATEST; BOTH(0, u0, u1, 1); break;
       case FN_HEDGE: { uint32_t g = H32((int)(p.x * 3), (int)(p.z * 3), 7); mb_paint(g & 1 ? 0xFF6E7A4E : 0xFF66744A, L_FOLIAGE); mb_paint(g & 1 ? 0xFF7C8A5A : 0xFF748256, L_WILDGRASS); float jh = lev ? 0 : ((g >> 3 & 7) - 3.5f) * 0.012f; bar(p, q, 0, 0.17f, -0.1f, hh + jh, lev ? 5 : 13);
-        if (!lev) { mb_paint(0xFF8E9C66, L_LEAF); P_.flags = VF_ALPHATEST | VF_FOLIAGE; for (int k = 0; k < 2; k++) { float o = k ? 0.19f : -0.19f; V3 d0 = v3(p.x - dz * o, p.y, p.z + dx * o), d1 = v3(q.x - dz * o, q.y, q.z + dx * o), e0 = v3(p.x + dz * o * 0.4f, p.y + hh + 0.1f, p.z - dx * o * 0.4f), e1 = v3(q.x + dz * o * 0.4f, q.y + hh + 0.1f, q.z - dx * o * 0.4f); float v = (g >> (4 + k) & 3) * 0.2f; if (k) mb_quad(O, d0, d1, e1, e0, v, 0.1f, v + 0.7f, 0.6f); else mb_quad(O, d1, d0, e0, e1, v, 0.1f, v + 0.7f, 0.6f); } } } break;
-      case FN_WIRE: if (lev) break; mb_paint(0xFF7A7268, L_WOOD); { V3 po = p; po.y += hh + 0.04f; mb_beam(O, p, po, 0.035f); mb_paint(0xFF9A9A98, L_METAL); for (int k = 0; k < 4; k++) { V3 r0 = p, r1 = q; r0.y += 0.14f + k * 0.16f; r1.y += 0.14f + k * 0.16f; mb_beam(O, r0, r1, 0.006f); } } break;
+        if (!lev) { mb_paint(0xFF8E9C66, L_FOLIAGE); P_.flags = VF_ALPHATEST | VF_FOLIAGE; /* ligustr: zielony do zimy */ for (int k = 0; k < 2; k++) { float o = k ? 0.19f : -0.19f; V3 d0 = v3(p.x - dz * o, p.y, p.z + dx * o), d1 = v3(q.x - dz * o, q.y, q.z + dx * o), e0 = v3(p.x + dz * o * 0.4f, p.y + hh + 0.1f, p.z - dx * o * 0.4f), e1 = v3(q.x + dz * o * 0.4f, q.y + hh + 0.1f, q.z - dx * o * 0.4f); float v = (g >> (4 + k) & 1) * 0.08f; if (k) mb_quad(O, d0, d1, e1, e0, v, 0.52f, v + 0.42f, 0.98f); else mb_quad(O, d1, d0, e0, e1, v, 0.52f, v + 0.42f, 0.98f); } } } break;
+      case FN_WIRE: if (lev) break; mb_paint(0xFFC3B6A6, L_PLANKS); { V3 po = p; po.y += hh + 0.04f; mb_beam(O, p, po, 0.035f); mb_paint(0xFF9A9A98, L_METAL); for (int k = 0; k < 4; k++) { V3 r0 = p, r1 = q; r0.y += 0.14f + k * 0.16f; r1.y += 0.14f + k * 0.16f; mb_beam(O, r0, r1, 0.006f); } } break;
       default: break;
     }
   }
@@ -217,6 +219,8 @@ static void pudlo(const CBld *b, float cx, float cz, float hx, float hz, float y
 #undef LX
 #undef LZ
 }
+void ul_fence(V3 a, V3 b, int kind, uint32_t col, int lev, KxColl *c) { run(a, b, kind, col, lev, c, 0, 0, 0, 0); }
+void ul_shed(float x, float z, float yaw, float hx, float hz, float h, float roof, uint32_t col, uint32_t rcol, int door) { CBld b; memset(&b, 0, sizeof b); b.cx = x; b.cz = z; b.yaw = yaw; pudlo(&b, 0, 0, hx, hz, 0, h, roof, col, rcol, door); }
 static void yard(int i, int lev, KxColl *c) {
   Lot *l = &lot[i]; const CBld *b = &G->b[i]; if (!l->own) return; bld_door_x(i, &l->dx); /* furtka naprzeciwko drzwi */
   uint32_t h = H32(b->seed, i, 91); float W2 = b->fw * 0.5f, D2 = b->fd * 0.5f, x0 = -W2 - l->l, x1 = W2 + l->r, zf = D2 + l->front, zb = -D2 - l->back, dx = drive_x(b, l); int k = b->kl;
@@ -232,11 +236,11 @@ static void yard(int i, int lev, KxColl *c) {
   float zk = zf + 0.12f; for (int q = 0; q < 36; q++) { V3 p = loc(b, l->dx, zk); KxrHit t; if (kxr_query(&Mi->road, p.x, p.z, &t)) { zk += 0.05f; break; } if (q == 35) { zk = zf + 0.12f; break; } zk += 0.1f; } /* ścieżka dochodzi do chodnika */
   strip(b, l->dx, D2 + 0.02f, l->dx, zk, 0.36f, lev ? 0.05f : 0.014f, L_CONCRETE, 0xFFE8E4DC);
   if (l->drive) { int zw = k < 3; float ze = l->gar ? -D2 - 0.6f : -D2 * 0.3f; if (zw) for (int q = -1; q <= 1; q += 2) strip(b, dx + q * 0.42f, zf + 0.12f, dx + q * 0.42f, ze, 0.2f, lev ? 0.05f : 0.013f, L_CONCRETE, 0xFFDCD6CC); else strip(b, dx, zf + 0.12f, dx, ze, 0.85f, lev ? 0.05f : 0.013f, L_GRAVEL, 0xFFE8E0D0); }
-  if (l->back > 3.2f && (h >> 23 & 3) < 2) { V3 p = loc(b, -sx, zb + 1.4f); tree_add(p.x, p.y - 0.03f, p.z, 0, lev, h * 7u); }
+  if (l->back > 3.2f && (h >> 23 & 3) < 2) { V3 p = loc(b, -sx, zb + 1.4f); tree_add(p.x, p.y - 0.03f, p.z, 0, lev, h * 7u); if (!lev) gr_leaves(p.x, p.z, 1.4f, 6, h); }
   if (l->front > 3.0f && (h >> 25 & 3) < 2 && b->style != BS_ROWHOUSE) { float tx = (l->dx > 0 ? -1 : 1) * W2 * 0.62f; V3 p = loc(b, tx, D2 + l->front * 0.55f); tree_add(p.x, p.y - 0.03f, p.z, b->style == BS_VILLA && (h & 1) ? 1 : 0, lev, h * 11u); }
   if (lev) return;
   if (l->back > 3.6f && k <= 2 && (h >> 27 & 3) < 2) { /* sznur z praniem */
-    V3 p = loc(b, -W2 * 0.6f, -D2 - l->back * 0.45f), q = loc(b, W2 * 0.6f, -D2 - l->back * 0.45f); p.y += 0.95f; q.y += 0.95f; mb_paint(0xFF6A5C4A, L_WOOD); V3 g = p; g.y -= 0.95f; mb_beam(O, g, p, 0.03f); g = q; g.y -= 0.95f; mb_beam(O, g, q, 0.03f); mb_paint(0xFFD8D4C8, L_CLOTH); mb_beam(O, p, q, 0.005f);
+    V3 p = loc(b, -W2 * 0.6f, -D2 - l->back * 0.45f), q = loc(b, W2 * 0.6f, -D2 - l->back * 0.45f); p.y += 0.95f; q.y += 0.95f; mb_paint(0xFFA99376, L_PLANKS); V3 g = p; g.y -= 0.95f; mb_beam(O, g, p, 0.03f); g = q; g.y -= 0.95f; mb_beam(O, g, q, 0.03f); mb_paint(0xFFD8D4C8, L_CLOTH); mb_beam(O, p, q, 0.005f);
     static const uint32_t LC[6] = {0xFFF0ECE4, 0xFFE8E4F0, 0xFF9AB0C8, 0xFFC88A80, 0xFFF0ECE4, 0xFFD8C890}; float L = hypotf(q.x - p.x, q.z - p.z), dx_ = (q.x - p.x) / L, dz_ = (q.z - p.z) / L, s = 0.3f; uint32_t r = h;
     while (s < L - 0.6f) { r = r * 1664525u + 1013904223u; float w = 0.24f + (r >> 8 & 7) * 0.05f, hh = 0.26f + (r >> 12 & 7) * 0.05f; V3 a = v3(p.x + dx_ * s, p.y + (q.y - p.y) * s / L, p.z + dz_ * s), e = v3(a.x + dx_ * w, a.y, a.z + dz_ * w), a0 = a, e0 = e; a0.y -= hh; e0.y -= hh; mb_paint(LC[(r >> 16) % 6], L_LINEN); mb_quad(O, a0, e0, e, a, 0, 0, w, hh); mb_quad(O, e0, a0, a, e, 0, 0, w, hh); s += w + 0.08f + (r >> 20 & 7) * 0.04f; } }
   else if (l->back > 3.6f && k <= 1) { for (int q = 0; q < 3; q++) strip(b, -W2 * 0.5f, -D2 - 1.4f - q * 0.62f, W2 * 0.4f, -D2 - 1.4f - q * 0.62f, 0.22f, 0.02f, L_DIRT, 0xFFC0A890); } /* grządki */
@@ -280,6 +284,13 @@ static void mola(void) {
     }
   }
 }
+/* przy alejkach parku: latarnia co kilkanaście kroków, ławki przodem do alejki, co trzecia z koszem */
+static int park_rzecz(void *ctx, int path, int k, float x, float z, float yaw, int side) {
+  int co = *(int *)ctx; (void)path; (void)side; if (on_road(x, z) || mi_sd(x, z) > -1.2f || in_house(x, z, -1, NULL) || pl_at(x, z)) return 0; KxrHit q; if (kxr_query(R, x, z, &q)) return 0; float Y = mi_terrain(x, z);
+  for (int t = icell[CLAMP((int)(z / 16), 0, icw - 1) * icw + CLAMP((int)(x / 16), 0, icw - 1)]; t >= 0; t = it[t].next) if (fabsf(it[t].x - x) < 1.1f && fabsf(it[t].z - z) < 1.1f) return 0;
+  if (!co) { add(U_LAMP, 0, x, Y, z, yaw, -1); return 1; }
+  add(U_BENCH, 1, x, Y, z, yaw + PI_F, -1); if (k % 3 == 1) { float tx = x + cosf(yaw) * 0.85f, tz = z - sinf(yaw) * 0.85f; add(U_TRASH, 0, tx, mi_terrain(tx, tz), tz, yaw, -1); } return 1;
+}
 void ul_init(void) {
   if (icell) return;
   icw = Mi->w / 16 + 1; icell = (int *)malloc(sizeof(int) * (size_t)(icw * icw)); for (int i = 0; i < icw * icw; i++) icell[i] = -1;
@@ -290,8 +301,9 @@ void ul_init(void) {
   kol_plan(); /* słupy i schody kolei: przed latarniami, żeby nic na nich nie stanęło */
   for (int e = 0; e < R->nedge; e++) edge_items(e);
   for (int i = 0; i < Mi->npark; i++) { const MPark *p = &Mi->park[i]; for (int k = -1; k <= 1; k += 2) { V3 q = ploc(p, k * (p->w * 0.5f - 0.35f), 0); add(U_LAMP, 0, q.x, q.y, q.z, p->yaw, -1); } V3 q = ploc(p, 2.9f, p->d * 0.5f - 0.5f); add(U_PARKSIGN, 0, q.x, q.y, q.z, p->yaw, i); }
-  for (int z = 2; z < Mi->h - 2; z++) for (int x = 2; x < Mi->w - 2; x++) { /* alejki w parkach: ławki, latarnie, kosze */
-    const u8 *t = Mi->tile + (size_t)z * Mi->w + x; if (*t != '/') continue; uint32_t h = H32(x, z, 41); int m = h % 26; if (m > 3) continue;
+  { const KxPaths *a = pk_paths(); for (int co = 0; co < 2; co++) for (int i = 0; a && i < a->npath; i++) kxpa_walk(a, i, co ? a->path[i].kind ? 8.5f : 12.0f : a->path[i].kind ? 12.0f : 17.0f, 0.5f, co ? 0.55f : 0.3f, park_rzecz, &co); }
+  for (int z = 2; z < Mi->h - 2; z++) for (int x = 2; x < Mi->w - 2; x++) { /* ścieżki nad wodą poza parkami: ławki, latarnie, kosze */
+    const u8 *t = Mi->tile + (size_t)z * Mi->w + x; if (*t != '/') continue; uint32_t h = H32(x, z, 41); int m = h % 26; if (m > 3 || pk_path(x + 0.5f, z + 0.5f) < 2.5f) continue;
     int d = natural(t[1]) ? 0 : natural(t[-1]) ? 1 : natural(t[Mi->w]) ? 2 : natural(t[-Mi->w]) ? 3 : -1; if (d < 0) continue; float X = x + 0.5f + (d == 0) * 0.85f - (d == 1) * 0.85f, Z = z + 0.5f + (d == 2) * 0.85f - (d == 3) * 0.85f, yw = d == 0 ? -PI_F / 2 : d == 1 ? PI_F / 2 : d == 2 ? PI_F : 0;
     if (on_road(X, Z) || mi_sd(X, Z) > -2 || in_house(X, Z, -1, NULL) || ztyp(X, Z) == DT_FABRYKI || Mi->tile[(size_t)z * Mi->w + x + 1] == '{' || Mi->tile[(size_t)z * Mi->w + x - 1] == '{') continue; float Y = mi_terrain(X, Z);
     if (m == 0) add(U_LAMP, 0, X, Y, Z, yw, -1); else if (m == 3) add(U_TRASH, 0, X, Y, Z, yw, -1); else add(U_BENCH, 1, X, Y, Z, yw + PI_F, -1);
@@ -312,7 +324,7 @@ void ul_scan(KxColl *c) {
     if (b >= 0) brk_add(b, u->x, u->y, u->z, u->yaw, u->yaw);
     if (u->kind == U_BENCH) add_seat(u->x, u->z, u->yaw + PI_F, 0.29f);
   }
-  for (int i = 0; i < G->nb; i++) yard(i, 0, c);
+  for (int i = 0; i < G->nb; i++) { yard(i, 0, c); gr_front(i, 0, c); }
   kol_scan(c);
 }
 
@@ -349,7 +361,7 @@ static void item_geom(const UIt *u, float px, float py, float pz) {
       if ((int)(x * 3 + z * 5) & 1) { mb_paint(0xFFB8A070, L_CLOTH); P_.uvs = 3; for (int q = 0; q < 3; q++) mb_cyl(O, v3(x, y + 0.05f + q * 0.045f, z), 0.128f, 0.128f, 0.04f, 12, 3); }
       break; }
     case U_NAME: mb_paint(0xFF2E4438, L_PAINT); mb_cyl(O, v3(x, y, z), 0.028f, 0.024f, 1.5f, 7, 0); names(u, y + 1.24f); break;
-    case U_POLE: { float s = sinf(u->yaw), k = cosf(u->yaw); mb_paint(0xFF5E4C3A, L_WOOD); P_.uvs = 2; mb_cyl(O, v3(x, y - 0.2f, z), 0.075f, 0.055f, 4.4f, 6, 0); for (int q = 0; q < 2; q++) mb_beam(O, P(-0.55f, 3.95f - q * 0.42f, 0.04f), P(0.55f, 3.95f - q * 0.42f, 0.04f), 0.035f); mb_paint(0xFF9AB8A8, L_CHROME); for (int q = 0; q < 6; q++) mb_cyl(O, P((q % 3 - 1) * 0.42f, 3.98f - (q / 3) * 0.42f, 0.04f), 0.022f, 0.016f, 0.07f, 5, 1); break; }
+    case U_POLE: { float s = sinf(u->yaw), k = cosf(u->yaw); mb_paint(0xFF96795C, L_PLANKS); P_.uvs = 2; mb_cyl(O, v3(x, y - 0.2f, z), 0.075f, 0.055f, 4.4f, 6, 0); for (int q = 0; q < 2; q++) mb_beam(O, P(-0.55f, 3.95f - q * 0.42f, 0.04f), P(0.55f, 3.95f - q * 0.42f, 0.04f), 0.035f); mb_paint(0xFF9AB8A8, L_CHROME); for (int q = 0; q < 6; q++) mb_cyl(O, P((q % 3 - 1) * 0.42f, 3.98f - (q / 3) * 0.42f, 0.04f), 0.022f, 0.016f, 0.07f, 5, 1); break; }
     default: break;
   }
 #undef P
@@ -371,10 +383,10 @@ void ul_build(float x0, float z0, float x1, float z1, int lev) {
       continue;
     }
     if (u->kind == U_TREE) { if (!g_render || lev > 1) continue; if (!lev && u->sub == 2) { float s = sinf(u->yaw), k = cosf(u->yaw); mb_paint(0xFF6A5A48, L_DIRT); P_.uvs = 0.5f; V3 q[4]; for (int j = 0; j < 4; j++) { float a = (j == 1 || j == 2 ? 0.36f : -0.36f), b = j < 2 ? 0.36f : -0.36f; q[j] = v3(u->x + a * k + b * s, u->y + 0.012f, u->z - a * s + b * k); } mb_quad_world(O, q[0], q[1], q[2], q[3]); }
-      tree_add(u->x, u->y - 0.02f, u->z, u->sub == 2 ? 2 : 0, lev, (uint32_t)(unsigned short)u->ref * 2654435761u); continue; }
+      tree_add(u->x, u->y - 0.02f, u->z, u->sub == 2 ? 2 : 0, lev, (uint32_t)(unsigned short)u->ref * 2654435761u); if (!lev) gr_leaves(u->x, u->z, 1.5f, 7, (uint32_t)u->ref * 7919u + 5); continue; }
     if (u->kind == U_TRASH) { if (!lev) add_dyn(MD_TRASH, u->x, u->y, u->z, u->yaw, 1, v3(0.14f, 0.18f, 0.14f), 12); continue; }
     if (!g_render) continue;
-    if (u->kind == U_POLE) { if (!gone && lev < 2) { if (lev) { mb_paint(0xFF5E4C3A, L_WOOD); mb_cyl(O, v3(u->x, u->y, u->z), 0.07f, 0.055f, 4.2f, 4, 0); } else item_geom(u, u->x, u->y, u->z); } if (lev < 2) wires(u, lev); continue; }
+    if (u->kind == U_POLE) { if (!gone && lev < 2) { if (lev) { mb_paint(0xFF96795C, L_PLANKS); mb_cyl(O, v3(u->x, u->y, u->z), 0.07f, 0.055f, 4.2f, 4, 0); } else item_geom(u, u->x, u->y, u->z); } if (lev < 2) wires(u, lev); continue; }
     if (gone || lev) continue;
     if (u->kind == U_HYDRANT) model_add(O, MD_HYDRANT, u->x, u->y, u->z, u->yaw, 1, 0);
     else if (u->kind == U_MAILBOX) model_add(O, MD_MAILBOX, u->x, u->y, u->z, u->yaw, 1, 0);

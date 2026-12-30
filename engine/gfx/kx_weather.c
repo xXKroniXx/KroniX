@@ -109,6 +109,14 @@ void kxw_tick(KxWeather *w, float dt) {
 }
 float kxw_grip(const KxWeather *w) { return 1 - 0.09f * w->wet - 0.03f * w->puddle - 0.28f * w->snow; /* w ulewie około 0,88: czuć, że mokro, ale auto dalej słucha */ }
 
+static float ramp(float x, float a, float b) { x = (x - a) / (b - a); x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
+/* klimat północnych Stanów: liście ruszają od połowy kwietnia, żółkną od połowy września, w połowie listopada drzewa są gołe */
+void kxw_leaves(int doy, float *turn, float *fall, float *litter) {
+  float d = (float)doy;
+  *turn = doy > 200 ? ramp(d, 254, 296) : 0;
+  *fall = doy > 200 ? 0.55f * ramp(d, 272, 306) + 0.42f * ramp(d, 300, 322) : 0.97f * (1 - ramp(d, 102, 132));
+  *litter = doy > 200 ? 0.62f * ramp(d, 262, 290) + 0.28f * ramp(d, 288, 312) - 0.35f * ramp(d, 326, 360) : 0.55f - 0.45f * ramp(d, 0, 110) - 0.10f * ramp(d, 110, 140);
+}
 void kxw_env(const KxWeather *w, float hour, int doy, REnv *e) {
   float el, dir[3], ts[3], md[3], full = kxw_moon(hour, doy, md); const KxWx *n = &w->now;
   kxw_sun(hour, doy, &el, dir); kxw_body(hour, (float)doy, ts);
@@ -147,4 +155,5 @@ void kxw_env(const KxWeather *w, float hour, int doy, REnv *e) {
   e->clouds = n->cloud;
   e->moon = mixf(0.20f, 1, nt); e->stars = ss(-6.0f, -14.0f, el) * (1 - 0.45f * full * mup);
   e->exposure = mixf(mixf(mixf(1.14f, 0.94f, ss(2, 24, el)), 1.22f, ov), 1.12f, nt) + 0.06f * pr * (1 - nt); /* oko przyzwyczaja się do słońca i do cienia */
+  kxw_leaves(doy, &e->leafTurn, &e->leafFall, &e->leafLitter);
 }

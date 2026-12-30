@@ -59,10 +59,12 @@ static void usluga(const Skl *s) {
     default: break;
   }
 }
-static void sklep_cb(int k) { const Skl *s = skl(R.sign); int n = 0; while (n < 8 && s->it[n]) n++; if (n && k == 0) { static const char *it[8]; memcpy(it, s->it, sizeof it); ui_open_shop(it, n); ui_shop_title(s->name); return; } if (s->svc && k == (n > 0)) usluga(s); }
+static int sklep_ubrania(const Skl *s) { return s->svc && s->it[0] && (s->eff == EF_STROJ1 || s->eff == EF_STROJ2 || s->eff == EF_STROJ3); } /* w odzieżowym najpierw ubrania, potem drobiazgi */
+static void sklep_cb(int k) { const Skl *s = skl(R.sign); int n = 0, ub = sklep_ubrania(s); while (n < 8 && s->it[n]) n++; if (n && k == ub) { static const char *it[8]; memcpy(it, s->it, sizeof it); ui_open_shop(it, n); ui_shop_title(s->name); return; } if (s->svc && k == (n > 0 && !ub)) usluga(s); }
 static void sprzedawca(const char *nm) {
-  const Skl *s = skl(R.sign); static char a[96]; const char *o[3]; int n = 0; unsigned on = 0; if (s->it[0]) { o[n] = "Pokaż, co masz"; on |= 1u << n++; }
+  const Skl *s = skl(R.sign); static char a[96]; const char *o[3]; int n = 0, ub = sklep_ubrania(s); unsigned on = 0; if (s->it[0] && !ub) { o[n] = "Pokaż, co masz"; on |= 1u << n++; }
   if (s->svc) { if (s->eff == EF_FENCE) snprintf(a, sizeof a, "%s ($%d)", s->svc, lup_wart() * (s->sign == 23 ? 100 : 80) / 100); else if (s->cena) snprintf(a, sizeof a, "%s ($%d)", s->svc, s->cena); else snprintf(a, sizeof a, "%s", s->svc); o[n] = a; if (s->eff == EF_FENCE ? lup_wart() > 0 : H.gold >= s->cena && !(s->eff == EF_LOCK && var_of("ZAMKI_NAUKA")) && !(s->eff == EF_QUIET && var_of("CICHE_BUTY")) && !(s->eff == EF_LEKARZ && H.hp >= H.mhp)) on |= 1u << n; n++; }
+  if (ub) { o[n] = "Pokaż, co jeszcze masz"; on |= 1u << n++; }
   o[n] = "Tylko oglądam"; on |= 1u << n++; script_ask(nm, -1, s->say, o, on, n, sklep_cb);
 }
 
@@ -256,13 +258,13 @@ float lok_kes(void) { return J.bx > 0 ? sinf((0.55f - J.bx) / 0.55f * PI_F) : 0;
 
 /* ---------------------------------------------------------------- do testów: stań przed n-tym celem danego rodzaju w tym domu */
 int lok_do(const char *co, int n, int typ) { /* typ: tylko w pokoju tego rodzaju albo -1 */
-  static const char *const N[] = {"nic", "osoba", "siedzenie", "lozko", "lup", "schowek", "szafa", "radio", "lampa", "automat", "bilard", "auto", "drzwi", "lodowka"}; int k = -1, miesz = !strcmp(co, "mieszkanie"); for (int i = 0; i < 14; i++) if (!strcmp(N[i], miesz ? "drzwi" : co)) k = i; if (k < 0) return 0;
+  static const char *const N[] = {"nic", "osoba", "siedzenie", "lozko", "lup", "schowek", "szafa", "radio", "lampa", "automat", "bilard", "auto", "drzwi", "lodowka"}; int k = -1, miesz = !strcmp(co, "mieszkanie"), obs = !strcmp(co, "obsluga"); for (int i = 0; i < 14; i++) if (!strcmp(N[i], miesz ? "drzwi" : obs ? "osoba" : co)) k = i; if (k < 0) return 0;
   float px = W.px, pz = W.pz, gy = W.gy, yaw = W.yaw; int byl[64], nb = 0;
   for (int e = 0; e < NPIE; e++) { Pietro *F = Lk.pie[e]; if (!F || !F->D || F->D != &Lk.dom[Lk.in < 0 ? 0 : Lk.in] || F->f != Lk.inf) continue;
     float x0 = F->P.x0, z0 = F->P.z0, x1 = F->P.x1, z1 = F->P.z1; for (float z = z0 + 0.25f; z < z1; z += 0.22f) for (float x = x0 + 0.25f; x < x1; x += 0.22f) {
       if (typ >= 0) { int r = kxho_at(&F->P, x, z); if (r < 0 || F->P.r[r].type != typ) continue; }
       float wx, wz, ax, az; lok_wsp(F->D, x, z, &wx, &wz); ax = wx; az = wz; float y = lok_b(F->D)->y + F->P.y; if (lok_resolve(&ax, &az, y, 0.21f), fabsf(ax - wx) + fabsf(az - wz) > 0.01f) continue; float g; if (!lok_ground(wx, y + 0.1f, wz, &g) || fabsf(g - y) > 0.06f) continue;
-      for (int a = 0; a < 8; a++) { W.px = W.ppx = wx; W.pz = W.ppz = wz; W.gy = y; W.yaw = lok_b(F->D)->yaw + a * PI_F * 0.25f; C.kl = -1; cel(); if (C.co != k || (miesz && lok_door() != 3)) continue; int jest = 0; for (int q = 0; q < nb; q++) jest |= byl[q] == C.nr; if (jest) continue; if (nb == n) { W.pitch = -0.1f; W.vx = W.vz = W.jumpY = 0; fprintf(stderr, "cel %s %d: pokoj %d\n", co, n, C.room); return 1; } if (nb < 64) byl[nb++] = C.nr; } } }
+      for (int a = 0; a < 8; a++) { W.px = W.ppx = wx; W.pz = W.ppz = wz; W.gy = y; W.yaw = lok_b(F->D)->yaw + a * PI_F * 0.25f; C.kl = -1; cel(); if (C.co != k || (miesz && lok_door() != 3)) continue; if (obs) { int rola = 0; lok_osoba(1.30f, &rola, NULL, NULL, NULL, NULL); if (rola != 1) continue; } int jest = 0; for (int q = 0; q < nb; q++) jest |= byl[q] == C.nr; if (jest) continue; if (nb == n) { W.pitch = -0.1f; W.vx = W.vz = W.jumpY = 0; fprintf(stderr, "cel %s %d: pokoj %d\n", co, n, C.room); return 1; } if (nb < 64) byl[nb++] = C.nr; } } }
   W.px = W.ppx = px; W.pz = W.ppz = pz; W.gy = gy; W.yaw = yaw; fprintf(stderr, "BŁĄD: nie ma celu %s %d (znalezione %d)\n", co, n, nb); return 0;
 }
 

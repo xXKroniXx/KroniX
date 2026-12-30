@@ -133,8 +133,8 @@ void crew_fall(int k, HumanAnim *st, float push) {
 }
 static void one_draw(const Crew *w) {
   const Car *c = &cars[w->car]; if (!c->alive) return;
-  M4 body, pre; int sp = car_mats(c, &body, &pre); float dx = c->x - g_camPos.x, dz = c->z - g_camPos.z, d2 = (dx * dx + dz * dz) / (g_cfg.detail * g_cfg.detail);
-  human_body(w->type, &w->b, &body, sp ? &pre : NULL, (HumanAnim *)&w->an, 0, d2 < 5.5f * 5.5f ? 0 : d2 < 14 * 14 ? 1 : 2, w->hero && crew_fpp(), NULL);
+  M4 body, pre; int sp = car_mats(c, &body, &pre); float dx = c->x - g_camPos.x, dz = c->z - g_camPos.z, d2 = dx * dx + dz * dz;
+  human_body(w->type, &w->b, &body, sp ? &pre : NULL, (HumanAnim *)&w->an, 0, human_lod(d2), w->hero && crew_fpp(), NULL);
 }
 void crew_draw(void) { for (int k = 0; k < NCREW; k++) if (crew[k].used && (!crew[k].hero || (akcja_shown() && !(crew_fpp() && crew[k].exit && crew[k].t >= crew[k].end)))) one_draw(&crew[k]); }
 

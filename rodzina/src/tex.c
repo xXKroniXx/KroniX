@@ -1302,7 +1302,7 @@ static const Mat MT[] = {
   {L_WALLPAPER_GREEN, "tapeta_zi", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0.14f},
   {L_TILE_WHITE, "white_stucco", 0, 0.4f, 1, 0.15f, 1, 1, MK_PLAIN, 0.06f},
   {L_CHECKER, "concrete_floor_02", 0, 0.22f, 2, 0.08f, 1, 1, MK_PLAIN, 0.08f},
-  {L_GRASS, "leafy_grass", 0x5A6638, -1, 1, 1.2f, 1.5f, 1, MK_PLAIN, 1.36f},
+  {L_GRASS, "leafy_grass", 0x60663E, -1, 1, 1.2f, 1.5f, 1, MK_PLAIN, 1.36f},
   {L_WILDGRASS, "forrest_ground_01", 0x5E6A38, -1, 1, 1.2f, 1.4f, 1, MK_PLAIN, 1.40f},
   {L_SAND, "dense_sand", 0xB5A689, -1, 1, 1.0f, 2, 1, MK_GROUND, 1.24f},
   {L_DIRT, "brown_mud_leaves_01", 0x5A5042, -1, 1, 1.2f, 1.5f, 1, MK_GROUND, 1.30f},
@@ -1313,7 +1313,7 @@ static const Mat MT[] = {
   {L_RIVET, "blue_metal_plate", 0, 0.5f, 1, 0.6f, 1, 1, MK_PLAIN, 0.22f},
   {L_METAL, "blue_metal_plate", 0, 0.6f, 1, 0.5f, 1, 1, MK_PLAIN, 0},
   {L_GHOST, "red_brick_03", 0, 0.5f, 1, 0.9f, 1, 1, MK_PLAIN, 0.2f},
-  {L_LEAF, "lisc", 0, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0}, {L_FIR, "jodla", 0, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0}, {L_FOLIAGE, "zielen", 0, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0},
+  {L_LEAF, "lisc", 0, -1, 1, 1.0f, 1, 1, MK_LEAF, 0}, {L_FIR, "jodla", 0, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0}, {L_FOLIAGE, "zielen", 0, -1, 1, 1.0f, 1, 1, MK_PLAIN, 0},
   {L_BRASS, NULL, 0, 0, 1, 0, 1, 0, MK_METAL, 0},
   {L_CARPAINT, NULL, 0, 0, 1, 0, 1, 0, MK_COAT, 0},
   {L_CHROME, NULL, 0, 0, 1, 0, 1, 0, MK_METAL, 0},
@@ -1343,6 +1343,8 @@ static const Mat MT[] = {
   {L_FACE0 + 9, "twarz_m6", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 10, "twarz_m7", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 11, "twarz_m8", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 12, "twarz_k4", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 13, "twarz_k5", 0, -1, 1, 1, 1, 1, MK_SKIN, 0}, {L_FACE0 + 14, "twarz_k6", 0, -1, 1, 1, 1, 1, MK_SKIN, 0},
   {L_FWR, "zmarszczki", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0},
 };
+/* średnia barwa warstwy (do przejść gruntu: żeby środek przejścia nie był jaśniejszy od obu stron) */
+uint32_t tex_mean(int layer) { for (unsigned i = 0; i < sizeof MT / sizeof MT[0]; i++) if (MT[i].layer == layer && MT[i].mean) return MT[i].mean; return 0x808080; }
 static const Mat *mat_of(int L) { for (unsigned i = 0; i < sizeof MT / sizeof MT[0]; i++) if (MT[i].layer == L) return &MT[i]; return NULL; }
 void tex_generate(void) {
   kxp_asset = kx_asset;
@@ -1352,7 +1354,7 @@ void tex_generate(void) {
   for (int L = 0; L < L_COUNT; L++) {
     const Mat *mt = mat_of(L);
     r_set_material(L, mt ? mt->mul : 1, mt ? mt->nrm : 1, mt ? mt->kind : MK_PLAIN, mt ? mt->macro : 0);
-    if (L == L_DIRT) kxp_scan_saturation(0.30f); else if (L == L_GRASS) kxp_scan_saturation(0.55f); else kxp_scan_saturation(1); /* ruda ziemia i jesienne liście z oryginałów dawały czerwone plamy */
+    if (L == L_DIRT) kxp_scan_saturation(0.30f); else if (L == L_GRASS) kxp_scan_saturation(0.40f); else kxp_scan_saturation(1); /* ruda ziemia i jesienne liście z oryginałów dawały czerwone plamy */
     if (mt && mt->scan && mt->detail < 0 && kxp_scan(mt->scan, mt->mean, -1, mt->rep, mt->nscan)) { kxp_layer_store(L); continue; }
     switch (L) {
       case L_WHITE: t_white(); break;
@@ -1394,9 +1396,9 @@ void tex_generate(void) {
       case L_BARREL: t_barrel(); break;
       case L_CORRUGATED: t_corrugated(); break;
       case L_WATER: t_water(); break;
-      case L_POSTER1: poster("THE BLUE MOON", "JAZZ", "NIGHTLY \xe2\x80\xa2 DANCING", 0x1A2A4A, 0xE8DCC0, 0xE8B84A, 461); break;
-      case L_POSTER2: poster("VOTE FOR", "KANE", "ALDERMAN \xe2\x80\xa2 1933", 0x5A1A1A, 0xF0E6D0, 0xF0E6D0, 471); break;
-      case L_POSTER3: poster("A CENTURY OF", "1933", "PROGRESS \xe2\x80\xa2 CHICAGO", 0x1A3A3A, 0xF0E6D0, 0xF0B850, 481); break;
+      case L_POSTER1: poster("THE BLUE MOON", "JAZZ", "NIGHTLY \xe2\x80\xa2 DANCING", 0x1A2A4A, 0xD0C4A8, 0xC49A42, 461); break;
+      case L_POSTER2: poster("VOTE FOR", "KANE", "ALDERMAN \xe2\x80\xa2 1933", 0x5A1A1A, 0xD6CAB2, 0xD6CAB2, 471); break;
+      case L_POSTER3: poster("A CENTURY OF", "1933", "PROGRESS \xe2\x80\xa2 CHICAGO", 0x1A3A3A, 0xD6CAB2, 0xBE9040, 481); break;
       case L_SIGNS: t_signs(0); break;
       case L_SIGNS2: t_signs(16); break;
       case L_SIGNS3: t_signs(32); break;

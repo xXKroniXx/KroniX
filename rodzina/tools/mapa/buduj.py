@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 from scipy.spatial import cKDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import plan, siec, dzielnice as dz, miejsca as mj
+import plan, siec, place, parki, dzielnice as dz, miejsca as mj
 from siec import PROFILE, PORDER, half, full, dlugosci, punkt, kierunek
 
 W, H, C = plan.W, plan.H, 4
@@ -333,10 +333,10 @@ def ustaw_miejsca(D):
         kotw[m['id']] = ('b', i, m['nazwa'])
         if m['park']:
             u = np.array([-n[1], n[0]])
-            for st in ((-1, 1) if m['strona'] == 'L' else (1, -1)):
-                pw = m['park']
-                pd = min(24, max(14, d))
-                c = np.array([x, z]) + n * (d / 2) + u * st * (w / 2 + pw / 2 + 0.6)
+            for skp, od, st in ((a, b, c) for a in (1, 0.85, 0.7, 0.55) for b in (0.6, 3, 6, 10, 15, 21, 28) for c in ((-1, 1) if m['strona'] == 'L' else (1, -1))):
+                pw = m['park'] * skp
+                pd = min(24, max(14, d)) * max(skp, 0.75)
+                c = np.array([x, z]) + n * (d / 2) + u * st * (w / 2 + pw / 2 + od)
                 p = D.do_ulicy(c[0] - n[0] * pd / 2, c[1] - n[1] * pd / 2, n, pd, 0.0)
                 if p and D.wolne(p[0], p[1], pw, pd, n):
                     D.park.append(dict(x=p[0], z=p[1], w=pw, d=pd, n=n, id='p_' + m['id']))
@@ -607,9 +607,12 @@ def main():
                 D.zajmij(p[0], p[1], a[3] + 1.5, 4, k, -5000)
     kotw = ustaw_miejsca(D)
     log('miejsca: %d domów, %d parkingów' % (len(D.b), len(D.park)))
+    parki.rezerwuj(D, W, H, UW)
     pierzeje(D, s.edges)
     domknij(D)
     rozsun(D)
+    place.znajdz(D, W, H, log)
+    parki.buduj(D, W, H, UW, log)
     cechy(D)
     log('zabudowa: %d domów' % len(D.b))
     import collections
@@ -772,11 +775,19 @@ def kafle(R):
     maxi = I.max((1, 3))
     G[(I > 0).sum((1, 3)) >= 2] = ord('U')
     las[maxi != 0] = 0
+    G[(D.parkm > 0) & (rd > 0) & (wk > 0) & np.isin(G, (ord(';'), ord('"'), ord('/'), ord('l'), ord('o')))] = ord('"')
+    las[D.parkm > 0] = 0
     park = ((I < 0) & (I > -1000)).sum((1, 3)) >= 2
     G[park] = ord('c')
     for i, b in enumerate(D.lot):
         if b['w']:
             G[(I == -1001 - i).sum((1, 3)) >= 2] = ord('o' if b['k'] == 'GASSTATION' else 'l')
+    zn = np.array([ord(place.WYM[p['k']][4]) for p in D.plac] or [0], np.uint8)
+    I2 = np.where((I <= -7001) & (I > -9000), -7000 - I, 0)
+    m = (I2 > 0).sum((1, 3)) >= 2
+    G[m] = zn[I2.max((1, 3))[m] - 1]
+    las[m] = 0
+    G[D.aleje & (D.parkm > 0) & (rd > 0) & (wk > 0) & np.isin(G, (ord('"'), ord('v')))] = ord('/')
     las[(wk < 1.5)] = 0
     return G, las
 
@@ -897,6 +908,17 @@ def zapisz(R, plik):
         q += struct.pack('<7fHH', b['x'], b['z'], b['y'], b['w'], b['d'], math.atan2(b['n'][0], b['n'][1]), b['s'], k, txt(b['id']))
     sek('OBIE', q)
     q = b''
+    for p in D.plac:
+        q += struct.pack('<5fHBB', p['x'], p['z'], p['w'], p['d'], math.atan2(p['n'][0], p['n'][1]), p['h'], place.PL[p['k']], p['r'])
+    sek('PLAC', q)
+    q, pts = b'', b''
+    for hw, naw, szp, p in D.alejki:
+        q += struct.pack('<HBBf', len(p), naw, 0, hw)
+        pts += np.array(p, '<f4').tobytes()
+    sek('ALEJ', q)
+    sek('ALEP', pts)
+    sek('DRZE', b''.join(struct.pack('<HHBB', int(x * 16), int(z * 16), r, int(k * 100)) for x, z, r, k in sorted(D.drzewa, key=lambda t: (int(t[1] // 48), int(t[0] // 48)))))
+    q = b''
     for k, (rodz, i, nazwa) in R['kotw'].items():
         b = D.b[i] if rodz == 'b' else D.lot[i]
         n = b['n']
@@ -1000,6 +1022,7 @@ def podglad(R, plik, k=1):
         d.polygon([(b['x'] + u[0] * a * b['w'] / 2 + n[0] * c * b['d'] / 2, b['z'] + u[1] * a * b['w'] / 2 + n[1] * c * b['d'] / 2) for a, c in ((-1, -1), (1, -1), (1, 1), (-1, 1))], fill=(70, 70, 120))
     for a in plan.TORY:
         d.line([tuple(p) for p in siec.lagodna(a[1], a[2])], fill=(40, 30, 30), width=int(a[3]))
+    parki.rysuj(R['D'], d)
     im.save(plik)
 
 

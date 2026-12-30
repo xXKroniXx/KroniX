@@ -40,5 +40,6 @@ void kxw_integrate(KxWeather *w, const KxWx *target, float minutes, int doy, flo
 void kxw_catchup(KxWeather *w, uint32_t seed, double hours, int doy);   /* odtwarza ostatnie 16 godzin (wilgoć, kałuże, śnieg) */
 void kxw_tick(KxWeather *w, float dt);
 void kxw_env(const KxWeather *w, float hour, int doy, REnv *out);
+void kxw_leaves(int doy, float *turn, float *fall, float *litter); /* pora roku na drzewach zrzucających liście; kxw_env wpisuje to samo do REnv */
 float kxw_grip(const KxWeather *w);                                     /* mnożnik przyczepności opon */
 #endif

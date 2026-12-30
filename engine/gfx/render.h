@@ -149,6 +149,7 @@ typedef struct {
   float snow;       /* 0..1 pokrywa śnieżna na wszystkim, co zwrócone do góry */
   float wind;       /* 0..1 siła wiatru: drzewa, kierunek deszczu i śniegu */
   float snowfall;   /* 0..1 padający śnieg */
+  float leafTurn, leafFall, leafLitter; /* liście (MK_LEAF): ile zmieniło barwę, ile spadło z drzew, ile leży na ziemi; patrz kxw_leaves */
   float storm;      /* 0..1 burza: ciemne, kłębiaste chmury */
   /* niebo; wypełnia je kxw_env. Gdy trueSun jest zerem, silnik bierze sunDir i sunCol */
   float skySun[3];  /* światło słońca (nocą księżyca) nad chmurami */
@@ -268,6 +269,9 @@ void r_puff(float x, float y, float z, float size, float r, float g, float b, fl
 void r_puff_seed(float x, float y, float z, float size, float r, float g, float b, float a, float seed);
 /* język ognia (środek w połowie wysokości, size = pół wysokości); heat: jasność HDR, np. 2..4 */
 void r_flame(float x, float y, float z, float size, float heat, float a, float seed);
+/* struga wody (fontanna, hydrant, rynna): wstęga zwrócona do kamery wzdłuż toru p + v*t - g*t*t/2, t = 0..T, połowa szerokości w0 -> w1, seg odcinków (z tej samej puli co ślady);
+ * w0 > 0.09: zasłona wody zamiast strugi (gęstsze smugi, można stawiać na zakładkę) */
+void r_jet(V3 p, V3 v, float g, float T, float w0, float w1, int seg, const float *rgb, float a, float seed);
 /* ślad na ziemi: czworokąt q (początek lewy/prawy, koniec prawy/lewy), krycie na początku i końcu, u = droga dla faktury; patrz kx_trail */
 void r_mark(const V3 q[4], const float *rgb, float a0, float a1, float u);
 /* ślad na dowolnej powierzchni: p, normalna n, pół boku size, barwa pyłu albo odprysku, krycie, ziarno 0..1 (kształt i obrót) */
@@ -299,6 +303,7 @@ void r_set_world_textures(unsigned arr, unsigned normals);
 #define R_MAXMAT 256
 enum { MK_PLAIN, MK_METAL, MK_SKIN, MK_CLOTH, MK_HAIR, MK_ROAD /* jezdnia: śnieg zamienia się w breję */,
        MK_GROUND = 8 /* chodnik, żwir, ziemia: mogą na nich stać kałuże (na MK_ROAD też) */,
+       MK_LEAF = 11 /* liść drzewa zrzucającego liście: barwę i gęstość zmienia pora roku; bez VF_FOLIAGE = liść leżący na ziemi */,
        MK_EYE = 10 /* gałka oczna: atlas 2 x 2 tęczówek w rzucie od przodu, mokry odblask i wklęsła tęczówka */,
        MK_FACADE = 9 /* ściana z oknami na odległość: 8 x 8 okien na jednostkę uv (faktura może mieć ich mniej), alfa = szyba; rolety i światła w oknach losuje shader */,
        MK_COAT = 7 /* lakier: barwa pod gładką, bezbarwną warstwą, w której odbija się ulica i niebo (karoserie, porcelana) */,

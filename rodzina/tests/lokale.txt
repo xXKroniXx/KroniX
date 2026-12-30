@@ -86,7 +86,7 @@ debug lokal miejsce odziez_loop 1.5
 wait 30
 debug lokal pokoj 0 odziez
 wait 60
-debug lokal do osoba odziez
+debug lokal do obsluga odziez
 wait 3
 expect cel 1
 press a
@@ -116,20 +116,21 @@ press a
 wait 60
 expect wlasne 1
 # hotel: recepcja czynna wieczorem, klucz na dobę
+debug kasa 500
 debug time 21
 debug lokal miejsce hotel_grand 1.5
 wait 40
 debug lokal pokoj 0 recepcja
 wait 200
-debug lokal do osoba recepcja
+debug lokal do obsluga recepcja
 wait 5
 expect cel 1
 press a
-wait 60
+wait 110
+press a
+wait 110
 press a
 wait 60
-press a
-wait 40
 expect klucz_hotel 1
 # zapis i wczytanie: wszystko dalej jest nasze
 debug save

@@ -110,12 +110,14 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
 - [ ] **Jezdnie:** łaty, spękania, plamy oleju, koleiny, bruk w starych dzielnicach, zwykłe szyny w bruku. Węższe wloty skrzyżowań i wysepki na dużych placach.
 - [ ] **Chodniki:** hydranty, skrzynki na listy, kosze, stragany, kioski, plakaty, skrzynie, beczki, schody do piwnic, przewody, śmieci i liście. Gęstość zależna
       od dzielnicy.
-- [ ] **Puste place:** warzywniki, składy, ruiny, boiska, podwórka ze sznurami na pranie, garaże.
+- [x] **Puste place:** warzywniki, składy, ruiny, boiska, podwórka ze sznurami na pranie, garaże.
 - [ ] **Tramwaje** na Halsted i Cermak: wozy, przystanki, konduktor, bilet, wsiadanie, stanie na stopniu, ruch uliczny, który na nie uważa.
-- [ ] **Parki od nowa**, pierwszy Garfield Park: alejki, ławki, latarnie, fontanna, altana, plac zabaw, gołębie, łódki, ludzie. Domy poza granicą parku.
+      Każda linia ma własną trasę ze skrętami: tory biegną łukiem przez skrzyżowania, nigdzie nie krzyżują się w „X”, a na końcach linii
+      jest pętla wokół kwartału. (życzenie z testów)
+- [x] **Parki od nowa**, pierwszy Garfield Park: alejki, ławki, latarnie, fontanna, altana, plac zabaw, gołębie, łódki, ludzie. Domy poza granicą parku.
 - [ ] **Jesień:** żółte i rude drzewa, liście na ziemi i w powietrzu, mgła rano. Drzewa same zmieniają się z kalendarzem gry.
 - [ ] Smugi chmur, zbyt ciemne dalekie dachy, białe punkty na dalekich ścianach.
-- [ ] Parkingi: policja, kino zachodnie, hotel Lexington, salon aut, gospoda. Droga do farmy numer 9.
+- [x] Parkingi: policja, kino zachodnie, hotel Lexington, salon aut, gospoda. Droga do farmy numer 9.
 - [ ] Pomiar płynności przed i po, na tych samych ulicach.
 
 ## Etap 3. Miejsca prologu
@@ -125,6 +127,22 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
 - [ ] **Statek pasażerski**, sceny na pokładzie i na molu.
 - [ ] Trasa z mola przez śródmieście do Małej Italii dopracowana dom po domu, bo jedzie się nią w pierwszych minutach gry.
 - [ ] Sprawdzone od początku do końca: kupno domu, włamanie, lekarz, kino.
+- [ ] **Przymierzalnia zamiast osobnej zakładki**: w sklepie z ubraniami i u krawca bohater staje przed lustrem, kamera pokazuje całą
+      jego postać w tym wnętrzu, a wybrany strój od razu jest na nim. Obrót postaci myszą, cena i nazwa małym drukiem obok, sprzedawca
+      komentuje, w lustrze widać odbicie. Kupno albo odejście bez wychodzenia ze sceny. (życzenie z testów)
+- [ ] **Zakupy, siatka i lodówka** (życzenie z testów). Jedzenie jest rzeczą, którą się niesie, a nie cyfrą w ekwipunku:
+      - *W sklepie dwie drogi.* "Na teraz": jedna bułka, butelka mleka, lemoniada od razu do ręki. Je się i pije z animacją, resztkę można wyrzucić
+        do kosza. "Do siatki": sprzedawca pakuje wybrane rzeczy, liczy raz, a bohater dostaje siatkę, w której widać, co kupił.
+      - *Siatka zajmuje rękę.* Można iść, otwierać drzwi i strzelać z pistoletu, ale nie z broni długiej. Można ją postawić na ziemi, na stole,
+        na siedzeniu albo w bagażniku, i dalej tam stoi. Ostra jazda i stłuczka potrafią zbić butelki i jajka. Można mieć po siatce w każdej ręce.
+      - *Dom.* W mieszkaniu matki lodownia na bryłę lodu (co dwa dni przychodzi lodziarz), u bogatszych lodówka elektryczna. Otwiera się drzwi i wykłada
+        rzeczy na półki, każda leży na swoim miejscu. Obok spiżarnia na chleb i puszki. Mleko i mięso poza zimnem psują się po dniu.
+      - *Po co.* Zimne z lodówki leczy trochę. Ugotowane na kuchence z kilku składników leczy więcej i syci na cały dzień. Matka gotuje z tego,
+        co jej przywieziesz, i zauważa, gdy lodownia jest pusta.
+      - Wszystko zapisuje się razem z grą: siatka na stole, rzeczy w lodówce i w bagażniku auta.
+- [ ] **Hotel do końca** (życzenie z testów): recepcja daje klucz z numerem, pokój jest naprawdę ten, otwiera go tylko ten klucz i tylko do południa
+      następnego dnia. W pokoju łóżko, łazienka, szafa i chłodziarka z jedzeniem i piciem. Obok leży cennik, a to, co się weźmie, dochodzi do
+      rachunku przy oddaniu klucza. Kto wyjdzie bez płacenia, ma u portiera opinię.
 
 ## Etap 4. Prolog. Zwykły człowiek
 - [ ] **Dzień 1:** statek, wujek na molu, przejażdżka, jego mieszkanie, rozmowa, pierwsza jazda, propozycja pracy pod kamienicą, matka, sen.

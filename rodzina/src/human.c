@@ -896,6 +896,11 @@ int human_joint_qa(int all) {
   }
   QA.on = 0; printf("[stawy] poza zakresem: %d z %d\n", bad, rows); return bad;
 }
+/* szczegół według wielkości na ekranie (uwzględnia przybliżenie kamery): 0 = do ok. 5 m, 1 = do ok. 22 m, dalej sylwetka */
+int human_lod(float d2) {
+  float z = 1.43f / fmaxf(0.5f, g_proj.m[5]), k = g_cfg.detail > 0 ? g_cfg.detail : 1, l = r_shadow_active() ? d2 / (k * k) : d2 * z * z / (k * k);
+  return r_shadow_active() ? (l < 16 ? 1 : 2) : l < 2.7f * 2.7f ? 0 : l < 12 * 12 ? 1 : 2;
+}
 void human_draw(int type, float x, float y, float z, float yaw, const HumanPose *pose, uint32_t tint) {
   if (type < 0 || type >= NTYPES || !HT[type].lod[0].vao) return;
   HType *h = &HT[type];
@@ -911,8 +916,7 @@ void human_draw(int type, float x, float y, float z, float yaw, const HumanPose 
     if (ps.lie) model = m4_mul(model, m4_mul(m4_translate(0, 0.066f, 0.46f), m4_mul(m4_scale(1, 0.84f, 1), m4_rotx(-1.5707963f)))); /* na wznak, środek ciała w punkcie x,z, głowa za plecami (yaw = od wezgłowia) */
   }
   float dx = x - g_camPos.x, dy = y + 0.5f - g_camPos.y, dz = z - g_camPos.z, d2 = dx * dx + dy * dy + dz * dz;
-  float ld = d2 / (g_cfg.detail * g_cfg.detail); /* jakość przesuwa progi szczegółu */
-  int lod = portraitPass ? 0 : r_shadow_active() ? (ld < 16 ? 1 : 2) : ld < 4.2f * 4.2f ? 0 : ld < 15 * 15 ? 1 : 2;
+  int lod = portraitPass ? 0 : human_lod(d2);
   int w = pose->weapon, armed = !rag && w > 0 && w < 4 && (pose->anim == AN_AIM || pose->anim == AN_SHOOT || pose->anim == AN_WALK || pose->anim == AN_RUN || pose->anim == AN_IDLE);
   hand_rest(&ps, rag, ang);
   if (!rag && lod < 2) for (int k = 0; k < 2; k++) kxsk_wrist_fix(bones, piv, ARMB[k], &H->g, !k);
@@ -982,7 +986,8 @@ void human_draw(int type, float x, float y, float z, float yaw, const HumanPose 
   if (QA.on == 1 || (QA.on && nb > B_FING_L)) qa_add(h, bones, nb, ang); /* dłoń w spoczynku ma krótszą drogę bez kości palców */
   if (QA.on == 1) return;
   if (lod < 2 || portraitPass) face_apply(h, &ps, pose->st, bones, &model, rag, d2);
-  r_skin_layers(lod < 2); draw_skin(&h->lod[lod], &model, bones, nb, tint);
+  if (lod < 2) r_skin_layers(!lod || d2 < 25); /* lewa strona ubrań: dalej niż parę kroków nie da się jej zobaczyć */
+  draw_skin(&h->lod[lod], &model, bones, nb, tint);
   if (armed) { M4 g = m4_mul(model, gun); r_draw(gun_mesh(w, lod > 0), &g, tint); }
   if (prop) hand_prop_draw(ps.prop, &model, pm, tint);
 }

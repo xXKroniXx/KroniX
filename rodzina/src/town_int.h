@@ -93,6 +93,7 @@ void deco_build(int i, int lod);
 void deco_scan(int i);
 void deco_dynamic(void);
 void trees_init(void);
+void tree_add_s(float x, float y, float z, int kind, int lod, uint32_t h, float s);
 void tree_add(float x, float y, float z, int kind, int lod, uint32_t h); /* kind: 0 liściaste, 1 iglaste, 2 miejskie */
 void rail_init(void);
 void rail_chunk(float x0, float z0, float x1, float z1, int lod);
