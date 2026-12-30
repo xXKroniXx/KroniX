@@ -6,6 +6,7 @@
 #include "kx_prof.h"
 #include "miasto.h"
 #include "kolej.h"
+#include "tramwaj.h"
 #include <string.h>
 
 #define PX 4 /* piksele tekstury na kafel */
@@ -135,6 +136,9 @@ static void plan_mi(const Miasto *q, float x0, float y0, float w, float h) {
   static const u32 LC[3] = {0xFF2C7A48, 0xFFB23A2A, 0xFFC98A1C}; static float lp[3][400][2]; static int ln[3];
   for (int a = 0; a < 3; a++) if (!ln[a]) ln[a] = kol_line(a, lp[a], 400);
   for (int pass = 0; pass < 2; pass++) for (int a = 0; a < 3; a++) if (ln[a] > 1) { static float q2[400][2]; float off = vs > 0.45f ? 1.8f / vs : 1.2f / vs; for (int i = 0; i < ln[a]; i++) { int j = i ? i - 1 : 0, k = i < ln[a] - 1 ? i + 1 : i; float dx = lp[a][k][0] - lp[a][j][0], dz = lp[a][k][1] - lp[a][j][1], l = hypotf(dx, dz) + 1e-5f, o = a == 2 ? off : -off; q2[i][0] = lp[a][i][0] - dz / l * o; q2[i][1] = lp[a][i][1] + dx / l * o; } kxpl_line(&v, q2[0], 2, ln[a], pass ? 2.4f : 4.4f, 0, pass ? LC[a] : 0xFFF6EBCF); }
+  /* tramwaje: cienkie linie obu torów i przystanki */
+  static float tl[TR_LIN][600][2]; static int tn[TR_LIN]; for (int a = 0; a < TR_LIN; a++) { if (!tn[a]) tn[a] = trm_line(a, tl[a], 600); if (tn[a] > 1 && vs > 0.22f) kxpl_line(&v, tl[a][0], 2, tn[a], vs > 0.45f ? 1.3f : 0.9f, 0, 0xFF8E2A22); }
+  if (vs > 0.75f) for (int i = 0; i < Tm.nstop; i++) { float X = vx + (Tm.stop[i].x - Tm.stop[i].dz * 1.2f) * vs, Y = vy + (Tm.stop[i].z + Tm.stop[i].dx * 1.2f) * vs; if (X < x0 || X > x0 + w || Y < y0 || Y > y0 + h) continue; d2_circle(X, Y, 3.1f, 0xFF8E2A22); d2_circle(X, Y, 1.7f, 0xFFFFFAEC); }
   for (int i = 0; i < Ko.nsta; i++) {
     const KSta *S = &Ko.sta[i]; float X = vx + S->x * vs, Y = vy + S->z * vs, r = vs > 0.45f ? 5.0f : 3.2f; if (X < x0 || X > x0 + w || Y < y0 || Y > y0 + h) continue;
     d2_circle(X, Y, r + 1.5f, 0xFF2A1C18); d2_circle(X, Y, r, 0xFFFFFAEC); if (vs > 0.75f) label_c(1, FONT_BOLD, 12, X, Y + r + 2, S->name, 0xFF2A1C18);

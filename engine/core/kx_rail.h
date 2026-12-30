@@ -28,7 +28,7 @@ typedef struct {
   float ahead;            /* ile wolnej drogi przed czołem widzi gra: światła, auta, ludzie (tramwaj w ulicy); domyślnie bez ograniczeń */
   int held[48], nheld;
 } KxrlTrain;
-typedef struct { float vmax, acc, brk, alat, car, gap, bogie, clear /* odstęp osi, przy którym składy się ocierają */; } KxrlPar;
+typedef struct { float vmax, acc, brk, alat, car, gap, bogie, clear /* odstęp osi, przy którym składy się ocierają */; int ncar /* najdłuższy skład: dopóki nie zjedzie z łuku, nie przyspiesza (0 = trzy wagony) */; } KxrlPar;
 typedef struct KxRail {
   KxrlPar par; KxrlAxis *ax; int nax; KxrlLeg *leg; int nleg; KxrlTrain *t; int nt;
   int nblk, *own, (*conf)[8]; unsigned char *nconf;

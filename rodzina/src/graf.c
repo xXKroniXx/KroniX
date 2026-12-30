@@ -119,6 +119,7 @@ int gr_node_at(float x, float z) {
 static int along_z(int e, int dir) { float x, y, z, dx, dz; edge_pt(e, dir, edgeL[e], &x, &y, &z, &dx, &dz); return fabsf(dz) > fabsf(dx); }
 float gr_stop(int e, int dir) { if (Rd) return kxr_stop(Rd, e, dir); const CNode *n = &Gr->node[edge_end(e, dir)]; return edgeL[e] - (along_z(e, dir) ? n->hz : n->hx) - 1.35f; }
 int gr_rule(int e, int dir) { return Rd ? mi_rule(e, !dir) : Gr->node[edge_end(e, dir)].light ? 2 : 3; }
+float gr_green(int e, int dir) { return Rd ? mi_green_arm(mi_arm(e, !dir), edge_end(e, dir)) : town_light_state(edge_end(e, dir), along_z(e, dir)) ? 99 : 0; }
 int gr_light(int e, int dir) { return Rd ? mi_light_arm(mi_arm(e, !dir), edge_end(e, dir)) : town_light_state(edge_end(e, dir), along_z(e, dir)); }
 
 void gr_init(const CityDef *c) {

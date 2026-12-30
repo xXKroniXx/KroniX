@@ -456,7 +456,7 @@ V3 kxp_push_sphere(V3 c, float r, V3 vel, float mass) {
   V3 out = v3(0, 0, 0);
   for (int i = 0; i < KXP_MAXBODY; i++) {
     KxBody *b = &B[i];
-    if (!b->used) continue;
+    if (!b->used || b->walkIn) continue;
     V3 cs[5];
     float rs;
     int n = body_spheres(b, cs, &rs);

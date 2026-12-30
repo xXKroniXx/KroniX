@@ -3,6 +3,7 @@
 #include "lokale.h"
 #include "engine.h"
 #include "kolej.h"
+#include "tramwaj.h"
 #include "kx_ui.h"
 #include "kx_weather.h"
 #include "kx_prof.h"
@@ -739,6 +740,7 @@ static void update_player(void) {
     }
     Ent *door = look_door();
     if (door && (door->d->toMap >= 0 || door->d->toMap == WARP_BACK || door->d->toMap == WARP_DOM)) { start_warp(door->d); return; }
+    if (trm_use()) return; /* bilet i ławka w tramwaju przed rozmową z pasażerem */
     int sg, si;
     if (!Mi && world_enemies_alive() == 0 && (si = city_shop_at(W.px, W.pz, fx, fz, &sg)) >= 0 && shop_interior(sg)) {
       if (!shop_is_open(sg)) {
@@ -1201,7 +1203,8 @@ void world_draw_ui(void) {
       else if (door && door->d->toMap == WARP_BACK) snprintf(b, sizeof b, "Wyjdź na ulicę");
       else {
         int sg;
-        if (car_player() < 0 && world_enemies_alive() == 0 && city_shop_at(W.px, W.pz, sinf(W.yaw), cosf(W.yaw), &sg) >= 0 && shop_interior(sg)) {
+        if (trm_prompt()) snprintf(b, sizeof b, "%s", trm_prompt());
+        else if (car_player() < 0 && world_enemies_alive() == 0 && city_shop_at(W.px, W.pz, sinf(W.yaw), cosf(W.yaw), &sg) >= 0 && shop_interior(sg)) {
           int o, c; shop_hours(sg, &o, &c);
           if (o == 0 && c == 24) snprintf(b, sizeof b, "Wejdź  \xe2\x80\x94  %s  (całą dobę)", shop_name(sg));
           else if (shop_is_open(sg)) snprintf(b, sizeof b, "Wejdź  \xe2\x80\x94  %s  (do %d:00)", shop_name(sg), c % 24);

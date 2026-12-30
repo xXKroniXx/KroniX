@@ -39,6 +39,7 @@ typedef struct {
   uint8_t bone, flags, bone2, w2; /* druga kość i jej waga (0..255): miękkie zgięcia */
 } Vert;
 #define VB_BLEND 255 /* bone siatki gruntu: bone2 to druga warstwa tekstury (ta sama w całym trójkącie), w2 jej udział; uv drugiej warstwy = pozycja * 0,5 * mnożnik materiału */
+#define VB_WIRE 253 /* bone drutu (mb_wire): oś i kierunek, szerokość liczy shader */
 #define VB_LINE 254 /* bone linii malowanej na jezdni: rysuje ją mb_line */
 
 typedef struct { Vert *v; int n, cap; } MB; /* budowniczy siatki */
@@ -50,7 +51,9 @@ void mb_reset(MB *b);
 /* linia na jezdni, wygładzona na każdą odległość: a, b = końce na osi linii, side = kierunek jej szerokości (poziomy, jednostkowy), hw = pół szerokości.
  * uva, uvb = położenie obu końców w układzie drogi {lat, s}, takie jak faktury jezdni; us = skala tej faktury, c0, c1 = barwa jezdni na końcach.
  * across = 1: linia biegnie w poprzek (wzdłuż lat). Kreska zajmuje duty okresu P (poniżej 16 jednostek) i zaczyna się w ułamku okresu phase; duty >= 1 = ciągła. yellow: żółta zamiast białej. */
-void mb_line(MB *o, V3 a, V3 b, V3 side, float hw, const float uva[2], const float uvb[2], float us, int layer, uint32_t c0, uint32_t c1, int across, float P, float duty, float phase, int yellow);
+void mb_line(MB *o, V3 a, V3 b, V3 side, float hw, const float uva[2], const float uvb[2], float us, int layer, uint32_t c0, uint32_t c1, int across, float P, float duty, float phase, int kind);
+enum { KXL_WHITE, KXL_YELLOW, KXL_RAIL /* wyślizgana stal szyny */, KXL_GROOVE /* rowek przy szynie */ }; /* kind w mb_line; szyna i rowek tylko jako linie ciągłe */
+void mb_wire(MB *o, V3 a, V3 b, float hw); /* cienki drut albo lina bieżącym kolorem: nie rozpada się na kropki w oddali */
 Vert *mb_push(MB *b, int n);
 /* Uproszczona kopia siatki na dal: wierzchołki z jednej kratki (bok cell) schodzą do ich środka ciężkości, znikają trójkąty, które się przy tym zapadły
  * albo powtórzyły. Bryła się nie dziurawi, więc nadaje się też do cieni. out musi być zainicjowane; dopisuje na końcu. */

@@ -72,6 +72,7 @@ void kxlv_local(const KxLevel *L, int f, float x, float y, float z, float o[3]) 
 void kxlv_world(const KxLevel *L, int f, float x, float y, float z, float o[3]) { towld(&L->fr[f].p, x, y, z, o); }
 int kxlv_carry(const KxLevel *L, int f, float *x, float *y, float *z, float *yaw) {
   if (f < 1 || f >= L->nfr) return 0;
+  if (!memcmp(&L->fr[f].p, &L->fr[f].q, sizeof L->fr[f].p)) return 1; /* stoi: bez przeliczania, które przez zaokrąglenia powoli przesuwałoby pasażera */
   const Fr *F = &L->fr[f]; float o[3], w[3]; toloc(&F->q, *x, *y, *z, o); towld(&F->p, o[0], o[1], o[2], w); *x = w[0]; *y = w[1]; *z = w[2];
   if (yaw) { float d = F->p.yaw - F->q.yaw; while (d > 3.14159265f) d -= 6.2831853f; while (d < -3.14159265f) d += 6.2831853f; *yaw += d; }
   return 1;

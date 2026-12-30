@@ -33,5 +33,6 @@ int gr_next(int n, int ge, float gs, const float *dist, int from, float back); /
 int gr_node_at(float x, float z);         /* skrzyżowanie, w którego obrębie leży punkt, albo -1 */
 float gr_stop(int e, int dir);            /* linia zatrzymania */
 int gr_rule(int e, int dir);              /* na końcu odcinka: 0 pierwszeństwo, 1 stop, 2 światła, 3 kto pierwszy */
+float gr_green(int e, int dir);           /* za ile sekund zapali się czerwone */
 int gr_light(int e, int dir);             /* 0 czerwone, 1 żółte, 2 zielone */
 #endif

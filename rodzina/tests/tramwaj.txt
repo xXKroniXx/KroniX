@@ -1,0 +1,45 @@
+# tramwaj: wszystkie wagony krążą bez zderzeń i nie jeżdżą na czerwonym; gracz wsiada tyłem, kupuje karnet, siada, jedzie i wysiada przodem na wysepkę
+wait 10
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+debug god
+autoplay 0
+debug warp chicago 1546 1309 1
+debug tramwaj proba 15
+expect TEST_TRAMWAJE 1
+debug tramwaj przystanek 57
+wait 20
+expect tprzystanek 1
+debug tramwaj przewin -1
+until tpodjechal 1 900
+debug tramwaj bot 1
+until tbot 0 300
+expect tramwaj 1
+press a
+wait 10
+expect tbilet 1
+debug tramwaj bot 2
+until tbot 0 300
+expect tramwaj 1
+debug tramwaj yaw 1.57
+wait 5
+press a
+wait 10
+expect tsiedzi 1
+until tstoi 0 900
+wait 300
+expect tramwaj 1
+expect tsiedzi 1
+until tstoi 1 3000
+press a
+wait 10
+expect tsiedzi 0
+expect tramwaj 1
+debug tramwaj bot 3
+until tbot 0 400
+expect tramwaj 0
+expect tprzystanek 1
+log tramwaj przejechany
+quit

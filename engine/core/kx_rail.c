@@ -129,7 +129,7 @@ void kxrl_finish(KxRail *R) {
   } }
   free(pr); free(hd);
   for (int q = 0; q < R->nleg; q++) { /* hamowanie przed łukami i czas przejazdu */
-    KxrlLeg *l = &R->leg[q]; float d = l->closed ? l->len / l->n : l->len / (l->n - 1), *v = (float *)malloc(sizeof(float) * (size_t)l->n); int T = (int)((3 * R->par.car + 2 * R->par.gap) / d);
+    KxrlLeg *l = &R->leg[q]; float d = l->closed ? l->len / l->n : l->len / (l->n - 1), *v = (float *)malloc(sizeof(float) * (size_t)l->n); int nc = R->par.ncar > 0 ? R->par.ncar : 3, T = (int)((nc * R->par.car + (nc - 1) * R->par.gap) / d);
     for (int i = 0; i < l->n; i++) { float m = l->v[i]; for (int k = 1; k <= T; k++) { int j = i - k; if (j < 0) { if (!l->closed) break; j += l->n; } if (l->v[j] < m) m = l->v[j]; } v[i] = m; } /* ogon składu też musi zjechać z łuku */
     for (int k = l->n * (l->closed ? 2 : 1) - 1; k >= 0; k--) { int i = k % l->n, j = i + 1; if (j == l->n) { if (!l->closed) continue; j = 0; } float m = sqrtf(v[j] * v[j] + 2 * R->par.brk * 0.8f * d); if (m < v[i]) v[i] = m; }
     float t = 0; int s = 0; for (int i = 0; i < l->n; i++) { t += d / (v[i] * 0.88f); while (s < l->nstop && l->stop[s].s <= i * d) { t += l->stop[s].dwell + 2.8f + 0.5f * v[i] * (1 / R->par.acc + 1 / R->par.brk); s++; } l->tt[i] = t; }

@@ -111,7 +111,9 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
 - [ ] **Chodniki:** hydranty, skrzynki na listy, kosze, stragany, kioski, plakaty, skrzynie, beczki, schody do piwnic, przewody, śmieci i liście. Gęstość zależna
       od dzielnicy.
 - [x] **Puste place:** warzywniki, składy, ruiny, boiska, podwórka ze sznurami na pranie, garaże.
-- [ ] **Tramwaje** na Halsted i Cermak: wozy, przystanki, konduktor, bilet, wsiadanie, stanie na stopniu, ruch uliczny, który na nie uważa.
+- [x] **Tramwaje**: pięć linii z własnymi trasami i prawdziwymi łukami (bez „X” na skrzyżowaniach), 42 wozy, 110 przystanków, wysepki na szerokich ulicach.
+      Motorniczy, konduktor, bilet, pasażerowie, wsiadanie i siadanie, światła na skrzyżowaniach, linie na planie miasta. Auta i piesi na nie uważają.
+      Zostaje na potem: jazda na stopniu.
       Każda linia ma własną trasę ze skrętami: tory biegną łukiem przez skrzyżowania, nigdzie nie krzyżują się w „X”, a na końcach linii
       jest pętla wokół kwartału. (życzenie z testów)
 - [x] **Parki od nowa**, pierwszy Garfield Park: alejki, ławki, latarnie, fontanna, altana, plac zabaw, gołębie, łódki, ludzie. Domy poza granicą parku.

@@ -1,6 +1,7 @@
 /* Nowe miasto: wczytanie mapy, teren, ulice, drzewa, nabrzeża i strumieniowanie na trzech poziomach szczegółowości (kx_world). */
 #include "miasto.h"
 #include "kolej.h"
+#include "tramwaj.h"
 #include "lokale.h"
 #include "woda.h"
 #include "kx_img.h"
@@ -389,7 +390,7 @@ static void cell_build(void *ctx, int lev, float x0, float z0, float x1, float z
     walls(x0, z0, x1, z1, lev); if (!lev) gr_litter(x0, z0, x1, z1);
   }
   ul_build(x0, z0, x1, z1, lev);
-  kol_build(x0, z0, x1, z1, lev);
+  kol_build(x0, z0, x1, z1, lev); trm_build(x0, z0, x1, z1, lev);
   houses(x0, z0, x1, z1, lev);
   pl_build(x0, z0, x1, z1, lev);
   if (!lev) city_tag(-1);

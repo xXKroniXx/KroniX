@@ -56,7 +56,7 @@ int mi_ray(V3 a, V3 b, KxRayHit *h);
 void mi_road_style(void *ctx, const KxRoads *r, int e, KxrStyle *s);
 
 /* ulica.c: wyposażenie ulic, działki, parkingi oraz pierwszeństwo i światła */
-enum { U_LAMP, U_SIGNAL, U_STOP, U_NAME, U_LIMIT, U_PARKSIGN, U_HYDRANT, U_MAILBOX, U_TRASH, U_BENCH, U_POLE, U_KIOSK, U_TREE, U_POLER, U_N };
+enum { U_LAMP, U_SIGNAL, U_STOP, U_NAME, U_LIMIT, U_PARKSIGN, U_HYDRANT, U_MAILBOX, U_TRASH, U_BENCH, U_POLE, U_KIOSK, U_TREE, U_POLER, U_TROLEJ, U_N };
 void ul_init(void);
 void ul_scan(KxColl *c);
 void ul_build(float x0, float z0, float x1, float z1, int lev);
@@ -101,10 +101,11 @@ int mi_arm(int e, int end);                   /* numer ramienia odcinka przy jeg
 int mi_rule(int e, int end);                  /* wjazd na skrzyżowanie: 0 pierwszeństwo, 1 stop, 2 światła */
 int mi_curb(int e, float s, int side);        /* przy krawężniku (side > 0: prawy, patrząc od a do b) wolno stać: brak podjazdu i bramy */
 void ul_mark(float x, float z, float hw);      /* zajmuje miejsce przy krawężniku */
+void ul_gate(int e, float s, float lat, float hw);
 int ul_busy(float x, float z, float hw, int gate);
 int mi_limit(int e);                          /* dozwolona prędkość w milach na godzinę */
 int mi_light(int node, int grp);              /* 0 czerwone, 1 żółte, 2 zielone */
-int mi_light_arm(int arm, int node);
+int mi_light_arm(int arm, int node); float mi_green_arm(int arm, int node);
 float mi_walk(int arm, int node);             /* sekundy, które pieszy ma na przejście w poprzek ramienia */
 int mi_stall(int lot, int k, float *x, float *z, float *ang);
 int mi_driveway(int bld, float *x, float *z, float *ang, uint32_t *h);

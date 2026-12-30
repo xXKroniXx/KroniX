@@ -630,7 +630,7 @@ void gm_free(GMesh *g) {
   memset(g, 0, sizeof *g);
 }
 
-void mb_line(MB *o, V3 a, V3 b, V3 side, float hw, const float uva[2], const float uvb[2], float us, int layer, uint32_t c0, uint32_t c1, int across, float P, float duty, float phase, int yellow) {
+void mb_line(MB *o, V3 a, V3 b, V3 side, float hw, const float uva[2], const float uvb[2], float us, int layer, uint32_t c0, uint32_t c1, int across, float P, float duty, float phase, int kind) {
   Vert *v = mb_push(o, 6); if (!v) return;
   float d = (b.x - a.x) * side.z - (b.z - a.z) * side.x, q = floorf(hw * 1000 + 0.5f), f = fminf(P > 0 ? P / 16 : 0.5f, 0.996f);
   static const uint8_t E[2][6] = {{0, 1, 3, 0, 3, 2}, {0, 3, 1, 0, 2, 3}}; /* bit 0: koniec b, bit 1: druga strona */
@@ -640,6 +640,13 @@ void mb_line(MB *o, V3 a, V3 b, V3 side, float hw, const float uva[2], const flo
     v[k].n[0] = side.x; v[k].n[1] = (q + (neg ? 4096 : 0) + f) * (across ? -1 : 1); v[k].n[2] = side.z;
     v[k].uv[0] = t[0]; v[k].uv[1] = t[1]; v[k].uv[2] = (float)layer;
     v[k].c[0] = (uint8_t)(c >> 16); v[k].c[1] = (uint8_t)(c >> 8); v[k].c[2] = (uint8_t)c; v[k].c[3] = (uint8_t)(duty >= 1 ? 255 : fminf(duty * 255, 253));
-    v[k].bone = VB_LINE; v[k].bone2 = (uint8_t)((phase - floorf(phase)) * 255 + 0.5f); v[k].w2 = (uint8_t)((int)(fminf(us, 1.26f) * 100 + 0.5f) | (yellow ? 128 : 0));
+    v[k].bone = VB_LINE; v[k].bone2 = duty >= 1 ? (uint8_t)(kind == KXL_RAIL ? 255 : kind == KXL_GROOVE ? 254 : 0) : (uint8_t)((phase - floorf(phase)) * 255 + 0.5f); v[k].w2 = (uint8_t)((int)(fminf(us, 1.26f) * 100 + 0.5f) | (kind == KXL_YELLOW ? 128 : 0));
+  }
+}
+void mb_wire(MB *o, V3 a, V3 b, float hw) { /* drut: wstążka zawsze zwrócona do oka; shader pilnuje, żeby miała co najmniej piksel, i rozjaśnia ją, gdy naprawdę jest cieńsza */
+  Vert *v = mb_push(o, 6); if (!v) return; V3 d = v3norm(v3sub(b, a)); static const signed char E[6][2] = {{0, -1}, {1, -1}, {1, 1}, {0, -1}, {1, 1}, {0, 1}};
+  for (int k = 0; k < 6; k++) {
+    const V3 *p = E[k][0] ? &b : &a; memset(v + k, 0, sizeof *v); v[k].p[0] = p->x; v[k].p[1] = p->y; v[k].p[2] = p->z; v[k].n[0] = d.x; v[k].n[1] = d.y; v[k].n[2] = d.z;
+    v[k].uv[0] = hw * E[k][1]; v[k].uv[2] = (float)P_.layer; uint32_t c = P_.col; v[k].c[0] = (uint8_t)(c >> 16); v[k].c[1] = (uint8_t)(c >> 8); v[k].c[2] = (uint8_t)c; v[k].bone = VB_WIRE;
   }
 }

@@ -306,11 +306,9 @@ static void make_spots_mi(float X, float Z, float rad) {
   nspot = keep;
   const KxRoads *R = &Mi->road; float x, z;
   for (int i = 0; i < R->nnode; i++) {
-    const KxrNode *n = &R->node[i]; if (fabsf(n->x - X) > rad || fabsf(n->z - Z) > rad || n->deg < 3) continue; unsigned h = hsh(977, (unsigned)i); int tram = 0;
-    for (int k = 0; k < n->deg; k++) tram |= R->edge[R->arm[n->c0 + k].e].flags & 1;
+    const KxrNode *n = &R->node[i]; if (fabsf(n->x - X) > rad || fabsf(n->z - Z) > rad || n->deg < 3) continue; unsigned h = hsh(977, (unsigned)i);
     if (n->sig && h % 9 == 4 && wk_corner(i, h >> 5, &x, &z)) add_spot(S_BEAT, x, z, atan2f(n->x - x, n->z - z), 0, 1, h & 128 ? 8 : 18, h & 128 ? 20 : 4, 0);
     if (n->sig && h % 5 <= 2 && wk_corner(i, h >> 9, &x, &z)) { if (h % 5 == 2) add_spot(S_TRAFFIC, x, z, atan2f(n->x - x, n->z - z), 0, 1, 7, 19, 0); else add_spot(S_NEWSBOY, x, z, atan2f(n->x - x, n->z - z) + PI_F * 0.75f, 0, 1, 6, 20, 0); }
-    if (tram && h % 3 && wk_corner(i, h >> 12, &x, &z)) for (int k = 0; k < 3; k++) { float a = (h >> 3 & 7) * 0.8f + k * 2.1f; add_spot(S_WAIT, x + sinf(a) * 0.55f, z + cosf(a) * 0.55f, atan2f(n->x - x, n->z - z) + (k - 1) * 0.6f, k, 3, 6, 23, 0); } /* przystanek tramwaju */
   }
   for (int q = 0; q < nnear0 && nspot < NSPOT - 90; q++) {
     int i = okol[q], c = bld_class(i); float *d = door[i]; if (fabsf(d[0] - X) > rad || fabsf(d[1] - Z) > rad) continue; unsigned h = hsh(4242, (unsigned)i);
@@ -1003,6 +1001,9 @@ const char *people_line(const Osoba *o, unsigned h) {
 void people_say(const char *who, const char *line) { snprintf(Say.who, sizeof Say.who, "%s", who); Say.line = line; Say.t = 4.2f; }
 
 /* ---------------------------------------------------------------- reszta gry pyta o przechodniów */
+int people_on_track(float x, float z, float r) { /* przechodzień przed tramwajem (bez pasażerów, których prowadzi sam tramwaj) */
+  if (!active) return 0; for (int i = 0; i < MAXP; i++) { const Ped *p = &peds[i]; if (!p->alive || p->st == P_WAIT || p->rail || p->in) continue; float dx = p->x - x, dz = p->z - z; if (dx * dx + dz * dz < r * r && (p->st == P_DOWN || p->cross || wk_kind(p->x, p->z) >= WK_ZEBRA)) return 1; } return 0;
+}
 int streetlife_ped_near(float x, float z, float r) {
   if (!active) return 0;
   for (int i = 0; i < MAXP; i++) {

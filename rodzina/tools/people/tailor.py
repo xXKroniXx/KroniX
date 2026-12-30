@@ -1405,7 +1405,7 @@ def peacoat(t, seed=0):
     return dict(neck=top, hands=t.b.piv[HAND_L][1] + 0.004)
 
 
-def uniform(t, seed=0):
+def uniform(t, seed=0, odznaka=True):
     k = t.k
     t.shoes(); t.trousers(cuff=False)
     y_hem = t.yhip - 0.060 * k
@@ -1426,7 +1426,8 @@ def uniform(t, seed=0):
         t.button(sf, sg * 0.043 * k, t.ysh - 0.058 * k, 0.0026, METAL, F_METAL, off=0.0050)
     t._ly, t._ll = t._jy, t._jl
     belt(t, sf, yb, 0.0095 * k, BLACK, True, 0.0055)
-    shield(t, sf, 0.046 * k, t.ysh - 0.026 * k, 0.0135 * k)
+    if odznaka:
+        shield(t, sf, 0.046 * k, t.ysh - 0.026 * k, 0.0135 * k)
     return dict(neck=top, hands=t.b.piv[HAND_L][1] + 0.010)
 
 

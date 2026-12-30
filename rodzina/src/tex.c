@@ -1209,7 +1209,7 @@ static const char *STREETS[] = {"Grand Avenue", "Chicago Avenue", "Kinzie Street
   "Jackson Boulevard", "Roosevelt Road", "Cermak Road", "35th Street", "Ashland Avenue", "Halsted Street", "Wells Street", "State Street", "Wabash Avenue",
   "Michigan Avenue", "Packers Avenue", "Western Avenue", "Paulina Street", "Racine Avenue",
   "Grand", "Quincy", "Chinatown", "Ashland", "Halsted", "State/Lake", "Roosevelt", /* stacje kolejki */
-  "FOR SALE", "FOR RENT"}; /* tablice przed domami */
+  "FOR SALE", "FOR RENT", /* tablice przed domami */ "CAR STOP"}; /* słupek przystanku tramwaju */
 #define NSTR ((int)(sizeof STREETS / sizeof STREETS[0]))
 /* k-ta nazwa: najpierw stara lista (wiersz = numer), potem ulice nowego miasta; 64 na warstwę, w trzeciej 48 */
 static const char *street_name(int k) { return k < NSTR ? STREETS[k] : k < 32 ? NULL : miasto_street(k - 32); }

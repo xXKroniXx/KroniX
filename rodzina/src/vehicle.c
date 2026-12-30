@@ -15,6 +15,7 @@ int city_tile(int x, int z);
 
 #include "auta_int.h"
 #include "graf.h"
+#include "tramwaj.h"
 #include "woda.h"
 #include "kx_water.h"
 #include "law_int.h"
@@ -234,10 +235,12 @@ static int misE_[2] = {-1, -1}, pilotDone;
 #define MSLOT(c) ((c) == &cars[0] + drive)
 static int mis_route_next(Car *c, int n) { int q = MSLOT(c); return gr_next(n, misE_[q], misS_[q], misDist_[q], c->e, 200); }
 static int cop_route_next(Car *c, int n) { return gr_next(n, chE, chS, nodeDist, c->e, 60); } /* najkrótsza droga do celu pościgu */
-static int lane_free(const Car *c, int lane) { /* na sąsiednim pasie nikt nie jedzie obok */
+static int tram_at(float x, float z, float r) { const TBox *b; for (int i = 0, n = trm_box(&b); i < n; i++) { float dx = x - b[i].x, dz = z - b[i].z, c = cosf(b[i].ang), s = -sinf(b[i].ang); if (fabsf(dx * c + dz * s) < TW_L + r - 1 && fabsf(-dx * s + dz * c) < 1.45f) return 1; } return 0; }
+static int lane_free(const Car *c, int lane) {
+  if (Mi && trm_side(c->e, c->dir, 1, c->s) > 0) return 0; /* przed wysepką przystanku nikt nie zmienia pasa */ /* na sąsiednim pasie nikt nie jedzie obok */
   float x, y, z; lane_pt(c->e, c->dir, lane, c->s, &x, &y, &z);
   for (int j = 0; j < ncars; j++) { const Car *o = &cars[j]; if (o == c || !o->alive) continue; float dx = o->x - x, dz = o->z - z; if (dx * dx + dz * dz < 4.2f * 4.2f) return 0; }
-  return 1;
+  return !tram_at(x, z, 5.4f);
 }
 static void route_next(Car *c) { /* wybór dalszej drogi na końcu odcinka */
   int n = edge_end(c->e, c->dir), best = -1, nl = lanes_of(c->e), forced = 0;
@@ -277,6 +280,12 @@ static int paths_cross(const Turn *a, const Turn *b) {
 /* wolno wjechać: rule jak gr_rule; zwraca 0, gdy trzeba ustąpić */
 static int cross_clear(int i, const Car *c, const Turn *T, int n, int rule) {
   float nx, nz; gr_node(n, &nx, &nz);
+  const TBox *tb; for (int q = 0, nb = trm_box(&tb); q < nb; q++) { /* tramwaj ma pierwszeństwo na torze, który właśnie zajmuje */
+    if (hypotf(tb[q].x - nx, tb[q].z - nz) > 36) continue; float dx = tb[q].x - c->x, dz = tb[q].z - c->z, fx = fwdx(c->ang), fz = fwdz(c->ang), cs = cosf(tb[q].ang), sn = -sinf(tb[q].ang);
+    if (cs * fx + sn * fz > 0.7f && dx * fx + dz * fz > 0 && fabsf(-dx * fz + dz * fx) < 0.9f) continue; /* jedzie przede mną po tym samym pasie */
+    for (int a = 0; a <= 6; a++) { float px, pz; gr_turn_at(T, T->len * a / 6, &px, &pz); for (int k = 0; k < tb[q].np; k++) { float ex = tb[q].p[k][0] - px, ez = tb[q].p[k][1] - pz; if (ex * ex + ez * ez < 1.28f * 1.28f) return 0; } 
+      if (rule != 2 && tb[q].v > 1) { float ex = px - tb[q].x, ez = pz - tb[q].z, f = ex * cs + ez * sn; if (f > 0 && f < 4 + tb[q].v * 5 && fabsf(-ex * sn + ez * cs) < 1.28f) return 0; } } /* z podporządkowanej: czeka, aż nadjeżdżający tramwaj przejedzie */
+  }
   for (int j = 0; j < ncars; j++) {
     const Car *o = &cars[j]; if (j == i || !o->alive || fabsf(o->y - c->y) > 1.5f) continue;
     float dx = nx - o->x, dz = nz - o->z, d = sqrtf(dx * dx + dz * dz); if (d > 34) continue;
@@ -290,6 +299,8 @@ static int cross_clear(int i, const Car *c, const Turn *T, int n, int rule) {
     if (edge_end(o->e, o->dir) != n || (o->e == c->e && o->dir == c->dir)) continue;
     Turn B; turn_make(o, &B);
     if (o->turn) { if (o->q < 0.8f && paths_cross(T, &B)) return 0; continue; }
+    { float so = gr_stop(o->e, o->dir) - VS[o->type].L, sc = gr_stop(c->e, c->dir) - VS[c->type].L; /* minął linię, choć jeszcze nie skręca: już jest na skrzyżowaniu (razem minęli: pierwszy ma mniejszy numer) */
+      if (o->s > so + 0.1f && (c->s < sc + 0.1f || j < i) && paths_cross(T, &B)) return 0; }
     int ro = gr_rule(o->e, o->dir); float left = B.sT - o->s, sp = fmaxf(o->speed, 0.5f);
     if (rule == 1 ? ro != 1 && left / sp < 3.6f && o->speed > 0.8f : T->left && !B.left && ro == rule && (rule != 2 || gr_light(o->e, o->dir) == 2) && left / sp < 3.0f && (o->speed > 0.8f || left < 6)) { if (paths_cross(T, &B)) return 0; }
   }
@@ -373,7 +384,7 @@ static void near_lists(void) {
     if (hypotf(ax - X, az - Z) > L + 95) continue;
     float x, y, z, dx, dz; edge_pt(e, 0, L * 0.5f, &x, &y, &z, &dx, &dz); if (hypotf(x - X, z - Z) > L * 0.6f + 95) continue;
     if (E->prof && nodeN[E->a] > 1 && nodeN[E->b] > 1) for (int d = 0; d < 2; d++) for (float s = E->ta + 3; s < L - E->tb - 4 && ncand < MAXCAND; s += 7) {
-      lane_pt(e, d, 0, s, &x, &y, &z); if (hypotf(x - X, z - Z) > 90) continue;
+      lane_pt(e, d, 0, s, &x, &y, &z); if (hypotf(x - X, z - Z) > 90 || trm_side(e, d, 1, s) > 0) continue; /* nie na wysepce przystanku */
       cand[ncand].e = (short)e; cand[ncand].dir = (u8)d; cand[ncand].s = s; cand[ncand].x = x; cand[ncand].y = y; cand[ncand].z = z; ncand++;
     }
     if (p->park < 0.9f || !E->prof) continue;
@@ -468,7 +479,7 @@ static void cops_stream(void) {
   for (int q = 0; q < ncand; q++) {
     int k = (st + q * 37) % ncand;
     float dx = cand[k].x - W.px, dz = cand[k].z - W.pz, d2 = dx * dx + dz * dz;
-    if (d2 < 30 * 30 || d2 > 62 * 62 || near_car(cand[k].x, cand[k].z, 5.0f, -1)) continue;
+    if (d2 < 30 * 30 || d2 > 62 * 62 || near_car(cand[k].x, cand[k].z, 5.0f, -1) || tram_at(cand[k].x, cand[k].z, 5)) continue;
     if (d2 < 48 * 48 && g_render && r_visible_sphere(cand[k].x, cand[k].y + 0.5f, cand[k].z, 1.5f)) continue;
     Car *c = car_new();
     if (!c) return;
@@ -531,7 +542,7 @@ static void traffic_stream(int init) {
       float dx = cand[k].x - W.px, dz = cand[k].z - W.pz, d2 = dx * dx + dz * dz;
       if (d2 < rmin * rmin || d2 > rmax * rmax) continue;
       if (!init && d2 < 52 * 52 && g_render && r_visible_sphere(cand[k].x, cand[k].y + 0.5f, cand[k].z, 1.5f)) continue;
-      if (near_car(cand[k].x, cand[k].z, 5.0f, -1)) continue;
+      if (near_car(cand[k].x, cand[k].z, 5.0f, -1) || tram_at(cand[k].x, cand[k].z, 5)) continue;
       Car *c = car_new();
       if (!c) return;
       float dx2, dz2;
@@ -832,7 +843,23 @@ static void car_vs_world(int i) {
 }
 
 /* jadące auto, które za chwilę będzie w tym miejscu (przechodnie wchodzący na jezdnię) */
+/* dla motorniczego (tramwaj_ruch.c): czy punkt toru zasłania auto, a jeśli jedzie w tę samą stronę, to jak szybko */
+int cars_at(float x, float y, float z, float r, float dx, float dz, float *v) {
+  for (int i = 0; i < ncars; i++) {
+    const Car *c = &cars[i]; if (!c->alive || fabsf(c->y - y) > 1) continue; float ox = x - c->x, oz = z - c->z; if (ox * ox + oz * oz > 9) continue;
+    float fx = fwdx(c->ang), fz = fwdz(c->ang), l = ox * fx + oz * fz, s = -ox * fz + oz * fx; if (fabsf(l) > OBRYS[c->type][0] + r || fabsf(s) > OBRYS[c->type][1] + r) continue;
+    float same = fx * dx + fz * dz; if (fabsf(same) > 0.9f && fabsf(-ox * dz + oz * dx) > OBRYS[c->type][1] + r - 0.02f) continue; *v = same > 0.7f ? c->speed : 0; return 1; }
+  return 0;
+}
+/* czy ktoś zaraz przejedzie przez punkt; (px,pz) i kierunek (fx,fz) pytającego: aut jadących za nim nie liczy */
+int cars_across(float x, float z, float t, float px, float pz, float fx, float fz) {
+  for (int i = 0; i < ncars; i++) {
+    const Car *c = &cars[i]; if (!c->alive || fabsf(c->speed) < 1.0f) continue; float cx = fwdx(c->ang), cz = fwdz(c->ang), dx = x - c->x, dz = z - c->z, f = (dx * cx + dz * cz) * (c->speed > 0 ? 1 : -1), l = fabsf(-dx * cz + dz * cx);
+    if (cx * fx + cz * fz > 0.7f && fabsf(-(c->x - px) * fz + (c->z - pz) * fx) < 0.95f) continue; if (f > -0.4f && f < 1.2f + fabsf(c->speed) * t && l < 1.25f) return 1; }
+  return 0;
+}
 int cars_coming(float x, float z, float t) {
+  const TBox *tb; for (int i = 0, n = trm_box(&tb); i < n; i++) { if (tb[i].v < 0.6f) continue; float dx = x - tb[i].x, dz = z - tb[i].z, c = cosf(tb[i].ang), s = -sinf(tb[i].ang), f = dx * c + dz * s; if (f > -2.5f && f < 4.2f + tb[i].v * t && fabsf(-dx * s + dz * c) < 1.3f) return 1; }
   for (int i = 0; i < ncars; i++) {
     Car *c = &cars[i];
     if (!c->alive || fabsf(c->speed) < 0.8f || c->y > 1.5f) continue;
@@ -981,7 +1008,8 @@ static void ai_drive(int i) {
   }
   float look = c->turn && T.right ? 1.05f + sp * 0.12f : 1.3f + sp * 0.28f, ax, ay, az;
   route_pt(c, &T, look, &ax, &ay, &az);
-  c->yield += (yieldTo - c->yield) * 0.03f;
+  if (Mi && !c->turn) { float w = trm_side(c->e, c->dir, c->lane, c->s); if (w > yieldTo) yieldTo = w; }
+  c->yield += (yieldTo - c->yield) * (yieldTo > 0.5f ? 0.05f : 0.03f);
   if (rush) { /* na sygnale: wyprzedza wolniejszych lewą stroną, chowa się przed nadjeżdżającymi */
     int pass = c->avoidT > 0, onc = 0;
     if (!c->turn) for (int j = 0; j < ncars; j++) {
@@ -1012,7 +1040,7 @@ static void ai_drive(int i) {
     int hur = c->cop || (i == drive && pilotV > 1); c->avoidT = fminf(0, c->avoidT + (hur ? c->speed > -0.4f ? 0.45f : fabsf(da) > 0.7f ? 0.7f : 1 : 1) / 60); v->throttle = hur ? -1 : -0.7f; v->brakeIn = 0; v->steerIn = -steer; v->handbrake = 0; return; }
   if (c->avoidT > 0) c->avoidT = fmaxf(0, c->avoidT - 1.0f / 60); /* dokładnie do zera: poniżej zaczyna się cofanie */
   /* przeszkody na własnym torze jazdy */
-  int block = 0;
+  int block = 0, tramN = 0; const TBox *tb; int ntb = trm_box(&tb);
   float fx = fwdx(c->ang), fz = fwdz(c->ang), reach = 1.6f + sp * 0.75f + (rush ? 0 : sp * sp / 7);
   for (int k = 0; k < 14 && !block; k++) {
     float d = L + 0.75f + k * 0.85f;
@@ -1033,6 +1061,12 @@ static void ai_drive(int i) {
       block = o->ai || j == drive ? 1 : 3;
       break;
     }
+    for (int j = 0; j < ntb && !block; j++) { /* tramwaj: za nim się czeka, a po dwupasmowej można go objechać */
+      const TBox *o = &tb[j]; float cs = cosf(o->ang), sn = -sinf(o->ang), ox = x - o->x, oz = z - o->z; if (fabsf(ox * cs + oz * sn) > TW_L + 0.45f || fabsf(-ox * sn + oz * cs) > TW_W + 0.42f || fabsf(o->y - c->y) > 1) continue;
+      float same = cs * fx + sn * fz; tramN = 1; if (k > 1 && (same > 0.7f || o->v < 0.6f)) { float vo = same > 0.7f ? o->v : 0; target = fminf(target, sqrtf(vo * vo + 2 * 2.4f * fmaxf(0, d - L - 1.35f))); continue; }
+      if (same > 0.7f && o->v > 0.6f) { target = fminf(target, fmaxf(0, o->v + (d - L - 1.6f) * 0.8f)); if (k > 1) continue; }
+      block = 1;
+    }
     if (drive < 0 && fabsf(W.gy - c->y) < 1) { float ox = W.px - x, oz = W.pz - z; if (ox * ox + oz * oz < 0.75f * 0.75f) block = 2; }
     if (!block && (k < 4 || !rush)) {
       for (int q = 0; q < W.n && !block; q++) {
@@ -1044,6 +1078,7 @@ static void ai_drive(int i) {
     }
     if (block == 2 && k > 1 && !rush) { block = 0; target = fminf(target, sqrtf(2 * 2.4f * fmaxf(0, d - L - 1.3f))); break; } /* człowiek dalej na pasie: zwalnia zawczasu */
   }
+  if (tramN && !c->turn && c->lane == 0 && lanes_of(c->e) > 1 && !T.left && T.sT - c->s > 9 && !rush && lane_free(c, 1)) { c->yield += lane_off(c->e, 0) - lane_off(c->e, 1); c->lane = 1; route_next(c); }
   if (!block && fabsf(c->speed) < 1.6f) for (int q = -1; q <= 1 && !block; q += 2) if (streetlife_ped_near(c->x + fwdx(c->ang) * (L + 0.30f) - fwdz(c->ang) * q * 0.24f, c->z + fwdz(c->ang) * (L + 0.30f) + fwdx(c->ang) * q * 0.24f, 0.42f)) block = 2; /* rusza dopiero, gdy nikt nie stoi tuż przed maską */
   if (c->creepT > 0) { c->creepT -= 1.0f / 60; if (block == 2 && drive >= 0) { block = 0; target = fminf(target, 0.7f); } }
   else if (block == 2 && c->stuckT > 240 && drive >= 0) { c->creepT = 2.5f; c->stuckT = 0; } /* ktoś stoi na pasie: trąbi, a potem powoli go omija */

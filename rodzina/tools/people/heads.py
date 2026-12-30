@@ -769,6 +769,17 @@ class Head:
             for f, o in ((1.0, 0.0006), (0.9, 0.0030), (0.5, 0.0040), (0.0, 0.0048)):
                 star.append(np.stack([np.sin(an) * rr * f, yl + 0.0150 + np.cos(an) * rr * 1.18 * f, z + o + 0.0045 + 0.0062 * np.cos(an) * f], 1))
             self.sheet(np.array(star), METAL, F_METAL, lod=((1, 1), (1, 2), None))
+        elif kind == 'kolej':  # czapka tramwajarza: prosty otok, płaski wierzch lekko pochylony do przodu, daszek i blaszka z numerem
+            R = [(1.0, 0), (1.004, 0.0100), (0.995, 0.0200), (0.985, 0.0285), (1.005, 0.0302), (0.985, 0.0318), (0.80, 0.0326), (0.02, 0.0328)]
+            P = np.array([ring(k, yl - 0.002 + y) for k, y in R])
+            P[2:, :, 1] -= 0.0055 * smooth(-0.05, 0.09, P[2:, :, 2] - cz)
+            P = self.cover(P, yl, 0.0045)
+            self.sheet(P, HATC, F_MAIN, lod=((1, 1), (1, 2), (2, 6)))
+            self.visor(a, b, cz, yl - 0.001, 0.027, 0.0150, BLACK, F_LEATHER)
+            self.sheet(np.array([ring(1.0, yl - 0.001 + y, 0.0014, 0.0014) for y in (0, 0.0040)]), BANDC, F_METAL, lod=((1, 1), None, None))
+            z, x, y = cz + b, np.linspace(-1, 1, 7) * 0.0125, yl + 0.0125
+            pl = [np.stack([x * f, np.full_like(x, y + s * 0.0045 * f), z + o + 0.0040 - (x * f) ** 2 * 6.5], 1) for s, f, o in ((-1, 1, 0.0002), (-1, 0.96, 0.0016), (1, 0.96, 0.0016), (1, 1, 0.0002))]
+            self.sheet(np.array(pl), METAL, F_METAL, lod=((1, 1), (1, 2), None))
         elif kind == 'toque':
             R = [(1.0, -0.002), (1.02, 0.044), (1.04, 0.0445)]
             self.sheet(np.array([ring(k, yl + y) for k, y in R]), HATC, F_FINE, lod=((1, 1), (1, 2), (2, 6)))

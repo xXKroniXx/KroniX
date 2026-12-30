@@ -3,6 +3,7 @@
  * Pasażerowie czekają na peronach, wsiadają, siedzą w wagonach, wysiadają i schodzą na ulicę (postacie są w ludzie.c). */
 #include "kolej.h"
 #include "engine.h"
+#include "tramwaj.h"
 #include "kx_prof.h"
 #include "kx_motor.h"
 #include "kx_weather.h"
@@ -185,7 +186,7 @@ int kol_level(float x, float y, float z) { KxlvHit h; return Ko.lv && kxlv_groun
 int kol_resolve(float *x, float *z, float y, float r) { return Ko.lv && kxlv_resolve(Ko.lv, x, z, y + 0.34f, y + 0.92f, r); }
 int kol_roof(float x, float y, float z) {
   if (!Ko.lv) return 0;
-  if (He.fr) return 2;
+  if (He.fr || trm_hero() >= 0) return 2;
   KxlvHit h; if (kxlv_ground(Ko.lv, x, y + 5, z, 0, &h) && h.y > y + 0.9f && !h.frame) return 1;
   return He.sta >= 0 && fabsf((x - Ko.sta[He.sta].x) * Ko.sta[He.sta].dx + (z - Ko.sta[He.sta].z) * Ko.sta[He.sta].dz) < 7;
 }
@@ -296,7 +297,7 @@ static void pas_tick(void) {
     place(p, 0);
   }
 }
-int kol_people_push(float *x, float *z, float y, float r) { int hit = 0; for (int i = 0; i < npas; i++) { V3 w; float yw; if (!people_rail_at(pas[i].ped, &w, &yw) || fabsf(w.y - y) > 0.7f) continue; float dx = *x - w.x, dz = *z - w.z, d = hypotf(dx, dz), m = (r + (pas[i].sit ? 0.10f : 0.12f)) * (pas[i].blk > 0.9f ? 0.55f : 1); /* po chwili przeciska się bokiem */ if (d < m && d > 1e-4f) { *x += dx / d * (m - d); *z += dz / d * (m - d); hit = 1; } } return hit; }
+int kol_people_push(float *x, float *z, float y, float r) { int hit = trm_people_push(x, z, y, r); for (int i = 0; i < npas; i++) { V3 w; float yw; if (!people_rail_at(pas[i].ped, &w, &yw) || fabsf(w.y - y) > 0.7f) continue; float dx = *x - w.x, dz = *z - w.z, d = hypotf(dx, dz), m = (r + (pas[i].sit ? 0.10f : 0.12f)) * (pas[i].blk > 0.9f ? 0.55f : 1); /* po chwili przeciska się bokiem */ if (d < m && d > 1e-4f) { *x += dx / d * (m - d); *z += dz / d * (m - d); hit = 1; } } return hit; }
 
 /* ---------------------------------------------------------------- krok */
 static void pose_all(float alpha, int jump) {
@@ -314,8 +315,14 @@ static void sounds(void) {
     if (d < bd[0]) { best[1] = best[0]; bd[1] = bd[0]; best[0] = t; bd[0] = d; } else if (d < bd[1]) { best[1] = t; bd[1] = d; }
     int st = Ko.R.t[t].state; if (t < 32 && st != prevSt[t]) { if (dc < 26) { if (st == KXRL_OPENING || st == KXRL_CLOSING) sfx_play_pan(SFX_DOOR, 0.55f / (1 + dc * 0.12f), 0); if (st == KXRL_CLOSING) sfx_play_pan(SFX_BELL, 0.30f / (1 + dc * 0.15f), 0); } prevSt[t] = st; }
   }
+  for (int i = 0; i < TR_MAX; i++) { float x, y, z, v, k; int in; if (!trm_src(i, &x, &y, &z, &v, &k, &in)) break; float d = in ? -1 : hypotf(hypotf(x - c.x, z - c.z), y - c.y) * 1.25f + 2; if (d > 60) continue; if (d < bd[0]) { best[1] = best[0]; bd[1] = bd[0]; best[0] = 100 + i; bd[0] = d; } else if (d < bd[1]) { best[1] = 100 + i; bd[1] = d; } }
   for (int q = 0; q < KX_TRAINS; q++) {
     int t = best[q]; if (t < 0) { audio_train(q, NULL); continue; }
+    if (t >= 100) { /* tramwaj: ciszej, bez huku konstrukcji, za to zgrzyt na łukach */
+      static float tv[2]; static int tt[2] = {-1, -1}; float x, y, z, v, k; int in; trm_src(t - 100, &x, &y, &z, &v, &k, &in); float acc = tt[q] == t ? (v - tv[q]) * 60 : 0, dx = x - c.x, dz = z - c.z, d = fmaxf(hypotf(dx, dz) - 3, 0); tv[q] = v; tt[q] = t;
+      KxTrainIn i = {v * 1.7f, CLAMP(acc / 0.9f, 0, 1), CLAMP(-acc / 1.0f, 0, 1), k * CLAMP(v * 0.4f, 0, 1), 0.12f, in ? 0.6f : 0, (in ? 0.40f : 0.55f * powf(CLAMP(1 - d / 46, 0, 1), 1.6f)), in ? 0 : CLAMP(-(dx * cosf(W.yaw) - dz * sinf(W.yaw)) / (d + 6), -0.8f, 0.8f), in ? 3200 : CLAMP(8000 - d * 130, 900, 8000)};
+      audio_train(q, &i); continue;
+    }
     KxrlPose a, b, m; kxrl_car(&Ko.R, t, 0, 1, &a); kxrl_car(&Ko.R, t, KO_NCAR - 1, 1, &b); kxrl_car(&Ko.R, t, 1, 1, &m); float turnK = a.yaw - b.yaw; while (turnK > PI_F) turnK -= 2 * PI_F; while (turnK < -PI_F) turnK += 2 * PI_F;
     static float pv[2]; static int pt[2] = {-1, -1}; float v = Ko.R.t[t].v, acc = pt[q] == t ? (v - pv[q]) * 60 : 0; pv[q] = v; pt[q] = t; int in = He.fr && He.tr == t; float dx = m.x - c.x, dz = m.z - c.z, d = fmaxf(bd[q], 0), g = in ? 0.50f : 0.85f * powf(CLAMP(1 - fmaxf(0, d - 5) / 62, 0, 1), 2);
     KxTrainIn i = {v * 1.9f, CLAMP(acc / 0.7f, 0, 1), CLAMP(-acc / 0.8f, 0, 1), CLAMP(fabsf(turnK) * 1.4f, 0, 1), 1, (float)in, g, in ? 0 : CLAMP(-(dx * cosf(W.yaw) - dz * sinf(W.yaw)) / (d + 6), -0.8f, 0.8f), in ? 2600 : CLAMP(9000 - d * 120, 900, 9000)};
@@ -326,7 +333,7 @@ void kol_update(void) {
   if (!Ko.lv || !Mi) return;
   static int first = 1; if (first) { first = 0; for (int i = 0; i < 240; i++) kxrl_step(&Ko.R, DT); pose_all(1, 1); }
   int foot = car_player() < 0 && !W.ride; KxlvHit h; int was = He.fr; He.fr = 0;
-  if (foot && kxlv_ground(Ko.lv, W.px, W.gy + 0.02f, W.pz, 0.1f, &h) && h.frame && fabsf(h.y - W.gy) < 0.14f) { He.fr = h.frame; for (int t = 0; t < Ko.R.nt; t++) for (int c = 0; c < KO_NCAR; c++) if (Tr[t].fr[c] == h.frame) { He.tr = t; He.car = c; } }
+  if (foot && kxlv_ground(Ko.lv, W.px, W.gy + 0.02f, W.pz, 0.1f, &h) && h.frame && fabsf(h.y - W.gy) < 0.14f) { int ok = 0; He.fr = h.frame; for (int t = 0; t < Ko.R.nt; t++) for (int c = 0; c < KO_NCAR; c++) if (Tr[t].fr[c] == h.frame) { He.tr = t; He.car = c; ok = 1; } if (!ok) He.fr = 0; /* wagon tramwaju: tramwaj_ruch.c */ }
   /* ktoś w drzwiach: konduktor czeka */
   for (int t = 0; t < Ko.R.nt; t++) {
     KxrlTrain *q = &Ko.R.t[t]; q->hold = 0; if (q->state != KXRL_OPEN && q->state != KXRL_CLOSING) continue; float sd = door_side(t) ? 1.0f : -1.0f;
@@ -366,6 +373,7 @@ int kol_use(void) {
 const char *kol_prompt(void) { float x, z, y, h; int in; return Ko.lv && Mi && !W.seated && (He.fr || He.sta >= 0) && seat_find(&x, &z, &y, &h, &in) ? "Usiądź" : NULL; }
 const char *kol_info(void) {
   static char b[160]; if (!Ko.lv || !Mi) return NULL;
+  { const char *q = trm_info(); if (q) return q; }
   if (He.fr) { const KxrlTrain *q = &Ko.R.t[He.tr]; int n = kxrl_next(&Ko.R, He.tr); const KxrlLeg *l = &Ko.R.leg[q->leg]; if (q->at >= 0 && q->state != KXRL_RUN) { snprintf(b, sizeof b, "Stacja %s", Ko.sta[l->stop[q->at].id].name); return b; } if (n < 0) return NULL; snprintf(b, sizeof b, "Kierunek %s  •  następna stacja %s", LEGN[q->leg], Ko.sta[l->stop[n].id].name); return b; }
   if (He.sta < 0) return NULL;
   static int ts = -1; static float eta[8], tw; static int leg[8], ne; if (fabsf(g_time - tw) > 0.3f || ts != He.sta * 2 + He.side) { /* najbliższe odjazdy z tej krawędzi */
@@ -377,13 +385,14 @@ const char *kol_info(void) {
 
 /* ---------------------------------------------------------------- rysowanie */
 void kol_dry(void) { /* przed klatką: dachy najbliższych wagonów zatrzymują deszcz */
-  r_dry_clear(); if (!Ko.lv || !Mi || g_wx.now.rain + g_wx.now.snow + g_wx.wet < 0.01f) return; float bd[R_NBOX]; KxrlPose bp[R_NBOX]; int n = 0;
+  r_dry_clear(); if (!Ko.lv || !Mi || g_wx.now.rain + g_wx.now.snow + g_wx.wet < 0.01f) return; float bd[R_NBOX]; KxrlPose bp[R_NBOX]; int n = 0, nt = 0;
   for (int t = 0; t < Ko.R.nt; t++) for (int c = 0; c < KO_NCAR; c++) {
     KxrlPose p; kxrl_car(&Ko.R, t, c, CLAMP(g_alpha, 0, 1), &p); float d = hypotf(p.x - W.px, p.z - W.pz); int k = n; if (d > 30) continue;
     while (k > 0 && bd[k - 1] > d) k--;
     if (k >= R_NBOX) continue;
     for (int q = n < R_NBOX ? n++ : R_NBOX - 1; q > k; q--) { bd[q] = bd[q - 1]; bp[q] = bp[q - 1]; } bd[k] = d; bp[k] = p;
   }
+  KxrlPose tp; for (int i = 0; n < R_NBOX && trm_dry(i, &tp); i++) { if (hypotf(tp.x - W.px, tp.z - W.pz) > 30) continue; r_dry_box(tp.x, tp.z, tp.yaw, TW_L - 0.06f, TW_IN + 0.02f, tp.y + 0.30f, tp.y + TW_TOP + 0.30f); if (++nt >= R_NBOX - n) break; }
   for (int i = 0; i < n; i++) r_dry_box(bp[i].x, bp[i].z, bp[i].yaw, KW_L - 0.02f, KW_IN + 0.015f, bp[i].y + 0.35f, bp[i].y + KW_TOP + 0.34f);
 }
 void kol_draw(void) {

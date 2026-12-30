@@ -882,6 +882,9 @@ float people_crowd(void);                 /* tłok o tej porze i w tej dzielnicy
 int people_rail_new(unsigned seed);       /* postać prowadzona przez kolej (kolej.c) */
 float people_rail_speed(int i);
 int people_rail_ok(int i);
+int people_on_track(float x, float z, float r);
+int cars_at(float x, float y, float z, float r, float dx, float dz, float *v);
+int cars_across(float x, float z, float t, float px, float pz, float fx, float fz);
 void people_rail_set(int i, V3 at, float yaw, int pose, int jump);
 int people_rail_at(int i, V3 *at, float *yaw);
 void weapons_dress(void);                                  /* rękawy bohatera po zmianie ubrania */

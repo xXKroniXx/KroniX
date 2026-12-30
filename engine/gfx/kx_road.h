@@ -42,6 +42,7 @@ typedef struct KxRoads {
   float *S; KxrPt *T;       /* droga i kierunek (uśredniony) w punktach */
   int *cell, *list; int cw, ch; float cs; /* siatka wyszukiwania: odcinki łamanych i skrzyżowania */
   short *br0;               /* pierwszy most odcinka albo -1 */
+  struct KxrRail *rail; int nrail; int *rail0; /* kawałki torów na odcinkach i skrzyżowaniach (kxr_rail) */
 } KxRoads;
 
 enum { KXR_NONE, KXR_ROAD, KXR_PARK, KXR_CROSS /* przejście dla pieszych */, KXR_JUNCTION, KXR_MEDIAN, KXR_WALK, KXR_SHOULDER };
@@ -52,7 +53,7 @@ typedef struct {
   short road, walk, curb, lawn, paint, med; uint32_t croad, cwalk, ccurb, clawn, cline, caxis;
   float uroad, uwalk;       /* skala tekstury na jednostkę */
   float lawnw;              /* szerokość pasa trawy między krawężnikiem a chodnikiem (0 = brak) */
-  uint8_t tram, zebra, wear; /* tory; pasy: 0 brak, 1 dwie linie, 2 zebra; wear: zużycie 0..255 */
+  uint8_t tram, zebra, wear; /* tory: ustawia silnik tam, gdzie leżą szyny; pasy: 0 brak, 1 dwie linie, 2 zebra; wear: zużycie 0..255 */
   uint8_t detail;           /* ślady życia na jezdni: łaty, pęknięcia, studzienki, kratki, olej (0 = brak, 255 = stara, połatana ulica) */
   short rail, setts; uint32_t csetts; /* stal szyn i studzienek; bruk w torowisku (0 = szyny wprost w jezdni) */
 } KxrStyle;
@@ -73,6 +74,10 @@ const KxrBridge *kxr_bridge(const KxRoads *r, int e, float s);
 /* ruch */
 int kxr_lanes(const KxRoads *r, int e);      /* pasy w jedną stronę (co najmniej 1) */
 float kxr_tram_off(const KxRoads *r, int e);  /* oś toru tramwajowego od osi ulicy */
+/* szyny w jezdni: gra podaje oś toru gęstymi punktami (x, z co stride liczb), a silnik sam dzieli ją na odcinki i skrzyżowania i kładzie bruk ze szynami dokładnie na ich
+ * nawierzchni. Zwraca, ile punktów wypadło poza jezdnią (0 = tor cały na ulicy). Wołać po kxr_init, przed kxr_emit. */
+int kxr_rail(KxRoads *r, const float *p, int stride, int n, int closed);
+int kxr_has_rail(const KxRoads *r, int e);   /* 1 = w odcinku leżą szyny */
 float kxr_lane_off(const KxRoads *r, int e, int lane); /* 0 = przy osi */
 void kxr_lane(const KxRoads *r, int e, int dir, int lane, float s, float *x, float *y, float *z, float *dx, float *dz); /* s od początku w kierunku jazdy */
 typedef struct { float p[4][2], len; float s[17]; short e, ne; uint8_t dir, nd; float y0, y1; } KxrTurn;

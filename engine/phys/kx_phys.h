@@ -44,6 +44,7 @@ typedef struct {
   int hitStatic;   /* uderzenie w świat statyczny w ostatnim kroku */
   int touching;    /* w bieżącym podkroku miała kontakt */
   V3 F, T;         /* siły i momenty zebrane do najbliższego kroku */
+  int walkIn;      /* kxp_push_sphere ją pomija: ludzie mogą wejść do środka, a ściany i podłogi liczy gra (wagon, prom, winda) */
   unsigned noCollide; /* bryły z tym samym niezerowym kluczem nie zderzają się ze sobą */
   float buoy, trim, wet;      /* wyporność całej bryły w ciężarach (0 = domyślna 1,6; poniżej 1 tonie), przewaga przodu -1..1; wet: jaka część jest pod wodą */
   int tag;
