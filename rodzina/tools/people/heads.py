@@ -78,11 +78,11 @@ def hair_region(kind):
     """odległość od brzegu owłosienia (dodatnia wewnątrz) na rozwinięciu głowy wzorcowej: linia włosów, bokobrody i obrys ucha"""
     c = canon()
     ye, R = c['ye'], 0.043
-    low = {'men': [(0, .0390), (.30, .0395), (.46, .0385), (.56, .0325), (.61, .0190), (.65, .0050), (.70, -.0090), (.76, -.0140)],
-           'peak': [(0, .0365), (.14, .0385), (.36, .0440), (.52, .0400), (.61, .0230), (.66, .0060), (.71, -.0090), (.76, -.0140)],
-           'old': [(0, .0430), (.16, .0445), (.38, .0510), (.54, .0470), (.65, .0290), (.70, .0070), (.75, -.0090), (.79, -.0125)],
+    low = {'men': [(0, .0368), (.16, .0374), (.32, .0405), (.46, .0425), (.57, .0395), (.64, .0300), (.68, .0170), (.705, .0040), (.725, -.0070), (.76, -.0165), (.84, -.0200)],
+           'peak': [(0, .0335), (.12, .0365), (.28, .0440), (.45, .0480), (.58, .0430), (.65, .0310), (.685, .0170), (.71, .0040), (.73, -.0070), (.765, -.0165), (.84, -.0200)],
+           'old': [(0, .0430), (.16, .0455), (.34, .0530), (.52, .0550), (.63, .0470), (.69, .0300), (.72, .0140), (.74, .0000), (.77, -.0120), (.84, -.0175)],
            'women': [(0, .0350), (.33, .0338), (.50, .0290), (.60, .0180), (.66, .0025), (.72, -.0135), (.78, -.0185)]}
-    low['bald'] = [(0, .0700), (.70, .0700), (.74, -.0050), (.79, -.0105)]
+    low['bald'] = [(0, .0700), (.74, .0700), (.79, -.0050), (.86, -.0125)]
     nape = [(1.44, -.0150), (1.50, -.0215), (1.75, -.0305), (2.10, -.0385), (2.50, -.0425), (3.1416, -.0435)]
     T = np.array(low[kind] + nape)
     h = 0.0005
@@ -102,6 +102,28 @@ def hair_region(kind):
         aa = np.abs(np.arctan2(P[:, 0], P[:, 2] - 0.012))
         return map_coordinates(D, [(P[:, 1] - ye - y[0]) / h, aa * R / h], order=1, mode='nearest')
     return f
+
+
+PAIR = {'incr': 'decr', 'up': 'down', 'in': 'out', 'forward': 'backward', 'forward_': 'x', 'compress': 'uncompress', 'concave': 'convex'}
+NEG = {v: k for k, v in PAIR.items()}
+
+# męska twarz epoki: ciężki łuk brwiowy tuż nad okiem, długi prosty nos, wydatne kości policzkowe, mocna żuchwa, wąskie usta
+MAN = {'eyes/lr-eye-scale-decr': .30, 'eyes/lr-eye-height1-decr': .20, 'eyes/lr-eye-height2-decr': .28, 'eyes/lr-eye-height3-decr': .16, 'eyes/lr-eye-eyefold-down': .45,
+       'eyebrows/eyebrows-trans-down': .50, 'eyebrows/eyebrows-trans-forward': .55, 'forehead/forehead-scale-vert-decr': .25, 'forehead/forehead-nubian-incr': .15,
+       'nose/nose-scale-vert-incr': .42, 'nose/nose-scale-depth-incr': .30, 'nose/nose-hump-incr': .15, 'nose/nose-point-down': .08, 'nose/nose-width1-decr': .10,
+       'chin/chin-bones-incr': .45, 'chin/chin-width-incr': .25, 'chin/chin-prominent-incr': .32, 'chin/chin-height-incr': .16,
+       'cheek/lr-cheek-bones-incr': .50, 'cheek/lr-cheek-inner-decr': .22, 'cheek/lr-cheek-volume-decr': .22,
+       'mouth/mouth-upperlip-volume-decr': .28, 'mouth/mouth-lowerlip-volume-decr': .10, 'mouth/mouth-scale-horiz-incr': .12, 'neck/neck-scale-horiz-incr': .25, 'neck/neck-scale-depth-incr': .20}
+
+
+def blend_shapes(det, add, k=1.0):
+    """dodaje kształty ze znakiem: „szerzej” i „węziej” tej samej cechy znoszą się zamiast nakładać"""
+    for q, w in add.items():
+        stem, e = q.rsplit('-', 1)
+        o = PAIR.get(e, NEG.get(e))
+        v = det.pop(q, 0) - det.pop(f'{stem}-{o}', 0) + w * k
+        if abs(v) > 1e-3:
+            det[q if v > 0 else f'{stem}-{o}'] = abs(v)
 
 
 class Head:
@@ -129,6 +151,9 @@ class Head:
         det['mouth/mouth-angles-up'] = det.pop('mouth/mouth-angles-down', 0) * 0.2 + max(det.get('mouth/mouth-angles-up', 0), 0.24)  # spokojne, nie opadające kąciki
         x = det.pop('mouth/mouth-scale-horiz-incr', 0) - det.pop('mouth/mouth-scale-horiz-decr', 0) - 0.18  # węższe usta
         det['mouth/mouth-scale-horiz-' + ('incr' if x > 0 else 'decr')] = abs(x)
+        if look['sex'] > 0.5 and look['old'] > -0.2:
+            det['mouth/mouth-angles-up'] = det.get('mouth/mouth-angles-up', 0) * 0.45  # twarz w spoczynku nie uśmiecha się sama
+            blend_shapes(det, MAN, look.get('man', 1.0))
         for k, w in look.get('detail', {}).items():
             stem = k.rsplit('-', 1)[0]
             for q in [q for q in det if q.rsplit('-', 1)[0] == stem]:
@@ -303,9 +328,9 @@ class Head:
         self.hair_shell(D, thick, uvf, rise=0.55, fade=0.0060)
 
     def strands(self, sweep=0.0, scale=9.0):
-        """UV wzdłuż pasm: bieguny przy uszach, więc włosy biegną od czoła do karku; sweep obraca czesanie na bok"""
-        ye = self.c['ye']
-        o = np.array([0, ye + 0.004, 0.0])
+        """UV wzdłuż pasm: bieguny schowane pod małżowinami uszu, więc włosy biegną od czoła do karku i opływają ucho; sweep obraca czesanie na bok"""
+        E = self.c['P'][self.c['ear']]
+        o = np.array([0, E[:, 1].mean() + 0.003, E[:, 2].mean() + 0.003])
 
         def f(K):
             d = K - o
@@ -327,7 +352,7 @@ class Head:
             return np.where(d > -0.0022, np.minimum(thick(K), 0.0005 + rise * np.maximum(d, 0)), -0.004)
         self.shell(field, uvf, sub=1, lods=(None, 900, 170), sh=lambda K, t: 0.66 + 0.34 * smooth(0.0, 0.004, t), ed=lambda K, t: 1 - D(K) / fade, plain=True)
         self.shell(lambda K: np.where(D(K) > 0.0008, field(K) + outer, -0.004), lambda K: uvf(K) * [1.13, 1.0] + [0.37, 0.21], sub=1, lods=(None, None, None), sh=lambda K, t: 0.98 + 0 * t,
-                   ed=lambda K, t: np.maximum(0.52, 1.10 - D(K) / (fade * 1.3)), plain=True)
+                   ed=lambda K, t: np.maximum(0.44, 1.10 - D(K) / (fade * 1.3)), plain=True)
 
     def skull(self, na=144, nt=96):
         """gładka czaszka bez małżowin: odległość od środka głowy w funkcji kierunku (azymut, kąt od pionu)"""
@@ -437,6 +462,17 @@ class Head:
             a2 = az + 0.05 * np.sin(p * 5 + sg) * smooth(0, 0.3, p)
             P[n1:, j] = np.c_[np.sin(a2) * r2, y2, O[2] + np.cos(a2) * r2]
             S_[:, j] = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, j], axis=0), axis=1))]
+        if style != 'bun':  # przednie pasmo nie odstaje jak ściana: spływa po skroni i policzku, falą do przodu i z powrotem
+            md = np.minimum(nuv, TAU - nuv)[None]
+            f = np.r_[np.zeros(n1 - 4), np.linspace(0, 1, n2 + 4)][:, None]
+            az = np.arctan2(P[..., 0], P[..., 2] - O[2])
+            wv = (0.13 * np.sin(np.pi * np.clip(f * 1.25, 0, 1)) - 0.16 * smooth(0.65, 1.0, f)) * (1 - smooth(0.0, 0.60, md))
+            rh = np.hypot(P[..., 0], P[..., 2] - O[2]); a2 = az - np.sign(az) * wv
+            Q = np.stack([np.sin(a2) * rh, P[..., 1], O[2] + np.cos(a2) * rh], 2)
+            v_ = Q - O; l_ = np.linalg.norm(v_, axis=2); u_ = v_ / l_[..., None]
+            near = rad(u_) + 0.0016 + 0.0070 * smooth(0.02, 0.45, md)
+            k = (1 - smooth(0.12, 0.62, md)) * smooth(0.0, 0.25, f) * smooth(ye - 0.060, ye - 0.042, Q[..., 1])
+            P = O + u_ * (l_ * (1 - k) + np.minimum(l_, near) * k)[..., None]
         # grzbiety fal biegną w poprzek pasm, równo dookoła głowy
         for _ in range(2):
             P[:, 1:-1] = P[:, 1:-1] * 0.5 + (P[:, 2:] + P[:, :-2]) * 0.25
@@ -458,6 +494,10 @@ class Head:
             P[..., 0] *= q; P[..., 2] = hz - 0.002 + (P[..., 2] - hz + 0.002) * q
             N = grid_normals(P, False)
             N = N if (N * (P - O)).sum() > 0 else -N
+        # włosy nigdy nie schodzą pod skórę głowy, także w dolinach fal
+        v_ = P - O; l_ = np.linalg.norm(v_, axis=2); u_ = v_ / l_[..., None]
+        need = (rad(u_) + 0.0021 * smooth(0.05, 0.30, mid) * smooth(0.0, 0.010, S_) - 0.0002 - l_) * (np.arange(nv_) < n1 + (n2 if style == 'bun' else 3))[:, None]
+        P = P + u_ * np.maximum(need, 0)[..., None]
         lat = 0.0062 * amp * np.cos(phase / 2) * sgn
         U = nuv[None] * 0.060 * 9 * np.interp(S_, [0, 0.02, 0.06], [0.55, 0.85, 1.0]) + lat * 9
         V = S_ * 3.1
@@ -524,23 +564,30 @@ class Head:
         return ye - 0.0372, 0.0150
 
     def mustache(self, style='chevron'):
+        """wąsy: od nosa do wargi, cienkie na brzegach, rozchodzą się na pojedyncze włosy; włos rośnie w dół i na boki"""
         ym, _ = self.lipline()
-        y0 = ym + 0.0052
-        S = {'chevron': (0.0170, 0.0043, 0.0030, 0.0020), 'pencil': (0.0150, 0.0015, 0.0012, 0.0008), 'walrus': (0.0200, 0.0056, 0.0056, 0.0030), 'handle': (0.0230, 0.0036, 0.0014, 0.0024)}[style]
+        # pół szerokości, góra i dół pośrodku, opadanie góry i dołu przy końcach, grubość
+        w, top, bot, ft, fb, th = {'chevron': (0.0190, 0.0112, 0.0036, 0.0088, 0.0046, 0.0019), 'pencil': (0.0165, 0.0064, 0.0042, 0.0040, 0.0024, 0.0009),
+                                   'walrus': (0.0215, 0.0118, 0.0014, 0.0112, 0.0082, 0.0030), 'handle': (0.0215, 0.0106, 0.0044, 0.0064, 0.0018, 0.0019)}[style]
+
+        def q_(K):
+            x, y = np.abs(K[:, 0]), K[:, 1] - ym
+            e = x / w
+            hi, lo = top - ft * e ** 1.7 - 0.0016 * gauss(x, 0.0022), bot - fb * e ** 2.0
+            mid = np.maximum((hi - lo) / 2, 0.0004)
+            q = np.minimum(hi - y, y - lo) / mid
+            return np.minimum(q, (1 - e) * 4) - 0.42 * gauss(x, 0.0008)
 
         def field(K):
-            x = np.abs(K[:, 0])
-            c = y0 - (S[2] + 0.002) * (x / S[0]) ** 2 + (0.0045 * smooth(0.013, 0.024, x) if style == 'handle' else 0) + (0.0012 if style == 'pencil' else 0)
-            w = S[1] * np.sqrt(np.clip(1 - (x / S[0]) ** 3, 0.0, 1))
-            q = (w - np.abs(K[:, 1] - c)) / S[1]
-            q = np.where(x < 0.0010, q - 0.35, q)
-            t = ramp(S[3], q * S[1], 0.95)
-            return np.where((K[:, 2] > 0.04) & (x < S[0] + 0.004), t, -0.004)
-        uvf = lambda K: np.c_[np.abs(K[:, 0]) * 5.0 + (K[:, 1] - y0) * 1.5, (K[:, 1] - y0) * 3.0 + np.abs(K[:, 0])]
+            q = q_(K)
+            return np.where((K[:, 2] > 0.04) & (np.abs(K[:, 0]) < w + 0.004), np.where(q > -0.25, 0.0002 + th * smooth(0.0, 0.9, q) ** 0.8, -0.004), -0.004)
 
-        def bone(K):  # wąsy należą do górnej wargi
-            return one(len(K), HEAD)
-        self.shell(field, uvf, sub=1, lods=(None, 90, None), bone=bone, face=True, ed=lambda K, t: np.maximum(0.60 - t / (S[3] * 0.62), 0.38 if style == 'pencil' else -0.5))
+        def uvf(K):
+            x, y = np.abs(K[:, 0]), K[:, 1] - ym
+            c, s = np.cos(0.55), np.sin(0.55)
+            return np.c_[(x * c + y * s) * 9, (x * s - y * c) * 4 + 0.13 * (K[:, 0] > 0)]
+        self.shell(field, uvf, sub=2, lods=(None, 160, None), bone=lambda K: one(len(K), HEAD), face=True,  # wąsy należą do górnej wargi
+                   ed=lambda K, t: 1.0 - (0.95 if style == 'pencil' else 1.25) * smooth(-0.1, 0.75, q_(K)), sh=lambda K, t: 0.80 + 0.20 * smooth(0, 0.7, q_(K)))
 
     def beard(self, long=0.008):
         ye = self.c['ye']
@@ -631,42 +678,44 @@ class Head:
         ye = self.eye[1]
         yl = ye + 0.0325
         a, b, cz = self.hatfit(yl)
+        yf = lambda c: ye + 0.0250 + 0.0030 * c - 0.0045 * np.clip(-c, 0, 1)  # kapelusz siedzi nisko: z przodu tuż nad brwiami, z tyłu niżej, na potylicy
         a, b = a + 0.0046, b + 0.0046
         n0 = self.o.n
         th = np.linspace(0, TAU, 49)
         S, C = np.sin(th), np.cos(th)
         ring = lambda k, y, dx=0.0, dz=0.0: np.stack([S * (a * k + dx), np.broadcast_to(y, S.shape), cz + C * (b * k + dz)], 1)
         if kind == 'fedora':
-            H = 0.060
+            H = 0.0535
+            yl = yf(C)
             v = np.r_[np.linspace(0, 0.80, 9), 0.88, 0.94, 0.985, 1.0]
-            rows = []
-            for q in v:
-                k = 1.0 - 0.10 * q - 0.0 * q
-                y = yl + H * q
-                rows.append(ring(k, y))
+            taper = lambda q: 1.0 - 0.055 * q - 0.115 * q ** 2.2
+            rows = [ring(taper(q), yl + H * q) for q in v]
             last = rows[-1]
             for q in (0.93, 0.80, 0.60, 0.35, 0.02):  # denko
                 r = last.copy(); r[:, 0] *= q; r[:, 2] = cz + (r[:, 2] - cz) * q
-                r[:, 1] += 0.0045 * np.sqrt(max(0, 1 - q ** 2))
+                r[:, 1] = r[:, 1] * q ** 0.5 + r[:, 1].mean() * (1 - q ** 0.5) + 0.0045 * np.sqrt(max(0, 1 - q ** 2))
                 rows.append(r)
             P = np.array(rows)
             x, z = P[..., 0], P[..., 2] - cz
-            up = smooth(yl + 0.020, yl + H, P[..., 1])
-            P[..., 1] -= 0.0190 * gauss(x, 0.017) * smooth(-0.075, -0.02, z) * up * (0.75 + 0.35 * smooth(-0.02, 0.05, z))  # wgniecenie wzdłuż
-            P[..., 1] += 0.0060 * smooth(0.0, 0.06, z) * up
-            pin = gauss(z - 0.043, 0.020) * smooth(yl + 0.024, yl + 0.054, P[..., 1])  # szczypnięcia z przodu
-            P[..., 0] *= 1 - 0.24 * pin
+            hh = P[..., 1] - yl
+            up = smooth(0.018, H, hh)
+            P[..., 1] -= 0.0165 * gauss(x, 0.015) * smooth(-0.075, -0.02, z) * up * (0.75 + 0.35 * smooth(-0.02, 0.05, z))  # wgniecenie wzdłuż
+            P[..., 1] += 0.0050 * smooth(0.0, 0.06, z) * up
+            pin = gauss(z - 0.043, 0.022) * smooth(0.020, 0.048, hh)  # szczypnięcia z przodu
+            P[..., 0] *= 1 - 0.30 * pin
+            P = self.cover(P, yl - 0.002, 0.0055)
             self.sheet(P, HATC, F_MAIN, lod=((1, 1), (2, 2), (4, 6)), uv=np.stack([th * 0.07 * np.ones((len(P), 1)), P[..., 1] + 0 * th], 2))
             w = np.r_[-0.03, np.linspace(0, 1, 7), 1.02]
-            Lb = 0.0335 + 0.0025 * np.abs(S)
-            Y = lambda q: yl + 0.0005 + (0.0130 * np.abs(S) ** 2.2 - 0.0100 * np.clip(C, 0, 1) ** 1.5 + 0.0080 * np.clip(-C, 0, 1) ** 2) * np.clip(q, 0, 1) ** 1.5
+            Lb = 0.0255 + 0.0030 * np.abs(S) + 0.0015 * np.clip(C, 0, 1)
+            Y = lambda q: yl + 0.0005 + (0.0085 * np.abs(S) ** 2.2 - 0.0115 * np.clip(C, 0, 1) ** 1.6 + 0.0075 * np.clip(-C, 0, 1) ** 2) * np.clip(q, 0, 1) ** 1.35
             up_ = np.array([np.stack([S * (a + Lb * q), Y(q) + 0.0011 * (0 if q > 1 else 1), cz + C * (b + Lb * q)], 1) for q in w])
             dn = np.array([np.stack([S * (a + Lb * q), Y(q) - 0.0011 * (0 if q > 1 else 1), cz + C * (b + Lb * q)], 1) for q in w[::-1]])
             self.sheet(up_, HATC, F_MAIN, up=(4, 1), lod=((1, 1), (2, 2), (3, 6)))
             self.sheet(dn, HATC, F_MAIN, up=(4, -1), lod=((1, 1), (2, 2), (3, 6)), sh=0.62)
-            bd = np.array([ring(1.0 - 0.10 * q / H, yl + q, 0.0016, 0.0016) for q in (0.0006, 0.0010, 0.0170, 0.0174)])
-            bd[0] = ring(1.0, yl + 0.0006); bd[3] = ring(1 - 0.10 * 0.0174 / H, yl + 0.0174)
+            bd = np.array([ring(taper(q / H), yl + q, 0.0016, 0.0016) for q in (0.0006, 0.0010, 0.0150, 0.0154)])
+            bd[0] = ring(1.0, yl + 0.0006); bd[3] = ring(taper(0.0154 / H), yl + 0.0154)
             self.sheet(bd, BANDC, F_FINE, lod=((1, 1), (1, 2), (3, 6)))
+            yl = float(yf(0.0))
             xk = a + 0.0022  # kokardka z lewej
             for d in (1, -1):
                 self.ball((xk, yl + 0.009, cz - 0.004 + d * 0.0075), (0.0026, 0.0070, 0.0078), BANDC, F_FINE, 8)
@@ -682,31 +731,34 @@ class Head:
                 rows = []
                 for q in v:
                     ph = q * np.pi * 0.5
-                    if q < 0.22:
-                        e = q / 0.22
-                        k, y = 1.0 + 0.17 * e ** 0.6, 0.0 + 0.012 * e
+                    if q < 0.26:
+                        e = q / 0.26
+                        k, y = 1.0 + 0.205 * np.sin(e * np.pi / 2), 0.010 * e ** 1.5
                     else:
-                        e = (q - 0.22) / 0.78 * np.pi / 2
-                        k, y = 1.17 * max(0.0, np.cos(e)) ** 0.72 + 0.004, 0.012 + 0.0290 * np.sin(e)
-                    k = k * (1 + 0.022 * np.abs(np.cos(th * 4)) * min(1, q * 3))
+                        e = (q - 0.26) / 0.74 * np.pi / 2
+                        k, y = 1.205 * max(0.0, np.cos(e)) ** 0.80 + 0.004, 0.010 + 0.0205 * np.sin(e) ** 0.9
+                    k = k * (1 - 0.020 * np.exp(-((((th * 4 / np.pi + 0.5) % 1) - 0.5) / 0.09) ** 2) * min(1, q * 3))  # szwy klinów
+                    k = k + 0.012 * np.sin(3 * th + 1.1 + 2 * q) * np.sin(np.pi * q) + 0.008 * np.sin(7 * th + 5 * q) * np.sin(np.pi * q)  # miękkie załamania
                     r = np.stack([S * a * k, np.full_like(S, yl - 0.004 + y), cz + C * b * k], 1)
                     rows.append(r)
                     del ph
                 P = np.array(rows)
                 z = P[..., 2] - cz
                 lift = smooth(yl, yl + 0.02, P[..., 1])
-                P[..., 2] += 0.010 * lift * smooth(-0.04, 0.07, z)
-                P[..., 1] -= (0.0085 * smooth(0.02, 0.085, z) + 0.004 * smooth(0.02, 0.08, np.abs(P[..., 0]))) * lift
-                P = self.cover(P, yl)
+                P[..., 2] += 0.013 * lift * smooth(-0.05, 0.07, z)  # główka zsuwa się na daszek
+                P[..., 1] -= (0.0120 * smooth(0.02, 0.085, z) + 0.005 * smooth(0.02, 0.08, np.abs(P[..., 0]))) * lift
+                P = self.cover(P, yl, 0.0040)
+                low = lambda z: 0.0070 * smooth(0.0, -0.075, z) + 0.0030  # z tyłu niżej, na potylicy
+                P[..., 1] -= low(P[..., 2] - cz) * (1 - 0.6 * lift)
                 self.sheet(P, HATC, F_MAIN, lod=((1, 1), (2, 2), (4, 6)))
-                self.sheet(np.array([ring(1.0, yl - 0.0075 + y, 0.0008, 0.0008) for y in (0, 0.0085)]), HATC, F_MAIN, lod=((1, 1), (1, 2), None), sh=0.85)
-                self.visor(a, b, cz, yl - 0.0035, 0.029, 0.0095, HATC, F_MAIN)
+                self.sheet(np.array([ring(1.0, yl - 0.0075 + y - low(C * b), 0.0008, 0.0008) for y in (0, 0.0085)]), HATC, F_MAIN, lod=((1, 1), (1, 2), None), sh=0.85)
+                self.visor(a, b, cz, yl - 0.0070, 0.030, 0.0100, HATC, F_MAIN)
                 self.ball((0, P[-1, :, 1].mean() - 0.0002, P[-1, :, 2].mean()), (0.0048, 0.0026, 0.0048), HATC, F_MAIN, 8)
         elif kind == 'police':
-            R = [(1.0, 0), (1.005, 0.0125), (1.09, 0.0165), (1.27, 0.0250), (1.295, 0.0275), (1.27, 0.0300), (1.12, 0.0322), (0.80, 0.0335), (0.02, 0.0340)]  # otok, szeroki talerz i miękko napięty wierzch
+            R = [(1.0, 0), (1.004, 0.0100), (1.09, 0.0132), (1.25, 0.0190), (1.285, 0.0212), (1.265, 0.0236), (1.12, 0.0252), (0.80, 0.0262), (0.02, 0.0266)]  # otok, szeroki talerz i miękko napięty wierzch
             P = np.array([ring(k, yl - 0.002 + y) for k, y in R])
-            P[2:, :, 1] += 0.0085 * smooth(-0.05, 0.09, P[2:, :, 2] - cz)
-            P = self.cover(P, yl)
+            P[2:, :, 1] += 0.0100 * smooth(-0.05, 0.09, P[2:, :, 2] - cz)
+            P = self.cover(P, yl, 0.0045)
             self.sheet(P, HATC, F_MAIN, lod=((1, 1), (1, 2), (2, 6)))
             self.visor(a, b, cz, yl - 0.001, 0.029, 0.0175, BLACK, F_LEATHER)
             self.sheet(np.array([ring(1.0, yl - 0.001 + y, 0.0014, 0.0014) for y in (0, 0.0045)]), BLACK, F_LEATHER, lod=((1, 1), None, None))
@@ -715,7 +767,7 @@ class Head:
             an = np.linspace(0, TAU, 17)
             rr = 0.0088 * (0.90 + 0.10 * np.cos(an * 6))
             for f, o in ((1.0, 0.0006), (0.9, 0.0030), (0.5, 0.0040), (0.0, 0.0048)):
-                star.append(np.stack([np.sin(an) * rr * f, yl + 0.0165 + np.cos(an) * rr * 1.25 * f, z + o + 0.0050 + 0.0062 * np.cos(an) * f], 1))
+                star.append(np.stack([np.sin(an) * rr * f, yl + 0.0150 + np.cos(an) * rr * 1.18 * f, z + o + 0.0045 + 0.0062 * np.cos(an) * f], 1))
             self.sheet(np.array(star), METAL, F_METAL, lod=((1, 1), (1, 2), None))
         elif kind == 'toque':
             R = [(1.0, -0.002), (1.02, 0.044), (1.04, 0.0445)]
@@ -752,28 +804,37 @@ class Head:
                 self.ball((a2 * 0.93 + 0.003, yk + 0.0058 * np.sin(an), cz2 + b2 * 0.38 + 0.0058 * np.cos(an)), (0.0030, 0.0043, 0.0043), BANDC, F_FINE, 6)
             self.ball((a2 * 0.93 + 0.0062, yk, cz2 + b2 * 0.38), 0.0030, METAL, F_FINE, 6)
         elif kind in ('bowler', 'brim'):  # melonik; damski kapelusz z rondem
-            H, wide = (0.050, 0.0185) if kind == 'bowler' else (0.040, 0.0330)
+            H, wide, rd = (0.050, 0.0185, 5.0) if kind == 'bowler' else (0.043, 0.0290, 3.2)
             rows = []
             for q in np.linspace(0, 1, 15):
                 e = q * np.pi / 2
-                rows.append(np.stack([S * a * (1.0 + 0.012 * np.sin(q * np.pi)) * (max(0.0, 1 - np.sin(e) ** 5.0) ** 0.42 + 0.004), np.full_like(S, yl + H * np.sin(e) ** 1.15), cz + C * b * (max(0.0, 1 - np.sin(e) ** 5.0) ** 0.42 + 0.004)], 1))
+                rows.append(np.stack([S * a * (1.0 + 0.012 * np.sin(q * np.pi)) * (max(0.0, 1 - np.sin(e) ** rd) ** 0.42 + 0.004), np.full_like(S, yl + H * np.sin(e) ** 1.15), cz + C * b * (max(0.0, 1 - np.sin(e) ** rd) ** 0.42 + 0.004)], 1))
             P = np.array(rows)
             if kind == 'brim':
-                P[..., 1] -= 0.0100 * gauss(P[..., 0], 0.016) * smooth(yl + 0.025, yl + 0.040, P[..., 1])
+                f = smooth(yl + 0.012, yl + 0.040, P[..., 1])  # miękki filc: niska, okrągła główka z jedną fałdą, zsunięta na bok
+                P[..., 0] -= 0.005 * f
+                P[..., 1] -= (0.0045 * gauss(P[..., 0] - 0.020, 0.020) + 0.0030 * np.sin(2 * th + 0.6) * smooth(1.0, 0.5, f)) * f
             self.sheet(P, HATC, F_MAIN, lod=((1, 1), (2, 2), (4, 6)))
             w = np.r_[-0.03, np.linspace(0, 1, 7), 1.02]
             if kind == 'bowler':
                 Y = lambda q: yl + 0.0005 + (0.0125 * np.abs(S) ** 2.0 - 0.0040 * np.abs(C) ** 1.5) * np.clip(q, 0, 1) ** 1.8
             else:
-                Y = lambda q: yl + 0.0005 + (0.0060 * np.clip(-S, 0, 1) - 0.0130 * np.clip(S, 0, 1) - 0.0075 * np.clip(C, 0, 1) + 0.004 * np.clip(-C, 0, 1)) * np.clip(q, 0, 1) ** 1.3
+                Y = lambda q: yl + 0.0005 + (0.0115 * smooth(-0.1, 0.9, S) - 0.0085 * smooth(0.0, 1.0, -S) - 0.0030 * np.clip(C, 0, 1) + 0.0060 * np.clip(-C, 0, 1) + 0.0016 * np.sin(5 * th + 0.8)) * np.clip(q, 0, 1) ** 1.7  # rondo zawinięte nad kwiatem, opuszczone po drugiej stronie
             up_ = np.array([np.stack([S * (a + wide * q), Y(q) + 0.0011 * (0 if q > 1 else 1), cz + C * (b + wide * q)], 1) for q in w])
             dn = np.array([np.stack([S * (a + wide * q), Y(q) - 0.0011 * (0 if q > 1 else 1), cz + C * (b + wide * q)], 1) for q in w[::-1]])
             self.sheet(up_, HATC, F_MAIN, up=(4, 1), lod=((1, 1), (2, 2), (3, 6)))
             self.sheet(dn, HATC, F_MAIN, up=(4, -1), lod=((1, 1), (2, 2), (3, 6)), sh=0.62)
             self.sheet(np.array([ring(1.004, yl + y, d, d) for y, d in ((0.0006, 0.0002), (0.0012, 0.0016), (0.0130, 0.0016), (0.0138, 0.0002))]), BANDC, F_FINE, lod=((1, 1), (1, 2), (3, 6)))
             if kind == 'brim':
-                for d in (1, -1):
-                    self.ball((a * 0.86, yl + 0.010, cz + b * 0.52 + d * 0.0095), (0.0040, 0.0085, 0.0098), BANDC, F_FINE, 8)
+                for q, (an, h, s) in enumerate(((0.98, 0.0135, 1.0), (1.26, 0.0105, 0.85), (0.74, 0.0085, 0.72))):  # róże z filcu przy wstążce
+                    c0 = np.array([np.sin(an) * (a + 0.0045), yl + h, cz + np.cos(an) * (b + 0.0045)])
+                    o = np.array([np.sin(an), 0.25, np.cos(an)]); o /= np.linalg.norm(o)
+                    u = np.cross([0, 1, 0], o); u /= np.linalg.norm(u); w_ = np.cross(o, u)
+                    for n_, R_, z_, pet in ((6, 0.0062, 0.0, 0.0044), (4, 0.0032, 0.0022, 0.0036)):
+                        for k in range(n_):
+                            x = k * TAU / n_ + q + z_ * 200
+                            self.ball(c0 + (u * np.cos(x) + w_ * np.sin(x)) * R_ * s + o * z_ * s, pet * s, BANDC, F_FINE, 6, sh=0.85 + 0.15 * (k & 1))
+                    self.ball(c0 + o * 0.0044 * s, 0.0026 * s, BANDC, F_FINE, 6, sh=0.7)
         elif kind == 'boater':  # słomkowy kanotier
             self.sheet(np.array([ring(k, yl + y) for k, y in ((1.0, 0), (1.0, 0.0285), (0.985, 0.0305), (0.5, 0.0310), (0.02, 0.0312))]), HATC, F_FINE, lod=((1, 1), (1, 2), (2, 6)))
             w = np.r_[-0.03, np.linspace(0, 1, 5), 1.01]

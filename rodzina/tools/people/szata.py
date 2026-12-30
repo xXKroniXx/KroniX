@@ -61,6 +61,13 @@ def cloth_body(t):
         for _ in range(14):
             for l in (0.55, -0.50):
                 P += ((A @ P) / d - P) * l * k
+        if getattr(t.b, 'build', 'm1')[0] != 'f':  # mięsień naramienny nie odznacza się spod wełny: rękaw spada z ramienia prosto
+            for s, (a, f) in enumerate(((ARM_L, FORE_L), (ARM_R, FORE_R))):
+                A = t.b.piv[a]; u = t.b.piv[f] - A; l = np.linalg.norm(u); u /= l
+                d = (P - A) @ u
+                v = P - A - d[:, None] * u
+                w = smooth(0.25, 0.85, t.arm[s]) * smooth(-0.030, 0.010, d) * smooth(0.120, 0.060, d)
+                P = P - v * (0.17 * w)[:, None]
         P = body.chest_cap(P, t.ysh, t.k)  # tkanina opiera się na bryle, nie na drobnych kształtach
         t.Ps = P
     return t.Ps
@@ -351,12 +358,15 @@ class Szata:
     def mark(self, legs=False):
         """zapamiętuje krój sprzed symulacji: wzór tkaniny biegnie potem razem z fałdami"""
         t, P, n = self.t, self.P, len(self.P)
-        cu = np.zeros((n, 4, 2))
+        cu = np.zeros((n, 5, 2))
         if legs:
             for s in (0, 1):
                 cu[:, 2 + s] = np.c_[np.arctan2(P[:, 0] * (1 - 2 * s) - self.hx, P[:, 2]) * 0.052 * (1 - 2 * s), P[:, 1]]
         else:
-            cu[:, 0] = cu[:, 1] = np.c_[self.arc(P), P[:, 1]]
+            a = self.arc(P)
+            cu[:, 0] = cu[:, 1] = np.c_[a, P[:, 1]]
+            h = np.interp(P[:, 1], self.ys[::-1], ((self.s[:, -1] - self.s[:, 0]) / 2)[::-1])  # plecy: osobny kawałek materiału, nitka prosta wzdłuż kręgosłupa, szew na boku
+            cu[:, 4] = np.c_[np.where(a < 0, -1, 1) * (np.abs(a) - h), P[:, 1]]
             for s in (0, 1):
                 v = P - self.c
                 cu[:, 2 + s] = np.c_[np.arctan2(v[:, 2], v[:, 0] * (1 - 2 * s)) * 0.036, -self.along]  # 0 = na zewnątrz, szew od środka
@@ -458,7 +468,7 @@ class Szata:
                 isl = 2 + (m[:, 0] < 0).astype(int)
             else:
                 k = lim[F].mean(1)
-                isl = np.where(k.max(1) > 0.5, 2 + (k[:, 1] > k[:, 0]), (m[:, 0] < 0).astype(int))
+                isl = np.where(k.max(1) > 0.5, 2 + (k[:, 1] > k[:, 0]), np.where((np.abs(cu[F, 0, 0]) > np.abs(cu[F, 4, 0]) * 1.1).all(1), 4, m[:, 0] < 0)).astype(int)
             uv = cu[F, isl[:, None]]
             if not legs:  # tył: a = +-połowa obwodu po właściwej stronie
                 bad = (isl < 2)[:, None] & (np.sign(uv[..., 0]) != (1 - 2 * isl)[:, None]) & (np.abs(uv[..., 0]) > 0.03)
@@ -496,7 +506,7 @@ class Szata:
             np.add.at(d, e[:, k], fc)
         d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
         n = len(i)
-        k = lim[i]; isl = np.where(k.max(1) > 0.5, 2 + (k[:, 1] > k[:, 0]), (R0[i, 0] < 0).astype(int))
+        k = lim[i]; isl = np.where(k.max(1) > 0.5, 2 + (k[:, 1] > k[:, 0]), np.where(np.abs(cu[i, 0, 0]) > np.abs(cu[i, 4, 0]) * 1.1, 4, R0[i, 0] < 0)).astype(int)
         uv = cu[i, isl]
         Q = np.r_[P[i], P[i] + d * 0.0006 - N[i] * lip * 0.5, P[i] - d * 0.0004 - N[i] * lip]
         NN = np.r_[(N[i] + d) / 1.414, d, (d - N[i]) / 1.414]
@@ -510,8 +520,9 @@ class Szata:
     def four(self, v):
         """cztery najsilniejsze kości punktu"""
         G = self.G[v].copy()
-        for a, b, q in ((LID, HEAD, 1), (JAW, HEAD, 1), (HEAD, NECK, 1), (NECK, CHEST, 0.88), (FOOT_L, SHIN_L, 1), (FOOT_R, SHIN_R, 1)):
-            G[:, b] += G[:, a] * q; G[:, a] *= 1 - q
+        for a, b in ((FOOT_L, SHIN_L), (FOOT_R, SHIN_R)):
+            G[:, b] += G[:, a]; G[:, a] = 0
+        G = self.t.stoi(self.P[v], G)
         o = np.argsort(-G, 1)[:, :5]
         g = np.take_along_axis(G, o, 1)
         w = np.maximum(g[:, :4] - g[:, 4:5], 0)

@@ -28,8 +28,9 @@ STAWY = [  # jeziorka i laguny: (nazwa, wielokąt, wygładzenie)
 ]
 NABRZEZE = [  # baseny portowe wycięte w brzegu: (x0, z0, x1, z1)
     (2330, 2420, 2420, 2446), (2336, 2480, 2420, 2506), (2350, 2544, 2430, 2570), (2236, 1346, 2300, 1440)]
-MOLA = [  # pomosty nad jeziorem: (nazwa, x0, z0, x1, z1)
-    ('Navy Pier', 2250, 1022, 2450, 1050), ('Molo North Shore', 2290, 300, 2350, 306), ('Falochron', 2316, 1330, 2322, 1452), ('Molo Jackson', 2280, 2120, 2350, 2127)]
+MOLA = [  # mola i falochrony: ląd z murem wysunięty w jezioro (nazwa, x0, z0, x1, z1, nawierzchnia środka, nawierzchnia brzegu, szerokość brzegu)
+    ('Navy Pier', 2240, 1018, 2452, 1050, ':', '=', 5), ('Molo North Shore', 2282, 299, 2350, 307, '=', '=', 0), ('Falochron', 2314, 1330, 2322, 1452, 'o', 'o', 0), ('Molo Jackson', 2262, 2119, 2352, 2128, '=', '=', 0)]
+PLACE = [(2240, 1010, 2268, 1058, ':')]  # utwardzone place: wejście na molo
 PLAZE = [(2210, 420, 2300, 690), (2230, 1880, 2330, 2170)]  # łagodny brzeg z piaskiem
 
 # ---------------------------------------------------------------- ulice

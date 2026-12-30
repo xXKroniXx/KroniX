@@ -33,9 +33,9 @@ static const char *const WALK[HG_COUNT] = {
   "walk_kid walk_teen", "walk_heavy walk_slow walk_stroll walk_plain", "walk_straight walk_proud walk_slow", "walk_casual walk_brisk walk_plain walk_heavy walk_normal", "walk_drunk walk_limp walk_sad"};
 static const char *const RUN[HG_COUNT] = {"run_normal run_jog run_fast", "run_normal run_fast", "run_jog", "run_jog", "run_jog run_panic", "run_jog", "run_fast", "run_jog", "run_normal run_fast", "run_normal run_jog", "run_jog"};
 static const char *const IDLE[HG_COUNT] = {
-  "idle_wait idle_shift idle_bus idle_wait2 idle_bus2 idle_hip2 idle_shift", "idle_strong idle_boss idle_wait idle_shift", "idle_boss idle_strong idle_shift",
-  "idle_shift idle_old idle_bus", "idle_lady idle_lady2 idle_fem idle_fold", "idle_fold idle_fem idle_shift", "idle_teen idle_wait", "idle_shift idle_wait idle_strong", "idle_strong idle_hip idle_shift",
-  "idle_wait idle_hip idle_bus idle_wait2", "idle_drunk idle_bus2"};
+  "idle_wait idle_shift idle_bus idle_wait2 idle_bus2 idle_shift idle_wait", "idle_wait idle_shift idle_bus idle_strong", "idle_shift hands_back idle_bus",
+  "idle_shift idle_old idle_bus", "idle_fem idle_wait idle_fold idle_bus idle_shift idle_lady", "idle_fold idle_fem idle_shift", "idle_teen idle_wait", "idle_shift idle_wait idle_bus", "idle_wait hands_back idle_shift idle_bus",
+  "idle_wait idle_bus idle_wait2 idle_shift", "idle_drunk idle_bus2"};
 static const char *const TALK[HG_COUNT] = {"talk_calm talk_explain talk_teach", "talk_explain talk_calm talk_argue", "talk_calm talk_teach", "talk_calm talk_explain", "talk_explain talk_calm", "talk_calm", "talk_explain",
   "talk_calm talk_explain", "talk_calm talk_teach", "talk_explain talk_calm", "talk_explain talk_upset"};
 static const char *const SIT[HG_COUNT] = {"sit_idle sit_rest sit_look sit_relax sit_lean", "sit_relax sit_look sit_rest", "sit_relax sit_look", "sit_rest sit_lean", "sit_cross sit_cross2 sit_look", "sit_cross sit_rest", "sit_idle",

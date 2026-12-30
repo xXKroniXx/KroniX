@@ -60,6 +60,8 @@ def woda():
         st.append((nm, q))
     for r in plan.NABRZEZE:
         d.rectangle([v * k for v in r], fill=1)
+    for m in plan.MOLA:
+        d.rectangle([m[1] * k, m[2] * k, m[3] * k - 1, m[4] * k - 1], fill=0)
     A = np.array(im).astype(bool)
     sd = (nd.distance_transform_edt(A) - nd.distance_transform_edt(~A)).astype(np.float32) / k
     sd = sd.reshape(H, k, W, k).mean((1, 3))  # pole na kaflach
@@ -219,6 +221,8 @@ def mur_maska(X, Z):
     m |= (X > 1270) & (X < 1760) & (Z >= 1100) & (Z < 1960)
     m |= (X > 2150) & (Z > 700) & (Z < 1760)
     m |= (X > 2280) & (Z > 2330)
+    for _, x0, z0, x1, z1, *_ in plan.MOLA:
+        m |= (X > max(x0, 2258) - 1) & (X < x1 + 9) & (Z > z0 - 9) & (Z < z1 + 9)
     return m
 
 
@@ -355,6 +359,12 @@ def ustaw_miejsca(D):
         if r:
             D.park.append(dict(x=r[0], z=r[1], w=r[2], d=r[3], n=r[4], id=id))
             D.zajmij(*r[:5], -len(D.park))
+    for m, x, z, w, d, st in mj.WPROST:  # domy tam, gdzie nie ma ulicy (mola): dokładnie w podanym miejscu
+        i = D.dodaj(x=float(x), z=float(z), w=w, d=d, n=np.array(STR[m['front']], float), fl=m['fl'], st=dz.ST[m['styl']], sg=dz.SG.get(m['szyld'], -1), kl=2 if m['kl'] is None else m['kl'], id=m['id'], cof=0)
+        kotw[m['id']] = ('b', i, m['nazwa'])
+    for id, x, z, w, d, f in mj.PARKINGI_WPROST:
+        D.park.append(dict(x=float(x), z=float(z), w=w, d=d, n=np.array(STR[f], float), id=id))
+        D.zajmij(x, z, w, d, D.park[-1]['n'], -len(D.park))
     for q, (x, z) in enumerate(mj.GOSPODARSTWA):
         r = wstaw('farma_%d' % (q + 1), x, z, 9, 9, None, 7.0, 60)
         if not r:
@@ -742,6 +752,22 @@ def kafle(R):
             q = siec.odcinek(e['pts'], dlugosci(e['pts']), 14, e['len'] - 14)
             d.line([tuple(v) for v in q], fill=1, width=max(1, int(m)))
     G[(np.array(im) > 0) & np.isin(G, (ord('.'), ord('+')))] = ord('"')
+    for _, x0, z0, x1, z1, sr, br, sz in plan.MOLA:  # pokład mola: deski przy brzegu, bruk w środku
+        q = np.zeros((H, W), bool)
+        q[z0:z1, x0:x1] = True
+        q &= (sd < 0.3) & (wk > 0.5)
+        G[q] = ord(br)
+        if sz:
+            q[:z0 + sz] = q[z1 - sz:] = False
+            q[:, x1 - sz:] = False
+            G[q] = ord(sr)
+        las[z0 - 2:z1 + 2, x0:x1 + 2] = 0
+    for x0, z0, x1, z1, c in plan.PLACE:
+        q = np.zeros((H, W), bool)
+        q[z0:z1, x0:x1] = True
+        q &= (sd < 0) & (wk > 0.3)
+        G[q] = ord(c)
+        las[q] = 0
     I = D.id.reshape(H, 2, W, 2)
     maxi = I.max((1, 3))
     G[(I > 0).sum((1, 3)) >= 2] = ord('U')

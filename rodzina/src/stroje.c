@@ -5,11 +5,11 @@
 typedef struct { const char *nazwa, *opis; short cena; u8 kl, gdzie; HumanStroj s; } Stroj; /* gdzie: 1 krawiec, 2 konfekcja, 4 najlepszy dom mody, 8 używane */
 #define C(h) (0xFF000000u | 0x##h)
 static const Stroj ST[] = {
-  {"Koszula robocza i kaszkiet", "Dla kogoś, kto zaczyna od zera.", 6, 0, 2 | 8, {"m1_shirt_", TOP_SHIRT, C(8A7E62), C(5A4A38), C(4A4038), C(8A7E62), C(5A4A38), C(3A2218), C(5E584E), C(3C362E), 'c', 5}},
-  {"Kamizelka i podwinięte rękawy", "Porządnie, choć bez marynarki.", 16, 1, 2 | 8, {"m1_vest_sleevesrolled_tiedFalse", TOP_VEST, C(3A342E), C(2A2420), C(4A4038), C(E4DED0), C(5A2A2A), C(3A2218), C(4A3E34), C(2E2620), 'c', 3}},
-  {"Używany garnitur", "Brązowy, po kimś wyższym. Łokcie jeszcze trzymają.", 28, 2, 2 | 8, {"m1_suit_", TOP_SUIT, C(5E4A38), C(46382A), C(5E4A38), C(E4DCCC), C(4A5A3A), C(3A2218), C(5A4636), C(2E2218), 'f', 3}},
+  {"Koszula robocza i kaszkiet", "Dla kogoś, kto zaczyna od zera.", 6, 0, 2 | 8, {"m1_shirt_", TOP_SHIRT, C(8A7E62), C(5A4A38), C(4A4038), C(8A7E62), C(5A4A38), C(3A2218), C(5E584E), C(3C362E), 'c', 5, 0.7f, 0.35f}},
+  {"Kamizelka i podwinięte rękawy", "Porządnie, choć bez marynarki.", 16, 1, 2 | 8, {"m1_vest_sleevesrolled_tiedFalse", TOP_VEST, C(3A342E), C(2A2420), C(4A4038), C(E4DED0), C(5A2A2A), C(3A2218), C(4A3E34), C(2E2620), 'c', 3, 0.45f, 0.15f}},
+  {"Używany garnitur", "Brązowy, po kimś wyższym. Łokcie jeszcze trzymają.", 28, 2, 2 | 8, {"m1_suit_", TOP_SUIT, C(5E4A38), C(46382A), C(5E4A38), C(E4DCCC), C(4A5A3A), C(3A2218), C(5A4636), C(2E2218), 'f', 3, 0.55f, 0.05f}},
   {"Prochowiec z paskiem", "Na deszcz i na kłopoty.", 48, 2, 1 | 2, {"m1_coat_beltedTrue", TOP_COAT, C(9A8458), C(7A6844), C(3A3A44), C(F0EEE8), C(24345A), C(1C1A22), C(55504A), C(2A2622), 'f', 1}},
-  {"Granatowy garnitur z kamizelką", "Dobra wełna, dobry krój. Tak wchodzi się do banku.", 90, 3, 1, {"m1_suit_threeTrue", TOP_SUIT, C(2C3244), C(1E2230), C(2C3244), C(EEEAE0), C(7A1E28), C(1C1A22), C(3A3430), C(161210), 'f', 2}},
+  {"Granatowy garnitur z kamizelką", "Dobra wełna, dobry krój. Tak wchodzi się do banku.", 90, 3, 1, {"m1_suit_threeTrue", TOP_SUIT, C(2C3244), C(1E2230), C(2C3244), C(EEEAE0), C(7A1E28), C(1C1A22), C(3A3430), C(161210), 'f', 1}},
   {"Dwurzędowy w prążek", "Szary, włoski krój. Ludzie ustępują miejsca.", 130, 3, 1 | 4, {"m1_suit_dblTrue", TOP_SUIT, C(3A3A42), C(26262C), C(3A3A42), C(F2F0EA), C(6A1A24), C(1C1A22), C(2E2E34), C(121014), 'f', 2}},
   {"Płaszcz z wielbłądziej wełny", "Miękki, ciepły i widać z daleka, że drogi.", 190, 4, 4, {"m1_coat_", TOP_COAT, C(A8865A), C(866A46), C(3A3A42), C(F2F0EA), C(5A1E2A), C(1C1A22), C(4A3628), C(1E1610), 'f', 1}},
   {"Czarny smoking", "Do opery, do kasyna i na własny jubileusz.", 260, 4, 4, {"m1_suit_threeTrue", TOP_SUIT, C(16161C), C(0C0C10), C(16161C), C(F6F4F0), C(0E0E12), C(100E12), C(16161A), C(08080A), 'f', 0}},

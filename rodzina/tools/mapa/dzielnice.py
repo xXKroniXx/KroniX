@@ -12,7 +12,7 @@ SZYLDY = ['bakery', 'deli', 'barber', 'pawn', 'hardware', 'laundry', 'tobacco', 
           'steakhouse', 'cafe', 'oyster', 'cafeteria', 'lunch', 'pierogi', 'ristorante', 'hats', 'menswear', 'gowns', 'furs', 'dimestore', 'drugs', 'butcher', 'fish', 'candy',
           'radio', 'furniture', 'photo', 'loans', 'dentist', 'funeral', 'dance', 'bowling', 'cinema', 'rialto', 'grand', 'lakeside', 'rooms', 'icecream', 'bicycles', 'locksmith',
           'gunsmith', 'cigars', 'newsstand', 'paint', 'plumber', 'saloon', 'winebar', 'gym', 'post', 'fire', 'school', 'union', 'depot', 'feed', 'general', 'roadhouse',
-          'autoparts', 'autosalon', 'usedcars', 'department', 'opera', 'museum', 'library', 'cityhall', 'court', 'exchange', 'brewery', 'lumber', 'icehouse', 'casket', 'toys', 'optician']
+          'autoparts', 'autosalon', 'usedcars', 'department', 'opera', 'museum', 'library', 'cityhall', 'court', 'exchange', 'brewery', 'lumber', 'pier', 'casket', 'toys', 'optician']
 SG = {n: i for i, n in enumerate(SZYLDY)}
 
 SKLEPY = {  # co się otwiera przy ulicach danej dzielnicy
@@ -106,6 +106,7 @@ DZIELNICE = [
     ('rynek', 'Riverside', [(170, 1040), (260, 1080), (320, 1170), (330, 1270), (276, 1270), (262, 1190), (220, 1120), (170, 1080)]),
     ('nic', 'Midway', P(566, 1960, 956, 2376)),
     ('nic', 'Hawthorne', P(0, 1810, 556, 2400)),
+    ('obrzeze', 'Navy Pier', P(2240, 996, 2456, 1060)),
 ]
 
 # ---------------------------------------------------------------- nawierzchnie i zieleń: (kafel, zadrzewienie 0-9, wielokąt)

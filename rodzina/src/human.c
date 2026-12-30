@@ -19,7 +19,7 @@ typedef struct {
   int top; uint32_t topc, top2, tie, shirt;
   uint32_t pants, shoes;
   int mustache, beard, build, longhair, child;
-  uint32_t tint; int cloth, group; /* przechodnie składani w grze: odcień skóry (mnożnik), wzór tkaniny 1..5, grupa ruchu */
+  uint32_t tint; int cloth, group; float wear, dirt; /* przechodnie składani w grze: odcień skóry (mnożnik), wzór tkaniny 1..5, grupa ruchu */
 } CharParam;
 
 #define C(r, g, b) (0xFF000000u | ((uint32_t)(r) << 16) | ((uint32_t)(g) << 8) | (uint32_t)(b))
@@ -31,7 +31,7 @@ typedef struct {
 static const CharParam CP[] = {
   /* name     skin hair         hat         hatc              band            top          topc              top2              tie               shirt             pants             shoes  must beard build long child */
   {"vincenzo",SK3, C(0x1c,0x16,0x14), HAT_FEDORA, C(0x3a,0x34,0x30), C(0x16,0x12,0x10), TOP_SUIT, C(0x2c,0x32,0x44), C(0x1e,0x22,0x30), C(0x7a,0x1e,0x28), C(0xee,0xea,0xe0), C(0x2c,0x32,0x44), BLK, 0,0,1,0,0},
-  {"don",     SK3, C(0xc0,0xc0,0xc8), HAT_NONE, 0,0, TOP_SUIT, C(0x1e,0x1c,0x24), C(0x10,0x10,0x16), C(0x8a,0x1e,0x28), C(0xf0,0xf0,0xf0), C(0x1e,0x1c,0x24), BLK, 1,0,2,0,0},
+  {"don",     SK3, C(0x46,0x42,0x42), HAT_NONE, 0,0, TOP_SUIT, C(0x24,0x24,0x2a), C(0x18,0x18,0x1c), C(0x6a,0x16,0x20), C(0xf0,0xee,0xe8), C(0x24,0x24,0x2a), BLK, 0,0,2,0,0},
   {"nico",    SK3, C(0x1a,0x16,0x14), HAT_FEDORA, C(0x3a,0x38,0x40), C(0x14,0x12,0x16), TOP_SUIT, C(0x6a,0x6a,0x72), C(0x4a,0x4a,0x52), C(0xd8,0xb0,0x30), C(0xf0,0xf0,0xf0), C(0x5a,0x5a,0x62), BLK, 0,0,1,0,0},
   {"lucia",   SK, C(0x16,0x12,0x14), HAT_NONE, 0,0, TOP_DRESS, C(0xa8,0x1e,0x30), C(0x7a,0x14,0x22), 0, 0, C(0xa8,0x1e,0x30), BLK, 0,0,0,1,0},
   {"sean",    SK, C(0xc8,0x5a,0x2a), HAT_FEDORA, C(0x1e,0x40,0x2c), C(0x0e,0x20,0x16), TOP_SUIT, C(0x1e,0x44,0x2e), C(0x14,0x30,0x20), C(0xe8,0xb0,0x30), C(0xf0,0xf0,0xf0), C(0x1e,0x44,0x2e), BLK, 0,0,1,0,0},
@@ -43,7 +43,7 @@ static const CharParam CP[] = {
   {"gliniarz3",SK, C(0x2a,0x1c,0x14), HAT_POLICE, C(0x18,0x1c,0x2c), C(0xb8,0xb8,0xc0), TOP_UNIFORM, C(0x1e,0x24,0x38), C(0x18,0x1d,0x2e), 0, C(0xb8,0xb8,0xc0), C(0x1b,0x20,0x32), BLK, 0,0,1,0,0},
   {"gliniarz4",SK, C(0x8a,0x5a,0x30), HAT_POLICE, C(0x18,0x1c,0x2c), C(0xb8,0xb8,0xc0), TOP_UNIFORM, C(0x1e,0x24,0x38), C(0x18,0x1d,0x2e), 0, C(0xb8,0xb8,0xc0), C(0x1b,0x20,0x32), BLK, 0,0,1,0,0},
   {"zbir",    SK, C(0x1a,0x16,0x14), HAT_FEDORA, C(0x1a,0x18,0x20), C(0x0a,0x0a,0x0e), TOP_SUIT, C(0x2a,0x28,0x32), C(0x1c,0x1a,0x22), C(0x1c,0x1a,0x22), C(0xd8,0xd8,0xd8), C(0x2a,0x28,0x32), BLK, 0,0,1,0,0},
-  {"zbir2",   SK, C(0xb8,0x6a,0x3a), HAT_CAP,    C(0x2a,0x4a,0x30), C(0x1a,0x30,0x20), TOP_VEST, C(0x8a,0x8a,0x92), C(0x3a,0x2e,0x24), 0, C(0xd8,0xd0,0xc0), C(0x4a,0x44,0x3e), BLK, 0,0,1,0,0},
+  {"zbir2",   SK, C(0x4a,0x3c,0x32), HAT_NONE, 0,0, TOP_SUIT, C(0x46,0x36,0x2a), C(0x34,0x28,0x20), 0, C(0xe4,0xde,0xd0), C(0x26,0x24,0x24), C(0x3a,0x22,0x16), 0,0,1,0,0, .cloth = 1},
   {"dokowiec",SK2, C(0x4a,0x30,0x20), HAT_CAP,   C(0x2a,0x3a,0x6a), C(0x1a,0x24,0x4a), TOP_SHIRT, C(0x9a,0x5a,0x3a), C(0x7a,0x44,0x2a), 0, 0, C(0x2a,0x32,0x5a), BLK, 0,1,2,0,0},
   {"bokser",  SK, C(0xc8,0x5a,0x2a), HAT_NONE, 0,0, TOP_BARE, SK, C(0xd8,0xa8,0x80), 0, 0, C(0x1e,0x6a,0x3a), BLK, 0,0,2,0,0},
   {"piekarz", SK, C(0x6a,0x44,0x2a), HAT_TOQUE,  C(0xf0,0xf0,0xf0), C(0xc8,0xc8,0xc8), TOP_APRON, C(0xf0,0xf0,0xf0), C(0xd8,0xd8,0xd8), 0, C(0xf0,0xf0,0xf0), C(0x4a,0x44,0x3e), BLK, 1,0,2,0,0},
@@ -56,13 +56,13 @@ static const CharParam CP[] = {
   {"mickey",  SK, C(0xb8,0x62,0x30), HAT_CAP,    C(0x4a,0x52,0x46), C(0x2e,0x34,0x2c), TOP_SHIRT, C(0x9a,0x92,0x84), C(0x74,0x6c,0x60), 0, 0, C(0x3a,0x38,0x3c), BLK, 0,0,1,0,0},
   {"kelner",  SK3, C(0x1a,0x16,0x14), HAT_NONE, 0,0, TOP_VEST, C(0xf0,0xf0,0xf0), C(0x1c,0x1a,0x22), C(0x1c,0x1a,0x22), C(0xf0,0xf0,0xf0), C(0x1c,0x1a,0x22), BLK, 0,0,0,0,0},
   {"helena",  SK, C(0xd8,0xd8,0xe0), HAT_SCARF,  C(0x6a,0x2a,0x6a), C(0x4a,0x1a,0x4a), TOP_DRESS, C(0x4a,0x3a,0x5a), C(0x36,0x28,0x44), 0, 0, C(0x4a,0x3a,0x5a), BLK, 0,0,0,0,0},
-  {"pan",     SK, C(0x5a,0x3a,0x28), HAT_FEDORA, C(0x6a,0x4a,0x30), C(0x3a,0x28,0x18), TOP_SUIT, C(0x7a,0x5a,0x3a), C(0x5a,0x42,0x2a), C(0x8a,0x1e,0x28), C(0xe8,0xe4,0xda), C(0x5a,0x42,0x2a), BLK, 0,0,1,0,0},
-  {"pani",    SK, C(0x5a,0x3a,0x28), HAT_CLOCHE, C(0x3a,0x5a,0x9a), C(0xe8,0xe0,0xd8), TOP_DRESS, C(0x4a,0x7a,0xc0), C(0x36,0x5a,0x96), 0, 0, C(0x4a,0x7a,0xc0), BLK, 0,0,0,1,0},
-  {"robotnik",SK2, C(0x1a,0x16,0x14), HAT_CAP,   C(0x5a,0x44,0x30), C(0x3a,0x2a,0x1e), TOP_SHIRT, C(0x3a,0x4a,0x6a), C(0x2a,0x36,0x4e), 0, 0, C(0x5a,0x44,0x30), BLK, 0,0,1,0,0},
+  {"pan",     SK, C(0x3a,0x2c,0x22), HAT_FEDORA, C(0x86,0x80,0x76), C(0x24,0x20,0x1e), TOP_SUIT, C(0x84,0x7c,0x70), C(0x6a,0x64,0x5a), C(0x4a,0x40,0x38), C(0xec,0xe8,0xde), C(0x84,0x7c,0x70), C(0x3a,0x26,0x1a), 0,0,1,0,0},
+  {"pani",    SK, C(0x5a,0x36,0x26), HAT_CLOCHE, C(0x54,0x1c,0x26), C(0x30,0x12,0x18), TOP_DRESS, C(0x6a,0x20,0x2e), C(0x5a,0x1a,0x26), 0, 0, C(0x6a,0x20,0x2e), C(0x24,0x16,0x16), 0,0,0,1,0},
+  {"robotnik",SK2, C(0x1a,0x16,0x14), HAT_CAP,   C(0x4c,0x44,0x3c), C(0x3a,0x2a,0x1e), TOP_SHIRT, C(0x8a,0x82,0x70), C(0x2a,0x36,0x4e), 0, 0, C(0x3c,0x46,0x58), C(0x3a,0x28,0x1c), 0,0,2,0,0, .cloth = 5},
   {"menel",   SK2, C(0x7a,0x7a,0x82), HAT_NONE, 0,0, TOP_COAT, C(0x5a,0x4a,0x3a), C(0x42,0x36,0x2a), 0, C(0x8a,0x8a,0x8a), C(0x3a,0x34,0x2e), BLK, 0,1,0,0,0},
-  {"mafioso", SK3, C(0x1a,0x16,0x14), HAT_FEDORA, C(0x4a,0x4a,0x52), C(0x1a,0x1a,0x1e), TOP_SUIT, C(0x16,0x14,0x1a), C(0x0e,0x0c,0x12), C(0xf0,0xf0,0xf0), C(0x2a,0x2a,0x30), C(0x16,0x14,0x1a), BLK, 0,0,1,0,0},
+  {"mafioso", SK3, C(0x1e,0x18,0x15), HAT_CAP, C(0x4a,0x46,0x40), C(0x34,0x30,0x2c), TOP_SUIT, C(0x46,0x3e,0x36), C(0x34,0x2e,0x28), C(0x2a,0x26,0x24), C(0xe8,0xe4,0xda), C(0x46,0x3e,0x36), C(0x32,0x20,0x16), 0,0,1,0,0},
   {"lucky",   SK3, C(0x1a,0x16,0x14), HAT_FEDORA, C(0x4a,0x2a,0x5a), C(0x1a,0x10,0x20), TOP_SUIT, C(0x5a,0x2e,0x6a), C(0x40,0x20,0x4c), C(0xe8,0xb0,0x30), C(0xf0,0xf0,0xf0), C(0x40,0x20,0x4c), BLK, 1,0,1,0,0},
-  {"bronek",  SK, C(0xb0,0xb0,0xb8), HAT_CAP,    C(0x6a,0x4a,0x30), C(0x4a,0x32,0x20), TOP_VEST, C(0x8a,0x6a,0x4a), C(0x5a,0x42,0x2a), 0, C(0xe8,0xe4,0xda), C(0x4a,0x40,0x38), BLK, 1,0,2,0,0},
+  {"bronek",  SK, C(0x8a,0x62,0x3c), HAT_CAP,    C(0x5a,0x4e,0x42), C(0x3a,0x32,0x2a), TOP_VEST, C(0x4e,0x46,0x3a), C(0x3a,0x32,0x2a), 0, C(0xc8,0xc0,0xae), C(0x3e,0x38,0x32), C(0x3a,0x28,0x1c), 0,0,2,0,0},
   {"zoska",   SK, C(0xe8,0xc0,0x60), HAT_NONE, 0,0, TOP_APRON, C(0xa8,0x2a,0x36), C(0xf0,0xf0,0xf0), 0, 0, C(0xa8,0x2a,0x36), BLK, 0,0,1,1,0},
   {"ksiadz",  SK, C(0x5a,0x5a,0x62), HAT_NONE, 0,0, TOP_CASSOCK, C(0x16,0x14,0x1a), C(0x0e,0x0c,0x12), 0, C(0xf0,0xf0,0xf0), C(0x16,0x14,0x1a), BLK, 0,0,1,0,0},
   {"mama",    SK3, C(0x8a,0x86,0x88), HAT_NONE, 0,0, TOP_DRESS, C(0x22,0x20,0x28), C(0x14,0x12,0x18), 0, 0, C(0x22,0x20,0x28), BLK, 0,0,1,1,0},
@@ -79,16 +79,24 @@ static const CharParam CP[] = {
   {"dolores", SK, C(0x14,0x10,0x10), HAT_NONE, 0,0, TOP_DRESS, C(0x6a,0x10,0x1a), C(0x4a,0x0a,0x12), 0, 0, C(0x6a,0x10,0x1a), BLK, 0,0,0,1,0},
   {"flapper", SK, C(0x2a,0x1a,0x10), HAT_CLOCHE, C(0x1a,0x6a,0x6a), C(0xe8,0xd0,0x60), TOP_DRESS, C(0xd8,0xb8,0x50), C(0xa8,0x88,0x30), 0, 0, C(0xd8,0xb8,0x50), BLK, 0,0,0,0,0},
   {"muzyk",   SK2, C(0x10,0x10,0x10), HAT_NONE, 0,0, TOP_SUIT, C(0x16,0x16,0x1c), C(0x0c,0x0c,0x10), C(0xe8,0xe8,0xe8), C(0xf0,0xf0,0xf0), C(0x16,0x16,0x1c), BLK, 1,0,1,0,0},
-  {"barman",  SK, C(0x3a,0x2a,0x1a), HAT_NONE, 0,0, TOP_VEST, C(0x1c,0x1a,0x22), C(0x14,0x12,0x18), C(0x8a,0x1e,0x28), C(0xf0,0xf0,0xf0), C(0x1c,0x1a,0x22), BLK, 1,0,1,0,0},
+  {"barman",  SK, C(0x24,0x1a,0x14), HAT_NONE, 0,0, TOP_VEST, C(0x1c,0x1a,0x1e), C(0x14,0x12,0x16), C(0x12,0x10,0x12), C(0xf0,0xee,0xe8), C(0x1c,0x1a,0x1e), BLK, 1,0,1,0,0},
   {"kessler", SK, C(0x4a,0x3a,0x2a), HAT_FEDORA, C(0x3a,0x3e,0x46), C(0x1a,0x1a,0x1e), TOP_COAT, C(0x4e,0x52,0x5a), C(0x3a,0x3e,0x46), C(0x1a,0x2a,0x4a), C(0xf0,0xf0,0xf0), C(0x2a,0x2e,0x36), BLK, 0,0,1,0,0},
   {"bokser2", SK2, C(0x1a,0x16,0x14), HAT_NONE, 0,0, TOP_BARE, SK2, C(0xb0,0x80,0x58), 0, 0, C(0x8a,0x1a,0x1a), BLK, 0,0,2,0,0},
   {"pan2",    SK, C(0x3a,0x2a,0x1c), HAT_FEDORA, C(0x5a,0x62,0x6e), C(0x22,0x26,0x2e), TOP_SUIT, C(0x5c,0x66,0x78), C(0x44,0x4c,0x5a), C(0x2a,0x4a,0x6a), C(0xf0,0xee,0xe8), C(0x5c,0x66,0x78), C(0x4a,0x2a,0x18), 1,0,2,0,0},
   {"pan3",    SK, C(0x4a,0x36,0x26), HAT_NONE, 0,0, TOP_VEST, C(0x6a,0x5e,0x44), C(0x4a,0x42,0x30), C(0x3a,0x5a,0x46), C(0xe8,0xe4,0xda), C(0x5a,0x50,0x3c), C(0x3a,0x22,0x16), 0,0,0,0,0},
   {"elegant", SK, C(0x9a,0x96,0x92), HAT_FEDORA, C(0x2a,0x28,0x2c), C(0x12,0x10,0x12), TOP_COAT, C(0xa8,0x86,0x5a), C(0x86,0x6a,0x46), C(0x5a,0x1e,0x2a), C(0xf2,0xf0,0xea), C(0x3a,0x3a,0x42), BLK, 1,0,1,0,0},
   {"pani2",   SK, C(0xd8,0xb0,0x68), HAT_NONE, 0,0, TOP_DRESS, C(0x3e,0x7a,0x5a), C(0x24,0x4a,0x36), 0, 0, C(0x3e,0x7a,0x5a), C(0x4a,0x2a,0x1a), 0,0,0,1,0},
-  {"pani3",   SK3, C(0x1c,0x14,0x12), HAT_CLOCHE, C(0x6a,0x22,0x32), C(0xe0,0xc8,0xa8), TOP_DRESS, C(0xb8,0x8a,0x6a), C(0x6a,0x22,0x32), 0, 0, C(0xb8,0x8a,0x6a), C(0x5a,0x1e,0x28), 0,0,0,0,0},
-  {"robotnik2",SK, C(0xa8,0x7a,0x44), HAT_CAP, C(0x6a,0x62,0x56), C(0x4a,0x42,0x38), TOP_SHIRT, C(0xb8,0xae,0x98), C(0x9a,0x90,0x7c), 0, 0, C(0x3a,0x4e,0x74), C(0x4a,0x30,0x1c), 0,0,2,0,0},
+  {"pani3",   SK3, C(0x1c,0x14,0x12), HAT_CLOCHE, C(0x2e,0x3a,0x40), C(0x1c,0x24,0x28), TOP_DRESS, C(0x34,0x46,0x4c), C(0xd8,0xd0,0xc0), 0, 0, C(0x34,0x46,0x4c), C(0x2a,0x1c,0x18), 0,0,0,0,0},
+  {"robotnik2",SK, C(0x5a,0x44,0x32), HAT_CAP, C(0x50,0x4a,0x44), C(0x3a,0x34,0x30), TOP_SHIRT, C(0x7c,0x7c,0x78), C(0x5a,0x5a,0x58), 0, 0, C(0x3a,0x4a,0x66), C(0x3a,0x28,0x1c), 0,0,1,0,0, .cloth = 5},
   {"marynarz",SK, C(0x5a,0x3a,0x28), HAT_CAP, C(0x1a,0x22,0x3a), C(0x10,0x14,0x22), TOP_COAT, C(0x1a,0x22,0x3a), C(0x10,0x14,0x22), 0, C(0xe8,0xe8,0xe8), C(0x1a,0x1a,0x22), BLK, 0,1,2,0,0},
+  /* nowa fabuła */
+  {"wujek",   SK3, C(0x46,0x3e,0x3a), HAT_FEDORA, C(0x4a,0x3a,0x2e), C(0x24,0x1a,0x14), TOP_COAT, C(0x6e,0x56,0x3e), C(0x52,0x40,0x2e), C(0x6a,0x1a,0x24), C(0xf0,0xec,0xe2), C(0x34,0x30,0x32), C(0x3a,0x20,0x14), 1,0,1,0,0, .cloth = 3},
+  {"wujek_w", SK3, C(0x46,0x3e,0x3a), HAT_NONE, 0,0, TOP_VEST, C(0x4a,0x3c,0x30), C(0x36,0x2c,0x24), C(0x4e,0x1c,0x20), C(0xe8,0xe2,0xd4), C(0x42,0x38,0x30), C(0x3a,0x20,0x14), 1,0,1,0,0, .cloth = 4},
+  {"tessa",   SK, C(0x3a,0x26,0x1c), HAT_NONE, 0,0, TOP_DRESS, C(0x4a,0x5c,0x52), C(0xd8,0xd2,0xc4), 0, 0, C(0x4a,0x5c,0x52), C(0x3a,0x24,0x1a), 0,0,0,1,0},
+  {"sandro",  SK3, C(0x18,0x14,0x12), HAT_NONE, 0,0, TOP_SUIT, C(0x36,0x3e,0x4e), C(0x26,0x2c,0x38), C(0x7a,0x24,0x2a), C(0xf0,0xee,0xe8), C(0x36,0x3e,0x4e), C(0x6a,0x34,0x1a), 0,0,0,0,0, .cloth = 2},
+  {"tom",     SK, C(0x7a,0x58,0x36), HAT_NONE, 0,0, TOP_SUIT, C(0x4c,0x4a,0x3a), C(0x38,0x36,0x2a), 0, C(0xd0,0xc8,0xb4), C(0x3a,0x34,0x2c), C(0x3a,0x28,0x1c), 0,0,1,0,0, .cloth = 4},
+  {"hale",    SK, C(0x4a,0x46,0x46), HAT_FEDORA, C(0x20,0x22,0x28), C(0x10,0x10,0x12), TOP_COAT, C(0x22,0x26,0x30), C(0x18,0x1a,0x20), C(0x46,0x48,0x50), C(0xf2,0xf0,0xec), C(0x26,0x26,0x2a), BLK, 0,0,1,0,0, .cloth = 1},
+  {"polityk", SK, C(0x2e,0x24,0x1e), HAT_NONE, 0,0, TOP_SUIT, C(0x40,0x34,0x2c), C(0x30,0x26,0x20), C(0x5e,0x2a,0x1e), C(0xee,0xea,0xe0), C(0x40,0x34,0x2c), C(0x2a,0x1a,0x12), 1,0,1,0,0, .cloth = 1},
 };
 #define NCP ((int)(sizeof(CP) / sizeof(CP[0])))
 #define NVAR 96              /* tylu różnych przechodniów naraz w pamięci karty */
@@ -102,7 +110,7 @@ static const CharParam *cparam(int t) { return t == dressT ? &DP : t < NCP ? &CP
  * tej samej budowy ciała. Wierzchołek niesie numer SLOTU (skóra, marynarka, krawat...), a barwy daje tabela CP.
  * Zapis: u32 rozmiar, potem zlib: "LUD1", u32 nH, nStroje, nPostacie; kolumny różnicowe (u16 najpierw młodsze bajty). */
 #define PQ (1.0f / 24000.0f)
-typedef struct { int nv; int16_t *pos, *uv; int8_t *nrm; uint8_t *slot, *fab, *sh, *b0, *b1, *b2, *w2, *ed, *s4; uint16_t *ix[3]; int ni[3]; } Part; /* b0: kość z pliku (wybór części), s4: trzecia i czwarta kość z wagami */
+typedef struct { int nv; int16_t *pos, *uv; int8_t *nrm; uint8_t *slot, *fab, *lay, *sh, *b0, *b1, *b2, *w2, *ed, *s4; uint16_t *ix[3]; int ni[3]; } Part; /* b0: kość z pliku (wybór części), s4: trzecia i czwarta kość z wagami */
 typedef struct { char key[49]; V3 piv[NBONES]; Part p; float boot, bootW, lap; } Outfit;
 /* kości skóry: 24 ciała, półobroty 12 stawów, skręt przedramion (w połowie i przy nadgarstku), gałki oczne, palce lewe i prawe (15 kości i 15 półobrotów) */
 enum { B_HALF = NBONES, B_TWIST = 36, B_EYE_L = 40, B_EYE_R, B_FING_L = 42, B_FING_R = 72, NSKIN = 102 }; /* w pliku palce zaczynają się od 40 (bez oczu) */
@@ -144,6 +152,7 @@ static void rd_part(Part *p) {
   int n = p->nv = (int)rd32();
   p->pos = (int16_t *)rd16(n, 3); p->nrm = (int8_t *)rd8(n, 3); p->uv = (int16_t *)rd16(n, 2);
   p->slot = (uint8_t *)rd8(n, 1); p->fab = (uint8_t *)rd8(n, 1); p->sh = (uint8_t *)rd8(n, 1);
+  p->lay = (uint8_t *)malloc((size_t)n + 1); for (int i = 0; i < n; i++) { p->lay[i] = p->fab[i] >> 4; p->fab[i] &= 15; } /* starszy półbajt: kolejność warstwy ubrania */
   p->b1 = (uint8_t *)rd8(n, 1); p->b2 = (uint8_t *)rd8(n, 1); p->w2 = (uint8_t *)rd8(n, 1); p->ed = (uint8_t *)rd8(n, 1);
   p->s4 = (uint8_t *)rd8(n, 4); p->b0 = (uint8_t *)malloc((size_t)n + 1); memcpy(p->b0, p->b1, (size_t)n);
   for (int i = 0; i < n; i++) { uint8_t *s = p->s4 + i * 4; if (p->b1[i] >= 40) p->b1[i] += 2; if (p->b2[i] >= 40) p->b2[i] += 2; if (s[2] && s[0] >= 40) s[0] += 2; if (s[3] && s[1] >= 40) s[1] += 2; }
@@ -227,7 +236,7 @@ static int one_of(const CharParam *p, const char *list) { /* " a b c " */
 
 /* paleta postaci: barwa, warstwa tekstury i zagęszczenie uv na slot */
 enum { SL_SKIN, SL_HAIR, SL_TOP, SL_TOP2, SL_TIE, SL_SHIRT, SL_PANTS, SL_SHOES, SL_BLACK, SL_METAL, SL_EYE, SL_TEETH, SL_WHITE, SL_HAT, SL_BAND, SL_EMBER, SL_WOOD, SL_RED, SL_N };
-typedef struct { uint32_t col[SL_N]; uint32_t skin; float hairTone; int cloth; float clothUv, clothK; } Pal;
+typedef struct { uint32_t col[SL_N]; uint32_t skin; float hairTone; int cloth; float clothUv, clothK; int tie, denim, glove; /* krawat we wzorek, dżins, rękawiczki */ float wear, dirt; unsigned wseed; /* wytarcie i brud ubrania 0..1 */ } Pal;
 /* barwniki sprzed wojny: im czystszy kolor w palecie, tym mocniej schodzi w stronę ciemnej, ciepłej wełny; biel zostaje bielą */
 static uint32_t dye(uint32_t c, float k) {
   float r = (float)((c >> 16) & 255), g = (float)((c >> 8) & 255), b = (float)(c & 255), l = r * 0.35f + g * 0.45f + b * 0.20f;
@@ -242,7 +251,8 @@ static void palette(const CharParam *p, Pal *o) {
   /* odcień skóry mnoży teksturę twarzy (ta ma barwę jasnej cery) */
   o->skin = p->skin == SK2 ? 0xFFB2A08C : p->skin == SK3 ? 0xFFDADACC : p->skin == SK ? 0xFFE6F0F0 : 0xFFE4E6D2;
   if (p->tint) o->skin = p->tint;
-  c[SL_SKIN] = o->skin; c[SL_HAIR] = p->hair;
+  c[SL_SKIN] = o->skin; { uint32_t h = p->hair; int g = (int)(lum(h) * 255); float q = 0.34f; /* włosy mają mało nasyconą barwę: ryży to miedź, nie pomarańcza */
+    c[SL_HAIR] = 0xFF000000u | (uint32_t)(((h >> 16) & 255) * (1 - q) + g * q * 1.10f) << 16 | (uint32_t)(((h >> 8) & 255) * (1 - q) + g * q) << 8 | (uint32_t)((h & 255) * (1 - q) + g * q * 0.86f); }
   c[SL_TOP] = vest && lum(p->topc) > 0.62f ? p->top2 : p->topc;
   c[SL_TOP2] = p->top == TOP_SUIT ? shade(p->topc, 0.92f) : p->top == TOP_UNIFORM ? shade(p->topc, 0.8f) : p->top == TOP_CASSOCK ? 0xFF2A2030 : shirt ? 0xFF3A2418 : p->top == TOP_BARE ? 0xFFF0F0F0 : p->top2;
   if (p->top == TOP_APRON && !female) c[SL_TOP] = 0xFFECE8E0;
@@ -250,24 +260,42 @@ static void palette(const CharParam *p, Pal *o) {
   c[SL_TIE] = p->tie ? p->tie : shirt ? 0xFFA82A2A : p->top == TOP_BARE ? 0xFF8A1A1A : 0xFF141216;
   c[SL_SHIRT] = p->shirt ? p->shirt : 0xFFE8E4DA;
   c[SL_PANTS] = p->pants; c[SL_SHOES] = p->shoes == BLK ? 0xFF1E1816 : p->shoes;
-  c[SL_BLACK] = 0xFF17130F; c[SL_METAL] = one_of(p, " gliniarz gliniarz2 gliniarz3 gliniarz4 ") ? 0xFFC8CAD0 : 0xFFDDB65C; c[SL_EYE] = 0xFFFFFFFF; c[SL_TEETH] = 0xFFD8CCB4;
+  c[SL_BLACK] = 0xFF17130F; c[SL_METAL] = one_of(p, " gliniarz gliniarz2 gliniarz3 gliniarz4 ") ? 0xFFA2A4AA : 0xFFDDB65C; c[SL_EYE] = 0xFFFFFFFF; c[SL_TEETH] = 0xFFD8CCB4;
   c[SL_WHITE] = 0xFFF2EFE8; c[SL_HAT] = p->hat == HAT_TOQUE ? 0xFFF2F2F2 : p->hatc; c[SL_BAND] = p->band ? p->band : shade(p->hatc, 0.5f);
   c[SL_EMBER] = 0xFFFF7A30; c[SL_WOOD] = 0xFF4A2C1A; c[SL_RED] = 0xFF8A3A34;
   { static const uint8_t S[] = {SL_TOP, SL_TOP2, SL_PANTS, SL_HAT, SL_BAND, SL_TIE};
     for (int i = 0; i < 6; i++) c[S[i]] = dye(c[S[i]], S[i] == SL_TIE ? 0.34f : female ? 0.34f : 0.42f); }
   int r = (int)((p->hair >> 16) & 255), b = (int)(p->hair & 255);
-  float l = lum(p->hair);
-  o->hairTone = r - b > 0x28 ? fminf(0.5f, 0.08f + l * 0.75f) : l < 0.25f ? 0.04f : 0.5f + fminf(0.5f, l * 0.55f);
-  o->cloth = L_CLOTH; o->clothUv = 3.4f; o->clothK = 1.05f;
+  float l = lum(p->hair); if (l > 0.5f) c[SL_HAIR] = shade(c[SL_HAIR], 1 - 0.55f * (l - 0.5f)); /* siwizna, nie biała farba */
+  o->hairTone = r - b > 0x28 ? fminf(0.5f, 0.08f + l * 0.75f) : l < 0.25f ? 0.04f : 0.5f + fminf(0.42f, l * 0.42f);
+  o->cloth = L_CLOTH; o->clothUv = 6; o->clothK = 1.05f;
   if (female) { o->cloth = L_LINEN; o->clothUv = 8; }
   if (p->top == TOP_UNIFORM || p->top == TOP_CASSOCK) { o->cloth = L_LINEN; o->clothUv = 9; o->clothK = 0.95f; } /* gładka, gęsta wełna mundurowa */
-  if (one_of(p, " don mafioso lucky sal nico fabrizio kane ")) { o->cloth = L_PINSTRIPE; o->clothUv = 3; o->clothK = 1.35f; }
-  if (one_of(p, " walsh santo pan russo paddy bronek elegant pan3 menel sean ")) { o->cloth = L_HERRINGBONE; o->clothUv = 2.6f; o->clothK = 1.15f; }
-  if (one_of(p, " feliks pan2 gino zbir2 agent robotnik ")) { o->cloth = L_TWEED; o->clothUv = 2.6f; o->clothK = 1.15f; }
+  if (one_of(p, " don zbir lucky sal nico fabrizio kane ")) { o->cloth = L_PINSTRIPE; o->clothUv = 3.6f; o->clothK = 1.35f; }
+  if (one_of(p, " walsh santo russo paddy elegant pan3 menel sean ")) { o->cloth = L_HERRINGBONE; o->clothUv = 5; o->clothK = 1.15f; }
+  if (one_of(p, " feliks pan2 gino agent mafioso bronek pan ")) { o->cloth = L_TWEED; o->clothUv = 5; o->clothK = 1.15f; }
   if (p->cloth) {
-    static const struct { int l; float uv, k; } W[6] = {{0}, {L_CLOTH, 3.4f, 1.05f}, {L_PINSTRIPE, 3, 1.35f}, {L_HERRINGBONE, 2.6f, 1.15f}, {L_TWEED, 2.6f, 1.15f}, {L_LINEN, 8, 1.05f}};
+    static const struct { int l; float uv, k; } W[6] = {{0}, {L_CLOTH, 6, 1.05f}, {L_PINSTRIPE, 3.6f, 1.35f}, {L_HERRINGBONE, 5, 1.15f}, {L_TWEED, 5, 1.15f}, {L_LINEN, 8, 1.05f}};
     o->cloth = W[p->cloth].l; o->clothUv = W[p->cloth].uv; o->clothK = W[p->cloth].k;
   }
+  o->tie = lum(c[SL_TIE]) > 0.085f && ((c[SL_TIE] >> 9 ^ c[SL_TIE] >> 2 ^ c[SL_TIE] >> 17) & 3) != 0 && p->top != TOP_BARE; /* co czwarty gładki, czarny zawsze */
+  o->denim = 0; o->glove = one_of(p, " hale "); o->wear = p->wear; o->dirt = p->dirt; o->wseed = (p->topc * 2654435761u) ^ (p->hair * 40503u) ^ p->pants;
+  if (one_of(p, " robotnik robotnik2 dokowiec bronek paddy gino mickey ")) { o->wear = 0.6f; o->dirt = 0.6f; }
+  if (one_of(p, " menel ")) { o->wear = 1; o->dirt = 0.9f; }
+  if (one_of(p, " zbir2 tom wujek_w bosman marynarz triada gazeciarz janek ")) { o->wear = 0.6f; o->dirt = 0.25f; }
+}
+
+/* ślady noszenia: kurz na nogawkach i butach, smar na brzuchu i udach, jaśniejsze, wytarte kolana, łokcie i brzegi rękawów */
+static float blot(V3 p, float f, unsigned s) { float a = (float)(s & 255) * 0.31f, b = (float)(s >> 8 & 255) * 0.17f; return 0.5f + 0.25f * sinf(p.x * f + a + 2.1f * sinf(p.y * f * 0.7f + b)) + 0.25f * sinf(p.y * f * 1.3f + b + 1.7f * sinf(p.z * f * 0.9f + a)); }
+static uint32_t worn(uint32_t c, V3 q, int bone, int s, const Pal *pal) {
+  if (s != SL_TOP && s != SL_PANTS && s != SL_SHOES && s != SL_SHIRT && s != SL_TOP2 && s != SL_HAT) return c;
+  float n = blot(q, 34, pal->wseed), m = blot(q, 78, pal->wseed >> 5), leg = fminf(1, fmaxf(0, (0.17f - q.y) / 0.15f)), d = pal->dirt, w = pal->wear;
+  float dust = d * leg * (0.35f + 0.65f * n), grease = s == SL_HAT ? 0 : fminf(0.34f, d * fmaxf(0, n * m - 0.40f) * 1.5f * (s == SL_TOP ? 0.55f : 1) * (q.y > 0.26f && q.y < 0.62f ? 1 : 0.4f)), rub = 0;
+  { float kn = 1 - fabsf(q.y - 0.265f) / 0.045f; if ((bone == B_SHIN_L || bone == B_SHIN_R || bone == B_LEG_L || bone == B_LEG_R) && q.z > 0.0f && kn > 0) rub = kn; }
+  if (bone == B_FORE_L || bone == B_FORE_R) rub = fmaxf(rub, 0.6f * m);
+  float k = 1 + 0.42f * w * rub - 0.07f * w * (n - 0.5f) - 0.55f * grease; float r = (float)((c >> 16) & 255) * k, g = (float)((c >> 8) & 255) * k, b = (float)(c & 255) * k, u = fminf(0.62f, dust * 0.62f + 0.05f * w * m);
+  r += (118 - r) * u; g += (106 - g) * u; b += (88 - b) * u; /* kurz drogi */
+  return 0xFF000000u | (uint32_t)fminf(255, fmaxf(0, r)) << 16 | (uint32_t)fminf(255, fmaxf(0, g)) << 8 | (uint32_t)fminf(255, fmaxf(0, b));
 }
 
 static void put_vert(Vert *v, const Part *p, int i, const Pal *pal) {
@@ -276,19 +304,20 @@ static void put_vert(Vert *v, const Part *p, int i, const Pal *pal) {
   float k = p->sh[i] / 255.0f, uvs = 1;
   int L = L_CLOTH;
   switch (f) {
-    case FB_SKIN: L = L_SKIN; break;
-    case FB_MAIN: L = s == SL_HAT ? ((lum(c) > 0.12f || pal->cloth == L_LINEN) && pal->cloth != L_PINSTRIPE ? pal->cloth : L_CLOTH) : pal->cloth; if (lum(c) > 0.62f) { L = L_LINEN; uvs = 7; k *= 1.05f; break; } uvs = L == L_CLOTH ? 3.4f : pal->clothUv; k *= L == L_CLOTH ? 1.05f : pal->clothK; break;
-    case FB_PLAIN: uvs = 3.4f; if (lum(c) > 0.62f) { L = L_LINEN; uvs = 7; } break;
-    case FB_FINE: L = L_LINEN; uvs = 9; k *= 1.06f; break;
-    case FB_LEATHER: L = L_LEATHER; uvs = 9; if (s == SL_SHOES || s == SL_BLACK) k *= s == SL_BLACK ? 1.15f : 1.6f; if (s == SL_WHITE) L = L_WHITE; break;
+    case FB_SKIN: L = L_SKIN; if (pal->glove && (p->b1[i] == B_HAND_L || p->b1[i] == B_HAND_R || p->b1[i] >= B_FING_L)) { L = L_LEATHER; uvs = 9; c = 0xFF3A2E28; k *= 1.4f; } break;
+    case FB_MAIN: if (pal->denim && s == SL_PANTS) { L = L_DENIM; uvs = 7; k *= 1.25f; break; } L = s == SL_HAT ? ((lum(c) > 0.12f || pal->cloth == L_LINEN) && pal->cloth != L_PINSTRIPE ? pal->cloth : L_CLOTH) : pal->cloth; if (lum(c) > 0.62f) { L = L_LINEN; uvs = 7; k *= 1.05f; break; } uvs = L == L_CLOTH ? 6 : pal->clothUv; k *= L == L_CLOTH ? 1.05f : pal->clothK; break;
+    case FB_PLAIN: uvs = 6; if (lum(c) > 0.62f) { L = L_LINEN; uvs = 7; } break;
+    case FB_FINE: L = L_LINEN; uvs = 9; k *= 1.06f; if (s == SL_TIE && pal->tie) { L = L_TIE; k *= 1.15f; } break;
+    case FB_LEATHER: L = L_LEATHER; uvs = 9; if (s == SL_SHOES || s == SL_BLACK) k *= s == SL_BLACK ? 0.72f : 1.6f; if (s == SL_WHITE) L = L_WHITE; break;
     case FB_METAL: L = ((c >> 16) & 255) < (c & 255) + 24 ? L_CHROME : L_BRASS; break;
     case FB_HAIR: L = L_HAIR; k *= 1.15f; break;
     case FB_EYE: L = L_EYES; break;
   }
   if (s == SL_TEETH || s == SL_EMBER || s == SL_RED) L = L_WHITE;
+  if (pal->wear + pal->dirt > 0 && (f == FB_MAIN || f == FB_PLAIN || f == FB_LEATHER || f == FB_FINE)) c = worn(c, v3(p->pos[i * 3] * PQ, p->pos[i * 3 + 1] * PQ, p->pos[i * 3 + 2] * PQ), p->b0[i], s, pal);
   c = shade(c, k);
   for (int a = 0; a < 3; a++) { v->p[a] = p->pos[i * 3 + a] * PQ; v->n[a] = p->nrm[i * 3 + a] / 127.0f; }
-  v->uv[0] = p->uv[i * 2] / 4096.0f * uvs; v->uv[1] = p->uv[i * 2 + 1] / 4096.0f * uvs * (f >= FB_HAIR && f <= FB_FACE ? 1 : -1); v->uv[2] = (float)L;
+  v->uv[0] = p->uv[i * 2] / 4096.0f * uvs; v->uv[1] = p->uv[i * 2 + 1] / 4096.0f * uvs * (f >= FB_HAIR && f <= FB_FACE ? 1 : -1); v->uv[2] = VERT_LAYER(L, p->lay[i]);
   v->c[0] = (uint8_t)(c >> 16); v->c[1] = (uint8_t)(c >> 8); v->c[2] = (uint8_t)c;
   v->c[3] = s == SL_EMBER ? 200 : f == FB_HAIR ? p->ed[i] : 0; /* włosy: próg rozcinający brzeg na kosmyki */
   v->bone = p->b1[i]; v->bone2 = p->b2[i]; v->w2 = p->w2[i]; v->flags = 0;
@@ -298,7 +327,7 @@ static void build_type(int t) {
   HType *h = &HT[t];
   const Part *o = &OUTF[h->outfit].p, *a = &h->acc;
   Pal pal;
-  palette(cparam(t), &pal);
+  palette(cparam(t), &pal); pal.denim = strstr(OUTF[h->outfit].key, "overalls") != NULL;
   int nv = nHV + o->nv + a->nv;
   Vert *v = (Vert *)malloc(sizeof(Vert) * (size_t)nv); uint8_t *s4 = (uint8_t *)calloc((size_t)nv, 4); memcpy(s4 + nHV * 4, o->s4, (size_t)o->nv * 4); memcpy(s4 + (nHV + o->nv) * 4, a->s4, (size_t)a->nv * 4);
   for (int i = 0; i < nHV; i++) { s4[i * 4] = (uint8_t)((i + 1) & 255); s4[i * 4 + 1] = (uint8_t)((i + 1) >> 8); } /* numer kształtu mimiki (r_face) */
@@ -437,6 +466,7 @@ int human_group(int t) {
 }
 const V3 *human_pivots(int type, float *scale) { if (scale) *scale = HT[type].scale; return HT[type].piv; }
 
+static Part HERO_ACC[2]; static int heroAcc; /* ta sama głowa bohatera w kaszkiecie i bez nakrycia */
 static int hand_of(int outfit) { const char *k = OUTF[outfit].key; for (int g = 0; g < nHand; g++) { size_t n = strlen(HD[g].key); if (!strncmp(k, HD[g].key, n) && k[n] == '_') return g; } return 0; }
 void humans_build(void) {
   ruch_init();
@@ -474,6 +504,7 @@ void humans_build(void) {
     rdV3(h->piv, NBONES);
     h->hpos = (int16_t *)rd16(nHV, 3); h->hnrm = (int8_t *)rd8(nHV, 3); h->hsh = (uint8_t *)rd8(nHV, 1);
     rd_part(&h->acc); skin_joints(&h->acc, h->piv);
+    if (t < 0 && !strncmp(nm, "vincenzo_", 9)) { int k = nm[9] == 'n'; HERO_ACC[k] = h->acc; heroAcc |= 1 << k; }
     { float ex = 0; int en = 0; Part *q = &h->acc; for (int v = 0; v < q->nv; v++) if (q->fab[v] == FB_EYE) { int r = q->pos[v * 3] < 0; q->b1[v] = q->b2[v] = (uint8_t)(r ? B_EYE_R : B_EYE_L); q->w2[v] = 0; ex += fabsf(q->pos[v * 3] * PQ); en++; } h->eyeX = en ? ex / en : 0.0159f; }
     uint32_t hs = 2166136261u;
     for (const char *q = nm; *q; q++) hs = (hs ^ (uint8_t)*q) * 16777619u;
@@ -508,6 +539,9 @@ static const struct { const char *key; int top; unsigned kinds; int cold; } VO[]
   {"f1_dress_", TOP_DRESS, KB(VK_LADY), -1}, {"f1_dress_beads0.02", TOP_DRESS, KB(VK_LADY) | KB(VK_LADYRICH), -1}, {"f1_dress_sleeveslong", TOP_DRESS, KB(VK_LADY), 0}, {"f1_dress_longTrue_sleeveslong", TOP_DRESS, KB(VK_LADYRICH), 0},
   {"f1_wcoat_", TOP_COAT, KB(VK_LADYRICH) | KB(VK_LADY), 1}, {"f1_wcoat_furFalse", TOP_COAT, KB(VK_LADY), 1},
   {"f2_dress_", TOP_DRESS, KB(VK_MATRON), -1}, {"f2_dress_sleeveslong", TOP_DRESS, KB(VK_MATRON), 0}, {"f2_wcoat_", TOP_COAT, KB(VK_MATRON), 1},
+  {"m1_suit_opTrue", TOP_SUIT, KB(VK_THUG) | KB(VK_WORKER), 0}, {"m2_suit_opTrue", TOP_SUIT, KB(VK_THUG) | KB(VK_WORKER), 0}, {"m0_suit_opnad", TOP_SUIT, KB(VK_THUG) | KB(VK_WORKER) | KB(VK_BUM), 0}, {"m1_suit_opnad", TOP_SUIT, KB(VK_THUG) | KB(VK_WORKER), 0},
+  {"m1_suit_squareFalse_threeTrue", TOP_SUIT, KB(VK_THUG) | KB(VK_GENT) | KB(VK_CLERK), 0}, {"m2_suit_squareFalse_threeTrue", TOP_SUIT, KB(VK_THUG) | KB(VK_GENT), 0}, {"m0_shirt_overallsTrue_susFalse", TOP_SHIRT, KB(VK_WORKER), 0},
+  {"m1_shirt_opTrue_sleeveslong", TOP_SHIRT, KB(VK_WORKER), -1}, {"f1_dress_wrapTrue", TOP_DRESS, KB(VK_LADY) | KB(VK_LADYRICH), -1}, {"f1_dress_sleeveslong_wrapTrue", TOP_DRESS, KB(VK_LADY) | KB(VK_LADYRICH), 0}, {"f2_dress_wrapTrue", TOP_DRESS, KB(VK_MATRON), -1},
   {"d_shirt_sleeveslong", TOP_SHIRT, KB(VK_BOY), 0}, {"d_coat_shabbyTrue_tiedFalse", TOP_COAT, KB(VK_BOY), 1}, {"d_dress_", TOP_DRESS, KB(VK_GIRL), 0},
 };
 #define NVO ((int)(sizeof VO / sizeof VO[0]))
@@ -610,14 +644,18 @@ int human_variant(int kind, unsigned seed, int cold) {
   static const uint32_t SHI[] = {0xFFF0EEE8, 0xFFE8E4DA, 0xFFD8DEE8, 0xFFE8DCC8};
   p->shirt = SHI[vh(&h) & 3];
   uint32_t w = kind == VK_RICH ? PICK(RICHW) : kind == VK_THUG ? PICK(THUGW) : kind == VK_BUM ? shade(PICK(WOOL), 0.8f) : PICK(WOOL);
-  int coat = p->top == TOP_COAT;
+  int coat = p->top == TOP_COAT, open = strstr(VO[vo].key, "_op") != NULL, bib = strstr(VO[vo].key, "overalls") != NULL;
   switch (kind) {
-    case VK_WORKER: case VK_BOY: p->topc = p->top == TOP_SHIRT ? PICK(WORK) : w; p->pants = PICK(PANT); p->top2 = shade(p->pants, 0.8f); if (p->top == TOP_VEST) p->shirt = PICK(WORK); p->cloth = (coat || p->top == TOP_VEST) ? 3 + (int)(vh(&h) & 1) : 5; break;
+    case VK_WORKER: case VK_BOY: p->topc = p->top == TOP_SHIRT ? PICK(WORK) : w; p->pants = PICK(PANT); p->top2 = shade(p->pants, 0.8f); if (p->top == TOP_VEST) p->shirt = PICK(WORK); p->cloth = (coat || p->top == TOP_VEST || p->top == TOP_SUIT) ? 3 + (int)(vh(&h) & 1) : 5;
+      if (bib) { static const uint32_t DEN[] = {0xFF3A4A66, 0xFF46566E, 0xFF2E3A50, 0xFF4A4E58, 0xFF5A5040}; p->pants = PICK(DEN); } break;
     case VK_LADY: case VK_LADYRICH: case VK_GIRL: p->topc = coat ? PICK(WCOA) : PICK(DRES); p->top2 = coat ? PICK(FUR) : (vh(&h) & 1) ? 0xFFEDE6DA : shade(p->topc, 0.62f); p->pants = p->topc; p->cloth = coat ? 1 + (int)(vh(&h) % 4 == 0) * 2 : 5; break;
     case VK_MATRON: p->topc = coat ? PICK(WCOA) : PICK(DARKD); p->top2 = coat ? PICK(FUR) : 0xFFE4DDD0; p->pants = p->topc; p->cloth = coat ? 1 : 5; break;
-    default: p->topc = w; p->pants = coat ? PICK(PANT) : p->top == TOP_VEST ? PICK(PANT) : w; p->top2 = shade(w, 0.75f);
+    default: p->topc = w; p->pants = coat || open ? PICK(PANT) : p->top == TOP_VEST ? PICK(PANT) : w; p->top2 = shade(w, 0.75f);
       p->cloth = kind == VK_RICH || kind == VK_THUG ? 1 + (int)(vh(&h) & 1) : 1 + (int)(vh(&h) % 4); break;
   }
+  { float q = (vh(&h) & 255) / 255.0f; /* bogaty chodzi w czystym, robotnik w tym, w czym pracuje */
+    p->wear = kind == VK_BUM ? 0.8f + 0.2f * q : kind == VK_WORKER || kind == VK_BOY ? 0.35f + 0.5f * q : kind == VK_THUG || kind == VK_MATRON ? 0.35f * q : kind == VK_GENT || kind == VK_CLERK || kind == VK_LADY || kind == VK_GIRL ? 0.25f * q : 0;
+    p->dirt = kind == VK_BUM ? 0.7f + 0.3f * q : kind == VK_WORKER ? 0.3f + 0.5f * q : kind == VK_BOY ? 0.45f * q : 0; }
   switch (bare ? hat0 : x->hat) {
     case 'f': case 'b': p->hatc = hat0 == 'b' ? ((vh(&h) & 3) ? 0xFF1C1A1E : 0xFF4A3628) : (vh(&h) & 1) ? shade(p->topc, 0.85f) : PICK(FELT); p->band = shade(p->hatc, 0.42f); break;
     case 's': p->hatc = 0xFFD8C08A; p->band = PICK(TIES); break;
@@ -642,8 +680,8 @@ int human_dress(int type, const HumanStroj *s) {
   if (dressT < 0) { acc0 = h->acc; out0 = h->outfit; } else if (dressT != type) return 0;
   h->acc = acc0; h->outfit = out0; dressT = type; DP = CP[type];
   if (s) {
-    int of = outfit_find(s->key); if (of < 0) { fprintf(stderr, "brak stroju %s\n", s->key); return 0; } h->outfit = of; DP.top = s->top; DP.topc = s->topc; DP.top2 = s->top2; DP.pants = s->pants; DP.shirt = s->shirt; DP.tie = s->tie; DP.shoes = s->shoes; DP.hatc = s->hatc; DP.band = s->band; DP.cloth = s->cloth;
-    if (s->hat != 'f') { const XHead *b = NULL; int bs = 1 << 20; for (int i = 0; i < nXH; i++) { const XHead *y = &XH[i]; if (y->hat != s->hat || strncmp(s->key, y->body, 2) || y->race != 'w' || y->age > 45) continue; int d = 0; for (int k = 0; k < nHV * 3; k += 7) d += abs(y->b.hpos[k] - h->hpos[k]) >> 4; if (d < bs) { bs = d; b = y; } } if (b) h->acc = b->b.acc; } /* kaszkiet z najbardziej podobnej głowy */
+    DP.wear = s->wear; DP.dirt = s->dirt; int of = outfit_find(s->key); if (of < 0) { fprintf(stderr, "brak stroju %s\n", s->key); return 0; } h->outfit = of; DP.top = s->top; DP.topc = s->topc; DP.top2 = s->top2; DP.pants = s->pants; DP.shirt = s->shirt; DP.tie = s->tie; DP.shoes = s->shoes; DP.hatc = s->hatc; DP.band = s->band; DP.cloth = s->cloth;
+    if (s->hat != 'f') { int k = s->hat == 'n'; if (heroAcc >> k & 1 && type == human_find("vincenzo")) h->acc = HERO_ACC[k]; } /* ta sama twarz, inne nakrycie */
   }
   for (int i = 0; i < 3; i++) if (h->lod[i].vao) gm_free(&h->lod[i]);
   h->hand = hand_of(h->outfit); build_type(type); ruch_forget(type); return 1;
@@ -795,7 +833,7 @@ void human_body(int type, const KxStance *b, const M4 *car, const M4 *pre, Human
   if (eye) r_near_cut(0.115f);
   if (QA.on && !noarm && nb > B_FING_L) qa_add(h, bones, nb, o.ang);
   if (!eye) { HumanPose fp; memset(&fp, 0, sizeof fp); fp.anim = AN_BODY; fp.talk = talk; fp.st = st; V3 c = m4_point(model, piv[B_HEAD]), dd = v3sub(c, g_camPos); face_apply(h, &fp, st, bones, &model, 0, v3dot(dd, dd)); }
-  draw_skin(&h->lod[lod], &model, bones, nb, 0);
+  r_skin_layers(!eye && lod < 2); draw_skin(&h->lod[lod], &model, bones, nb, 0);
   if (eye) r_near_cut(0);
 }
 /* Wszystkie wierzchołki ubranego ciała w danym ustawieniu: punkt na osi kości, wierzchołek i część ciała (HS_*). Tym mierzy się, czy ktoś nie wchodzi w kabinę auta albo mebel. */
@@ -944,7 +982,7 @@ void human_draw(int type, float x, float y, float z, float yaw, const HumanPose 
   if (QA.on == 1 || (QA.on && nb > B_FING_L)) qa_add(h, bones, nb, ang); /* dłoń w spoczynku ma krótszą drogę bez kości palców */
   if (QA.on == 1) return;
   if (lod < 2 || portraitPass) face_apply(h, &ps, pose->st, bones, &model, rag, d2);
-  draw_skin(&h->lod[lod], &model, bones, nb, tint);
+  r_skin_layers(lod < 2); draw_skin(&h->lod[lod], &model, bones, nb, tint);
   if (armed) { M4 g = m4_mul(model, gun); r_draw(gun_mesh(w, lod > 0), &g, tint); }
   if (prop) hand_prop_draw(ps.prop, &model, pm, tint);
 }

@@ -92,20 +92,20 @@ Po etapie 9 fabułę jeszcze wydłużamy i poprawiamy razem, tak jak chciałeś.
 
 ## Etap 1. Ludzie
 Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polityk, barman, kobieta, przestępca, cywil w kapeluszu, robotnik.
-- [ ] Każdy typ jako przepis: budowa ciała, wiek, twarze, fryzury, zarost, strój, tkaniny, zniszczenie ubrania, postawa. Z jednego przepisu dziesiątki ludzi.
-- [ ] Męskie twarze od nowa: mocniejsza szczęka i kości policzkowe, matowa skóra zamiast różowej, cień zarostu, gęste zaczesane włosy.
-- [ ] Spokojna postawa bez rąk na biodrach, naturalne sylwetki.
-- [ ] Brakujące stroje: długi fartuch barmana, garnitur bez krawata, ogrodniczki pod szyję, sukienka z paskiem i kapeluszem z kwiatem, mundur z pasem i naszywkami.
-- [ ] Tkaniny z bliska: tweed, jodełka, prążek, dżins; przybrudzenia u robotników, przetarcia u biednych.
-- [ ] Klasa społeczna widoczna od razu. Bohater na początku ubrany biednie.
-- [ ] Obsada fabuły: wujek Gino, matka, Tessa, Sandro, Bronek, Paolo, Tom, pan w rękawiczkach, starzy znajomi wujka.
+- [x] Każdy typ jako przepis: budowa ciała, wiek, twarze, fryzury, zarost, strój, tkaniny, zniszczenie ubrania, postawa. Z jednego przepisu dziesiątki ludzi.
+- [x] Męskie twarze od nowa: mocniejsza szczęka i kości policzkowe, matowa skóra zamiast różowej, cień zarostu, gęste zaczesane włosy.
+- [x] Spokojna postawa bez rąk na biodrach, naturalne sylwetki.
+- [x] Brakujące stroje: długi fartuch barmana, garnitur bez krawata, ogrodniczki pod szyję, sukienka z paskiem i kapeluszem z kwiatem, mundur z pasem i naszywkami.
+- [x] Tkaniny z bliska: tweed, jodełka, prążek, dżins; przybrudzenia u robotników, przetarcia u biednych.
+- [x] Klasa społeczna widoczna od razu. Bohater na początku ubrany biednie.
+- [x] Obsada fabuły: wujek Gino, matka, Tessa, Sandro, Bronek, Paolo, Tom, pan w rękawiczkach, starzy znajomi wujka.
 - [ ] Wsiadanie i wysiadanie: nogi i biodra przechodzą przez próg, drzwi i słupki (`debug wsiadanie`: ok. 90 miejsc na auto; samo siedzenie jest czyste).
-- [ ] Kołnierz munduru i marynarki z bliska, gładsze pukle włosów kobiet.
-- [ ] Mimika w osobnym programie cieniowania, żeby miasto nie nosiło jej kodu.
-- [ ] Arkusz porównawczy każdego typu obok planszy.
+- [x] Kołnierz munduru i marynarki z bliska, gładsze pukle włosów kobiet.
+- [x] ~~Mimika w osobnym programie cieniowania~~ (niepotrzebne: warunek w programie nic nie kosztuje na prawdziwych kartach).
+- [x] Arkusz porównawczy każdego typu obok planszy.
 
 ## Etap 2. Miasto: naprawy i fundamenty
-- [ ] **Molo** z prawdziwego zdarzenia: hala, przystań, diabelski młyn, latarnia, stragany, wędkarze. Pozostałe trzy pomosty z projektu.
+- [x] **Molo** z prawdziwego zdarzenia: hala, przystań, diabelski młyn, latarnia, stragany, wędkarze. Pozostałe trzy pomosty z projektu.
 - [ ] **Dachy:** zbiorniki na wodę, kominy, świetliki, nadbudówki, reklamy, gołębniki, różne kolory papy, blachy i dachówki.
 - [ ] **Jezdnie:** łaty, spękania, plamy oleju, koleiny, bruk w starych dzielnicach, zwykłe szyny w bruku. Węższe wloty skrzyżowań i wysepki na dużych placach.
 - [ ] **Chodniki:** hydranty, skrzynki na listy, kosze, stragany, kioski, plakaty, skrzynie, beczki, schody do piwnic, przewody, śmieci i liście. Gęstość zależna
@@ -135,6 +135,8 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
 - [ ] **Dni 4-7:** tydzień, za którym będzie się tęsknić, i telefon w nocy.
 - [ ] **Naprawa aut od nowa:** objawy, szukanie usterki słuchem i wzrokiem, praca rękami, jazda próbna, skutki dobrej i złej roboty.
 - [ ] Fabuła na nowej mapie, zero teleportów, zapis w trakcie, samouczek wpleciony w życie.
+- [ ] **Zapisy gry:** własne miejsca zapisu w menu (Zapisz / Wczytaj) z nazwą rozdziału, datą, czasem gry i obrazkiem, a w oknie wczytywania osobne pole
+      autozapisu. Zapis w dowolnym momencie fabuły odtwarza dokładnie to miejsce. (życzenie z testów)
 - [ ] Rozmowy z wyborem w aucie i przy stole, siedzenie, jedzenie.
 
 ## Etap 5. Własny warsztat i Akt I. Klucz

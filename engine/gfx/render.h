@@ -242,6 +242,12 @@ void r_near_cut(float d); /* piksele bliżej kamery niż d znikają (własne cia
 void r_draw_bones(const GMesh *m, const M4 *model, const M4 *bones, int nbones, uint32_t tint);
 /* jak wyżej, ale wierzchołki przypięte do kości, których nie podano (numer >= nbones), idą za kością a (numery < mid) albo b: daleka postać nie wysyła palców */
 void r_draw_skin(const GMesh *m, const M4 *model, const M4 *bones, int nbones, int mid, int a, int b, uint32_t tint);
+/* Warstwy na ciele: wierzchołek niesie w uv[2] warstwę tekstury i kolejność 0..12 (0 = skóra, 12 = wierzch). Gdy skóra, koszula i marynarka miną się w ruchu
+ * o parę milimetrów, na wierzchu zostaje zawsze wyższa warstwa, bo niższe są cofnięte w głębi (VS_WORLD, uLay). r_skin_layers działa na następne r_draw_skin;
+ * lining = 1: widać też lewą stronę materiału (przyciemnioną), więc przez rękaw, kołnierz i fryzurę nie widać na wylot. */
+#define VERT_LAYER(tex, order) ((float)(tex) + (float)(order) / 32.0f)
+#define KX_LAYER_STEP 0.00052f /* odstęp jednego stopnia kolejności w jednostkach świata (ok. 1 mm), z bliska */
+void r_skin_layers(int lining);
 /* Mimika (kx_face): wspólny dla wszystkich głów zestaw kształtów. d = nch * nv * 6 liczb: różnica położenia i normalnej (snorm16), ps i ns = ich skale.
  * Wierzchołek siatki wskazuje swój kształt numerem i+1 w pierwszych dwóch bajtach atrybutu kości 3-4 (młodszy, starszy) przy zerowych wagach.
  * r_face działa na następne r_draw_skin: w = n czwórek {kształt, waga lewej (x > 0), waga prawej strony, -}, wrinkle = siła zmarszczek w czterech strefach

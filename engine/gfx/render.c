@@ -39,6 +39,7 @@ static const char *VS_WORLD =
   "/* mimika (r_face): wierzchołek z numerem w aSk.xy (bez wag) dodaje różnice kształtów twarzy z tekstury; każda strona twarzy ma własną wagę */\n"
   "uniform sampler2D uMor; uniform int uFN; uniform vec4 uFw[24]; uniform vec4 uFS; /* wiersze na kształt, skala położeń, skala normalnych */\n"
   "out vec3 vPos; out vec3 vNrm; out vec3 vUV; out vec4 vCol; flat out int vFlags; flat out float vL2; out float vMx; /* grunt: druga warstwa i jej udział (VB_BLEND) */\n"
+  "uniform float uLay; /* warstwy na ciele (VERT_LAYER): 1 = rysowana jest postać */\n"
   "uniform float uPix; out vec4 vLn; /* linia na jezdni (VB_LINE): wzór wzdłuż, odległość od osi, pół szerokości, wypełnienie */\n"
   "void main(){\n"
   "  mat4 M = uModel * skin(); vL2 = aBF.z; vMx = aBF.x > 254.5 ? aBF.w/255.0 : 0.0;\n"
@@ -63,6 +64,9 @@ static const char *VS_WORLD =
   "    wr.xyz += l*(w*sg); wp.xyz = wr.xyz + uOrg; vPos = wp.xyz; vNrm = vec3(0.0, 1.0, 0.0); bool tr = aNrm.y < 0.0; vec2 rc = aUV.xy + (tr ? vec2(0.0, w*sg) : vec2(w*sg, 0.0));\n"
   "    vUV.xy = vec2(rc.x, -rc.y)*(us*0.01); vLn = vec4((tr ? rc.x : rc.y)/P - aBF.z/255.0, w*sg, hw, aCol.a); vCol.a = 0.0; vMx = aBF.w > 127.5 ? -2.0 : -1.0; }\n"
   "  gl_Position = uVP * wr; gl_ClipDistance[0] = dot(uClip, wp);\n"
+  "  if (uLay > 0.0) { /* niższa warstwa (skóra, koszula) cofa się w głębi o ułamek centymetra, a jej lewa strona jeszcze dalej: gdy materiały miną się w ruchu, na wierzchu zostaje ten właściwy */\n"
+  "    float d = max(length(wr.xyz), 0.02), o = (fract(aUV.z + 0.5) - 0.5)*32.0, f = clamp(dot(vNrm, wr.xyz)*(-3.0)/(d*max(length(vNrm), 1e-4)), -1.0, 1.0);\n"
+  "    vec4 c = uVP * vec4(wr.xyz*(1.0 + (12.0 - (f > 0.0 ? o*f : (o + 14.0)*f))*uLay*(1.0 + 0.2*d)/d), 1.0); if (c.w > 0.01) gl_Position.z = c.z/c.w*gl_Position.w; vFlags |= 512; }\n"
   "}\n";
 
 static const char *FS_WORLD =
@@ -175,8 +179,10 @@ static const char *FS_WORLD =
   "    vec3 hc = emv < 0.5 ? mix(vec3(0.010, 0.007, 0.006), vec3(0.23, 0.115, 0.045), emv*2.0) : mix(vec3(0.09, 0.085, 0.08), vec3(0.50, 0.49, 0.47), emv*2.0 - 1.0);\n"
   "    alb = mix(alb, hc*(0.35 + 0.65*dot(vCol.rgb, vec3(0.4))), t.a); gloss = mix(0.44, 0.10, t.a); emv = 0.0;\n"
   "    if ((vFlags & 256) != 0) alb *= uFlush > 0.0 ? mix(vec3(1.0), vec3(1.10, 0.78, 0.74), uFlush) : mix(vec3(1.0), vec3(0.88, 0.95, 0.96), -uFlush); } /* rumieniec albo bladość */\n"
+  "  if (kind == 2) { float ly = dot(alb, vec3(0.34, 0.52, 0.14)); alb = mix(ly*vec3(1.12, 0.99, 0.80), alb, 0.56); } /* cera matowa, bez różu */\n"
+  "  if ((vFlags & 512) != 0 && !gl_FrontFacing) { if (kind == 2) discard; alb *= kind == 4 ? 0.62 : mix(0.40, 0.88, smoothstep(0.06, 0.26, dot(alb, vec3(0.333)))); } /* podszewka: wnętrze rękawa, kołnierza, fryzury */\n"
   "  float iris = 0.0; if (kind == 10) { vec2 q = (fract(vUV.xy*2.0) - 0.5)*2.1277; iris = smoothstep(0.54, 0.47, length(q)); gloss = 0.94; } /* oko: mokra gałka z tęczówką pod rogówką */\n"
-  "  if (kind == 4) { if (t.a < emv*2.0 - 0.5) discard; emv = 0.0; gloss = 0.42; } /* włosy: alfa = wysokość pasma, próg z wierzchołka rozcina brzeg fryzury na kosmyki */\n"
+  "  if (kind == 4) { if (emv > 0.27 && t.a < emv*2.0 - 0.5) discard; emv = 0.0; gloss = 0.42; } /* włosy: alfa = wysokość pasma, próg z wierzchołka rozcina brzeg fryzury na kosmyki */\n"
   "  if (kind == 9) { /* elewacja z daleka: alfa = udział szyby w pikselu; roletę, firankę i światło każde okno losuje samo, więc wzór się nie powtarza */\n"
   "    vec2 cw = vUV.xy*8.0, ci = floor(cw), cf = cw - ci; float fw = max(max(abs(dFdx(cw.x)), abs(dFdy(cw.x))), max(abs(dFdx(cw.y)), abs(dFdy(cw.y)))), av = smoothstep(0.35, 1.1, fw), g = clamp(t.a*1.15 - 0.06, 0.0, 1.0), h1 = hash(ci + 3.7), h2 = hash(ci*1.7 + 11.3), h3 = hash(ci*2.3 + 29.1);\n"
   "    float bl = mix(step(1.0 - (0.18 + 0.55*h2)*step(0.38, h1), cf.y), 0.32, av), li = mix(step(0.70, h3), 0.30, av); vec3 gl = mix(vec3(0.020, 0.026, 0.032)*(0.7 + 0.9*h1), mix(vec3(0.34, 0.29, 0.20), vec3(0.40, 0.38, 0.33), h3)*0.62, bl*0.85);\n"
@@ -245,7 +251,7 @@ static const char *FS_WORLD =
   "  float rsh = 1.0; if (uOut < 0.5 && uViewModel == 0) { rsh = 1.0 - (1.0 - roomShadow(vPos, Ng))*smoothstep(-0.35, 0.5, Ng.y); amb *= 0.34 + 0.66*rsh; }\n"
   "  if (rm >= 0) amb = rday*(0.86 + 0.14*N.y) + rlamp*(0.66 + 0.34*N.y);\n"
   "  if (kind == 6) amb = uAmbSky*0.62;\n"
-  "  vec3 col = dif*amb, wrap = kind == 2 ? vec3(0.40, 0.17, 0.10) : kind == 3 ? vec3(0.10) : kind == 10 ? vec3(0.30, 0.22, 0.20) : vec3(0.0);\n"
+  "  vec3 col = dif*amb, wrap = kind == 2 ? vec3(0.34, 0.18, 0.12) : kind == 3 ? vec3(0.10) : kind == 10 ? vec3(0.30, 0.22, 0.20) : vec3(0.0);\n"
   "  bool skin = kind == 2; vec3 Nr = skin ? normalize(mix(N, Ng, 0.72)) : N, Ns = skin ? normalize(mix(N, Ng, 0.38)) : N; /* skóra: światło rozchodzi się pod powierzchnią, czerwone najdalej */\n"
   "  if (kind == 10) Nr = Ns = normalize(mix(N, N - 1.7*(N - V*dot(N, V)), iris)); /* tęczówka jest wklęsła: jaśnieje po stronie przeciwnej do światła */\n"
   "  if (kind == 6) dif = vec3(0.0); /* wystawa ma światło wypalone: słońce i lampy dają tylko odblask na szybie */\n"
@@ -257,7 +263,7 @@ static const char *FS_WORLD =
   "    col += uSunCol*sh*dif*vec3(1.15, 1.25, 0.55)*pow(bl, 5.0)*0.9; }\n"
   "  else { vec3 dl3 = clamp((vec3(dot(Nr, uSunDir), dot(Ns, uSunDir), ndR) + wrap)/(1.0 + wrap), 0.0, 1.0); if (skin) dl3 *= sqrt(dl3); col += uSunCol*(skin ? pow(vec3(sh), vec3(0.55, 0.90, 1.0)) : vec3(sh))*dif*dl3; /* brzeg cienia na skórze jest cieplejszy */\n"
   "    if (kind == 4) { if (TIER > 0) col += uSunCol*sh*hairSpec(tb, N, V, uSunDir, alb, t.r)*smoothstep(-0.2, 0.5, ndR); }\n"
-  "    else if (TIER > 0 || rough < 0.6) col += uSunCol*sh*por*(skin ? spec(N, V, uSunDir, nd, nv, a, F0)*0.62 + spec(Ns, V, uSunDir, nd, nv, a*0.42, F0)*0.10 : spec(N, V, uSunDir, nd, nv, max(a, 0.004), F0)); }\n"
+  "    else if (TIER > 0 || rough < 0.6) col += uSunCol*sh*por*(skin ? spec(normalize(mix(N, Ng, 0.35)), V, uSunDir, nd, nv, a, F0)*0.55 + spec(Ns, V, uSunDir, nd, nv, a*0.42, F0)*0.10 : spec(N, V, uSunDir, nd, nv, max(a, 0.004), F0)); }\n"
   "  for (int i=0;i<16;i++){ if (i>=uNL) break;\n"
   "    if (int(uLDir[i].w) != rm + 1) continue; /* przez ścianę nie świeci */\n"
   "    vec3 L = uLPos[i].xyz - vPos; float d = length(L); float r = uLPos[i].w;\n"
@@ -274,6 +280,7 @@ static const char *FS_WORLD =
   "    col += uLCol[i].rgb*at*c;\n"
   "  }\n"
   "  if (kind == 3) col += alb*amb*pow(1.0 - nv, 3.0)*0.9; /* meszek tkaniny */\n"
+  "  if (kind == 10) { col += alb*amb*iris*0.9; vec3 q = normalize(V + vec3(0.0, 0.62, 0.0) + normalize(vec3(V.z, 0.001, -V.x))*0.34); col += (amb*1.5 + uSunCol*0.10)*smoothstep(0.978, 0.990, dot(normalize(V + q), Ng))*dot(vCol.rgb, vec3(0.333)); } /* błysk w oku: w rogówce zawsze odbija się jakieś okno albo niebo */\n"
   "  if (skin) col += alb*amb*pow(1.0 - nv, 4.0)*0.45*por;\n"
   "  if (!leaf) { vec3 R = reflect(-V, N), ec; float up1 = smoothstep(0.5, 0.85, Ng.y);\n"
   "    if (rm >= 0) ec = (rday + rlamp)*(0.45 + 0.75*smoothstep(-0.4, 0.8, R.y))*vec3(1.02, 0.86, 0.66)*mix(metal > 0.5 ? 0.9 : 0.34, metal > 0.5 ? 0.6 : 0.16, smoothstep(0.15, 0.60, rough)); /* sufit i ściany są ciemniejsze od okien: matowa podłoga ich nie odbija */\n"
@@ -623,7 +630,7 @@ static struct {
   unsigned mirFbo, mirTex, mirDepth, mirProg, mirVao, mirVbo; int mirW, mirH, mirOn, mirOk; float mirT; /* lusterko (r_mirror_*) */
   unsigned water, waUnd, waVao, waVbo, waIbo, waMap, waLv, waRip, waFbo, waTex, waDep, waQ; int waTier, waGen, waOn, waQon, waSeen, waCopyW, waCopyH; float waAt, waDry[16][4]; int waNd; /* woda (render_woda.h) */
   int smCasc;                  /* bieżąca kaskada + 1 podczas przebiegu cieni */
-  int smModel, smBones, smFold, wFold;
+  int smModel, smBones, smFold, wFold, wLay;
   /* drugi widok w kadrze (r_portal_*) */
   int poOn; unsigned poProg, poVao, poVbo; REnv poEnv; V3 poCam; M4 poView, poProj, poVP; float poRight[3], poUp[3], poK, poNight; int poSky;
 } R;
@@ -753,7 +760,7 @@ static void world_program(void) {
   if (R.world) { glDeleteProgram(R.world); uloc_forget(); }
   R.world = compile(VS_WORLD, fs, "world"); { unsigned b = glGetUniformBlockIndex(R.world, "Mater"); if (b != 0xFFFFFFFFu) glUniformBlockBinding(R.world, b, 0); } R.worldTier = t; R.nsK = 0; free(fs);
   unsigned w = R.world;
-  R.wVP = uloc(w, "uVP"); R.wOrg = uloc(w, "uOrg"); R.wModel = uloc(w, "uModel"); R.wNS = uloc(w, "uNS"); R.wBones = uloc(w, "uBones"); R.wFold = uloc(w, "uFold"); R.wTime = uloc(w, "uTime");
+  R.wVP = uloc(w, "uVP"); R.wOrg = uloc(w, "uOrg"); R.wModel = uloc(w, "uModel"); R.wNS = uloc(w, "uNS"); R.wBones = uloc(w, "uBones"); R.wFold = uloc(w, "uFold"); R.wLay = uloc(w, "uLay"); R.wTime = uloc(w, "uTime");
   R.wTex = uloc(w, "uTex"); R.wCam = uloc(w, "uCam"); R.wNL = uloc(w, "uNL"); R.wLPos = uloc(w, "uLPos"); R.wLCol = uloc(w, "uLCol"); R.wLDir = uloc(w, "uLDir");
   R.wAmbSky = uloc(w, "uAmbSky"); R.wAmbGround = uloc(w, "uAmbGround"); R.wSunDir = uloc(w, "uSunDir"); R.wSunCol = uloc(w, "uSunCol");
   R.wFogCol = uloc(w, "uFogCol"); R.wFogDens = uloc(w, "uFogDens"); R.wWet = uloc(w, "uWet"); R.wExp = uloc(w, "uExposure");
@@ -1530,12 +1537,17 @@ void r_face(const float *w, int n, const float *wrinkle, float flush, float k) {
   glUniform1i(R.wFN, m); glUniform4fv(R.wFw, m, z[0]); glUniform4f(R.wFS, (float)FC.rows, FC.ps * k, FC.ns, 0);
   glUniform4f(R.wWr, wrinkle[0], wrinkle[1], wrinkle[2], wrinkle[3]); glUniform2f(R.wFcL, FC.lw, FC.lp); glUniform1f(R.wFlush, flush); FC.on = 1;
 }
+static int skinLayers;
+void r_skin_layers(int lining) { skinLayers = 1 + (lining != 0); }
 void r_draw_skin(const GMesh *m, const M4 *model, const M4 *bones, int nb, int mid, int a, int b, uint32_t tint) {
   if (!m || !m->n) return;
   int bl = R.smCasc ? R.smBones : R.wBones, fl = R.smCasc ? R.smFold : R.wFold, fold = nb < KX_MAX_BONES && (a || b);
   if (fold) glUniform4i(fl, nb, mid, a, b);
   glUniformMatrix4fv(bl, nb > KX_MAX_BONES ? KX_MAX_BONES : nb, GL_FALSE, bones[0].m);
+  int lay = R.smCasc ? 0 : skinLayers; skinLayers = 0;
+  if (lay) { glUniform1f(R.wLay, KX_LAYER_STEP); if (lay > 1) glDisable(GL_CULL_FACE); }
   r_draw(m, model, tint);
+  if (lay) { glUniform1f(R.wLay, 0); if (lay > 1) glEnable(GL_CULL_FACE); }
   if (fold) glUniform4i(fl, KX_MAX_BONES, KX_MAX_BONES, 0, 0);
   if (FC.on && !R.smCasc) { glUniform1i(R.wFN, 0); FC.on = 0; }
   M4 id = m4_identity();

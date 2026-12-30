@@ -264,6 +264,22 @@ static void park_build(int i, int lev) {
 
 /* ---------------------------------------------------------------- lista i kolizje */
 static int natural(int c) { return c == '"' || c == ';' || c == '{'; }
+/* brzeg mola: pachołki przy krawędzi, a za nimi latarnie i ławki zwrócone na wodę, co kilka kroków kosz */
+static void mola(void) {
+  for (int w = 0; w < Mi->nwrun; w++) {
+    const float (*p)[2] = (const float (*)[2])Mi->wall + Mi->wrun[w][0]; int n = Mi->wrun[w][1]; float S = 0, nast = 3;
+    for (int i = 0; i + 1 < n; i++) {
+      float ax = p[i][0], az = p[i][1], dx = p[i + 1][0] - ax, dz = p[i + 1][1] - az, L = hypotf(dx, dz); if (L < 1e-3f) continue; dx /= L; dz /= L;
+      for (; nast < S + L; nast += 3.5f) {
+        float t = nast - S, x = ax + dx * t, z = az + dz * t, nx = dz, nz = -dx; /* ku wodzie */ int X = (int)(x - nx * 1.6f), Z = (int)(z - nz * 1.6f); if (X < 1 || Z < 1 || X >= Mi->w - 1 || Z >= Mi->h - 1 || Mi->tile[(size_t)Z * Mi->w + X] != '=') continue;
+        int k = (int)(nast / 3.5f + 0.5f) % 8; float yw = atan2f(nx, nz), od = k & 1 ? 0.62f : k == 0 ? 1.5f : 1.9f; if (k == 2 || k == 6) continue;
+        x -= nx * od; z -= nz * od; if (mi_sd(x, z) > -od * 0.8f || in_house(x, z, -1, NULL)) continue;
+        add(k & 1 ? U_POLER : k == 0 ? U_LAMP : U_BENCH, 0, x, mi_terrain(x, z), z, k == 4 ? yw + PI_F : yw, -1);
+      }
+      S += L;
+    }
+  }
+}
 void ul_init(void) {
   if (icell) return;
   icw = Mi->w / 16 + 1; icell = (int *)malloc(sizeof(int) * (size_t)(icw * icw)); for (int i = 0; i < icw * icw; i++) icell[i] = -1;
@@ -280,6 +296,7 @@ void ul_init(void) {
     if (on_road(X, Z) || mi_sd(X, Z) > -2 || in_house(X, Z, -1, NULL) || ztyp(X, Z) == DT_FABRYKI || Mi->tile[(size_t)z * Mi->w + x + 1] == '{' || Mi->tile[(size_t)z * Mi->w + x - 1] == '{') continue; float Y = mi_terrain(X, Z);
     if (m == 0) add(U_LAMP, 0, X, Y, Z, yw, -1); else if (m == 3) add(U_TRASH, 0, X, Y, Z, yw, -1); else add(U_BENCH, 1, X, Y, Z, yw + PI_F, -1);
   }
+  mola();
   if (KX_ENV("KX_STAT")) { int k[U_N] = {0}; for (int i = 0; i < nit; i++) k[it[i].kind]++; fprintf(stderr, "ulice: %d rzeczy (latarnie %d, drzewa %d, sygnalizatory %d, stopy %d, słupy %d, ławki %d)\n", nit, k[U_LAMP], k[U_TREE], k[U_SIGNAL], k[U_STOP], k[U_POLE], k[U_BENCH]); }
 }
 void ul_near(int kind, float X, float Z, float rad, void (*cb)(void *, float, float, float), void *ctx) { /* rzeczy jednego rodzaju w okolicy */
@@ -288,10 +305,10 @@ void ul_near(int kind, float X, float Z, float rad, void (*cb)(void *, float, fl
     for (int q = icell[j * icw + i]; q >= 0; q = it[q].next) if (it[q].kind == kind && fabsf(it[q].x - X) < rad && fabsf(it[q].z - Z) < rad) cb(ctx, it[q].x, it[q].z, it[q].yaw + (kind == U_BENCH ? PI_F : 0));
   }
 }
-static const signed char BRK[U_N] = {[U_LAMP] = BRK_LAMP, [U_SIGNAL] = BRK_SIGNAL, [U_STOP] = BRK_SIGN, [U_NAME] = BRK_SIGN, [U_LIMIT] = BRK_SIGN, [U_PARKSIGN] = BRK_SIGN, [U_HYDRANT] = BRK_HYDRANT, [U_MAILBOX] = BRK_MAILBOX, [U_TRASH] = -1, [U_BENCH] = BRK_BENCH, [U_POLE] = BRK_POLE, [U_KIOSK] = BRK_KIOSK, [U_TREE] = -1};
+static const signed char BRK[U_N] = {[U_LAMP] = BRK_LAMP, [U_SIGNAL] = BRK_SIGNAL, [U_STOP] = BRK_SIGN, [U_NAME] = BRK_SIGN, [U_LIMIT] = BRK_SIGN, [U_PARKSIGN] = BRK_SIGN, [U_HYDRANT] = BRK_HYDRANT, [U_MAILBOX] = BRK_MAILBOX, [U_TRASH] = -1, [U_BENCH] = BRK_BENCH, [U_POLE] = BRK_POLE, [U_KIOSK] = BRK_KIOSK, [U_TREE] = -1, [U_POLER] = -1};
 void ul_scan(KxColl *c) {
   for (int i = 0; i < nit; i++) {
-    const UIt *u = &it[i]; int b = BRK[u->kind]; if (u->kind == U_TREE) { kxc_circle(c, u->x, u->z, 0.15f, KXC_SOLID | KXC_CAR | KXC_BULLET); continue; }
+    const UIt *u = &it[i]; int b = BRK[u->kind]; if (u->kind == U_TREE || u->kind == U_POLER) { kxc_circle(c, u->x, u->z, 0.15f, KXC_SOLID | KXC_CAR | KXC_BULLET); continue; }
     if (b >= 0) brk_add(b, u->x, u->y, u->z, u->yaw, u->yaw);
     if (u->kind == U_BENCH) add_seat(u->x, u->z, u->yaw + PI_F, 0.29f);
   }
@@ -327,6 +344,10 @@ static void item_geom(const UIt *u, float px, float py, float pz) {
     case U_STOP: mb_paint(0xFF5A5C5E, L_METAL); mb_cyl(O, v3(x, y, z), 0.026f, 0.022f, 1.42f, 6, 0); sign_uv(0, uv); mb_paint(0xFFFFFFFF, L_STREETS3); P_.flags = VF_ALPHATEST; plate(c, u->yaw, 0.21f, y + 1.06f, y + 1.48f, 0.03f, uv); mb_paint(0xFF6A6C70, L_STREETS3); P_.flags = VF_ALPHATEST; sign_uv(3, uv); plate(c, u->yaw + PI_F, 0.21f, y + 1.06f, y + 1.48f, -0.024f, uv); break;
     case U_LIMIT: mb_paint(0xFF5A5C5E, L_METAL); mb_cyl(O, v3(x, y, z), 0.026f, 0.022f, 1.36f, 6, 0); { static const u8 V[6] = {15, 20, 30, 35, 40, 50}; int k = 0; while (k < 5 && V[k] != u->sub) k++; uv[0] = 0.25f + (k % 3) * 0.25f / 3; uv[2] = uv[0] + 0.25f / 3; uv[1] = 0.75f + (k / 3) * 0.125f; uv[3] = uv[1] + 0.125f; } mb_paint(0xFFFFFFFF, L_STREETS3); plate(c, u->yaw, 0.15f, y + 0.94f, y + 1.38f, 0.03f, uv); mb_paint(0xFF8A8C90, L_METAL); uv[0] = uv[1] = 0; uv[2] = uv[3] = 1; plate(c, u->yaw + PI_F, 0.15f, y + 0.94f, y + 1.38f, -0.024f, uv); break;
     case U_PARKSIGN: mb_paint(0xFF3A3C40, L_METAL); mb_cyl(O, v3(x, y, z), 0.04f, 0.035f, 1.9f, 8, 0); sign_uv(2, uv); for (int f = 0; f < 2; f++) { mb_paint(0xFFFFFFFF, L_STREETS3); P_.emis = 0.35f; P_.flags = VF_NIGHT; plate(c, u->yaw + f * PI_F, 0.32f, y + 1.4f, y + 2.04f, 0.045f, uv); } break;
+    case U_POLER: { /* żeliwny pachołek cumowniczy; co drugi z obłożoną liną */
+      mb_paint(0xFF2A2C2E, L_METAL); mb_cyl(O, v3(x, y - 0.02f, z), 0.17f, 0.15f, 0.06f, 12, 2); mb_cyl(O, v3(x, y + 0.04f, z), 0.10f, 0.085f, 0.20f, 12, 0); mb_sphere(O, v3(x, y + 0.27f, z), 0.135f, 0.055f, 0.135f, 12);
+      if ((int)(x * 3 + z * 5) & 1) { mb_paint(0xFFB8A070, L_CLOTH); P_.uvs = 3; for (int q = 0; q < 3; q++) mb_cyl(O, v3(x, y + 0.05f + q * 0.045f, z), 0.128f, 0.128f, 0.04f, 12, 3); }
+      break; }
     case U_NAME: mb_paint(0xFF2E4438, L_PAINT); mb_cyl(O, v3(x, y, z), 0.028f, 0.024f, 1.5f, 7, 0); names(u, y + 1.24f); break;
     case U_POLE: { float s = sinf(u->yaw), k = cosf(u->yaw); mb_paint(0xFF5E4C3A, L_WOOD); P_.uvs = 2; mb_cyl(O, v3(x, y - 0.2f, z), 0.075f, 0.055f, 4.4f, 6, 0); for (int q = 0; q < 2; q++) mb_beam(O, P(-0.55f, 3.95f - q * 0.42f, 0.04f), P(0.55f, 3.95f - q * 0.42f, 0.04f), 0.035f); mb_paint(0xFF9AB8A8, L_CHROME); for (int q = 0; q < 6; q++) mb_cyl(O, P((q % 3 - 1) * 0.42f, 3.98f - (q / 3) * 0.42f, 0.04f), 0.022f, 0.016f, 0.07f, 5, 1); break; }
     default: break;

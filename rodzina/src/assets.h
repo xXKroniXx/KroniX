@@ -31,6 +31,7 @@ enum {
   L_FACE0, L_FACE_LAST = L_FACE0 + 14, /* twarze: 5 męskich, 3 kobiece, dziecko, 3 męskie, 3 kobiece */ L_FWR, /* zmarszczki od mimiki */
   L_SIGNS4, L_SIGNS_LAST = L_SIGNS4 + 3, /* szyldy nowego miasta */
   L_PLANKS, /* zwietrzałe deski bez farby: perony kolei, pomosty */
+  L_DENIM, L_TIE, /* dżins; jedwab krawatów w drobny rzut */
   L_COUNT
 };
 
@@ -42,7 +43,7 @@ void tex_generate(void);          /* tworzy tablicę tekstur i ustawia ją w ren
 enum { SG_STEAK = 48, SG_CAFE, SG_OYSTER, SG_CAFETERIA, SG_LUNCH, SG_PIEROGI, SG_RISTORANTE, SG_HATS, SG_MENSWEAR, SG_GOWNS, SG_FURS, SG_DIME, SG_DRUGS, SG_BUTCHER, SG_FISH, SG_CANDY,
        SG_RADIO, SG_FURNITURE, SG_PHOTO, SG_LOANS, SG_DENTIST, SG_FUNERAL, SG_DANCE, SG_BOWLING, SG_CINEMA, SG_RIALTO, SG_GRAND, SG_LAKESIDE, SG_ROOMS, SG_ICECREAM, SG_BICYCLES, SG_LOCKSMITH,
        SG_GUNSMITH, SG_CIGARS, SG_NEWS, SG_PAINT, SG_PLUMBER, SG_SALOON, SG_WINEBAR, SG_GYM, SG_POST, SG_FIRE, SG_SCHOOL, SG_UNION, SG_DEPOT, SG_FEED, SG_GENERAL, SG_ROADHOUSE,
-       SG_AUTOPARTS, SG_AUTOSALON, SG_USEDCARS, SG_DEPARTMENT, SG_OPERA, SG_MUSEUM, SG_LIBRARY, SG_CITYHALL, SG_COURT, SG_EXCHANGE, SG_BREWERY, SG_LUMBER, SG_ICEHOUSE, SG_CASKET, SG_TOYS, SG_OPTICIAN, NSIGNS };
+       SG_AUTOPARTS, SG_AUTOSALON, SG_USEDCARS, SG_DEPARTMENT, SG_OPERA, SG_MUSEUM, SG_LIBRARY, SG_CITYHALL, SG_COURT, SG_EXCHANGE, SG_BREWERY, SG_LUMBER, SG_PIER, SG_CASKET, SG_TOYS, SG_OPTICIAN, NSIGNS };
 extern const char *SIGN_TEXT[NSIGNS]; /* szyldy (po 8 rzędów x 2 w warstwach L_SIGNS, L_SIGNS2, L_SIGNS3 i L_SIGNS4..7) */
 int street_sign_row(const char *name); /* wiersz tabliczki z nazwą ulicy w L_STREETS (32 wiersze) albo -1 */
 
@@ -126,7 +127,7 @@ void human_hair_step(HairState *h, float speed, float turn, float dt);
  * po odejściu postaci human_variant_free oddaje miejsce. cold: ubranie na chłód */
 enum { VK_GENT, VK_CLERK, VK_RICH, VK_WORKER, VK_THUG, VK_BUM, VK_LADY, VK_LADYRICH, VK_MATRON, VK_BOY, VK_GIRL, VK_N };
 enum { TOP_SUIT, TOP_VEST, TOP_SHIRT, TOP_COAT, TOP_DRESS, TOP_APRON, TOP_UNIFORM, TOP_CASSOCK, TOP_BARE };
-typedef struct { const char *key; int top; uint32_t topc, top2, pants, shirt, tie, shoes, hatc, band; char hat; unsigned char cloth; } HumanStroj; /* hat: 'f' kapelusz, 'c' kaszkiet, 'n' nic */
+typedef struct { const char *key; int top; uint32_t topc, top2, pants, shirt, tie, shoes, hatc, band; char hat; unsigned char cloth; float wear, dirt; } HumanStroj; /* hat: 'f' kapelusz, 'c' kaszkiet, 'n' nic; wear, dirt 0..1: wytarcie i brud */
 int human_dress(int type, const HumanStroj *s);            /* postać fabularna w innym ubraniu; NULL = jak w obsadzie */
 uint32_t human_hat_color(int type, uint32_t *band); /* barwa kapelusza, 0 = goła głowa */
 int human_variant(int kind, unsigned seed, int cold);

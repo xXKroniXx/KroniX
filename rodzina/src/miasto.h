@@ -50,7 +50,7 @@ int mi_ray(V3 a, V3 b, KxRayHit *h);
 void mi_road_style(void *ctx, const KxRoads *r, int e, KxrStyle *s);
 
 /* ulica.c: wyposażenie ulic, działki, parkingi oraz pierwszeństwo i światła */
-enum { U_LAMP, U_SIGNAL, U_STOP, U_NAME, U_LIMIT, U_PARKSIGN, U_HYDRANT, U_MAILBOX, U_TRASH, U_BENCH, U_POLE, U_KIOSK, U_TREE, U_N };
+enum { U_LAMP, U_SIGNAL, U_STOP, U_NAME, U_LIMIT, U_PARKSIGN, U_HYDRANT, U_MAILBOX, U_TRASH, U_BENCH, U_POLE, U_KIOSK, U_TREE, U_POLER, U_N };
 void ul_init(void);
 void ul_scan(KxColl *c);
 void ul_build(float x0, float z0, float x1, float z1, int lev);

@@ -109,6 +109,19 @@ MIEJSCA = [
     M('hangar_2', 'Hangar 2', 'SHED', 790, 1950, 30, 22, 1, None, 'N', cof=9, wej=0),
 ]
 
+# miejsca bez ulicy przed frontem (mola), ustawione dokładnie: (opis, x, z, szer. frontu, głębokość)
+def W(id, nazwa, styl, x, z, w, d, pietra, szyld=None, front='N', kl=None):
+    return dict(id=id, nazwa=nazwa, styl=styl, fl=pietra, szyld=szyld, front=front, kl=kl), x, z, w, d, None
+
+
+WPROST = [
+    W('terminal', 'Terminal pasażerski Navy Pier', 'DEPOT', 2272, 1034, 21, 15, 3, 'pier', 'W'),
+    W('hala_przyjazd', 'Hala przyjazdów Navy Pier', 'CIVIC', 2302, 1034.5, 40, 12, 2, None, 'N'),
+    W('hala_molo', 'Hala towarowa Navy Pier', 'WAREHOUSE', 2341, 1034.5, 32, 12, 2, None, 'N'),
+    W('sala_molo', 'Sala balowa Navy Pier', 'PAVILION', 2424, 1034, 20, 18, 1, 'dance', 'W'),
+]
+PARKINGI_WPROST = [('p_przystan', 2253, 1003, 22, 13, 'S')]
+
 # stacje benzynowe i warsztaty przy drogach: (id, x, z)
 STACJE = [('sta_italia', 1532, 1212), ('sta_polonia', 1210, 992), ('sta_zachod', 815, 754), ('sta_polnoc', 1822, 488), ('sta_levee', 1980, 1724), ('sta_poludnie', 1902, 2366), ('sta_yards', 1296, 2262),
           ('sta_riverside', 420, 1302), ('sta_las', 672, 728), ('sta_lotnisko', 620, 2126), ('sta_north', 1524, 262)]
@@ -126,7 +139,7 @@ CHATY = [(480, 184), (520, 476), (610, 470), (740, 300), (700, 250), (330, 180),
 # pojedyncze obiekty: (rodzaj DK_*, x, z, yaw°, skala)
 OBIEKTY = [
     ('CATTLE', 1080, 1960, 0, 1.0), ('CATTLE', 1060, 2090, 0, 1.0), ('CATTLE', 1220, 1960, 90, 1.0), ('CATTLE', 1210, 2084, 90, 1.0),
-    ('LIGHTHOUSE', 2440, 1036, 0, 1.2), ('FERRIS', 2350, 1036, 90, 1.0), ('FOUNTAIN', 2180, 1540, 0, 1.6), ('STATUE', 2168, 1260, 0, 1.2), ('BANDSTAND', 2184, 1300, 0, 1.2), ('BANDSTAND', 1130, 780, 0, 1.0),
+    ('LIGHTHOUSE', 2445, 1034, 0, 1.2), ('FERRIS', 2374, 1034, 90, 1.0), ('CAROUSEL', 2392, 1034, 0, 1.0), ('STALL', 2360, 1029, 0, 1.0), ('STALL', 2360, 1039, 180, 1.0), ('STALL', 2402, 1027, 0, 1.0), ('STALL', 2402, 1041, 180, 1.0), ('LIGHTHOUSE', 2318, 1335, 0, 0.7), ('BOAT', 2300, 295, 80, 1.0), ('BOAT', 2320, 311, 260, 1.0), ('BOAT', 2300, 2115, 85, 1.0), ('BOAT', 2326, 2132, 265, 1.0), ('STALL', 2290, 2123, 90, 1.0), ('FOUNTAIN', 2180, 1540, 0, 1.6), ('STATUE', 2168, 1260, 0, 1.2), ('BANDSTAND', 2184, 1300, 0, 1.2), ('BANDSTAND', 1130, 780, 0, 1.0),
     ('GAZEBO', 1010, 1420, 0, 1.0), ('STATUE', 2140, 330, 0, 1.0), ('GAZEBO', 2136, 520, 0, 1.0), ('LOOKOUT', 196, 62, 0, 1.0), ('RADIOMAST', 330, 90, 0, 1.4), ('WHITECITY', 1950, 2426, 0, 1.0),
     ('RACETRACK', 450, 2110, 90, 1.0), ('STOCKGATE', 1296, 2040, 90, 1.0), ('GASHOLDER', 1490, 1650, 0, 1.0), ('GASHOLDER', 1452, 1642, 0, 0.9), ('GASHOLDER', 1700, 850, 0, 1.0),
     ('FREIGHTER', 2380, 2433, 90, 1.0), ('FREIGHTER', 2384, 2493, 90, 1.0), ('CRANE', 2326, 2416, 0, 1.0), ('CRANE', 2326, 2512, 0, 1.0), ('CRANE', 2336, 2580, 0, 1.0),

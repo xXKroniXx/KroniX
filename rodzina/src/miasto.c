@@ -159,6 +159,7 @@ static MSurf surf(int c, float x, float z) {
     case '/': return (MSurf){L_GRAVEL, 0xFFE8DCC4};
     case 'v': return (MSurf){L_SAND, 0xFFFFFFFF};
     case ':': return (MSurf){L_COBBLE, 0xFFE8E4DE};
+    case '=': return (MSurf){L_SIDING, 0xFF948B7E}; /* deski mola */
     case 'c': return (MSurf){L_ASPHALT, 0xFFE0DCD8};
     default: return (MSurf){L_CONCRETE, 0xFFF0ECE4};
   }
@@ -333,7 +334,7 @@ static void walls(float x0, float z0, float x1, float z1, int lod) {
     for (int i = 0; i + 1 < n; i++) {
       float ax = p[i][0], az = p[i][1], bx = p[i + 1][0], bz = p[i + 1][1], L = hypotf(bx - ax, bz - az); S += L;
       float mx = (ax + bx) * 0.5f, mz = (az + bz) * 0.5f; if (mx < x0 || mx >= x1 || mz < z0 || mz >= z1 || L < 1e-3f) continue;
-      float lv = wlev(mx, mz), ya = mi_terrain(ax, az), yb = mi_terrain(bx, bz), nx = -(bz - az) / L, nz = (bx - ax) / L; /* ku wodzie */
+      float lv = wlev(mx, mz), ya = mi_terrain(ax, az), yb = mi_terrain(bx, bz), nx = (bz - az) / L, nz = -(bx - ax) / L; /* ku wodzie */
       /* ściana widziana od wody: „w prawo” to od b do a */
 #define Q(y0a, y0b, y1a, y1b, o) mb_quad_world(O, v3(bx + nx * (o), y0b, bz + nz * (o)), v3(ax + nx * (o), y0a, az + nz * (o)), v3(ax + nx * (o), y1a, az + nz * (o)), v3(bx + nx * (o), y1b, bz + nz * (o)))
       mb_paint(0xFF3E4438, L_STONE); P_.uvs = 0.6f; Q(lv - 2.6f, lv - 2.6f, lv + 0.10f, lv + 0.10f, 0);

@@ -24,7 +24,7 @@ SCANS = {
     'plastered_wall': 0, 'white_stucco': 0, 'grey_plaster': 0, 'roof_slates_03': 0, 'corrugated_iron_02': 0,
     'blue_metal_plate': 0, 'wood_floor': 0, 'herringbone_parquet': 0, 'dark_wood': 0, 'oak_veneer_01': 1,
     'wood_table_001': 1, 'rosewood_veneer1': 1, 'wood_planks_grey': 0, 'brown_leather': 0, 'velour_velvet': 0,
-    'dirty_carpet': 0, 'poly_wool_herringbone': 0, 'caban': 0, 'rough_linen': 0, 'bark_brown_02': 0,
+    'dirty_carpet': 0, 'denim_fabric_04': 0, 'poly_wool_herringbone': 0, 'caban': 0, 'rough_linen': 0, 'bark_brown_02': 0,
     'leafy_grass': 0, 'forrest_ground_01': 0, 'dense_sand': 0, 'brown_mud_leaves_01': 0, 'rock_face_03': 0,
     'rocky_trail': 0, 'snow_02': 0,
 }

@@ -100,8 +100,8 @@ def brow_arc(female):
     """oś i pół szerokości brwi na głowie wzorcowej"""
     X = [0.0060, 0.0110, 0.0185, 0.0240, 0.0290]
     if female:
-        return X, [0.0100, 0.0117, 0.0142, 0.0139, 0.0108], [0.0016, 0.0019, 0.0016, 0.0011, 0.0004]
-    return X, [0.0098, 0.0112, 0.0132, 0.0126, 0.0098], [0.0026, 0.0028, 0.0024, 0.0017, 0.0005]
+        return X, [0.0098, 0.0113, 0.0134, 0.0132, 0.0104], [0.0020, 0.0024, 0.0021, 0.0015, 0.0007]
+    return [0.0072, 0.0120, 0.0185, 0.0245, 0.0308], [0.0103, 0.0113, 0.0126, 0.0124, 0.0098], [0.0029, 0.0033, 0.0031, 0.0025, 0.0011]  # męskie: gęste, prawie proste, nisko nad okiem
 
 
 def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, female=False, freckles=0.0, seed=1, blood=0.0, tan=0.0, scar=None, moles=3, capil=0.0, pencil=False, soft=0.0):
@@ -145,6 +145,8 @@ def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, fema
     pg = 0.022 * mid + 0.022 * big + 0.10 * fore + 0.20 * tan * (0.6 + 0.4 * front) + (0.20 + 0.30 * age) * sock + 0.10 * gauss(y + 0.046, 0.005) * gauss(x, 0.02) * front - 0.10 * tri * (1 - age)
     if female:
         hb = hb * 0.75; pg = pg * 0.75
+    else:
+        hb = 0.045 + hb * 0.62; pg = pg + 0.10 * front
     if makeup > 0:  # puder wyrównuje cerę, róż wraca na kości policzkowe
         hb = hb * (1 - 0.55 * makeup) + 0.62 * makeup * gauss(np.hypot((x - 0.034) * 0.75, (y + 0.0155) * 1.35 - (x - 0.034) * 0.35), 0.0115) * front
         pg = pg * (1 - 0.5 * makeup)
@@ -165,8 +167,20 @@ def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, fema
     mul(bag * (0.16 + age * 0.60) * (1 - soft), [0.87, 0.83, 0.86])
     inner = gauss(np.hypot(ex + 0.0078, ey + 0.0008), 0.0026) * front  # kącik przy nosie
     mul(inner, [0.95, 0.80, 0.79])
+    # rzeźba twarzy: wypalony miękki cień pod łukiem brwiowym, kością policzkową, po bokach nosa i na skroniach; światło w grze jest zbyt równe, by go zrobić
+    k_ = (0.40 if female else 1.0) * (1 - 0.6 * soft)
+    hol = gauss((x - 0.0290) * np.cos(0.62) - (y + 0.0265) * np.sin(0.62), 0.0125) * gauss((x - 0.0290) * np.sin(0.62) + (y + 0.0265) * np.cos(0.62), 0.0058) * front  # zapadnięcie pod kością policzkową
+    mul(hol * k_ * 0.50, [0.80, 0.74, 0.72])
+    mul(gauss(np.hypot((x - 0.0335) * 0.9, (y + 0.0110) * 1.5), 0.0070) * front * k_ * 0.55, [1.07, 1.06, 1.05])  # światło na kości
+    mul(gauss(x - 0.0088 - 0.10 * np.clip(-0.004 - y, 0, 1), 0.0024) * smooth(0.0045, -0.001, y) * smooth(-0.0215, -0.016, y) * front * k_ * 0.75, [0.84, 0.78, 0.76])  # boki nosa
+    mul(gauss(x, 0.0026) * smooth(0.004, -0.001, y) * smooth(-0.021, -0.016, y) * front * k_ * 0.45, [1.07, 1.06, 1.05])  # grzbiet nosa
+    mul(gauss(np.hypot((x - 0.0105) * 1.0, (y - 0.0050) * 1.0), 0.0048) * front * k_ * 0.85, [0.76, 0.69, 0.68])  # wewnętrzny kąt oczodołu
+    mul(gauss(rim - 0.0036, 0.0030) * upl * front * k_ * 0.60, [0.80, 0.74, 0.73])  # cień pod łukiem brwiowym
+    mul(smooth(0.030, 0.040, x) * smooth(0.002, 0.014, y) * smooth(0.040, 0.026, y) * front * k_ * 0.55, [0.88, 0.84, 0.82])  # skronie
+    mul(smooth(-0.052, -0.066, y) * smooth(-0.092, -0.074, y) * k_ * 0.55, [0.80, 0.75, 0.73])  # pod żuchwą
+    mul(gauss(np.hypot(x * 0.8, (y + 0.0475) * 1.7), 0.0055) * front * k_ * 0.55, [0.84, 0.79, 0.78])  # nad brodą
     # usta
-    lc = np.array([0.905, 0.735, 0.720]) if not female else np.array([0.93, 0.665, 0.66])
+    lc = np.array([0.900, 0.770, 0.745]) if not female else np.array([0.93, 0.665, 0.66])
     if makeup > 0:
         lc = lc * (1 - max(makeup, 0.9 * soft)) + np.array([0.70 - 0.02 * soft, 0.235 + 0.045 * soft, 0.255 + 0.075 * soft]) * max(makeup, 0.9 * soft)
     lstr = 0.5 + 0.5 * np.clip(fnoise(1.0, seed + 6) * 0.35 + np.sin(sx * 4300 + 1.8 * fnoise(5, seed + 5)) * 0.6, -1, 1)  # pionowe bruzdki
@@ -182,7 +196,7 @@ def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, fema
     # brzeg powieki i rzęsy
     mul(smooth(0.0002, -0.0004, rim), [0.95, 0.78, 0.76])
     lash = gauss(rim - 0.00035, 0.00045 + 0.00030 * max(makeup, 0.4 * female)) * smooth(-0.0042, 0.0, ex + 0.0008 * upl)
-    mul(lash * (0.40 + 0.60 * upl) * (0.72 + 0.28 * max(makeup, 0.4 * female)), [0.16, 0.11, 0.09])
+    mul(lash * (0.40 + 0.60 * upl) * (0.42 + 0.58 * max(makeup, 0.75 * female)), [0.16, 0.11, 0.09])
     crease = gauss(rim - 0.0031 - 0.0004 * np.cos(ex * 250), 0.00055) * upl * front  # załamek powieki
     mul(crease * (0.60 + 0.35 * age), [0.68, 0.55, 0.52])
     if makeup > 0:  # cień do powiek do załamka
@@ -254,9 +268,9 @@ def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, fema
     X, Y, W = brow_arc(female)
     bw = np.interp(x, X, W) * bushy
     d = 1 - np.abs(y - np.interp(x, X, Y)) / np.maximum(bw, 1e-5)
-    d = np.minimum(d, np.minimum((x - 0.0042) / 0.0042, (0.0305 - x) / 0.0035))
+    d = np.minimum(d, np.minimum((x - 0.0042) / (0.0042 if female else 0.0068), (X[-1] + 0.0015 - x) / 0.0040))
     st = strokes(x, y, np.interp(x, [0.006, 0.014, 0.03], [1.15, 0.45, -0.35]), 0.0034, 0.00042, seed + 80)
-    hairm = np.maximum(smooth(0.0, 0.95, d + 0.16 * st), 0.66 * smooth(0.0, 0.8, d)) * smooth(-0.35, 0.15, d) * front * (0.97 if pencil else 0.86) * (1 - 0.85 * sc_)
+    hairm = np.maximum(smooth(0.0, 0.95, d + (0.16 if female else 0.11) * st), (0.66 if female else 0.78) * smooth(0.0, 0.8 if female else 0.60, d)) * smooth(-0.35, 0.15, d) * front * (0.97 if pencil else 0.86 if female else 0.96) * (1 - 0.85 * sc_)
     s_ = hair_region(hline)(Q.reshape(-1, 3)).reshape(N, N)
     st2 = strokes(sx, Q[..., 1] + 0.4 * z, 1.45, 0.0030, 0.00035, seed + 90)
     root = smooth(-0.0018, 0.0052, s_ + 0.0014 * st2) * (1 - 0.8 * ear)
@@ -325,7 +339,7 @@ def eyes():
     r, a = np.hypot(X, Y), np.arctan2(Y, X)
     out = np.zeros((N, N, 3)); hh = np.zeros((N, N))
     R = 0.50
-    for k, (c0, c1, rim) in enumerate(((( .15, .075, .038), (.33, .18, .085), .35), ((.24, .16, .075), (.44, .32, .15), .4), ((.13, .19, .26), (.33, .43, .52), .4), ((.16, .19, .15), (.36, .39, .30), .4))):
+    for k, (c0, c1, rim) in enumerate((((.150, .100, .064), (.31, .215, .135), .35), ((.195, .150, .098), (.35, .280, .180), .4), ((.170, .205, .235), (.37, .43, .48), .4), ((.16, .19, .15), (.36, .39, .30), .4))):
         rr = np.random.default_rng(10 + k)
         sc = np.tile(np.array([0.745, 0.710, 0.680]), (H, H, 1))
         sc *= 1 - 0.28 * smooth(0.55, 1.0, r)[..., None] * np.array([0.6, 1.0, 1.05])
@@ -340,7 +354,7 @@ def eyes():
         ir = np.array(c0) + (np.array(c1) - np.array(c0)) * np.clip(0.5 + 0.5 * fib + 0.25 * np.cos(t * 9), 0, 1)[..., None]
         ir *= (1 - 0.75 * smooth(0.80, 1.0, t))[..., None] * (0.75 + 0.45 * gauss(t - 0.55, 0.25))[..., None]
         ir *= (1 + 0.35 * smooth(-0.1, 0.4, Y))[..., None]  # światło zbiera się w dolnej części tęczówki
-        pu = smooth(0.36, 0.42, t)[..., None]
+        pu = smooth(0.30, 0.36, t)[..., None]
         ir = ir * pu + 0.012 * (1 - pu)
         m = smooth(R + 0.025, R - 0.015, r)[..., None]
         o = sc * (1 - m) + ir * m
@@ -363,9 +377,11 @@ def hair():
     fine, mid, wide = st(0.8, 4, 3, 40), st(2.0, 5, 2, 60), st(5.5, 5, 1, 90)
     h = 0.85 * fine + 0.40 * mid + 0.10 * wide
     r = np.argsort(np.argsort(h.ravel())).reshape(N, N) / (N * N - 1.0)  # rozkład równomierny: próg = odsetek pasm
-    v = 0.77 + 0.21 * r ** 0.8 + 0.018 * np.clip(mid, -2, 2)
+    h = 0.80 * fine + 0.20 * mid + 0.03 * wide  # rzeźba i jasność z cienkich włosów: grube pasma wyglądały jak makaron
+    q = np.argsort(np.argsort(h.ravel())).reshape(N, N) / (N * N - 1.0)
+    v = 0.80 + 0.16 * q + 0.014 * np.clip(mid, -2, 2)
     col = np.dstack([v, v * 0.99, v * 0.975])
-    save('wlosy', col, h, 0.42, 0.04 + 0.92 * r)
+    save('wlosy', col, h, 0.30, 0.04 + 0.92 * r)
 
 
 def share(e):
@@ -382,7 +398,7 @@ if __name__ == '__main__':
     os.makedirs('../../assets/people', exist_ok=True)
     Q = raster()
     from concurrent.futures import ProcessPoolExecutor
-    F = [(('twarz_m1', Q), dict(stubble=0.30, age=0.20, seed=1)),
+    F = [(('twarz_m1', Q), dict(stubble=0.45, age=0.20, seed=1, moles=1)),
          (('twarz_m2', Q), dict(stubble=0.85, age=0.45, bushy=1.15, seed=2, tan=0.5)),
          (('twarz_m3', Q, 'old'), dict(stubble=0.45, age=0.65, bushy=1.1, seed=3, blood=0.3)),
          (('twarz_m4', Q, 'old'), dict(stubble=0.25, age=1.0, bushy=1.35, seed=4, capil=0.35)),

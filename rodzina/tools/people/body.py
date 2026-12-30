@@ -182,14 +182,14 @@ class Body:
         for s, sg in (('.L', 1), ('.R', -1)):
             # bark: część obrotu przejmuje obojczyk, żeby pacha się nie zapadła
             arm = sub['upperarm01' + s]
-            goal = np.array([sg * np.sin(np.radians(9)), -1, 0.02])
+            goal = np.array([sg * np.sin(np.radians(6.5 if sex > 0.5 else 9.0)), -1, 0.01])
             R = rot_between(pt('lowerarm01' + s) - pt('upperarm01' + s), goal)
             turn(sub['shoulder01' + s], R, pt('shoulder01' + s), 0.16)
             R = rot_between(pt('lowerarm01' + s) - pt('upperarm01' + s), goal)
             half = [idx['upperarm01' + s]]
             turn(half, R, pt('upperarm01' + s), 0.86)
             turn([i for i in arm if i not in half], R, pt('upperarm01' + s))
-            R = rot_between(pt('wrist' + s) - pt('lowerarm01' + s), np.array([sg * np.sin(np.radians(3)), -1, 0.20]))
+            R = rot_between(pt('wrist' + s) - pt('lowerarm01' + s), np.array([sg * np.sin(np.radians(2 if sex > 0.5 else 3)), -1, 0.18]))
             turn(sub['lowerarm01' + s], R, pt('lowerarm01' + s))
             # dłoń w przedłużeniu przedramienia, kciuk do przodu
             hd = lambda: pt('finger3-1' + s) - pt('wrist' + s)

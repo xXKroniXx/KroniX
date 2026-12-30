@@ -48,6 +48,25 @@ static void t_herringbone(void) {
       PX(x, y) = mulc(PX(x, y), k * (0.94f + 0.1f * rnd01(x / 2, y / 2, 64))); PX(x, y).a = g;
     }
 }
+/* tweed: gruby splot z kolorowymi supełkami przędzy */
+static void t_tweed(void) {
+  static const uint32_t F[5] = {0xF2EADC, 0x8A6A4A, 0x5E6A72, 0xB48A5C, 0x4A4640};
+  t_cloth();
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) {
+      int a = x / 2, b = y / 2; float g = PX(x, y).a, k = ((a + b) & 2 ? 1.06f : 0.92f) * (0.84f + 0.30f * rnd01(a, b, 71)) * (0.92f + 0.16f * fbm((float)x / N, (float)y / N, 12, 3, 72));
+      C4 c = mulc(PX(x, y), k); float s = rnd01(x / 3, y / 2, 73); if (s > 0.955f) c = mixc(c, rgb(F[(int)(rnd01(x / 3, y / 2, 74) * 4.99f)]), 0.55f);
+      PX(x, y) = c; PX(x, y).a = g;
+    }
+}
+/* jedwab na krawaty: skośny splot i drobne romby w mijankę */
+static void t_tie(void) {
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) {
+      int r = y / 16, q = (x + (r & 1) * 16) % 32; float d = fabsf(q - 15.5f) / 5.5f + fabsf(y % 16 - 7.5f) / 5.5f, w = 0.95f + 0.05f * (((x + y) % 4) < 2);
+      C4 c = mulc(rgb(0xB8B4B0), w); if (d < 1) c = d < 0.45f ? mulc(rgb(0x8E7A5C), w) : mulc(rgb(0xF4E8D0), w); c.a = 0.34f; PX(x, y) = c;
+    }
+}
 /* gałki oczne: 4 kolory tęczówek obok siebie (kafelek 128x128 = szpara powiek 2.56:1) */
 static void t_eyes(void) {
   static const uint32_t IR[4] = {0x5A3A22, 0x4A6A8A, 0x4E6A48, 0x2A1A12};
@@ -933,7 +952,7 @@ const char *SIGN_TEXT[NSIGNS] = {
   "STEAK HOUSE", "CAF\xc3\x89", "OYSTER BAR", "CAFETERIA", "LUNCH ROOM", "POLISH KITCHEN", "RISTORANTE", "HATS", "MEN'S WEAR", "GOWNS", "FURS", "5 & 10 CENTS", "DRUGS", "MEATS", "FISH MARKET", "CANDIES",
   "RADIO", "FURNITURE", "PHOTO STUDIO", "LOANS", "DENTIST", "FUNERAL HOME", "DANCE HALL", "BOWLING", "CINEMA", "THE RIALTO", "GRAND PALACE", "LAKESIDE HOTEL", "FURNISHED ROOMS", "ICE CREAM", "BICYCLES", "LOCKSMITH",
   "GUNSMITH", "CIGARS", "NEWS & MAGAZINES", "PAINTS", "PLUMBING", "SOFT DRINKS", "SUPPER CLUB", "GYMNASIUM", "POST OFFICE", "FIRE DEPT.", "PUBLIC SCHOOL", "UNION STATION", "DEPOT", "FEED & SEED", "GENERAL STORE", "ROADHOUSE",
-  "AUTO PARTS", "AUTO SALON", "USED CARS", "DEPARTMENT STORE", "OPERA HOUSE", "MUSEUM", "PUBLIC LIBRARY", "CITY HALL", "COURT HOUSE", "STOCK EXCHANGE", "BREWING CO.", "LUMBER", "ICE & COAL", "CASKET CO.", "TOYS", "OPTICIAN"};
+  "AUTO PARTS", "AUTO SALON", "USED CARS", "DEPARTMENT STORE", "OPERA HOUSE", "MUSEUM", "PUBLIC LIBRARY", "CITY HALL", "COURT HOUSE", "STOCK EXCHANGE", "BREWING CO.", "LUMBER", "NAVY PIER", "CASKET CO.", "TOYS", "OPTICIAN"};
 static void t_signs(int base) {
   for (int r = 0; r < 8; r++)
     for (int c = 0; c < 2; c++) {
@@ -1270,9 +1289,11 @@ static const Mat MT[] = {
   {L_VELVET, "velour_velvet", 0, 0.7f, 1, 0.6f, 1, 1, MK_CLOTH, 0},
   {L_CARPET, "dywan", 0, -1, 1, 1, 1, 1, MK_CLOTH, 0.12f},
   {L_LINEN, NULL, 0, 0, 1, 0, 1, 1, MK_CLOTH, 0},
-  {L_CLOTH, "caban", 0xC7C7C7, -1, 1, 0.9f, 2, 1, MK_CLOTH, 0},
-  {L_TWEED, "poly_wool_herringbone", 0xAFAFAF, -1, 1, 1.0f, 2, 1, MK_CLOTH, 0},
-  {L_HERRINGBONE, "poly_wool_herringbone", 0xAFAFAF, -1, 1, 1.0f, 2, 1, MK_CLOTH, 0},
+  {L_CLOTH, "caban", 0xC7C7C7, -1, 1, 0.55f, 2, 1, MK_CLOTH, 0},
+  {L_TWEED, "poly_wool_herringbone", 0, 0.35f, 1, 0.5f, 2, 1, MK_CLOTH, 0},
+  {L_DENIM, "denim_fabric_04", 0xA8A8A8, -1, 1, 1.0f, 1, 1, MK_CLOTH, 0},
+  {L_TIE, NULL, 0, 0, 1, 0, 1, 1, MK_CLOTH, 0},
+  {L_HERRINGBONE, "poly_wool_herringbone", 0xBCBCBC, -1, 1, 0.6f, 2, 1, MK_CLOTH, 0},
   {L_PINSTRIPE, "caban", 0, 0.7f, 1, 0.7f, 1, 1, MK_CLOTH, 0},
   {L_TABLECLOTH, "rough_linen", 0, 0.8f, 1, 0.8f, 1, 1, MK_CLOTH, 0},
   {L_AWNING, "rough_linen", 0, 0.8f, 1, 0.8f, 1, 1, MK_CLOTH, 0.12f},
@@ -1335,7 +1356,9 @@ void tex_generate(void) {
     if (mt && mt->scan && mt->detail < 0 && kxp_scan(mt->scan, mt->mean, -1, mt->rep, mt->nscan)) { kxp_layer_store(L); continue; }
     switch (L) {
       case L_WHITE: t_white(); break;
-      case L_CLOTH: case L_LINEN: t_cloth(); break;
+      case L_CLOTH: case L_LINEN: case L_DENIM: t_cloth(); break;
+      case L_TWEED: t_tweed(); break;
+      case L_TIE: t_tie(); break;
       case L_SKIN: t_skin(); break;
       case L_HAIR: t_hair(); break;
       case L_PINSTRIPE: t_pinstripe(); break;
