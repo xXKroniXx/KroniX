@@ -199,6 +199,7 @@ void human_joint_watch(int on); /* to samo na żywo, z tego, co gra właśnie ry
 const char *human_clip_name(int clip); /* NULL = nie ma takiego klipu */
 uint32_t tex_mean(int layer);
 int human_lod(float d2); /* kwadrat odległości od kamery -> siatka 0, 1, 2 */
+void human_clear_view(float ax, float az, float bx, float bz, float r); /* ludzi w tym pasie nie widać; r = 0 wyłącza */
 void human_draw(int type, float x, float y, float z, float yaw, const HumanPose *pose, uint32_t tint);
 /* Człowiek w układzie pojazdu (kx_board): siedzi, prowadzi, wsiada albo wysiada. car: macierz auta (y = 0 pod kołami), pre: dodatkowe przekształcenie
  * świata albo NULL; st: przejście z poprzedniej animacji (NULL = sama poza); talk 0..1; eye: widok z oczu (bez głowy), head: macierz głowy w świecie albo NULL */
@@ -208,7 +209,8 @@ void human_body(int type, const KxStance *b, const M4 *car, const M4 *pre, Human
 void human_body_drop(int type, const KxStance *b, const M4 *car, HumanAnim *st, V3 vel, V3 fall); /* bezwładny upadek z tej pozy */
 void ruch_drop_pose(HumanAnim *st, int type, const M4 *bones, const M4 *root, V3 vel, V3 fall);
 void human_figure(int type, KxFigure *f); /* wymiary postaci dla kx_board */
-void human_studio(int on); /* wokół human_draw w r_portrait_*: zawsze najdokładniejsza siatka */
+void human_studio(int on); /* postać oglądana z bliska w świecie (przymierzalnia): najdokładniejsza siatka */
+void human_flat(int on);   /* wokół human_draw w r_portrait_*: poza światem, zawsze najdokładniejsza siatka */
 unsigned human_portrait(int type); /* tekstura 256x256 z głową postaci */
 void humans_portraits_build(void);
 void human_sleeve_mesh(int type, int left, int fist, float scale, MB *out); /* rękaw (z zaciśniętą pięścią, gdy fist), środek dłoni w (0,0,0), palce ku -z, kciuk ku +y */

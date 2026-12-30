@@ -2,6 +2,14 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## 2.9.1 — proporcje i światło
+* `RCam.shx, shy, zn`: przesunięcie obiektywu i bliska płaszczyzna. Postać obok panelu menu stoi w swoim miejscu kadru bez skręcania kamery, więc się nie rozciąga,
+  a kamera może stać dalej niż ściana pokoju i patrzeć przez nią wąskim kątem.
+* Światło pokoi (`r_room_light`) obejmuje teraz wszystko, co stoi pod dachem: ludzi, auta, rzeczy i dłonie gracza, a nie tylko meble.
+  Silnik wybiera pokoje dla każdego przedmiotu na procesorze, więc to, co stoi na ulicy, nie kosztuje przez to ani jednego kroku shadera.
+* `human_clear_view`: ludzie w pasie między kamerą a tym, na co patrzy, nie zasłaniają widoku.
+* Krawiec: tkanina spada z klatki prosto, siatka szycia ma na piersi równe oczka, a taśmy (szelki, krawat) układają się całą szerokością naraz.
+
 ## 2.9.0 — wnętrza
 **Pokoje, które widać (`kxho_visible`)**
 * Wzrok idzie z oka przez okna, łuki i otwarte drzwi, za każdym otworem coraz węższym klinem. Meble, drobiazgi i ludzie rysują się tylko tam, dokąd sięga.

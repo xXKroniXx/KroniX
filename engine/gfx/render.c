@@ -228,7 +228,7 @@ static const char *FS_WORLD =
   "  vec3 dD = vec3(0.0, 1.0, 0.0), dl = vec3(0.0); vec2 dO = vec2(0.0);\n"
   "  if (drop > 0.0) { vec2 e1 = dFdx(vUV.xy), e2 = dFdy(vUV.xy); vec3 a = cross(dp2, Ng), b = cross(Ng, dp1), T = a*e1.x + b*e2.x, B = a*e1.y + b*e2.y; float im = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-24)); vec3 o = (T*dg.x + B*dg.y)*im;\n"
   "    N = normalize(Ng + o*0.9); dD = normalize(-V - o*1.25); dO = vec2(dot(o, uScX), dot(o, uScY)); } /* kropla to mała soczewka: u góry widać w niej ziemię, u dołu niebo */\n"
-  "  int rm = -1; vec4 rg = vec4(0.0); if (uRmN > 0) { vec2 rq; rm = roomAt(uViewModel == 1 ? uCam : vPos + Ng*0.02, rq); if (rm >= 0) rg = roomLight(rm, rq, uViewModel == 1 ? vec3(0.0) : N); }\n"
+  "  int rm = -1; vec4 rg = vec4(0.0); if (uRmN > uRm0) { vec2 rq; rm = roomAt(uViewModel == 1 ? uCam : vPos + Ng*0.02, rq); if (rm >= 0) rg = roomLight(rm, rq, uViewModel == 1 ? vec3(0.0) : N); }\n"
   "  bool oo = uOut > 0.5 && rm < 0; vec3 rday = (uAmbSky*1.04 + uAmbGround*0.54 + uSunCol*0.15)*rg.a, rlamp = rg.rgb*1.5; /* pokój w otwartym świecie: światło z okien i z lamp */\n"
   "  bool world = uViewModel == 0 && oo, leaf = (vFlags & 16) != 0, water = (vFlags & 8) != 0;\n"
   "  if (mat.w > 0.0) { /* plamy i zabrudzenia w skali metrów rozbijają powtarzalność kafla */\n"
@@ -1339,7 +1339,8 @@ static void shadow_uniforms(void) { shadow_uniforms_to(R.world); }
 static void cam_setup(const RCam *cam) {
   g_camPos = cam->pos;
   float aspect = (float)R.rw / R.rh;
-  g_proj = m4_perspective(cam->fov * 3.14159265f / 180.0f, aspect, 0.045f, g_viewFar);
+  g_proj = m4_perspective(cam->fov * 3.14159265f / 180.0f, aspect, cam->zn > 0.045f ? cam->zn : 0.045f, g_viewFar);
+  g_proj.m[8] = -cam->shx; g_proj.m[9] = -cam->shy;
   /* kamera: przód f=(sin yaw, 0, cos yaw), pitch w górę dodatni */
   M4 rot = m4_mul(m4_rotx(-cam->pitch), m4_roty(3.14159265f - cam->yaw)); if (cam->roll != 0) rot = m4_mul(m4_rotz(cam->roll), rot);
   g_view = m4_mul(rot, m4_mul(m4_scale(1 / g_spaceK, 1, 1 / g_spaceK), m4_translate(-cam->pos.x, -cam->pos.y, -cam->pos.z)));
@@ -1471,6 +1472,7 @@ void r_tag(const char *name) {
   for (tagCur = 0; tagCur < tagN; tagCur++) if (tag[tagCur].n == name || !strcmp(tag[tagCur].n, name)) return;
   if (tagN < NTAG) tag[tagN++].n = name; else tagCur = 0;
 }
+static int skinDraw; /* r_draw woła r_draw_skin */
 static int meshAt; /* pierwszy indeks (r_draw_range) */
 static void draw_mesh(const GMesh *m) {
   if (R.smCasc < 4) { int k = R.smCasc ? R.smCasc - 1 : 2; if (k > 2) k = 2; tag[tagCur].d[k]++; tag[tagCur].t[k] += m->n / 3; }
@@ -1497,7 +1499,7 @@ void r_draw(const GMesh *m, const M4 *model, uint32_t tint) {
     draw_mesh(m);
     return;
   }
-  model_send(model ? model : &id);
+  model_send(model ? model : &id); rooms_pick(m, model ? model : &id, skinDraw);
   { float q = model && g_spaceK != 1 ? 1 / (g_spaceK * g_spaceK) : 1; if (q != R.nsK) { R.nsK = q; glUniform3f(R.wNS, q, 1, q); } }
   set_tint(tint);
   draw_mesh(m);
@@ -1595,7 +1597,7 @@ void r_draw_skin(const GMesh *m, const M4 *model, const M4 *bones, int nb, int m
   if (lay) { glUniform1f(R.wLay, KX_LAYER_STEP); if (lay > 1) glDisable(GL_CULL_FACE); }
   int dr = drapeNow.n, ul = R.smCasc ? R.smDr : R.wDr;
   if (dr) { glUniform4f(ul, (float)drapeNow.first, (float)drapeNow.last, (float)dr, drapeNow.cz); glUniform4fv(R.smCasc ? R.smDrA : R.wDrA, dr, drapeNow.a[0]); glUniform4fv(R.smCasc ? R.smDrB : R.wDrB, dr, drapeNow.b[0]); }
-  drapeNow.n = 0; r_draw(m, model, tint); if (dr) glUniform4f(ul, 0, 0, 0, 0);
+  drapeNow.n = 0; skinDraw = 1; r_draw(m, model, tint); skinDraw = 0; if (dr) glUniform4f(ul, 0, 0, 0, 0);
   if (lay) { glUniform1f(R.wLay, 0); if (lay > 1) glEnable(GL_CULL_FACE); }
   if (fold) glUniform4i(fl, KX_MAX_BONES, KX_MAX_BONES, 0, 0);
   if (FC.on && !R.smCasc) { glUniform1i(R.wFN, 0); FC.on = 0; }

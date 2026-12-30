@@ -141,7 +141,7 @@ static uint8_t *HB1, *HB2, *HW2;
 static uint16_t *HIX[3];
 static int HNI[3];
 
-static int portraitPass;
+static int portraitPass, studio; /* portret: osobna tekstura bez świata; studio: ktoś oglądany z bliska w świecie (najdokładniejsza siatka, zawsze widoczny) */
 static const uint8_t *rd, *rdEnd;
 static uint32_t rd32(void) { uint32_t v = rd[0] | rd[1] << 8 | rd[2] << 16 | (uint32_t)rd[3] << 24; rd += 4; return v; }
 static void rdV3(V3 *v, int n) { memcpy(v, rd, sizeof(V3) * (size_t)n); rd += sizeof(V3) * (size_t)n; }
@@ -1050,7 +1050,15 @@ int human_lod(float d2) {
   float z = 1.43f / fmaxf(0.5f, g_proj.m[5]), k = g_cfg.detail > 0 ? g_cfg.detail : 1, l = r_shadow_active() ? d2 / (k * k) : d2 * z * z / (k * k);
   return r_shadow_active() ? (l < 16 ? 1 : 2) : l < 2.7f * 2.7f ? 0 : l < 12 * 12 ? 1 : 2;
 }
+/* wolny widok: ludzi stojących w pasie a-b (szerokość r) nie widać, bo zasłanialiby to, na co patrzy kamera (przymierzalnia, scenki) */
+static float wolA[2], wolB[2], wolR;
+void human_clear_view(float ax, float az, float bx, float bz, float r) { wolA[0] = ax; wolA[1] = az; wolB[0] = bx; wolB[1] = bz; wolR = r; }
+static int zaslania(float x, float z) {
+  float dx = wolB[0] - wolA[0], dz = wolB[1] - wolA[1], l = dx * dx + dz * dz, t = l > 1e-6f ? ((x - wolA[0]) * dx + (z - wolA[1]) * dz) / l : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+  dx = x - wolA[0] - dx * t; dz = z - wolA[1] - dz * t; return dx * dx + dz * dz < wolR * wolR;
+}
 void human_draw(int type, float x, float y, float z, float yaw, const HumanPose *pose, uint32_t tint) {
+  if (wolR > 0 && !portraitPass && !studio && zaslania(x, z)) return;
   if (type < 0 || type >= NTYPES || !HT[type].lod[0].vao) return;
   HType *h = &HT[type];
   M4 bones[NSKIN], model;
@@ -1065,7 +1073,7 @@ void human_draw(int type, float x, float y, float z, float yaw, const HumanPose 
     if (ps.lie) model = m4_mul(model, m4_mul(m4_translate(0, 0.066f, 0.46f), m4_mul(m4_scale(1, 0.84f, 1), m4_rotx(-1.5707963f)))); /* na wznak, środek ciała w punkcie x,z, głowa za plecami (yaw = od wezgłowia) */
   }
   float dx = x - g_camPos.x, dy = y + 0.5f - g_camPos.y, dz = z - g_camPos.z, d2 = dx * dx + dy * dy + dz * dz;
-  int lod = portraitPass ? 0 : human_lod(d2);
+  int lod = portraitPass || studio ? 0 : human_lod(d2);
   int w = pose->weapon, armed = !rag && w > 0 && w < 4 && (pose->anim == AN_AIM || pose->anim == AN_SHOOT || pose->anim == AN_WALK || pose->anim == AN_RUN || pose->anim == AN_IDLE);
   hand_rest(&ps, rag, ang);
   if (!rag && lod < 2) for (int k = 0; k < 2; k++) kxsk_wrist_fix(bones, piv, ARMB[k], &H->g, !k);
@@ -1160,5 +1168,6 @@ void humans_portraits_build(void) {
   }
   portraitPass = 0;
 }
-void human_studio(int on) { portraitPass = on; } /* rysowanie do tekstury: zawsze najdokładniejsza siatka */
+void human_studio(int on) { studio = on; } /* postać oglądana z bliska (przymierzalnia): zawsze najdokładniejsza siatka */
+void human_flat(int on) { portraitPass = on; } /* rysowanie do tekstury, poza światem */
 unsigned human_portrait(int type) { return type >= 0 && type < NTYPES ? HT[type].portrait : 0; }

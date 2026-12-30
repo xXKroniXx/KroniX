@@ -140,6 +140,9 @@ typedef struct {
   V3 pos;
   float yaw, pitch, fov;
   float roll; /* przechył kamery [rad], + w prawo (0 = poziomo) */
+  float shx, shy; /* przesunięcie obiektywu: to, na co patrzy kamera, wypada w tym miejscu kadru (-1..1, 0 = środek). Postać obok panelu menu
+                     nie rozciąga się wtedy tak jak przy skręceniu kamery */
+  float zn;       /* bliska płaszczyzna (0 = zwykła): wszystko bliżej znika, więc kamera może stanąć za ścianą i patrzeć przez nią wąskim kątem */
 } RCam;
 
 typedef struct {

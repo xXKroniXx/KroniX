@@ -267,9 +267,9 @@ void inv_prerender(void) {
   p.anim = AN_IDLE; p.t = g_time; p.st = &I.an; p.weapon = H.weapon;
   r_portrait_begin(&rtMan, v3(0.0f, 0.56f, 2.55f), v3(0, 0.475f, 0), 24);
   r_portrait_light(v3(-0.7f, 0.8f, 0.9f), v3(1.35f, 1.16f, 0.94f), v3(0.30f, 0.29f, 0.32f), v3(0.14f, 0.10f, 0.09f));
-  human_studio(1);
+  human_flat(1);
   human_draw(human_find("vincenzo"), 0, 0, 0, 0.42f + 0.10f * sinf(g_time * 0.35f), &p, 0);
-  human_studio(0);
+  human_flat(0);
   r_portrait_end();
   rt_mipmaps(&rtMan);
 }

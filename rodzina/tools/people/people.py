@@ -249,6 +249,21 @@ def canonbody():
     return f[[tuple(sorted(x)) not in key for x in f.tolist()]]
 
 
+def twarda_klatka(P, ysh, k):
+    from scipy.spatial import cKDTree
+    x, y = np.abs(P[:, 0]), P[:, 1]
+    g = lambda q, c, s: np.exp(-((q - c) / s) ** 2)
+    w = g(x, 0.044 * k, 0.034 * k) * g(y, ysh - 0.115 * k, 0.046 * k) * (P[:, 2] > 0.01)
+    for _ in range(3):  # wygładzenie po równych odległościach, a nie po oczkach siatki (te są przy sutku dziesięć razy gęstsze)
+        d, j = cKDTree(P).query(P, k=160, distance_upper_bound=0.024)
+        ok = np.isfinite(d); j = np.where(ok, j, 0)
+        a = np.where(ok, np.exp(-(np.where(ok, d, 0) / 0.013) ** 2), 0)
+        a = a / np.maximum((np.where(ok, np.exp(-(np.linalg.norm(P[j] - P[:, None], axis=2) / 0.006) ** 2), 0)).sum(1, keepdims=True), 1e-9)[j[:, 0]]
+        S = (P[j] * a[..., None]).sum(1) / a.sum(1, keepdims=True)
+        P = P + (S - P) * (0.75 * w)[:, None] * np.array([0.2, 0.2, 1.0])
+    return P
+
+
 def add_skin(o, b, info, budget=(2600, 420, 90)):
     f = skin_faces(b, info)
     if not len(f):
@@ -256,6 +271,8 @@ def add_skin(o, b, info, budget=(2600, 420, 90)):
     i, inv = np.unique(f, return_inverse=True)
     t = tris(inv.reshape(-1, 4))
     P_ = b.P[i]
+    if info.get('bare') and b.build[0] != 'f':  # klatka z twardych mięśni: płaska, bez miękkiego zwisu pod piersią
+        P_ = twarda_klatka(P_, b.piv[ARM_L][1], b.P[:, 1].max() / 0.92)
     tuck = np.isin(i, canon()['idx']) & (canon()['P'][i, 1] > canon()['ycut'] + 0.004)
     F0, Fu, g = base()[2], base()[3], base()[4]
     m = np.full(19158, -1)

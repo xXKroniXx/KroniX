@@ -9,6 +9,7 @@ import copy
 
 import numpy as np
 import trimesh
+from scipy.ndimage import gaussian_filter1d, maximum_filter1d
 from scipy.spatial import cKDTree
 
 import tailor as T
@@ -53,10 +54,10 @@ class Szafa:
         t, k = self.t, self.k
         t.neck_probe()
         self.top = t.yneck + 0.006 * k
-        self.yv = t.yhip + 0.127 * k   # dół wycięcia marynarki
-        self.ykam = t.ysh - 0.055 * k  # dół wycięcia kamizelki
-        self.ypasa = t.yhip + 0.115 * k  # góra spodni
-        self.ypas = t.yhip + 0.099 * k
+        self.yv = t.yhip + 0.104 * k   # dół wycięcia marynarki
+        self.ykam = t.ysh - 0.072 * k  # dół wycięcia kamizelki
+        self.ypasa = t.ytal  # góra spodni
+        self.ypas = t.ytal - 0.016 * k
         self.vo = (t.yneck - 0.062 * k, t.yneck + 0.0045 * k, 0.0200 * k, 1)  # rozpięcie koszuli pod szyją
 
     # ---- pomoc
@@ -98,7 +99,7 @@ class Szafa:
             setattr(self.t, a, v)
         return self.t.linen[2]
 
-    def plaska(self, g, off=0.0022, hull=0.0028):
+    def plaska(self, g, off=0.0022, hull=0.0028, dol=None):
         """ten sam kawałek przyłożony do ciała: gładki, bez naddatku"""
         from szata import body_sdf
         t, k = self.t, self.k
@@ -107,7 +108,7 @@ class Szafa:
         q.P = sd.wrap(g.P, off, it=16)
         q.taut(sd, off, it=24)
         a = g.arm.max(1)
-        q.hull(lambda y: hull, smooth(t.ysh - 0.02 * k, t.ysh - 0.07 * k, q.P[:, 1]) * (1 - smooth(0.2, 0.5, a)))
+        q.hull(lambda y: hull, smooth(t.ysh - 0.02 * k, t.ysh - 0.07 * k, q.P[:, 1]) * (1 - smooth(0.2, 0.5, a)), dol=dol)
         return q.P
 
     # ---- koszule
@@ -123,7 +124,7 @@ class Szafa:
         end, R = (arm + fore - 0.012, (0.0340, 0.0330, 0.0296, 0.0252)) if sleeves == 'long' else (arm + 0.030 * k, (0.0340, 0.0330, 0.0300, 0.0284))
         if nazwa == 'golf':
             end, R = arm + fore - 0.004, (0.0310, 0.0290, 0.0262, 0.0215)
-        g = T.upper(t, SHIRT, F_FINE, t.yhip + 0.090 * k, 0.0030, 0.0020, R=R, end=end, hull=lambda y: 0.0070, lv=1.065, lu=1.035, anc=(30, 3, 3), neck=(0.004, 0.012), seed=self.seed, bend=5e-9, tuck=True, w0=hak)
+        g = T.upper(t, SHIRT, F_FINE, t.ytal - 0.025 * k, 0.0030, 0.0020, R=R, end=end, hull=lambda y: 0.0070, lv=1.065, lu=1.035, anc=(30, 3, 3), neck=(0.004, 0.012), seed=self.seed, bend=5e-9, tuck=True, w0=hak)
         g.extra = (*g.extra, 'Pp')
         w = smooth(self.ypasa + 0.034 * k, self.ypasa + 0.002 * k, g.P[:, 1])[:, None]  # dół wpuszczony w spodnie, nad paskiem materiał się wypuszcza
         g.P = g.P * (1 - w) + g.Pp * w
@@ -147,7 +148,7 @@ class Szafa:
             g = copy.copy(g0)
             w = {0: 0.0, 1: smooth(0.72, 0.96, self.otwor(g0.P)) * (g0.arm.max(1) < 0.6), 2: 1.0}[u]
             g.P = g0.P * (1 - np.reshape(w, (-1, 1))) + g0.Pp * np.reshape(w, (-1, 1))
-            g.chart(t.yhip + 0.090 * k, t.yneck - 0.002 * k)
+            g.chart(t.ytal - 0.025 * k, t.yneck - 0.002 * k)
             t.linen = g.P.copy(), g.T.copy(), g.sf
             self.zapisz((nazwa, u))
             U.append(g)
@@ -266,13 +267,13 @@ class Szafa:
     def ogrodniczki(self):
         def g():
             self.wez(('koszr', 0))
-            T.bib(self.t, self.t.linen[2], self.t.yhip + 0.100 * self.k)
+            T.bib(self.t, self.t.linen[2], self.t.ytal - 0.015 * self.k)
         self.szyj('ogr', g)
 
     # ---- kamizelka
     def kamizelka(self):
         t, k = self.t, self.k
-        yw, yb = t.yhip + 0.115 * k, self.ykam
+        yw, yb = t.ytal, self.ykam
         hak = lambda g: (setattr(g, 'Pp', g.P.copy()), 0.0)[1]
         g = T.upper(t, TOP2, F_MAIN, yw - 0.062 * k, 0.0052, 0.0050, hull=lambda y: 0.0062 + 0.003 * smooth(yw, yw - 0.04, y), lv=1.0, lu=1.0, anc=(60, 60, 30), neck=(0.002, 0.009), seed=self.seed, bend=3e-9, time=0.35, end=0.05, w0=hak)
         g.extra = (*g.extra, 'Pp')
@@ -285,7 +286,7 @@ class Szafa:
         cut_v(t, g, (yb, t.yneck + 0.002 * k, 0.036 * k))
         T.neck_clear(t, g)
         full, memo = self.ctx['kam']['linen'], {}
-        q = copy.copy(g); q.P = self.plaska(g, 0.0040, 0.0044)
+        q = copy.copy(g); q.P = self.plaska(g, 0.0040, 0.0044, t.yhip - 0.010 * k)
         sfp = q.chart(yw - 0.055 * k, t.yneck - 0.002 * k)
         self.zapisz('kam2')
 
@@ -299,7 +300,7 @@ class Szafa:
                     T.pocket(t, sf, sg * 0.045 * k, yw + 0.030 * k, 0.034 * k, 0.0075 * k, off=0.0026 * z, slot=TOP2, tilt=0.003)
                 t.patch(sf, [(-0.002, yb + 0.001), (-0.002, yw - 0.022 * k)], [(0.0055, yb + 0.001), (0.0055, yw - 0.022 * k)], 0.0018 * z, TOP2, nu=4, nv=16, edge=0.0010, lod=(1, 1, 0))
                 for i in range(5):
-                    t.button(sf, 0.0018, yb - 0.008 * k - i * 0.0205 * k, 0.0033, off=0.0042 if not u else 0.0022)
+                    t.button(sf, 0.0018, yb - 0.008 * k - i * (yb - yw + 0.012 * k) / 4.6, 0.0033, off=0.0042 if not u else 0.0022)
             return h
         self.szyj('kam', f(0), f(1))
 
@@ -312,7 +313,7 @@ class Szafa:
 
         def fartuch():  # barman: długi czarny fartuch przewiązany w pasie, aż za kolana
             self.wez('kam')
-            y0, y1 = t.yhip + 0.088 * k, t.b.piv[SHIN_L][1] - 0.085 * k
+            y0, y1 = t.ytal - 0.012 * k, t.b.piv[SHIN_L][1] - 0.085 * k
             t.torso(y0 - (y0 - y1) * np.linspace(0, 1, 30), lambda y: 0.0125 + 0.0020 * smooth(y0, t.yhip, y), BLACK, F_MAIN, cols=(-2.35, 2.35), flare=lambda y: 0.010 * smooth(t.yhip, y1, y), lod=((1, 1), (2, 2), (4, 3)))
             T.belt(t, full[2], y0 - 0.006 * k, 0.0085 * k, BLACK, False, 0.0092)
         self.szyj('fartuch', fartuch)
@@ -352,7 +353,7 @@ class Szafa:
                 for sg in (1, -1):
                     T.pocket(t, sf, sg * 0.070 * k, t.yhip + 0.022 * k, 0.050 * k, 0.020 * k, off=0.0040, slot=COAT)
                 if pas:
-                    y = t.yhip + 0.095 * k
+                    y = t.ytal + 0.006 * k
                     t._ly, t._ll = np.array([0, 2.0]), np.array([1, 1]) * abs(np.interp(y, t._jy, t._jl))
                     T.belt(t, sf, y, 0.011 * k, COAT, True, 0.0050, T.F_MAIN)
             return f
@@ -480,7 +481,7 @@ def para(w, z, wolne, piv, zapas=0.010, ark=None, rekaw=False):
     return F, cien, wyst * ~hid
 
 
-def przesun(o, ark, q, znak, r=0.018):
+def przesun(o, ark, q, znak, r=0.018, sig=0.009):
     """przesuwa część wzdłuż gładkiej normalnej o q (na punkt arkusza): stożek wokół miejsca, potem wygładzenie; guziki, plisy i kieszenie jadą razem z materiałem pod nimi"""
     n = ark or len(o.P)
     P, N0 = o.P[:n], o.N[:n]
@@ -490,7 +491,7 @@ def przesun(o, ark, q, znak, r=0.018):
     ok = (N0[i] * N0[j]).sum(1) > 0.2
     i, j, d = i[ok], j[ok], d[ok]
     sr = lambda v, w: np.stack([np.bincount(i, v[j, c] * w, n) for c in range(v.shape[1])], 1) / np.maximum(np.bincount(i, w, n), 1e-9)[:, None]
-    N = sr(N0, np.exp(-(d / 0.009) ** 2)); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+    N = sr(N0, np.exp(-(d / sig) ** 2)); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
     e = np.zeros(n); np.maximum.at(e, i, q[j] * np.clip(1.25 * (1 - d / r), 0, 1))
     e = np.maximum(sr(e[:, None], np.exp(-(d / 0.007) ** 2))[:, 0], q)
     D = N * e[:, None] * znak
@@ -527,8 +528,8 @@ def wcisnij(c, u, nad, piv, luz=0.0010, dno=0.010, ile=0.012):
     return q.max()
 
 
-def unies(c, u, pod, piv, luz=0.0006, ile=0.012):
-    """cienka część leżąca na wierzchu (pasek, szelki, krawat, karczek) kładzie się na tym, co pod nią"""
+def unies(c, u, pod, piv, luz=0.0006, ile=0.012, tasma=0, szer=0):
+    """cienka część leżąca na wierzchu (pasek, szelki, krawat, karczek) kładzie się na tym, co pod nią. tasma: tyle punktów ma szerokość taśmy, która przesuwa się wtedy cała naraz (nie rozpycha się na boki)"""
     o = c.at(u)
     n = len(o.P)
     q, ao = np.zeros(n), ramie(o, piv)
@@ -540,8 +541,14 @@ def unies(c, u, pod, piv, luz=0.0006, ile=0.012):
         g = (m.face_normals[tri] * o.N[ray]).sum(1) > 0.3
         np.maximum.at(q, ray[g], h[g] + luz)
     q = np.minimum(np.maximum(q, 0), 0.006)
-    if q.any():
-        o.P = o.P + przesun(o, None, q, 1)
+    if q.any() and tasma:
+        assert n % (2 * tasma) == 0, n
+        e, N = q.reshape(2, -1, tasma).max(2), o.N.reshape(2, -1, tasma, 3)[:, :, tasma // 2]
+        N = gaussian_filter1d(N, 1.5, axis=1, mode='nearest'); N /= np.linalg.norm(N, axis=2, keepdims=True)
+        e = np.maximum(gaussian_filter1d(maximum_filter1d(e, 3, axis=1), 1.5, axis=1, mode='nearest'), e)
+        o.P = o.P + np.repeat((N * e[..., None])[:, :, None], tasma, 2).reshape(-1, 3)
+    elif q.any():
+        o.P = o.P + przesun(o, None, q, 1, *((szer, szer) if szer else ()))  # szer: kierunek wspólny dla całej szerokości
     return q.max()
 
 
@@ -560,9 +567,9 @@ def dopasuj_wszystko(cz, piv):
     wcisnij(cz['spodnie'], 0, mar[:2] + ple, piv, 0.0024)  # zostaje miejsce na pasek
     for u in range(3):
         unies(cz['pas'], u, sp, piv)
-        unies(cz['krawat'], u, [(a('kosz', u), cz['kosz'].wolne)], piv, 0.0003)
+        unies(cz['krawat'], u, [(a('kosz', u), cz['kosz'].wolne)], piv, 0.0003, szer=0.030)
         ks = [(a(n, u), cz[n].wolne) for n in kos]
-        unies(cz['szelki'], u, ks + sp, piv, 0.0004)
+        unies(cz['szelki'], u, ks + sp, piv, 0.0004, tasma=5)
         for n in ('chustka', 'szalik', 'muszka'):
             unies(cz[n], u, [(a(m, u), cz[m].wolne) for m in ('kosz', 'koszr') if m in cz], piv, 0.0004)
     unies(cz['ogr'], 0, [(a(n, 1), cz[n].wolne) for n in kos] + sp, piv)

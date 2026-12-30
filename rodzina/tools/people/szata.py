@@ -73,6 +73,56 @@ def cloth_body(t):
     return t.Ps
 
 
+def rowna_piers(t, T, P, G):
+    """siatka ciała zagęszcza się na szczycie piersi dziesięć razy: szyta z niej tkanina marszczyła się tam w szpic. Kółko dostaje oczka takie jak reszta klatki"""
+    from scipy.interpolate import griddata
+    from scipy.spatial import Delaunay, cKDTree
+    k = t.k
+    for s in (1, -1):
+        L = np.linalg.norm(P[T] - P[np.roll(T, -1, 1)], axis=2)
+        c, n = np.bincount(T.ravel(), L.ravel(), len(P)), np.bincount(T.ravel(), minlength=len(P))
+        x, y = P[:, 0] * s, P[:, 1]
+        m = (x > 0.020 * k) & (x < 0.080 * k) & (y < t.ysh - 0.030 * k) & (y > t.ysh - 0.160 * k) & (P[:, 2] > 0.02 * k) & (n > 2)
+        g = np.flatnonzero(m)[np.argsort(c[m] / n[m])[:28]]
+        if len(g) < 28 or np.median(c[g] / n[g]) > 0.0030:
+            continue
+        o = P[g].mean(0)
+        u = (np.linalg.norm(P - o, axis=1) < 0.0140 * k) & m
+        zla = u[T].any(1)
+        nx = {b: a for a, b in edge(T[zla]).tolist()}  # brzeg dziury, przeciwnie do wyjętych trójkątów
+        a = next(iter(nx)); L_ = []
+        while a not in L_:
+            L_.append(a); a = nx[a]
+        if len(L_) != len(nx):
+            continue
+        q = P[L_]
+        R = np.linalg.norm(q - o, axis=1).mean(); nr = max(6, len(L_) // 2)
+        th = np.arange(nr) / nr * TAU
+        W = np.r_[o[None, :2], o[:2] + 0.52 * R * np.c_[np.cos(th), np.sin(th)]]
+        z = griddata(P[u | np.isin(np.arange(len(P)), L_)][:, :2], P[u | np.isin(np.arange(len(P)), L_)][:, 2], W)
+        zle = ~np.isfinite(z)  # poza obrysem punktów: jak najbliższy sąsiad
+        if zle.any():
+            o_ = np.flatnonzero(u | np.isin(np.arange(len(P)), L_)); z[zle] = P[o_[cKDTree(P[o_][:, :2]).query(W[zle])[1]], 2]
+        d, i = cKDTree(P).query(np.c_[W, z], k=6)
+        w = 1 / (d + 1e-4); w /= w.sum(1, keepdims=True)
+        A = np.r_[q[:, :2], W]
+        D = Delaunay(A).simplices
+        C = A[D].mean(1); e0, e1 = q[:, :2], np.roll(q[:, :2], -1, 0)
+        ins = np.zeros(len(C), bool)
+        for a_, b_ in zip(e0, e1):
+            h = (a_[1] > C[:, 1]) != (b_[1] > C[:, 1])
+            with np.errstate(divide='ignore', invalid='ignore'):
+                ins ^= h & (C[:, 0] < (b_[0] - a_[0]) * (C[:, 1] - a_[1]) / (b_[1] - a_[1]) + a_[0])
+        D = D[ins]
+        v = A[D]; f = (v[:, 1, 0] - v[:, 0, 0]) * (v[:, 2, 1] - v[:, 0, 1]) - (v[:, 1, 1] - v[:, 0, 1]) * (v[:, 2, 0] - v[:, 0, 0]) < 0
+        D[f] = D[f][:, ::-1]  # przodem do patrzącego (+z)
+        nr_ = np.r_[np.array(L_), len(P) + np.arange(len(W))]
+        P, G = np.r_[P, np.c_[W, z]], np.r_[G, (G[i] * w[..., None]).sum(1)]
+        T = np.r_[T[~zla], nr_[D]]
+    i, T = np.unique(T, return_inverse=True)
+    return T.reshape(-1, 3), P[i], G[i]
+
+
 def body_sdf(t, mask, key, h=0.0035):
     """pole odległości części ciała (maska wierzchołków), zapamiętane przy krawcu"""
     c = t.__dict__.setdefault('_sdf', {})
@@ -97,7 +147,7 @@ class Szata:
         T = np.r_[f[:, :3], f[:, [0, 2, 3]]]
         i, T = np.unique(T, return_inverse=True)
         T = T.reshape(-1, 3)
-        P, G = cloth_body(t)[i], t.G[i]
+        T, P, G = rowna_piers(t, T, cloth_body(t)[i], t.G[i])
         for _ in range(sub):
             n = len(P)
             T, e = split(T, n)
@@ -187,7 +237,7 @@ class Szata:
                 self.P = sdf.wrap(self.P, ease, it=2, inside=True)
         return self
 
-    def hull(self, ease, w, harm=9, drop=None):
+    def hull(self, ease, w, harm=9, drop=None, dol=None):
         """tułów: materiał idzie prosto nad wklęsłościami (talia, mostek, plecy), jak skrojony: obrys przekroju + ease(y);
         drop: poniżej tej wysokości materiał spada prosto z najszerszego miejsca (nie podwija się pod pośladki)"""
         t = self.t
@@ -205,9 +255,27 @@ class Szata:
         if drop is not None:
             i = int(np.argmin(np.abs(ys - drop)))
             M[i:] = np.maximum.accumulate(M[i:], axis=0)
+        elif not t.fem:
+            M = self._pion(ys, g, M, t.ytal if dol is None else dol)
         self._hull = ys, Cx, g, M
         self.P = self._push(self.P, w)
         return self
+
+    def _pion(self, ys, g, M, dol):
+        """męski krój: z klatki piersiowej materiał spada prosto do wysokości dol (talia albo biodra), a nie wraca pod piersią (linia od punktu do punktu, nad wklęsłościami)"""
+        t = self.t
+        r = np.flatnonzero((ys < t.ysh - 0.020 * t.k) & (ys > dol))
+        w = 0.40 + 0.60 * smooth(1.75, 0.95, np.abs(g))  # z przodu całkiem, po bokach zostaje trochę wcięcia
+        y = ys[r]
+        for j in range(M.shape[1]):
+            v = M[r, j]; h = []
+            for i in range(len(r)):  # górna otoczka wypukła profilu
+                while len(h) > 1 and (v[h[-1]] - v[h[-2]]) * (y[i] - y[h[-2]]) >= (v[i] - v[h[-2]]) * (y[h[-1]] - y[h[-2]]):
+                    h.pop()
+                h.append(i)
+            e = np.interp(-y, -y[h], v[h])
+            M[r, j] = v + np.maximum(e - v, 0) * w[j]
+        return M
 
     def rho(self, th, y):
         ys, C, g, M = self._hull

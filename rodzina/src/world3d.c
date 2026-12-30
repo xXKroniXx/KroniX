@@ -684,13 +684,16 @@ static void update_player(void) {
   float k = fminf(1, acc / 60.0f);
   W.vx += (tvx - W.vx) * k; W.vz += (tvz - W.vz) * k;
   float sp2 = W.vx * W.vx + W.vz * W.vz;
+  if (ml <= 0.01f && !air && !plyw_on() && sp2 < 0.0009f) { W.vx = W.vz = sp2 = 0; } /* stoi: 3 cm/s i mniej to już zero */
   if (sp2 > 1e-6f) {
-    float ox = W.px, oz = W.pz;
+    float ox = W.px, oz = W.pz, wx = W.vx / 60.0f, wz = W.vz / 60.0f;
     heroMove = 1; move_circle(&W.px, &W.pz, W.vx / 60.0f, W.vz / 60.0f, PR, NULL);
     /* zbyt stromo (skała, wysoki stopień): nie wejdzie */
     if (!plyw_on()) { float g1 = world_ground_at(W.px, W.gy + W.jumpY, W.pz); if (g1 > W.gy + 0.32f + W.jumpY) { W.px = ox; W.pz = oz; } else if (g1 > W.gy + 0.02f) { W.px -= (W.px - ox) * fminf(0.6f, (g1 - W.gy) * 6); W.pz -= (W.pz - oz) * fminf(0.6f, (g1 - W.gy) * 6); } }
     /* zderzenie ze ścianą wytraca prędkość w tym kierunku */
-    W.vx = (W.px - ox) * 60; W.vz = (W.pz - oz) * 60;
+    /* tylko gdy ruch naprawdę się nie udał: różnica położeń ma dokładność ok. 0,0002, więc liczona z niej prędkość nigdy by nie wygasła i postać by dryfowała */
+    if (fabsf(W.px - ox - wx) > 0.002f) W.vx = (W.px - ox) * 60;
+    if (fabsf(W.pz - oz - wz) > 0.002f) W.vz = (W.pz - oz) * 60;
     if (!air && ml > 0.01f) {
       float step = sqrtf(sp2) / 60.0f * 7.6f / g_spaceK;
       W.bobT += step;
@@ -1064,8 +1067,9 @@ static void draw_ents(void) {
   }
 }
 static void draw_scene(int what) {
-  if (what & 1) { r_tag("miasto"); if (!lok_rzut()) city_draw(); if (Mi) { r_tag("wnętrza"); lok_draw(); lok_akcje_draw(); } }
+  if (what & 1) { r_tag("miasto"); if (!lok_rzut()) city_draw(); if (Mi) { r_tag("wnętrza"); lok_draw(); lok_akcje_draw(); r_rooms_use(0); } }
   if (!(what & 2)) return;
+  if (Mi) r_rooms_use(1); /* ludzie, auta i rzeczy pod dachem dostają światło pokoju, a nie nieba */
   r_tag("rekwizyty"); city_draw_props(); if (!S.maps[W.map].interior) brk_draw();
   r_tag("auta"); cars_draw(); woda_draw();
   akcja_draw(); crew_draw(); kompan_draw(); patrol_draw(); akcja_trunk_draw();
@@ -1083,6 +1087,7 @@ static void draw_scene(int what) {
   }
   draw_ents();
   r_tag("inne");
+  r_rooms_use(0);
 }
 
 static void scene_lights(const MapDef *m) {
@@ -1179,7 +1184,7 @@ void world_draw(void) {
   if (!m->interior) town_dynamic_draw(); /* światła sygnalizacji, dym, fontanna, latarnia morska */
   r_glow_flush();
   if (!m->interior && !W.ride) r_precip(env.rain, env.snowfall, scena_on() ? 1.7f : driving ? 1.2f : 0);
-  if (!script_blocking() && g_mode == MODE_WORLD && !driving && !W.seated && !W.ride && !g_hudOff) combat_draw_view();
+  if (!script_blocking() && g_mode == MODE_WORLD && !driving && !W.seated && !W.ride && !g_hudOff) { if (Mi) r_rooms_use(1); combat_draw_view(); r_rooms_use(0); }
   float hurt = W.hurtT / 18.0f;
   { float dn = gradeDay; r_grade(0.96f + 0.06f * dn, 0.8f - 0.45f * dn, 0.80f - 0.35f * dn + hurt * 0.8f, 0); }
   r_frame_end();

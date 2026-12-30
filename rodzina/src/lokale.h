@@ -14,7 +14,7 @@ int lok_roof(float x, float y, float z);
 int lok_hole(int k, float o[6]);                                   /* k-ty otwarty parter: środek, cos, sin, połówki; grunt się tam wycina */
 int lok_door(void);                                                /* drzwi przed graczem: 0 nie ma, 1 otworzy, 2 zamknie, 3 zamknięte na klucz */
 int lok_door_use(void);
-int lok_any(void);
+int lok_any(void); int lok_os(float *yaw); /* kierunek ścian domu, w którym stoi gracz; 0 = nie jest w domu */
 int lok_rzut(void);
 void lok_strzal(void);                                             /* padł strzał: ludzie w środku reagują */
 void lok_akcje_draw(void); void lok_akcje_update(void); void lok_akcje_hud(void);

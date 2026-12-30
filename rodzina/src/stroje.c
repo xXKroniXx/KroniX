@@ -2,6 +2,7 @@
  * Części składa kx_wear, więc każda koszula mieści się pod każdą marynarką. Przymierzalnia pokazuje zmiany od razu na postaci, w miejscu, w którym stoi.
  * Stan trzymają zmienne zapisu: UB_<miejsce> (rzecz + 1), UB_STYL (guziki i rękawy) i UB_MAM0..3 (co wisi w szafie). */
 #include "engine.h"
+#include "lokale.h"
 #include "assets.h"
 #include "kx_ui.h"
 #include "kx_ray.h"
@@ -180,20 +181,22 @@ void stroj_update(void) { /* wygląd nadąża za zmiennymi (wczytanie zapisu, sk
 #define PW 452
 #define RY(k) (PY + 108 + (k) * 30 + ((k) >= UM_N ? 12 : 0))
 static struct {
-  Noszone byl, n; int gdzie, row, t, zle, pelny; char kto[48], uwaga[96]; float x, y, z, kier, odl, obrot, chce, zoom, fy, fh; HumanAnim an; int lx, ly, drag; HairState hs;
+  Noszone byl, n; int gdzie, row, t, zle, pelny; char kto[48], uwaga[96]; float x, y, z, kier, odl, wol, obrot, chce, zoom, fy, fh; HumanAnim an; int lx, ly, drag; HairState hs;
 } F;
+#define KAM 2.5f /* kamera stoi zawsze tak samo daleko i patrzy wąsko, więc sylwetka ma swoje proporcje; ściana albo mebel po drodze znika przed bliską płaszczyzną */
 static int oferta(int k) { return mam(k) || (F.gdzie & 16 ? U[k].m == UM_GLOWA && U[k].gdzie & 7 : (U[k].gdzie & F.gdzie) != 0); } /* 16 = kapelusznik: same nakrycia głowy */
 static int moze_puste(int m) { return m != UM_KOSZULA && m != UM_SPODNIE && m != UM_BUTY; }
 static int do_zaplaty(void) { int s = 0; for (int i = 0; i < UM_N; i++) if (F.n.m[i] && !mam(F.n.m[i] - 1)) s += U[F.n.m[i] - 1].cena; return s; }
 static float wolne(float yaw) { /* ile miejsca przed postacią w tym kierunku */
-  float best = 1.55f, dx = sinf(yaw), dz = cosf(yaw); for (int k = 0; k < 9; k++) { KxRayHit h; float s = (k % 3 - 1) * 0.16f, y = F.y + 0.25f + 0.33f * (k / 3); V3 a = v3(F.x + dz * s * 0.6f, y, F.z - dx * s * 0.6f), b = v3(a.x + dx * 1.6f + dz * s * 0.4f, y, a.z + dz * 1.6f - dx * s * 0.4f); memset(&h, 0, sizeof h); h.t = 1; if (city_ray(a, b, &h) > 0) best = fminf(best, h.t * 1.6f); }
+  const float D = KAM, K = g_spaceK; float best = D, dx = sinf(yaw) * K, dz = cosf(yaw) * K; /* w dawnych wnętrzach kafel jest większy niż metr: odległości w poziomie mnożą się przez K */ for (int k = 0; k < 9; k++) { KxRayHit h; float s = (k % 3 - 1) * 0.17f, y = F.y + 0.25f + 0.33f * (k / 3); V3 a = v3(F.x + dz * s, y, F.z - dx * s), b = v3(a.x + dx * D, y, a.z + dz * D); memset(&h, 0, sizeof h); h.t = 1; if (city_ray(a, b, &h) > 0) best = fminf(best, h.t * D); }
   return best;
 }
 static void otworz(const char *kto, int gdzie) {
   if (g_autoplay) return; Noszone n; czytaj(&n);
   if (!n.m[UM_KOSZULA]) { stroj_zaloz(4); czytaj(&n); } /* pierwszy raz: to, w czym chodził do tej pory */
   memset(&F, 0, sizeof F); F.byl = F.n = n; F.gdzie = gdzie; F.row = gdzie & 16 ? UM_GLOWA : gdzie & 8 ? UM_KOSZULA : gdzie ? UM_MARYNARKA : UM_KOSZULA; snprintf(F.kto, sizeof F.kto, "%s", kto); F.x = W.px; F.z = W.pz; F.y = world_ground_at(W.px, W.gy, W.pz);
-  float bq = -9; for (int k = 0; k < 32; k++) { float a = W.yaw + k * PI_F / 16, w = wolne(a), q = w - 0.10f * fabsf(wrap_pi(a - W.yaw)); if (q > bq) { bq = q; F.kier = a; F.odl = CLAMP(w - 0.10f, 0.55f, 1.45f); } }
+  float bq = -9, os = 0; F.odl = KAM; F.wol = 1; int sciany = lok_os(&os); /* najchętniej prosto na ścianę: cały mur między kamerą a postacią znika równo. Za plecami ma być głębia, nie goły mur */
+  for (int k = 0; k < 32; k++) { float a = (sciany ? os : 0) + k * PI_F / 16, w = wolne(a), t = wolne(a + PI_F), q = fminf(w, 1.7f) + 0.35f * fminf(t, 2.0f) - 0.06f * fabsf(wrap_pi(a - W.yaw)) + (k % 8 ? 0 : 0.45f); if (q > bq) { bq = q; F.kier = a; F.wol = fmaxf(w - 0.06f, 0.34f); } }
   F.zoom = 1; F.fy = 0.48f; F.fh = 1.12f; ubierz(&F.n); game_set_mode(MODE_FIT); sfx_play(SFX_SLIDE);
 }
 void stroj_szafa(void) { otworz("Szafa", 0); }
@@ -238,23 +241,27 @@ void fit_update(void) {
   if (in.wheel) F.zoom = CLAMP(F.zoom - in.wheel * 0.10f, 0.45f, 1.25f);
   F.lx = in.mx; F.ly = in.my; F.obrot += (F.chce - F.obrot) * 0.16f;
   /* kadr idzie za wybranym rzędem: głowa, tułów, nogi albo cała postać */
-  static const float FY[NROW] = {0.84f, 0.64f, 0.72f, 0.61f, 0.60f, 0.48f, 0.30f, 0.52f, 0.12f, 0.58f, 0.72f, 0.56f, 0.60f}, FH[NROW] = {0.36f, 0.66f, 0.42f, 0.62f, 0.72f, 1.14f, 0.78f, 0.52f, 0.36f, 0.66f, 0.44f, 0.66f, 0.72f};
-  float ty = F.pelny ? 0.48f : FY[F.row], th = F.pelny ? 1.14f : FH[F.row]; F.fy += (ty - F.fy) * 0.09f; F.fh += (th - F.fh) * 0.09f;
+  static const float FY[NROW] = {0.84f, 0.64f, 0.72f, 0.61f, 0.60f, 0.48f, 0.30f, 0.52f, 0.085f, 0.58f, 0.72f, 0.56f, 0.60f}, FH[NROW] = {0.36f, 0.66f, 0.42f, 0.62f, 0.72f, 1.14f, 0.78f, 0.52f, 0.36f, 0.66f, 0.44f, 0.66f, 0.72f};
+  float ty = F.pelny ? 0.455f : FY[F.row], th = F.pelny ? 1.20f : FH[F.row]; F.fy += (ty - F.fy) * 0.09f; F.fh += (th - F.fh) * 0.09f;
   if (in.pressed[BTN_A]) biore();
 }
+int fit_oko(V3 *oko) { if (g_mode != MODE_FIT) return 0; *oko = v3(F.x, F.y + 0.6f, F.z); return 1; } /* które pokoje rysować: liczy się postać, bo kamera bywa za ścianą */
 int fit_cam(RCam *cam) {
-  if (g_mode != MODE_FIT) return 0; float s = sinf(F.kier), c = cosf(F.kier), h = 0.62f + 0.35f * (F.fy - 0.48f), v = 2 * atanf(F.fh * 0.5f * F.zoom / F.odl);
-  cam->pos = v3(F.x + s * F.odl, F.y + h, F.z + c * F.odl); cam->pitch = atan2f(F.fy - h, F.odl); cam->fov = v * 57.29578f;
-  cam->yaw = F.kier + PI_F + atanf((PX + PW + UI_W - 2.0f * UI_W * 0.5f) * 0.5f / (UI_H * 0.5f) * tanf(v * 0.5f)); return 1;
+  static int czyste = 0; if (g_mode != MODE_FIT) { if (czyste) human_clear_view(0, 0, 0, 0, 0); czyste = 0; return 0; } czyste = 1; human_clear_view(F.x, F.z, F.x + sinf(F.kier) * F.odl * g_spaceK, F.z + cosf(F.kier) * F.odl * g_spaceK, 0.50f * g_spaceK);
+  float s = sinf(F.kier), c = cosf(F.kier), h = 0.62f + 0.35f * (F.fy - 0.48f), v = 2 * atanf(F.fh * 0.5f * F.zoom / F.odl);
+  cam->pos = v3(F.x + s * F.odl * g_spaceK, F.y + h, F.z + c * F.odl * g_spaceK); cam->pitch = atan2f(F.fy - h, F.odl); cam->fov = v * 57.29578f; cam->yaw = F.kier + PI_F;
+  cam->shx = 2 * ((PX + PW + UI_W) * 0.5f * g_uiScale + g_uiOffX) / (float)g_winW - 1; /* środek wolnego miejsca obok panelu */
+  if (F.wol < F.odl - 0.05f) cam->zn = F.odl - F.wol; return 1;
 }
 void fit_world_draw(int shadow) {
-  if (g_mode != MODE_FIT) return; HumanPose p; memset(&p, 0, sizeof p); p.anim = AN_IDLE; p.t = g_time; p.st = &F.an; p.look = 1; p.lx = F.x + sinf(F.kier) * F.odl; p.lz = F.z + cosf(F.kier) * F.odl; p.ly = F.y + 0.82f; (void)shadow;
+  if (g_mode != MODE_FIT) return; HumanPose p; memset(&p, 0, sizeof p); p.anim = AN_IDLE; p.t = g_time; p.st = &F.an; p.look = 1; p.lx = F.x + sinf(F.kier) * F.odl * g_spaceK; p.lz = F.z + cosf(F.kier) * F.odl * g_spaceK; p.ly = 0.35f * (F.fy - 0.48f) - 0.23f; (void)shadow; /* ly liczy się od oczu (0,85 nad podłogą): patrzy w obiektyw */
   human_studio(1); human_draw(human_find("vincenzo"), F.x, F.y, F.z, F.kier + F.obrot, &p, 0); human_studio(0);
 }
-void fit_light(void) { if (g_mode != MODE_FIT) return; float s = sinf(F.kier), c = cosf(F.kier); r_light(F.x + s * F.odl * 0.8f + c * 0.45f, F.y + 1.15f, F.z + c * F.odl * 0.8f - s * 0.45f, 1.05f, 0.92f, 0.76f, 3.0f); r_light(F.x - s * 0.5f - c * 0.6f, F.y + 1.25f, F.z - c * 0.5f + s * 0.6f, 0.50f, 0.52f, 0.62f, 2.2f); }
+void fit_light(void) { if (g_mode != MODE_FIT) return; float s = sinf(F.kier) * g_spaceK, c = cosf(F.kier) * g_spaceK; const float o = fminf(F.wol * 0.9f, 1.2f); r_light(F.x + s * o + c * 0.45f, F.y + 1.15f, F.z + c * o - s * 0.45f, 1.45f, 1.24f, 0.98f, 3.0f); r_light(F.x - s * 0.5f - c * 0.6f, F.y + 1.25f, F.z - c * 0.5f + s * 0.6f, 0.62f, 0.56f, 0.50f, 2.2f); }
 void fit_draw(void) {
   float e = kxu_out(F.t / 22.0f); char b[128], ln[3][256]; const int d = do_zaplaty(); static const char *const KL[5] = {"robotnik", "rzemieślnik", "urzędnik", "człowiek z pozycją", "ktoś ważny"};
   extern int g_hudOff; if (g_hudOff) return;
+  { float x0 = -g_uiOffX / g_uiScale, y0 = -g_uiOffY / g_uiScale, h = g_winH / g_uiScale; d2_rect(x0, y0, PX + PW * 0.6f - x0, h, kxu_a(0xD8060505, e)); d2_hgrad(PX + PW * 0.6f, y0, PW * 0.75f, h, kxu_a(0xD8060505, e), 0x00060505); } /* pokój za panelem gaśnie: wzrok zostaje na postaci */
   kxu_panel(PX, PY, PW, UI_H - 2 * PY, e); ui_header(PX + 22, PY + 14, F.kto, F.gdzie ? "Płacisz za to, w czym wyjdziesz" : "Wszystko, co masz");
   for (int k = 0; k < NROW; k++) {
     float y = RY(k), s = kxu_to(kxu_id("fit-r", k), F.row == k, 0, 14), x = PX + 14 + (F.row == k && F.zle ? sinf(F.zle * 1.4f) * 4 : 0); if (s > 0.01f) kxu_select(x - 4, y, PW - 20, 28, s * e);

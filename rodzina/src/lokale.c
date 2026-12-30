@@ -218,6 +218,7 @@ static void drzwi_rysuj(const Pietro *F, V3 oko) {
 /* ---------------------------------------------------------------- rysowanie */
 int lok_any(void) { if (!Mi) return 0; for (int i = 0; i < NPIE; i++) if (Lk.pie[i] && Lk.pie[i]->D && Lk.pie[i]->gotowe) return 1; return 0; }
 int lok_rzut(void) { return rzut; }
+int lok_os(float *yaw) { if (Lk.in < 0) return 0; *yaw = lok_b(&Lk.dom[Lk.in])->yaw; return 1; } /* kierunek ścian domu, w którym stoi gracz */
 /* meble, drobiazgi i ludzie tylko w pokojach, które widać: przez okna z ulicy, przez otwarte drzwi w środku, przez klatkę między piętrami */
 static int widac(V3 oko) { /* zwraca dom, w którym jest oko, albo -1 */
   int dom = -1; for (int i = 0; i < NPIE; i++) { const Pietro *F = Lk.pie[i]; float x, z; if (!F || !F->D || !F->gotowe) continue; lok_lok(F->D, oko.x, oko.z, &x, &z); if (x > F->P.x0 - 0.1f && x < F->P.x1 + 0.1f && z > F->P.z0 - 0.1f && z < F->P.z1 + 0.1f && oko.y < lok_b(F->D)->y + F->D->hh + 0.2f) dom = (int)(F->D - Lk.dom); }
@@ -230,7 +231,7 @@ static int widac(V3 oko) { /* zwraca dom, w którym jest oko, albo -1 */
   lok_ludzie_widac(); return dom;
 }
 void lok_draw(void) {
-  if (!Mi) return; int cien = r_shadow_active(); skrzydla(); V3 oko = r_eye(); r_rooms_use(1); static int dom = -1; if (!cien) dom = widac(oko);
+  if (!Mi) return; int cien = r_shadow_active(); skrzydla(); V3 oko = r_eye(); fit_oko(&oko); r_rooms_use(1); static int dom = -1; if (!cien) dom = widac(oko);
   for (int i = 0; i < NPIE; i++) {
     Pietro *F = Lk.pie[i]; if (!F || !F->D || !F->gotowe || !F->hasShell) continue; const CBld *b = lok_b(F->D); float x, z, R = hypotf(F->P.x1 - F->P.x0, F->P.z1 - F->P.z0) * 0.5f; lok_wsp(F->D, (F->P.x0 + F->P.x1) * 0.5f, (F->P.z0 + F->P.z1) * 0.5f, &x, &z);
     if (!r_visible_sphere(x, b->y + F->P.y + 0.7f, z, R + 0.8f)) continue; r_draw(&F->shell, ident(), 0); if (F->szyb.n && !rzut) { const Pietro *g = pie(F->D, F->f + 1); if (!g || !g->gotowe) r_draw(&F->szyb, ident(), 0); } drzwi_rysuj(F, oko); if (cien) continue; if (F->klosz.full) kxbt_draw(&F->klosz, F->nzyr > 14 || dom != (int)(F->D - Lk.dom));

@@ -1,0 +1,18 @@
+# po puszczeniu klawiszy postać staje i nie dryfuje, także daleko od początku mapy (dokładność liczb)
+debug free
+debug warp chicago 2006 1258 1
+wait 30
+debug look 2.2 0
+keep up 60
+wait 120
+until dryf 0 2
+wait 1200
+expect dryf 0
+debug look 0.4 0
+keep up 60
+wait 120
+until dryf 0 2
+wait 1200
+expect dryf 0
+log koniec
+quit

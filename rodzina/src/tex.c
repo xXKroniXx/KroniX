@@ -1383,7 +1383,7 @@ static const Mat MT[] = {
   {L_RAMA + 0, "rama_0", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_RAMA + 1, "rama_1", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_RAMA + 2, "rama_2", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0},
   {L_VIEW_DAY, "widok_d", 0, -1, 1, 0, 1, 1.3f, MK_DISPLAY, 1.2f}, {L_VIEW_NIGHT, "widok_n", 0, -1, 1, 0, 1, 1.3f, MK_DISPLAY, 1.2f}, /* ulica za oknem wnętrza */
   {L_HAIR, "wlosy", 0, -1, 1, 1.0f, 1, 1, MK_HAIR, 0},
-  {L_SKIN, "skora", 0, -1, 1, 1.0f, 1, 1, MK_SKIN, 0},
+  {L_SKIN, "skora", 0, -1, 1, 1.0f, 1.8f, 0.55f, MK_SKIN, 0},
   {L_EYES, "oczy", 0, -1, 1, 0, 1, 0, MK_EYE, 0},
   {L_GUN0 + 0, "bron_0", 0, -1, 1, 1, 1, 1, MK_METAL, 0}, {L_GUN0 + 1, "bron_1", 0, -1, 1, 1, 1, 1, MK_METAL, 0}, {L_GUN0 + 2, "bron_2", 0, -1, 1, 1, 1, 1, MK_METAL, 0}, {L_GUN0 + 3, "bron_3", 0, -1, 1, 1, 1, 1, MK_METAL, 0},
   {L_GUN0 + 4, "bron_4", 0, -1, 1, 1, 1, 1, MK_PLAIN, 0}, {L_GUN0 + 5, "bron_5", 0, -1, 1, 1, 1, 1, MK_METAL, 0}, {L_HAND, "dlon", 0, -1, 1, 1, 1, 1, MK_SKIN, 0},

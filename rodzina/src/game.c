@@ -401,6 +401,7 @@ void testdrv_load(const char *path) {
 
 static int td_probe(const char *n) { /* wartości dla expect i until: stan gry albo zmienna fabuły */
   if (!strcmp(n, "mode")) return g_mode;
+  if (!strcmp(n, "dryf")) { static float x, z; int d = (int)(hypotf(W.px - x, W.pz - z) * 1900 + 0.5f); x = W.px; z = W.pz; return d; } /* o ile milimetrów przesunął się gracz od poprzedniego pytania */
   if (!strcmp(n, "tramwaj") || !strcmp(n, "tprzystanek") || !strcmp(n, "tbot") || !strcmp(n, "tbilet") || !strcmp(n, "tsiedzi") || !strcmp(n, "tpodjechal") || !strcmp(n, "tstoi")) return trm_var(n);
   if (!strcmp(n, "wagon") || !strcmp(n, "stacja") || !strcmp(n, "drzwi") || !strcmp(n, "sklad") || !strcmp(n, "bot") || !strcmp(n, "naulicy") || !strcmp(n, "pasazerowie")) return kol_var(n);
   { int lok_var(const char *, int *), w; if (lok_var(n, &w)) return w; }

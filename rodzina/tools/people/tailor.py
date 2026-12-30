@@ -106,7 +106,7 @@ def grid_normals(P, closed):
 
 class Tailor:
     def __init__(self, body, female=False, seed=1):
-        self.b, self.fem = body, female
+        self.b, self.fem = body, female or getattr(body, 'build', 'm1')[0] == 'f'
         self.rng = np.random.default_rng(seed)
         nb = 13380
         F = base()[2]
@@ -122,6 +122,7 @@ class Tailor:
         self.yneck, self.yhip = p[NECK][1], p[LEG_L][1]
         self.ycrotch = self._crotch()
         self.k = self.ysh / 0.732  # skala wzrostu względem wzorca
+        self.ytal = self.yhip + (0.120 if self.fem else 0.080) * self.k  # talia: u mężczyzny pas spodni leży na pępku, nie na żebrach
 
     def _crotch(self):
         m = (np.abs(self.P[:, 0]) < 0.004) & (self.P[:, 1] < self.yhip + 0.05) & (self.P[:, 1] > self.yhip - 0.15)
@@ -513,7 +514,7 @@ class Tailor:
         """spodnie z wysokim stanem: jeden kawałek od pasa do butów, z kantem, naddatkiem długości i mankietem"""
         from szata import Szata, body_sdf
         k, p = self.k, self.b.piv
-        waist = waist or self.yhip + 0.115 * k
+        waist = waist or self.ytal
         na = self.arm[0] + self.arm[1] < 0.5
         g = Szata(self, na & (self.P[:, 1] < waist + 0.03) & (self.P[:, 1] > 0.026 * k))
         g.cut(waist - g.P[:, 1])
@@ -651,7 +652,8 @@ def tie(t, sf, y0, y1, slot=TIE, spod=None):
     y = np.r_[np.linspace(ym + 0.004 * k, y1 + 0.024 * k, 20), y1 + 0.0238 * k, y1 + 0.012 * k, y1]
     hw = np.interp(-y, [-(ym + 0.004 * k), -(ym - 0.05 * k), -(ym - 0.13 * k), -(y1 + 0.024 * k)], [0.0060 * k, 0.0135 * k, 0.0195 * k, 0.0225 * k])
     hw[-3:] = hw[-4] * np.array([1.0, 0.52, 0.02])
-    off = 0.0036 if spod is None else lambda q: 0.0002 + 0.0034 * smooth(spod + 0.002 * k, spod + 0.050 * k, q)
+    vh = 0 if spod is None else t.yneck + 0.002 * k - spod  # tam, gdzie wycięcie jest węższe niż krawat, krawat leży całkiem płasko pod wierzchem
+    off = 0.0036 if spod is None else lambda q: 0.0002 + 0.0034 * smooth(spod + 0.50 * vh, spod + 0.80 * vh, q)
     t.patch(sf, list(zip(-hw, y)), list(zip(hw, y)), off, slot, F_FINE, nu=5, edge=0.0016, lod=(1, 1, 1), curl=0.0016 if spod is None else 0.0004)
 
 
@@ -917,7 +919,7 @@ def upper(t, slot, fab, y_low, ease, thick, R=None, end=None, hull=None, skirt=N
     y = g.P[:, 1]
     fm = (lambda y: float(np.mean(skirt[1](y, np.linspace(0, TAU, 60))))) if skirt else (lambda y: 0.0)
     if hull:
-        g.hull(lambda y: hull(y) + fm(max(y, t.ycrotch)), smooth(t.ysh - 0.035 * k, t.ysh - 0.085 * k, y) * (1 - smooth(0.2, 0.5, a)))
+        g.hull(lambda y: hull(y) + fm(max(y, t.ycrotch)), smooth(t.ysh - 0.035 * k, t.ysh - 0.085 * k, y) * (1 - smooth(0.2, 0.5, a)), dol=None if tuck else t.yhip - 0.010 * k)
     if R:
         g.widen(np.interp(g.along, [0, g.arml[1] * 0.45, g.arml[1], min(end, g.arml[2])], R) * k, smooth(0.5, 0.95, a) * smooth(0.02, 0.09, g.along))
     if pad:  # wypełnienie barku: linia ramion prosta, rękaw wychodzi z niej pionowo
@@ -963,7 +965,7 @@ def upper(t, slot, fab, y_low, ease, thick, R=None, end=None, hull=None, skirt=N
     dn = 1 - up
     g.sim(sd, lu=1 + (lu - 1) * dn, lv=1 + (lv - 1) * dn * np.where(a > 0.5, 1.25, 1), thick=thick, pin=pin, anc=A, seed=seed, bend=bend, time=time)
     if skirt and getattr(t, 'pod', None):
-        g.okryj(*t.pod, t.yhip + 0.095 * k)
+        g.okryj(*t.pod, t.ytal - 0.020 * k)
     g.chart(y[y > -1].min(), t.yneck - 0.002 * k)
     t.g = g
     t.linen = g.P.copy(), g.T.copy(), g.sf
@@ -1013,7 +1015,7 @@ def cut_v(t, g, v, gap=0.0):
 def jacket(t, y_hem, ease=0.0105, waist=-0.004, pad=0.006, slot=TOP, seed=0, buttons=2, yb=None, hem_cut=0.016, flare=0.010, nrow=40, lap=1.0, peak=False, dbl=False, y_cuff=None, v=True, fab=F_MAIN, roz=False):
     """marynarka, płaszcz, tunika: krojona na obrysie, usztywniona na piersi i barkach, luźna w rękawach i połach; roz: rozpięta"""
     k = t.k
-    yw = t.yhip + 0.115 * k
+    yw = t.yhip + (0.115 if t.fem else 0.092) * k
     if yb is None:
         yb = yw + 0.012 * k
     th = 0.0045 + 0.30 * ease  # im grubszy strój, tym więcej warstw pod spodem
@@ -1110,6 +1112,10 @@ def belt(t, sf, y, h=0.0085, slot=BLACK, buckle=True, off=0.0042, fab=F_LEATHER)
     a = np.linspace(-1, 1, 49)
     per = 2 * sf_len(t, y)
     P = np.array([sf(a * per / 2, np.full(49, y + d), np.full(49, o)) for d, o in ((h, 0.0004), (h * 0.8, off), (-h * 0.8, off), (-h, 0.0004))])
+    from scipy.ndimage import gaussian_filter1d
+    c = P[:, :-1].mean((0, 1)); q = P[:, :-1, [0, 2]] - c[[0, 2]]; r = np.hypot(q[..., 0], q[..., 1])  # sztywna skóra nie faluje na materiale: równy obwód
+    g = gaussian_filter1d(r, 1.6, axis=1, mode='wrap')
+    P[:, :-1, [0, 2]] = c[[0, 2]] + q * (g / r)[..., None]
     P[:, -1] = P[:, 0]
     s = np.repeat((a * per / 2)[None], 4, 0)
     t.tube(P, s, slot, fab, t.weights(P.reshape(-1, 3), 'szata'), ((1, 1), (1, 2), (3, 4)), uv=np.stack([s, P[..., 1]], 2))
@@ -1135,7 +1141,7 @@ def blouse(t, slot, fab=F_FINE, sleeves='long', seed=0, y_low=None, ease=0.0030,
         end, R = arm + 0.030 * k, r(0.0330, 0.0322, 0.0295, 0.0280)
     else:
         end, R = sl or 0.085 * k, r(0.0345, 0.0370, 0.0370, 0.0370)
-    y_low = t.yhip + 0.095 * k if y_low is None else y_low
+    y_low = t.ytal - 0.025 * k if y_low is None else y_low
     g = upper(t, slot, fab, y_low, ease, 0.0020, R=R, end=end, hull=lambda y: hull, lv=lv, lu=1.035, anc=(30, 3, 3), neck=neck, seed=seed, bend=5e-9, tuck=tuck, cuffpin=False)
     t.linen = g.P.copy(), g.T.copy(), g.sf
     if keep:
@@ -1163,12 +1169,24 @@ def strap(t, keys, w, off, slot, fab=F_MAIN, n=34, lod=((1, 1), (2, 2), (4, 4)))
     for _ in range(3):
         P = lay(P, 0.0)
         P[1:-1] = (P[:-2] + P[1:-1] * 2 + P[2:]) / 4
+    from scipy.ndimage import gaussian_filter1d
     A, B = lay(P, 0.0), lay(P, 1.0)
-    N = B - A; N[1:-1] = (N[:-2] + N[1:-1] + N[2:]) / 3; N /= np.linalg.norm(N, axis=1, keepdims=True)
-    T = np.gradient(P, axis=0)
+    N = gaussian_filter1d(B - A, 2.2, axis=0, mode='nearest'); N /= np.linalg.norm(N, axis=1, keepdims=True)
+    T = gaussian_filter1d(np.gradient(P, axis=0), 1.5, axis=0, mode='nearest')
     U = np.cross(T, N); U /= np.linalg.norm(U, axis=1, keepdims=True)
-    P = lay(P, 0.0, push=1.0)
+    # napięta taśma opiera się na wierzchołkach fałd i przeskakuje zagłębienia: najwyższy punkt materiału na szerokości, potem otoczka wzdłuż taśmy
+    h = np.max([((lay(P + U * x * w, 0.0) - P) * N).sum(1) for x in (-1.3, -0.9, -0.45, 0.0, 0.45, 0.9, 1.3)], axis=0)
+    h = np.clip(h, -0.004, 0.006); h[1:-1] = np.maximum(h[1:-1], 0.75 * np.maximum(h[:-2], h[2:]) + 0.25 * h[1:-1])
+    e = h.copy()
+    for r in range(1, 5):  # odcinek między dwoma podparciami jest prosty
+        e[r:-r] = np.maximum(e[r:-r], (h[:-2 * r] + h[2 * r:]) / 2)
+    P = P + N * gaussian_filter1d(e, 1.2, mode='nearest')[:, None]
     R = np.stack([P + U * x * w + N * (off + h) for x, h in ((-1, -off), (-0.94, 0), (0, 0.0006), (0.94, 0), (1, -off))], 1)
+    for q in range(4):  # brzegi nie toną w materiale: cała szerokość leży na wierzchu, a wzdłuż taśma pozostaje gładka
+        D = lay(R[:, 1:4], 0.0012, push=1.0) - R[:, 1:4]
+        d = np.maximum((D * N[:, None]).sum(2), 0); d = np.maximum(d, d.max(1, keepdims=True) * 0.6)
+        R[:, 1:4] += N[:, None] * (gaussian_filter1d(d, 1.5, axis=0, mode='nearest') if q < 3 else d)[..., None]
+    R[:, 0], R[:, 4] = R[:, 1] - U * 0.06 * w - N * off, R[:, 3] + U * 0.06 * w - N * off
     us = np.tile(np.array([-1, -0.94, 0, 0.94, 1]) * w, (n, 1)); vs = np.tile(np.linspace(0, s[-1], n)[:, None], (1, 5))
     m = grid_normals(R, False)
     t.tube(R, us, slot, fab, t.weights(R.reshape(-1, 3), 'szata'), lod, uv=np.stack([us, -vs], 2), flip=(m[:, 2] * N).sum() < 0, closed=False)
@@ -1213,7 +1231,7 @@ def bib(t, sf, yw):
     for sg in (1, -1):
         strap(t, over(t, sg, 0.033, yb - 0.012 * k, 0.050, 0.012, yt - 0.004 * k, k), 0.0078 * k, 0.0050, PANTS, F_MAIN)
         t.button(sf, sg * 0.033 * k, yb - 0.008 * k, 0.0044, METAL, F_METAL, off=0.0092)
-    belt(t, sf, yw - 0.007 * k, 0.0105 * k, PANTS, False, 0.0078, F_MAIN)
+    belt(t, sf, yw - 0.007 * k, 0.0105 * k, PANTS, False, 0.0062, F_MAIN)
 
 
 def wcoat(t, seed=0, fur=True, belted=True):
@@ -1250,8 +1268,8 @@ def uniform(t, seed=0, odznaka=True):
     Q, n = shirt_collar(t, slot=TOP, fab=F_MAIN, th=0.0056, tip=(0.0250, -0.0205))
     for j, sg in ((5, 1), (Q.shape[1] - 6, -1)):  # numer komisariatu na rogach
         t.disc(Q[4, j], n[4, j], 0.0046 * k, METAL, F_METAL)
-    yb = t.yhip + 0.100 * k
-    for i in range(4):
+    yb = t.ytal + 0.004 * k
+    for i in range(5):
         t.button(sf, 0.0012, t.yneck - 0.020 * k - i * 0.036 * k, 0.0042, METAL, F_METAL, off=0.0050)
     for i in range(2):
         t.button(sf, 0.0012, yb - 0.026 * k - i * 0.036 * k, 0.0042, METAL, F_METAL, off=0.0050)
@@ -1297,7 +1315,7 @@ def cassock(t, seed=0):
     for i in range(16):
         t.button(sf, 0.0012, t.yneck - 0.014 * k - i * 0.030 * k, 0.0028, BLACK, off=0.0042)
     t._ly, t._ll = t._jy, t._jl
-    belt(t, sf, t.yhip + 0.105 * k, 0.016 * k, TOP2, False, 0.0045)
+    belt(t, sf, t.ytal + 0.008 * k, 0.016 * k, TOP2, False, 0.0045)
     yc = t.ysh - 0.075 * k  # krzyż na łańcuszku
     for w, h_ in ((0.0022, 0.017), (0.0105, 0.0022)):
         dy = 0.005 * k if w > h_ else 0
@@ -1311,7 +1329,7 @@ def apron(t, seed=0):
     """piekarz: koszula z podwiniętymi rękawami i długi fartuch na szelkach"""
     k = t.k
     t.shoes(); t.trousers()
-    yw = t.yhip + 0.100 * k
+    yw = t.ytal - 0.004 * k
     g, hands = blouse(t, SHIRT, sleeves='rolled', seed=seed, y_low=yw - 0.030 * k)
     sf = g.sf
     shirt_collar(t, on=t.linen[:2], oh=0.0062)
@@ -1329,10 +1347,10 @@ def bare(t, seed=0):
     """bokser: nagi tors, spodenki z szerokim pasem, wysokie buty, rękawice"""
     k = t.k
     t.shoes()
-    t.trousers(waist=t.yhip + 0.085 * k, ease=0.016, bottom=0.062, y_end=t.yhip - 0.115 * k, cuff=False, short=True, fab=F_FINE)
-    y = t.yhip + 0.080 * k
-    ys = np.linspace(y + 0.010 * k, y - 0.012 * k, 5)
-    t.torso(ys, lambda q: 0.0062, TOP2, F_FINE, fold=0, nu=40, lod=((1, 1), (2, 2), (4, 4)))
+    t.trousers(waist=t.yhip + 0.083 * k, ease=0.016, bottom=0.062, y_end=t.yhip - 0.115 * k, cuff=False, short=True, fab=F_FINE)
+    y = t.yhip + 0.081 * k
+    ys = y + np.array([0.0100, 0.0094, 0.0086, 0.0070, 0.0020, -0.0050, -0.0130]) * k  # górny brzeg zawija się do ciała
+    t.torso(ys, lambda q: 0.0080 - 0.0180 * smooth(y + 0.0082 * k, y + 0.0100 * k, q), TOP2, F_FINE, fold=0, nu=40, lod=((1, 1), (2, 2), (4, 4)))
     for side in (0, 1):
         f, s_ = (FOOT_L, FOOT_R)[side], (SHIN_L, SHIN_R)[side]
         m = self_leg = (t.leg[side] > 0.5) & (t.P[:, 1] > 0.02)

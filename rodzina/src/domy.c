@@ -884,7 +884,7 @@ static void draw_film(float cx) {
 #undef FILM
 }
 void domy_draw(void) {
-  int s = here(); if (Mi) { float x, z, yaw; if (!built) build(); if (sen_under(&x, &z, &yaw)) { M4 m = m4_mul(m4_translate(x, W.gy, z), m4_roty(yaw)); r_rooms_use(1); r_draw(&koc, &m, 0); r_rooms_use(0); } return; } if (s < 0) return;
+  int s = here(); if (Mi) { float x, z, yaw; if (!built) build(); if (sen_under(&x, &z, &yaw)) { M4 m = m4_mul(m4_translate(x, W.gy, z), m4_roty(yaw)); r_draw(&koc, &m, 0); } return; } if (s < 0) return;
   if (!built) build();
   for (int i = 0; i < W.n; i++) { Ent *e = &W.ents[i]; if (!e->d->lie || !e->atTable) continue; M4 m = m4_mul(m4_translate(e->x, 0, e->z), m4_mul(r_space(), m4_roty(e->ang))); r_draw(&koc, &m, 0); }
   { float x, z, yaw; if (sen_under(&x, &z, &yaw)) { M4 m = m4_mul(m4_translate(x, 0, z), m4_mul(r_space(), m4_roty(yaw))); r_draw(&koc, &m, 0); } }
