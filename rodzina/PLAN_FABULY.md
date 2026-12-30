@@ -27,6 +27,9 @@ Zdanie, które wraca przez całą grę, to motto wujka: **"Kto naprawia, ten odp
 | Akt V. Ostatnia naprawa | listopad, 5 grudnia 1933 | ok. 1 h 15 min | |
 | **Razem** | | **ok. 10,5 h** | to, ile kto zechce |
 
+Fabuła przechodzi przez cały rok: złota jesień (prolog, Akt I), śnieżna zima (Akt II), odwilż i wiosna (Akt III), lato i jesień (Akt IV), pierwszy śnieg
+(Akt V). Każdy rozdział jest napisany pod swoją porę, a w swobodnej grze pory zmieniają się same. System opisany w DO_ZROBIENIA.md, etap 5.
+
 To długość planowana. Prawdziwą zmierzymy, grając w każdą gotową część, i dopiszemy, gdzie będzie za krótko.
 
 ---

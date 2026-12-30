@@ -79,7 +79,7 @@ Obejrzane z góry i z ulicy, w kilkunastu miejscach.
 | **2. Miasto: naprawy i fundamenty** | molo, dachy, ulice, chodniki, parki, tramwaje, jesień | spacer i jazda tramwajem |
 | **3. Miejsca prologu** | Mała Italia, warsztat wujka, dwa mieszkania, statek | zwiedzanie, kupno domu |
 | **4. Prolog** | siedem dni, praca w warsztacie, samouczek | pierwsze ok. 1 h 40 min fabuły |
-| **5. Własny warsztat i Akt I** | mini tycoon, wytrych, pierwsze zlecenia | kolejne ok. 1 h 35 min |
+| **5. Pory roku, własny warsztat i Akt I** | cztery pory roku, mini tycoon, wytrych, pierwsze zlecenia | kolejne ok. 1 h 35 min |
 | **6. Akt II: zima** | śnieg w całym mieście, śródmieście świąteczne | kolejne ok. 2 h 10 min |
 | **7. Akt III** | własna ekipa, wzgórza, finał drogi do szefa | kolejne ok. 2 h 10 min |
 | **8. Akt IV: Księga i firmy** | 24 rodzaje firm, wille, ochroniarze | tycoon i ok. 1 h 40 min misji |
@@ -178,6 +178,23 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
 - [ ] Rozmowy z wyborem w aucie i przy stole, siedzenie, jedzenie.
 
 ## Etap 5. Własny warsztat i Akt I. Klucz
+- [ ] **Cztery pory roku** (życzenie z testów: "nie chodziło mi, żeby była tylko jesień, tylko miały być wszystkie pory roku jakoś przeplatane w fabule",
+      a do tego system, który działa też poza fabułą). Robione na początku tego etapu, bo prolog trwa tydzień w październiku, a od Aktu I czas rusza.
+      Silnik już liczy z daty słońce, długość dnia, temperaturę, opady i liście. Brakuje reszty: widocznych skutków i życia, które się z nimi zmienia.
+      - *W fabule.* Prolog i Akt I: złota jesień, potem gołe drzewa i pierwsze mrozy. Akt II: śnieg, święta, zamarznięte jezioro. Akt III: styczniowa zima,
+        odwilż i wiosna. Akt IV: od kwitnących drzew, przez upalne lato i Wystawę Światową, po jesień. Akt V: listopad i pierwszy śnieg 5 grudnia.
+        Między rozdziałami krótkie przejście: ta sama ulica w jednym ujęciu, a liście, śnieg i ubrania ludzi zmieniają się na oczach gracza.
+      - *Poza fabułą.* W swobodnej grze i w Księdze kalendarz idzie sam. W ustawieniach długość pory roku: krótka, zwykła, długa albo prawdziwy kalendarz.
+        Zmiana jest zawsze stopniowa, nigdy z dnia na dzień: pąki, zieleń, żółknięcie, szron, śnieg, breja, błoto.
+      - *Co widać.* Wiosna: pąki, kwitnące sady i parki, kałuże, wysoka rzeka. Lato: gęsta zieleń, wysoka trawa, drżące od upału powietrze, burze, długie wieczory.
+        Jesień: barwy, liście w rynsztokach, mgły. Zima: śnieg na dachach, gzymsach, autach i gałęziach, zaspy przy krawężnikach, ślady stóp i opon, sople,
+        kra na rzece, lód na stawach, dym z kominów, para z ust.
+      - *Co się dzieje.* Wiosna: mycie okien, otwarcie sezonu baseballu, wiosenne targi. Lato: plaża i kąpiel, lody i lemoniada, dzieciaki pod odkręconym hydrantem,
+        ludzie na schodach do nocy, wesołe miasteczko do późna. Jesień: grabienie i palenie liści, kasztany, Halloween, wybory. Zima: odśnieżanie, wozy z węglem,
+        łyżwy na stawie, śnieżki, bałwany, choinki, wystawy świąteczne, kolędnicy.
+      - *Co to zmienia w grze.* Ubranie ma znaczenie: w mróz bez płaszcza bohater marznie, w upał w płaszczu się męczy. Na lodzie i śniegu auto ślizga się,
+        łańcuchy pomagają, zimny silnik odpala gorzej. Sklepy mają towar na sezon, a firmy lepsze i gorsze miesiące (węgiel zimą, lody i piwo latem).
+      - Całość jako moduł silnika (pora roku z daty: zieleń, kwiaty, śnieg, lód, błoto, zachowania), do użycia w następnych grach.
 - [ ] **Mini tycoon:** zlecenia z zeszytu, części, ludzie, długi, ulepszenia, które widać.
 - [ ] Misje: pogrzeb, otwarcie, stały klient, rozmowa, cichy silnik, skrytka, wytrych, czynsz, dzień wyborów.
 - [ ] Skradzione auto podpowiadane w pobliżu, bez znacznika na mapie.
@@ -186,7 +203,7 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
 - [ ] Zajęcia: hala bokserska, karty, bilard.
 
 ## Etap 6. Akt II. Swój człowiek
-- [ ] **Zima w całym mieście:** zaspy, odśnieżone ulice, lód, para z ust, płaszcze, zimowe zachowania ludzi, śnieżki.
+- [ ] **Zima w całym mieście** (na systemie pór roku z etapu 5): zaspy, odśnieżone ulice, lód, para z ust, płaszcze, zimowe zachowania ludzi, śnieżki.
 - [ ] Misje: kierowca, wrak, po lodzie, indyki, rzeźnie, śnieżyca, pierwszy, Wigilia, przysięga, osiem zegarów, siedem dziur.
 - [ ] Rzeźnie i place kolejowe wypełnione: zagrody, bocznice, wagony, wiadukty, rampy. Śródmieście świąteczne: wystawy, neony, dworzec, kino z filmem.
 - [ ] Ubrania warstwami z własnym ruchem: poły płaszcza, szaliki, spódnice.
