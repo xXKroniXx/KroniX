@@ -21,8 +21,9 @@ import kosci
 import szafa
 import tailor as T
 from body import (ARM_L, ARM_R, FORE_L, FORE_R, HAIR, HAND_L, HAND_R, HEAD, JAW, LEG_L, LID, NECK, Body, base)
-from heads import WOODB, Head, canon, decimate, head_uv, tris
+from heads import WOODB, Head, canon, decimate, head_uv, rozetnij, rzadki, szew, tris, zejscie
 from tailor import EYE, F_EYE, F_METAL, F_PLAIN, F_SKIN, METAL, SK, Out, Tailor, vnormals
+from siatka import zlep
 
 BODY = {
     'm0': dict(sex=1, old=0.20, muscle=0.42, weight=0.36),
@@ -215,6 +216,21 @@ def ao(Pt, N, mesh, k=40, seed=0, off=0.0016):
     return np.clip(0.30 + 0.70 * v ** 0.9 * 1.12, 0.25, 1.0)
 
 
+def zaglebienia(Pt, N, mesh, R=0.014, k=48, seed=5):
+    """normalna w fałdzie (kącik ust, brzeg powieki, muszla ucha) patrzy tam, skąd dochodzi światło, a nie w ściankę fałdu; bez tego
+    maleńkie ścianki zwrócone do góry świecą w słońcu na biało. Zwraca (normalne, jak głęboko w fałdzie 0..1)"""
+    d = hemi(N, k, np.random.default_rng(seed))
+    o = np.repeat(Pt + N * 0.0004, k, 0)
+    loc, r, _ = mesh.ray.intersects_location(o, d, multiple_hits=False)
+    t = np.full(len(o), 1.0); t[r] = np.minimum(np.linalg.norm(loc - o[r], axis=1) / R, 1)
+    t = t.reshape(-1, k)
+    w = T.smooth(0.20, 0.65, 1 - t.mean(1))
+    b = (d.reshape(-1, k, 3) * (t ** 2 + 0.02)[..., None]).sum(1)
+    b /= np.maximum(np.linalg.norm(b, axis=1, keepdims=True), 1e-9)
+    n = N * (1 - w)[:, None] + b * w[:, None]
+    return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9), w
+
+
 def skin_faces(b, info):
     """odsłonięta skóra: dłonie, przedramiona, dekolt, łydki (bez głowy, która jest osobną siatką)"""
     G, Y = b.G[:13380], b.P[:13380, 1]
@@ -234,11 +250,7 @@ def skin_faces(b, info):
         k |= (Y < b.piv[LEG_L][1] - 0.06) & (Y > 0.018) & (arms < 0.5)
     # szyja: także ściany przecinające granicę z siatką głowy, żeby na styku nie było dziurek
     seam = (Y > info['neck']) & (Y > canon()['ycut'] - 0.012)
-    f = F[(k | seam)[F].all(1)]
-    if info.get('evening') or info.get('bare') or info.get('legs') or info.get('open'):  # odsłonięta szyja: zakładka pod siatką głowy
-        c = canon()
-        f = np.r_[f, c['F'][c['P'][c['F']][..., 1].min(1) < c['ycut'] + 0.010]]
-    return f
+    return F[(k | seam)[F].all(1)]
 
 
 def canonbody():
@@ -273,7 +285,10 @@ def add_skin(o, b, info, budget=(2600, 420, 90)):
     P_ = b.P[i]
     if info.get('bare') and b.build[0] != 'f':  # klatka z twardych mięśni: płaska, bez miękkiego zwisu pod piersią
         P_ = twarda_klatka(P_, b.piv[ARM_L][1], b.P[:, 1].max() / 0.92)
-    tuck = np.isin(i, canon()['idx']) & (canon()['P'][i, 1] > canon()['ycut'] + 0.004)
+    ring = np.isin(i, canon()['ring'])  # wspólny brzeg z głową: tych punktów nic nie przesuwa
+    pod = not info.get('evening') and not info.get('bare')
+    rP, rN = szew(b, pod)
+    at = {int(q): k for k, q in enumerate(canon()['ring'])}; at = np.array([at.get(int(q), -1) for q in i[ring]], int)
     F0, Fu, g = base()[2], base()[3], base()[4]
     m = np.full(19158, -1)
     m[F0[g == 'body'].ravel()] = Fu[g == 'body'].ravel()
@@ -282,25 +297,37 @@ def add_skin(o, b, info, budget=(2600, 420, 90)):
     big = len(t) / 3000
     n = [int(x * max(1, min(big, 1.6))) for x in budget]
     N = vnormals(P_, t)
-    P_ = P_ - N * (tuck * (0.0012 + 0.0040 * T.smooth(canon()['ycut'] + 0.004, canon()['ycut'] + 0.014, canon()['P'][i, 1])))[:, None]
     if info.get('evening'):  # pod brzegiem sukni skóra cofnięta, żeby nie przebijała
         P_ = P_ - N * (0.0030 * (1 - T.smooth(info['neck'] + 0.020, info['neck'] + 0.050, P_[:, 1])) * (b.G[i][:, [FORE_L, FORE_R, HAND_L, HAND_R]].sum(1) < 0.3) * (P_[:, 1] > b.piv[LEG_L][1]))[:, None]
-    if not info.get('evening') and not info.get('bare'):  # skóra przy karku schowana pod ramionami ubrania
-        nb = T.smooth(0.026, 0.040, np.abs(P_[:, 0])) * (P_[:, 1] > info['neck'] - 0.03) * (b.G[i][:, [FORE_L, FORE_R, HAND_L, HAND_R]].sum(1) < 0.05)
-        P_ = P_ - N * (0.0065 * nb)[:, None] - np.array([0, 0.004, 0]) * nb[:, None]
+    if pod:  # skóra przy karku schowana pod ramionami ubrania; przy szwie tak samo jak brzeg głowy
+        nb = T.smooth(0.026, 0.040, np.abs(P_[:, 0])) * (P_[:, 1] > info['neck'] - 0.03) * (b.G[i][:, [FORE_L, FORE_R, HAND_L, HAND_R]].sum(1) < 0.05) * T.smooth(canon()['ycut'] + 0.004, canon()['ycut'] - 0.012, canon()['P'][i, 1])
+        P_ = P_ - N * (0.0065 * nb)[:, None] - np.array([0, 1.0, 0]) * zejscie()[i][:, None]
     if info.get('sama'):  # skóra jako osobna część szafy: co ją zakrywa, wiadomo dopiero przy składaniu, więc tułów cofa się cały o włos
         P_ = P_ - N * (0.0030 * T.smooth(canon()['ycut'] - 0.004, canon()['ycut'] - 0.030, P_[:, 1]) * (b.G[i][:, [FORE_L, FORE_R, HAND_L, HAND_R]].sum(1) < 0.3))[:, None]
     elif info.get('evening') or info.get('legs') or info.get('bare') or info.get('open'):  # skóra przykryta materiałem znika, a przy brzegu chowa się głębiej
         m = trimesh.Trimesh(np.concatenate(o.P), np.concatenate(o.F[0]), process=False)
         hit = m.ray.intersects_location(P_ - N * 0.004, N, multiple_hits=False)
         cov = np.zeros(len(P_), bool); cov[hit[1]] = np.linalg.norm(hit[0] - (P_ - N * 0.004)[hit[1]], axis=1) < 0.024
+        # ręka opuszczona przy spódnicy nie jest nią przykryta: rękę zasłania tylko rękaw, a tułów tylko to, co nie jest rękawem
+        AR = [ARM_L, ARM_R, FORE_L, FORE_R, HAND_L, HAND_R]
+        reka = b.G[i][:, AR].sum(1) > 0.5
+        rekaw = np.isin(np.concatenate(o.b1), AR)[m.faces].sum(1) >= 2
+        zla = np.zeros(len(P_), bool); zla[hit[1]] = rekaw[hit[2]] != reka[hit[1]]
+        cov &= ~(zla & (P_[:, 1] < b.piv[ARM_L][1] - 0.06))
         rim = np.zeros(len(P_), bool); rim[t[~cov[t].all(1)].ravel()] = True  # pierwszy rząd pod brzegiem zostaje
         neck = (P_[:, 1] > info['neck'] - max(0.040, info.get('open') or 0)) & (np.abs(P_[:, 0]) < 0.060)  # w wycięciu pod kołnierz zagląda się z góry i z boku: tu skóra zostaje cała
         t = t[~(cov & ~rim & ~neck)[t].all(1)]
         t = t[~cov[t].all(1) | rim[t].all(1) | neck[t].all(1)]
         P_ = P_ - N * ((0.0022 + 0.0020 * (neck & (not info.get('evening')))) * cov)[:, None]
-    hand = b.G[i][:, [HAND_L, HAND_R]].sum(1)
-    o.add(P_, vt, SK, F_SKIN, kosci.skin4(b.build, i, b.top2(i)), [decimate(P_, t, x) for x in n], 1 - 0.0 * hand, N)
+    P_[ring] = rP[at]; N[ring] = rN[at]
+    lock = np.flatnonzero(ring)
+    if len(lock):  # daleko: ten sam rzadki pierścień co w głowie
+        no = np.full(19158, -1); no[i] = np.arange(len(i))
+        z, na = rzadki(); ok = (no[z] >= 0) & (no[na] >= 0); far = zlep(t, no[z][ok], no[na][ok])
+        F3 = [decimate(P_, t, n[0], lock), decimate(P_, t, n[1] + 60, lock), decimate(P_, far, n[2] + 30, np.unique(no[na][ok]))]
+    else:
+        F3 = [decimate(P_, t, x) for x in n]
+    o.add(P_, vt, SK, F_SKIN, kosci.skin4(b.build, i, b.top2(i)), F3, 1, N)
 
 
 def one_outfit(key, b, fn, kw):
@@ -503,12 +530,9 @@ def job_char(name, a, o):
     idx, T_ = c['idx'], tris(c['F'])
     cls = Body(**BODY[a['body']])
     look = dict(sex=a['sex'], old=a['old'], weight=a['weight'], race=a.get('race'), amp=a.get('amp', 0.38), man=a.get('man', 1.0), detail=a.get('detail', {}), headscale=a.get('headscale', 1.0))
-    h = Head(cls, a.get('like', name), look)
     fn, kw = (None, {}) if isinstance(a['fit'], str) else a['fit']
-    if fn is not T.bare and kw.get('style') != 'evening':  # dolny brzeg siatki głowy chowa się pod ramionami ubrania
-        x, y = np.abs(h.P[:, 0]), c['P'][:, 1]
-        w = T.smooth(0.024, 0.036, x) * T.smooth(c['ycut'] + 0.026, c['ycut'] + 0.010, y)
-        h.P = h.P - np.array([0, 0.016, 0]) * w[:, None]
+    look['pod'] = fn is not T.bare and kw.get('style') != 'evening'  # tak samo jak w add_skin
+    h = Head(cls, a.get('like', name), look)
     h.eyes(a['iris']); h.teeth()
     fem = a['sex'] < 0.5
     glam = fem and a['face'] in (K1, K5, K6)
@@ -539,13 +563,16 @@ def job_char(name, a, o):
     w = np.where(h.o.fab == T.F_HAIR, 0.70 + 0.30 * w, w)  # luźne pasmo tuż nad drugim nie robi czarnej kropki
     h.o.sh = h.o.sh * np.where(h.o.fab == F_EYE, np.clip(0.55 + 0.45 * w, 0, 1), w)
     sh = ao(h.P[idx], h.N[idx], full, 40)
+    nb, gl = zaglebienia(h.P[idx], h.N[idx], full)
+    luz = ~np.isin(idx, c['ring'])  # przy szwie normalne zostają wspólne z tułowiem
+    h.N[idx[luz]] = nb[luz]; sh = sh * (1 - 0.45 * gl * luz)
     sk = np.flatnonzero(o.fab == F_SKIN)  # przy szwie szyi to samo zacienienie co na ciele
     if len(sk):
         q = T.smooth(c['ycut'] + 0.026, c['ycut'] + 0.006, c['P'][idx, 1])
         d, j = cKDTree(o.P[sk]).query(h.P[idx])
-        q = q * (d < 0.012)
+        q = np.maximum(q, np.isin(idx, c['ring'])) * (d < 0.012)
         sh = sh * (1 - q) + o.sh[sk][j] * q
-    return h, sh
+    return h, sh[c['rep']]
 
 
 def szafy_bytes(sz):
@@ -577,7 +604,9 @@ def main(only=None):
     inv = np.full(19158, -1); inv[idx] = np.arange(len(idx))
     Th = inv[tris(c['F'])]
     HP = c['P'][idx]
-    Hl = [Th, decimate(HP, Th, 1300), decimate(HP, Th, 260)]
+    z, na = rzadki()
+    Hl = [rozetnij(f) for f in (Th, decimate(HP, Th, 1360, inv[c['ring']]), decimate(HP, zlep(Th, inv[z], inv[na]), 290, np.unique(inv[na])))]
+    ring, idx = inv[c['ring']], c['hidx']
     jawtop = c['b'].top2(idx)
     cast = {n: a for n, a in {**CAST, **residents()}.items() if not only or n in only}
     keys = {}
@@ -601,10 +630,11 @@ def main(only=None):
     chars = [(n, i, h, sh, cast[n]) for n, i, (h, sh) in zip(names, fo, heads)]
     b = bytearray(b'LUD1')
     b += struct.pack('<III', len(idx), len(outs), len(chars))
-    uv = head_uv(c['P'][idx])
+    uv = head_uv(c['P'][idx]); uv[c['dup'], 0] = 1; uv[len(c['idx']):, 0] = 0
     b += put16(np.round(uv * 16384)) + put8(jawtop[0]) + put8(jawtop[1]) + put8(np.round(jawtop[2] * 255))
     for f in Hl:
         b += struct.pack('<I', f.size) + put16(f.ravel())
+    b += struct.pack('<I', len(ring)) + put16(ring)  # pierścień szyi: gra bierze stąd barwę i normalną skóry tułowia
     for key, piv, o in outs:
         b += struct.pack('<48s', key.encode()[:47]) + piv.astype('<f4').tobytes() + part_bytes(o, outfit_layers(keys[key]['fit'][0].__name__, o, piv))
     i0 = len(b)

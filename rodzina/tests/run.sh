@@ -32,7 +32,7 @@ done
 for i in 1 2 3; do one ksiega "$i" & done
 ( "${CC:-gcc}" -std=gnu99 -O2 -w -I ../engine/core -o "$TMP/tory" tests/silnik/tory.c ../engine/core/kx_rail.c -lm && "$TMP/tory" 1800 >"$TMP/tory.out" 2>&1 ) &
 # każde piętro każdego domu w mieście: da się wszędzie dojść, a silnik rysuje dokładnie te pokoje, które widać
-( mkdir -p "$TMP/plany" && cd "$TMP/plany" && printf 'debug free\ndebug warp chicago 2113 655 1\nwait 10\ndebug lokal plany\nwait 2\nquit\n' >s.txt && timeout 300 ../kronix_test --seed 1 --script s.txt --frames 400 >out 2>&1 ) &
+( mkdir -p "$TMP/plany" && cd "$TMP/plany" && printf 'debug free\ndebug warp chicago 2113 655 1\nwait 10\ndebug lokal plany\ndebug drogi\nwait 2\nquit\n' >s.txt && timeout 300 ../kronix_test --seed 1 --script s.txt --frames 400 >out 2>&1 ) &
 # przegląd stawów potrzebuje wczytanych postaci, więc idzie z rysowaniem (malutki obraz)
 ( mkdir -p "$TMP/stawy" && cd "$TMP/stawy" && timeout 120 ../kronix_test --render --size 64 36 --script "$ROOT/tests/obraz/stawy.txt" --frames 400 >out 2>&1 ) &
 # ludzie w fotelach wszystkich aut: nic nie przechodzi przez deskę, drzwi, kierownicę ani kanapę
@@ -41,8 +41,8 @@ for g in 0 1 2 3; do
     timeout 120 ../kronix_test --render --size 64 36 --script s.txt >out 2>&1 ) &
 done
 wait
-# ubrania warstwami: czternaście póz, sześć stron, każda budowa ciała osobno; spod wierzchniej części nic nie wychodzi, nigdzie nie ma dziury, a każdy losowy zestaw da się złożyć
-for b in m0 m1 m2 d; do
+# ubrania warstwami i stroje szyte w całości (calosc): piętnaście póz, sześć stron, każda budowa ciała osobno; spod wierzchniej części nic nie wychodzi, nigdzie nie ma dziury, a każdy losowy zestaw da się złożyć
+for b in m0 m1 m2 d calosc; do
   ( mkdir -p "$TMP/ubrania.$b" && cd "$TMP/ubrania.$b" && { sed "s/BUDOWA/$b/" "$ROOT/tests/obraz/ubrania.txt"; [ "$b" = m0 ] && echo "expect stroje 0"; echo quit; } >s.txt &&
     LP_NUM_THREADS=1 timeout 300 ../kronix_test --render --size 160 90 --script s.txt --frames 4000 >out 2>&1 ) &
 done
@@ -52,6 +52,10 @@ wait
 for p in "1842 1396" "1250 1012" "1700 2323"; do
   ( d="$TMP/ruch.${p% *}"; mkdir -p "$d" && cd "$d" && { cat "$ROOT/tests/miasto/ruch.txt"; echo "debug warp chicago $p 1"; echo "wait 5"; echo "debug ruch 1"; echo "wait 2405"; echo "debug ruch 0"; echo quit; } >s.txt &&
     KX_PEDDBG=1 timeout 120 ../kronix_test --script s.txt --frames 100000 >out 2>&1 ) &
+done
+# bieg i jazda przez miasto: nikt i żadne auto nie znika ani nie zjawia się na oczach gracza
+for p in pieszo autem; do
+  ( d="$TMP/skoki.$p"; mkdir -p "$d" && cd "$d" && KX_SKOKI=1 timeout 200 ../kronix_test --seed 1 --script "$ROOT/tests/miasto/skoki_$p.txt" --frames 400000 >out 2>&1 ) &
 done
 wait
 
@@ -79,6 +83,11 @@ done
 p=$(sed -n 's/^plany: \([0-9]*\) pi.*zlych \([0-9]*\)$/\1 \2/p' "$TMP/plany/out"); w=$(sed -n 's/^widocznosc: \([0-9]*\) promieni, pominietych pokoi \([0-9]*\),.*/\1 \2/p' "$TMP/plany/out")
 echo "$p $w" | awk '{ printf "wnętrza: %d pięter, %d złych planów; %d promieni wzroku, %d pominiętych pokoi\n", $1, $2, $3, $4; exit !(NF == 4 && $1 > 10000 && $2 == 0 && $3 > 100000 && $4 == 0) }' || { echo "wnętrza: BŁĄD"; bad=1; }
 grep "^tory" "$TMP/tory.out"; grep -q "^tory: OK" "$TMP/tory.out" || bad=1
+for p in pieszo autem; do # pierwsze klatki po przeniesieniu na miejsce testu się nie liczą
+  awk -v p="$p" '/^skoki ludzi/ { r++ } /^skok / { for (i = 1; i < NF; i++) if ($i == "t") { t = $(i + 1) + 0; if (!t0) t0 = t; if (t > t0 + 20) { n++; if (n < 4) print } } } END { printf "skoki (%s): %d zniknięć i pojawień na oczach gracza\n", p, n; exit !(r > 1 && !n) }' "$TMP/skoki.$p/out" || { echo "skoki ($p): BŁĄD"; bad=1; }
+done
+grep "drogi: .*zachodzi" "$TMP/plany/out"; grep -q "drogi: 0 miejsc.*; 0 odcink" "$TMP/plany/out" || { echo "drogi: BŁĄD (ulice wcinają się w siebie)"; bad=1; }
+grep "^okna ponad sufitem" "$TMP/plany/out"; grep -q "^okna ponad sufitem: 0 " "$TMP/plany/out" || { echo "okna: BŁĄD (widać przez nie niebo)"; bad=1; }
 echo "zakończenia: $(cat "$TMP"/final_*/out | sed -n 's/.*zakończenie: //p' | sort | uniq -c | tr -s ' \n' ' ')"
 for i in 1 2 3; do grep "^koniec" "$TMP/ksiega.$i/out"; done
 exit $bad

@@ -628,6 +628,31 @@ def top2(G):
     return o[:, 0], o[:, 1], np.where(a + b > 0, b / np.maximum(a + b, 1e-9), 0)
 
 
+def jak_skora(b, P, N, nb):
+    """wagi kości dokładnie takie, jakie ma trójkąt skóry pod punktem: wąskie ramiączko nie rozjeżdża się ze skórą w żadnej pozie"""
+    F = base()[2]; F = F[(F < 13380).all(1)]; F = np.r_[F[:, [0, 1, 2]], F[:, [0, 2, 3]]]
+    m = trimesh.Trimesh(b.P[:13380], F, process=False)
+    loc, r, f = m.ray.intersects_location(P + N * 0.012, -N, multiple_hits=False)
+    ok = np.linalg.norm(loc - P[r], axis=1) < 0.02; loc, r, f = loc[ok], r[ok], f[ok]
+    i1, i2, w2 = b.top2(np.arange(13380))
+    W = np.zeros((13380, nb)); q = np.arange(13380); np.add.at(W, (q, i1), 1 - w2); np.add.at(W, (q, i2), w2)
+    G = W[cKDTree(b.P[:13380]).query(P)[1]]
+    bc = trimesh.triangles.points_to_barycentric(m.triangles[f], loc)
+    G[r] = (W[F[f]] * np.clip(bc, 0, 1)[..., None]).sum(1)
+    return G / np.maximum(G.sum(1, keepdims=True), 1e-9)
+
+
+def wygladz(P, F, w, n=30, lam=0.5):
+    """materiał napięty na ciele: wygładza powierzchnię w obszarze o wadze w (0..1), brzegi zostają"""
+    E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
+    from scipy.sparse import coo_matrix
+    A = coo_matrix((np.ones(2 * len(E)), (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), shape=(len(P),) * 2).tocsr()
+    d = np.maximum(np.asarray(A.sum(1)).ravel(), 1); P = P.copy()
+    for _ in range(n):
+        P += lam * w[:, None] * (A @ P / d[:, None] - P)
+    return P
+
+
 def no_bone(W, a, b):
     return np.where(W[0] == a, b, W[0]), np.where(W[1] == a, b, W[1]), W[2]
 
@@ -1450,6 +1475,9 @@ def dress(t, seed=0, style='day', long=False, sleeves='short', apr=False, beads=
               lv=1.012 if ev else 1.035, lu=1.0 if ev else 1.02, anc=(30, 4, 14 if ev else 7), neck=(0.002, 0.010), seed=seed, bend=9e-9, time=0.9)
     sf = g.sf
     fab = F_FINE if ev else F_MAIN
+    x, y = np.abs(g.P[:, 0]), g.P[:, 1]
+    przod = smooth(0.0, 0.020 * k, g.P[:, 2] - np.interp(y, g.ys[::-1], g.cz[::-1])) * (g.arm.max(1) < 0.4)
+    g.P = wygladz(g.P, g.T, przod * smooth(0.090 * k, 0.070 * k, x) * smooth(t.ysh - 0.050 * k, t.ysh - 0.072 * k, y) * smooth(t.ysh - 0.190 * k, t.ysh - 0.165 * k, y))  # stanik sukni: gładka linia zamiast odbicia ciała
     if ev:  # głęboki, miękki dekolt na ramiączkach, plecy odsłonięte
         for _ in range(2):  # wąskie ramiączka potrzebują gęstej siatki
             g.refine((g.P[:, 1] > t.ysh - 0.055 * k) & (np.abs(np.abs(g.P[:, 0]) - 0.056 * k) < 0.016 * k))
@@ -1458,8 +1486,16 @@ def dress(t, seed=0, style='day', long=False, sleeves='short', apr=False, beads=
         fr = smooth(-0.045, 0.030, z - zc)
         line = t.ysh - (0.040 + 0.016 * gauss(x, 0.024 * k) - 0.016 * gauss(x - 0.052 * k, 0.026 * k)) * k * fr - (0.080 + 0.024 * gauss(x, 0.034 * k)) * (1 - fr) * k + 0.004 * k - 0.046 * k * smooth(0.060 * k, 0.078 * k, x) * fr
         strap = (0.0042 + 0.0055 * smooth(t.ysh - 0.005, t.ysh - 0.04, y)) * k - np.abs(x - (0.053 + 0.004 * smooth(t.ysh, t.ysh - 0.04, y)) * k)
-        g.cut(np.where(g.arm.max(1) > 0.5, -0.02, np.maximum(line - y, strap)))
-        g.P = g.P + g.N * (0.0016 * smooth(t.ysh - 0.060 * k, t.ysh - 0.040 * k, g.P[:, 1]))[:, None]  # ramiączka leżą na skórze
+        rk = g.arm.max(1)
+        g.cut(np.minimum(np.where(rk > 0.5, -0.02, np.maximum(line - y, strap)), np.where(y < t.ysh - 0.035 * k, (0.10 - rk) * 0.05, 1)))  # pod pachą nie zostaje pasek po rękawie
+        # ramiączka i brzeg sukni ruszają się dokładnie tak jak skóra pod nimi i leżą tuż nad nią
+        g.P = g.P + g.N * (0.0022 * smooth(t.ysh - 0.085 * k, t.ysh - 0.055 * k, g.P[:, 1]))[:, None]
+        kb = smooth(t.ysh - 0.110 * k, t.ysh - 0.075 * k, g.P[:, 1])[:, None]
+        g.G = g.G * (1 - kb) + jak_skora(t.b, g.P, g.N, g.G.shape[1]) * kb
+        # suknia bez rękawów: bok pod pachą trzyma się tułowia, ręka go nie ciągnie
+        AR = [ARM_L, ARM_R, FORE_L, FORE_R, HAND_L, HAND_R]; q = np.maximum(smooth(t.ysh - 0.050 * k, t.ysh - 0.078 * k, g.P[:, 1]), smooth(0.072 * k, 0.086 * k, np.abs(g.P[:, 0])))
+        zab = g.G[:, AR].sum(1) * q; gora = smooth(t.ysh - 0.170 * k, t.ysh - 0.100 * k, g.P[:, 1])
+        g.G[:, AR] *= (1 - q)[:, None]; g.G[:, CHEST] += zab * gora; g.G[:, SPINE] += zab * (1 - gora)
         hands = 9.0
     else:
         a = g.arc(g.P)

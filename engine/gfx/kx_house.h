@@ -65,6 +65,7 @@ enum { KXHO_WALL = 1 /* plecami do ściany */, KXHO_MID = 2 /* na środku */, KX
 int kxho_fit(KxhoPlan *P, int room, float w, float d, float h, int flags, float front, unsigned seed, KxhoSpot *s); /* front: wolne miejsce przed meblem; 1 = znalezione i zajęte */
 /* wynik */
 void kxho_mesh(const KxhoPlan *P, const KxhoStyle *st, MB *o, MB *glass);
+void kxho_mesh_rooms(const KxhoPlan *P, const KxhoStyle *S, MB *o, MB *gl, int *mark); /* mark[i] .. mark[i + 1]: wierzchołki pokoju i (mark ma nr + 1 pól): z ulicy rysuje się same pokoje, które widać */
 void kxho_solid(const KxhoPlan *P, KxLevel *L, int tag, float cx, float cy, float cz, float yaw, float ox, float oz, int doorIds[]); /* (ox, oz) planu trafia w (cx, cz) świata; doorIds[otwór] = ściana skrzydła (kxlv_enable) */
 void kxho_light(const KxhoPlan *P, float gx0, float gz0, float gx1, float gz1, float day, float lamps, uint8_t *rgba /* R_ROOMN * R_ROOMN * 4 */);
 /* oprawa lampy zwisająca z punktu na suficie; on 0..1: jak mocno świeci klosz, metal i shade: kolory oprawy i klosza */

@@ -89,7 +89,7 @@ static void przystanki(int li, const Krok *K, const Zakret *Z, int n) {
   }
   for (int i = 0; i < m; i++) { if (Tm.nstop % 64 == 0) Tm.stop = (TStop *)realloc(Tm.stop, sizeof(TStop) * (size_t)(Tm.nstop + 64)); Tm.stop[Tm.nstop++] = k[w[i]].s; }
   L->nstop = m;
-  for (int i = L->stop0; i < Tm.nstop; i++) { const TStop *S = &Tm.stop[i]; const KxrEdge *E = &r->edge[S->e]; float sg = S->d ? -1.0f : 1.0f, c = S->q - (S->isl ? 5.2f : 3.0f), h = S->isl ? 6.8f : 4.6f; Tm.at[S->e * 2 + S->d] = (short)i; ul_gate(S->e, S->d ? E->len - c : c, sg, h); c = S->q - 1.6f; ul_gate(S->e, S->d ? E->len - c : c, sg * 2, 0.7f); }
+  for (int i = L->stop0; i < Tm.nstop; i++) { const TStop *S = &Tm.stop[i]; const KxrEdge *E = &r->edge[S->e]; float sg = S->d ? -1.0f : 1.0f, c = S->q - (S->isl ? 8.2f : 3.0f), h = S->isl ? 9.8f : 4.6f; /* przy wysepce auta zjeżdżają do krawężnika: cała droga obok niej wolna */ Tm.at[S->e * 2 + S->d] = (short)i; ul_gate(S->e, S->d ? E->len - c : c, sg, h); c = S->q - 1.6f; ul_gate(S->e, S->d ? E->len - c : c, sg * 2, 0.7f); }
 }
 int trm_dir(const TLine *l, float s) { return s > l->sa && s < l->sb; }
 static int linia(int li) {

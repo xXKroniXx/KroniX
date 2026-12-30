@@ -11,6 +11,9 @@
  *   kxr_lane(&r, e, dir, pas, s, &x, &y, &z, &dx, &dz);  tor pasa ruchu
  *   kxr_turn(&r, &t, e, dir, pas, ne, nd, npas); kxr_turn_pt(&t, s, ...);   łuk przez skrzyżowanie
  *
+ * Skrzyżowanie ma jeden dokładny obrys: z niego są siatka, odpowiedź kxr_query i brzeg gruntu (kxr_out). Boczna ulica z innej nawierzchni dochodzi
+ * do krawędzi głównej, a tam, gdzie zmienia się przekrój, jezdnia i chodnik zwężają się łagodnie.
+ *
  * Teren (r.h) jest poziomem chodnika i pobocza; jezdnia z krawężnikiem leży KXR_CURB niżej. Ruch prawostronny; „prawo” = (-dz, dx). */
 #ifndef KX_ROAD_H
 #define KX_ROAD_H
@@ -29,6 +32,7 @@ typedef struct {            /* ramię skrzyżowania i narożnik między nim a na
   float ang, ux, uz;        /* kierunek od środka skrzyżowania */
   float x, z, r, ox, oz, tx, tz, t2x, t2z; /* przecięcie krawężników, promień, środek łuku, punkty styczności */
   float qx, qz;             /* przecięcie zewnętrznych krawędzi chodników */
+  float rk; int p0, pn;     /* skala promienia (krótkie odcinki); punkty narożnika w jin i jou */
 } KxrArm;
 typedef struct KxRoads {
   KxrProf *prof; int nprof;
@@ -42,12 +46,14 @@ typedef struct KxRoads {
   float *S; KxrPt *T;       /* droga i kierunek (uśredniony) w punktach */
   int *cell, *list; int cw, ch; float cs; /* siatka wyszukiwania: odcinki łamanych i skrzyżowania */
   short *br0;               /* pierwszy most odcinka albo -1 */
+  KxrPt *jin, *jou; float *jrad; int ntight; /* obrys skrzyżowań: krawężnik, zewnętrzny brzeg chodnika, zasięg od środka; odcinki za krótkie na oba skrzyżowania */
   struct KxrIsle *isle; int nisle; short *isle0; /* wysepki na skrzyżowaniach (kxr_isles): pierwsza wysepka węzła, isle0[nnode] = koniec */
+  void *np; int *np0; /* miejsca bez parkowania (kxr_nopark), po odcinkach */
   struct KxrRail *rail; int nrail; int *rail0; /* kawałki torów na odcinkach i skrzyżowaniach (kxr_rail) */
 } KxRoads;
 
 enum { KXR_NONE, KXR_ROAD, KXR_PARK, KXR_CROSS /* przejście dla pieszych */, KXR_JUNCTION, KXR_MEDIAN, KXR_WALK, KXR_SHOULDER };
-typedef struct { uint8_t kind, bridge; short edge, node; float s, lat /* + = prawa strona */, y /* powierzchnia */, d /* odległość od krawędzi jezdni, <0 w środku */, dx, dz; } KxrHit;
+typedef struct { uint8_t kind, bridge; short edge, node; float s, lat /* + = prawa strona */, y /* powierzchnia */, d /* odległość od krawędzi jezdni, <0 w środku */, out /* od zewnętrznego brzegu chodnika lub pobocza, <0 w środku */, dx, dz; } KxrHit;
 
 /* wygląd: gra wybiera warstwy tekstur i barwy dla odcinka (albo skrzyżowania: e = najważniejsze ramię) */
 typedef struct {
@@ -56,6 +62,7 @@ typedef struct {
   float lawnw;              /* szerokość pasa trawy między krawężnikiem a chodnikiem (0 = brak) */
   uint8_t tram, zebra, wear; /* tory: ustawia silnik tam, gdzie leżą szyny; pasy: 0 brak, 1 dwie linie, 2 zebra; wear: zużycie 0..255 */
   uint8_t detail;           /* ślady życia na jezdni: łaty, pęknięcia, studzienki, kratki, olej (0 = brak, 255 = stara, połatana ulica) */
+  uint8_t loose;            /* nawierzchnia sypka (żwir, ziemia): na styku z inną przechodzi miękko; twarde dzieli kamienny próg */
   short rail, setts; uint32_t csetts; /* stal szyn i studzienek; bruk w torowisku (0 = szyny wprost w jezdni) */
 } KxrStyle;
 typedef void (*KxrStyleFn)(void *ctx, const KxRoads *r, int e, KxrStyle *s);
@@ -92,6 +99,11 @@ void kxr_turn(const KxRoads *r, KxrTurn *t, int e, int dir, int lane, int ne, in
 void kxr_turn_pt(const KxRoads *r, const KxrTurn *t, float s, float *x, float *y, float *z, float *dx, float *dz);
 float kxr_stop(const KxRoads *r, int e, int dir);  /* położenie linii zatrzymania od początku odcinka w kierunku jazdy */
 /* geometria; lod 0 pełna, 1 bez krawężników i drobiazgów, 2 sama wstęga */
+/* odcinki krawężnika bez parkowania (przystanek, wjazd): znika malowana zatoka, a yellow maluje krawężnik na żółto. side: 1 = prawa strona, -1 lewa; s od punktu a */
+typedef struct { short e; signed char side; uint8_t yellow; float s0, s1; } KxrNoPark;
+void kxr_nopark(KxRoads *r, const KxrNoPark *p, int n); /* całość naraz, po kxr_init, przed kxr_emit */
+/* gdzie droga zachodzi na inną, która się z nią nie łączy (głębiej niż m): do sprawdzania mapy; who: 1 + odcinek albo -1 - skrzyżowanie. Zwraca liczbę miejsc. */
+int kxr_conflicts(const KxRoads *r, float m, float (*at)[2], int (*who)[2], int max);
 float kxr_lawn(const KxRoads *r, float x, float z, KxrStyleFn style, void *ctx); /* jak głęboko punkt leży w pasie trawy (przy krawężniku albo na wysepce); <= 0: poza nim */
 void kxr_emit(const KxRoads *r, MB *o, float x0, float z0, float x1, float z1, int lod, KxrStyleFn style, void *ctx);
 #endif

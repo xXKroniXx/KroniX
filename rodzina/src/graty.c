@@ -174,7 +174,7 @@ static void lisc_jeden(float px, float pz, float y, uint32_t h) { /* pojedynczy 
   mb_quad(O, v3(px - c + s, y, pz + s + c), v3(px + c + s, y + 0.004f, pz - s + c), v3(px + c - s, y, pz - s - c), v3(px - c - s, y + 0.006f, pz + s - c), u0, v0, u0 + 0.12f, v0 + 0.12f);
 }
 void gr_leaves(float x, float z, float R, int n, uint32_t h) { /* pod drzewem: kępy, a między nimi i dalej pojedyncze liście */
-  if (!g_render) return;
+  if (!g_render || mi_mid) return;
   for (int k = 0; k < n * 4; k++) { int je = k >= n; h = h * 1664525u + 1013904223u; float a = k * 2.4f + (h >> 28) * 0.1f, d = je ? R * 1.75f * sqrtf((k - n + (h >> 20 & 15) * 0.06f) / (n * 3)) : R * sqrtf((k + 0.6f) / n), px = x + cosf(a) * d, pz = z + sinf(a) * d; KxrHit q; int r = kxr_query(&Mi->road, px, pz, &q); if (r && q.bridge) continue; if (!r && mi_sd(px, pz) > -0.4f) continue; int tr = !r || kxr_lawn(&Mi->road, px, pz, mi_road_style, NULL) > 0; float yy = (r ? q.y : mi_terrain(px, pz)) + (tr ? 0.030f : 0.012f) + (k & 3) * 0.0012f; if (je) lisc_jeden(px, pz, yy, h * 2654435761u); else lisc_kepa(px, pz, yy, 0.15f + (h >> 24 & 15) * 0.010f, h); }
 }
 void gr_litter(float x0, float z0, float x1, float z1) {

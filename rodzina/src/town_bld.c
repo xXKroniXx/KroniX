@@ -3,6 +3,7 @@
  * jedno wejście, szyld nad całą witryną, gzyms; ściany boczne i tylne są proste, a zasłoniętych sąsiadem nie rysujemy. */
 #include "town_int.h"
 #include "miasto.h"
+#include "kx_neon.h"
 
 enum { S_TENEMENT, S_TWOFLAT, S_BUNGALOW, S_COMMERCIAL, S_OFFICE, S_DECO, S_WAREHOUSE, S_FACTORY, S_SHED, S_CIVIC, S_THEATRE,
        S_CHURCH, S_GAS, S_HOUSE, S_HOTEL, S_DEPOT, S_SHOWROOM, S_POLICE, S_HOSPITAL, S_GARAGE, S_BANK,
@@ -461,16 +462,34 @@ static void storefront(const Face *f, const Look *l, const Unit *u, float H, int
   V3 lp = fp(f, (u->a + u->b) * 0.5f, 0.85f, 0.7f);
   addlight(lp.x, lp.y, lp.z, 1.5f, 1.12f, 0.66f, 3.2f, 5);
 }
-static void neon_blade(const Face *f, float s, float y, int row) { /* neon na wysięgniku */
-  static const float NC[8][3] = {{0.3f, 0.8f, 1.0f}, {1.0f, 0.25f, 0.35f}, {1.0f, 0.75f, 0.25f}, {0.4f, 1.0f, 0.55f}, {1.0f, 0.4f, 0.8f}, {1.0f, 0.3f, 0.2f}, {0.4f, 0.6f, 1.0f}, {1.0f, 0.8f, 0.35f}};
-  mb_paint(0xFF1A1A1E, L_METAL);
-  fb(f, s - 0.03f, s + 0.03f, y - 0.03f, y + 0.37f, 0.1f, 0.96f);
-  mb_beam(O, fp(f, s, y + 0.6f, 0.0f), fp(f, s, y + 0.37f, 0.75f), 0.012f);
-  mb_paint(0xFFFFFFFF, L_NEON); P_.emis = 1.0f; P_.flags = VF_NIGHT;
-  mb_quad(O, fp(f, s + 0.034f, y, 0.94f), fp(f, s + 0.034f, y, 0.12f), fp(f, s + 0.034f, y + 0.34f, 0.12f), fp(f, s + 0.034f, y + 0.34f, 0.94f), 0, row / 8.0f, 1, (row + 1) / 8.0f);
-  mb_quad(O, fp(f, s - 0.034f, y, 0.12f), fp(f, s - 0.034f, y, 0.94f), fp(f, s - 0.034f, y + 0.34f, 0.94f), fp(f, s - 0.034f, y + 0.34f, 0.12f), 0, row / 8.0f, 1, (row + 1) / 8.0f);
-  V3 p = fp(f, s, y + 0.17f, 0.6f);
-  addlight(p.x, p.y, p.z, NC[row][0] * 2.0f, NC[row][1] * 2.0f, NC[row][2] * 2.0f, 3.6f, 1);
+/* ---- neony: rurki silnika (kx_neon) na emaliowanej blasze; słowo pasuje do lokalu, a barwa świeci na ścianę i chodnik */
+static const uint32_t NEO[7] = {0xFFFF4A20, 0xFF5AB4FF, 0xFFFFB43C, 0xFF52F08C, 0xFFFF5A9C, 0xFFFF3428, 0xFFB08CFF};
+static const char *neon_word(int sg) { /* NULL = taki lokal neonu nie wiesza */
+  static const char *const A[32] = {"BAKERY", "DELI", "BARBER", "LOANS", NULL, "LAUNDRY", "CIGARS", "DRUGS", "SPAGHETTI", NULL, "HOTEL", "TAILOR", NULL, "CHOP SUEY", "TEA", NULL, NULL, NULL, "GARAGE", "HOTEL", "EAT", "FLOWERS", "BOOKS", "JEWELS", "SHOES", "MUSIC", NULL, NULL, NULL, "MOTORS", "GAS", "BILLIARDS"};
+  static const char *const B[] = {"STEAKS", "CAFE", "OYSTERS", "EAT", "LUNCH", "KITCHEN", "SPAGHETTI", "HATS", "SUITS", "GOWNS", "FURS", "5-10", "DRUGS", "MEATS", "FISH", "CANDY", "RADIO", NULL, "PHOTO", "LOANS", "DENTIST", NULL, "DANCING", "BOWLING", "CINEMA", "RIALTO", "PALACE", "HOTEL", "ROOMS", "ICE CREAM", "CYCLES", "KEYS",
+    "GUNS", "CIGARS", "NEWS", "PAINTS", NULL, "SODA", "CABARET", "GYM", NULL, NULL, NULL, NULL, NULL, NULL, NULL, "DANCING", "TIRES", "MOTORS", "AUTOS", NULL, "OPERA"};
+  return sg >= 0 && sg < 32 ? A[sg] : sg >= 48 && sg - 48 < (int)(sizeof B / sizeof *B) ? B[sg - 48] : NULL;
+}
+static void neon_light(V3 p, uint32_t c, float k, float rad, float blink) { float r = (c >> 16 & 255) / 255.0f, g = (c >> 8 & 255) / 255.0f, b = (c & 255) / 255.0f; addneon(p.x, p.y, p.z, r * r * k, g * g * k, b * b * k, rad, blink); }
+/* napis z rurek na blasze: najpierw malowana litera (czytelna w dzień), nad nią szkło; Z = kierunek, w który patrzy szyld */
+static void neon_on(V3 c, V3 Z, const char *w, float h, int stack, uint32_t col, uint32_t farba, float blink) {
+  V3 Y = v3(0, 1, 0), X = v3cross(Y, Z); KxneTube t = {farba, h * 0.085f, 1, 0, 0}, n = {col, fmaxf(0.0068f, h * 0.036f), 0, blink, mi_mid};
+  if (!mi_mid) { mb_paint(farba, L_PAINT); P_.emis = 0.02f; V3 q = v3add(c, v3mul(Z, 0.003f)); if (stack) kxne_stack(O, w, q, X, Y, h, h * 0.30f, &t); else kxne_text(O, w, q, X, Y, h, &t); }
+  c = v3add(c, v3mul(Z, 0.020f)); if (stack) kxne_stack(O, w, c, X, Y, h, h * 0.30f, &n); else kxne_text(O, w, c, X, Y, h, &n);
+}
+static void neon_blade(const Face *f, float s, float y, const char *w, uint32_t r, float top) { /* szyld na wysięgniku, prostopadle do ściany; top = dokąd wolno mu sięgnąć */
+  static const uint32_t BL[6] = {0xFF1C2430, 0xFF4A1416, 0xFF14342C, 0xFF20201E, 0xFF2C2450, 0xFF3A2A18}; static const uint32_t FA[3] = {0xFFE8DCC0, 0xFFE0C070, 0xFFD8E0E0};
+  if (!w) return; int n = (int)strlen(w), ci = (int)(r % 7), pion = n >= 4 && n <= 8 && !strchr(w, ' ') && (r >> 4 & 3) && top - y > n * 0.275f + 0.30f; uint32_t col = NEO[ci], ram = NEO[(ci + 1 + (r >> 7) % 5) % 7], bl = BL[(r >> 10) % 6], fa = FA[(r >> 13) % 3]; float bk = (r >> 16) % 8 == 0 ? ((r >> 20 & 63) + 1) / 65.0f : 0;
+  float h = pion ? 0.21f : fminf(0.21f, 1.02f * 0.21f / kxne_width(w, 0.21f)), W = pion ? 0.36f : kxne_width(w, h) + 0.17f, Hh = pion ? n * h * 1.30f - h * 0.30f + 0.20f : h + 0.17f, d0 = 0.14f, dm = d0 + W * 0.5f, ym = y + Hh * 0.5f; int ark = pion && (r >> 23 & 1);
+  mb_paint(bl, L_CARPAINT); fb(f, s - 0.036f, s + 0.036f, y, y + Hh, d0, d0 + W); if (ark) fb(f, s - 0.036f, s + 0.036f, y + Hh, y + Hh + 0.07f, d0 + W * 0.18f, d0 + W * 0.82f);
+  mb_paint(0xFFB8B0A0, L_CHROME); if (!mi_mid) for (int k = 0; k < 2; k++) { float yy = k ? y + Hh : y - 0.012f; fb(f, s - 0.041f, s + 0.041f, yy, yy + 0.012f, d0 - 0.005f, d0 + W + 0.005f); }
+  mb_paint(0xFF1C1C20, L_METAL); for (int k = 0; k < 2; k++) mb_beam(O, fp(f, s, y + Hh * (k ? 0.88f : 0.12f), 0), fp(f, s, y + Hh * (k ? 0.88f : 0.12f), d0 + 0.02f), 0.014f);
+  if (!pion) mb_beam(O, fp(f, s, y + Hh + 0.34f, 0), fp(f, s, y + Hh, d0 + W * 0.75f), 0.007f);
+  for (int q = -1; q <= 1; q += 2) {
+    V3 Z = v3(f->ux * q, 0, f->uz * q), c = fp(f, s + q * 0.0375f, ym, dm); neon_on(c, Z, w, h, pion, col, fa, bk);
+    KxneTube t = {ram, 0.0066f, 0, 0, mi_mid}; kxne_frame(O, v3add(c, v3mul(Z, 0.016f)), v3cross(v3(0, 1, 0), Z), v3(0, 1, 0), W - 0.045f, Hh - 0.045f, 0.06f, &t);
+  }
+  neon_light(fp(f, s, ym, dm + (pion ? 0.10f : 0)), col, pion ? 2.6f : 2.0f, 4.2f, bk);
 }
 /* wykusz trójboczny na piętrach y0..y1 */
 static void oriel(const Face *f, const Look *l, float c, float y0, float y1, int seed) {
@@ -504,9 +523,11 @@ static void roof_sign(const Face *f, float n, float h, uint32_t r) {
   if (!dachLod) { mb_beam(O, fp(f, c - w * 0.8f, h - 0.1f, d - 0.03f), fp(f, c, b, d - 0.03f), 0.014f); mb_beam(O, fp(f, c + w * 0.8f, h - 0.1f, d - 0.03f), fp(f, c, b, d - 0.03f), 0.014f); if (k > 1) for (int q = 0; q < 5; q++) { float s = c + (q - 2) * w * 0.44f; mb_beam(O, fp(f, s, t + 0.02f, d + 0.02f), fp(f, s, t + 0.10f, d + 0.32f), 0.010f); mb_sphere(O, fp(f, s, t + 0.07f, d + 0.34f), 0.05f, 0.03f, 0.05f, 5); } } /* zastrzały i reflektorki nad planszą */
   if (neon) {
     int row = (r >> 3) % 8;
-    mb_paint(0xFF1A1A1E, L_METAL); fb(f, c - w, c + w, b, t, d, d + 0.05f);
-    mb_paint(0xFFFFFFFF, L_NEON); P_.emis = 1; P_.flags = VF_NIGHT; fquv(f, c - w + 0.08f, c + w - 0.08f, b + 0.23f * k, t - 0.23f * k, d + 0.056f, 0, row / 8.0f, 1, (row + 1) / 8.0f);
-    if (!dachLod) { V3 p = fp(f, c, h + 1.0f, 0.4f); addlight(p.x, p.y, p.z, 2.2f, 1.2f, 1.0f, 5, 1); }
+    static const char *const DW[8] = {"PIANOS", "COAL", "BREAD", "CIGARS", "RADIO", "MILK", "TIRES", "COFFEE"}; const char *nap = DW[row]; uint32_t col = NEO[(r >> 6) % 7], ram = NEO[((r >> 6) + 2 + (r >> 9) % 3) % 7]; float hh = fminf(0.62f * k, 2 * w * 0.92f * 0.62f / kxne_width(nap, 0.62f)), bk = (r >> 12) % 6 == 0 ? ((r >> 15 & 63) + 1) / 65.0f : 0;
+    mb_paint(0xFF1C1E22, L_CORRUGATED); fb(f, c - w, c + w, (b + t) * 0.5f - hh * 0.72f, (b + t) * 0.5f + hh * 0.72f, d - 0.05f, d); /* blacha pod literami: odcina je od nieba */
+    V3 Z = v3(f->nx, 0, f->nz), X = v3cross(v3(0, 1, 0), Z), q = fp(f, c, (b + t) * 0.5f, d + 0.006f); KxneTube far_ = {0xFFE0D4B8, hh * 0.085f, 1, 0, 0}, tb = {col, hh * 0.040f, 0, bk, dachLod || mi_mid}, rm = {ram, hh * 0.024f, 0, 0, dachLod || mi_mid};
+    if (!dachLod) { mb_paint(0xFFE0D4B8, L_PAINT); kxne_text(O, nap, q, X, v3(0, 1, 0), hh, &far_); } q = v3add(q, v3mul(Z, 0.03f)); kxne_text(O, nap, q, X, v3(0, 1, 0), hh, &tb); kxne_frame(O, q, X, v3(0, 1, 0), 2 * w - 0.08f, hh * 1.36f, 0.14f, &rm);
+    if (!dachLod) neon_light(fp(f, c, (b + t) * 0.5f, 0.5f), col, 3.2f, 6, bk);
   } else {
     mb_paint(0xFF3A2A1E, L_WOOD); fb(f, c - w, c + w, b, t, d, d + 0.04f);
     mb_paint(0xFFFFFFFF, L_POSTER1 + (int)(r >> 3) % 3); fquv(f, c - w + 0.06f, c + w - 0.06f, b + 0.06f, t - 0.06f, d + 0.046f, 0, 0, 1, 1);
@@ -666,7 +687,8 @@ static void ground_shops(const CBld *b, const Look *l, const Face *f, float n, f
   Unit u[6];
   int k = shop_units(b, f, n, u);
   for (int i = 0; i < k; i++) storefront(f, l, &u[i], H, b->seed + i);
-  if (H32(b->seed, 5, 59) % 5 < 2) neon_blade(f, u[0].a + 0.25f, 1.75f, (int)(H32(b->seed, 6, 59) % 8));
+  float top = b->floors * FL - 0.15f; int ost = -9;
+  for (int i = 0; i < k; i++) { uint32_t r = H32(b->seed + i * 7, 6, 59); const char *w = neon_word(u[i].sign); if (!w || i - ost < 2 || r / 7 % 10 >= (b->kl >= 2 ? 6u : 4u)) continue; ost = i; neon_blade(f, u[i].a + 0.25f, 1.75f, w, r, top); }
 }
 
 /* ---------------------------------------------------------------- style */
@@ -752,7 +774,7 @@ static void style_office(const CBld *b, const Look *l, float H) { /* szkoła chi
         for (int q = -1; q <= 1; q += 2) mb_beam(O, fp(&f, c + q * 0.9f, 2.2f, 0), fp(&f, c + q * 0.9f, 1.36f, 0.95f), 0.012f);
         if (b->sign >= 0) sign_quad(&f, c, 1.7f, 1.4f, 1.75f, 0.03f, b->sign);
         V3 p = fp(&f, c, 1.15f, 0.7f); addlight(p.x, p.y, p.z, 2.4f, 1.8f, 1.1f, 4.0f, 0);
-        if (b->style == S_HOTEL) neon_blade(&f, CLAMP(c + 1.4f, 0.2f, n - 0.2f), 2.6f, 2);
+        if (b->style == S_HOTEL) neon_blade(&f, CLAMP(c + 1.4f, 0.2f, n - 0.2f), 2.6f, "HOTEL", H32(b->seed, 6, 59) | 48, b->floors * FL);
       }
     } else if (b->style == S_OFFICE) { Look g = *l; g.wy = 0.22f; g.wh = 1.0f; floor_row(&f, &g, 0, n, 0, FL, 1, 0, b->seed + k, 60); }
     else floor_row(&f, l, 0, n, 0, FL, 1, 0, b->seed + k, 60);
@@ -975,16 +997,16 @@ static void style_theatre(const CBld *b, const Look *l, float H) {
   float mw = fminf(3.0f, n * 0.4f), md = 1.55f;
   mb_paint(0xFF2A2024, L_PAINT); fb(&f, c - mw, c + mw, 1.42f, 2.0f, 0, md);
   sign_quad(&f, c, mw * 1.7f, 1.5f, 1.92f, md + 0.012f, b->sign >= 0 ? b->sign : 17);
-  for (int q = 0; q < 2; q++) for (float s = -mw + 0.1f; s < mw; s += 0.2f) { V3 p = fp(&f, c + s, q ? 1.96f : 1.455f, md + 0.02f); mb_paint(0xFFFFE0A0, L_WHITE); P_.emis = 0.9f; mb_box_faces(O, v3(p.x - 0.03f, p.y - 0.03f, p.z - 0.03f), v3(p.x + 0.03f, p.y + 0.03f, p.z + 0.03f), 59); }
+  for (int q = 0; q < 2; q++) { float y = q ? 1.965f : 1.455f; kxne_bulbs(O, fp(&f, c - mw + 0.06f, y, md + 0.002f), fp(&f, c + mw - 0.06f, y, md + 0.002f), v3(f.nx, 0, f.nz), 0.15f, 0.024f, 0xFFFFD890, 1, mi_mid); for (int e = -1; e <= 1; e += 2) kxne_bulbs(O, fp(&f, c + e * (mw + 0.002f), y, 0.1f), fp(&f, c + e * (mw + 0.002f), y, md - 0.04f), v3(f.ux * e, 0, f.uz * e), 0.15f, 0.024f, 0xFFFFD890, 1, mi_mid); }
   mb_paint(0xFFFFE8B8, L_WHITE); P_.emis = 0.45f; mb_quad_world(O, fp(&f, c - mw + 0.1f, 1.415f, md - 0.1f), fp(&f, c + mw - 0.1f, 1.415f, md - 0.1f), fp(&f, c + mw - 0.1f, 1.415f, 0.1f), fp(&f, c - mw + 0.1f, 1.415f, 0.1f));
   V3 p = fp(&f, c, 1.2f, 0.9f); addlight(p.x, p.y, p.z, 3.4f, 2.6f, 1.5f, 5.5f, 0);
   /* pionowy szyld */
-  mb_paint(0xFF6A1A1E, L_PAINT); fb(&f, c - 0.1f, c + 0.1f, 2.3f, H + 1.2f, 0.15f, 0.95f);
-  mb_paint(0xFFFFD070, L_WHITE); P_.emis = 0.9f;
-  for (float y = 2.4f; y < H + 1.1f; y += 0.22f) for (int q = 0; q < 2; q++) { V3 a = fp(&f, c, y, q ? 0.95f : 0.18f); mb_box_faces(O, v3(a.x - 0.13f, y - 0.03f, a.z - 0.13f * fabsf(f.ux ? 0.25f : 1)), v3(a.x + 0.13f, y + 0.03f, a.z + 0.13f * fabsf(f.ux ? 0.25f : 1)), 59); }
-  mb_paint(0xFFFFFFFF, L_NEON); P_.emis = 1; P_.flags = VF_NIGHT;
-  for (int q = 0; q < 2; q++) { float s = c + (q ? 0.108f : -0.108f); for (int k = 0; k < 3; k++) { float y = 2.7f + k * (H - 2.4f) / 3; float a = q ? 0.9f : 0.2f, e = q ? 0.2f : 0.9f; mb_quad(O, fp(&f, s, y, a), fp(&f, s, y, e), fp(&f, s, y + 0.34f, e), fp(&f, s, y + 0.34f, a), 0, 0, 1, 0.125f); } }
-  p = fp(&f, c, H * 0.6f, 1.2f); addlight(p.x, p.y, p.z, 1.2f, 2.0f, 2.6f, 6, 1);
+  { const char *w = b->sign == 17 ? "MAJESTIC" : neon_word(b->sign); if (!w) w = "RIALTO"; int m = (int)strlen(w); float y0 = 2.35f, y1 = H + 1.2f, h = fminf(0.62f, (y1 - y0 - 0.36f) / (m * 1.30f - 0.30f)); uint32_t col = NEO[(b->seed >> 3) % 7], ram = NEO[((b->seed >> 3) + 2) % 7]; float ym = (y0 + y1) * 0.5f;
+    mb_paint(0xFF5A1418, L_CARPAINT); fb(&f, c - 0.1f, c + 0.1f, y0, y1, 0.15f, 0.95f); mb_paint(0xFFC8A860, L_BRASS); fb(&f, c - 0.12f, c + 0.12f, y0 - 0.04f, y0, 0.12f, 0.98f); fb(&f, c - 0.12f, c + 0.12f, y1, y1 + 0.05f, 0.12f, 0.98f); fb(&f, c - 0.07f, c + 0.07f, y1 + 0.05f, y1 + 0.16f, 0.32f, 0.78f);
+    for (int q = -1; q <= 1; q += 2) { V3 Z = v3(f.ux * q, 0, f.uz * q), at = fp(&f, c + q * 0.1015f, ym, 0.55f); neon_on(at, Z, w, h, 1, col, 0xFFE8D8B0, 0); KxneTube t = {ram, 0.009f, 0, 0, mi_mid}; kxne_frame(O, v3add(at, v3mul(Z, 0.016f)), v3cross(v3(0, 1, 0), Z), v3(0, 1, 0), 0.60f, y1 - y0 - 0.20f, 0.10f, &t);
+      for (int e = 0; e < 2; e++) kxne_bulbs(O, fp(&f, c + q * 0.1f, y0 + 0.08f, e ? 0.905f : 0.195f), fp(&f, c + q * 0.1f, y1 - 0.08f, e ? 0.905f : 0.195f), Z, 0.17f, 0.024f, 0xFFFFD890, 1, mi_mid); }
+    kxne_bulbs(O, fp(&f, c, y0 + 0.08f, 0.95f), fp(&f, c, y1 - 0.08f, 0.95f), v3(f.nx, 0, f.nz), 0.17f, 0.03f, 0xFFFFD890, 1, mi_mid);
+    neon_light(fp(&f, c, ym, 1.25f), col, 5.0f, 7, 0); neon_light(fp(&f, c, y0 + 0.5f, 1.25f), 0xFFFFC878, 3.0f, 5, 0); }
   for (float y = FL; y < H - 0.3f; y += FL) floor_row(&f, l, 0, n, y, y + FL > H - 0.3f ? H - y : FL, 0, 0, b->seed + (int)y, 24);
   cornice(&f, l, n, H, 1);
   sides(b, l, H, 1);
@@ -1094,7 +1116,7 @@ static void style_showroom(const CBld *b, const Look *l, float H) { /* salon aut
   mb_paint(l->wc, l->wall); P_.uvs = l->uvs; fq(&f, 0, n, top + 0.5f, 2.0f, 0);
   floor_row(&f, l, 0, n, 2.0f, H - 2.0f, 1, 0, b->seed, 40);
   cornice(&f, l, n, H, 1);
-  neon_blade(&f, 0.4f, 2.2f, 5);
+  neon_blade(&f, 0.4f, 2.2f, "MOTORS", H32(b->seed, 6, 59) | 48, H);
   sides(b, l, H, 1);
   parapet_roof(b, H); roof_clutter(b, H);
 }
@@ -1520,7 +1542,7 @@ int bld_units(int i, BldUnit *o) {
 static const u8 *(*opUse)(int i, const BldOpen **v, int *n);
 void bld_open_set(const u8 *(*cb)(int i, const BldOpen **v, int *n)) { opUse = cb; }
 static void open_begin(int i) { /* po bl_begin: Lb jest już ustawione */
-  if (Op.mode == 1) return; Op.mode = 0; Op.nc = 0; if (!opUse || !Lb) return;
+  if (Op.mode == 1) return; Op.mode = 0; Op.nc = 0; if (!opUse || !Lb || mi_mid) return; /* z odległości: szyby malowane */
   const BldOpen *v; int n; const u8 *u = opUse(i, &v, &n); if (!u) return;
   Op.mode = 2; Op.n = 0; Op.max = n; Op.use = u; float kx = Lb->w / lbSrc->fw, kz = Lb->d / lbSrc->fd;
   for (int k = 0; k < n; k++) if (u[k]) { float q = v[k].side < 2 ? kx : kz, p = v[k].side < 2 ? kz : kx, oa = (v[k].side < 2 ? Lb->w : Lb->d) * 0.5f, op = (v[k].side < 2 ? Lb->d : Lb->w) * 0.5f; Op.cut[Op.nc].side = v[k].side; Op.cut[Op.nc].a = v[k].a * q + oa; Op.cut[Op.nc].b = v[k].b * q + oa; Op.cut[Op.nc].y0 = v[k].y0; Op.cut[Op.nc].y1 = v[k].y1; Op.cut[Op.nc].p = v[k].p * p + op; Op.nc++; }
@@ -1569,4 +1591,14 @@ int bld_class(int i) {
     case S_CIVIC: case S_CHURCH: case S_POLICE: case S_HOSPITAL: return BC_CIVIC;
     default: return BC_OTHER;
   }
+}
+/* pomiar (KX_BLDSTAT): ile trójkątów ma dom z bliska i z daleka, i ile z nich ma najmniejszy wymiar powyżej progu */
+void bld_stat(void) {
+  static MB m; static long n[64], full[64], far_[64], t[64][5]; static const float PR_[5] = {0.003f, 0.006f, 0.012f, 0.024f, 0.05f}; MB *o = O; int sc = Tscan; Tscan = 1; int tg = city_tag_now(); city_tag(TAG_MESHONLY);
+  for (int i = 0; i < G->nb; i += 7) { int s = G->b[i].style; O = &m; m.n = 0; bld_build(i); n[s]++; full[s] += m.n / 3;
+    for (int k = 0; k + 2 < m.n; k += 3) { const float *a = m.v[k].p, *b = m.v[k + 1].p, *c = m.v[k + 2].p; V3 e = v3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), f = v3(c[0] - a[0], c[1] - a[1], c[2] - a[2]), g = v3sub(f, e); float ar = v3len(v3cross(e, f)), l = fmaxf(v3len(e), fmaxf(v3len(f), v3len(g))), h = l > 0 ? ar / l : 0; for (int q = 0; q < 5; q++) t[s][q] += (h > 0) * ar * 0.5f > PR_[q]; }
+    m.n = 0; bld_far(i); far_[s] += m.n / 3; }
+  O = o; Tscan = sc; city_tag(tg); long N = 0, A = 0, B = 0, T[5] = {0};
+  for (int s = 0; s < 64; s++) if (n[s]) { fprintf(stderr, "styl %2d: %4ld domow, blisko %6ld, daleko %5ld, .003 %5ld .006 %5ld .012 %5ld .024 %5ld .05 %5ld\n", s, n[s], full[s] / n[s], far_[s] / n[s], t[s][0] / n[s], t[s][1] / n[s], t[s][2] / n[s], t[s][3] / n[s], t[s][4] / n[s]); N += n[s]; A += full[s]; B += far_[s]; for (int q = 0; q < 5; q++) T[q] += t[s][q]; }
+  if (N) fprintf(stderr, "razem %ld: blisko %ld, daleko %ld, .003 %ld .006 %ld .012 %ld .024 %ld .05 %ld\n", N, A / N, B / N, T[0] / N, T[1] / N, T[2] / N, T[3] / N, T[4] / N);
 }

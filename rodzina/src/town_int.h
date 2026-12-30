@@ -117,7 +117,8 @@ void brk_phys_lost(void);
 void town_post_mesh(int kind, float x, float z, MB *out); /* sygnalizator i słup jako osobna siatka, podstawa w (0,0,0) */
 void town_rebuild(float x, float z);   /* kwartał z tym punktem: nowa siatka w tle */
 int town_stale(float x, float z);
-void city_light_off(float x, float z);
+void addneon(float x, float y, float z, float r, float g, float b, float rad, float phase);
+void city_light_off(float x, float z); void city_lamps_dirty(void);
 void furniture_tile(int x, int z); /* wyposażenie chodnika: Tscan → kolizje, inaczej geometria i rekwizyty */
 /* tory kolejki: punkt na trasie */
 int rail_count(void);

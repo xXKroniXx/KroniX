@@ -365,8 +365,8 @@ static void przymierzalnia(MB *o, unsigned h) { /* kabina z kotarą; front +z */
   static const uint32_t C[3] = {0xFF7A2A30, 0xFF2E4A3A, 0xFF3A3A5E}; mb_paint(C[h % 3], L_VELVET); float px = -0.36f, pz = 0.27f; for (int k = 1; k <= 14; k++) { float x = -0.36f + 0.46f * k / 14, zz = 0.27f + (k & 1 ? 0.025f : -0.015f); mb_quad_world(o, v3(px, 0.05f, pz), v3(x, 0.05f, zz), v3(x, 1.08f, zz), v3(px, 1.08f, pz)); mb_quad_world(o, v3(x, 0.05f, zz), v3(px, 0.05f, pz), v3(px, 1.08f, pz), v3(x, 1.08f, zz)); px = x; pz = zz; }
   mb_paint(0xFF8A6A4A, L_WOOD); mb_box(o, v3(-0.36f, 0.25f, -0.32f), v3(0.36f, 0.275f, -0.12f));
 }
-void lok_meble_siatka(Pietro *F, int r) {
-  static KxbtBuild B; const CBld *b = lok_b(F->D); kxbt_begin(&B); int n = 0; float u = mb_uvXZ; mb_uvXZ = 1; M4 dom = m4_mul(m4_translate(b->cx, b->y, b->cz), m4_roty(b->yaw));
+void lok_meble_siatka(Pietro *F, int r, int poziom) {
+  static KxbtBuild B; const CBld *b = lok_b(F->D); kxbt_begin(&B); B.only = 3 - poziom; int n = 0; float u = mb_uvXZ; mb_uvXZ = 1; M4 dom = m4_mul(m4_translate(b->cx, b->y, b->cz), m4_roty(b->yaw));
   for (int i = 0; i < F->nit; i++) {
     const LokIt *q = &F->it[i]; if (q->room != r) continue; n++; M4 m = m4_mul(dom, m4_mul(m4_translate(q->x, q->y, q->z), m4_roty(q->yaw)));
     if (q->md >= 0) { kxbt_add2(&B, kxbt_model(&MODEL_MB[q->md], 0.055f), &m, q->tint == 0xFFFFFFFF ? 0 : q->tint, q->tint2); continue; }
@@ -381,9 +381,9 @@ void lok_meble_siatka(Pietro *F, int r) {
     }
     if (T.n) kxbt_mb(&B, &T, &m, low);
   }
-  mb_uvXZ = u; if (F->meb[r].full) kxbt_free(&F->meb[r]); memset(&F->meb[r], 0, sizeof F->meb[r]); if (n) F->meb[r] = kxbt_upload(&B); F->mebOk[r] = 1;
+  mb_uvXZ = u; kxbt_free(&F->meb[r]); if (n) F->meb[r] = kxbt_upload(&B); F->mebOk[r] = (u8)poziom;
 }
-void lok_meble_free(Pietro *F) { for (int r = 0; r < KXHO_NROOM; r++) { if (F->meb[r].full) kxbt_free(&F->meb[r]); memset(&F->meb[r], 0, sizeof F->meb[r]); F->mebOk[r] = 0; } }
+void lok_meble_free(Pietro *F) { for (int r = 0; r < KXHO_NROOM; r++) { kxbt_free(&F->meb[r]); F->mebOk[r] = 0; } }
 void lok_ekstra(Pietro *F, MB *o) { /* balustrady wokół otworu na schody */
   for (int i = 0; i < F->npor; i++) { float x0 = F->por[i].x0, z0 = F->por[i].z0, x1 = F->por[i].x1, z1 = F->por[i].z1, L = hypotf(x1 - x0, z1 - z0), y = F->P.y; int n = (int)(L / 0.13f); mb_paint(0xFF7A4E30, L_WOOD); mb_beam(o, v3(x0, y + 0.48f, z0), v3(x1, y + 0.48f, z1), 0.022f); mb_beam(o, v3(x0, y + 0.05f, z0), v3(x1, y + 0.05f, z1), 0.014f); for (int k = 0; k <= n; k++) { float t = (float)k / n, x = x0 + (x1 - x0) * t, zz = z0 + (z1 - z0) * t; if (k == 0 || k == n) { mb_box(o, v3(x - 0.03f, y, zz - 0.03f), v3(x + 0.03f, y + 0.56f, zz + 0.03f)); mb_sphere(o, v3(x, y + 0.59f, zz), 0.035f, 0.035f, 0.035f, 8); } else mb_cyl(o, v3(x, y + 0.05f, zz), 0.009f, 0.009f, 0.43f, 5, 3); } }
 }

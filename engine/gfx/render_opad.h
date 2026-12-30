@@ -61,12 +61,13 @@
 /* ---------------------------------------------------------------- krople, śnieg, rozbryzgi */
 #define GLSL_RAINLIT \
   "uniform int uNL; uniform vec4 uLPos[16], uLCol[16], uLDir[16]; uniform vec3 uCol, uCam; uniform sampler2D uRn; uniform vec4 uRnA, uRnB; uniform float uTime, uWind;\n" \
-  GLSL_BOXES \
+  GLSL_LAMPS GLSL_BOXES \
   "/* wysokość pierwszej przeszkody na drodze kropli */\n" \
   "float topY(vec3 p){ float bt = uDbN > 0 ? boxTop(p) : -1e3; vec2 u = (p.xz + uRnB.xy*p.y - uRnA.xy)*uRnA.z + 0.5; if (uRnA.w < 0.5 || any(greaterThan(abs(u - 0.5), vec2(0.495)))) return bt; return max(bt, uRnB.z - textureLod(uRn, u, 0.0).r*uRnB.w); }\n" \
   "/* kropla działa jak soczewka: najjaśniej świeci, gdy lampa stoi za nią */\n" \
   "vec3 lit(vec3 p, float fw){ vec3 c = uCol, v = normalize(p - uCam); for (int i = 0; i < 16; i++) { if (i >= uNL) break; vec3 L = uLPos[i].xyz - p; float d = length(L), r = uLPos[i].w; if (d >= r) continue; L /= d;\n" \
-  "  float a = 1.0 - d/r; a *= a; a /= 1.0 + d*d*0.09; if (uLCol[i].w < 0.999) a *= smoothstep(uLCol[i].w, mix(uLCol[i].w, 1.0, 0.45), dot(-L, uLDir[i].xyz)); float f = max(dot(v, L), 0.0); f *= f; c += uLCol[i].rgb*a*(0.10 + fw*f*f*f); } return c; }\n"
+  "  float a = 1.0 - d/r; a *= a; a /= 1.0 + d*d*0.09; if (uLCol[i].w < 0.999) a *= smoothstep(uLCol[i].w, mix(uLCol[i].w, 1.0, 0.45), dot(-L, uLDir[i].xyz)); float f = max(dot(v, L), 0.0); f *= f; c += uLCol[i].rgb*a*(0.10 + fw*f*f*f); }\n" \
+  "  if (uLmR.w > 0.5) { uvec4 q = lampCell(p, 0); for (int j = 0; j < 4; j++) { if (q[j] == 0u) break; vec4 P, C, D; lampAt(q[j], P, C, D); vec3 L = P.xyz - p; float d = length(L); if (d >= P.w) continue; L /= d; float f = max(dot(v, L), 0.0); f *= f; c += C.rgb*lampFall(P, C, D, L, d)*(0.10 + fw*f*f*f); } } return c; }\n"
 
 #define VS_RAIN_SRC \
   "#version 330 core\n" \
@@ -189,7 +190,7 @@ static void opad_program(unsigned p, const float *col) {
   const REnv *e = &R.env; glUseProgram(p);
   vp_send(p); glUniform3f(uloc(p, "uCam"), g_camPos.x, g_camPos.y, g_camPos.z);
   glUniform1f(uloc(p, "uTime"), g_time); glUniform1f(uloc(p, "uWind"), e->wind); glUniform3f(uloc(p, "uCol"), col[0], col[1], col[2]);
-  glUniform1i(uloc(p, "uNL"), LU.n); if (LU.n) { glUniform4fv(uloc(p, "uLPos"), LU.n, LU.pos); glUniform4fv(uloc(p, "uLCol"), LU.n, LU.col); glUniform4fv(uloc(p, "uLDir"), LU.n, LU.dir); }
+  glUniform1i(uloc(p, "uNL"), LU.n); if (LU.n) { glUniform4fv(uloc(p, "uLPos"), LU.n, LU.pos); glUniform4fv(uloc(p, "uLCol"), LU.n, LU.col); glUniform4fv(uloc(p, "uLDir"), LU.n, LU.dir); } lamps_bind(p);
   opad_uniforms(p, 8);
   if (!RN.ok) { float kx, kz; rain_slant(e, &kx, &kz); glUniform4f(uloc(p, "uRnB"), kx, kz, 0, 1); }
 }

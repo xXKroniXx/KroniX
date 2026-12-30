@@ -647,7 +647,7 @@ static void ground_tile(int x, int z) {
   }
 }
 static int in_chunk(float x, float z, int cx, int cz) { return (int)floorf(x / CHS) == cx && (int)floorf(z / CHS) == cz; }
-void town_rebuild(float x, float z) { if (Mi) { mi_rebuild(x, z); return; } kxs_invalidate(&Ts, x, z); }
+void town_rebuild(float x, float z) { if (Mi) { mi_rebuild_all(x, z); return; } kxs_invalidate(&Ts, x, z); }
 int town_stale(float x, float z) { if (Mi) return mi_stale(x, z); return kxs_stale(&Ts, x, z); }
 static void town_chunk(void *ctx, int cx, int cz, int lod, MB *out) {
   (void)ctx;

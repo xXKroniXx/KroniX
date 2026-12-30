@@ -38,7 +38,53 @@ def canon():
         ear[np.unique(fb[np.hypot(uvm[:, 0] - 0.845, uvm[:, 1] - cy) < 0.030])] = True
     lash = np.unique(F[np.char.find(g, '-eyelashes-') > 0])
     q = P[np.unique(F[g == 'helper-l-eye'])]
-    return dict(lash=lash, eye=(q.min(0) + q.max(0)) / 2, b=b, P=P, F=hf, idx=idx, ycut=ycut, ye=ye, ear=ear, zc=float(P[idx][np.abs(P[idx][:, 0]) < 0.004][:, 2].mean()))
+    # pierścień, w którym głowa schodzi się z tułowiem: te same punkty należą do obu siatek
+    E = np.sort(np.concatenate([hf[:, [k, (k + 1) % 4]] for k in range(4)]), 1)
+    u, n = np.unique(E, axis=0, return_counts=True)
+    near = {}
+    for a, e in u[n == 1]:
+        near.setdefault(int(a), []).append(int(e)); near.setdefault(int(e), []).append(int(a))
+    ring = [min(near)]
+    while len(ring) < len(near):
+        ring.append(next(q for q in near[ring[-1]] if q not in ring[-2:] and (q != ring[0])))
+    ring = np.array(ring)
+    # szew tekstury z tyłu głowy: punkty na osi podwójne (u = 1 z jednej strony, 0 z drugiej)
+    dup = np.flatnonzero((np.abs(P[idx][:, 0]) < 1e-5) & (P[idx][:, 2] < 0.012))
+    return dict(ring=ring, dup=dup, rep=np.r_[np.arange(len(idx)), dup], hidx=np.r_[idx, idx[dup]], lash=lash, eye=(q.min(0) + q.max(0)) / 2, b=b, P=P, F=hf, idx=idx, ycut=ycut, ye=ye, ear=ear, zc=float(P[idx][np.abs(P[idx][:, 0]) < 0.004][:, 2].mean()))
+
+
+def rozetnij(T):
+    """ściany głowy (numery w canon()['idx']) z podwójnymi punktami szwu po stronie x < 0"""
+    c = canon(); n = len(c['idx']); m = np.arange(n); m[c['dup']] = n + np.arange(len(c['dup']))
+    s = c['P'][c['idx']][T][..., 0].mean(1) < 0
+    return np.where(s[:, None], m[T], T)
+
+
+def zejscie(y0=None):
+    """o ile skóra karku schodzi pod ramiona ubrania (dla każdego punktu ciała): jedna funkcja dla głowy i dla tułowia, żeby szew się nie rozszedł"""
+    c = canon(); x, y = np.abs(c['P'][:, 0]), c['P'][:, 1]
+    return 0.016 * smooth(0.024, 0.036, x) * smooth(c['ycut'] + 0.026, c['ycut'] + 0.010, y) * smooth(c['ycut'] - 0.060, c['ycut'] - 0.030, y)
+
+
+@functools.lru_cache(None)
+def bodytris():
+    F, g = base()[2], base()[4]
+    return tris(F[g == 'body'])
+
+
+def szew(b, pod):
+    """pierścień szyi budowy b: położenia i normalne wspólne dla głowy i skóry tułowia; pod: skóra schowana pod ubraniem"""
+    P = b.P.copy()
+    if pod:
+        P[:, 1] -= zejscie()
+    return P[canon()['ring']], vnormals(P, bodytris())[canon()['ring']]
+
+
+def rzadki(n=12):
+    """pierścień na daleki poziom szczegółu: (wszystkie punkty, do którego z n zostawionych się zlepiają)"""
+    r = canon()['ring']; k = np.round(np.arange(n) * len(r) / n).astype(int); i = np.arange(len(r))
+    d = np.abs(i[:, None] - k); d = np.minimum(d, len(r) - d)
+    return r, r[k[d.argmin(1)]]
 
 
 def head_uv(P):
@@ -165,16 +211,15 @@ class Head:
         d[0] = 0
         y = c['P'][:, 1]
         w = smooth(c['ycut'] + 0.004, c['ycut'] + 0.040, y)[:, None]
+        w[c['ring']] = 0
         k = look.get('headscale', 1.0)
         src = (self.b.P - self.b.piv[NECK]) * k + self.b.piv[NECK] + d
         self.P = cb.P * (1 - w) + src * w
         self.d = d
-        T = tris(c['F'])
-        self.N = np.zeros_like(self.P)
-        fn = np.cross(self.P[T[:, 1]] - self.P[T[:, 0]], self.P[T[:, 2]] - self.P[T[:, 0]])
-        for j in range(3):
-            np.add.at(self.N, T[:, j], fn)
-        self.N /= np.maximum(np.linalg.norm(self.N, axis=1, keepdims=True), 1e-12)
+        if look.get('pod'):  # dolny brzeg szyi chowa się pod ramionami ubrania
+            self.P[:, 1] -= zejscie()
+        A = cb.P.copy(); A[c['idx']] = self.P[c['idx']]  # normalne z całym tułowiem: przy szwie światło płynie bez progu
+        self.N = vnormals(A, bodytris()); self.N[c['ring']] = szew(cb, look.get('pod'))[1]
         self.o = Out()
         eye = np.unique(base()[2][base()[4] == 'helper-l-eye'])
         q = self.P[eye]
@@ -196,7 +241,7 @@ class Head:
 
     def lashes(self, up=1.0, low=0.5, slot=BLACK):
         """rzęsy z siatki pomocniczej: każda ma własny numer w mimice, więc zamyka się razem z powieką"""
-        F, g, first = base()[2], base()[4], len(self.c['idx'])
+        F, g, first = base()[2], base()[4], len(self.c['hidx'])
         for side in 'lr':
             for k, amt in ((1, low), (2, up)):
                 if amt <= 0:

@@ -163,7 +163,7 @@ class Siec:
 
     def zbuduj(self, dociag=14.0):
         U = self.ul
-        # 1. końce ulic dociągamy do sąsiednich (skrzyżowanie w kształcie T)
+        # 1. końce ulic dociągamy do sąsiednich (skrzyżowanie w kształcie T): najpierw do ulicy, która biegnie dalej, dopiero potem do cudzego końca
         for i, u in enumerate(U):
             if u['wolne']:
                 continue
@@ -176,11 +176,12 @@ class Siec:
                     if p[0] < v['L'][:, 0].min() - dociag or p[0] > v['L'][:, 0].max() + dociag or p[1] < v['L'][:, 1].min() - dociag or p[1] > v['L'][:, 1].max() + dociag:
                         continue
                     d, s = rzut(v['L'], v['S'], p)
-                    if d < dociag and (best is None or d < best[0]):
-                        best = (d, punkt(v['L'], v['S'], s))
-                if best is not None and best[0] > 1e-6:
+                    kon = s < 1 or s > v['S'][-1] - 1
+                    if d < dociag and (best is None or (kon, d) < best[:2]):
+                        best = (kon, d, punkt(v['L'], v['S'], s))
+                if best is not None and best[1] > 1e-6:
                     u['L'] = u['L'].copy()
-                    u['L'][end] = best[1]
+                    u['L'][end] = best[2]
                     u['S'] = dlugosci(u['L'])
         # 2. przecięcia
         for i, u in enumerate(U):
@@ -191,9 +192,17 @@ class Siec:
                 if u['L'][:, 0].min() > v['L'][:, 0].max() + 1 or v['L'][:, 0].min() > u['L'][:, 0].max() + 1 or u['L'][:, 1].min() > v['L'][:, 1].max() + 1 or v['L'][:, 1].min() > u['L'][:, 1].max() + 1:
                     continue
                 self._przeciecia(u, v)
-        for u in U:
-            u['w'].append((0.0, self._wezel(u['L'][0])))
-            u['w'].append((float(u['S'][-1]), self._wezel(u['L'][-1])))
+        for i, u in enumerate(U):
+            for end, s0 in ((0, 0.0), (-1, float(u['S'][-1]))):
+                p = u['L'][end]
+                n = self._wezel(p)
+                u['w'].append((s0, n))
+                for j, v in enumerate(U):  # koniec leży na innej ulicy: tam jest skrzyżowanie, choćby linie minęły się o włos
+                    if i == j or v['poziom'] != u['poziom'] or not (v['L'][:, 0].min() - 2 < p[0] < v['L'][:, 0].max() + 2 and v['L'][:, 1].min() - 2 < p[1] < v['L'][:, 1].max() + 2):
+                        continue
+                    d, s = rzut(v['L'], v['S'], p)
+                    if d < 1.5:
+                        v['w'].append((s, n))
         # 3. odcinki
         for k, u in enumerate(U):
             w = sorted(u['w'])
@@ -228,7 +237,7 @@ class Siec:
             u['w'].append((float(u['S'][i] + t[i, j] * np.hypot(*da[i])), n))
             v['w'].append((float(v['S'][j] + s[i, j] * np.hypot(*db[j])), n))
 
-    def _zlej(self, d=17.0):
+    def _zlej(self, d=24.0):
         """skrzyżowania bliżej niż d stają się jednym; końce odcinków dosuwają się łagodnie"""
         waga = lambda e: PORDER.index(e['prof']) if e['prof'] in 'NSMBP' else 2
         while True:

@@ -14,7 +14,7 @@
 
 #define AUDIO_RATE 44100 /* stereo, próbki przeplatane L,P */
 #define KX_MUS_CH 6
-#define KX_MAX_SFX 64
+#define KX_MAX_SFX 96
 #define KX_SFX_VARIANTS 3
 
 /* utwór: do 6 linii MML (opis składni w kx_audio.c) */
@@ -52,6 +52,7 @@ void audio_wind(float k); /* 0..1: szum i poświsty wiatru (we wnętrzach stłum
 /* silniki pojazdów na żywo (kx_motor.h): slot 0 = auto gracza, dalsze = najbliższe w okolicy; in = NULL ucisza */
 #define KX_MOTORS 4
 void audio_motor(int slot, const KxMotorSpec *spec, const KxMotorIn *in);
+void audio_horn(const KxHornSpec *spec, int on, float gain, float cut); /* klakson auta gracza: gra, dopóki co klatkę dostaje on = 1; bez odświeżenia (menu, pauza) sam milknie */
 #define KX_TRAINS 2
 void audio_train(int slot, const KxTrainIn *in); /* pociąg w pobliżu albo ten, którym jedzie gracz; NULL = cisza */
 void audio_road(const KxRoadIn *in);      /* opony, nawierzchnia, pęd powietrza; NULL = cisza */
@@ -66,6 +67,8 @@ void kx_fx_vibe(float *d, int n, float t0, float f, float amp);                 
 void kx_fx_click(float *d, int n, float t0, float hz, float amp, float dec, unsigned *r); /* klik mechaniczny */
 void kx_fx_thump(float *d, int n, float t0, float f0, float f1, float amp, float dec);    /* uderzenie basowe */
 void kx_fx_noise(float *d, int n, float t0, float lpHz, float hpHz, float amp, float att, float dec, unsigned *r);
+void kx_fx_horn(KxBuf *b, const KxHornSpec *s, const float *beat, int n); /* klakson z ulicy: n odcinków na przemian dźwięk i cisza [s], z odbiciem od domów */
+void kx_fx_water(float *d, int n, float t0, float size, float amp, unsigned *r); /* chlust wody: miękka fala, wachlarz kropel i bąble; size 0..1 */
 void kx_fx_grunt(float *d, int n, float t0, float f0, float dur, float amp, float F1, float F2, unsigned *r); /* głos */
 void kx_fx_gunshot(KxBuf *b, float sec, float crackDec, float boomHz, float boomDec, float body, unsigned *r);
 float kx_fx_rand(unsigned *r);  /* -1..1 */

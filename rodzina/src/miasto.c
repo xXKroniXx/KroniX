@@ -179,8 +179,7 @@ static void gv_put(const GV *v, int la, int lb) {
 }
 static float road_drop(float x, float z) { /* grunt pod jezdnią i chodnikiem chowa się tuż pod nimi */
   KxrHit q; if (!kxr_query(&Md->road, x, z, &q) || q.bridge) return 0;
-  const KxrProf *p = &Md->road.prof[Md->road.edge[q.edge].prof]; float dep = q.kind == KXR_WALK ? p->walk - q.d : q.kind == KXR_SHOULDER ? p->sh - q.d : p->walk + p->sh - q.d;
-  return CLAMP(dep * 0.25f, 0, 0.24f);
+  return CLAMP(-q.out * 0.25f, 0, 0.24f);
 }
 /* pod urządzonym domem gruntu nie ma: obrys parteru wycina się z kafli */
 static float hole[8][6]; static int nhole;
@@ -211,6 +210,18 @@ static int hole_cut(const GV *q, int la, int lb) { /* wielokąt minus prostokąt
   for (int p = 0; p < np; p++) for (int k = 1; k + 1 < cnt[p]; k++) { gv_put(&po[p][0], la, lb); gv_put(&po[p][k], la, lb); gv_put(&po[p][k + 1], la, lb); }
   return 1;
 }
+/* równy kawałek n x n kafli tej samej nawierzchni: wachlarz ze środka przez wszystkie wierzchołki brzegu (4n trójkątów zamiast 2n², a brzeg pasuje do sąsiadów bez szpar) */
+static int rowny(GV (*gv)[GMAX + 3], u8 (*pr)[GMAX + 3], int i0, int j0, int n, float tol, float tn) {
+  int la = pr[j0][i0]; if (!la) return 0;
+  for (int j = j0; j < j0 + n; j++) for (int i = i0; i < i0 + n; i++) if (pr[j][i] != la) return 0;
+  const GV *a = &gv[j0][i0], *b = &gv[j0][i0 + n], *c = &gv[j0 + n][i0], *d = &gv[j0 + n][i0 + n]; if (fabsf(a->p[1] + d->p[1] - b->p[1] - c->p[1]) > tol * 2) return 0;
+  for (int j = 0; j <= n; j++) for (int i = 0; i <= n; i++) { const GV *q = &gv[j0 + j][i0 + i]; float y = a->p[1] + (b->p[1] - a->p[1]) * i / n + (c->p[1] - a->p[1]) * j / n; if (fabsf(q->p[1] - y) > tol) return 0; for (int k = 0; k < 3; k++) if (fabsf(q->c[k] - a->c[k]) > 2 || fabsf(q->n[k] - a->n[k]) > tn) return 0; }
+  const GV *m = &gv[j0 + n / 2][i0 + n / 2]; for (int j = j0; j < j0 + n; j++) for (int i = i0; i < i0 + n; i++) pr[j][i] = 0;
+  for (int k = 0; k < n; k++) { const GV *e[4][2] = {{&gv[j0 + k][i0], &gv[j0 + k + 1][i0]}, {&gv[j0 + n][i0 + k], &gv[j0 + n][i0 + k + 1]}, {&gv[j0 + n - k][i0 + n], &gv[j0 + n - k - 1][i0 + n]}, {&gv[j0][i0 + n - k], &gv[j0][i0 + n - k - 1]}};
+    for (int q = 0; q < 4; q++) { gv_put(m, la - 1, -1); gv_put(e[q][0], la - 1, -1); gv_put(e[q][1], la - 1, -1); } }
+  return 1;
+}
+static int GRt; /* dokładność scalania gruntu: poziom szczegółowości */
 static void ground(float x0, float z0, float x1, float z1, int st, int lod) {
   static float hy[GMAX + 3][GMAX + 3], sd[GMAX + 3][GMAX + 3], dr[GMAX + 3][GMAX + 3]; static MSurf sf[GMAX + 3][GMAX + 3]; static GV gv[GMAX + 3][GMAX + 3];
   int nx = (int)((x1 - x0) / st + 0.5f), nz = (int)((z1 - z0) / st + 0.5f); if (nx > GMAX || nz > GMAX || nx < 1 || nz < 1) return;
@@ -233,7 +244,8 @@ static void ground(float x0, float z0, float x1, float z1, int st, int lod) {
     if (wet && v->sd > -9 && !wall) { float lv = wlev(x, z), k = 1 - CLAMP((y - lv - 0.03f) / 0.22f, 0, 1); if (k > 0) for (int q = 0; q < 3; q++) v->c[q] *= 1 - 0.46f * k; }
   }
   if (!any) return;
-  holes(x0, z0, x1, z1);
+  holes(x0, z0, x1, z1); static u8 pr[GMAX + 3][GMAX + 3]; for (int j = 0; j < nz; j++) memset(pr[j], 0, (size_t)nx);
+  static const int T0[6] = {0, 1, 2, 0, 2, 3}, T1[6] = {0, 1, 3, 1, 2, 3};
   for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) {
     GV q[4] = {gv[j][i], gv[j + 1][i], gv[j + 1][i + 1], gv[j][i + 1]}; /* CCW z góry */
     if (dr[j][i] >= 0.235f && dr[j][i + 1] >= 0.235f && dr[j + 1][i] >= 0.235f && dr[j + 1][i + 1] >= 0.235f) continue; /* cały pod ulicą */
@@ -254,9 +266,14 @@ static void ground(float x0, float z0, float x1, float z1, int st, int lod) {
       continue;
     }
     if (!lod && nhole && hole_cut(q, la, lb)) continue;
-    static const int T0[6] = {0, 1, 2, 0, 2, 3}, T1[6] = {0, 1, 3, 1, 2, 3}; const int *t = fabsf(q[0].p[1] - q[2].p[1]) <= fabsf(q[1].p[1] - q[3].p[1]) ? T0 : T1;
+    if (lb < 0) { pr[j][i] = (u8)(la + 1); continue; }
+    const int *t = fabsf(q[0].p[1] - q[2].p[1]) <= fabsf(q[1].p[1] - q[3].p[1]) ? T0 : T1;
     for (int k = 0; k < 6; k++) gv_put(&q[t[k]], la, lb);
   }
+  static const int BL[5] = {24, 12, 16, 8, 4};
+  for (int b = 0; b < 5; b++) for (int j = 0; j + BL[b] <= nz; j += BL[b]) for (int i = 0; i + BL[b] <= nx; i += BL[b]) rowny(gv, pr, i, j, BL[b], GRt > 2 ? 0.12f : GRt > 1 ? 0.05f : GRt ? 0.015f : 0.003f, GRt > 1 ? 0.12f : GRt ? 0.06f : 0.03f);
+  for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) if (pr[j][i]) {
+    const GV *q[4] = {&gv[j][i], &gv[j + 1][i], &gv[j + 1][i + 1], &gv[j][i + 1]}; const int *t = fabsf(q[0]->p[1] - q[2]->p[1]) <= fabsf(q[1]->p[1] - q[3]->p[1]) ? T0 : T1; for (int k = 0; k < 6; k++) gv_put(q[t[k]], pr[j][i] - 1, -1); }
   if (lod) { /* fartuch na brzegach: sąsiad może mieć inną gęstość siatki */
     float dn = lod > 1 ? 2.5f : 0.7f;
     for (int e = 0; e < 4; e++) for (int k = 0; k < (e < 2 ? nx : nz); k++) {
@@ -278,6 +295,7 @@ void mi_road_style(void *ctx, const KxRoads *r, int e, KxrStyle *s) {
   else if (p == 7) { s->road = L_DIRT; s->croad = 0xFFFFFFFF; s->uroad = 0.4f; }
   else if (p == 1 && bruk) { s->road = L_COBBLE; s->croad = 0xFFD4CCC4; s->uroad = 0.8f; }
   if (r->prof[p].walk <= 0) { s->walk = p == 7 ? L_DIRT : L_GRAVEL; s->cwalk = p == 7 ? 0xFFB8A890 : 0xFFD8CCB8; s->uwalk = 0.5f; }
+  s->loose = s->road == L_GRAVEL || s->road == L_DIRT;
   if (p >= 2 && p <= 4) s->zebra = 2;
   s->rail = L_METAL; s->setts = L_COBBLE; s->csetts = 0xFFD0C8BE;
   if (s->road == L_ASPHALT) switch (t) { case DT_LOOP: case DT_GOLD: case DT_WILLE: case DT_KENWOOD: case DT_BEVERLY: s->detail = 70; break; case DT_RZEZNIE: case DT_FABRYKI: case DT_HUTA: case DT_LEVEE: s->detail = 235; s->wear = 190; break; default: s->detail = 150; break; }
@@ -367,7 +385,7 @@ static void bld_colls(KxColl *c) {
   for (int i = 0; i < G->nb; i++) {
     CBld *b = &G->b[i]; float s = sinf(b->yaw), co = cosf(b->yaw), hx = b->fw * 0.5f, hz = b->fd * 0.5f;
     CBld l; bld_local(b, &l);
-    kxc_box(c, b->cx, b->cz, hx, hz, b->yaw, KXC_SOLID | KXC_CAR | KXC_BULLET); (void)s; (void)co;
+    kxc_box(c, b->cx, b->cz, hx, hz, b->yaw, KXC_SOLID | KXC_CAR | KXC_BULLET | (bld_height(b) > 1.6f ? KXC_SIGHT : 0)); (void)s; (void)co;
   }
 }
 static void houses(float x0, float z0, float x1, float z1, int lev) {
@@ -378,25 +396,28 @@ static void houses(float x0, float z0, float x1, float z1, int lev) {
 }
 
 /* ---------------------------------------------------------------- komórki świata */
-static void cell_build(void *ctx, int lev, float x0, float z0, float x1, float z1, MB *out) {
-  (void)ctx; O = out;
+/* 0 pełny szczegół; 1 to samo z odległości: te same fasady, szyldy, słupy i ogrodzenia, bez źdźbeł, liści i śmieci, a silnik wyrzuca trójkąty mniejsze
+ * niż piksel; 2 bryły z teksturą okien; 3 sylwetki na horyzoncie */
+int mi_mid;
+static void cell_build(void *ctx, int poz, float x0, float z0, float x1, float z1, MB *out) {
+  (void)ctx; O = out; int lev = poz ? poz - 1 : 0; mi_mid = poz == 1; GRt = poz;
   int id = kxwd_cell(&Wd, x0 + 1, z0 + 1);
-  if (!lev) { city_tag(Wd.rebuild ? TAG_MESHONLY : id); if (!Wd.rebuild) brk_repair(x0, z0, x1, z1); }
+  if (!lev) { city_tag(Wd.rebuild ? TAG_MESHONLY : mi_mid ? kxwd_cell_at(&Wd, 1, x0 + 1, z0 + 1) | 1 << 24 : id); if (!Wd.rebuild && !mi_mid) brk_repair(x0, z0, x1, z1); }
   if (g_render) {
-    ground(x0, z0, x1, z1, lev == 0 ? 1 : lev == 1 ? 2 : 12, lev);
+    ground(x0, z0, x1, z1, lev == 0 ? (mi_mid ? 2 : 1) : lev == 1 ? 3 : 12, mi_mid ? 1 : lev);
     kxr_emit(&Md->road, O, x0, z0, x1, z1, lev, mi_road_style, NULL);
-    trees(x0, z0, x1, z1, lev); pk_build(x0, z0, x1, z1, lev);
-    if (!lev && g_cfg.detail >= 0.7f) grass(x0, z0, x1, z1);
-    walls(x0, z0, x1, z1, lev); if (!lev) { gr_litter(x0, z0, x1, z1); KxHole h[24]; int n = gr_dziury(x0 - 9, z0 - 9, x1 + 9, z1 + 9, h, 24); if (n) mb_punch(O, 0, h, n); }
+    trees(x0, z0, x1, z1, mi_mid ? 1 : lev); pk_build(x0, z0, x1, z1, lev);
+    if (!poz && g_cfg.detail >= 0.7f) grass(x0, z0, x1, z1);
+    walls(x0, z0, x1, z1, lev); if (!poz) { gr_litter(x0, z0, x1, z1); KxHole h[24]; int n = gr_dziury(x0 - 9, z0 - 9, x1 + 9, z1 + 9, h, 24); if (n) mb_punch(O, 0, h, n); }
   }
   ul_build(x0, z0, x1, z1, lev);
   kol_build(x0, z0, x1, z1, lev); trm_build(x0, z0, x1, z1, lev);
   houses(x0, z0, x1, z1, lev);
   pl_build(x0, z0, x1, z1, lev);
-  if (!lev) city_tag(-1);
+  if (!lev) city_tag(-1); mi_mid = 0;
 }
 void mi_zielen(MB *out, float x0, float z0, float x1, float z1) { O = out; city_tag(TAG_MESHONLY); grass(x0, z0, x1, z1); ul_build(x0, z0, x1, z1, 0); pl_build(x0, z0, x1, z1, 0); city_tag(-1); } /* same rośliny i to, co stoi na ziemi: do przeglądu mapy */
-static void cell_event(void *ctx, int cell, int on) { (void)ctx; if (on) city_phys_props(); else city_drop_tag(cell); }
+static void cell_event(void *ctx, int cell, int on) { (void)ctx; if (cell >> 24) { if (!on) city_drop_tag(cell); return; } /* poziom 1: same światła */ if (on) city_phys_props(); else city_drop_tag(cell); }
 
 /* ---------------------------------------------------------------- woda */
 static float bed(void *ctx, float x, float z) { (void)ctx; return mi_terrain(x, z); }
@@ -449,32 +470,45 @@ void mi_build(MapDef *m, KxColl *coll) {
   built = 1;
   double t0 = kx_time_now();
   water(); trees_init(); clump_init();
-  static const float SZ[3] = {16, 48, 192};
-  kxwd_init(&Wd, 3, SZ, (float)Mi->w, (float)Mi->h, cell_build, cell_event, NULL, g_render); Wd.rays = 1; Wd.raySkip = town_ray_skip();
+  static const float SZ[4] = {16, 48, 96, 192};
+  kxwd_init(&Wd, 4, SZ, (float)Mi->w, (float)Mi->h, cell_build, cell_event, NULL, g_render); Wd.rays = 1; Wd.events = 2; Wd.drop[1] = 0.012f; Wd.thin[1] = 0.04f; Wd.thin2[1] = 0.10f; Wd.cut[1] = 75; Wd.drop[2] = 0.02f; Wd.thin[2] = 0.10f; Wd.shFar = 2; Wd.raySkip = town_ray_skip();
   if (KX_ENV("KX_STAT") && g_render) { int tree_tris(int, int); for (int k = 0; k < 3; k++) fprintf(stderr, "drzewo %d: %d / %d / %d / %d trójkątów\n", k, tree_tris(k, 0), tree_tris(k, 3), tree_tris(k, 1), tree_tris(k, 2)); }
   if (KX_ENV("KX_STAT")) fprintf(stderr, "chicago: przygotowanie %.0f ms\n", (kx_time_now() - t0) * 1000);
 }
-static void zasieg(float r[3]) { int lo = g_cfg.detail < 0.7f; r[0] = lo ? 34 : 46; r[1] = lo ? 150 : 250; r[2] = lo ? 700 : 1500; }
+static void zasieg(float r[4]) { int lo = g_cfg.detail < 0.7f; r[0] = lo ? 34 : 46; r[1] = lo ? 80 : 120; r[2] = lo ? 160 : 270; r[3] = lo ? 700 : 1500; const char *e = KX_ENV("KX_R"); if (e) sscanf(e, "%f,%f,%f,%f", r, r + 1, r + 2, r + 3); }
 void mi_stream(float x, float z, int sync) {
-  static float lx, lz; if (fmaxf(fabsf(x - lx), fabsf(z - lz)) > 90) sync = 1; /* skok w inne miejsce: od razu cała okolica, a nie po kawałku */
+  static float lx, lz, vx, vz; if (fmaxf(fabsf(x - lx), fabsf(z - lz)) > 90) sync = 1; /* skok w inne miejsce: od razu cała okolica, a nie po kawałku */
+  if (sync) vx = vz = 0; else { vx += ((x - lx) * 60 - vx) * 0.05f; vz += ((z - lz) * 60 - vz) * 0.05f; }
   lx = x; lz = z;
-  float r[3]; zasieg(r); double t0 = kx_time_now(); int n = 0;
+  float r[4]; zasieg(r); double t0 = kx_time_now(); int n = 0;
   kaluze(x, z, sync && fmaxf(fabsf(x - Ka.ax), fabsf(z - Ka.az)) > 40);
   if (sync) n = kxwd_update(&Wd, x, z, r, 1);
-  else for (int k = 0; k < 4; k++) { kxwd_update(&Wd, x, z, r, 0); if ((kx_time_now() - t0) * 1000 > 1.5) break; }
+  else { float q = 0.9f, v = hypotf(vx, vz) * q; if (v > 14) q *= 14 / v; /* w drodze liczy się to, co przed graczem */ kxwd_tick(&Wd, 1 / 60.0f); for (int k = 0; k < 4; k++) { kxwd_update(&Wd, x + vx * q, z + vz * q, r, 0); if ((kx_time_now() - t0) * 1000 > 1.5) break; } }
   if (sync && KX_ENV("KX_STAT")) {
-    long v[3] = {0}; for (int l = 0; l < 3; l++) for (int i = 0; i < Wd.L[l].nact; i++) { const KxwdMesh *m = Wd.L[l].c[Wd.L[l].act[i]].m; if (m) v[l] += m->m.n / 3; }
-    fprintf(stderr, "chicago: %d komórek w %.0f ms; trójkąty: blisko %ld, średnio %ld, daleko %ld; najgorsza komórka: budowa %.2f ms, wysłanie %.2f ms\n", n, (kx_time_now() - t0) * 1000, v[0], v[1], v[2], Wd.msBuild, Wd.msUpload);
+    fprintf(stderr, "chicago: %d komórek w %.0f ms; trójkąty", n, (kx_time_now() - t0) * 1000);
+    for (int l = 0; l < Wd.nlev; l++) { long t, b; kxwd_mem(&Wd, l, &t, &b); fprintf(stderr, " [%d] %ld tys. %.1f MB", l, t / 1000, b / 1048576.0f); }
+    fprintf(stderr, "; najgorsza komórka: budowa %.2f ms, wysłanie %.2f ms\n", Wd.msBuild, Wd.msUpload);
     Wd.msBuild = Wd.msUpload = 0;
   }
   if (sync && G) lok_sync(x, z);
 }
 void mi_draw(float maxD) { kxwd_draw(&Wd, maxD); }
-void mi_rebuild(float x, float z) { kxwd_invalidate(&Wd, x, z); }
+void mi_rebuild(float x, float z) { kxwd_invalidate(&Wd, x, z, 1); }
+void mi_rebuild_all(float x, float z) { kxwd_invalidate(&Wd, x, z, 2); } /* zniknęło coś, co widać też z daleka (latarnia, słup) */
 int mi_loaded(float x, float z) { return kxwd_loaded(&Wd, x, z); }
 int mi_stale(float x, float z) { return kxwd_stale(&Wd, x, z); }
 int mi_ray(V3 a, V3 b, KxRayHit *h) { /* to, co widać w kwartale, a dalej podłogi kolei i jadące wagony */
   int k = kxwd_loaded(&Wd, b.x, b.z) ? kxwd_ray(&Wd, a, b, h) : -1; KxRayHit q; if (h && kol_ray(a, b, &q) && (k <= 0 || q.t < h->t)) { q.skip = h->skip; *h = q; k = 1; }
   if (h && lok_ray(a, b, &q) && (k <= 0 || q.t < h->t)) { q.skip = h->skip; *h = q; return 1; } /* ścianki i meble w środku domów */
   return k;
+}
+
+/* ---------------------------------------------------------------- kto na co patrzy */
+int mi_widzi(float x, float z, float w) {
+  if (!Mi) return world_los(W.px, W.pz, x, z); const KxColl *c = city_coll(); if (kxc_los_wide(c, W.px, W.pz, x, z, 0.15f, w)) return 1;
+  return g_render && fabsf(g_camPos.x - W.px) + fabsf(g_camPos.z - W.pz) > 2.5f && kxc_los_wide(c, g_camPos.x, g_camPos.z, x, z, 0.15f, w); /* scena: kamera jest gdzie indziej niż gracz */
+}
+int mi_na_oczach(float x, float z, float w) {
+  float dx = x - W.px, dz = z - W.pz, d = sqrtf(dx * dx + dz * dz); int cam = g_render && fabsf(g_camPos.x - W.px) + fabsf(g_camPos.z - W.pz) > 2.5f;
+  if (d > 6 && !cam && (dx * sinf(W.yaw) + dz * cosf(W.yaw)) / d < -0.05f) return 0; return mi_widzi(x, z, w);
 }

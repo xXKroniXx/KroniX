@@ -36,7 +36,7 @@ void kxho_assign(KxhoPlan *P) { /* otwór na granicy dwóch pokoi dzieli się na
     if (P->o[k].r0 >= 0) continue;
     KxhoHole h = P->o[k]; int first = 1;
     for (int i = 0; i < P->nr; i++) {
-      const KxhoRoom *r = &P->r[i]; if (fabsf(side_p(r, h.side) - h.p) > 0.02f) continue;
+      const KxhoRoom *r = &P->r[i]; if (fabsf(side_p(r, h.side) - h.p) > 0.02f || h.y0 > P->y + r->h - 0.10f) continue; /* okno nad sufitem niższego pokoju zostaje malowane, inaczej widać przez nie niebo */
       float x0, z0, x1, z1; kxho_clear(P, i, &x0, &z0, &x1, &z1); float a = FMAX(h.a, (h.side < 2 ? x0 : z0) + 0.02f), b = FMIN(h.b, (h.side < 2 ? x1 : z1) - 0.02f); if (b - a < 0.08f) continue;
       if (first) { P->o[k].r0 = i; P->o[k].a = a; P->o[k].b = b; first = 0; }
       else if (P->no < KXHO_NHOLE) { P->o[P->no] = h; P->o[P->no].r0 = i; P->o[P->no].a = a; P->o[P->no].b = b; P->o[P->no].id = P->no; P->no++; }
@@ -131,7 +131,13 @@ int kxho_freebox(const KxhoPlan *P, int room, float x0, float z0, float x1, floa
 static int walkable(const KxhoPlan *P, int room) {
   enum { M = 72 }; static unsigned char g[M][M]; static short q[M * M]; float x0, z0, x1, z1; kxho_clear(P, room, &x0, &z0, &x1, &z1);
   const float r = 0.13f; float c = FMAX(0.11f, FMAX(x1 - x0, z1 - z0) / M); int w = (int)((x1 - x0) / c), d = (int)((z1 - z0) / c); if (w < 1 || d < 1) return 1; if (w > M) w = M; if (d > M) d = M;
-  for (int j = 0; j < d; j++) for (int i = 0; i < w; i++) { float x = x0 + (i + 0.5f) * c, z = z0 + (j + 0.5f) * c; g[j][i] = x < x0 + r * 0.8f || x > x1 - r * 0.8f || z < z0 + r * 0.8f || z > z1 - r * 0.8f ? 1 : (unsigned char)hits(P, room, x - r, z - r, x + r, z + r, 0); }
+  for (int j = 0; j < d; j++) for (int i = 0; i < w; i++) { float x = x0 + (i + 0.5f) * c, z = z0 + (j + 0.5f) * c; g[j][i] = x < x0 + r * 0.8f || x > x1 - r * 0.8f || z < z0 + r * 0.8f || z > z1 - r * 0.8f; }
+  for (int k = 0; k < P->nb; k++) { /* każda bryła odciska się na siatce sama, zamiast żeby każda kratka pytała o wszystkie bryły */
+    const KxhoBox *b = &P->b[k]; const float e = 0.004f; if (b->zone == 1 || (b->room >= 0 && b->room != room)) continue;
+    int i0 = (int)floorf((b->x0 - r - x0) / c) - 1, i1 = (int)floorf((b->x1 + r - x0) / c) + 1, j0 = (int)floorf((b->z0 - r - z0) / c) - 1, j1 = (int)floorf((b->z1 + r - z0) / c) + 1;
+    for (int j = j0 < 0 ? 0 : j0; j <= j1 && j < d; j++) { float z = z0 + (j + 0.5f) * c; if (!(z - r < b->z1 - e && z + r > b->z0 + e)) continue;
+      for (int i = i0 < 0 ? 0 : i0; i <= i1 && i < w; i++) { float x = x0 + (i + 0.5f) * c; if (x - r < b->x1 - e && x + r > b->x0 + e) g[j][i] = 1; } }
+  }
   int n = 0, h = 0, start = 0;
   for (int k = 0; k < P->nb; k++) { /* zalewanie od pierwszej strefy, potem każda następna musi być mokra */
     const KxhoBox *b0 = &P->b[k]; if (b0->zone != 1 || b0->room != room) continue; int found = 0, seen = 0; const float zp = start ? r + c * 0.5f : 0; /* strefa stołu przy ścianie nie ma w środku miejsca dla człowieka: wystarczy stanąć tuż obok */
@@ -306,7 +312,8 @@ static void slab(const KxhoPlan *P, const KxhoStyle *st, int ri, int top, MB *o)
   }
   for (int i = n0; i < o->n; i++) { Vert *v = &o->v[i]; float k = 1 - 0.24f * (aoK(v->p[0] - x0) + aoK(x1 - v->p[0]) + aoK(v->p[2] - z0) + aoK(z1 - v->p[2])); if (k < 0.5f) k = 0.5f; if (!top) k *= under(P, ri, v->p[0], v->p[2]); vert_dim(v, k); }
 }
-void kxho_mesh(const KxhoPlan *P, const KxhoStyle *S, MB *o, MB *gl) {
+void kxho_mesh(const KxhoPlan *P, const KxhoStyle *S, MB *o, MB *gl) { kxho_mesh_rooms(P, S, o, gl, NULL); }
+void kxho_mesh_rooms(const KxhoPlan *P, const KxhoStyle *S, MB *o, MB *gl, int *mark) {
   if (gl) { /* najpierw same szyby, ciemnym szkłem: firanki rysują się już na nich */
     for (int k = 0; k < P->no; k++) {
       const KxhoHole *q = &P->o[k]; if (q->r0 < 0 || q->r1 >= 0 || q->kind > KXHO_SHOP) continue; float x0, z0, x1, z1; kxho_clear(P, q->r0, &x0, &z0, &x1, &z1); Fc f = face_of(x0, z0, x1, z1, q->side); float a = fs_(&f, q->a), b = fs_(&f, q->b); if (a > b) { float t = a; a = b; b = t; }
@@ -314,9 +321,10 @@ void kxho_mesh(const KxhoPlan *P, const KxhoStyle *S, MB *o, MB *gl) {
     }
   }
   for (int i = 0; i < P->nr; i++) {
-    const KxhoStyle *st = &S[P->r[i].style]; slab(P, st, i, 0, o); slab(P, st, i, 1, o);
+    if (mark) mark[i] = o->n; const KxhoStyle *st = &S[P->r[i].style]; slab(P, st, i, 0, o); slab(P, st, i, 1, o);
     for (int s = 0; s < 4; s++) wall_face(P, S, i, s, o, gl ? gl : o);
   }
+  if (mark) mark[P->nr] = o->n;
   for (int i = 0; i < P->nv; i++) { /* krawędź stropu w otworze na schody */
     float y0 = P->v[i].floor ? P->y - P->slab : P->y + P->h, y1 = P->v[i].floor ? P->y : P->y + P->h + P->slab; int ri = kxho_at(P, (P->v[i].x0 + P->v[i].x1) * 0.5f, (P->v[i].z0 + P->v[i].z1) * 0.5f); if (ri < 0) continue; if (!P->v[i].floor) continue;
     const KxhoStyle *st = &S[P->r[ri].style]; mb_paint(st->trimC, st->trim); P_.uvs = 1; Fc f; for (int s = 0; s < 4; s++) { f = face_of(P->v[i].x0, P->v[i].z0, P->v[i].x1, P->v[i].z1, s); quad(o, &f, 0, f.L, y0, y1, 0); }

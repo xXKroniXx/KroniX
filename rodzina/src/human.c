@@ -136,6 +136,7 @@ static int nOutf, nHand, nHV;
 typedef struct { char key[9]; V3 piv[NBONES]; Part *p; KxWardrobe w; } Szafa;
 static Szafa SZ[8]; static int nSz;
 enum { WM_KOSZULA = 1, WM_KRAWAT = 2, WM_KAMIZELKA = 4, WM_MARYNARKA = 8, WM_PLASZCZ = 16, WM_OGR = 32, WM_SZALIK = 64, WM_ROZPIETA = 128, WM_SZELKI = 256, WM_SZATA = 512 };
+static uint16_t *HRING; static int nHR; /* pierścień szyi: te same punkty ma skóra tułowia */
 static float *HUV;
 static uint8_t *HB1, *HB2, *HW2;
 static uint16_t *HIX[3];
@@ -361,7 +362,7 @@ static void put_vert(Vert *v, const Part *p, int i, const Pal *pal) {
   float k = p->sh[i] / 255.0f, uvs = 1;
   int L = L_CLOTH;
   switch (f) {
-    case FB_SKIN: L = L_SKIN; if (pal->glove && (p->b1[i] == B_HAND_L || p->b1[i] == B_HAND_R || p->b1[i] >= B_FING_L)) { L = L_LEATHER; uvs = 9; c = 0xFF3A2E28; k *= 1.4f; } break;
+    case FB_SKIN: L = L_SKIN; k = 0.30f + 0.70f * k; /* tak samo jak głowa: jedna skóra */ if (pal->glove && (p->b1[i] == B_HAND_L || p->b1[i] == B_HAND_R || p->b1[i] >= B_FING_L)) { L = L_LEATHER; uvs = 9; c = 0xFF3A2E28; k *= 1.4f; } break;
     case FB_MAIN: if (pal->denim && s == SL_PANTS) { L = L_DENIM; uvs = 7; k *= 1.25f; break; } L = s == SL_HAT ? ((lum(c) > 0.12f || pal->cloth == L_LINEN) && pal->cloth != L_PINSTRIPE ? pal->cloth : L_CLOTH) : pal->cl[s == SL_TOP2 ? 1 : s == SL_PANTS ? 2 : s == SL_COAT ? 3 : 0].l; if (lum(c) > 0.62f) { L = L_LINEN; uvs = 7; k *= 1.05f; break; } { int q = s == SL_TOP2 ? 1 : s == SL_PANTS ? 2 : s == SL_COAT ? 3 : 0; uvs = L == L_CLOTH ? 6 : pal->cl[q].uv; k *= L == L_CLOTH ? 1.05f : pal->cl[q].k; } break;
     case FB_PLAIN: uvs = 6; if (lum(c) > 0.62f) { L = L_LINEN; uvs = 7; } break;
     case FB_FINE: L = L_LINEN; uvs = 9; k *= 1.06f; if (s == SL_TIE && pal->tie) { L = L_TIE; k *= 1.15f; } break;
@@ -399,6 +400,8 @@ static void build_type(int t) {
   }
   for (int i = 0; i < o->nv; i++) put_vert(&v[nHV + i], o, i, &pal);
   for (int i = 0; i < a->nv; i++) put_vert(&v[nHV + o->nv + i], a, i, &pal);
+  for (int r = 0; r < nHR; r++) { const int16_t *hp = h->hpos + HRING[r] * 3; for (int i = 0; i < o->nv; i++) if (o->fab[i] == FB_SKIN && o->pos[i * 3] == hp[0] && o->pos[i * 3 + 1] == hp[1] && o->pos[i * 3 + 2] == hp[2]) { /* szew szyi: barwa i światło wprost z tułowia, także po zmianie stroju */
+    Vert *q = &v[HRING[r]], *s = &v[nHV + i]; memcpy(q->c, s->c, 3); memcpy(q->n, s->n, sizeof q->n); q->bone = s->bone; q->bone2 = s->bone2; q->w2 = s->w2; break; } }
   uint16_t *ix[3];
   int ni[3];
   for (int k = 0; k < 3; k++) {
@@ -542,6 +545,7 @@ void humans_build(void) {
   free(uv);
   HB1 = (uint8_t *)rd8(nHV, 1); HB2 = (uint8_t *)rd8(nHV, 1); HW2 = (uint8_t *)rd8(nHV, 1);
   for (int k = 0; k < 3; k++) { HNI[k] = (int)rd32(); HIX[k] = (uint16_t *)rd16(HNI[k], 1); }
+  nHR = (int)rd32(); HRING = (uint16_t *)rd16(nHR, 1);
   OUTF = (Outfit *)calloc((size_t)(nOutf > MAXOUTF ? nOutf : MAXOUTF), sizeof(Outfit));
   for (int i = 0; i < nOutf; i++) { memcpy(OUTF[i].key, rd, 48); rd += 48; rdV3(OUTF[i].piv, NBONES); rd_part(&OUTF[i].p); skin_joints(&OUTF[i].p, OUTF[i].piv); }
   int ns = (int)rd32(); for (int i = 0; i < ns && nSz < 8; i++) rd_szafa(&SZ[nSz++]);
@@ -773,11 +777,12 @@ int human_dress(int type, const HumanStroj *s) {
   for (int i = 0; i < 3; i++) if (h->lod[i].vao) gm_free(&h->lod[i]);
   h->hand = hand_of(h->outfit); build_type(type); ruch_forget(type); return 1;
 }
-int human_variant_far(int kind, unsigned seed, int cold) { /* ktoś w głębi ulicy: pożycza wygląd już zbudowanej postaci tego rodzaju; z bliska dostanie własny (human_variant) */
-  int c[NVAR], n = 0; cold = cold > 0;
-  for (int i = 0; i < NVAR; i++) if (VS[i].used && VS[i].kind == kind && VS[i].cold == cold) c[n++] = i;
-  if (n < 4) return human_variant(kind, seed, cold);
-  int i = c[(seed >> 3) % (unsigned)n]; VS[i].ref++; VS[i].used = ++vclock; return NCP + i;
+int human_variant_far(int kind, unsigned seed, int cold) { /* ktoś w głębi ulicy: własny wygląd, gdy jest na niego miejsce i nie robi się ich zbyt wiele naraz, a jak nie, pożyczony od takiego, którego nikt teraz nie nosi */
+  static float at; cold = cold > 0; int free_ = 0, b = -1; for (int i = 0; i < NVAR; i++) { if (VS[i].used && VS[i].seed == seed && VS[i].kind == kind && VS[i].cold == cold) return human_variant(kind, seed, cold); free_ += !VS[i].ref; }
+  if (free_ > 6 && fabsf(g_time - at) > 0.2f) { at = g_time; return human_variant(kind, seed, cold); }
+  int c[NVAR], n = 0, m = 1 << 30; for (int i = 0; i < NVAR; i++) if (VS[i].used && VS[i].kind == kind && VS[i].cold == cold) { if (VS[i].ref < m) { m = VS[i].ref; n = 0; } if (VS[i].ref == m) c[n++] = i; }
+  if (!n) return human_variant(kind, seed, cold);
+  b = c[(seed >> 3) % (unsigned)n]; VS[b].ref++; VS[b].used = ++vclock; return NCP + b;
 }
 void human_variant_free(int type) { if (type >= NCP && type < NTYPES && VS[type - NCP].ref > 0) VS[type - NCP].ref--; }
 int human_is_variant(int type) { return type >= NCP; }
@@ -890,7 +895,7 @@ static void qa_add(const HType *h, const M4 *b, int nb, float (*ang)[KXSK_ANG]) 
 }
 /* prześwity: ubrana postać w pozie, rysowana programowo z ośmiu stron; liczy punkty obrazu, w których spodnia część wychodzi przez wierzchnią (kx_wear) */
 typedef struct { float q[65536 * 3]; uint8_t ord[65536], loose[65536], limb[65536]; } WqBuf;
-static struct { int on, nr; KxPoke k, dz; Outfit cala; WqBuf *b[2]; } WQ;
+static struct { int on, nr, gora; KxPoke k, dz; Outfit cala; WqBuf *b[2]; } WQ;
 static int outfit_skirt(Outfit *o) {
   if (!o->poly) { o->poly = -1; const Part *p = &o->p; for (int i = 0; i < p->nv; i++) if (p->b1[i] == B_SKIRT_L || p->b1[i] == B_SKIRT_R) { o->poly = 1; break; } }
   return o->poly > 0;
@@ -902,23 +907,25 @@ static void drape_of(const Outfit *o, const V3 *piv, const M4 *b, KxDrape *d) {
   for (int i = 0; i < 4; i++) { V3 p = m4_point(b[L[i][0]], piv[L[i][1]]), q = m4_point(b[L[i][0]], piv[L[i][2]]); float A[4] = {p.x, p.y, p.z, r[i / 2]}, B[4] = {q.x, q.y, q.z, r[i / 2 + 1]}; memcpy(d->a[i], A, 16); memcpy(d->b[i], B, 16); }
 }
 static int wq_pose(const Outfit *o, const M4 *b, int nb, WqBuf *w_, KxPokeIn *in) {
-  const Part *p = &o->p; if (!o->part || nb < B_FING_L) return 0; const Szafa *z = SZ; while (z < SZ + nSz && (strncmp(z->key, o->key, strlen(z->key)) || o->key[strlen(z->key)] != '=')) z++; if (z == SZ + nSz) return 0;
+  const Part *p = &o->p; if (nb < B_FING_L) return 0; const Szafa *z = SZ; while (o->part && z < SZ + nSz && (strncmp(z->key, o->key, strlen(z->key)) || o->key[strlen(z->key)] != '=')) z++; if (z == SZ + nSz) return 0;
+  static uint8_t cz[65536]; if (!o->part) for (int i = 0; i < p->nv; i++) cz[i] = p->fab[i] != FB_SKIN; /* suknia, mundur: strój uszyty w całości ma dwie części, skórę i materiał */
   KxDrape dr; drape_of(o, o->piv, b, &dr);
   float *q = w_->q; uint8_t *ord = w_->ord, *loose = w_->loose, *limb = w_->limb;
   for (int i = 0; i < p->nv; i++) {
     const uint8_t *s = p->s4 + i * 4; V3 v = v3(p->pos[i * 3] * PQ, p->pos[i * 3 + 1] * PQ, p->pos[i * 3 + 2] * PQ), r = v3(0, 0, 0); int id[4] = {p->b1[i], p->b2[i], s[0], s[1]}, w[4] = {255 - p->w2[i] - s[2] - s[3], p->w2[i], s[2], s[3]};
     for (int k = 0; k < 4; k++) if (w[k]) r = v3add(r, v3mul(m4_point(b[id[k] < nb ? id[k] : id[k] < B_FING_R ? B_HAND_L : B_HAND_R], v), w[k] / 255.0f)); q[i * 3] = r.x; q[i * 3 + 1] = r.y; q[i * 3 + 2] = r.z;
     { float sk = 0; for (int k = 0; k < 4; k++) if (id[k] == B_SKIRT_L || id[k] == B_SKIRT_R) sk += w[k] / 255.0f; if (sk > 0) { V3 e = v3(0, 0, 0), z0 = v3(0, 0, 0), dd = v3(v.x, 0, v.z - dr.cz); for (int k = 0; k < 4; k++) if (w[k]) e = v3add(e, v3mul(v3sub(m4_point(b[id[k]], dd), m4_point(b[id[k]], z0)), w[k] / 255.0f)); float D[3] = {e.x, e.y, e.z}; kxwe_drape(&dr, D, sk, q + i * 3); } }
-    const KxWearPart *a = &z->w.part[o->part[i]]; ord[i] = a->order; { int m = p->b0[i]; limb[i] = m == B_HAND_L || m == B_FORE_L || (m == B_ARM_L && v.y < o->piv[B_ARM_L].y - 0.05f) ? 1 : m == B_HAND_R || m == B_FORE_R || (m == B_ARM_R && v.y < o->piv[B_ARM_R].y - 0.05f) ? 2 : 0; }
+    static const KxWearPart CAL[2] = {{.name = "skóra", .order = 0}, {.name = "materiał", .order = 1}}; const KxWearPart *a = o->part ? &z->w.part[o->part[i]] : &CAL[cz[i]]; ord[i] = a->order; { int m = p->b0[i]; limb[i] = m == B_HAND_L || m == B_FORE_L || (m == B_ARM_L && v.y < o->piv[B_ARM_L].y - 0.05f) ? 1 : m == B_HAND_R || m == B_FORE_R || (m == B_ARM_R && v.y < o->piv[B_ARM_R].y - 0.05f) ? 2 : 0; }
+    if (!o->part) { int m = p->b0[i]; if (WQ.gora) limb[i] = 0; /* ręce w górze: nic nie leży na boku, więc rękaw porównuje się z całym ramieniem */ if (v.y < 0.21f && m != B_SKIRT_L && m != B_SKIRT_R) limb[i] = v.x > 0 == o->piv[B_LEG_L].x > 0 ? 3 : 4; if (v.y < 0.10f && !cz[i]) { loose[i] = 1; continue; } } /* łydka za łydką i stopa w pantoflu to nie przebicie */
     loose[i] = a->place == 1 || (a->place == 4 && v.y > 0.765f) || (a->place == 3 && p->lay[i] >= 9) || (p->fab[i] == FB_SKIN && (p->b1[i] >= B_FING_L || p->b1[i] == B_HAND_L || p->b1[i] == B_HAND_R)); /* kołnierz, dłonie i but wysunięty z nogawki leżą na wierzchu celowo */
   }
-  *in = (KxPokeIn){q, p->nv, p->ix[0], p->ni[0], o->part, ord, p->lay, loose, limb, KX_LAYER_STEP, 9 * FMM}; return 1;
+  *in = (KxPokeIn){q, p->nv, p->ix[0], p->ni[0], o->part ? o->part : cz, ord, p->lay, loose, limb, KX_LAYER_STEP, 9 * FMM}; return 1;
 }
 static void wq_add(const Outfit *o, const M4 *b, int nb) {
   for (int i = 0; i < 2; i++) if (!WQ.b[i]) WQ.b[i] = (WqBuf *)malloc(sizeof(WqBuf));
   KxPokeIn in, all; if (!wq_pose(o, b, nb, WQ.b[0], &in)) return;
   for (int k = 0; k < 6; k++) { float a = k * 1.0471976f, d[3] = {sinf(a), k & 1 ? 0.30f : -0.05f, cosf(a)}; kxwe_poke(&in, d, 3.2f * FMM, &WQ.k); }
-  if (WQ.nr++ & 1) return; /* dziury w co drugiej pozie wystarczą: miejsca wycina się raz, dla wszystkich póz */
+  if (!o->part || WQ.nr++ & 1) return; /* dziury w co drugiej pozie wystarczą: miejsca wycina się raz, dla wszystkich póz */
   if (strcmp(WQ.cala.key, o->key)) { outfit_free(&WQ.cala); szafaCala = 1; szafa_zloz(&WQ.cala, o->key); szafaCala = 0; }
   if (!wq_pose(&WQ.cala, b, nb, WQ.b[1], &all)) return; all.deep = 22 * FMM;
   for (int k = 0; k < 4; k++) { float a = 0.4f + k * 1.5707963f, d[3] = {sinf(a), 0.12f, cosf(a)}; kxwe_gap(&all, &in, d, 4 * FMM, &WQ.dz); }
@@ -1022,8 +1029,8 @@ int human_joint_qa(int all) {
 int human_wear_qa(const char *only) {
   static const struct { const char *bd, *who; } BD[] = {{"m1", "vincenzo"}, {"m2", "pan2"}, {"m0", "silvio"}, {"d", "gazeciarz"}};
   if (!HT[human_find("vincenzo")].lod[0].vao) { printf("[przeswity] pominięto: postacie nie są wczytane (potrzebne --render)\n"); return -1; }
-  static const struct { int anim, weapon; float t; const char *clip; } PZ[] = {{AN_IDLE, 0, 0.5f, 0}, {AN_WALK, 0, 0.1f, 0}, {AN_WALK, 0, 0.35f, 0}, {AN_WALK, 0, 0.6f, 0}, {AN_RUN, 0, 0.1f, 0}, {AN_RUN, 0, 0.35f, 0}, {AN_AIM, 1, 0.3f, 0}, {AN_AIM, 2, 0.3f, 0}, {AN_SIT, 0, 0.5f, 0}, {AN_CLIP, 0, 0.5f, "wave"}, {AN_CLIP, 0, 0.4f, "bend_work"}, {AN_CLIP, 0, 0.5f, "cheer"}, {AN_CLIP, 0, 0.3f, "hammer"}, {AN_CLIP, 0, 0.5f, "smoke"}};
-  double all = 0, seen = 0; int rows = 0, bad = 0, bd = only && !strchr(only, '='), jeden = only && !bd; WQ.on = 1; /* sama nazwa budowy: jej zestawy; pełny klucz: jeden zestaw, pozy osobno */
+  static const struct { int anim, weapon; float t; const char *clip; } PZ[] = {{AN_IDLE, 0, 0.5f, 0}, {AN_WALK, 0, 0.1f, 0}, {AN_WALK, 0, 0.35f, 0}, {AN_WALK, 0, 0.6f, 0}, {AN_RUN, 0, 0.1f, 0}, {AN_RUN, 0, 0.35f, 0}, {AN_AIM, 1, 0.3f, 0}, {AN_AIM, 2, 0.3f, 0}, {AN_SIT, 0, 0.5f, 0}, {AN_CLIP, 0, 0.5f, "wave"}, {AN_CLIP, 0, 0.4f, "bend_work"}, {AN_CLIP, 0, 0.5f, "cheer"}, {AN_CLIP, 0, 0.3f, "hammer"}, {AN_CLIP, 0, 0.5f, "smoke"}, {AN_CLIP, 0, 0.6f, "hands_up"}};
+  double all = 0, seen = 0; int rows = 0, bad = 0, bd = only && !strchr(only, '=') && strcmp(only, "calosc") && !strchr(only, '_'), jeden = only && strchr(only, '=') != NULL; WQ.on = 1; /* sama nazwa budowy: jej zestawy; pełny klucz: jeden zestaw, pozy osobno */
   static const char *const DOD[] = {"kosz+krawat+mar+plaszcz", "kosz+krawat+kam+mar+plaszczp", "kosz+krawat+mar2+plaszcz", "golf+mar+plaszcz", "koszr+krawat+kam+dewizka", "kosz+krawat+szelki+kam+mar+posz", "koszo+bosmanka", "kosz+szalik+kam+mar+plaszcz", "koszr+pas"}; /* zestawy z przymierzalni, których nie nosi nikt z obsady */
   for (int b = 0; b < nSz; b++) if (!strncmp(SZ[b].key, "m1", 2)) for (unsigned i = 0; i < sizeof DOD / sizeof DOD[0]; i++) { char k[64]; snprintf(k, sizeof k, "%s=%s", SZ[b].key, DOD[i]); outfit_find(k); }
   int klucze[MAXOUTF], n = 0; for (int i = 0; i < NVO; i++) if (strchr(VO[i].key, '=')) { int o = outfit_find(VO[i].key); if (o < 0) printf("[przeswity] ŹLE nieznany zestaw %s\n", VO[i].key), bad++; }
@@ -1042,8 +1049,19 @@ int human_wear_qa(const char *only) {
     HT[ty].outfit = was; all += pk; seen += sn; rows++; double r = sn > 0 ? pk / sn * 1e6 : 0; if (r > 600) bad++;
     if (r > 600 || only) printf("[przeswity] %s %-34s %6.0f/mln, najgorzej poza %d: %d pkt, %s spod %s o %.1f mm przy %.3f %.3f %.3f\n", r > 600 ? "ŹLE" : "ok ", o->key, r, wp, w.poke, w.in < 0 ? "-" : z->w.part[w.in].name, w.in < 0 ? "-" : z->w.part[w.out].name, w.over / FMM, w.at[0], w.at[1], w.at[2]);
   }
+  for (int ty = 0; ty < NTYPES; ty++) { /* stroje uszyte w całości: każdy raz, na pierwszej postaci, która go nosi */
+    const Outfit *o = &OUTF[HT[ty].outfit]; int byl = o->part != NULL || (only && strcmp(only, "calosc") && strcmp(only, o->key)); for (int k = 0; k < ty && !byl; k++) byl = HT[k].outfit == HT[ty].outfit; if (byl) continue;
+    double pk = 0, sn = 0; KxPoke w; memset(&w, 0, sizeof w); int wp = -1;
+    for (unsigned a = 0; a < sizeof PZ / sizeof PZ[0]; a++) {
+      HumanPose p; memset(&p, 0, sizeof p); p.anim = PZ[a].anim; p.weapon = PZ[a].weapon; p.t = PZ[a].t; if (PZ[a].clip) { p.clip = human_clip(PZ[a].clip); if (p.clip < 0) continue; p.t *= human_clip_dur(p.clip); }
+      memset(&WQ.k, 0, sizeof WQ.k); WQ.k.in = -1; WQ.gora = PZ[a].clip && (!strcmp(PZ[a].clip, "cheer") || !strcmp(PZ[a].clip, "hands_up")); human_draw(ty, g_camPos.x, g_camPos.y - 0.5f, g_camPos.z, 0, &p, 0); pk += WQ.k.poke; sn += WQ.k.seen; if (WQ.k.poke > w.poke) { w = WQ.k; wp = (int)a; }
+      if (only && WQ.k.poke) printf("[przeswity]   poza %2u: %5d pkt o %.1f mm przy %.3f %.3f %.3f\n", a, WQ.k.poke, WQ.k.over / FMM, WQ.k.at[0], WQ.k.at[1], WQ.k.at[2]);
+    }
+    double r = sn > 0 ? pk / sn * 1e6 : 0; all += pk; seen += sn; rows++; if (r > 600) bad++;
+    if (r > 600 || only) printf("[przeswity] %s %-34s %6.0f/mln, najgorzej poza %d: %d pkt, skóra spod materiału o %.1f mm przy %.3f %.3f %.3f\n", r > 600 ? "ŹLE" : "ok ", o->key, r, wp, w.poke, w.over / FMM, w.at[0], w.at[1], w.at[2]);
+  }
   outfit_free(&WQ.cala); for (int i = 0; i < 2; i++) { free(WQ.b[i]); WQ.b[i] = NULL; }
-  WQ.on = 0; printf("[przeswity] zestawów: %d, źle: %d, średnio %.0f/mln\n", rows, bad, seen > 0 ? all / seen * 1e6 : 0); return bad;
+  WQ.on = WQ.gora = 0; printf("[przeswity] zestawów: %d, źle: %d, średnio %.0f/mln\n", rows, bad, seen > 0 ? all / seen * 1e6 : 0); return bad;
 }
 /* szczegół według wielkości na ekranie (uwzględnia przybliżenie kamery): 0 = do ok. 5 m, 1 = do ok. 22 m, dalej sylwetka */
 int human_lod(float d2) {

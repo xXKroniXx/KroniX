@@ -140,6 +140,7 @@ void trees_init(void) {
 #undef RT
 void tree_add(float x, float y, float z, int kind, int lod, uint32_t h) { tree_add_s(x, y, z, kind, lod, h, 1); }
 void tree_add_s(float x, float y, float z, int kind, int lod, uint32_t h, float sk) {
+  if (mi_mid && lod < 1) lod = 1;
   MB *m = &treeMB[kind][h % TREEV][lod < 0 ? 0 : lod > 3 ? 2 : lod];
   float s = ((kind == 2 ? 0.95f : 0.85f) + (h >> 8 & 15) * 0.024f) * sk;
   int n0 = O->n;

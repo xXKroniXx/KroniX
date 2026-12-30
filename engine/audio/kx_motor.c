@@ -73,6 +73,17 @@ float kxmo_sample(KxMotor *m) {
   m->out1 += (out - m->out1) * m->cOut; out = m->out1 * c->gain * 1.0f; return out / (1 + fabsf(out) * 0.35f);
 }
 
+float kxmo_horn(KxHorn *h) {
+  if (!h->on && h->e < 0.0004f) { h->e = h->t = 0; return 0; } if (!h->rng) h->rng = 991;
+  if (h->on && h->e < 0.002f) h->t = 0; h->t += 1.0f / SR; h->e += ((h->on ? 1 : 0) - h->e) * (h->on ? 0.0032f : 0.0011f); /* narasta w 7 ms, gaśnie w 20 ms */
+  if (h->tick-- <= 0) { h->tick = 31; h->jit += (rn(&h->rng) - h->jit) * 0.06f; float open = 0.35f + 0.65f * cl(h->t / 0.07f, 0, 1); h->cl = lpc(cl(h->cut > 0 ? h->cut : 7000, 200, 9000));
+    for (int q = 0; q < 2; q++) { float f0 = h->s.hz * (q ? h->s.ratio : 1), sum = 0; for (int k = 0; k < 9; k++) { float f = f0 * (k + 1), g = logf(f / 900) / 0.72f, top = f / ((1250 + 1100 * h->s.bright) * open); float a = f0 < 20 ? 0 : (expf(-0.5f * g * g) + (k == 0 ? 0.45f : 0)) / (1 + top * top * top); h->a[q][k] = a; sum += a * a; } sum = sum > 0 ? 1 / sqrtf(sum) : 0; for (int k = 0; k < 9; k++) h->a[q][k] *= sum; } }
+  float bend = 1 - 0.030f * expf(-h->t * 60) - (h->on ? 0 : 0.012f * (1 - h->e)) + 0.0011f * h->jit, x = 0;
+  for (int q = 0; q < (h->s.ratio > 0 ? 2 : 1); q++) { h->ph[q] += h->s.hz * (q ? h->s.ratio : 1) * bend / SR; h->ph[q] -= floorf(h->ph[q]); float y = 0; for (int k = 0; k < 9; k++) y += h->a[q][k] * kx_fx_sin(h->ph[q] * (k + 1) + k * k * 0.13f); x += y; }
+  x = drive(x * 0.55f) * h->e * (1 + 0.05f * h->jit); float y = x - h->hpx + 0.985f * h->hp; h->hpx = x; h->hp = y;
+  h->l1 += (y - h->l1) * h->cl; h->l2 += (h->l1 - h->l2) * h->cl; return h->l2 * h->want;
+}
+
 float kxmo_road(KxRoad *r) {
   KxRoadIn *c = &r->c; const KxRoadIn *t = &r->t; if (!r->rng) r->rng = 77123;
   if (t->gain < 0.0005f && c->gain < 0.0005f) { c->gain = 0; return 0; }

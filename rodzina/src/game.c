@@ -1,6 +1,8 @@
 /* Rdzeń: stan bohatera, zapis/wczytanie, tryby gry, pętla klatki, sterownik testów. */
 #include "engine.h"
 #include "lokale.h"
+#include "miasto.h"
+#include "kx_pop.h"
 #include "kolej.h"
 #include "tramwaj.h"
 #include "kx_prof.h"
@@ -319,6 +321,13 @@ void game_debug(const char *cmdline) {
   else if (!strcmp(t[0], "kierowcy")) kokpit_drivers();
   else if (!strcmp(t[0], "stroj")) kokpit_tune(n > 1 ? atoi(t[1]) : 0, n > 2 ? atoi(t[2]) : 1, n > 3 ? (float)atof(t[3]) : 10);
   else if (!strcmp(t[0], "wsiadanie")) kokpit_board_qa(n > 1 ? atoi(t[1]) : -1);
+  else if (!strcmp(t[0], "skoki") && n >= 4) { /* skoki X Z YAW [KROK KROKI KLATKI PITCH NAZWA]: idzie prosto i szuka tego, co zmienia się na oczach */
+    static char nm[40]; float c[5] = {(float)atof(t[1]), 0, (float)atof(t[2]), (float)atof(t[3]), n > 7 ? (float)atof(t[7]) : 0}, dl = n > 4 ? (float)atof(t[4]) : 0.5f; int N = n > 5 ? atoi(t[5]) : 100, K = n > 6 ? atoi(t[6]) : 15; snprintf(nm, sizeof nm, "%s", n > 8 ? t[8] : "skoki");
+    W.px = W.ppx = c[0]; W.pz = W.ppz = c[2]; W.yaw = c[3]; W.gy = world_ground(c[0], c[2]); city_stream(c[0], c[2], 1); KxPop p; kxpop_begin(&p, nm);
+    for (int i = 0; i < N; i++) { c[0] += sinf(c[3]) * dl; c[2] += cosf(c[3]) * dl; W.px = W.ppx = c[0]; W.pz = W.ppz = c[2]; W.gy = world_ground(c[0], c[2]); c[1] = W.gy + 0.78f; world_debug_cam(c); if (!i) kx_game_draw(); kx_game_draw(); kxpop_before(&p); for (int k = 0; k < K; k++) { mi_stream(c[0], c[2], 0); lok_update(); } kx_game_draw(); char tg[64]; snprintf(tg, sizeof tg, "%.1f %.1f", c[0], c[2]); kxpop_after(&p, tg); }
+    kxpop_end(&p); world_debug_cam(NULL);
+  }
+  else if (!strcmp(t[0], "bldstat")) { extern void bld_stat(void); bld_stat(); }
   else if (!strcmp(t[0], "rosliny")) { extern int mi_audyt(int); mi_audyt(1); } /* krzaki, żywopłoty i kwiaty nad chodnikami na całej mapie */
   else if (!strcmp(t[0], "ubranie") && n >= 2) fit_debug(t[1], n > 2 ? atoi(t[2]) : 0); /* otworz 0/1/2/4/8, komplet NR, rzad NR, obrot STOPNIE, wszystko */
   else if (!strcmp(t[0], "przeswity")) human_wear_qa(n > 1 ? t[1] : NULL);
@@ -338,6 +347,11 @@ void game_debug(const char *cmdline) {
     if (n > 1) { W.px = W.ppx = c[0]; W.pz = W.ppz = c[2]; W.gy = world_ground(c[0], c[2]); city_stream(c[0], c[2], 1); }
   }
   else if (!strcmp(t[0], "people")) people_debug();
+  else if (!strcmp(t[0], "drogi") && Mi) { /* ulice zachodzące na siebie i odcinki za krótkie na dwa skrzyżowania */
+    static float at[256][2]; static int w[256][2]; const KxRoads *r = &Mi->road; int k = kxr_conflicts(r, n > 1 ? (float)atof(t[1]) : 0.3f, at, w, 256);
+    printf("drogi: %d miejsc, gdzie ulica zachodzi na inną; %d odcinków za krótkich\n", k, r->ntight);
+    for (int i = 0; i < k && i < 256; i++) { printf("  x=%.0f z=%.0f:", at[i][0], at[i][1]); for (int q = 0; q < 2; q++) if (w[i][q] > 0) printf(" odcinek %d (%s)", w[i][q] - 1, Mi->txt + Mi->ename[w[i][q] - 1]); else printf(" skrzyżowanie %d (%.0f %.0f)", -1 - w[i][q], r->node[-1 - w[i][q]].x, r->node[-1 - w[i][q]].z); printf("\n"); }
+    for (int e = 0; e < r->nedge; e++) { const KxrEdge *E = &r->edge[e]; if (E->len - E->ta - E->tb < 1.6f) printf("  krótki: %d (%s) %.0f %.0f - %.0f %.0f, %.1f\n", e, Mi->txt + Mi->ename[e], r->node[E->a].x, r->node[E->a].z, r->node[E->b].x, r->node[E->b].z, E->len); } }
   else if (!strcmp(t[0], "tlum") && n >= 2) g_pedBudget = atoi(t[1]);
   else if (!strcmp(t[0], "obst") && n >= 3) people_debug_map((float)atof(t[1]), (float)atof(t[2]));
   else if (!strcmp(t[0], "spot") && n >= 2) people_debug_spot(t[1]);

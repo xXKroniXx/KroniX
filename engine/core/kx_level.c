@@ -8,7 +8,7 @@ typedef struct { float cx, cz, hx, hz, c, s, y0, y1; int tag, tnext, fnext; shor
 typedef struct { int sh, next; } Nd;
 typedef struct { float x, y, z, yaw, c, s, sl; } Po;
 typedef struct { Po p, q; float r; int first; } Fr;
-struct KxLevel { float cell; int gw, gh, *head; Nd *nd; int nnd, cnd, fnd; Sh *sh; int nsh, csh, fsh; Fr *fr; int nfr; float fmin; };
+struct KxLevel { float cell; int gw, gh, *head; Nd *nd; int nnd, cnd, fnd; Sh *sh; int nsh, csh, fsh, live; Fr *fr; int nfr; float fmin; };
 
 KxLevel *kxlv_create(float w, float h, float cell) {
   KxLevel *L = (KxLevel *)calloc(1, sizeof *L); if (!L) return NULL;
@@ -32,7 +32,7 @@ static void range(const KxLevel *L, const Sh *q, int o[4]) {
   for (int k = 0; k < 4; k++) { int m = (k & 1 ? L->gh : L->gw) - 1; if (o[k] < 0) o[k] = 0; if (o[k] > m) o[k] = m; }
 }
 static int add(KxLevel *L, int frame, int tag, float cx, float cz, float hx, float hz, float yaw, float y0, float y1, int wall) {
-  int i = L->fsh;
+  int i = L->fsh; L->live++;
   if (i >= 0) L->fsh = L->sh[i].tnext;
   else {
     if (L->nsh == L->csh) { int c = L->csh ? L->csh * 2 : 256; Sh *n = (Sh *)realloc(L->sh, sizeof(Sh) * (size_t)c); if (!n) return -1; L->sh = n; L->csh = c; }
@@ -61,10 +61,10 @@ void kxlv_drop(KxLevel *L, int tag) {
     Sh *q = &L->sh[i]; if (q->tag != tag || q->frame < 0) continue;
     if (q->frame) { int *p = &L->fr[q->frame].first; while (*p >= 0 && *p != i) p = &L->sh[*p].fnext; if (*p == i) *p = q->fnext; }
     else { int r[4]; range(L, q, r); for (int b = r[1]; b <= r[3]; b++) for (int a = r[0]; a <= r[2]; a++) { int *p = &L->head[b * L->gw + a]; while (*p >= 0) { int n = *p; if (L->nd[n].sh == i) { *p = L->nd[n].next; L->nd[n].next = L->fnd; L->fnd = n; } else p = &L->nd[n].next; } } }
-    q->frame = -1; q->on = 0; q->tag = 0; q->tnext = L->fsh; L->fsh = i;
+    q->frame = -1; q->on = 0; q->tag = 0; q->tnext = L->fsh; L->fsh = i; L->live--;
   }
 }
-int kxlv_count(const KxLevel *L) { int n = 0; for (int i = 0; i < L->nsh; i++) n += L->sh[i].frame >= 0; return n; }
+int kxlv_count(const KxLevel *L) { return L->live; } /* pytają o to koła aut i kule setki razy na klatkę, więc bez liczenia od nowa */
 
 static void toloc(const Po *p, float x, float y, float z, float o[3]) { float dx = x - p->x, dz = z - p->z; o[0] = dx * p->c - dz * p->s; o[2] = dx * p->s + dz * p->c; o[1] = y - p->y - p->sl * o[0]; }
 static void towld(const Po *p, float x, float y, float z, float o[3]) { o[0] = p->x + x * p->c + z * p->s; o[2] = p->z - x * p->s + z * p->c; o[1] = p->y + p->sl * x + y; }

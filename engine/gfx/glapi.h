@@ -112,6 +112,8 @@ typedef void GLvoid;
 #define GL_FRAMEBUFFER_COMPLETE 0x8CD5
 #define GL_RGBA16F 0x881A
 #define GL_RGBA32F 0x8814
+#define GL_RGBA16UI 0x8D76
+#define GL_RGBA_INTEGER 0x8D99
 #define GL_RGB16F 0x881B
 #define GL_R11F_G11F_B10F 0x8C3A
 #define GL_RGBA8 0x8058
@@ -199,6 +201,7 @@ typedef void GLvoid;
   X(void, glVertexAttrib4f, (GLuint, GLfloat, GLfloat, GLfloat, GLfloat)) \
   X(void, glUniform3fv, (GLint, GLsizei, const GLfloat *)) \
   X(void, glUniform4fv, (GLint, GLsizei, const GLfloat *)) \
+  X(void, glUniform1iv, (GLint, GLsizei, const GLint *)) \
   X(void, glUniformMatrix4fv, (GLint, GLsizei, GLboolean, const GLfloat *)) \
   X(void, glGenVertexArrays, (GLsizei, GLuint *)) \
   X(void, glDeleteVertexArrays, (GLsizei, const GLuint *)) \

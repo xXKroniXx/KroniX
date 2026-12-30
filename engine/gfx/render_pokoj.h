@@ -7,9 +7,9 @@
 
 #ifndef KX_POKOJ_IMPL
 #define GLSL_ROOMS \
-  "uniform int uRm0, uRmN; uniform vec4 uRmX[" KX_STR(R_NROOM) "*2]; uniform sampler2DArray uRmT; /* środek, cos, sin; połowy wymiarów, dół, góra */\n" \
+  "uniform int uRmN, uRmL[" KX_STR(R_NLISTA) "]; uniform vec4 uRmX[" KX_STR(R_NROOM) "*2]; uniform sampler2DArray uRmT; /* środek, cos, sin; połowy wymiarów, dół, góra */\n" \
   "uniform int uRmEn; uniform vec4 uRmE[" KX_STR(R_NWNEK) "], uRmF[" KX_STR(R_NWNEK) "]; /* wnęki przed drzwiami: x0, x1, z0, z1 w skali pokoju; numer pokoju, góra */\n" \
-  "int roomAt(vec3 P, out vec2 q){ q = vec2(0.0); for (int i = uRm0; i < uRmN; i++) { vec4 b = uRmX[i*2 + 1]; if (P.y < b.z || P.y > b.w) continue; vec4 a = uRmX[i*2]; vec2 d = P.xz - a.xy;\n" \
+  "int roomAt(vec3 P, out vec2 q){ q = vec2(0.0); for (int e = 0; e < uRmN; e++) { int i = uRmL[e]; vec4 b = uRmX[i*2 + 1]; if (P.y < b.z || P.y > b.w) continue; vec4 a = uRmX[i*2]; vec2 d = P.xz - a.xy;\n" \
   "    q = vec2(d.x*a.z - d.y*a.w, d.x*a.w + d.y*a.z)/b.xy; if (abs(q.x) < 1.0 && abs(q.y) < 1.0) {\n" \
   "      for (int j = 0; j < uRmEn; j++) if (int(uRmF[j].x) == i && P.y < uRmF[j].y && q.x > uRmE[j].x && q.x < uRmE[j].y && q.y > uRmE[j].z && q.y < uRmE[j].w) return -1; /* to jeszcze ulica */\n" \
   "      return i; } } return -1; }\n" \
@@ -18,7 +18,7 @@
 #define KX_POKOJ_IMPL
 #else
 
-static struct { float v[R_NROOM * 2][4]; int on[R_NROOM], n, use, lo, hi, l0, lN; unsigned tex; struct { int n; float b[R_ROOMOUT][5]; } out[R_NROOM]; } RM_;
+static struct { float v[R_NROOM * 2][4]; int on[R_NROOM], n, use, L[R_NLISTA], nL, lL, lN; unsigned tex; struct { int n; float b[R_ROOMOUT][5]; } out[R_NROOM]; } RM_;
 static void rooms_tex(void) { /* siatki wszystkich pięter w jednej tablicy tekstur */
   if (RM_.tex) return;
   glGenTextures(1, &RM_.tex); glActiveTexture(GL_TEXTURE0 + 13); glBindTexture(GL_TEXTURE_2D_ARRAY, RM_.tex); glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -28,7 +28,7 @@ static void rooms_tex(void) { /* siatki wszystkich pięter w jednej tablicy teks
   glActiveTexture(GL_TEXTURE0);
 }
 static void rooms_send(void) { /* program świata musi być aktywny */
-  int n = RM_.use && !R.env.interior ? RM_.n : 0; RM_.l0 = uloc(R.world, "uRm0"); RM_.lN = uloc(R.world, "uRmN"); RM_.lo = 0; RM_.hi = n; glUniform1i(RM_.l0, 0); glUniform1i(RM_.lN, n); glUniform1i(uloc(R.world, "uRmT"), 13);
+  int n = RM_.use && !R.env.interior ? RM_.n : 0; RM_.lL = uloc(R.world, "uRmL"); RM_.lN = uloc(R.world, "uRmN"); RM_.nL = 0; glUniform1i(RM_.lN, 0); glUniform1i(uloc(R.world, "uRmT"), 13);
   if (!n) return;
   glUniform4fv(uloc(R.world, "uRmX"), n * 2, &RM_.v[0][0]);
   float e[R_NWNEK][4], f[R_NWNEK][4], d[R_NWNEK]; int k = 0; V3 eye = r_eye(); /* wnęki najbliższe oku; dalszych i tak nie widać z bliska */
@@ -75,10 +75,14 @@ static void rooms_pick(const GMesh *g, const M4 *model, int skin) {
   else { float hx = (g->bmax[0] - g->bmin[0]) * 0.5f, hy = (g->bmax[1] - g->bmin[1]) * 0.5f, hz = (g->bmax[2] - g->bmin[2]) * 0.5f, x = g->bmin[0] + hx, y = g->bmin[1] + hy, z = g->bmin[2] + hz, k = 0;
     if (hx < 0) return; for (int i = 0; i < 3; i++) k = fmaxf(k, m[i * 4] * m[i * 4] + m[i * 4 + 1] * m[i * 4 + 1] + m[i * 4 + 2] * m[i * 4 + 2]);
     cx = m[0] * x + m[4] * y + m[8] * z + m[12]; cy = m[1] * x + m[5] * y + m[9] * z + m[13]; cz = m[2] * x + m[6] * y + m[10] * z + m[14]; r = sqrtf((hx * hx + hy * hy + hz * hz) * k) * (skin ? 1.5f : 1) + 0.03f; }
-  int lo = RM_.n, hi = 0;
+  int L[R_NLISTA], n = 0; float D[R_NLISTA]; /* lista zamiast zakresu: przy wielu otwartych domach kawałek ulicy pyta tylko o te, których dotyka; gdy jest ich za dużo, o najbliższe oku */
   for (int i = 0; i < RM_.n; i++) { const float *a = RM_.v[i * 2], *b = RM_.v[i * 2 + 1]; if (!RM_.on[i] || cy + r < b[2] || cy - r > b[3]) continue;
-    float dx = cx - a[0], dz = cz - a[1]; if (fabsf(dx * a[2] - dz * a[3]) > b[0] + r || fabsf(dx * a[3] + dz * a[2]) > b[1] + r) continue; if (i < lo) lo = i; hi = i + 1; }
-  if (!hi) lo = 0; if (lo != RM_.lo) glUniform1i(RM_.l0, RM_.lo = lo); if (hi != RM_.hi) glUniform1i(RM_.lN, RM_.hi = hi);
+    float dx = cx - a[0], dz = cz - a[1]; if (fabsf(dx * a[2] - dz * a[3]) > b[0] + r || fabsf(dx * a[3] + dz * a[2]) > b[1] + r) continue;
+    float ex = a[0] - g_camPos.x, ez = a[1] - g_camPos.z, d = ex * ex + ez * ez; int k = n < R_NLISTA ? n++ : D[n - 1] > d ? n - 1 : -1; if (k < 0) continue;
+    for (; k > 0 && D[k - 1] > d; k--) { D[k] = D[k - 1]; L[k] = L[k - 1]; }
+    D[k] = d; L[k] = i; }
+  if (n && (n != RM_.nL || memcmp(L, RM_.L, sizeof(int) * (size_t)n))) { memcpy(RM_.L, L, sizeof(int) * (size_t)n); glUniform1iv(RM_.lL, n, L); }
+  if (n != RM_.nL) glUniform1i(RM_.lN, RM_.nL = n);
 }
 void r_rooms_use(int on) { if (RM_.use == on) return; RM_.use = on; if (!R.smCasc && R.world) { glUseProgram(R.world); rooms_send(); } }
 #endif

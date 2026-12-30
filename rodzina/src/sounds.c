@@ -141,7 +141,7 @@ static const KxSfxDef SFX[SFX_COUNT] = {
   {"die", 0.7f, 1, 0.02f, 0}, {"magic", 0.45f, 1, 0.02f, 0}, {"text", 0.16f, 3, 0.02f, 1},
   {"pistol", 0.95f, 3, 0.08f, 0}, {"tommy", 0.85f, 3, 0.08f, 0}, {"shotgun", 1.0f, 1, 0.08f, 0}, {"punch", 0.75f, 3, 0.08f, 0},
   {"reload", 0.55f, 1, 0.02f, 0}, {"empty", 0.5f, 1, 0.02f, 0}, {"step", 0.3f, 3, 0.16f, 0}, {"hurt", 0.7f, 1, 0.02f, 0},
-  {"horn", 0.6f, 1, 0.02f, 0}, {"phone", 0.5f, 1, 0.02f, 0}, {"glass", 0.5f, 1, 0.02f, 0}, {"bell", 0.6f, 1, 0.02f, 0},
+  {"horn", 0.42f, 3, 0.05f, 0}, {"phone", 0.5f, 1, 0.02f, 0}, {"glass", 0.5f, 1, 0.02f, 0}, {"bell", 0.6f, 1, 0.02f, 0},
   {"type", 0.4f, 1, 0.02f, 0}, {"paper", 0.4f, 1, 0.02f, 0}, {"car", 0.5f, 1, 0.02f, 0},
   {"train", 0.7f, 2, 0.04f, 0}, {"siren", 0.5f, 1, 0.01f, 0}, {"explosion", 1.0f, 2, 0.05f, 0},
   {"thunder", 1.0f, 2, 0.02f, 0},
@@ -150,7 +150,7 @@ static const KxSfxDef SFX[SFX_COUNT] = {
   {"magout", 0.6f, 2, 0.03f, 0}, {"magin", 0.7f, 2, 0.03f, 0}, {"rack", 0.7f, 2, 0.03f, 0}, {"shell", 0.6f, 3, 0.05f, 0}, {"pump", 0.75f, 2, 0.03f, 0},
   {"nozzle", 0.6f, 3, 0.05f, 0}, {"flow", 0.42f, 3, 0.05f, 0}, {"gallon", 0.35f, 1, 0.01f, 0}, {"crate", 0.62f, 3, 0.06f, 0},
   {"whistle", 0.6f, 1, 0.02f, 0}, {"cuffs", 0.6f, 2, 0.03f, 0}, {"splash", 0.8f, 3, 0.10f, 0}, {"wetstep", 0.42f, 4, 0.14f, 0},
-  {"whiz", 0.55f, 4, 0.12f, 0}, {"rico", 0.50f, 4, 0.12f, 0}, {"plink", 0.55f, 4, 0.10f, 0}, {"chip", 0.55f, 4, 0.12f, 0},
+  {"whiz", 0.55f, 4, 0.12f, 0}, {"rico", 0.50f, 4, 0.12f, 0}, {"plink", 0.55f, 4, 0.10f, 0}, {"chip", 0.55f, 4, 0.12f, 0}, {"puddle", 0.62f, 3, 0.16f, 0},
 };
 
 static void gen(int id, int v, KxBuf *b, unsigned *rp) {
@@ -323,19 +323,9 @@ static void gen(int id, int v, KxBuf *b, unsigned *rp) {
       kx_fx_thump(d, b->n, 0, 130, 55, 0.8f, 20);
       kx_fx_grunt(d, b->n, 0.02f, 135, 0.22f, 0.9f, 620, 1050, &r);
       break;
-    case SFX_HORN: { /* klakson "a-u-ga" */
-      d = kx_fx_new(b, 0.9f);
-      float ph = 0, lp = 0;
-      for (int i = 0; i < b->n; i++) {
-        float t = i / (float)AUDIO_RATE;
-        float f = t < 0.25f ? 160 + 200 * t / 0.25f : 360 - 90 * fminf(1, (t - 0.25f) / 0.3f);
-        ph += f / AUDIO_RATE; if (ph > 1) ph -= 1;
-        float x = (2 * ph - 1) + (ph < 0.3f ? 0.6f : -0.2f);
-        lp += (x - lp) * kx_fx_lp(1600);
-        float e = (t < 0.03f ? t / 0.03f : 1) * (t > 0.75f ? fmaxf(0, 1 - (t - 0.75f) / 0.15f) : 1);
-        d[i] = lp * e;
-      }
-      break;
+    case SFX_HORN: { /* klaksony z ulicy: krótkie "pip", "pip-piip" i jedna niższa trąbka ciężarówki; auto gracza ma własny, żywy (audio_horn) */
+      static const KxHornSpec K[3] = {{311, 1.26f, 0.35f, 1}, {349, 1.19f, 0.45f, 1}, {262, 0, 0.30f, 1}}; static const float B[3][3] = {{0.24f, 0, 0}, {0.10f, 0.09f, 0.22f}, {0.32f, 0, 0}};
+      kx_fx_horn(b, &K[v % 3], B[v % 3], v % 3 == 1 ? 3 : 1); kx_fx_norm(b, 0.62f); break;
     }
     case SFX_PHONE: { /* dzwonek telefonu (dwa dzwonki młoteczka) */
       d = kx_fx_new(b, 1.4f);
@@ -416,11 +406,10 @@ static void gen(int id, int v, KxBuf *b, unsigned *rp) {
       kx_fx_norm(b, 0.62f);
       break;
     }
-    case SFX_SPLASH: /* koło wpada w kałużę: tąpnięcie, rozbryzg i krople spadające wachlarzem */
-      d = kx_fx_new(b, 0.95f);
-      kx_fx_thump(d, b->n, 0, 150 * jit, 55, 0.30f, 18); kx_fx_noise(d, b->n, 0, 5200 * jit, 260, 0.85f, 0.030f, 7.5f, &r); kx_fx_noise(d, b->n, 0.06f, 8200, 1500, 0.40f, 0.080f, 4.5f, &r);
-      for (int k = 0; k < 26; k++) { float u = (kx_fx_rand(&r) + 1) * 0.5f, q = (kx_fx_rand(&r) + 1) * 0.5f; kx_fx_click(d, b->n, 0.10f + 0.70f * u, 900 + 2600 * q, 0.10f * (1.1f - u), 0.006f, &r); }
-      kx_fx_norm(b, 0.8f); break;
+    case SFX_SPLASH: /* coś ciężkiego wpada w wodę: głuche tąpnięcie, fala i bulgot */
+      d = kx_fx_new(b, 1.15f); kx_fx_thump(d, b->n, 0, 120 * jit, 48, 0.40f, 14); kx_fx_water(d, b->n, 0, 1.0f, 0.9f, &r); kx_fx_water(d, b->n, 0.13f * jit, 0.6f, 0.35f, &r); kx_fx_norm(b, 0.72f); break;
+    case SFX_PUDDLE: /* koło przecina kałużę: miękkie "fszsz" strugi odrzuconej na bok, bez trzasków */
+      d = kx_fx_new(b, 0.75f); kx_fx_thump(d, b->n, 0, 86 * jit, 46, 0.06f, 20); kx_fx_water(d, b->n, 0, 0.25f + 0.2f * v, 0.9f, &r); kx_fx_norm(b, 0.55f); break;
     case SFX_WHIZ: { /* kula mija ucho: trzask i opadający syk */
       d = kx_fx_new(b, 0.26f); float bp = 0, bl = 0;
       for (int i = 0; i < b->n; i++) { float t = i / (float)AUDIO_RATE, f = (5200 - 11000 * t) * jit, k = 2 * sinf(3.14159f * fmaxf(f, 900) / AUDIO_RATE), n = kx_fx_rand(&r); bl += k * bp; float q = n - bl - 0.35f * bp; bp += k * q; float u = t / 0.055f; d[i] = bp * 0.5f * (u < 1 ? u * u : expf(-(t - 0.055f) * 26)); }

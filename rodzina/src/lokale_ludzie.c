@@ -165,13 +165,26 @@ static void odruch(Gosc *g, Pietro *F, float dt) {
 }
 
 /* ---------------------------------------------------------------- co krok */
-static int widac(const Dom *D, int f) { return (Lk.in >= 0 && &Lk.dom[Lk.in] == D && Lk.inf == f) || (f == 0 && D->dist < 9); }
+static int widac(const Dom *D, int f) { return (Lk.in >= 0 && &Lk.dom[Lk.in] == D && Lk.inf == f) || (f == 0 && D->dist < 19); }
+/* Limit ludzi jest wspólny dla wszystkich domów w pobliżu. Pełna restauracja po drugiej stronie ulicy nie może zabrać recepcjonisty z hotelu, w którym stoi gracz:
+ * miejsce zwalnia ktoś z dalszego domu, w pierwszej kolejności gość, którego i tak nie widać. Wraca na swoją listę, więc zjawi się tam znowu, gdy będzie wolne miejsce */
+static int ustap(const Dom *D, int tu) {
+  int best = -1; float bs = 0;
+  for (int k = 0; k < ngs; k++) {
+    const Gosc *g = &gs[k]; if (!g->D || g->D == D || g->st >= GS_STRACH || (!tu && g->D->dist < D->dist + 4)) continue; float x, z; lok_wsp(g->D, g->x, g->z, &x, &z);
+    int wid = mi_na_oczach(x, z, 0); if (wid && !tu) continue; float s = 1000 + g->D->dist * 4 - (g->rola == RO_LADA ? 200 : 0) - (wid ? 500 : 0); if (s > bs) { bs = s; best = k; }
+  }
+  if (best < 0) return 0; Gosc *g = &gs[best];
+  for (int j = 0; j < NPIE; j++) if (Ob[j].D == g->D && Ob[j].f == g->f) for (int q = 0; q < Ob[j].i; q++) if (Ob[j].r[q].o.seed == g->o.seed && Ob[j].r[q].rola == g->rola) { Rola r = Ob[j].r[q]; Ob[j].r[q] = Ob[j].r[--Ob[j].i]; Ob[j].r[Ob[j].i] = r; break; }
+  zwolnij(g); return 1;
+}
 void lok_ludzie_update(float dt) {
   int zyje = 0; for (int i = 0; i < ngs; i++) zyje += gs[i].D != NULL; int limit = g_pedBudget / 2; if (limit > NG) limit = NG; if (limit < 8) limit = 8; static int krok_; krok_++;
   for (int i = 0; i < NPIE; i++) { /* zapełnianie pięter */
     Pietro *F = Lk.pie[i]; if (!F) continue; int ok = F->D && F->gotowe && widac(F->D, F->f);
-    if (!ok) { if (Ob[i].D && (!F->D || !F->gotowe || Ob[i].D != F->D || Ob[i].b != F->D->b || F->D->dist > 14 || (Lk.in >= 0 && &Lk.dom[Lk.in] != F->D))) { for (int k = 0; k < ngs; k++) if (gs[k].D == Ob[i].D && gs[k].f == Ob[i].f) zwolnij(&gs[k]); Ob[i].D = NULL; } continue; }
+    if (!ok) { if (Ob[i].D && (!F->D || !F->gotowe || Ob[i].D != F->D || Ob[i].b != F->D->b || F->D->dist > 27 || (Lk.in >= 0 && &Lk.dom[Lk.in] != F->D))) { for (int k = 0; k < ngs; k++) if (gs[k].D == Ob[i].D && gs[k].f == Ob[i].f) zwolnij(&gs[k]); Ob[i].D = NULL; } continue; }
     if (Ob[i].D != F->D || Ob[i].f != F->f || Ob[i].b != F->D->b) { if (Ob[i].D) for (int k = 0; k < ngs; k++) if (gs[k].D == Ob[i].D && gs[k].f == Ob[i].f) zwolnij(&gs[k]); Ob[i].D = F->D; Ob[i].f = F->f; Ob[i].b = F->D->b; Ob[i].godz = godz(); Ob[i].i = 0; Ob[i].n = obsada(F, Ob[i].r, 40); }
+    if (Ob[i].i < Ob[i].n && zyje >= limit) { int tu = Lk.in >= 0 && &Lk.dom[Lk.in] == F->D && Lk.inf == F->f; while (ustap(F->D, tu)) { zyje--; if (!g_headless || limit - zyje >= Ob[i].n - Ob[i].i) break; } }
     if (Ob[i].i < Ob[i].n && zyje < limit && (g_headless || krok_ % 3 == 0)) { do { nowy(F, &Ob[i].r[Ob[i].i++]); zyje++; } while (g_headless && Ob[i].i < Ob[i].n && zyje < limit); }
     if (Ob[i].godz != godz() && Ob[i].i >= Ob[i].n) { /* nowa godzina: kto ma wyjść, wychodzi, na wolne miejsca przychodzą inni */
       Ob[i].godz = godz(); static Rola R[40]; int n = obsada(F, R, 40), tu = Lk.in >= 0 && &Lk.dom[Lk.in] == F->D;

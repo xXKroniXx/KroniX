@@ -129,7 +129,7 @@ void kxw_env(const KxWeather *w, float hour, int doy, REnv *e) {
   static const float TAU[3] = {0.050f, 0.100f, 0.205f};
   float raw = 2.9f * ss(-0.8f, 5.0f, el), sk = raw * (1 - 0.975f * ov) * (1 - 0.75f * n->fog), mup = ss(0.02f, 0.30f, md[1]);
   static const float NT[3] = {0.0042f, 0.0070f, 0.0170f}, NH[3] = {0.026f, 0.025f, 0.037f}, GT[3] = {0.30f, 0.335f, 0.385f}, GH[3] = {0.49f, 0.525f, 0.565f};
-  static const float SA[3] = {0.80f, 0.92f, 1.12f}, OA[3] = {0.76f, 0.80f, 0.86f}, NA[3] = {0.125f, 0.130f, 0.175f}, NG[3] = {0.065f, 0.053f, 0.047f};
+  static const float SA[3] = {0.80f, 0.92f, 1.12f}, OA[3] = {0.76f, 0.80f, 0.86f}, NA[3] = {0.086f, 0.092f, 0.132f}, NG[3] = {0.050f, 0.040f, 0.035f};
   static const float MOON[3] = {0.105f, 0.130f, 0.215f}, SNOWA[3] = {0.10f, 0.11f, 0.13f};
   /* czyste niebo: zenit i horyzont z prawdziwego rozpraszania (średnia z kilku stron) */
   float az = atan2f(ts[2], ts[0]), zen[3] = {0}, hrz[3] = {0}, c[3];

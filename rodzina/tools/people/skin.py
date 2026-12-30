@@ -33,8 +33,13 @@ def raster():
     e = np.zeros(N * N)
     e[ray] = (c['ear'][T[tri]] * b).sum(1)
     i = distance_transform_edt(~ok, return_distances=False, return_indices=True)
-    global EAR
+    global EAR, BUV
     EAR = gaussian_filter(e.reshape(N, N)[i[0], i[1]], 1.0)
+    F0, Fu, g_ = base()[2], base()[3], base()[4]  # uv skóry tułowia (jak w people.add_skin)
+    m_ = np.full(19158, 0); m_[F0[g_ == 'body'].ravel()] = Fu[g_ == 'body'].ravel()
+    bu = base()[1][m_] * 4
+    q = np.zeros((N * N, 2)); q[ray] = (bu[T[tri]] * b[..., None]).sum(1)
+    BUV = q.reshape(N, N, 2)[i[0], i[1]]
     return pos[i[0], i[1]]
 
 
@@ -78,7 +83,7 @@ def tone(col, blood, pig):
     return col * np.exp(-(blood[..., None] * HEMO + pig[..., None] * MELA))
 
 
-EAR = None
+EAR = BUV = None
 
 
 def strokes(px, py, ang, long_, short_, seed):
@@ -177,7 +182,7 @@ def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, fema
     mul(gauss(np.hypot((x - 0.0105) * 1.0, (y - 0.0050) * 1.0), 0.0048) * front * k_ * 0.85, [0.76, 0.69, 0.68])  # wewnętrzny kąt oczodołu
     mul(gauss(rim - 0.0036, 0.0030) * upl * front * k_ * 0.60, [0.80, 0.74, 0.73])  # cień pod łukiem brwiowym
     mul(smooth(0.030, 0.040, x) * smooth(0.002, 0.014, y) * smooth(0.040, 0.026, y) * front * k_ * 0.55, [0.88, 0.84, 0.82])  # skronie
-    mul(smooth(-0.052, -0.066, y) * smooth(-0.092, -0.074, y) * k_ * 0.55, [0.80, 0.75, 0.73])  # pod żuchwą
+    mul(smooth(-0.050, -0.066, y) * smooth(-0.092, -0.070, y) * smooth(1.45, 0.55, a) * k_ * 0.45, [0.80, 0.75, 0.73])  # pod żuchwą, gaśnie w stronę karku
     mul(gauss(np.hypot(x * 0.8, (y + 0.0475) * 1.7), 0.0055) * front * k_ * 0.55, [0.84, 0.79, 0.78])  # nad brodą
     # usta
     lc = np.array([0.900, 0.770, 0.745]) if not female else np.array([0.93, 0.665, 0.66])
@@ -215,7 +220,7 @@ def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, fema
         an = -0.50 + k * 0.32
         dx, dy = x - 0.0262, y - 0.0002
         r = dx * np.cos(an) + dy * np.sin(an)
-        w += 0.55 * gauss(-dx * np.sin(an) + dy * np.cos(an), 0.00042) * smooth(0.0005, 0.0025, r) * smooth(0.0095, 0.0040, r)
+        w += 0.55 * gauss(-dx * np.sin(an) + dy * np.cos(an), 0.00042) * smooth(0.0005, 0.0025, r) * smooth(0.0095, 0.0040, r) * front
     nx = 0.0128 + 0.40 * np.clip(-0.0205 - y, 0, 0.03)  # bruzda nosowo-wargowa
     nl = gauss(x - nx, 0.0011) * smooth(-0.044, -0.036, y) * smooth(-0.0190, -0.0235, y) * front
     w += 1.3 * nl
@@ -228,7 +233,7 @@ def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, fema
         w += 0.55 * gauss(rim - 0.0046 - 0.0016 * k, 0.00042) * (1 - upl) * smooth(0.028, 0.022, x) * front
     neck = smooth(-0.060, -0.066, y)
     for yy in (-0.072, -0.080, -0.088):
-        w += 0.8 * gauss(y - yy - 0.004 * x / 0.04 - wob, 0.0005) * neck
+        w += 0.8 * gauss(y - yy - 0.004 * x / 0.04 - wob, 0.0005) * neck * smooth(1.25, 0.60, a) * np.clip(0.7 + 0.5 * brk, 0, 1)
     k_age = np.clip((age - 0.15) * 1.25, 0.08, 1)
     h = h - gaussian_filter(w, 0.8) * 2.6 * k_age
     mul(gaussian_filter(np.clip(w, 0, 1), 1.0) * k_age * 0.75, [0.80, 0.70, 0.68])
@@ -257,9 +262,11 @@ def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, fema
         sc_ = np.zeros((N, N))
     # zarost: sinawy cień i kropki włosów
     if stubble > 0:
-        top = np.interp(a, [0, 0.22, 0.42, 0.75, 1.05, 1.22], [-0.0255, -0.0260, -0.031, -0.030, -0.016, -0.006])
-        bot = np.interp(a, [0, 0.6, 1.1, 1.3], [-0.078, -0.074, -0.060, -0.030])
-        m = smooth(-0.001, 0.007, top - y + 0.0012 * mid) * smooth(-0.002, 0.010, y - bot) * smooth(1.30, 1.18, a) * (1 - lip) * (1 - 0.9 * sc_)
+        # góra policzka, bokobrody przy uchu, a niżej linia, która z żuchwy schodzi na szyję: wszędzie rzednie, nigdzie nie kończy się równo
+        top = np.interp(a, [0, 0.22, 0.42, 0.75, 1.05, 1.22], [-0.0255, -0.0260, -0.031, -0.030, -0.018, -0.010])
+        bot = np.interp(a, [0, 0.6, 1.0, 1.3], [-0.082, -0.078, -0.064, -0.040])
+        wo = 0.0035 * big + 0.0020 * mid + 0.0016 * sml
+        m = smooth(-0.002, 0.012, top - y + 0.4 * wo) * smooth(-0.004, 0.024, y - bot + wo) * smooth(1.42, 0.98, a + 14 * wo) * (1 - lip) * (1 - 0.9 * sc_)
         m = m * (1 - 0.55 * gauss(np.hypot((x - 0.024), (y + 0.034)), 0.007)) * np.clip(0.92 + 0.06 * mid + 0.04 * big, 0.6, 1.1)
         mul(m * min(1, stubble * 0.9), [0.78, 0.800, 0.825])
         dots = smooth(0.25, 1.4, fnoise(0.55, seed + 70)) * m
@@ -278,8 +285,13 @@ def face(name, Q, hline='men', bushy=1.0, stubble=0.0, age=0.3, makeup=0.0, fema
     if stubble > 0:
         hairm = np.maximum(hairm, dots * min(1, stubble) * 0.70)
     # szyja i kark przechodzą w jednolitą skórę ciała
-    f = smooth(-0.066, -0.080, y)[..., None]
-    col[:] = col * (1 - f) + SKIN_BODY * f
+    # szyja i kark przechodzą w skórę ciała: ta sama faktura w tym samym miejscu, co na tułowiu poniżej szwu
+    f = smooth(-0.064, -0.084, y)
+    bc, bh = body_tex()
+    k = [(BUV[..., 1] * N * 1.8) % N, (BUV[..., 0] * N * 1.8) % N]
+    bc = np.dstack([map_coordinates(bc[..., j], k, order=1, mode='wrap') for j in range(3)])
+    col[:] = col * (1 - f[..., None]) + bc * f[..., None]
+    h = h * (1 - 0.55 * f)
     save(name, col, h + hairm * 0.8, 0.40, hairm)
 
 
@@ -325,9 +337,13 @@ def wrinkles(Q):
     Image.fromarray((np.clip(n, 0, 1) * 255 + 0.5).astype(np.uint8)).save(d + 'zmarszczki_n.jpg', quality=90, subsampling=0)
 
 
+def body_tex():
+    """skóra ciała: (barwa, wysokość porów)"""
+    return tone(np.tile(BASE, (N, N, 1)), 0.13 + 0.030 * fnoise(14, 5) + 0.022 * fnoise(4, 6), 0.05 + 0.014 * fnoise(20, 7) + 0.03 * np.clip(fnoise(0.75, 8) - 0.8, 0, 1)), pores(77, 1.0)
+
+
 def body_skin():
-    col = tone(np.tile(BASE, (N, N, 1)), 0.13 + 0.030 * fnoise(14, 5) + 0.022 * fnoise(4, 6), 0.05 + 0.014 * fnoise(20, 7) + 0.03 * np.clip(fnoise(0.75, 8) - 0.8, 0, 1))
-    save('skora', col, pores(77, 1.0), 0.40)
+    save('skora', *body_tex(), 0.40)
 
 
 def eyes():
@@ -384,9 +400,9 @@ def hair():
     save('wlosy', col, h, 0.30, 0.04 + 0.92 * r)
 
 
-def share(e):
-    global EAR
-    EAR = e
+def share(e, u):
+    global EAR, BUV
+    EAR, BUV = e, u
 
 
 def job(a):
@@ -413,7 +429,7 @@ if __name__ == '__main__':
          (('twarz_k4', Q, 'women'), dict(age=0.12, makeup=0.12, female=True, freckles=0.8, seed=14, bushy=1.25, blood=0.5, moles=2)),
          (('twarz_k5', Q, 'women'), dict(age=0.66, makeup=0.70, female=True, seed=15, pencil=True, moles=2)),
          (('twarz_k6', Q, 'women'), dict(age=0.0, makeup=0.55, female=True, seed=16, moles=0, soft=1.0, pencil=True))]
-    with ProcessPoolExecutor(4, initializer=share, initargs=(EAR,)) as ex:
+    with ProcessPoolExecutor(4, initializer=share, initargs=(EAR, BUV)) as ex:
         list(ex.map(job, F))
     wrinkles(Q)
     body_skin(); eyes(); hair()

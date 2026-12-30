@@ -10,7 +10,7 @@
 #ifndef KX_COLL_H
 #define KX_COLL_H
 
-enum { KXC_SOLID = 1, KXC_CAR = 2, KXC_BULLET = 4,
+enum { KXC_SOLID = 1, KXC_CAR = 2, KXC_BULLET = 4, KXC_SIGHT = 8 /* zasłania widok: dom, wysoki mur */,
        KXC_HOLLOW = 64 /* bryła, która ma urządzone wnętrze (kxc_hollow) */, KXC_INSIDE = 128 /* w zapytaniu: pomiń takie bryły, ich ścian pilnuje kx_level */ };
 
 typedef struct KxColl KxColl;
@@ -24,6 +24,10 @@ int kxc_resolve(const KxColl *c, float *x, float *z, float r, unsigned mask);  /
 /* sterowanie: kierunek (vx,vz) długości 1 odchylony tak, żeby ominąć przeszkodę przed kołem o promieniu r (look = na jaką odległość
  * patrzy); *side pamięta stronę omijania między klatkami (0 na początku). 0 = wszędzie zajęte */
 int kxc_steer(const KxColl *c, float x, float z, float *vx, float *vz, float r, float look, int *side, unsigned mask);
+/* czy z (x0,z0) widać (x1,z1): dokładnie po bryłach z KXC_SIGHT zmniejszonych o cut z każdej strony; bryły, w których stoi patrzący albo cel
+ * (ktoś w drzwiach), nie zasłaniają. kxc_los_wide: czy widać choć brzeg celu o połowie szerokości w (zapas na wyjście zza rogu) */
+int kxc_los(const KxColl *c, float x0, float z0, float x1, float z1, float cut);
+int kxc_los_wide(const KxColl *c, float x0, float z0, float x1, float z1, float cut, float w);
 int kxc_count(const KxColl *c);
 /* przeszkody w promieniu r: środek, kierunek i połówki wymiarów (koło = kwadrat o boku średnicy), najwyżej max; do planowania drogi */
 typedef struct { float x, z, fx, fz, hx, hz; } KxcNear;

@@ -20,7 +20,7 @@ static float ease(float t) { t = CLAMP(t, 0, 1); return t * t * (3 - 2 * t); }
 
 /* fotel 0 = kierowca, 1 = obok; side = z której strony; przez cudze drzwi trzeba się przesiąść */
 void car_seat_spec(const Car *c, int seat, int side, KxSeat *s) {
-  int t = c->type; const HingeSpec *h = &HINGE[t]; const DoorSpec *d = &DOORP[t]; const CabSpec *q = &CAB[t]; float zd = fabsf(q->z), bx = q->b + 0.085f - (t == VT_SPECIAL ? 0.0115f : t == VT_TUDOR ? 0.0020f : 0), sz = t == VT_TUDOR && !seat ? 0.0050f : 0; /* w wyścigówce i małym Tudorze kolana prawie dotykają deski: trochę dalej od niej (i od lewarka) */
+  int t = c->type; const HingeSpec *h = &HINGE[t]; const DoorSpec *d = &DOORP[t]; const CabSpec *q = &CAB[t]; float zd = fabsf(q->z), bx = q->b + 0.085f - (t == VT_SPECIAL ? 0.0115f : t == VT_TUDOR ? 0.0026f : 0), sz = t == VT_TUDOR && !seat ? 0.0030f : 0; /* w wyścigówce i małym Tudorze kolana prawie dotykają deski: trochę dalej od niej (i od lewarka) */
   memset(s, 0, sizeof *s);
   s->side = (float)side; s->hingeX = h->door[1]; s->edgeX = h->door[0]; s->wall = h->door[3]; s->maxOpen = DOOR_ANG;
   s->handle = v3(d->hx, d->hy, d->hz); s->pull = v3(d->px, d->py, d->pz); s->belt = d->belt; s->roof = d->roof; s->floor = d->floor; s->stepY = d->stepY; s->stepZ = d->stepZ; s->toe = GRODZ[t].x - (seat ? 0 : 0.012f); s->rise = 0.070f * (d->floor / 0.246f) + (seat ? 0 : 0.006f); /* kierowca trzyma stopy na pedałach */ s->well = TUNEL * (d->floor / 0.246f); s->wellOut = GRODZ[t].out; s->tight = d->belt > 0.54f && h->door[3] - zd < 0.206f ? 1 : 0;

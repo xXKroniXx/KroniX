@@ -93,6 +93,8 @@ static const char *FS_WATER =
   "  if (uSunDir.y > 0.0) col += uSunCol*sh*spec(N, V, uSunDir, nd, nv, a, F0);\n"
   "  for (int i = 0; i < 16; i++) { if (i >= uNL) break; vec3 L = uLPos[i].xyz - vPos; float d = length(L), r = uLPos[i].w*1.6; if (d >= r) continue; L /= d; float at = 1.0 - d/r; at *= at; at /= 1.0 + d*d*0.05; if (uLCol[i].w < 0.999) at *= smoothstep(uLCol[i].w, mix(uLCol[i].w, 1.0, 0.45), dot(-L, uLDir[i].xyz)); float ln = max(dot(N, L), 0.0);\n"
   "    if (ln > 0.0) col += uLCol[i].rgb*at*(spec(N, V, L, ln, nv, max(a, 0.05), F0) + K.rgb*0.35); fd += uLCol[i].rgb*at*(0.3 + 0.7*ln)*0.8; }\n"
+  "  if (uLmR.w > 0.5) for (int b = 0; b < 2; b++) { uvec4 q = lampCell(vPos, b); if (q.x == 0u) break; for (int j = 0; j < 4; j++) { if (q[j] == 0u) break; vec4 lP, lC, lD; lampAt(q[j], lP, lC, lD); vec3 L = lP.xyz - vPos; float d = length(L); if (d >= lP.w) continue; L /= d;\n"
+  "    float ln = max(dot(N, L), 0.0); vec3 e = lC.rgb*lampFall(lP, lC, lD, L, d); if (ln > 0.0) col += e*(spec(N, V, L, ln, nv, max(a, 0.05), F0) + K.rgb*0.35); fd += e*(0.3 + 0.7*ln)*0.8; } }\n"
   "  /* piana: przybój, styk z tym, co stoi w wodzie, grzywy przy wietrze, kilwatery */\n"
   "  float cw = w.x/max(op*(0.34 + 0.5*wk), 0.02), cap = sea*smoothstep(0.42, 1.0, wk)*smoothstep(0.55, 1.05, cw + (vnoise(p*0.35 + 3.0) - 0.5)*0.9); foam = max(foam, max(crest, cap*0.85));\n"
   "#if TIER > 0\n  if (uCopy > 0.5) { float ct = 0.10 + 0.10*sin(uTime*1.1 + p.x*1.7 + p.y*1.3)*op + 0.05*wk; foam = max(foam, smoothstep(ct + 0.10, 0.0, th*max(V.y, 0.15))*(0.08 + 0.34*smoothstep(0.12, 0.45, op) + 0.4*sea)*(sd > 0.0 || sf < 9.0 ? 1.0 : 0.0)*smoothstep(0.55, 1.8, dist)); }\n#endif\n"
@@ -283,7 +285,7 @@ static void water_flush(void) {
   sky_bind(p); glUniform1i(uloc(p, "uNz"), 15);
   glUniform1f(uloc(p, "uFogDens"), e->fogDensity); glUniform1f(uloc(p, "uRain"), e->rain); glUniform1f(uloc(p, "uWind"), e->wind); glUniform1f(uloc(p, "uTime"), g_time); glUniform1f(uloc(p, "uNight"), nightK); glUniform1f(uloc(p, "uWet"), e->wet);
   shadow_uniforms_to(p);
-  glUniform1i(uloc(p, "uNL"), LU.n); if (LU.n) { glUniform4fv(uloc(p, "uLPos"), LU.n, LU.pos); glUniform4fv(uloc(p, "uLCol"), LU.n, LU.col); glUniform4fv(uloc(p, "uLDir"), LU.n, LU.dir); }
+  glUniform1i(uloc(p, "uNL"), LU.n); if (LU.n) { glUniform4fv(uloc(p, "uLPos"), LU.n, LU.pos); glUniform4fv(uloc(p, "uLCol"), LU.n, LU.col); glUniform4fv(uloc(p, "uLDir"), LU.n, LU.dir); } lamps_bind(p);
   { float wv[KXWA_NW][4], sf[4]; memcpy(wv, w->wave, sizeof wv); memcpy(sf, w->surf, sizeof sf); /* między krokami logiki fazy biegną dalej */
     for (int i = 0; i < KXWA_NW; i++) wv[i][2] -= sqrtf(5.16f * hypotf(wv[i][0], wv[i][1])) * R.waAt; sf[1] += (1.15f + 0.35f * sf[3]) * R.waAt; glUniform4fv(uloc(p, "uWv"), KXWA_NW, &wv[0][0]); glUniform4fv(uloc(p, "uSf"), 1, sf);
     glUniform4f(uloc(p, "uWd"), cosf(atan2f(wv[0][1], wv[0][0])), sinf(atan2f(wv[0][1], wv[0][0])), sf[3], 0); }

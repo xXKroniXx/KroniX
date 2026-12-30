@@ -2,6 +2,35 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## 2.9.2 — miasto bez przeskoków i prawdziwe światła nocy
+**Świat bez przeskoków (`kx_world` 2.0, `kx_pop`)**
+* Kwartał z daleka i z bliska to ten sam rysunek z innej liczby trójkątów, a zmiana poziomu przenika się przez chwilę (`r_fade`), zamiast przeskoczyć.
+  Poziom, który ma się pojawić, powstaje w tle, zanim będzie potrzebny (`kx_task_*`, `gm_prep`), więc budowa nie zatrzymuje klatki.
+* `Wd.events`: zdarzenia (światła, wyloty pary) zgłaszają też dalsze poziomy, `kxwd_cell_at` mówi, do której komórki należy miejsce.
+* `kx_pop` (`kxpop_*`): wykrywacz przeskoków. Kamera idzie ulicą, a silnik porównuje kolejne klatki po uwzględnieniu ruchu i wskazuje, co zmieniło się nagle.
+**Gęsta sieć świateł na dworze (`r_lamps`)**
+* Do 14 tysięcy stałych lamp. Kamera ma wokół siebie siatkę 96 × 96 oczek po 4 jednostki, każde pamięta osiem najważniejszych lamp, więc piksel liczy tylko te, które go oświetlają.
+  Latarnie i neony świecą na chodnik, ściany, trawę, wodę, krople deszczu i ludzi, a mokra ulica odbija je w swoich barwach.
+* `r_halo`: poświata wokół klosza bez widocznego brzegu, gęstsza we mgle i deszczu. Doklejane stożki i krążki światła zniknęły.
+**Neony z rurek (`kx_neon`, `kxne_*`)**
+* Napis z jednej kreski, wygięty z rurek szklanych: jasny rdzeń, barwny brzeg, w dzień matowe szkło. Pismo poziome i pionowe, ramki, biegnące żarówki, migotanie starej rurki.
+**Drogi (`kx_road` 2.0)**
+* Skrzyżowanie to jedna gładka powierzchnia: łuki krawężników liczone z obrysów wszystkich ulic, bez zachodzenia i wcięć. `kxr_conflicts` sprawdza całą sieć.
+* `kxr_nopark`: odcinki bez parkowania (przystanki, bramy, hydranty).
+**Wnętrza**
+* `r_rooms_use` z listą pokoi i `kxho_mesh_rooms`: z ulicy rysują się tylko pokoje widoczne przez szyby. Okno wyżej niż sufit pokoju zostaje malowane (dotąd było przez nie widać niebo).
+* `KxbtBuild.only`, `kxbt_mb_lod`: osobne zestawy z bliska i z daleka, także dla lamp i drobiazgów z prymitywów.
+**Kolizje (`kx_coll`)**
+* `KXC_SIGHT`, `kxc_los`, `kxc_los_wide`: czy coś widać zza rogu, z zapasem na boki. Tym samym pytaniem gra pilnuje, żeby ludzie i auta nie pojawiali się na oczach, i nie rysuje aut stojących za domami.
+**Dźwięk (`kx_motor`, `kx_audio`)**
+* `audio_horn`, `KxHornSpec`: klakson, który gra tak długo, jak długo trzyma się przycisk. Jedna albo dwie trąbki w tercji, miękki początek i koniec, bez ostrych wysokich tonów.
+  `kx_fx_horn`: krótkie klaksony z ulicy z odbiciem od domów.
+* `kx_fx_water`: chlust wody z fali, kropel i bąbli zamiast szumu. Koło w kałuży i coś wpadającego do rzeki brzmią inaczej.
+**Ludzie**
+* Głowa i tułów mają wspólny pierścień wierzchołków, barwę i światło, więc szyja nie ma szwu z żadnej odległości.
+* Wąskie części stroju (ramiączka) biorą wagi kości z trójkąta skóry, na którym leżą, i nie wchodzą pod nią w żadnej pozie.
+- Skóra: odblask słońca i nieba gaśnie razem z zacienieniem wierzchołka, więc pod brzegiem włosów i w fałdach nie ma białych iskierek.
+
 ## 2.9.1 — proporcje i światło
 * `RCam.shx, shy, zn`: przesunięcie obiektywu i bliska płaszczyzna. Postać obok panelu menu stoi w swoim miejscu kadru bez skręcania kamery, więc się nie rozciąga,
   a kamera może stać dalej niż ściana pokoju i patrzeć przez nią wąskim kątem.

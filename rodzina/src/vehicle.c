@@ -23,6 +23,7 @@ int city_tile(int x, int z);
 Car cars[MAXCARS];
 int ncars, drive = -1;
 static int enterT;
+static GMesh carFar[VT_N][2]; /* na dal: wszystko poza lakierem i szybami, razem z kołami */
 static GMesh carPaint[VT_N][3], carRest[VT_N][3], carGlass[VT_N][3], carSign[VT_N][4], wheelMesh[3][3], steerMesh[VT_N][2] /* każda klasa auta ma swoją kierownicę */; /* [..][1] = wersja uproszczona na średnią odległość, [2] = na dal i do cieni */
 static int cabLook; static float cabYaw, cabPit; /* oględziny kabiny w testach: debug auto patrz */
 void cars_cabin_look(int on, float yaw, float pit) { cabLook = on; cabYaw = yaw; cabPit = pit; }
@@ -126,6 +127,12 @@ const CarDrive DRIVE[VT_N] = {
   {{420, 480, 1500, 3600, 3, {2.70f, 1.55f, 1}, 3.3f, 4.40f, 0, 0, 0.55f, 2}, {8, 0, 3.3f, 320, 0.24f, 0.18f, 0.28f}},
   {{430, 520, 1600, 3800, 3, {2.75f, 1.56f, 1}, 3.3f, 4.40f, 0, 0, 0.55f, 2}, {8, 0, 2.9f, 370, 0.34f, 0.26f, 0.40f}},
 };
+/* klakson według klasy auta: małe auto pika wyżej, limuzyna i sportowe mają dwie trąbki w tercji, ciężarówka jedną niską */
+static const KxHornSpec *horn_of(int t) {
+  static const KxHornSpec K[5] = {{349, 0, 0.40f, 0.92f}, {311, 1.26f, 0.38f, 1}, {277, 1.26f, 0.30f, 1.05f}, {233, 0, 0.30f, 1.10f}, {330, 1.335f, 0.50f, 1}};
+  return &K[t == VT_LIMO || t == VT_AERO || t == VT_HEARSE || t == VT_PHAETON ? 2 : t == VT_TRUCK || t == VT_COAL || t == VT_TANKER || t == VT_BOXTRUCK || t == VT_VAN ? 3 : t == VT_SPEEDSTER || t == VT_SPECIAL || t == VT_ROADSTER ? 4 : t == VT_TUDOR || t == VT_PICKUP || t == VT_COUPE ? 0 : 1];
+}
+static void horn_at(const Car *c, float k) { float dx = c->x - W.px, dz = c->z - W.pz, d = sqrtf(dx * dx + dz * dz); if (d < 24) sfx_play_pan(SFX_HORN, k / (1 + 0.24f * (d + 2)), CLAMP((dx * -cosf(W.yaw) + dz * sinf(W.yaw)) / fmaxf(d, 0.5f) * 0.6f, -0.6f, 0.6f)); }
 /* parametry fizyczne auta z jego specyfikacji (wymiary, osie, osiągi) */
 static KxVehicle veh_template(int t, float *rideH) {
   const VSpec *vs = &VS[t];
@@ -329,9 +336,13 @@ static int car_pick(float x, float z, unsigned h, int parked) {
   for (int i = 0; i < MIXN; i++) if ((q -= MIXW(i)) < 0) return MIX[i].type;
   return VT_SEDAN;
 }
-#define MAXPARK 420
+#define MAXPARK 1100
 static struct { float x, z, ang; u8 type, col, taken, bay; int key; } parks[MAXPARK]; /* key: stały numer miejsca w nowym mieście, gdzie lista obejmuje tylko okolicę */
-static int nparks;
+static int nparks; static int pusteM[64], npusteM; /* stąd auto odjechało albo spłonęło: miejsce zostaje puste */
+#define PARK_R 150.0f  /* tak daleko widać zaparkowane auta (dalej niż PARK_F same siatki, bez fizyki) */
+#define PARK_F 46.0f
+#define CAR_SEE 110.0f
+static void puste_miejsce(int key) { if (key) pusteM[npusteM++ % 64] = key; }
 #define MAXCAND 2600
 static struct { short e; u8 dir; float s; float x, y, z; } cand[MAXCAND]; /* punkty pojawiania się ruchu */
 static int ncand, aiTarget = 20;
@@ -348,6 +359,7 @@ Car *car_new(void) {
 }
 void car_drop(int i) {
   if (cars[i].park && !Mi) parks[cars[i].park - 1].taken = 0;
+  if (cars[i].park && Mi) { if (cars[i].hp < 99) puste_miejsce(cars[i].park); else for (int k = 0; k < nparks; k++) if (parks[k].key == cars[i].park) { parks[k].taken = 0; break; } }
   if (cars[i].veh >= 0) kxv_remove(cars[i].veh);
   cars[i].alive = 0; cars[i].veh = -1;
   while (ncars > 0 && !cars[ncars - 1].alive) ncars--;
@@ -372,7 +384,7 @@ int car_start(Car *c, float v) {
 static float nearX = -1e9f, nearZ;
 static void park_add(int key, float x, float z, float ang, unsigned h) {
   if (nparks >= MAXPARK) return;
-  float dx = x - W.px, dz = z - W.pz; if (dx * dx + dz * dz > 72 * 72) return;
+  float dx = x - W.px, dz = z - W.pz; if (dx * dx + dz * dz > PARK_R * PARK_R) return; for (int k = 0; k < 64 && k < npusteM; k++) if (pusteM[k] == key) return;
   parks[nparks].x = x; parks[nparks].z = z; parks[nparks].ang = ang; parks[nparks].key = key; parks[nparks].bay = parks[nparks].taken = 0;
   h ^= h >> 13; h *= 2654435761u; h ^= h >> 16; parks[nparks].type = (u8)car_pick(x, z, h, 1); parks[nparks++].col = (u8)((h >> 9) % NCOL);
 }
@@ -382,10 +394,10 @@ static void near_lists(void) {
   static const u8 GE[5] = {18, 30, 42, 40, 30}; /* ile aut stoi przy krawężniku na sto miejsc: klasa dzielnicy */
   for (int e = 0; e < grE; e++) {
     const KxrEdge *E = &Mi->road.edge[e]; const KxrProf *p = &Mi->road.prof[E->prof]; float ax, az, L = E->len; gr_node(E->a, &ax, &az);
-    if (hypotf(ax - X, az - Z) > L + 95) continue;
-    float x, y, z, dx, dz; edge_pt(e, 0, L * 0.5f, &x, &y, &z, &dx, &dz); if (hypotf(x - X, z - Z) > L * 0.6f + 95) continue;
+    if (hypotf(ax - X, az - Z) > L + PARK_R) continue;
+    float x, y, z, dx, dz; edge_pt(e, 0, L * 0.5f, &x, &y, &z, &dx, &dz); if (hypotf(x - X, z - Z) > L * 0.6f + PARK_R) continue;
     if (E->prof && nodeN[E->a] > 1 && nodeN[E->b] > 1) for (int d = 0; d < 2; d++) for (float s = E->ta + 3; s < L - E->tb - 4 && ncand < MAXCAND; s += 7) {
-      lane_pt(e, d, 0, s, &x, &y, &z); if (hypotf(x - X, z - Z) > 90 || trm_side(e, d, 1, s) > 0) continue; /* nie na wysepce przystanku */
+      lane_pt(e, d, 0, s, &x, &y, &z); if (hypotf(x - X, z - Z) > CAR_SEE || trm_side(e, d, 1, s) > 0) continue; /* nie na wysepce przystanku */
       cand[ncand].e = (short)e; cand[ncand].dir = (u8)d; cand[ncand].s = s; cand[ncand].x = x; cand[ncand].y = y; cand[ncand].z = z; ncand++;
     }
     if (p->park < 0.9f || !E->prof) continue;
@@ -395,9 +407,9 @@ static void near_lists(void) {
       edge_pt(e, 0, s, &x, &y, &z, &dx, &dz); float o = sd * (h - 0.60f); park_add(1 + e * 128 + k * 2 + (sd > 0), x - dz * o, z + dx * o, sd > 0 ? atan2f(-dz, dx) : atan2f(dz, -dx), q >> 7);
     }
   }
-  for (int l = 0; l < Mi->npark; l++) { const MPark *P = &Mi->park[l]; if (hypotf(P->x - X, P->z - Z) > 90) continue; float x, z, a; for (int k = 0; mi_stall(l, k, &x, &z, &a); k++) { unsigned q = H32(l, k, 77); if (q % 100 < 55) park_add(400000 + l * 512 + k, x, z, q >> 9 & 3 ? a : a + PI_F, q >> 11); } }
-  for (int l = 0; l < Mi->nplac; l++) { if (hypotf(Mi->plac[l].x - X, Mi->plac[l].z - Z) > 95) continue; float x, z, a; for (int k = 0; k < 30 && pl_truck(l, k, &x, &z, &a); k++) { unsigned q = H32(l, k, 79); if (q % 100 < 70) { int n0 = nparks; park_add(700000 + l * 32 + k, x, z, a, q >> 8); if (nparks > n0) parks[n0].type = (u8)(VT_TRUCK + (q >> 12) % 4); } } }
-  for (int j = (int)((Z - 74) / 16); j <= (int)((Z + 74) / 16); j++) for (int i = (int)((X - 74) / 16); i <= (int)((X + 74) / 16); i++) {
+  for (int l = 0; l < Mi->npark; l++) { const MPark *P = &Mi->park[l]; if (hypotf(P->x - X, P->z - Z) > PARK_R + 15) continue; float x, z, a; for (int k = 0; mi_stall(l, k, &x, &z, &a); k++) { unsigned q = H32(l, k, 77); if (q % 100 < 55) park_add(400000 + l * 512 + k, x, z, q >> 9 & 3 ? a : a + PI_F, q >> 11); } }
+  for (int l = 0; l < Mi->nplac; l++) { if (hypotf(Mi->plac[l].x - X, Mi->plac[l].z - Z) > PARK_R + 15) continue; float x, z, a; for (int k = 0; k < 30 && pl_truck(l, k, &x, &z, &a); k++) { unsigned q = H32(l, k, 79); if (q % 100 < 70) { int n0 = nparks; park_add(700000 + l * 32 + k, x, z, a, q >> 8); if (nparks > n0) parks[n0].type = (u8)(VT_TRUCK + (q >> 12) % 4); } } }
+  for (int j = (int)((Z - PARK_R) / 16); j <= (int)((Z + PARK_R) / 16); j++) for (int i = (int)((X - PARK_R) / 16); i <= (int)((X + PARK_R) / 16); i++) {
     if (i < 0 || j < 0 || i >= Mi->bcw || j >= Mi->bcw) continue;
     for (int b = Mi->bcell[j * Mi->bcw + i]; b >= 0; b = Mi->bnext[b]) { float x, z, a; uint32_t q; if (mi_driveway(b, &x, &z, &a, &q) && q % 100 < 45) park_add(500000 + b, x, z, a, q >> 8); }
   }
@@ -506,9 +518,18 @@ static int traffic_type(float x, float z) { /* ciężarówki jeżdżą głównie
   if (r < (cars_industrial(x, z) ? 58 : 7)) return VT_TRUCK + rand() % 4;
   return car_pick(x, z, (unsigned)rand(), 0);
 }
+static void cars_skoki(void) { /* pomiar: auto zjawiło się albo zniknęło na oczach (zaparkowane, które zamieniło się w samą siatkę, się nie liczy) */
+  static struct { int veh, park; float x, z; } o[MAXCARS]; static int n[2];
+  for (int i = 0; i < MAXCARS; i++) { Car *c = &cars[i]; int on = i < ncars && c->alive, ten = on && o[i].veh == c->veh + 1; float d = hypotf(c->x - W.px, c->z - W.pz), od = hypotf(o[i].x - W.px, o[i].z - W.pz);
+    if (o[i].veh && !ten && !o[i].park && od < CAR_SEE - 6 && mi_na_oczach(o[i].x, o[i].z, 0)) { n[0]++; fprintf(stderr, "skok auta %d t %d: zniknęło z %.0f,%.0f (%.0f)\n", i, W.time, o[i].x, o[i].z, od); }
+    if (on && !ten && !c->park && d < CAR_SEE - 14 && mi_na_oczach(c->x, c->z, 0)) { n[1]++; fprintf(stderr, "skok auta %d t %d: zjawiło się w %.0f,%.0f (%.0f) ai %d\n", i, W.time, c->x, c->z, d, c->ai); }
+    o[i].veh = on ? c->veh + 1 : 0; o[i].park = on ? c->park : 0; o[i].x = c->x; o[i].z = c->z; }
+  if (W.time % 600 == 0) { int a = 0, p = 0, f = 0; for (int i = 0; i < ncars; i++) if (cars[i].alive) { a += cars[i].ai != 0; p += cars[i].park != 0; } for (int k = 0; k < nparks; k++) f += !parks[k].taken; fprintf(stderr, "skoki aut: zniknęło %d, zjawiło się %d; jedzie %d, stoi %d, samych siatek %d, punktów ruchu %d\n", n[0], n[1], a, p, f, ncand); }
+}
 static void traffic_stream(int init) {
   if (!Gr) return;
   if (Mi) near_lists();
+  if (Mi && !init && KX_ENV("KX_SKOKI")) cars_skoki();
   if (!init) cops_stream();
   int nai = 0;
   for (int i = 0; i < ncars; i++) {
@@ -517,32 +538,44 @@ static void traffic_stream(int init) {
     float dx = c->x - W.px, dz = c->z - W.pz, d2 = dx * dx + dz * dz;
     if (i == drive || c->keep) continue;
     int off = !r_visible_sphere(c->x, c->y + 0.5f, c->z, 1.5f) || !g_render;
-    if (d2 > 92 * 92 || (d2 > 62 * 62 && off) || (c->hp <= 0 && d2 > 40 * 40 && off) || (c->ai && c->stuckT > 900 && d2 > 20 * 20 && off)) { car_drop(i); continue; }
+    if (Mi) { /* znika tylko to, czego gracz nie ma na oczach; nietknięte auto przy krawężniku zamienia się w samą siatkę w tym samym miejscu */
+      if (c->park && !c->ai && c->hp > 99 && d2 > (PARK_F + 8) * (PARK_F + 8) && !c->own && !c->mis) { car_drop(i); continue; }
+      off = d2 > 20 * 20 && (W.time + i) % 8 == 0 && !mi_na_oczach(c->x, c->z, 3);
+      if (d2 > (CAR_SEE + 4) * (CAR_SEE + 4) || (off && (d2 > 76 * 76 || (c->hp <= 0 && d2 > 40 * 40) || (c->ai && c->stuckT > 900)))) { car_drop(i); continue; }
+    } else if (d2 > 92 * 92 || (d2 > 62 * 62 && off) || (c->hp <= 0 && d2 > 40 * 40 && off) || (c->ai && c->stuckT > 900 && d2 > 20 * 20 && off)) { car_drop(i); continue; }
     nai += c->ai != 0 && !c->cop;
   }
   int nlive = 0;
   for (int i = 0; i < ncars; i++) nlive += cars[i].alive;
-  for (int k = 0; k < nparks && nlive < MAXCARS - 28; k++) { /* zapas na ruch, patrole i auta misji */
+  if (Mi) for (int q = 0; q < (init ? MAXCARS : 2) && nlive < MAXCARS; q++) { /* najbliższe dostają fizykę; gdy brakuje miejsca, oddaje je najdalsze zaparkowane */
+    int b = -1, w = -1; float bd = PARK_F * PARK_F, wd = 0; for (int k = 0; k < nparks; k++) if (!parks[k].taken) { float dx = parks[k].x - W.px, dz = parks[k].z - W.pz, d2 = dx * dx + dz * dz; if (d2 < bd && !near_car(parks[k].x, parks[k].z, 2.4f, -1)) { bd = d2; b = k; } }
+    if (b < 0) break;
+    if (nlive >= MAXCARS - 28) { for (int i = 0; i < ncars; i++) { Car *c = &cars[i]; float dx = c->x - W.px, dz = c->z - W.pz, d2 = dx * dx + dz * dz; if (c->alive && c->park && !c->ai && c->hp > 99 && !c->own && !c->mis && !c->keep && i != drive && d2 > wd) { wd = d2; w = i; } } if (w < 0 || wd < bd + 200) break; car_drop(w); nlive--; }
+    Car *c = car_new(); if (!c) break; c->x = parks[b].x; c->z = parks[b].z; c->ang = parks[b].ang; c->type = parks[b].type; c->col = parks[b].col; c->park = parks[b].key; c->bay = parks[b].bay; parks[b].taken = 1;
+    if (!car_start(c, 0)) { car_drop((int)(c - cars)); break; } nlive++;
+  }
+  else for (int k = 0; k < nparks && nlive < MAXCARS - 28; k++) { /* zapas na ruch, patrole i auta misji */
     if (parks[k].taken) continue;
     float dx = parks[k].x - W.px, dz = parks[k].z - W.pz, d2 = dx * dx + dz * dz;
     if (d2 > 56 * 56 || (!init && d2 < 30 * 30) || near_car(parks[k].x, parks[k].z, 2.4f, -1)) continue;
     Car *c = car_new();
     if (!c) break;
-    c->x = parks[k].x; c->z = parks[k].z; c->ang = parks[k].ang; c->type = parks[k].type; c->col = parks[k].col; c->park = Mi ? parks[k].key : k + 1; c->bay = parks[k].bay;
+    c->x = parks[k].x; c->z = parks[k].z; c->ang = parks[k].ang; c->type = parks[k].type; c->col = parks[k].col; c->park = k + 1; c->bay = parks[k].bay;
     parks[k].taken = 1;
     if (!car_start(c, 0)) { car_drop((int)(c - cars)); break; }
     nlive++;
     if (!init) break;
   }
   int want = aiTarget * (g_nightK > 0.7f ? 2 : 3) / 3;
-  float rmin = init ? 9.0f : 42.0f, rmax = 66.0f;
+  float rmin = init ? 9.0f : 42.0f, rmax = Mi ? init ? 96.0f : CAR_SEE : 66.0f; int prob = 0;
   for (int guard = 0; ncand && nai < want && nlive < MAXCARS - 8 && guard < (init ? 200 : 2); guard++) {
     int st = rand() % ncand, got = 0;
     for (int q = 0; q < ncand && !got; q++) {
       int k = (st + q * 37) % ncand;
       float dx = cand[k].x - W.px, dz = cand[k].z - W.pz, d2 = dx * dx + dz * dz;
       if (d2 < rmin * rmin || d2 > rmax * rmax) continue;
-      if (!init && d2 < 52 * 52 && g_render && r_visible_sphere(cand[k].x, cand[k].y + 0.5f, cand[k].z, 1.5f)) continue;
+      if (Mi && !init) { if (d2 > 74 * 74 && d2 < 98 * 98) continue; if (++prob > 24) break; if (d2 < 98 * 98 && mi_na_oczach(cand[k].x, cand[k].z, 3)) continue; } /* zza rogu albo z samego końca ulicy, nigdy na oczach */
+      else if (!init && d2 < 52 * 52 && g_render && r_visible_sphere(cand[k].x, cand[k].y + 0.5f, cand[k].z, 1.5f)) continue;
       if (near_car(cand[k].x, cand[k].z, 5.0f, -1) || tram_at(cand[k].x, cand[k].z, 5)) continue;
       Car *c = car_new();
       if (!c) return;
@@ -691,6 +724,16 @@ static void cars_spawn_all(void) {
   }
 }
 
+static int kolo_(int t) { return car_work(t) || t == VT_AMBUL ? 1 : t == VT_TUDOR ? 2 : 0; }
+static void car_far_up(int t) { /* [0] od 45 jednostek, [1] od 70: auto ma wtedy kilkadziesiąt pikseli, więc kratka uproszczenia ma półtora piksela */
+  static const char *const K[3] = {"KOLO", "KOLO2", "KOLO3"}; char nm[24]; const VSpec *vs = &VS[t]; float ws = vs->wr / 0.17f, wz = vs->W - 0.04f;
+  for (int l = 0; l < 2; l++) {
+    MB b, q, o; mb_init(&o); mb_init(&b); mb_init(&q); snprintf(nm, sizeof nm, "%s_L", CARMESH[t]); car_part(nm, 2, 0xFFFFFFFF, t == VT_SPECIAL ? CP_CLOSED | 1u << CP_ENGINE : CP_CLOSED, &b); mb_cluster(&b, l ? 0.13f : 0.075f, &q); mb_append_tf(&o, &q, m4_identity()); mb_free(&b); mb_free(&q);
+    mb_init(&b); mb_init(&q); snprintf(nm, sizeof nm, "%s_L", K[kolo_(t)]); car_part(nm, 3, 0xFFFFFFFF, CP_CLOSED, &b); mb_cluster(&b, l ? 0.11f : 0.055f, &q); mb_free(&b);
+    for (int w = 0; w < 4; w++) { float z = w & 1 ? wz : -wz; M4 m = m4_mul(m4_translate(w < 2 ? vs->wfx : vs->wrx, vs->wr, z + (z > 0 ? 0.02f : -0.02f)), m4_scale(ws, ws, 1)); mb_append_tf(&o, &q, m); }
+    mb_free(&q); carFar[t][l] = gm_upload(&o); if (KX_ENV("KX_STAT")) fprintf(stderr, "auto %s z daleka %d: %d trójkątów\n", CARMESH[t], l, o.n / 3); mb_free(&o);
+  }
+}
 static void car_up(GMesh *g, const char *base, int lod, int part) {
   char nm[24]; snprintf(nm, sizeof nm, "%s%s", base, lod ? "_L" : "");
   MB b; mb_init(&b); car_part(nm, part, 0xFFFFFFFF, !strcmp(base, CARMESH[VT_SPECIAL]) ? CP_CLOSED | 1u << CP_ENGINE : CP_CLOSED, &b); /* wyścigówka: silnik zawsze na widoku */
@@ -702,6 +745,7 @@ void cars_build(void) {
   auta_build();
   kokpit_build();
   for (int t = 0; t < VT_N; t++) for (int k = 0; k < 4; k++) { MB b; mb_init(&b); car_signs(CARMESH[t], t == VT_VAN ? 1 : t == VT_BOXTRUCK ? 2 : t == VT_TANKER ? 3 : 0, k, &b); carSign[t][k] = gm_upload(&b); mb_free(&b); }
+  for (int t = 0; t < VT_N; t++) car_far_up(t);
   for (int l = 0; l < 3; l++) {
     for (int t = 0; t < VT_N; t++) { car_up(&carPaint[t][l], CARMESH[t], l, 1); car_up(&carRest[t][l], CARMESH[t], l, 2); car_up(&carGlass[t][l], CARMESH[t], l, 4); }
     car_up(&wheelMesh[0][l], "KOLO", l, 3); car_up(&wheelMesh[1][l], "KOLO2", l, 3); car_up(&wheelMesh[2][l], "KOLO3", l, 3); for (int t = 0; t < VT_N && l < 2; t++) { uint32_t rim; char nm[24]; snprintf(nm, sizeof nm, "%s%s", kokpit_wheel(t, &rim), l ? "_L" : ""); MB b; mb_init(&b); car_part(nm, 3, rim, CP_ALL, &b); steerMesh[t][l] = gm_upload(&b); mb_free(&b); }
@@ -725,7 +769,7 @@ void cars_take(int i) { /* za kierownicę, bez animacji */
   Car *c = &cars[i];
   if (!c->own && !c->ai) law_crime(c->type == VT_POLICE ? CR_COPCAR : CR_THEFT, c->x, c->z);
   if (!c->own) c->own = 2;
-  if (c->park) { if (!Mi) parks[c->park - 1].taken = 1; c->park = 0; }
+  if (c->park) { if (!Mi) parks[c->park - 1].taken = 1; else puste_miejsce(c->park); c->park = 0; }
   if (g_autoplay) { c->keys = 1; c->eng = 1; }
   c->ai = 0; c->locked = 0; c->loose &= ~(1u << DR_L);
   drive = i;
@@ -809,7 +853,7 @@ static void car_vs_world(int i) {
     else if (i == drive && o >= 0 && cars[o].ai && !captive) law_crime(CR_BUMP, c->x, c->z);
     if (i == drive && dv > 6 && !captive && !g_autoplay) world_hurt_player((int)fminf((dv - 6) * 3, fminf(28, H.hp - 1))); /* bez pasów: mocne uderzenie boli */
     /* kierowca po stłuczce: hamuje, dochodzi do siebie, trąbi na winowajcę */
-    if (c->ai && !c->cop && c->mis != 2 && i != drive) { if (Rs.on && c->shockT <= 0) { Rs.stluczki++; if (Rs.on > 1) printf("stłuczka: auto %d (%d) dv%.1f e%d %.1f,%.1f turn%d\n", i, o, dv, c->e, c->x, c->z, c->turn); } c->shockT = fmaxf(c->shockT, CLAMP(dv * 0.55f, 0.8f, 4)); if (o == drive && drive >= 0 && c->hornT <= 0 && pd < 16) { sfx_play_at(SFX_HORN, pd + 2); c->hornT = 200; } }
+    if (c->ai && !c->cop && c->mis != 2 && i != drive) { if (Rs.on && c->shockT <= 0) { Rs.stluczki++; if (Rs.on > 1) printf("stłuczka: auto %d (%d) dv%.1f e%d %.1f,%.1f turn%d\n", i, o, dv, c->e, c->x, c->z, c->turn); } c->shockT = fmaxf(c->shockT, CLAMP(dv * 0.55f, 0.8f, 4)); if (o == drive && drive >= 0 && c->hornT <= 0 && pd < 16) { horn_at(c, 1); c->hornT = 500; } }
     auto_hit(i, b->impactP, dv);
     c->crashT = 0.35f;
   }
@@ -1091,10 +1135,11 @@ static void ai_drive(int i) {
     if ((c->cop || (i == drive && pilotV > 1)) && c->stuckT > 14 && c->avoidT <= 0 && block != 2) { c->avoidT = 1.6f; } /* pośpiech: objeżdża, zamiast czekać */
     if (block == 3 && c->stuckT > 60) { c->lane = 0; if (c->stuckT > 240) { c->avoidT = 2.0f; c->stuckT = 0; } } /* auto porzucone na pasie */
     if (block == 1 && c->stuckT > 260 + i * 13 && c->avoidT <= 0) { c->avoidT = 1.8f; c->stuckT = 0; }
-    if (++c->stuckT > 150 && c->hornT <= 0 && !hold) {
+    if (++c->stuckT > 260 && c->hornT <= 0 && !hold) {
       float d = sqrtf((c->x - W.px) * (c->x - W.px) + (c->z - W.pz) * (c->z - W.pz));
-      if (d < 14) sfx_play_at(SFX_HORN, d + 4);
-      c->hornT = 240 + rand() % 200;
+      static int ost; int cierp = (i * 7 + c->col * 5) % 5; /* co piąty kierowca nie trąbi wcale, reszta raz na dłuższą chwilę, a w okolicy najwyżej jeden naraz */
+      if (cierp && d < 18 && (W.time - ost > 480 || W.time < ost)) { ost = W.time; horn_at(c, 0.8f); }
+      c->hornT = 900 + cierp * 300 + rand() % 900;
     }
   } else {
     if (c->stuckT < 900) c->stuckT = 0;
@@ -1375,7 +1420,7 @@ void cars_update(void) {
         if (in.held[BTN_SL] || in.held[BTN_LEFT]) st += 1;
         if (in.held[BTN_SR] || in.held[BTN_RIGHT]) st -= 1;
         if (in.held[BTN_JUMP]) v->handbrake = 1;
-        if (in.pressed[BTN_FIRE]) sfx_play(SFX_HORN);
+        { static int trab; if (in.pressed[BTN_FIRE]) trab = 9; else if (trab > 0) trab--; int cz = !c->burnt && (in.held[BTN_FIRE] || trab); audio_horn(horn_of(c->type), cz, 0.5f, crew_fpp() && !car_roofless(i) ? 2600 : 5200); }
         if (in.pressed[BTN_RUN]) { g_sport ^= 1; modeT = g_time; settings_save(); sfx_play(SFX_BLIP); }
         if (pilot != 2) { v->eco = g_sport ? 0 : 1; v->limit = g_sport ? 0 : limMph / 4.25f; v->assist = g_sport ? 0.5f : 0.85f; }
         { /* auto ani drgnie mimo gazu albo leży na boku: podpowiedź i powrót na jezdnię */
@@ -1402,7 +1447,7 @@ void cars_update(void) {
       float u = c->slump[0]; int s = (i * 7 + c->col * 3) & 1 ? 1 : -1; v->handbrake = 0; v->brakeIn = u > 1.6f ? 0.10f : 0;
       v->throttle = u < 0.9f && !dead ? 0.7f : 0; v->steerIn = s * fminf(1, u * 0.9f) * (u < 2.4f ? 0.45f : 0.25f); v->steerRate = 0.8f;
       if (c->slump[1] > 0) c->slump[1] += dt;
-      if (u > 0.5f && u - dt <= 0.5f && (i + c->col) % 5 < 2) sfx_play_at(SFX_HORN, sqrtf((c->x - W.px) * (c->x - W.px) + (c->z - W.pz) * (c->z - W.pz)));
+      if (u > 0.5f && u - dt <= 0.5f && (i + c->col) % 5 < 2) horn_at(c, 1);
     } else if (c->ai) {
       if (c->slump[1] > 0) c->slump[1] += dt;
       if (c->cop) cop_drive(i); else ai_drive(i);
@@ -1689,14 +1734,28 @@ int cars_seat(int i, int seat, V3 *h, float *yaw) {
 }
 
 u32 car_tint(const Car *c) { return c->burnt ? 0xFF1E1A18 : VS[c->type].fixedCol ? VS[c->type].col : COLS[c->col]; }
+/* za rogiem: auta, którego nie widać zza domów (z zapasem 3 jednostek na obie strony), karta nie dostaje; sprawdzane co dziesiątą klatkę */
+typedef struct { short t; unsigned char ok, hid; } Zaslon;
+static int za_domem(Zaslon *q, float x, float z) {
+  if (!Mi) return 0; short t = (short)(W.time & 0x3fff); int d = t - q->t; if (!q->ok || d < 0 || d > 9) { if (r_shadow_active()) return q->ok && q->hid; q->t = (short)(t - (q->ok ? 0 : (int)(fabsf(x * 7 + z * 13)) % 9)); q->ok = 1; q->hid = !mi_widzi(x, z, 3.0f); } return q->hid;
+}
+static Zaslon parkZ[MAXPARK], carZ[MAXCARS];
+static void parks_draw(void) { /* zaparkowane dalej niż sięga fizyka: ta sama siatka, to samo miejsce, więc zamiany nie widać */
+  int sh = r_shadow_active(); float R = sh ? 60 : g_cfg.detail < 0.7f ? 100 : PARK_R - 14; /* lista odświeża się co 14 jednostek drogi */
+  for (int k = 0; k < nparks; k++) { if (parks[k].taken) continue; float x = parks[k].x, z = parks[k].z, dx = x - g_camPos.x, dz = z - g_camPos.z, d2 = dx * dx + dz * dz; if (d2 > R * R) continue;
+    int t = parks[k].type; float y = world_ground_at(x, 0, z); if (!r_visible_sphere(x, y + 0.6f, z, car_heavy(t) ? 2.3f : 1.8f)) continue; if (d2 > 24 * 24 && za_domem(&parkZ[k], x, z)) continue; if (d2 < 70 * 70 && near_car(x, z, 2.4f, -1)) continue;
+    float f = (R - sqrtf(d2)) / 10; if (!sh) r_fade(f < 1 ? fmaxf(f, 0.02f) : 0); M4 m = m4_mul(m4_translate(x, y, z), m4_roty(parks[k].ang)); r_draw(&carPaint[t][2], &m, VS[t].fixedCol ? VS[t].col : COLS[parks[k].col]); r_draw(&carFar[t][d2 > 70 * 70], &m, 0); if (d2 < 60 * 60) r_draw_glass(&carGlass[t][2], &m, 0x24FFFFFF);
+  }
+  if (!sh) r_fade(0);
+}
 void cars_draw(void) {
-  auto_debris_draw(); tyres_draw();
+  auto_debris_draw(); tyres_draw(); if (Mi) parks_draw();
   for (int i = 0; i < ncars; i++) {
     Car *c = &cars[i];
     if (!c->alive) continue;
     float d2 = (c->x - g_camPos.x) * (c->x - g_camPos.x) + (c->z - g_camPos.z) * (c->z - g_camPos.z); /* od kamery, nie od gracza: w scenach to dwa różne miejsca */
-    if (d2 > 90 * 90) continue;
-    if (!r_visible_sphere(c->x, c->y + 0.6f, c->z, car_heavy(c->type) ? 2.3f : 1.8f)) continue;
+    if (d2 > CAR_SEE * CAR_SEE) continue; if (!r_shadow_active()) r_fade(0);
+    if (!r_visible_sphere(c->x, c->y + 0.6f, c->z, car_heavy(c->type) ? 2.3f : 1.8f)) continue; if (d2 > 24 * 24 && i != drive && za_domem(&carZ[i], c->x, c->z)) continue;
     const VSpec *vs = &VS[c->type];
     KxVehicle *v = kxv(c->veh);
     if (!v) continue;
@@ -1705,12 +1764,13 @@ void cars_draw(void) {
     if (sp) bm = m4_mul(pre, bm); /* auto w hali albo salonie */
     M4 body = sp ? m4_mul(pre, phys) : phys;
     float ld = d2 / (g_cfg.detail * g_cfg.detail); /* jakość przesuwa progi szczegółu */
+    if (d2 > 90 * 90 && !r_shadow_active()) r_fade(fmaxf(0.02f, fminf(1, (CAR_SEE - sqrtf(d2)) / 12)));
     int lod = r_shadow_active() ? (ld < 8 * 8 ? 1 : 2) : ld > 22 * 22 ? 2 : ld > 13 * 13; float ws = vs->wr / 0.17f;
     if (!lod && auto_split(c)) auto_draw(c, &body, car_tint(c));
     else {
       r_deform(c->dent, c->ndent);
       r_draw(&carPaint[c->type][lod], &body, car_tint(c));
-      r_draw(&carRest[c->type][lod], &body, c->burnt ? 0xFF4A4440 : 0);
+      int dal = d2 > (r_shadow_active() ? 12 * 12 : 45 * 45) && lod == 2; r_draw(dal ? &carFar[c->type][d2 > 70 * 70] : &carRest[c->type][lod], &body, c->burnt ? 0xFF4A4440 : 0);
       if (!c->burnt) { if (!lod) auto_glass(c, &body); r_draw_glass(&carGlass[c->type][lod], &body, 0x24FFFFFF); r_glass_wet(NULL); }
       r_deform(NULL, 0);
     }
@@ -1726,7 +1786,7 @@ void cars_draw(void) {
         float st = w < 2 ? v->steer : 0;
         M4 wm = m4_mul(bm, m4_mul(m4_translate(m.x, wy, m.z + (m.z > 0 ? 0.02f : -0.02f)), m4_mul(m4_roty(st), m4_mul(m4_rotz(-v->spin[w]), m4_scale(ws, ws, 1)))));
         if (KX_ENV("KX_WHEELDBG") && !r_shadow_active()) { V3 lo = m4_point(bm, v3(m.x, wy, m.z)); fprintf(stderr, "kolo auto %d typ %d w%d spod-ziemia %.4f compress %.4f rest %.3f ai %d sp %.1f\n", i, c->type, w, (lo.y - world_ground_at(lo.x, lo.y, lo.z)) * bm.m[5] - vs->wr, v->compress[w], v->rest, c->ai, c->speed); }
-        r_draw(&wheelMesh[car_work(c->type) || c->type == VT_AMBUL ? 1 : c->type == VT_TUDOR ? 2 : 0][lod], &wm, 0);
+        r_draw(&wheelMesh[kolo_(c->type)][lod], &wm, 0);
         if (w > 1 && car_heavy(c->type) && lod < 2) { wm = m4_mul(wm, m4_translate(0, 0, m.z > 0 ? -0.115f : 0.115f)); r_draw(&wheelMesh[1][1], &wm, 0); } /* bliźniacze koła z tyłu */
       }
     auto_fx(i, d2);
@@ -1751,6 +1811,7 @@ void cars_draw(void) {
       }
     }
   }
+  if (!r_shadow_active()) r_fade(0);
 }
 
 /* test: wszystkie typy aut w rzędzie przed graczem */

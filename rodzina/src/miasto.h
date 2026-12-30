@@ -50,6 +50,10 @@ const MPlace *mi_place(const char *id);
 const char *mi_street(float x, float z, int k); /* k-ta nazwa ulicy w tym miejscu (na skrzyżowaniu są dwie) albo NULL */
 const char *mi_zone_name(float x, float z);
 void mi_rebuild(float x, float z);
+void mi_rebuild_all(float x, float z);
+int mi_widzi(float x, float z, float w); /* czy gracz albo kamera ma na punkt otwarty widok (dokładnie po bryłach domów), niezależnie od tego, gdzie patrzy; w: zapas na boki */
+int mi_na_oczach(float x, float z, float w); /* to samo, ale tylko przed nim, w kadrze z zapasem */
+extern int mi_mid; /* 1 w czasie budowy poziomu pośredniego (te same bryły co z bliska, bez drobiazgów na ziemi) */
 int mi_loaded(float x, float z);
 int mi_stale(float x, float z);
 int mi_ray(V3 a, V3 b, KxRayHit *h);
@@ -60,6 +64,7 @@ enum { U_LAMP, U_SIGNAL, U_STOP, U_NAME, U_LIMIT, U_PARKSIGN, U_HYDRANT, U_MAILB
 void ul_init(void);
 void ul_scan(KxColl *c);
 void ul_build(float x0, float z0, float x1, float z1, int lev);
+int ul_lamps(RLamp *o, int max);
 void ul_yard(int i, int lev);
 void gr_front(int i, int lev, KxColl *c);       /* graty pod fasadą (graty.c); c: tylko kolizje */
 void pk_trees(float X, float Z, float rad, void (*cb)(float x, float y, float z, float r)); /* park.c: korony drzew zrzucających liście */

@@ -112,6 +112,15 @@ GMesh gm_upload_skin(const MB *b, const uint8_t *skin4);
 int gm_stream_prepare(const MB *b, int from, int budget);
 void gm_stream_keep(int on);              /* 1 = nie przestawiaj trójkątów (do r_draw_range); ustaw przed gm_stream_prepare(…, 0, …) */
 GMesh gm_stream_upload(void);              /* krok 2 (karta), najlepiej w następnej klatce; r_draw_cut pomija potem drobiazgi z daleka i w cieniach */
+/* To samo z własnym buforem roboczym: gm_prep może liczyć wątek w tle (bez OpenGL), a gm_prep_upload wysyła potem gotowe w wątku gry. */
+typedef struct { Vert *v; uint32_t *ix, *ox, *slot; uint8_t *cl; int cap, nt, cnt[3], keep; uint32_t nu; float b0[3], b1[3]; } GmPrep;
+int gm_prep(GmPrep *P, const MB *b, int from, int budget);
+GMesh gm_prep_upload(GmPrep *P);
+void gm_prep_free(GmPrep *P);
+/* poziom pośredni z pełnej siatki: wyrzuca trójkąty o polu < area albo węższe niż thin; mark: rosnące granice zakresów (w wierzchołkach), przeliczane na nowe */
+void mb_drop_small(MB *b, float area, float thin, int *mark, int nmark);
+/* to samo, ale drobne zostają na końcu siatki: zakres q to mark[q]..mark[q+1] (duże) i mark2[q]..mark2[q+1] (drobne), a same duże to początek siatki */
+void mb_split_small(MB *b, float area, float thin, int *mark, int *mark2, int nmark);
 void gm_update(GMesh *g, const MB *b); /* dynamiczne */
 void gm_free(GMesh *g);
 
@@ -234,6 +243,9 @@ void r_tag(const char *name);         /* grupa kolejnych rysowań w licznikach p
 int r_auto_level(int level, int lo, int hi);
 void r_set_quality_scale(int scale); /* skala z ustawień jakości = górna granica dynamicznej rozdzielczości */
 void r_draw(const GMesh *m, const M4 *model, uint32_t tint);
+/* Płynna podmiana (poziomy szczegółowości, ktoś pojawia się w głębi ulicy): następne rysowania pokazują część pikseli według stałego wzoru.
+ * k > 0: ułamek k nowej siatki, k < 0: reszta (1 - |k|) starej; razem wypełniają obraz bez dziur. 0 = zwykłe rysowanie. Cienie tego nie używają. */
+void r_fade(float k);
 void r_draw_range(const GMesh *m, int i0, int n); /* tylko indeksy i0 .. i0 + n (kx_world) */
 void r_draw_cut(const GMesh *m, int cut); /* siatka świata z gm_stream_upload: cut 0 = wszystko, 1 = bez drobiazgów < 5 cm, 2 = bez < 12 cm */
 /* Przezroczyste szkło: rysowane po całej scenie (r_glow_flush), od najdalszego; tint = barwa, alfa = krycie samej szyby.
@@ -282,7 +294,15 @@ void r_face_shapes(const int16_t *d, int nv, int nch, float ps, float ns);
 void r_face_layers(int wrinkle, int pores); /* warstwy tekstur: maski i rzeźba zmarszczek, pory skóry; -1 = brak */
 int r_face_ready(void); /* 0 także w przebiegu cieni: tam mimiki nie trzeba */
 void r_face(const float *w, int n, const float *wrinkle, float flush, float k);
-void r_glow(float x, float y, float z, float size, float r, float g, float b); /* addytywna poświata */
+/* Światła stałe na dworze (latarnie, neony, witryny): dowolnie dużo, bez przeskoków, każdy piksel liczy tylko te, które do niego sięgają.
+ * r_lamps co klatkę przed r_lights_commit i sceną: lista może obejmować całe miasto, gen zmienia się razem z nią, k = jasność całości (zmierzch; 0 = dzień, nic nie kosztuje).
+ * Jasność jak w fizyce: barwa / odległość^2, więc podłoga 2 jednostki pod lampą o barwie 8 dostaje 2. Światła ruchome (reflektory, wystrzały) dalej przez r_light i r_spot. */
+typedef struct { V3 p; float r /* zasięg */, cr, cg, cb; V3 d; float cosOut; /* oś stożka i jego brzeg; -1 = we wszystkie strony */ float far; /* z tej odległości od kamery światła już nie ma (do 180) */ } RLamp;
+void r_lamps(const RLamp *l, int n, unsigned gen, float k);
+void r_lamp_dim(const RLamp *l, int i, float k); /* mruganie: l = opis i-tego światła z listy */
+int r_lamps_near(void);
+void r_glow(float x, float y, float z, float size, float r, float g, float b); /* addytywna poświata: jasny środek i miękki, niewidoczny brzeg */
+void r_halo(float x, float y, float z, float R, float r, float g, float b); /* światło rozproszone w powietrzu wokół lampy: gaśnie jak 1/odległość, zero dopiero na brzegu R; im gęstsza mgła, tym jaśniej podawaj */
 void r_glow_flush(void);
 void r_rain(float intensity);
 void r_precip(float rain, float snow, float nearCut); /* deszcz i śnieg wokół kamery; nearCut: bez opadu bliżej niż tyle (wnętrze auta) */
@@ -345,7 +365,8 @@ void r_dry_box(float x, float z, float yaw, float hx, float hz, float y0, float 
 /* Pokoje w otwartym świecie: piętro domu to obrócona bryła z siatką światła R_ROOMN x R_ROOMN (wiersz po wierszu od -z, od -x): rgb = lampy, a = światło
  * dzienne z okien, oba jako pierwiastek (0..255 -> 0..1). W środku nie działa niebo, deszcz ani lampy z ulicy. Bryły zostają, dopóki się ich nie zmieni.
  * r_rooms_use(1) włącza szukanie pokoju przy rysowaniu tego, co może stać w środku (wnętrza, ludzie, rekwizyty); dla całego miasta lepiej je wyłączyć. */
-#define R_NROOM 12
+#define R_NROOM 26
+#define R_NLISTA 10  /* tyle pokoi naraz sprawdza jeden rysowany przedmiot */
 #define R_ROOMN 48
 #define R_ROOMOUT 8  /* wnęki przed drzwiami w jednym piętrze */
 #define R_NWNEK 16   /* wnęki najbliższe oku, o których wie shader */

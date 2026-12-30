@@ -173,6 +173,36 @@ int kxc_resolve(const KxColl *c, float *x, float *z, float r, unsigned mask) {
   return moved;
 }
 
+static int seg_box(const Shape *s, float x0, float z0, float x1, float z1, float cut) { /* 1 = odcinek przechodzi przez prostokąt, a żaden jego koniec w nim nie leży */
+  float hx = s->hx - cut, hz = s->hz - cut; if (hx <= 0 || hz <= 0) return 0;
+  float ax = x0 - s->x, az = z0 - s->z, bx = x1 - s->x, bz = z1 - s->z, px = ax * s->c - az * s->s, pz = ax * s->s + az * s->c, qx = bx * s->c - bz * s->s, qz = bx * s->s + bz * s->c;
+  if ((fabsf(px) < s->hx && fabsf(pz) < s->hz) || (fabsf(qx) < s->hx && fabsf(qz) < s->hz)) return 0;
+  float t0 = 0, t1 = 1, d[2] = {qx - px, qz - pz}, o[2] = {px, pz}, h[2] = {hx, hz};
+  for (int k = 0; k < 2; k++) {
+    if (fabsf(d[k]) < 1e-6f) { if (fabsf(o[k]) > h[k]) return 0; continue; }
+    float a = (-h[k] - o[k]) / d[k], b = (h[k] - o[k]) / d[k]; if (a > b) { float t = a; a = b; b = t; }
+    if (a > t0) t0 = a; if (b < t1) t1 = b; if (t0 > t1) return 0;
+  }
+  return 1;
+}
+int kxc_los(const KxColl *c, float x0, float z0, float x1, float z1, float cut) {
+  if (!c) return 1;
+  float ax = x0 * c->k, az = z0 * c->k, dx = x1 * c->k - ax, dz = z1 * c->k - az; int ix = (int)floorf(ax), iz = (int)floorf(az), ex = (int)floorf(ax + dx), ez = (int)floorf(az + dz), sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1;
+  float ux = fabsf(dx) > 1e-6f ? 1 / fabsf(dx) : 1e9f, uz = fabsf(dz) > 1e-6f ? 1 / fabsf(dz) : 1e9f, tx = (dx > 0 ? ix + 1 - ax : ax - ix) * ux, tz = (dz > 0 ? iz + 1 - az : az - iz) * uz; int last[4] = {-1, -1, -1, -1}, nl = 0;
+  for (int n = abs(ex - ix) + abs(ez - iz) + 1; n > 0; n--) {
+    if (ix >= 0 && iz >= 0 && ix < c->w && iz < c->h) for (int l = c->head[iz * c->w + ix]; l >= 0; l = c->ln[l].next) {
+      int id = c->ln[l].shape; const Shape *s = &c->sh[id]; if (!(s->mask & KXC_SIGHT) || !s->box || id == last[0] || id == last[1] || id == last[2] || id == last[3]) continue;
+      if (seg_box(s, x0, z0, x1, z1, cut)) return 0; last[nl++ & 3] = id;
+    }
+    if (tx < tz) { tx += ux; ix += sx; } else { tz += uz; iz += sz; }
+  }
+  return 1;
+}
+int kxc_los_wide(const KxColl *c, float x0, float z0, float x1, float z1, float cut, float w) {
+  if (kxc_los(c, x0, z0, x1, z1, cut)) return 1; float dx = x1 - x0, dz = z1 - z0, d = sqrtf(dx * dx + dz * dz); if (d < 1e-3f) return 1; dx *= w / d; dz *= w / d;
+  return kxc_los(c, x0, z0, x1 - dz, z1 + dx, cut) || kxc_los(c, x0, z0, x1 + dz, z1 - dx, cut);
+}
+
 static int ray_free(const KxColl *c, float x, float z, float vx, float vz, float r, float look, unsigned mask) {
   return !kxc_overlap(c, x + vx * look, z + vz * look, r, mask) && !kxc_overlap(c, x + vx * look * 0.5f, z + vz * look * 0.5f, r, mask);
 }

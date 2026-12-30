@@ -44,7 +44,7 @@ static void snap(int i, int car, V3 dir, float sp) {
   Brk *b = &bk[i]; const BrkSpec *s = &BS[b->kind]; Car *c = &cars[car];
   float d = sqrtf((b->x - W.px) * (b->x - W.px) + (b->z - W.pz) * (b->z - W.pz));
   b->day = (short)H.day; ngone++; kxc_enable(bcol, b->x, b->z, 0); town_rebuild(b->x, b->z);
-  int lit = b->kind == BRK_LAMP && g_nightK > 0.05f; if (b->kind == BRK_LAMP) city_light_off(b->x, b->z);
+  city_lamps_dirty(); int lit = b->kind == BRK_LAMP && g_nightK > 0.05f; if (b->kind == BRK_LAMP) city_light_off(b->x, b->z);
   if (b->kind <= BRK_POLE) combat_burst(v3(b->x, b->y + (b->kind == BRK_POLE ? 0.5f : 0.4f), b->z), dir, 8, 0);
   if (lit) combat_burst(v3(b->x, b->y + 2.0f, b->z), dir, 14, 0);
   if (b->kind <= BRK_SIGNAL) combat_burst(v3(b->x, b->y + (lit || b->kind == BRK_LAMP ? 2.0f : 1.6f), b->z), dir, 10, 1);

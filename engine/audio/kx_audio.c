@@ -639,6 +639,25 @@ void kx_fx_noise(float *d, int n, float t0, float lpHz, float hpHz, float amp, f
     d[i] += (lp2 - hl) * e * amp;
   }
 }
+void kx_fx_horn(KxBuf *b, const KxHornSpec *s, const float *beat, int nb) {
+  float T = 0; for (int i = 0; i < nb; i++) T += beat[i]; float *d = kx_fx_new(b, T + 0.42f); KxHorn h; memset(&h, 0, sizeof h); h.s = *s; h.want = 1; h.cut = 4200; int seg = 0; float end = beat[0], lp = 0;
+  for (int i = 0; i < b->n; i++) { float t = i / (float)SR; while (seg < nb && t >= end) if (++seg < nb) end += beat[seg]; h.on = seg < nb && !(seg & 1); d[i] = kxmo_horn(&h); }
+  static const float E[3][2] = {{0.061f, 0.20f}, {0.109f, 0.12f}, {0.173f, 0.07f}}; float *q = (float *)malloc(sizeof(float) * (size_t)b->n); if (!q) return; for (int i = 0; i < b->n; i++) { lp += (d[i] - lp) * lp_coef(1300); q[i] = lp; }
+  for (int e = 0; e < 3; e++) { int o = (int)(E[e][0] * SR); for (int i = o; i < b->n; i++) d[i] += q[i - o] * E[e][1]; } free(q);
+}
+/* woda: szum w dwóch pasmach, które płyną w dół w miarę opadania fali; głośność faluje, bo struga rwie się na krople. Na końcu kilka bąbli o rosnącym tonie */
+void kx_fx_water(float *d, int n, float t0, float size, float amp, unsigned *r) {
+  int s0 = (int)(t0 * SR); float n1 = 0, n2 = 0, l1 = 0, b1 = 0, l2 = 0, b2 = 0, tr = 0, trS = 0, dec = 9.5f - 4.0f * size, att = 0.016f + 0.026f * size;
+  for (int i = s0; i < n; i++) {
+    float t = (i - s0) / (float)SR, u = t / att, e = (u < 1 ? u * u * (3 - 2 * u) : 1) * expf(-t * dec); if (t > att && e < 2e-4f) break;
+    if (((i - s0) & 63) == 0) tr = rnd_f(r); trS += (tr - trS) * 0.006f; float x = rnd_f(r), fall = expf(-t * 5.0f), kl = lp_coef(1100 + (1500 + 900 * size) * fall); n1 += (x - n1) * kl; n2 += (n1 - n2) * kl; x = n2 * 1.9f; /* bez syku: krople nie szeleszczą jak piasek */
+    float k1 = 2 * sinf(3.14159f * (430 + (680 + 260 * size) * fall) / SR), k2 = 2 * sinf(3.14159f * (900 + 1500 * fall) / SR); l1 += k1 * b1; b1 += k1 * (x - l1 - 1.10f * b1); l2 += k2 * b2; b2 += k2 * (x - l2 - 1.25f * b2);
+    d[i] += (b1 * 1.0f + b2 * (0.36f + 0.10f * size) * (1 - expf(-t * 40))) * e * (1 + 1.5f * trS) * amp;
+  }
+  int nb = 6 + (int)(8 * size); for (int k = 0; k < nb; k++) { /* bąble */
+    float a = (rnd_f(r) + 1) * 0.5f, f0 = 420 + 760 * (rnd_f(r) + 1) * 0.5f, tb = t0 + 0.09f + (0.20f + 0.35f * size) * a, ph = 0, am = amp * 0.045f * (1.2f - a); int s = (int)(tb * SR);
+    for (int i = s; i < n && i < s + SR / 18; i++) { float t = (i - s) / (float)SR; ph += f0 * (1 + 7 * t) / SR; d[i] += fsin(ph) * am * fminf(1, t / 0.003f) * expf(-t * 85); } }
+}
 /* głos "uh" — źródło piłokształtne przez dwa formanty */
 void kx_fx_grunt(float *d, int n, float t0, float f0, float dur, float amp, float F1, float F2, unsigned *r) {
   Reso a, b;
@@ -736,10 +755,10 @@ static void amb_event(void) {
   switch (ambKind) {
     case AMB_STREET:
       if (r < 0.35f) { A.trainT = SR * 9; }
-      else if (r < 0.75f) {
+      else if (r < 0.48f) { /* odległy klakson: rzadko i cicho */
         for (int i = 0; i < NPLAY; i++) if (!play[i].on && AMB_OK) {
           float pan = frand() * 1.4f - 0.7f;
-          play[i] = (Player){&sfxBuf[sfxHorn][0], 0, 0.85f + frand() * 0.3f, 0.05f + frand() * 0.04f, sqrtf(0.5f * (1 - pan)), sqrtf(0.5f * (1 + pan)), 1};
+          play[i] = (Player){&sfxBuf[sfxHorn][(int)(frand() * sfxNVar[sfxHorn]) % sfxNVar[sfxHorn]], 0, 0.88f + frand() * 0.2f, 0.025f + frand() * 0.02f, sqrtf(0.5f * (1 - pan)), sqrtf(0.5f * (1 + pan)), 1};
           break;
         }
       } else {
@@ -996,6 +1015,8 @@ void audio_motor(int slot, const KxMotorSpec *spec, const KxMotorIn *in) {
   if (m->c.gain < 0.001f) { m->c.rpm = in->rpm; m->c.load = in->load; m->c.cut = in->cut; m->c.gear = in->gear; }
   m->t = *in; m->used = 1;
 }
+static KxHorn horn;
+void audio_horn(const KxHornSpec *s, int on, float gain, float cut) { if (on && s) { horn.s = *s; horn.want = gain * s->gain; } if (cut > 0) horn.cut = cut; horn.keep = on ? SR / 8 : 0; }
 void audio_train(int slot, const KxTrainIn *in) {
   if (slot < 0 || slot >= KX_TRAINS) return;
   KxTrain *m = &trains[slot]; if (!in) { m->t.gain = 0; return; }
@@ -1064,7 +1085,7 @@ static void render_n(int16_t *out, int n) {
       float e = kxmo_sample(&motors[k]), pn = motors[k].c.pan += (motors[k].t.pan - motors[k].c.pan) * 0.001f;
       sfxL += e * (1 - 0.6f * fmaxf(0, pn)); sfxR += e * (1 + 0.6f * fminf(0, pn));
     }
-    float rd = kxmo_road(&road); sfxL += rd; sfxR += rd;
+    if (horn.keep > 0) horn.keep--; horn.on = horn.keep > 0; float rd = kxmo_road(&road) + kxmo_horn(&horn); sfxL += rd; sfxR += rd;
     for (int q = 0; q < KX_TRAINS; q++) { float s = kxmo_train(&trains[q]), p = trains[q].c.pan; sfxL += s * (1 - fmaxf(p, 0) * 0.7f); sfxR += s * (1 + fminf(p, 0) * 0.7f); }
     revFb += (revFbT - revFb) * 0.0001f;
     float send = (musL + musR) * 0.5f * musRev + (sfxL + sfxR) * 0.5f * (0.12f + 0.12f * ambSpace) + aS + (aL + aR) * 0.1f;

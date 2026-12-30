@@ -39,7 +39,14 @@ int mi_curb(int e, float s, int side) { int n = (int)(R->edge[e].len * 2) + 1; f
 static int busy(int e, float s, float lat) { int i = (int)(s * 2), n = (int)(R->edge[e].len * 2) + 1; return i < 0 || i >= n || (occ[occ0[e] + i] & (lat > 0 ? 1 : 2)); }
 
 void ul_mark(float x, float z, float hw) { float s, l; int e = kxr_near(R, x, z, 9, &s, &l); if (e >= 0) mark(e, s, l, hw); }
-void ul_gate(int e, float s, float lat, float hw) { if (fabsf(lat) > 1.5f) mark(e, s, lat, hw); else mark_gate(e, s, lat, hw); } /* lat ±1: tu się nie parkuje, ±2: zajęty chodnik */
+void ul_gate(int e, float s, float lat, float hw) { if (fabsf(lat) > 1.5f) mark(e, s, lat, hw); else { mark_gate(e, s, lat, hw); int a = (int)((s - hw) * 2), b = (int)((s + hw) * 2 + 1), n = (int)(R->edge[e].len * 2) + 1; for (int i = a < 0 ? 0 : a; i <= b && i < n; i++) occ[occ0[e] + i] |= lat > 0 ? 16 : 32; } } /* lat ±1: tu się nie parkuje (żółty krawężnik), ±2: zajęty chodnik */
+static void zatoki(void) { /* tam, gdzie nie wolno parkować, nie ma malowanej zatoki */
+  KxrNoPark *p = NULL; int n = 0, cap = 0;
+  for (int e = 0; e < R->nedge; e++) for (int k = 0; k < 2; k++) { int m = (int)(R->edge[e].len * 2) + 1, g = k ? 8 : 4, y = k ? 32 : 16; const u8 *o = occ + occ0[e];
+    for (int i = 0; i < m; i++) { if (!(o[i] & g)) continue; int j = i, yl = o[i] & y; while (j + 1 < m && (o[j + 1] & g) && (o[j + 1] & y) == yl) j++;
+      if (n == cap) { cap = cap ? cap * 2 : 1024; p = (KxrNoPark *)realloc(p, sizeof *p * (size_t)cap); } p[n++] = (KxrNoPark){(short)e, (signed char)(k ? -1 : 1), yl != 0, i * 0.5f, j * 0.5f + 0.5f}; i = j; } }
+  kxr_nopark(R, p, n); free(p);
+}
 int ul_busy(float x, float z, float hw, int gate) { /* gate: tylko wjazdy */
   float s, l; int e = kxr_near(R, x, z, 9, &s, &l); if (e < 0) return 0; int n = (int)(R->edge[e].len * 2) + 1, m = (l > 0 ? 4 : 8) | (gate ? 0 : l > 0 ? 1 : 2);
   for (float q = s - hw; q <= s + hw; q += 0.5f) { int i = (int)(q * 2); if (i >= 0 && i < n && (occ[occ0[e] + i] & m)) return 1; } return 0;
@@ -343,6 +350,7 @@ void ul_init(void) {
     for (int i = 0; i < n; i++) { const KxrIsle *I = &R->isle[i]; int b = 0; for (int k = 1; k < KXR_ISR; k++) if (I->r[k] > I->r[b]) b = k; float a = b * 2 * PI_F / KXR_ISR, q = I->mean > 1.7f ? I->r[b] * 0.55f : 0, x = I->x + cosf(a) * q, z = I->z + sinf(a) * q; add(q > 0 ? U_LAMP : U_CALL, q > 0 ? 1 : 4, x, mi_terrain(x, z), z, a, -1);
       if (q > 0) { x = I->x - cosf(a) * 0.5f; z = I->z - sinf(a) * 0.5f; add(U_TREE, 1, x, mi_terrain(x, z), z, 0, (int)(H32((int)x, (int)z, 5) >> 17)); } } }
   for (int e = 0; e < R->nedge; e++) edge_items(e);
+  zatoki();
   for (int i = 0; i < Mi->npark; i++) { const MPark *p = &Mi->park[i]; for (int k = -1; k <= 1; k += 2) { V3 q = ploc(p, k * (p->w * 0.5f - 0.35f), 0); add(U_LAMP, 0, q.x, q.y, q.z, p->yaw, -1); } V3 q = ploc(p, 2.9f, p->d * 0.5f - 0.5f); add(U_PARKSIGN, 0, q.x, q.y, q.z, p->yaw, i); }
   { const KxPaths *a = pk_paths(); for (int co = 0; co < 2; co++) for (int i = 0; a && i < Mi->nal; i++) kxpa_walk(a, i, co ? a->path[i].kind ? 8.5f : 12.0f : a->path[i].kind ? 12.0f : 17.0f, 0.5f, co ? 0.55f : 0.3f, park_rzecz, &co); }
   for (int z = 2; z < Mi->h - 2; z++) for (int x = 2; x < Mi->w - 2; x++) { /* ścieżki nad wodą poza parkami: ławki, latarnie, kosze */
@@ -453,7 +461,7 @@ void ul_build(float x0, float z0, float x1, float z1, int lev) {
     const UIt *u = &it[i]; int gone = lev < 2 && BRK[u->kind] >= 0 && brk_gone(u->x, u->z);
     if (u->kind == U_LAMP) {
       if (gone) continue;
-      if (!lev) { if (g_render) model_add(O, MD_LAMP, u->x, u->y, u->z, u->yaw, 1, 0); addlight(u->x, u->y + 2.05f, u->z, 3.4f, 2.5f, 1.45f, 7.5f, 3); }
+      if (!lev) { if (g_render) model_add(O, MD_LAMP, u->x, u->y, u->z, u->yaw, 1, 0); }
       else if (g_render && lev == 1) { mb_paint(0xFF2E3A34, L_PAINT); mb_cyl(O, v3(u->x, u->y, u->z), 0.05f, 0.035f, 1.9f, 4, 0); mb_paint(0xFFFFE6B0, L_WHITE); P_.emis = 1; P_.flags = VF_NIGHT; mb_sphere(O, v3(u->x, u->y + 2.05f, u->z), 0.13f, 0.15f, 0.13f, 5); }
       else if (g_render && u->sub) { mb_paint(0xFFFFE0A0, L_WHITE); P_.emis = 1; P_.flags = VF_NIGHT; for (int k = 0; k < 2; k++) { float a = k * 1.57f + 0.4f, r = 0.2f; V3 d = v3(cosf(a) * r, 0, sinf(a) * r); for (int q = -1; q <= 1; q += 2) { V3 p0 = v3(u->x - d.x * q, u->y + 1.9f, u->z - d.z * q), p1 = v3(u->x + d.x * q, u->y + 1.9f, u->z + d.z * q), q1 = p1, q0 = p0; q0.y += 0.34f; q1.y += 0.34f; mb_quad(O, p0, p1, q1, q0, 0, 0, 1, 1); } } }
       continue;
@@ -473,6 +481,12 @@ void ul_build(float x0, float z0, float x1, float z1, int lev) {
   }
   if (!g_render) return;
   if (lev < 2) for (int i = 0; i < Mi->npark; i++) { const MPark *p = &Mi->park[i]; if (p->x >= x0 && p->x < x1 && p->z >= z0 && p->z < z1) park_build(i, lev); }
+}
+/* latarnie całego miasta dla siatki świateł; przewrócone nie świecą */
+int ul_lamps(RLamp *o, int max) {
+  int n = 0; for (int i = 0; i < nit && n < max; i++) if (it[i].kind == U_LAMP && !brk_gone(it[i].x, it[i].z)) o[n++] = (RLamp){v3(it[i].x, it[i].y + 2.05f, it[i].z), 14.0f, 12.4f, 8.9f, 4.9f, v3(0, -1, 0), -0.80f, 175.0f};
+  if (n >= max) { static int raz; if (!raz++) fprintf(stderr, "ulica: latarni jest więcej niż miejsca na liście świateł (%d)\n", max); }
+  return n;
 }
 void ul_yard(int i, int lev) { if (g_render && lev < 2) yard(i, lev, NULL); }
 void ul_post_mesh(float x, float z) { /* zerwany słup jako osobna siatka: te same współrzędne, co w kwartale */

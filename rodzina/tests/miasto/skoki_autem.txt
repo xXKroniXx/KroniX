@@ -1,0 +1,1327 @@
+wait 10
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+debug time 12
+debug god
+debug wx clear
+debug warp chicago 1543.5 1240 1
+debug look 0 0
+wait 100
+debug pos 1543.50 1240.00
+wait 2
+debug pos 1543.50 1240.67
+wait 2
+debug pos 1543.50 1241.33
+wait 2
+debug pos 1543.50 1242.00
+wait 2
+debug pos 1543.50 1242.67
+wait 2
+debug pos 1543.50 1243.33
+wait 2
+debug pos 1543.50 1244.00
+wait 2
+debug pos 1543.50 1244.67
+wait 2
+debug pos 1543.50 1245.33
+wait 2
+debug pos 1543.50 1246.00
+wait 2
+debug pos 1543.50 1246.67
+wait 2
+debug pos 1543.50 1247.33
+wait 2
+debug pos 1543.50 1248.00
+wait 2
+debug pos 1543.50 1248.67
+wait 2
+debug pos 1543.50 1249.33
+wait 2
+debug pos 1543.50 1250.00
+wait 2
+debug pos 1543.50 1250.67
+wait 2
+debug pos 1543.50 1251.33
+wait 2
+debug pos 1543.50 1252.00
+wait 2
+debug pos 1543.50 1252.67
+wait 2
+debug pos 1543.50 1253.33
+wait 2
+debug pos 1543.50 1254.00
+wait 2
+debug pos 1543.50 1254.67
+wait 2
+debug pos 1543.50 1255.33
+wait 2
+debug pos 1543.50 1256.00
+wait 2
+debug pos 1543.50 1256.67
+wait 2
+debug pos 1543.50 1257.33
+wait 2
+debug pos 1543.50 1258.00
+wait 2
+debug pos 1543.50 1258.67
+wait 2
+debug pos 1543.50 1259.33
+wait 2
+debug pos 1543.50 1260.00
+wait 2
+debug pos 1543.50 1260.67
+wait 2
+debug pos 1543.50 1261.33
+wait 2
+debug pos 1543.50 1262.00
+wait 2
+debug pos 1543.50 1262.67
+wait 2
+debug pos 1543.50 1263.33
+wait 2
+debug pos 1543.50 1264.00
+wait 2
+debug pos 1543.50 1264.67
+wait 2
+debug pos 1543.50 1265.33
+wait 2
+debug pos 1543.50 1266.00
+wait 2
+debug pos 1543.50 1266.67
+wait 2
+debug pos 1543.50 1267.33
+wait 2
+debug pos 1543.50 1268.00
+wait 2
+debug pos 1543.50 1268.67
+wait 2
+debug pos 1543.50 1269.33
+wait 2
+debug pos 1543.50 1270.00
+wait 2
+debug pos 1543.50 1270.67
+wait 2
+debug pos 1543.50 1271.33
+wait 2
+debug pos 1543.50 1272.00
+wait 2
+debug pos 1543.50 1272.67
+wait 2
+debug pos 1543.50 1273.33
+wait 2
+debug pos 1543.50 1274.00
+wait 2
+debug pos 1543.50 1274.67
+wait 2
+debug pos 1543.50 1275.33
+wait 2
+debug pos 1543.50 1276.00
+wait 2
+debug pos 1543.50 1276.67
+wait 2
+debug pos 1543.50 1277.33
+wait 2
+debug pos 1543.50 1278.00
+wait 2
+debug pos 1543.50 1278.67
+wait 2
+debug pos 1543.50 1279.33
+wait 2
+debug pos 1543.50 1280.00
+wait 2
+debug pos 1543.50 1280.67
+wait 2
+debug pos 1543.50 1281.33
+wait 2
+debug pos 1543.50 1282.00
+wait 2
+debug pos 1543.50 1282.67
+wait 2
+debug pos 1543.50 1283.33
+wait 2
+debug pos 1543.50 1284.00
+wait 2
+debug pos 1543.50 1284.67
+wait 2
+debug pos 1543.50 1285.33
+wait 2
+debug pos 1543.50 1286.00
+wait 2
+debug pos 1543.50 1286.67
+wait 2
+debug pos 1543.50 1287.33
+wait 2
+debug pos 1543.50 1288.00
+wait 2
+debug pos 1543.50 1288.67
+wait 2
+debug pos 1543.50 1289.33
+wait 2
+debug pos 1543.50 1290.00
+wait 2
+debug pos 1543.50 1290.67
+wait 2
+debug pos 1543.50 1291.33
+wait 2
+debug pos 1543.50 1292.00
+wait 2
+debug pos 1543.50 1292.67
+wait 2
+debug pos 1543.50 1293.33
+wait 2
+debug pos 1543.50 1294.00
+wait 2
+debug pos 1543.50 1294.67
+wait 2
+debug pos 1543.50 1295.33
+wait 2
+debug pos 1543.50 1296.00
+wait 2
+debug pos 1543.50 1296.67
+wait 2
+debug pos 1543.50 1297.33
+wait 2
+debug pos 1543.50 1298.00
+wait 2
+debug pos 1543.50 1298.67
+wait 2
+debug pos 1543.50 1299.33
+wait 2
+debug pos 1543.50 1300.00
+wait 2
+debug pos 1543.50 1300.67
+wait 2
+debug pos 1543.50 1301.33
+wait 2
+debug pos 1543.50 1302.00
+wait 2
+debug pos 1543.50 1302.67
+wait 2
+debug pos 1543.50 1303.33
+wait 2
+debug pos 1543.50 1304.00
+wait 2
+debug pos 1543.50 1304.67
+wait 2
+debug pos 1543.50 1305.33
+wait 2
+debug pos 1543.50 1306.00
+wait 2
+debug pos 1543.50 1306.67
+wait 2
+debug pos 1543.50 1307.33
+wait 2
+debug pos 1543.50 1308.00
+wait 2
+debug pos 1543.50 1308.67
+wait 2
+debug pos 1543.50 1309.33
+wait 2
+debug pos 1543.50 1310.00
+wait 2
+debug pos 1543.50 1310.67
+wait 2
+debug pos 1543.50 1311.33
+wait 2
+debug pos 1543.50 1312.00
+wait 2
+debug pos 1543.50 1312.67
+wait 2
+debug pos 1543.50 1313.33
+wait 2
+debug pos 1543.50 1314.00
+wait 2
+debug pos 1543.50 1314.67
+wait 2
+debug pos 1543.50 1315.33
+wait 2
+debug pos 1543.50 1316.00
+wait 2
+debug pos 1543.50 1316.67
+wait 2
+debug pos 1543.50 1317.33
+wait 2
+debug pos 1543.50 1318.00
+wait 2
+debug pos 1543.50 1318.67
+wait 2
+debug pos 1543.50 1319.33
+wait 2
+debug pos 1543.50 1320.00
+wait 2
+debug pos 1543.50 1320.67
+wait 2
+debug pos 1543.50 1321.33
+wait 2
+debug pos 1543.50 1322.00
+wait 2
+debug pos 1543.50 1322.67
+wait 2
+debug pos 1543.50 1323.33
+wait 2
+debug pos 1543.50 1324.00
+wait 2
+debug pos 1543.50 1324.67
+wait 2
+debug pos 1543.50 1325.33
+wait 2
+debug pos 1543.50 1326.00
+wait 2
+debug pos 1543.50 1326.67
+wait 2
+debug pos 1543.50 1327.33
+wait 2
+debug pos 1543.50 1328.00
+wait 2
+debug pos 1543.50 1328.67
+wait 2
+debug pos 1543.50 1329.33
+wait 2
+debug pos 1543.50 1330.00
+wait 2
+debug pos 1543.50 1330.67
+wait 2
+debug pos 1543.50 1331.33
+wait 2
+debug pos 1543.50 1332.00
+wait 2
+debug pos 1543.50 1332.67
+wait 2
+debug pos 1543.50 1333.33
+wait 2
+debug pos 1543.50 1334.00
+wait 2
+debug pos 1543.50 1334.67
+wait 2
+debug pos 1543.50 1335.33
+wait 2
+debug pos 1543.50 1336.00
+wait 2
+debug pos 1543.50 1336.67
+wait 2
+debug pos 1543.50 1337.33
+wait 2
+debug pos 1543.50 1338.00
+wait 2
+debug pos 1543.50 1338.67
+wait 2
+debug pos 1543.50 1339.33
+wait 2
+debug pos 1543.50 1340.00
+wait 2
+debug pos 1543.50 1340.67
+wait 2
+debug pos 1543.50 1341.33
+wait 2
+debug pos 1543.50 1342.00
+wait 2
+debug pos 1543.50 1342.67
+wait 2
+debug pos 1543.50 1343.33
+wait 2
+debug pos 1543.50 1344.00
+wait 2
+debug pos 1543.50 1344.67
+wait 2
+debug pos 1543.50 1345.33
+wait 2
+debug pos 1543.50 1346.00
+wait 2
+debug pos 1543.50 1346.67
+wait 2
+debug pos 1543.50 1347.33
+wait 2
+debug pos 1543.50 1348.00
+wait 2
+debug pos 1543.50 1348.67
+wait 2
+debug pos 1543.50 1349.33
+wait 2
+debug pos 1543.50 1350.00
+wait 2
+debug pos 1543.50 1350.67
+wait 2
+debug pos 1543.50 1351.33
+wait 2
+debug pos 1543.50 1352.00
+wait 2
+debug pos 1543.50 1352.67
+wait 2
+debug pos 1543.50 1353.33
+wait 2
+debug pos 1543.50 1354.00
+wait 2
+debug pos 1543.50 1354.67
+wait 2
+debug pos 1543.50 1355.33
+wait 2
+debug pos 1543.50 1356.00
+wait 2
+debug pos 1543.50 1356.67
+wait 2
+debug pos 1543.50 1357.33
+wait 2
+debug pos 1543.50 1358.00
+wait 2
+debug pos 1543.50 1358.67
+wait 2
+debug pos 1543.50 1359.33
+wait 2
+debug pos 1543.50 1360.00
+wait 2
+debug pos 1543.50 1360.67
+wait 2
+debug pos 1543.50 1361.33
+wait 2
+debug pos 1543.50 1362.00
+wait 2
+debug pos 1543.50 1362.67
+wait 2
+debug pos 1543.50 1363.33
+wait 2
+debug pos 1543.50 1364.00
+wait 2
+debug pos 1543.50 1364.67
+wait 2
+debug pos 1543.50 1365.33
+wait 2
+debug pos 1543.50 1366.00
+wait 2
+debug pos 1543.50 1366.67
+wait 2
+debug pos 1543.50 1367.33
+wait 2
+debug pos 1543.50 1368.00
+wait 2
+debug pos 1543.50 1368.67
+wait 2
+debug pos 1543.50 1369.33
+wait 2
+debug pos 1543.50 1370.00
+wait 2
+debug pos 1543.50 1370.67
+wait 2
+debug pos 1543.50 1371.33
+wait 2
+debug pos 1543.50 1372.00
+wait 2
+debug pos 1543.50 1372.67
+wait 2
+debug pos 1543.50 1373.33
+wait 2
+debug pos 1543.50 1374.00
+wait 2
+debug pos 1543.50 1374.67
+wait 2
+debug pos 1543.50 1375.33
+wait 2
+debug pos 1543.50 1376.00
+wait 2
+debug pos 1543.50 1376.67
+wait 2
+debug pos 1543.50 1377.33
+wait 2
+debug pos 1543.50 1378.00
+wait 2
+debug pos 1543.50 1378.67
+wait 2
+debug pos 1543.50 1379.33
+wait 2
+debug pos 1543.50 1380.00
+wait 2
+debug pos 1543.50 1380.67
+wait 2
+debug pos 1543.50 1381.33
+wait 2
+debug pos 1543.50 1382.00
+wait 2
+debug pos 1543.50 1382.67
+wait 2
+debug pos 1543.50 1383.33
+wait 2
+debug pos 1543.50 1384.00
+wait 2
+debug pos 1543.50 1384.67
+wait 2
+debug pos 1543.50 1385.33
+wait 2
+debug pos 1543.50 1386.00
+wait 2
+debug pos 1543.50 1386.67
+wait 2
+debug pos 1543.50 1387.33
+wait 2
+debug pos 1543.50 1388.00
+wait 2
+debug pos 1543.50 1388.67
+wait 2
+debug pos 1543.50 1389.33
+wait 2
+debug pos 1543.50 1390.00
+wait 2
+debug pos 1543.50 1390.67
+wait 2
+debug pos 1543.50 1391.33
+wait 2
+debug pos 1543.50 1392.00
+wait 2
+debug pos 1543.50 1392.67
+wait 2
+debug pos 1543.50 1393.33
+wait 2
+debug pos 1543.50 1394.00
+wait 2
+debug pos 1543.50 1394.67
+wait 2
+debug pos 1543.50 1395.33
+wait 2
+debug pos 1543.50 1396.00
+wait 2
+debug pos 1543.50 1396.67
+wait 2
+debug pos 1543.50 1397.33
+wait 2
+debug pos 1543.50 1398.00
+wait 2
+debug pos 1543.50 1398.67
+wait 2
+debug pos 1543.50 1399.33
+wait 2
+debug pos 1543.50 1400.00
+wait 2
+debug pos 1543.50 1400.67
+wait 2
+debug pos 1543.50 1401.33
+wait 2
+debug pos 1543.50 1402.00
+wait 2
+debug pos 1543.50 1402.67
+wait 2
+debug pos 1543.50 1403.33
+wait 2
+debug pos 1543.50 1404.00
+wait 2
+debug pos 1543.50 1404.67
+wait 2
+debug pos 1543.50 1405.33
+wait 2
+debug pos 1543.50 1406.00
+wait 2
+debug pos 1543.50 1406.67
+wait 2
+debug pos 1543.50 1407.33
+wait 2
+debug pos 1543.50 1408.00
+wait 2
+debug pos 1543.50 1408.67
+wait 2
+debug pos 1543.50 1409.33
+wait 2
+debug pos 1543.50 1410.00
+wait 2
+debug pos 1543.50 1410.67
+wait 2
+debug pos 1543.50 1411.33
+wait 2
+debug pos 1543.50 1412.00
+wait 2
+debug pos 1543.50 1412.67
+wait 2
+debug pos 1543.50 1413.33
+wait 2
+debug pos 1543.50 1414.00
+wait 2
+debug pos 1543.50 1414.67
+wait 2
+debug pos 1543.50 1415.33
+wait 2
+debug pos 1543.50 1416.00
+wait 2
+debug pos 1543.50 1416.67
+wait 2
+debug pos 1543.50 1417.33
+wait 2
+debug pos 1543.50 1418.00
+wait 2
+debug pos 1543.50 1418.67
+wait 2
+debug pos 1543.50 1419.33
+wait 2
+debug pos 1543.50 1420.00
+wait 2
+debug pos 1543.50 1420.67
+wait 2
+debug pos 1543.50 1421.33
+wait 2
+debug pos 1543.50 1422.00
+wait 2
+debug pos 1543.50 1422.67
+wait 2
+debug pos 1543.50 1423.33
+wait 2
+debug pos 1543.50 1424.00
+wait 2
+debug pos 1543.50 1424.67
+wait 2
+debug pos 1543.50 1425.33
+wait 2
+debug pos 1543.50 1426.00
+wait 2
+debug pos 1543.50 1426.67
+wait 2
+debug pos 1543.50 1427.33
+wait 2
+debug pos 1543.50 1428.00
+wait 2
+debug pos 1543.50 1428.67
+wait 2
+debug pos 1543.50 1429.33
+wait 2
+debug pos 1543.50 1430.00
+wait 2
+debug pos 1543.50 1430.67
+wait 2
+debug pos 1543.50 1431.33
+wait 2
+debug pos 1543.50 1432.00
+wait 2
+debug pos 1543.50 1432.67
+wait 2
+debug pos 1543.50 1433.33
+wait 2
+debug pos 1543.50 1434.00
+wait 2
+debug pos 1543.50 1434.67
+wait 2
+debug pos 1543.50 1435.33
+wait 2
+debug pos 1543.50 1436.00
+wait 2
+debug pos 1543.50 1436.67
+wait 2
+debug pos 1543.50 1437.33
+wait 2
+debug pos 1543.50 1438.00
+wait 2
+debug pos 1543.50 1438.67
+wait 2
+debug pos 1543.50 1439.33
+wait 2
+debug pos 1543.50 1440.00
+wait 2
+debug pos 1543.50 1440.67
+wait 2
+debug pos 1543.50 1441.33
+wait 2
+debug pos 1543.50 1442.00
+wait 2
+debug pos 1543.50 1442.67
+wait 2
+debug pos 1543.50 1443.33
+wait 2
+debug pos 1543.50 1444.00
+wait 2
+debug pos 1543.50 1444.67
+wait 2
+debug pos 1543.50 1445.33
+wait 2
+debug pos 1543.50 1446.00
+wait 2
+debug pos 1543.50 1446.67
+wait 2
+debug pos 1543.50 1447.33
+wait 2
+debug pos 1543.50 1448.00
+wait 2
+debug pos 1543.50 1448.67
+wait 2
+debug pos 1543.50 1449.33
+wait 2
+debug pos 1543.50 1450.00
+wait 2
+debug pos 1543.50 1450.67
+wait 2
+debug pos 1543.50 1451.33
+wait 2
+debug pos 1543.50 1452.00
+wait 2
+debug pos 1543.50 1452.67
+wait 2
+debug pos 1543.50 1453.33
+wait 2
+debug pos 1543.50 1454.00
+wait 2
+debug pos 1543.50 1454.67
+wait 2
+debug pos 1543.50 1455.33
+wait 2
+debug pos 1543.50 1456.00
+wait 2
+debug pos 1543.50 1456.67
+wait 2
+debug pos 1543.50 1457.33
+wait 2
+debug pos 1543.50 1458.00
+wait 2
+debug pos 1543.50 1458.67
+wait 2
+debug pos 1543.50 1459.33
+wait 2
+debug pos 1543.50 1460.00
+wait 2
+debug pos 1543.50 1460.67
+wait 2
+debug pos 1543.50 1461.33
+wait 2
+debug pos 1543.50 1462.00
+wait 2
+debug pos 1543.50 1462.67
+wait 2
+debug pos 1543.50 1463.33
+wait 2
+debug pos 1543.50 1464.00
+wait 2
+debug pos 1543.50 1464.67
+wait 2
+debug pos 1543.50 1465.33
+wait 2
+debug pos 1543.50 1466.00
+wait 2
+debug pos 1543.50 1466.67
+wait 2
+debug pos 1543.50 1467.33
+wait 2
+debug pos 1543.50 1468.00
+wait 2
+debug pos 1543.50 1468.67
+wait 2
+debug pos 1543.50 1469.33
+wait 2
+debug pos 1543.50 1470.00
+wait 2
+debug pos 1543.50 1470.67
+wait 2
+debug pos 1543.50 1471.33
+wait 2
+debug pos 1543.50 1472.00
+wait 2
+debug pos 1543.50 1472.67
+wait 2
+debug pos 1543.50 1473.33
+wait 2
+debug pos 1543.50 1474.00
+wait 2
+debug pos 1543.50 1474.67
+wait 2
+debug pos 1543.50 1475.33
+wait 2
+debug pos 1543.50 1476.00
+wait 2
+debug pos 1543.50 1476.67
+wait 2
+debug pos 1543.50 1477.33
+wait 2
+debug pos 1543.50 1478.00
+wait 2
+debug pos 1543.50 1478.67
+wait 2
+debug pos 1543.50 1479.33
+wait 2
+debug pos 1543.50 1480.00
+wait 2
+debug pos 1543.50 1480.67
+wait 2
+debug pos 1543.50 1481.33
+wait 2
+debug pos 1543.50 1482.00
+wait 2
+debug pos 1543.50 1482.67
+wait 2
+debug pos 1543.50 1483.33
+wait 2
+debug pos 1543.50 1484.00
+wait 2
+debug pos 1543.50 1484.67
+wait 2
+debug pos 1543.50 1485.33
+wait 2
+debug pos 1543.50 1486.00
+wait 2
+debug pos 1543.50 1486.67
+wait 2
+debug pos 1543.50 1487.33
+wait 2
+debug pos 1543.50 1488.00
+wait 2
+debug pos 1543.50 1488.67
+wait 2
+debug pos 1543.50 1489.33
+wait 2
+debug pos 1543.50 1490.00
+wait 2
+debug pos 1543.50 1490.67
+wait 2
+debug pos 1543.50 1491.33
+wait 2
+debug pos 1543.50 1492.00
+wait 2
+debug pos 1543.50 1492.67
+wait 2
+debug pos 1543.50 1493.33
+wait 2
+debug pos 1543.50 1494.00
+wait 2
+debug pos 1543.50 1494.67
+wait 2
+debug pos 1543.50 1495.33
+wait 2
+debug pos 1543.50 1496.00
+wait 2
+debug pos 1543.50 1496.67
+wait 2
+debug pos 1543.50 1497.33
+wait 2
+debug pos 1543.50 1498.00
+wait 2
+debug pos 1543.50 1498.67
+wait 2
+debug pos 1543.50 1499.33
+wait 2
+debug pos 1543.50 1500.00
+wait 2
+debug pos 1543.50 1500.67
+wait 2
+debug pos 1543.50 1501.33
+wait 2
+debug pos 1543.50 1502.00
+wait 2
+debug pos 1543.50 1502.67
+wait 2
+debug pos 1543.50 1503.33
+wait 2
+debug pos 1543.50 1504.00
+wait 2
+debug pos 1543.50 1504.67
+wait 2
+debug pos 1543.50 1505.33
+wait 2
+debug pos 1543.50 1506.00
+wait 2
+debug pos 1543.50 1506.67
+wait 2
+debug pos 1543.50 1507.33
+wait 2
+debug pos 1543.50 1508.00
+wait 2
+debug pos 1543.50 1508.67
+wait 2
+debug pos 1543.50 1509.33
+wait 2
+debug pos 1543.50 1510.00
+wait 2
+debug pos 1543.50 1510.67
+wait 2
+debug pos 1543.50 1511.33
+wait 2
+debug pos 1543.50 1512.00
+wait 2
+debug pos 1543.50 1512.67
+wait 2
+debug pos 1543.50 1513.33
+wait 2
+debug pos 1543.50 1514.00
+wait 2
+debug pos 1543.50 1514.67
+wait 2
+debug pos 1543.50 1515.33
+wait 2
+debug pos 1543.50 1516.00
+wait 2
+debug pos 1543.50 1516.67
+wait 2
+debug pos 1543.50 1517.33
+wait 2
+debug pos 1543.50 1518.00
+wait 2
+debug pos 1543.50 1518.67
+wait 2
+debug pos 1543.50 1519.33
+wait 2
+debug pos 1543.50 1520.00
+wait 2
+debug pos 1543.50 1520.67
+wait 2
+debug pos 1543.50 1521.33
+wait 2
+debug pos 1543.50 1522.00
+wait 2
+debug pos 1543.50 1522.67
+wait 2
+debug pos 1543.50 1523.33
+wait 2
+debug pos 1543.50 1524.00
+wait 2
+debug pos 1543.50 1524.67
+wait 2
+debug pos 1543.50 1525.33
+wait 2
+debug pos 1543.50 1526.00
+wait 2
+debug pos 1543.50 1526.67
+wait 2
+debug pos 1543.50 1527.33
+wait 2
+debug pos 1543.50 1528.00
+wait 2
+debug pos 1543.50 1528.67
+wait 2
+debug pos 1543.50 1529.33
+wait 2
+debug pos 1543.50 1530.00
+wait 2
+debug pos 1543.50 1530.67
+wait 2
+debug pos 1543.50 1531.33
+wait 2
+debug pos 1543.50 1532.00
+wait 2
+debug pos 1543.50 1532.67
+wait 2
+debug pos 1543.50 1533.33
+wait 2
+debug pos 1543.50 1534.00
+wait 2
+debug pos 1543.50 1534.67
+wait 2
+debug pos 1543.50 1535.33
+wait 2
+debug pos 1543.50 1536.00
+wait 2
+debug pos 1543.50 1536.67
+wait 2
+debug pos 1543.50 1537.33
+wait 2
+debug pos 1543.50 1538.00
+wait 2
+debug pos 1543.50 1538.67
+wait 2
+debug pos 1543.50 1539.33
+wait 2
+debug pos 1543.50 1540.00
+wait 2
+debug pos 1543.50 1540.67
+wait 2
+debug pos 1543.50 1541.33
+wait 2
+debug pos 1543.50 1542.00
+wait 2
+debug pos 1543.50 1542.67
+wait 2
+debug pos 1543.50 1543.33
+wait 2
+debug pos 1543.50 1544.00
+wait 2
+debug pos 1543.50 1544.67
+wait 2
+debug pos 1543.50 1545.33
+wait 2
+debug pos 1543.50 1546.00
+wait 2
+debug pos 1543.50 1546.67
+wait 2
+debug pos 1543.50 1547.33
+wait 2
+debug pos 1543.50 1548.00
+wait 2
+debug pos 1543.50 1548.67
+wait 2
+debug pos 1543.50 1549.33
+wait 2
+debug pos 1543.50 1550.00
+wait 2
+debug pos 1543.50 1550.67
+wait 2
+debug pos 1543.50 1551.33
+wait 2
+debug pos 1543.50 1552.00
+wait 2
+debug pos 1543.50 1552.67
+wait 2
+debug pos 1543.50 1553.33
+wait 2
+debug pos 1543.50 1554.00
+wait 2
+debug pos 1543.50 1554.67
+wait 2
+debug pos 1543.50 1555.33
+wait 2
+debug pos 1543.50 1556.00
+wait 2
+debug pos 1543.50 1556.67
+wait 2
+debug pos 1543.50 1557.33
+wait 2
+debug pos 1543.50 1558.00
+wait 2
+debug pos 1543.50 1558.67
+wait 2
+debug pos 1543.50 1559.33
+wait 2
+debug pos 1543.50 1560.00
+wait 2
+debug pos 1543.50 1560.67
+wait 2
+debug pos 1543.50 1561.33
+wait 2
+debug pos 1543.50 1562.00
+wait 2
+debug pos 1543.50 1562.67
+wait 2
+debug pos 1543.50 1563.33
+wait 2
+debug pos 1543.50 1564.00
+wait 2
+debug pos 1543.50 1564.67
+wait 2
+debug pos 1543.50 1565.33
+wait 2
+debug pos 1543.50 1566.00
+wait 2
+debug pos 1543.50 1566.67
+wait 2
+debug pos 1543.50 1567.33
+wait 2
+debug pos 1543.50 1568.00
+wait 2
+debug pos 1543.50 1568.67
+wait 2
+debug pos 1543.50 1569.33
+wait 2
+debug pos 1543.50 1570.00
+wait 2
+debug pos 1543.50 1570.67
+wait 2
+debug pos 1543.50 1571.33
+wait 2
+debug pos 1543.50 1572.00
+wait 2
+debug pos 1543.50 1572.67
+wait 2
+debug pos 1543.50 1573.33
+wait 2
+debug pos 1543.50 1574.00
+wait 2
+debug pos 1543.50 1574.67
+wait 2
+debug pos 1543.50 1575.33
+wait 2
+debug pos 1543.50 1576.00
+wait 2
+debug pos 1543.50 1576.67
+wait 2
+debug pos 1543.50 1577.33
+wait 2
+debug pos 1543.50 1578.00
+wait 2
+debug pos 1543.50 1578.67
+wait 2
+debug pos 1543.50 1579.33
+wait 2
+debug pos 1543.50 1580.00
+wait 2
+debug pos 1543.50 1580.67
+wait 2
+debug pos 1543.50 1581.33
+wait 2
+debug pos 1543.50 1582.00
+wait 2
+debug pos 1543.50 1582.67
+wait 2
+debug pos 1543.50 1583.33
+wait 2
+debug pos 1543.50 1584.00
+wait 2
+debug pos 1543.50 1584.67
+wait 2
+debug pos 1543.50 1585.33
+wait 2
+debug pos 1543.50 1586.00
+wait 2
+debug pos 1543.50 1586.67
+wait 2
+debug pos 1543.50 1587.33
+wait 2
+debug pos 1543.50 1588.00
+wait 2
+debug pos 1543.50 1588.67
+wait 2
+debug pos 1543.50 1589.33
+wait 2
+debug pos 1543.50 1590.00
+wait 2
+debug pos 1543.50 1590.67
+wait 2
+debug pos 1543.50 1591.33
+wait 2
+debug pos 1543.50 1592.00
+wait 2
+debug pos 1543.50 1592.67
+wait 2
+debug pos 1543.50 1593.33
+wait 2
+debug pos 1543.50 1594.00
+wait 2
+debug pos 1543.50 1594.67
+wait 2
+debug pos 1543.50 1595.33
+wait 2
+debug pos 1543.50 1596.00
+wait 2
+debug pos 1543.50 1596.67
+wait 2
+debug pos 1543.50 1597.33
+wait 2
+debug pos 1543.50 1598.00
+wait 2
+debug pos 1543.50 1598.67
+wait 2
+debug pos 1543.50 1599.33
+wait 2
+debug pos 1543.50 1600.00
+wait 2
+debug pos 1543.50 1600.67
+wait 2
+debug pos 1543.50 1601.33
+wait 2
+debug pos 1543.50 1602.00
+wait 2
+debug pos 1543.50 1602.67
+wait 2
+debug pos 1543.50 1603.33
+wait 2
+debug pos 1543.50 1604.00
+wait 2
+debug pos 1543.50 1604.67
+wait 2
+debug pos 1543.50 1605.33
+wait 2
+debug pos 1543.50 1606.00
+wait 2
+debug pos 1543.50 1606.67
+wait 2
+debug pos 1543.50 1607.33
+wait 2
+debug pos 1543.50 1608.00
+wait 2
+debug pos 1543.50 1608.67
+wait 2
+debug pos 1543.50 1609.33
+wait 2
+debug pos 1543.50 1610.00
+wait 2
+debug pos 1543.50 1610.67
+wait 2
+debug pos 1543.50 1611.33
+wait 2
+debug pos 1543.50 1612.00
+wait 2
+debug pos 1543.50 1612.67
+wait 2
+debug pos 1543.50 1613.33
+wait 2
+debug pos 1543.50 1614.00
+wait 2
+debug pos 1543.50 1614.67
+wait 2
+debug pos 1543.50 1615.33
+wait 2
+debug pos 1543.50 1616.00
+wait 2
+debug pos 1543.50 1616.67
+wait 2
+debug pos 1543.50 1617.33
+wait 2
+debug pos 1543.50 1618.00
+wait 2
+debug pos 1543.50 1618.67
+wait 2
+debug pos 1543.50 1619.33
+wait 2
+debug pos 1543.50 1620.00
+wait 2
+debug pos 1543.50 1620.67
+wait 2
+debug pos 1543.50 1621.33
+wait 2
+debug pos 1543.50 1622.00
+wait 2
+debug pos 1543.50 1622.67
+wait 2
+debug pos 1543.50 1623.33
+wait 2
+debug pos 1543.50 1624.00
+wait 2
+debug pos 1543.50 1624.67
+wait 2
+debug pos 1543.50 1625.33
+wait 2
+debug pos 1543.50 1626.00
+wait 2
+debug pos 1543.50 1626.67
+wait 2
+debug pos 1543.50 1627.33
+wait 2
+debug pos 1543.50 1628.00
+wait 2
+debug pos 1543.50 1628.67
+wait 2
+debug pos 1543.50 1629.33
+wait 2
+debug pos 1543.50 1630.00
+wait 2
+debug pos 1543.50 1630.67
+wait 2
+debug pos 1543.50 1631.33
+wait 2
+debug pos 1543.50 1632.00
+wait 2
+debug pos 1543.50 1632.67
+wait 2
+debug pos 1543.50 1633.33
+wait 2
+debug pos 1543.50 1634.00
+wait 2
+debug pos 1543.50 1634.67
+wait 2
+debug pos 1543.50 1635.33
+wait 2
+debug pos 1543.50 1636.00
+wait 2
+debug pos 1543.50 1636.67
+wait 2
+debug pos 1543.50 1637.33
+wait 2
+debug pos 1543.50 1638.00
+wait 2
+debug pos 1543.50 1638.67
+wait 2
+debug pos 1543.50 1639.33
+wait 2
+debug pos 1543.50 1640.00
+wait 2
+debug pos 1543.50 1640.67
+wait 2
+debug pos 1543.50 1641.33
+wait 2
+debug pos 1543.50 1642.00
+wait 2
+debug pos 1543.50 1642.67
+wait 2
+debug pos 1543.50 1643.33
+wait 2
+debug pos 1543.50 1644.00
+wait 2
+debug pos 1543.50 1644.67
+wait 2
+debug pos 1543.50 1645.33
+wait 2
+debug pos 1543.50 1646.00
+wait 2
+debug pos 1543.50 1646.67
+wait 2
+debug pos 1543.50 1647.33
+wait 2
+debug pos 1543.50 1648.00
+wait 2
+debug pos 1543.50 1648.67
+wait 2
+debug pos 1543.50 1649.33
+wait 2
+debug pos 1543.50 1650.00
+wait 2
+debug pos 1543.50 1650.67
+wait 2
+debug pos 1543.50 1651.33
+wait 2
+debug pos 1543.50 1652.00
+wait 2
+debug pos 1543.50 1652.67
+wait 2
+debug pos 1543.50 1653.33
+wait 2
+debug pos 1543.50 1654.00
+wait 2
+debug pos 1543.50 1654.67
+wait 2
+debug pos 1543.50 1655.33
+wait 2
+debug pos 1543.50 1656.00
+wait 2
+debug pos 1543.50 1656.67
+wait 2
+debug pos 1543.50 1657.33
+wait 2
+debug pos 1543.50 1658.00
+wait 2
+debug pos 1543.50 1658.67
+wait 2
+debug pos 1543.50 1659.33
+wait 2
+debug pos 1543.50 1660.00
+wait 2
+debug pos 1543.50 1660.67
+wait 2
+debug pos 1543.50 1661.33
+wait 2
+debug pos 1543.50 1662.00
+wait 2
+debug pos 1543.50 1662.67
+wait 2
+debug pos 1543.50 1663.33
+wait 2
+debug pos 1543.50 1664.00
+wait 2
+debug pos 1543.50 1664.67
+wait 2
+debug pos 1543.50 1665.33
+wait 2
+debug pos 1543.50 1666.00
+wait 2
+debug pos 1543.50 1666.67
+wait 2
+debug pos 1543.50 1667.33
+wait 2
+debug pos 1543.50 1668.00
+wait 2
+debug pos 1543.50 1668.67
+wait 2
+debug pos 1543.50 1669.33
+wait 2
+debug pos 1543.50 1670.00
+wait 2
+debug pos 1543.50 1670.67
+wait 2
+debug pos 1543.50 1671.33
+wait 2
+debug pos 1543.50 1672.00
+wait 2
+debug pos 1543.50 1672.67
+wait 2
+debug pos 1543.50 1673.33
+wait 2
+debug pos 1543.50 1674.00
+wait 2
+debug pos 1543.50 1674.67
+wait 2
+debug pos 1543.50 1675.33
+wait 2
+debug pos 1543.50 1676.00
+wait 2
+debug pos 1543.50 1676.67
+wait 2
+debug pos 1543.50 1677.33
+wait 2
+wait 60
+quit

@@ -26,13 +26,13 @@ SHAPES = [
 def shapes():
     """(kształt, wierzchołek, 3): skóra głowy, a po niej rzęsy"""
     c = canon()
-    i = np.r_[c['idx'], c['lash']]
+    i = np.r_[c['hidx'], c['lash']]
     return np.array([sum(k * target(U + n) for n, k in s)[i] for s in SHAPES]) * body.S
 
 
 def main():
     c = canon()
-    i = np.r_[c['idx'], c['lash']]
+    i = np.r_[c['hidx'], c['lash']]
     D = shapes()
     T = tris(c['F'])
     P = c['P']
@@ -42,13 +42,14 @@ def main():
         q = P.copy(); q[i] += d
         N.append(vnormals(q, T)[i] - n0)
     N = np.array(N)
-    N[:, len(c['idx']):] = 0  # rzęsy: normalna bez zmian
+    N[:, len(c['hidx']):] = 0  # rzęsy: normalna bez zmian
+    N[:, np.isin(i, c['ring'])] = 0; D[:, np.isin(i, c['ring'])] = 0  # pierścień szyi należy też do tułowia, a on nie zna mimiki
     ps, ns = float(np.abs(D).max()), float(np.abs(N).max())
     a = np.concatenate([np.round(D / ps * 32767), np.round(N / ns * 32767)], 2)
     b = b'MIN1' + struct.pack('<IIff', len(i), len(D), ps, ns) + b''.join(put16(x) for x in a)
     z = zlib.compress(b, 9)
     open('../../assets/people/miny.bin', 'wb').write(struct.pack('<I', len(b)) + z)
-    print(f'{len(D)} kształtów, {len(i)} wierzchołków (skóra {len(c["idx"])}), zasięg {ps:.4f}, normalne {ns:.2f}, {len(z)/1e3:.0f} kB')
+    print(f'{len(D)} kształtów, {len(i)} wierzchołków (skóra {len(c["hidx"])}), zasięg {ps:.4f}, normalne {ns:.2f}, {len(z)/1e3:.0f} kB')
 
 
 if __name__ == '__main__':

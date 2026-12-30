@@ -1,0 +1,22 @@
+wait 10
+debug newgame
+autoplay 2
+untilidle
+autoplay 0
+debug time 13
+debug god
+debug wx clear
+debug warp chicago 2023.5 1194.7 1
+debug look 180 0
+wait 300
+keep run+up 1500
+wait 1500
+debug look 90 0
+keep run+up 1200
+wait 1200
+debug look 200 0
+keep up 900
+wait 900
+debug look 300 0
+wait 600
+quit

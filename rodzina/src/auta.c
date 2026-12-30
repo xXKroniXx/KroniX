@@ -178,10 +178,11 @@ void splash_at(float x, float y, float z, float vx, float vz, float k) {
 }
 int car_roofless(int i) { return i >= 0 && i < ncars && car_open(cars[i].type); }
 static void wheel_water(int i, Car *c, KxBody *b, int k, V3 w, float sp, float wet) {
-  static unsigned char in[MAXCARS][4]; float p = wet > 0.2f && w.y < 0.4f ? r_puddle_at(w.x, w.z) : 0; if (sp < 1.2f || wet < 0.2f) { in[i][k] = 0; return; }
-  float side = k & 1 ? 1 : -1, rx = -fwdz(c->ang) * side, rz = fwdx(c->ang) * side, f = fminf(1, sp / 13), bx = b->v.x, bz = b->v.z; int now = p > 0.35f;
+  static unsigned char in[MAXCARS][4]; float p = wet > 0.2f && w.y < 0.4f ? r_puddle_at(w.x, w.z) : 0; static int cisza[MAXCARS]; if (sp < 1.2f || wet < 0.2f) { in[i][k] = 0; return; }
+  float side = k & 1 ? 1 : -1, rx = -fwdz(c->ang) * side, rz = fwdx(c->ang) * side, f = fminf(1, sp / 13), bx = b->v.x, bz = b->v.z; int now = p > (in[i][k] ? 0.16f : 0.38f); /* brzeg kałuży faluje: wyjazd liczy się dopiero na suchym */
   if (now && !in[i][k]) { /* wjazd w kałużę: chlust na bok */
-    float d = sqrtf((w.x - W.px) * (w.x - W.px) + (w.z - W.pz) * (w.z - W.pz)); static int last = -99; if (sp > 2 && W.time - last > 9 && k < 2) { last = W.time; sfx_play_at(SFX_SPLASH, d * 0.5f + 3.0f * (1 - f)); }
+    float d = sqrtf((w.x - W.px) * (w.x - W.px) + (w.z - W.pz) * (w.z - W.pz)); static int last = -99; /* jeden chlust na wjazd osi, cichy przy wolnej jeździe; w swoim aucie słychać go spod podłogi */
+    if (sp > 2.5f && k < 2 && d < 26 && (W.time - cisza[i] > 38 || W.time < cisza[i]) && (W.time - last > 7 || W.time < last)) { last = cisza[i] = W.time; float g = (0.12f + 0.88f * f * f) * (i == car_player() ? 0.62f : 1 / (1 + 0.22f * d)), l = fmaxf(d, 0.5f); sfx_play_pan(SFX_PUDDLE, g, CLAMP(((w.x - W.px) * -cosf(W.yaw) + (w.z - W.pz) * sinf(W.yaw)) / l * 0.7f, -0.7f, 0.7f)); }
     for (int q = 0; q < 3 + (int)(f * 5); q++) { float r = rnd01(), s = (0.6f + 2.2f * f) * (0.5f + 0.7f * r); water_add(w, v3(bx * 0.42f + rx * s, 0.35f + (0.5f + 1.1f * f) * rnd01(), bz * 0.42f + rz * s), 0.34f + 0.22f * f, 0.05f + 0.07f * f, 0.26f + 0.16f * f, 0.58f); }
   } else if (now && (W.time + k) % 2 == 0) { float r = rnd01(), s = (0.4f + 1.8f * f) * (0.5f + 0.7f * r); water_add(w, v3(bx * 0.45f + rx * s, 0.25f + 1.0f * f * rnd01(), bz * 0.45f + rz * s), 0.32f + 0.2f * f, 0.04f + 0.06f * f, 0.18f + 0.18f * f, 0.55f); }
   in[i][k] = (unsigned char)now;

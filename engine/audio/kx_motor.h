@@ -30,6 +30,12 @@ typedef struct {
 } KxMotor;
 float kxmo_sample(KxMotor *m);
 
+/* klakson elektryczny: membrana w tubie. Dźwięk składa się z kilku harmonicznych pod łagodnym garbem tuby (okolice 900 Hz), bez piłokształtnego jazgotu:
+ * membrana rusza się miękko, dochodzi do tonu w parę setnych sekundy i po puszczeniu przycisku od razu cichnie. Dwie trąbki w tercji brzmią pełniej niż jedna. */
+typedef struct { float hz, ratio, bright, gain; } KxHornSpec; /* ton niższej trąbki [Hz], stosunek drugiej (1.26 tercja, 0 = jedna trąbka), jasność 0..1, głośność */
+typedef struct { KxHornSpec s; int on, tick, keep; float want, cut, pan, ph[2], e, t, jit, a[2][9], hp, hpx, l1, l2, cl; unsigned rng; } KxHorn;
+float kxmo_horn(KxHorn *h);
+
 /* opony, wiatr i nawierzchnia pod autem gracza */
 typedef struct { float skid, roll, rough, wet, wind, gain, cut; } KxRoadIn; /* poślizg 0..1, prędkość [m/s], szorstkość drogi 0..1, mokro 0..1, pęd powietrza 0..1 */
 typedef struct { KxRoadIn t, c; unsigned rng; float a1, a2, b1, b2, l1, l2, h1, w1, w2, f1, f2, lfo, flut, fl, o1, c1, c2, g1, g2; int tick; float cl, ch, co, cw; } KxRoad;

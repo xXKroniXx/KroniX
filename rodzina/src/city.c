@@ -2,6 +2,7 @@
  * światła, sklepy, miejsca do siedzenia, ruchome rekwizyty, kolizje. Wnętrze = jedna siatka statyczna;
  * duże miasto rysuje town.c (strumieniowanie kwartałów) i trzyma własny zestaw rejestrów. */
 #include "town_int.h"
+#include "miasto.h"
 #include "kx_prof.h"
 
 /* ---------------------------------------------------------------- kafelki */
@@ -92,7 +93,7 @@ typedef struct { float x, y, z, r, g, b, rad; int kind, tag; float phase; } CLig
 typedef struct { float x, z, nx, nz; int sign; } ShopSpot;
 typedef struct { int md; float x, y, z, yaw, scale, mass; V3 he; int body, tag; } DynProp; /* ruchome: przesuwa je fizyka (kx_phys) */
 typedef struct { float x, z, yaw, h; } Seat;
-#define MAXCL 2400
+#define MAXCL 6000
 #define MAXVENT 64
 #define MAXSHOP 1200
 #define MAXDYN 400
@@ -127,7 +128,8 @@ static CityReg regTown, *R = &rooms[0].reg;
 #define dyn R->dy
 #define ndyn R->ndy
 #define coll R->co
-static int curTag = -1, physReady;
+static int curTag = -1, physReady; static unsigned lampGen = 1; /* zmienia się z każdą zmianą spisu świateł */
+void city_lamps_dirty(void) { lampGen++; }
 static MB mb, mbg;
 static int interior;
 #define ROOM_K 1.5f /* ile razy kafel pomieszczenia jest większy niż metry świata */
@@ -147,17 +149,21 @@ static void fr_pt(float *x, float *y, float *z) { if (!Fr.on) return; float a = 
 static void fr_dir(float *x, float *z) { if (!Fr.on) return; float a = *x, b = *z; *x = a * Fr.c + b * Fr.s; *z = -a * Fr.s + b * Fr.c; }
 void addlight(float x, float y, float z, float r, float g, float b, float rad, int kind) {
   if (nclights >= MAXCL || curTag == TAG_MESHONLY) return;
-  fr_pt(&x, &y, &z);
-  clights[nclights++] = (CLight){x, y, z, r, g, b, rad, kind, curTag, (x * 3.7f + z * 1.3f)};
+  int far = curTag >= 0 && curTag >> 24; if (far && kind == 2) return; /* komórki poziomu 1 trzymają latarnie, neony i witryny, pełny szczegół ogień */
+  if (curTag >= 0 && !far && kind != 2 && Mp && Mp->city && Mi) return;
+  fr_pt(&x, &y, &z); lampGen++;
+  clights[nclights++] = (CLight){x, y, z, r, g, b, rad, kind, curTag, kind == 1 ? 0 : (x * 3.7f + z * 1.3f)};
 }
+void addneon(float x, float y, float z, float r, float g, float b, float rad, float phase) { int n = nclights; addlight(x, y, z, r, g, b, rad, 1); if (nclights > n) clights[n].phase = phase; } /* phase > 0: rurka przygasa seriami, tak samo jak trójkąty z VF_BLINK */
 void add_vent(float x, float z) {
-  if (R->nve >= MAXVENT || curTag == TAG_MESHONLY) return;
+  if (R->nve >= MAXVENT || curTag == TAG_MESHONLY || (curTag >= 0 && curTag >> 24)) return;
   fr_pt(&x, NULL, &z);
   R->ve[R->nve][0] = x; R->ve[R->nve][1] = z; R->ve[R->nve][2] = (float)curTag; R->nve++;
 }
-void city_light_off(float x, float z) { for (int i = 0; i < nclights;) if (fabsf(clights[i].x - x) + fabsf(clights[i].z - z) < 0.05f) clights[i] = clights[--nclights]; else i++; }
+void city_light_off(float x, float z) { lampGen++; for (int i = 0; i < nclights;) if (fabsf(clights[i].x - x) + fabsf(clights[i].z - z) < 0.05f) clights[i] = clights[--nclights]; else i++; }
 /* kwartał zwolniony: znikają jego światła, studzienki i rekwizyty (razem z bryłami) */
 void city_drop_tag(int tag) {
+  lampGen++;
   for (int i = 0; i < nclights;) if (clights[i].tag == tag) clights[i] = clights[--nclights]; else i++;
   for (int i = 0; i < R->nve;) if ((int)R->ve[i][2] == tag) { R->nve--; memcpy(R->ve[i], R->ve[R->nve], sizeof R->ve[0]); } else i++;
   for (int i = 0; i < R->ndr;) if (R->dr[i].tag == tag) R->dr[i] = R->dr[--R->ndr]; else i++;
@@ -179,7 +185,7 @@ static void fbox(const Face *f, float s0, float s1, float y0, float y1, float d0
 }
 
 void add_dyn(int md, float x, float y, float z, float yaw, float scale, V3 he, float mass) {
-  if (ndyn >= MAXDYN || curTag == TAG_MESHONLY) return;
+  if (ndyn >= MAXDYN || curTag == TAG_MESHONLY || (curTag >= 0 && curTag >> 24)) return;
   fr_pt(&x, &y, &z); if (Fr.on) yaw += Fr.yaw;
   dyn[ndyn++] = (DynProp){md, x, y, z, yaw, scale, mass, v3(he.x * scale * g_spaceK, he.y * scale, he.z * scale * g_spaceK), -1, curTag};
 }
@@ -260,7 +266,7 @@ int city_seat_near(float x, float z, float r) { /* najbliższe wolne siedzenie *
 }
 /* drzwi na fasadach (tylko w kwartałach wczytanych szczegółowo): skrzydło, które można naprawdę otworzyć */
 void add_door(const Face *f, float s0, float s1, float y0, float y1, float d, uint32_t col, int flip) {
-  if (curTag < 0 || R->ndr >= MAXDOOR) return;
+  if (curTag < 0 || curTag >> 24 || R->ndr >= MAXDOOR) return;
   V3 c = fp(f, (s0 + s1) * 0.5f, y0, d); float nx = f->nx, nz = f->nz; fr_pt(&c.x, &c.y, &c.z); fr_dir(&nx, &nz);
   R->dr[R->ndr++] = (DoorSpot){c.x, c.y, c.z, nx, nz, (s1 - s0) * 0.5f, y1 - y0, fmaxf(0, -d), col, flip, curTag};
 }
@@ -936,31 +942,51 @@ static void room_build(void) {
 void city_stream(float x, float z, int sync) { if (Mp && Mp->city) town_stream(x, z, sync); }
 
 /* ---------------------------------------------------------------- rysowanie */
+/* na dworze: latarnie, neony i witryny idą do siatki świateł silnika (r_lamps), wnętrza i ogień do zwykłych świateł */
+enum { MAXUL = 14000 }; /* latarnie całego miasta (dziś około 10,5 tys.) */
+static RLamp lampL[MAXCL + MAXUL]; static short lampCl[MAXCL + MAXUL]; static float lampF[MAXCL + MAXUL]; static int nlampL;
+static float neon_flick(float t, float p) { /* tak samo liczy shader (VF_BLINK): zepsuta rurka przygasa seriami, reszta świeci równo */
+  if (p <= 0) return 1; float q = t * 0.13f + p * 37.0f, f = q - floorf(q); if (f > 0.22f) return 1; float h = sinf(floorf(t * 11.0f + p * 91.0f) * 12.9898f) * 43758.547f; return h - floorf(h) > 0.45f ? 1.0f : 0.12f;
+}
+static void lamps_out(void) {
+  static unsigned gen; static const void *who; static int last;
+  if (gen != lampGen || who != (void *)R) {
+    gen = lampGen; who = R; nlampL = 0; last++;
+    for (int i = 0; i < nclights && nlampL < MAXCL; i++) {
+      const CLight *l = &clights[i]; if (l->kind == 2 || l->kind == 4) continue;
+      float k = l->kind == 3 ? 3.6f : l->kind == 1 ? 1.25f : 0.90f, r = l->kind == 3 ? 14.0f : fminf(l->rad * 1.9f, 9.0f);
+      lampCl[nlampL] = (short)i; lampF[nlampL] = 1; lampL[nlampL++] = (RLamp){v3(l->x, l->y, l->z), r, l->r * k, l->g * k, l->b * k, v3(0, -1, 0), l->kind == 3 ? -0.80f : -1, l->kind == 3 ? 175.0f : 112.0f};
+    }
+    if (Mi) nlampL += ul_lamps(lampL + nlampL, MAXUL);
+  }
+  r_lamps(lampL, nlampL, lampGen + (unsigned)last * 4096u, g_nightK * g_nightK * (3 - 2 * g_nightK));
+  if (g_nightK > 0.05f) for (int i = 0; i < nlampL && lampL[i].far < 170; i++) { const CLight *l = &clights[lampCl[i]]; if (l->kind != 1 || l->phase <= 0) continue; float k = neon_flick(g_time, l->phase); if (k != lampF[i]) { lampF[i] = k; r_lamp_dim(&lampL[i], i, k); } }
+}
 void city_lights(float time) {
+  if (!interior) lamps_out(); else r_lamps(NULL, 0, 0, 0);
   for (int i = 0; i < nclights; i++) {
     CLight *l = &clights[i];
-    if (l->kind == 4) continue; /* lampy ostrzegawcze: tylko poświata */
+    if (l->kind == 4 || (!interior && l->kind != 2)) continue; /* lampy ostrzegawcze: tylko poświata; reszta na dworze: siatka */
     float dx = l->x - g_camPos.x, dz = l->z - g_camPos.z;
     if (dx * dx + dz * dz > 48.0f * 48.0f) continue;
     float k = 1;
-    if (!interior && (l->kind == 1 || l->kind == 3 || l->kind == 5)) { /* latarnie, neony, iluminacje: tylko po zmroku */
-      k = g_nightK;
-      if (k < 0.02f) continue;
-    }
     if (l->kind == 2) k = 0.8f + 0.2f * sinf(time * 11 + l->phase) * sinf(time * 7.3f + l->phase * 2);
-    if (l->kind == 1) k = (fmodf(time * 0.37f + l->phase, 9.0f) < 0.12f) ? 0.2f : 1.0f; /* mrugający neon */
+    if (l->kind == 1) k = (fmodf(time * 0.37f + l->x * 3.7f, 9.0f) < 0.12f) ? 0.2f : 1.0f; /* mrugający neon */
     r_light(l->x, l->y, l->z, l->r * k, l->g * k, l->b * k, l->rad);
   }
 }
 void city_glows(void) {
+  if (!interior && g_nightK > 0.02f) { /* światło rozproszone w powietrzu: im wilgotniej i mgliściej, tym większa aureola */
+    float mg = CLAMP((60.0f / fmaxf(r_fog_far(), 20) - 0.10f) * 1.6f, 0, 1.2f), dens = g_nightK * (0.20f + 0.55f * mg + 0.30f * g_rainK), F = 78;
+    for (int i = 0; i < nlampL; i++) {
+      const RLamp *l = &lampL[i]; if (l->far < 170) continue; float dx = l->p.x - g_camPos.x, dz = l->p.z - g_camPos.z, d2 = dx * dx + dz * dz; if (d2 > F * F) continue; if (!r_visible_sphere(l->p.x, l->p.y, l->p.z, 1.6f)) continue;
+      float k = dens * CLAMP((F - sqrtf(d2)) * 0.05f, 0, 1) * 0.16f; r_halo(l->p.x, l->p.y, l->p.z, 1.7f, l->cr * k, l->cg * k, l->cb * k);
+    }
+  }
   for (int i = 0; i < nclights; i++) {
     CLight *l = &clights[i];
-    if (l->kind == 3) {
-      float nk = interior ? 1.0f : g_nightK;
-      if (nk > 0.02f) r_glow(l->x, l->y, l->z, 0.5f, l->r * 0.35f * nk, l->g * 0.35f * nk, l->b * 0.35f * nk);
-      if (nk > 0.05f) r_cone(l->x, l->y - 0.08f, l->z, 0.07f, 1.05f, l->y - 0.08f, l->r * 0.75f * nk, l->g * 0.75f * nk, l->b * 0.75f * nk);
-    }
-    if (l->kind == 1 && (interior || g_nightK > 0.05f)) { float nk = interior ? 1.0f : g_nightK; r_glow(l->x, l->y, l->z, 0.9f, l->r * 0.2f * nk, l->g * 0.2f * nk, l->b * 0.2f * nk); }
+    if (l->kind == 3 && interior) r_glow(l->x, l->y, l->z, 0.5f, l->r * 0.35f, l->g * 0.35f, l->b * 0.35f);
+    if (l->kind == 1 && interior) r_glow(l->x, l->y, l->z, 0.9f, l->r * 0.2f, l->g * 0.2f, l->b * 0.2f);
     if (l->kind == 4 && fmodf((float)g_time * 0.8f + l->phase, 1.0f) < 0.5f) r_glow(l->x, l->y, l->z, 1.0f + 1.2f * g_nightK, l->r * 0.5f, l->g * 0.5f, l->b * 0.5f);
   }
 }

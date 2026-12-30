@@ -47,6 +47,7 @@ static const char *FS_GRASS = /* dopisywane za wspólną częścią FS_WORLD */
   "  vec3 col = alb*amb + alb*uSunCol*sh*(nd + vec3(1.10, 1.25, 0.45)*bk*0.75*t);\n"
   "  if (uWet > 0.02) { vec3 H = normalize(V + uSunDir); col += (uSunCol*sh*pow(max(dot(N, H), 0.0), 60.0)*0.35 + amb*0.010*pow(1.0 - max(dot(N, V), 0.0), 3.0))*uWet*t; }\n"
   "  for (int i = 0; i < 16; i++) { if (i >= uNL) break; vec3 L = uLPos[i].xyz - vPos; float d = length(L), r = uLPos[i].w; if (d >= r) continue; L /= d; float at = 1.0 - d/r; at *= at; at /= 1.0 + d*d*0.05; if (uLCol[i].w < 0.999) at *= smoothstep(uLCol[i].w, mix(uLCol[i].w, 1.0, 0.45), dot(-L, uLDir[i].xyz)); col += alb*uLCol[i].rgb*at*(0.35 + 0.65*max(dot(N, L), 0.0)); }\n"
+  "  if (uLmR.w > 0.5) col += alb*lampSum(vPos, N, 0.35);\n"
   "  float fogF = 1.0 - exp(-pow(dist*uFogDens, 1.4)); vec3 fogc = uSkyK > 0.5 ? mix(uFogCol, skyl(vec3(-V.x, 0.035 + 0.5*max(-V.y, 0.0), -V.z), 4.0), 0.80) : uFogCol + uSunCol*uOut*0.16*pow(max(dot(-V, uSunDir), 0.0), 6.0);\n"
   "  frag = vec4(min(mix(col, fogc, fogF), vec3(64.0)), 0.0);\n"
   "}\n";
@@ -94,7 +95,7 @@ static void grass_flush(void) {
   { V3 s = v3norm(v3(e->sunDir[0], e->sunDir[1], e->sunDir[2])); glUniform3f(uloc(p, "uSunDir"), s.x, s.y, s.z); }
   sky_bind(p); if (g_cfg.tier) { sky_cloud_uni(p, &SK.env); glUniform3f(uloc(p, "uSkM"), 0.0019f, SK.wx, SK.wz); float c = e->clouds; glUniform1f(uloc(p, "uCSh"), SK.ready ? 0.85f * (1 - sk_ss(0.70f, 0.95f, c)) * fminf(1, c * 8) : 0); }
   glUniform1f(uloc(p, "uFogDens"), e->fogDensity); glUniform1f(uloc(p, "uWind"), e->wind); glUniform1f(uloc(p, "uTime"), g_time); glUniform1f(uloc(p, "uWet"), e->wet); glUniform1f(uloc(p, "uSnow"), e->snow);
-  shadow_uniforms_to(p); glUniform1i(uloc(p, "uNL"), LU.n); if (LU.n) { glUniform4fv(uloc(p, "uLPos"), LU.n, LU.pos); glUniform4fv(uloc(p, "uLCol"), LU.n, LU.col); glUniform4fv(uloc(p, "uLDir"), LU.n, LU.dir); }
+  shadow_uniforms_to(p); glUniform1i(uloc(p, "uNL"), LU.n); if (LU.n) { glUniform4fv(uloc(p, "uLPos"), LU.n, LU.pos); glUniform4fv(uloc(p, "uLCol"), LU.n, LU.col); glUniform4fv(uloc(p, "uLDir"), LU.n, LU.dir); } lamps_bind(p);
   glUniform4f(uloc(p, "uGL"), (float)g->layer[0], (float)g->layer[1], 0, 0); { float c[6]; for (int i = 0; i < 6; i++) c[i] = powf((float)(g->tint[i / 3] >> (16 - 8 * (i % 3)) & 255) / 255.0f, 2.2f); glUniform3fv(uloc(p, "uGT"), 2, c); } glUniform1f(uloc(p, "uDry"), g->dry);
   int np = g->npush < 0 ? 0 : g->npush > 8 ? 8 : g->npush; glUniform1i(uloc(p, "uNPu"), np); if (np) glUniform4fv(uloc(p, "uPu"), np, &g->push[0][0]);
   glBindBufferBase(GL_UNIFORM_BUFFER, 0, R.matUbo); glActiveTexture(GL_TEXTURE0 + 21); glBindTexture(GL_TEXTURE_2D, GR.tex); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D_ARRAY, R.worldTex);
