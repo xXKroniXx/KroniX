@@ -1200,6 +1200,17 @@ static void t_siding(void) { /* szalówka: poziome deski z cieniem pod zakładem
       PX(x, y) = c;
     }
 }
+static void t_poklad(void) { /* klepki tekowe 1/16 kafla, wyszorowane do jasnego, między nimi szew ze smoły; styki co pół kafla na przemian */
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) {
+      int row = y >> 5, e = y & 31, off = (int)(rnd01(row, 3, 611) * N), q = (x + off) & (N - 1), pl = q >> 8, d = q & 255;
+      float u = (float)x / N, v = (float)y / N, sl = fbm(u, v * 14, 5, 4, 613), g = vnoise(u * 1.0f, v, 64, 615);
+      C4 c = mixc(rgb(0xB79C74), rgb(0xD2BC98), rnd01(row * 2 + pl, 1, 612)); c = mulc(c, 0.86f + 0.22f * sl + 0.05f * g);
+      float h = 0.62f; int s = e < 31 - e ? e : 31 - e; if (d < 255 - d ? d < 2 : 255 - d < 2) s = 0; if (s < 2) { c = rgb(0x2C2722); h = 0.40f; } else if (s == 2) { c = mulc(c, 0.80f); h = 0.56f; }
+      if (s >= 2 && (d == 9 || d == 10 || d == 246 || d == 245) && e > 13 && e < 18) c = mulc(c, 0.62f); /* kołki w końcach klepek */
+      c.a = 0.16f; PX(x, y) = c; HX(x, y) = h + 0.05f * sl;
+    }
+}
 static void t_shingle(void) {
   for (int y = 0; y < N; y++)
     for (int x = 0; x < N; x++) {
@@ -1577,7 +1588,7 @@ static void warstwa(int L) {
     case L_MULLION: t_mullion(); break;
     case L_GARAGE: t_garage(); break;
     case L_GHOST: t_ghost(); break;
-    case L_FABULA: t_fabula(); break; case L_WINDA: t_winda(); break; case L_OBRAZY: t_obrazy(); break;
+    case L_FABULA: t_fabula(); break; case L_WINDA: t_winda(); break; case L_OBRAZY: t_obrazy(); break; case L_POKLAD: t_poklad(); break;
     case L_MLECZNE: t_mleczne(); break;
     case L_AFISZE: t_afisze(); break;
     case L_STREETS: t_streets(0); break;

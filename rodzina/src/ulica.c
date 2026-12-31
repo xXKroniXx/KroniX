@@ -5,6 +5,7 @@
 #include "town_int.h"
 #include "kolej.h"
 #include "tramwaj.h"
+#include "statek.h"
 #include "kx_prof.h"
 #include "kx_hedge.h"
 
@@ -343,7 +344,7 @@ void ul_init(void) {
   for (int i = 0; i < Mi->nplac; i++) { const MPlac *q = &Mi->plac[i]; if (q->k != PL_WARSZTAT) continue; float c = cosf(q->yaw), n = sinf(q->yaw), s, l; int e = kxr_near(R, q->x + 2.7f * c + q->d * 0.5f * n, q->z - 2.7f * n + q->d * 0.5f * c, 14, &s, &l); if (e >= 0) { mark(e, s, l, 1.9f); mark_gate(e, s, l, 2.4f); } }
   for (int i = 0; i < Mi->npark; i++) { V3 p = ploc(&Mi->park[i], 0, Mi->park[i].d * 0.5f + 1); float s, l; int e = kxr_near(R, p.x, p.z, 14, &s, &l); if (e >= 0) { mark(e, s, l, 2.6f); mark_gate(e, s, l, 3.2f); } }
   for (int i = 0; i < Mi->npl; i++) { float s, l; int e = kxr_near(R, Mi->pl[i].x, Mi->pl[i].z, 14, &s, &l); if (e >= 0) mark(e, s, l, 1.4f); }
-  trm_plan(); kol_plan(); trm_levels(); /* tory; słupy i schody kolei: przed latarniami, żeby nic na nich nie stanęło */
+  trm_plan(); kol_plan(); trm_levels(); stk_levels(); /* tory; słupy i schody kolei: przed latarniami, żeby nic na nich nie stanęło */
   { double t = kx_time_now(); int n = kxr_isles(R, 0.92f, 8.5f); if (KX_ENV("KX_STAT")) fprintf(stderr, "wysepki: %d w %.1f ms\n", n, (kx_time_now() - t) * 1000); /* wysepki na dużych skrzyżowaniach: tam, gdzie nikt nie jeździ */
     for (int i = 0; i < n; i++) { const KxrIsle *I = &R->isle[i]; int b = 0; for (int k = 1; k < KXR_ISR; k++) if (I->r[k] > I->r[b]) b = k; float a = b * 2 * PI_F / KXR_ISR, q = I->mean > 1.7f ? I->r[b] * 0.55f : 0, x = I->x + cosf(a) * q, z = I->z + sinf(a) * q; add(q > 0 ? U_LAMP : U_CALL, q > 0 ? 1 : 4, x, mi_terrain(x, z), z, a, -1);
       if (q > 0) { x = I->x - cosf(a) * 0.5f; z = I->z - sinf(a) * 0.5f; add(U_TREE, 1, x, mi_terrain(x, z), z, 0, (int)(H32((int)x, (int)z, 5) >> 17)); } } }

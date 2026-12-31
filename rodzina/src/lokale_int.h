@@ -14,7 +14,7 @@ enum { PK_NIC, PK_KLATKA, PK_HOL, PK_KORYTARZ, PK_SALON, PK_JADALNIA, PK_KUCHNIA
        PK_MAGAZYN, PK_FABRYKA, PK_WARSZTAT, PK_AUTA, PK_NAWA, PK_WIDOWNIA, PK_TARG, PK_STODOLA, PK_PALMY, PK_SALA /* sala taneczna */, PK_WINDA /* szyb windy */, PK_N };
 /* program budynku */
 enum { PR_NIC, PR_PARTER, PR_DOM, PR_KAMIENICA, PR_SKLEPY, PR_BIURO, PR_HOTEL, PR_URZAD, PR_POLICJA, PR_SZPITAL, PR_SZKOLA, PR_BANK, PR_HALA };
-enum { LF = 24 /* pięter w spisie */, NDOM = 20, NPIE = R_NROOM - 1 /* ostatni numer ma szyb windy */, NIT = 1000, NSIT = 110, NSTY = 48 };
+enum { LF = 24 /* pięter w spisie */, NDOM = 20, NPIE = R_NROOM - 2 /* ostatnie numery: szyb windy i salon statku */, NIT = 1000, NSIT = 110, NSTY = 48 };
 #define FLO 1.5f
 
 /* rzeczy, które nie są gotowym modelem (LokIt.md) */

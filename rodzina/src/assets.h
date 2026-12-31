@@ -43,6 +43,7 @@ enum {
   L_BIELONA, /* cegła malowana wapnem albo farbą olejną: barwę daje odcień */ L_MLECZNE, /* mleczne szkło ze żłobkami: alfa = ile zasłania */ L_FABULA, /* szyldy i tablice miejsc z fabuły (t_fabula): prostokąty FAB_* */
   L_WINDA, /* windy: cyfry, brązowe drzwi, intarsja, tabliczki (t_winda): prostokąty WND_* */
   L_OBRAZY, /* płótna olejne, ikona i fotografia (obrazy.c): prostokąty OBR_* */
+  L_POKLAD, /* pokład okrętowy: wąskie klepki tekowe uszczelnione smołą, wzdłuż u */
   L_COUNT
 };
 enum { OBR_ZATOKA, OBR_ZAGIEL, OBR_DROGA, OBR_IKONA, OBR_RODZINA, OBR_N };
@@ -171,6 +172,8 @@ typedef struct { const char *key; int top; uint32_t topc, top2, pants, shirt, ti
 int human_dress(int type, const HumanStroj *s);            /* postać fabularna w innym ubraniu; NULL = jak w obsadzie */
 uint32_t human_hat_color(int type, uint32_t *band); /* barwa kapelusza, 0 = goła głowa */
 int human_variant(int kind, unsigned seed, int cold);
+int human_variant_room(void); /* ile wyglądów w pamięci jest wolnych */
+int human_variant_share(int type); /* oddaje własny wygląd tej postaci i pożycza jej podobny; zwraca nowy typ (ten sam, gdy nie ma od kogo) */
 int human_variant_far(int kind, unsigned seed, int cold); /* wygląd z daleka: pożyczony od podobnej, już wczytanej postaci */
 void human_variant_free(int type);
 int human_is_variant(int type);

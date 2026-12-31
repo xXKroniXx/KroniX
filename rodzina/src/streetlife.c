@@ -7,6 +7,7 @@
 #include "town_int.h"
 #include "kolej.h"
 #include "tramwaj.h"
+#include "statek.h"
 #include "lokale.h"
 
 int city_tile(int x, int z);
@@ -263,13 +264,13 @@ void streetlife_map(void) {
   MapDef *m = &S.maps[W.map];
   active = !m->interior && m->city != NULL;
   trains_init();
-  people_map();
+  people_map(); stk_reset();
 }
 
 void streetlife_update(void) {
   float dt = 1.0f / 60;
   people_update(dt); scenki_update(dt);
-  kol_update(); trm_update(); lok_update(); liscie_update(dt);
+  kol_update(); trm_update(); stk_update(); lok_update(); liscie_update(dt);
   if (!active) return;
   for (int i = 0; i < ntrain; i++) train_update(&trains[i], i, dt);
   if (W.ride) ride_update();
@@ -288,7 +289,7 @@ void streetlife_lights(int night) {
 }
 
 void streetlife_draw(void) {
-  kol_draw(); trm_draw();
+  kol_draw(); trm_draw(); stk_draw();
   if (!active) return;
   V3 c = g_camPos;
   r_tag("przechodnie"); people_draw(); scenki_draw(); r_tag("ulica");

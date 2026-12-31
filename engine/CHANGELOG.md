@@ -2,6 +2,12 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## Następna wersja
+**Statki (`kx_ship`)**
+* Kadłub, pokłady, ściany z otworami, relingi, schodnie, bulaje, okna i liny z kilku liczb. To samo wywołanie buduje siatkę i kolizje w ruchomej ramce `kx_level`, więc po statku chodzi się także wtedy, gdy płynie.
+**Dźwięk:** `kx_fx_whistle` — gwizdek parowy statku albo parowozu z echem.
+* Tablica świateł pomieszczeń (`R_NROOM`) ma 28 miejsc: przedostatnie należy do salonu statku.
+
 ## 2.9.5 — do środka autem i przez szybę
 **Auto w otwartym wnętrzu (`kx_phys`)**
 * `KxPhysWorld.inside`: gra mówi, czy punkt bryły jest w otwartej hali albo w bramie. Wtedy zderza się ona ze ścianami i sprzętami środka, a nie z bryłą domu, więc przez otwartą bramę wjeżdża się prosto z ulicy.

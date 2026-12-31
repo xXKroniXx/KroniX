@@ -646,6 +646,17 @@ void kx_fx_horn(KxBuf *b, const KxHornSpec *s, const float *beat, int nb) {
   for (int e = 0; e < 3; e++) { int o = (int)(E[e][0] * SR); for (int i = o; i < b->n; i++) d[i] += q[i - o] * E[e][1]; } free(q);
 }
 /* woda: szum w dwóch pasmach, które płyną w dół w miarę opadania fali; głośność faluje, bo struga rwie się na krople. Na końcu kilka bąbli o rosnącym tonie */
+void kx_fx_whistle(KxBuf *b, float hz, float sec, unsigned *r) {
+  const float tail = 2.6f; float *d = kx_fx_new(b, sec + tail); static const float T[3] = {1, 1.26f, 1.5f}, G[3] = {1, 0.75f, 0.6f}; float lp = 0, hp = 0; const float a = kx_fx_lp(2600), h = kx_fx_lp(500);
+  for (int i = 0; i < b->n; i++) { /* piszczałki łapią ton jedna po drugiej, para zagłusza początek i koniec */
+    const float t = (float)i / AUDIO_RATE; if (t > sec + 0.5f) break; float s = 0;
+    for (int k = 0; k < 3; k++) { float e = fminf((t - 0.06f * k) / 0.30f, 1), z = (sec + 0.10f * k - t) / 0.45f; if (e < 0) e = 0; if (z < 1) e *= z > 0 ? z : 0; const float f = hz * T[k] * (0.965f + 0.035f * (e > 1 ? 1 : e)), p = f * t + 0.004f * kx_fx_sin(5.1f * t + k * 0.3f); s += G[k] * e * (0.50f * kx_fx_sin(p) + 0.34f * kx_fx_sin(2 * p + 0.1f) + 0.22f * kx_fx_sin(3 * p + 0.25f) + 0.13f * kx_fx_sin(4 * p) + 0.08f * kx_fx_sin(5 * p + 0.4f) + 0.04f * kx_fx_sin(7 * p)); }
+    const float w = kx_fx_rand(r), e = fminf(t / 0.05f, 1) * (t < sec ? 1 : fmaxf(0, 1 - (t - sec) / 0.5f)); lp += (w - lp) * a; hp += (lp - hp) * h; d[i] = s * 0.5f + (lp - hp) * e * (0.10f + 0.16f * expf(-t * 5));
+  }
+  static const struct { float t, g; } E[5] = {{0.31f, 0.34f}, {0.55f, 0.24f}, {0.87f, 0.19f}, {1.33f, 0.12f}, {1.90f, 0.07f}}; float *s = (float *)malloc(sizeof(float) * (size_t)b->n); if (!s) return; memcpy(s, d, sizeof(float) * (size_t)b->n); /* odbicia od domów i drugiego brzegu */
+  for (int k = 0; k < 5; k++) { const int o = (int)(E[k].t * AUDIO_RATE); float l = 0; const float c = kx_fx_lp(1500 - 220.0f * k); for (int i = o; i < b->n; i++) { l += (s[i - o] - l) * c; d[i] += l * E[k].g; } } free(s);
+  for (int i = 0, n = AUDIO_RATE / 5; i < n && i < b->n; i++) d[b->n - 1 - i] *= (float)i / n;
+}
 void kx_fx_water(float *d, int n, float t0, float size, float amp, unsigned *r) {
   int s0 = (int)(t0 * SR); float n1 = 0, n2 = 0, l1 = 0, b1 = 0, l2 = 0, b2 = 0, tr = 0, trS = 0, dec = 9.5f - 4.0f * size, att = 0.016f + 0.026f * size;
   for (int i = s0; i < n; i++) {

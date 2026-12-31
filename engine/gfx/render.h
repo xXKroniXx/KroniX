@@ -366,7 +366,7 @@ void r_dry_box(float x, float z, float yaw, float hx, float hz, float y0, float 
 /* Pokoje w otwartym świecie: piętro domu to obrócona bryła z siatką światła R_ROOMN x R_ROOMN (wiersz po wierszu od -z, od -x): rgb = lampy, a = światło
  * dzienne z okien, oba jako pierwiastek (0..255 -> 0..1). W środku nie działa niebo, deszcz ani lampy z ulicy. Bryły zostają, dopóki się ich nie zmieni.
  * r_rooms_use(1) włącza szukanie pokoju przy rysowaniu tego, co może stać w środku (wnętrza, ludzie, rekwizyty); dla całego miasta lepiej je wyłączyć. */
-#define R_NROOM 27
+#define R_NROOM 28
 #define R_NLISTA 10  /* tyle pokoi naraz sprawdza jeden rysowany przedmiot */
 #define R_ROOMN 48
 #define R_ROOMOUT 8  /* wnęki przed drzwiami w jednym piętrze */

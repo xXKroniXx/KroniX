@@ -1,0 +1,51 @@
+# parowiec przy molo: trapem na pokład, przez salon na prawą burtę, schodami na pokład spacerowy i łodziowy, na sterówkę; ławka; statek odpływa z graczem
+wait 10
+debug free
+wait 60
+debug warp chicago 2301 1022 1
+wait 40
+debug pos 2301 1022
+wait 20
+expect statek 0
+debug look 3.1416 0
+hold up 190
+expect statek 2
+expect statek_poklad 0
+hold up 290
+expect statek 2
+debug statek -23.4 2.55 1.15 1.5708
+wait 5
+expect statek 1
+hold up 170
+expect statek_poklad 1
+hold up 190
+expect statek_poklad 2
+debug statek 21.2 2.55 -1.15 -1.5708
+wait 5
+hold up 380
+expect statek_poklad 2
+debug statek 11.0 5.39 2.6 3.1416
+wait 5
+hold up 90
+expect statek 2
+until statek_ludzi 12 400
+debug statek 8.3 2.55 3.4 3.1416
+wait 10
+press a
+wait 20
+expect siedzi 1
+debug statek plyn 2297.5 1006 3.0
+wait 20
+expect siedzi 1
+expect statek 2
+press a
+wait 30
+expect siedzi 0
+expect statek 2
+debug statek plyn 2280 990 2.6
+wait 20
+expect statek 2
+debug statek cuma
+wait 20
+log statek gotowe
+quit

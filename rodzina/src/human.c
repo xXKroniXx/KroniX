@@ -662,6 +662,10 @@ static int head_fits(const XHead *x, int kind) {
   }
   return 0;
 }
+static int vs_borrow(int kind, unsigned seed, int ck) { /* wygląd pożyczony od kogoś tego samego rodzaju, najlepiej od takiego, którego nikt teraz nie nosi; -1 = nie ma od kogo */
+  int c[NVAR], n = 0, m = 1 << 30; for (int i = 0; i < NVAR; i++) if (VS[i].used && VS[i].kind == kind && VS[i].cold == ck) { if (VS[i].ref < m) { m = VS[i].ref; n = 0; } if (VS[i].ref == m) c[n++] = i; }
+  if (!n) return -1; const int b = c[(seed >> 3) % (unsigned)n]; VS[b].ref++; VS[b].used = ++vclock; return NCP + b;
+}
 int human_variant(int kind, unsigned seed, int cold) {
   static const char *const FB[VK_N] = {"pan", "pan3", "elegant", "robotnik", "zbir", "menel", "pani", "pani2", "mama", "gazeciarz", "gazeciarz"};
   if (kind < 0 || kind >= VK_N) kind = 0;
@@ -674,6 +678,7 @@ int human_variant(int kind, unsigned seed, int cold) {
     else if (!VS[i].ref && (old < 0 || VS[i].used < VS[old].used)) old = i;
   }
   if (k < 0) k = old;
+  if (k < 0 && nXH) { k = vs_borrow(kind, seed, ck); if (k >= 0) return k; } /* komplet w pamięci: lepiej czyjś wygląd niż ten sam zapasowy dla wszystkich */
   if (k < 0 || !nXH) return human_find(FB[kind]);
   unsigned h = seed * 2654435761u + (unsigned)kind * 977u;
   int c[NXH > NVO ? NXH : NVO], n = 0;
@@ -785,10 +790,12 @@ int human_dress(int type, const HumanStroj *s) {
 }
 int human_variant_far(int kind, unsigned seed, int cold) { /* ktoś w głębi ulicy: własny wygląd, gdy jest na niego miejsce i nie robi się ich zbyt wiele naraz, a jak nie, pożyczony od takiego, którego nikt teraz nie nosi */
   static float at; cold = cold > 0; int free_ = 0, b = -1; for (int i = 0; i < NVAR; i++) { if (VS[i].used && VS[i].seed == seed && VS[i].kind == kind && VS[i].cold == cold) return human_variant(kind, seed, cold); free_ += !VS[i].ref; }
-  if (free_ > 6 && fabsf(g_time - at) > 0.2f) { at = g_time; return human_variant(kind, seed, cold); }
-  int c[NVAR], n = 0, m = 1 << 30; for (int i = 0; i < NVAR; i++) if (VS[i].used && VS[i].kind == kind && VS[i].cold == cold) { if (VS[i].ref < m) { m = VS[i].ref; n = 0; } if (VS[i].ref == m) c[n++] = i; }
-  if (!n) return human_variant(kind, seed, cold);
-  b = c[(seed >> 3) % (unsigned)n]; VS[b].ref++; VS[b].used = ++vclock; return NCP + b;
+  if (free_ > 12 && fabsf(g_time - at) > 0.2f) { at = g_time; return human_variant(kind, seed, cold); } /* zapas miejsc dla ludzi z bliska i z wnętrz */
+  b = vs_borrow(kind, seed, cold); return b >= 0 ? b : human_variant(kind, seed, cold);
+}
+int human_variant_room(void) { int n = 0; for (int i = 0; i < NVAR; i++) n += !VS[i].ref; return n; }
+int human_variant_share(int type) { /* tylko wygląd noszony przez jedną osobę: dopiero wtedy zwalnia się miejsce */
+  const int k = type - NCP; if (k < 0 || k >= NVAR || VS[k].ref != 1) return type; const unsigned u = VS[k].used; VS[k].used = 0; const int b = vs_borrow(VS[k].kind, VS[k].seed, VS[k].cold); VS[k].used = u; if (b >= 0) VS[k].ref = 0; return b >= 0 ? b : type;
 }
 void human_variant_free(int type) { if (type >= NCP && type < NTYPES && VS[type - NCP].ref > 0) VS[type - NCP].ref--; }
 int human_is_variant(int type) { return type >= NCP; }

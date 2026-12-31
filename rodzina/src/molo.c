@@ -227,11 +227,11 @@ void molo_gen(int k, float W, float D) {
       put(MQ(LUNETA), 2.0f, D - 1.4f, 0, 1); put(MQ(LUNETA), -4.0f, D - 1.4f, 0, 1); miejsce(PS_ZABAWA, 2.0f, D - 2.0f, 0); put(MQ(KOLO), W - 1.0f, D - 1.0f, PI_F, 1); mdl(MD_PHONEBOOTH, -W + 2.0f, c0 - 14.5f, PI_F / 2, 1, 0.3f, 0.3f); mdl(MD_MAILBOX, -W + 2.0f, c0 - 13.2f, PI_F / 2, 1, 0.16f, 0.16f);
       barierki(-W, D - 0.3f, W, D - 0.3f, 0, 1, 0, 0); barierki(-W, -D + 0.3f, W, -D + 0.3f, 0, -1, 0, 0); break; }
     case PL_MPASAZ: { /* nabrzeże pasażerskie, +z ku wodzie: polery, bagaże, ławki i kolejka do odprawy */
-      for (float x = -W + 2; x < W; x += 6.2f) { put(Q_BECZKA, x, D - 0.75f, 0, 0.55f); }
+      const float tr = W > 15 ? 1.0f : 1e6f; /* tu staje trap statku (statek.c): ani polera, ani koła */ for (float x = -W + 2; x < W; x += 6.2f) if (fabsf(x - tr) > 1.4f) put(Q_BECZKA, x, D - 0.75f, 0, 0.55f);
       for (int i = 0; i * 9.0f < 2 * W - 6; i++) { float x = -W + 4.5f + i * 9.0f; latarnia(x, -D + 0.9f); if (i & 1) lawka(x + 2.6f, -D + 0.75f, 0); else put(MQ(DONICA), x + 2.6f, -D + 0.8f, 0, 1); lawka(x + 5.2f, -D + 0.75f, 0); }
       put(MQ(KUFRY), -W + 6.0f, 0.6f, 0.1f, 1); miejsce(PS_TRAGARZ, -W + 6.2f, 1.7f, PI_F); put(MQ(KUFRY), -1.5f, 1.2f, PI_F - 0.12f, 1); miejsce(PS_TRAGARZ, -1.2f, 0.1f, 0); mdl(MD_LUGGAGE, 4.4f, 1.0f, 0.3f, 1, 0.4f, 0.3f); miejsce(PS_KLIENT | 64, 5.3f, 1.1f, 0.4f); miejsce(PS_KLIENT | 64, 5.9f, 0.7f, -0.8f);
       mdl(MD_LUGGAGE, W - 7.5f, 0.4f, -0.5f, 1, 0.4f, 0.3f); miejsce(PS_KLIENT | 64, W - 8.4f, 0.5f, 0.2f); mdl(MD_HANDTRUCK, W - 4.0f, 0.8f, 1.2f, 1, 0.25f, 0.25f); for (int i = 0; i < 4; i++) mdl(MD_ROPEPOST, 9.0f + i * 1.0f, 1.8f, 0, 1, 0.08f, -1);
-      for (float x = -W + 7; x < W; x += 13) put(MQ(KOLO), x, D - 0.55f, PI_F, 1); barierki(-W, D - 0.28f, W, D - 0.28f, 0, 1, W * 0.45f, W * 1.65f); break; }
+      for (float x = -W + 7; x < W; x += 13) put(MQ(KOLO), fabsf(x - tr) < 1.6f ? x - 2.0f : x, D - 0.55f, PI_F, 1); barierki(-W, D - 0.28f, W, D - 0.28f, 0, 1, W * 0.45f, W * 1.65f); break; }
     case PL_TARG: { /* rzędy straganów, front ku +z; nad wodą rybacy sprzedają prosto z łodzi */
       int fala = woda_(0, D + 1.2f), nr = (int)((P->d + 1.2f) / 7.2f); if (nr < 1) nr = 1; static const u8 RYB[8] = {MQ_RYBY, MQ_OSTRYGI, MQ_WARZYWA, MQ_RYBY, MQ_PIECZYWO, MQ_OWOCE, MQ_RYBY, MQ_SZMATY}, HAL[8] = {MQ_WARZYWA, MQ_OWOCE, MQ_PIECZYWO, MQ_WARZYWA, MQ_SZMATY, MQ_OWOCE, MQ_RYBY, MQ_KWIATY};
       if (!fala) posadzka(-W, -D, W, D, L_COBBLE, 0xFFC8BCAC);

@@ -151,7 +151,7 @@ static const KxSfxDef SFX[SFX_COUNT] = {
   {"nozzle", 0.6f, 3, 0.05f, 0}, {"flow", 0.42f, 3, 0.05f, 0}, {"gallon", 0.35f, 1, 0.01f, 0}, {"crate", 0.62f, 3, 0.06f, 0},
   {"whistle", 0.6f, 1, 0.02f, 0}, {"cuffs", 0.6f, 2, 0.03f, 0}, {"splash", 0.8f, 3, 0.10f, 0}, {"wetstep", 0.42f, 4, 0.14f, 0},
   {"whiz", 0.55f, 4, 0.12f, 0}, {"rico", 0.50f, 4, 0.12f, 0}, {"plink", 0.55f, 4, 0.10f, 0}, {"chip", 0.55f, 4, 0.12f, 0}, {"puddle", 0.62f, 3, 0.16f, 0},
-  {"winda", 0.34f, 1, 0, 0}, {"krata", 0.5f, 2, 0.05f, 0}, {"stuk", 0.55f, 2, 0.04f, 0},
+  {"winda", 0.34f, 1, 0, 0}, {"krata", 0.5f, 2, 0.05f, 0}, {"stuk", 0.55f, 2, 0.04f, 0}, {"syrena", 0.75f, 1, 0.01f, 0},
 };
 
 static void gen(int id, int v, KxBuf *b, unsigned *rp) {
@@ -520,6 +520,7 @@ static void gen(int id, int v, KxBuf *b, unsigned *rp) {
     case SFX_KRATA: /* krata harmonijkowa: seria drobnych stuków, które przyspieszają i zwalniają, i koniec w odbojniku */
       d = kx_fx_new(b, 0.95f); for (int i = 0; i < 17; i++) { float q = i / 16.0f, t = 0.02f + 0.74f * (0.5f - 0.5f * cosf(q * 3.14159265f)); kx_fx_click(d, b->n, t, (1700 + 900 * kx_fx_rand(&r)) * jit, 0.16f + 0.10f * kx_fx_rand(&r), 210, &r); }
       kx_fx_noise(d, b->n, 0, 3800, 900, 0.05f, 0.1f, 3.2f, &r); kx_fx_click(d, b->n, 0.78f, 900 * jit, 0.5f, 90, &r); kx_fx_thump(d, b->n, 0.78f, 210, 120, 0.35f, 40); break;
+    case SFX_SYRENA: kx_fx_whistle(b, 87, 3.4f, &r); kx_fx_norm(b, 0.8f); break;
     case SFX_STUK: /* hamulec łapie, kabina osiada na linach */
       d = kx_fx_new(b, 0.5f); kx_fx_thump(d, b->n, 0, 120, 62, 0.8f, 16); kx_fx_click(d, b->n, 0.004f, 700 * jit, 0.35f, 110, &r); kx_fx_noise(d, b->n, 0, 900, 120, 0.10f, 0.02f, 9, &r); break;
     case SFX_LOCK: /* zapadka zamka pod wytrychem */

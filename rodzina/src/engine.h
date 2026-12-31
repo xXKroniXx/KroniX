@@ -54,7 +54,7 @@ enum { SFX_BLIP, SFX_OK, SFX_CANCEL, SFX_HIT, SFX_CRIT, SFX_FIRE, SFX_HEAL, SFX_
        SFX_PISTOL, SFX_TOMMY, SFX_SHOTGUN, SFX_PUNCH, SFX_RELOAD, SFX_EMPTY, SFX_STEP, SFX_HURT,
        SFX_HORN, SFX_PHONE, SFX_GLASS, SFX_BELL, SFX_TYPE, SFX_PAPER, SFX_CAR, SFX_TRAIN, SFX_SIREN, SFX_EXPLOSION, SFX_THUNDER,
        SFX_SWING, SFX_BLOCK, SFX_CARDOOR, SFX_CARDOOR2 /* zatrzaśnięcie */, SFX_DOORSHUT, SFX_PRY /* łom */, SFX_BURST /* wyważone drzwi */, SFX_STARTER, SFX_LOCK, SFX_LOCKOK, SFX_SLIDE, SFX_TICK,
-       SFX_MAGOUT, SFX_MAGIN, SFX_RACK, SFX_SHELL, SFX_PUMP, SFX_NOZZLE, SFX_FLOW, SFX_GALLON, SFX_CRATE, SFX_WHISTLE, SFX_CUFFS, SFX_SPLASH, SFX_WETSTEP, SFX_WHIZ /* świst kuli */, SFX_RICO, SFX_PLINK /* kula w blachę */, SFX_CHIP /* kula w mur albo deskę */, SFX_PUDDLE /* koło w kałuży */, SFX_WINDA /* silnik windy: sekunda szumu z miękkimi końcami */, SFX_KRATA /* harmonijkowa krata */, SFX_STUK /* kabina staje */, SFX_COUNT };
+       SFX_MAGOUT, SFX_MAGIN, SFX_RACK, SFX_SHELL, SFX_PUMP, SFX_NOZZLE, SFX_FLOW, SFX_GALLON, SFX_CRATE, SFX_WHISTLE, SFX_CUFFS, SFX_SPLASH, SFX_WETSTEP, SFX_WHIZ /* świst kuli */, SFX_RICO, SFX_PLINK /* kula w blachę */, SFX_CHIP /* kula w mur albo deskę */, SFX_PUDDLE /* koło w kałuży */, SFX_WINDA /* silnik windy: sekunda szumu z miękkimi końcami */, SFX_KRATA /* harmonijkowa krata */, SFX_STUK /* kabina staje */, SFX_SYRENA /* gwizdek parowy statku */, SFX_COUNT };
 void game_audio_setup(void); /* sounds.c: rejestruje utwory i efekty w silniku */
 int art_exists(const char *name);
 extern int g_sport;     /* tryb jazdy: 0 eko (przepisowo, ogranicznik na limicie ulicy), 1 sport (bez limitu); Shift przełącza, zapamiętane */

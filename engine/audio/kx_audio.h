@@ -68,6 +68,7 @@ void kx_fx_click(float *d, int n, float t0, float hz, float amp, float dec, unsi
 void kx_fx_thump(float *d, int n, float t0, float f0, float f1, float amp, float dec);    /* uderzenie basowe */
 void kx_fx_noise(float *d, int n, float t0, float lpHz, float hpHz, float amp, float att, float dec, unsigned *r);
 void kx_fx_horn(KxBuf *b, const KxHornSpec *s, const float *beat, int n); /* klakson z ulicy: n odcinków na przemian dźwięk i cisza [s], z odbiciem od domów */
+void kx_fx_whistle(KxBuf *b, float hz, float sec, unsigned *r); /* gwizdek parowy statku albo parowozu: akord trzech piszczałek od tonu hz, syk pary, długie echo; 80 = duży parowiec, 300 = lokomotywa */
 void kx_fx_water(float *d, int n, float t0, float size, float amp, unsigned *r); /* chlust wody: miękka fala, wachlarz kropel i bąble; size 0..1 */
 void kx_fx_grunt(float *d, int n, float t0, float f0, float dur, float amp, float F1, float F2, unsigned *r); /* głos */
 void kx_fx_gunshot(KxBuf *b, float sec, float crackDec, float boomHz, float boomDec, float body, unsigned *r);

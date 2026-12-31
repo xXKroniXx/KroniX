@@ -3,6 +3,7 @@
  * duże miasto rysuje town.c (strumieniowanie kwartałów) i trzyma własny zestaw rejestrów. */
 #include "town_int.h"
 #include "miasto.h"
+#include "statek.h"
 #include "kx_prof.h"
 
 /* ---------------------------------------------------------------- kafelki */
@@ -957,7 +958,7 @@ static void lamps_out(void) {
       float k = l->kind == 3 ? 3.6f : l->kind == 1 ? 1.25f : 0.90f, r = l->kind == 3 ? 14.0f : fminf(l->rad * 1.9f, 9.0f);
       lampCl[nlampL] = (short)i; lampF[nlampL] = 1; lampL[nlampL++] = (RLamp){v3(l->x, l->y, l->z), r, l->r * k, l->g * k, l->b * k, v3(0, -1, 0), l->kind == 3 ? -0.80f : -1, l->kind == 3 ? 175.0f : 112.0f};
     }
-    if (Mi) nlampL += ul_lamps(lampL + nlampL, MAXUL);
+    if (Mi) { nlampL += ul_lamps(lampL + nlampL, MAXUL); nlampL += stk_lamps(lampL + nlampL, MAXCL + MAXUL - nlampL); }
   }
   r_lamps(lampL, nlampL, lampGen + (unsigned)last * 4096u, g_nightK * g_nightK * (3 - 2 * g_nightK));
   if (g_nightK > 0.05f) for (int i = 0; i < nlampL && lampL[i].far < 170; i++) { const CLight *l = &clights[lampCl[i]]; if (l->kind != 1 || l->phase <= 0) continue; float k = neon_flick(g_time, l->phase); if (k != lampF[i]) { lampF[i] = k; r_lamp_dim(&lampL[i], i, k); } }

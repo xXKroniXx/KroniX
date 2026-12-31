@@ -372,12 +372,19 @@ static void ped_free(Ped *p) {
 }
 static int farNew; /* 1 = nowy człowiek pojawi się daleko: wygląd pożyczony */
 static int inNew, inType; /* postać do wnętrza: 1 bez kapelusza i płaszcza, 2 jak z ulicy; gotowy typ (mundur, fartuch) */
+static void wyglad_miejsce(void) { /* ktoś z bliska albo z wnętrza potrzebuje własnego wyglądu, a komplet w pamięci jest zajęty: oddaje go najdalszy przechodzień (z tamtej odległości tego nie widać) */
+  if (human_variant_room() > 0) return; float mx = 1e9f;
+  for (int k = 0; k < 24; k++) { /* od najdalszego w głąb, aż trafi na kogoś, kto nosi wygląd sam */
+    Ped *b = NULL; float m = 45; for (int i = 0; i < MAXP; i++) { Ped *p = &peds[i]; if (!p->alive || !p->far || !human_is_variant(p->type)) continue; const float d = hypotf(p->x - W.px, p->z - W.pz); if (d > m && d < mx) { m = d; b = p; } }
+    if (!b) return; mx = m; const int t = human_variant_share(b->type); if (t != b->type) { b->type = t; human_style(t, b->seed, &b->style); return; }
+  }
+}
 static Ped *ped_new(int kind, int job, int sex, unsigned seed) {
   for (int i = 0; i < MAXP; i++) if (!peds[i].alive) {
     Ped *p = &peds[i];
     memset(p, 0, sizeof *p);
     p->alive = 1; p->jest = 1; p->widT = -100000; p->res = p->spot = -1; p->bld = p->src = -1; p->kind = (uint8_t)kind; p->job = (uint8_t)job; p->sex = (uint8_t)sex; p->seed = seed; p->hp = 60;
-    p->far = farNew && !inNew; p->type = inType > 0 ? inType : p->far ? human_variant_far(kind, seed, cold()) : human_variant(kind, seed, inNew == 1 ? -1 : cold());
+    p->far = farNew && !inNew; if (!p->far && inType <= 0) wyglad_miejsce(); p->type = inType > 0 ? inType : p->far ? human_variant_far(kind, seed, cold()) : human_variant(kind, seed, inNew == 1 ? -1 : cold());
     human_style(p->type, seed, &p->style);
     p->speed = human_walk_speed(p->type, &p->style, 0) * (0.95f + (seed >> 5) % 21 / 200.0f);
     p->animT = (float)(seed % 1000) / 50; p->clip = p->clipTo = -1; p->laneW = 0.10f + (seed >> 9) % 16 / 100.0f; p->lastD = 1e9f;

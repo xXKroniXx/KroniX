@@ -144,7 +144,9 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
       Czynszówka przy Polk Street, trzecie piętro. Odrapany tynk, surowe deski, meble z drugiej ręki i ze skrzynek, gołe żarówki. Kuchnia ze stołem i sześcioma krzesłami,
       piec na węgiel, blaszana wanna, lodówka na lód, pranie na sznurze, trzy zegary po ojcu. Pokój od ulicy z maszyną do szycia, stołem do krojenia i łóżkiem matki
       za zasłoną, pokój Tessy z biurkiem z desek, pokój braci z łóżkiem Vincenta pod oknem. Bohater ma tu szafę, schowek, lodówkę i łóżko.
-- [ ] **Statek pasażerski**, sceny na pokładzie i na molu.
+- [x] **Statek pasażerski „Lake Empress”** z Buffalo przy północnym nabrzeżu mola. Wchodzi się trapem, chodzi po trzech pokładach, jest salon z jadalnią, barem i pianinem, sterówka, szalupy, ławki do siadania,
+      załoga i pasażerowie, światła w nocy, syrena o 8, 12 i 18. Statek może płynąć z graczem na pokładzie (na scenę przybicia do mola w etapie 4).
+      Jeszcze nie sprawdzone: płynność przy molo ze statkiem i pełny zestaw testów wydania. Sceny na pokładzie: etap 4.
 - [ ] Trasa z mola przez śródmieście do Małej Italii dopracowana dom po domu, bo jedzie się nią w pierwszych minutach gry.
 - [ ] Sprawdzone od początku do końca: kupno domu, włamanie, lekarz, kino.
 - [x] **Molo pełne życia i puste miejsca (2.9.4)** (życzenie z testów). Molo: terminal z poczekalnią, nabrzeże towarowe z dźwigami, restauracja z salą i tarasem,
@@ -196,7 +198,7 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
       rachunku przy oddaniu klucza. Kto wyjdzie bez płacenia, ma u portiera opinię.
 
 ## Etap 4. Prolog. Zwykły człowiek
-> Umowa z użytkownikiem: po skończeniu całego etapu 3 (3c, 3d, 3e) zatrzymać się, wydać wersję z listą do sprawdzenia, wyłączyć zaplanowane zadanie i czekać na znak. Słowa użytkownika: „jak skonczysz caly etap 3 to zatrzymaj sie i daj mi znac”.
+> Umowa z użytkownikiem: po skończeniu całego etapu 3 (3c, 3d, 3e) zatrzymać się, wydać wersję z listą do sprawdzenia, wyłączyć zaplanowane zadanie i czekać na znak. (Zaplanowane zadanie wyłączone 31.12 na życzenie: „jak coś to nie startuj automatycznie tego”. Nie włączać go z powrotem bez prośby.) Słowa użytkownika: „jak skonczysz caly etap 3 to zatrzymaj sie i daj mi znac”.
 - [ ] **Dzień 1:** statek, wujek na molu, przejażdżka, jego mieszkanie, rozmowa, pierwsza jazda, propozycja pracy pod kamienicą, matka, sen.
 - [ ] **Dzień 2:** droga z adresem w ręku, dwie usługi, wujek w eleganckiej furze, upływ dnia w jednym ujęciu, dniówka, zakupy, które stoją potem na stole.
 - [ ] **Dzień 3:** wujek wpada za szybko, drogie garnitury, krzyki, podbite oko. Godzinę później przypadkiem wpadają starzy znajomi wujka. Vincent

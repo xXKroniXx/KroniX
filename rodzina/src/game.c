@@ -5,6 +5,7 @@
 #include "kx_pop.h"
 #include "kolej.h"
 #include "tramwaj.h"
+#include "statek.h"
 #include "kx_prof.h"
 #include "kx_ui.h"
 #include "kx_weather.h"
@@ -364,6 +365,7 @@ void game_debug(const char *cmdline) {
   }
   else if (!strcmp(t[0], "ride") && n >= 3) printf("przejazd: %d\n", streetlife_board(atoi(t[1]), atoi(t[2])));
   else if (!strcmp(t[0], "tramwaj")) trm_debug(n, t);
+  else if (!strcmp(t[0], "statek")) { stk_debug(n - 1, t + 1); city_stream(W.px, W.pz, 1); }
   else if (!strcmp(t[0], "kolej")) { if (n >= 3 && !strcmp(t[1], "przewin")) kol_skip((float)atof(t[2])); else if (n >= 3 && !strcmp(t[1], "bot")) kol_bot(atoi(t[2])); else if (n >= 3 && !strcmp(t[1], "yaw")) { W.yaw = (float)atof(t[2]); W.pitch = n > 3 ? (float)atof(t[3]) : 0; } else if (n >= 2) { float x, y, z, yw; kol_station(atoi(t[1]), n > 2 ? atoi(t[2]) : 0, &x, &y, &z, &yw); W.px = W.ppx = x; W.pz = W.ppz = z; W.gy = y; W.yaw = yw; W.jumpY = 0; } else kol_debug(); }
   else if (!strcmp(t[0], "station") && n >= 2) { float x, z, y; if (town_station_spot(atoi(t[1]), 0, &x, &z, &y)) { W.px = W.ppx = x; W.pz = W.ppz = z; W.yaw = y; W.gy = world_ground(x, z); city_stream(x, z, 1); } }
   else if (!strcmp(t[0], "deck")) { W.gy = world_ground_at(W.px, 50, W.pz); } /* na wiadukt nad graczem */
@@ -418,7 +420,7 @@ static int td_probe(const char *n) { /* wartości dla expect i until: stan gry a
   if (!strcmp(n, "dryf")) { static float x, z; int d = (int)(hypotf(W.px - x, W.pz - z) * 1900 + 0.5f); x = W.px; z = W.pz; return d; } /* o ile milimetrów przesunął się gracz od poprzedniego pytania */
   if (!strcmp(n, "tramwaj") || !strcmp(n, "tprzystanek") || !strcmp(n, "tbot") || !strcmp(n, "tbilet") || !strcmp(n, "tsiedzi") || !strcmp(n, "tpodjechal") || !strcmp(n, "tstoi")) return trm_var(n);
   if (!strcmp(n, "wagon") || !strcmp(n, "stacja") || !strcmp(n, "drzwi") || !strcmp(n, "sklad") || !strcmp(n, "bot") || !strcmp(n, "naulicy") || !strcmp(n, "pasazerowie")) return kol_var(n);
-  { int lok_var(const char *, int *), w; if (lok_var(n, &w)) return w; }
+  { int lok_var(const char *, int *), w; if (lok_var(n, &w)) return w; if (stk_var(n, &w)) return w; }
   if (!strcmp(n, "stawy")) return human_joint_qa(0);
   if (!strcmp(n, "stroje")) return stroj_proba(200);
   if (!strcmp(n, "przeswity")) return human_wear_qa(NULL);

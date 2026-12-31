@@ -4,6 +4,7 @@
 #include "kolej.h"
 #include "engine.h"
 #include "tramwaj.h"
+#include "statek.h"
 #include "kx_prof.h"
 #include "kx_motor.h"
 #include "kx_weather.h"
@@ -187,7 +188,7 @@ int kol_resolve(float *x, float *z, float y, float r) { return Ko.lv && kxlv_res
 int kol_roof(float x, float y, float z) {
   if (!Ko.lv) return 0;
   if (He.fr || trm_hero() >= 0) return 2;
-  KxlvHit h; if (kxlv_ground(Ko.lv, x, y + 5, z, 0, &h) && h.y > y + 0.9f && !h.frame) return 1;
+  KxlvHit h; if (kxlv_ground(Ko.lv, x, y + 5, z, 0, &h) && h.y > y + 0.9f && (!h.frame || h.frame == stk_frame())) return 1;
   return He.sta >= 0 && fabsf((x - Ko.sta[He.sta].x) * Ko.sta[He.sta].dx + (z - Ko.sta[He.sta].z) * Ko.sta[He.sta].dz) < 7;
 }
 int kol_ray(V3 a, V3 b, KxRayHit *h) {
@@ -367,13 +368,14 @@ static int seat_find(float *x, float *z, float *yaw, float *h, int *incar) {
   return ok;
 }
 int kol_use(void) {
+  if (stk_use()) return 1;
   float x, z, y, h; int in; if (!Ko.lv || !Mi || W.seated || !seat_find(&x, &z, &y, &h, &in)) return 0;
   W.standX = W.px; W.standZ = W.pz; W.px = W.ppx = x; W.pz = W.ppz = z; W.yaw = y; W.pitch = 0; W.seatEye = h + 0.34f; W.seated = 1; He.sit = in ? 1 : 2; He.lx = He.ltx; He.lz = He.ltz; return 1;
 }
-const char *kol_prompt(void) { float x, z, y, h; int in; return Ko.lv && Mi && !W.seated && (He.fr || He.sta >= 0) && seat_find(&x, &z, &y, &h, &in) ? "Usiądź" : NULL; }
+const char *kol_prompt(void) { float x, z, y, h; int in; { const char *q = Mi ? stk_prompt() : NULL; if (q) return q; } return Ko.lv && Mi && !W.seated && (He.fr || He.sta >= 0) && seat_find(&x, &z, &y, &h, &in) ? "Usiądź" : NULL; }
 const char *kol_info(void) {
   static char b[160]; if (!Ko.lv || !Mi) return NULL;
-  { const char *q = trm_info(); if (q) return q; }
+  { const char *q = trm_info(); if (!q) q = stk_info(); if (q) return q; }
   if (He.fr) { const KxrlTrain *q = &Ko.R.t[He.tr]; int n = kxrl_next(&Ko.R, He.tr); const KxrlLeg *l = &Ko.R.leg[q->leg]; if (q->at >= 0 && q->state != KXRL_RUN) { snprintf(b, sizeof b, "Stacja %s", Ko.sta[l->stop[q->at].id].name); return b; } if (n < 0) return NULL; snprintf(b, sizeof b, "Kierunek %s  •  następna stacja %s", LEGN[q->leg], Ko.sta[l->stop[n].id].name); return b; }
   if (He.sta < 0) return NULL;
   static int ts = -1; static float eta[8], tw; static int leg[8], ne; if (fabsf(g_time - tw) > 0.3f || ts != He.sta * 2 + He.side) { /* najbliższe odjazdy z tej krawędzi */
@@ -385,7 +387,7 @@ const char *kol_info(void) {
 
 /* ---------------------------------------------------------------- rysowanie */
 void kol_dry(void) { /* przed klatką: dachy najbliższych wagonów zatrzymują deszcz */
-  r_dry_clear(); if (!Ko.lv || !Mi || g_wx.now.rain + g_wx.now.snow + g_wx.wet < 0.01f) return; float bd[R_NBOX]; KxrlPose bp[R_NBOX]; int n = 0, nt = 0;
+  r_dry_clear(); if (!Ko.lv || !Mi || g_wx.now.rain + g_wx.now.snow + g_wx.wet < 0.01f) return; stk_dry(); float bd[R_NBOX]; KxrlPose bp[R_NBOX]; int n = 0, nt = 0;
   for (int t = 0; t < Ko.R.nt; t++) for (int c = 0; c < KO_NCAR; c++) {
     KxrlPose p; kxrl_car(&Ko.R, t, c, CLAMP(g_alpha, 0, 1), &p); float d = hypotf(p.x - W.px, p.z - W.pz); int k = n; if (d > 30) continue;
     while (k > 0 && bd[k - 1] > d) k--;
