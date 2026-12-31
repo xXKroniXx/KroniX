@@ -119,7 +119,7 @@ typedef struct {
 enum { BS_TENEMENT, BS_TWOFLAT, BS_BUNGALOW, BS_COMMERCIAL, BS_OFFICE, BS_DECO, BS_WAREHOUSE, BS_FACTORY, BS_SHED, BS_CIVIC, BS_THEATRE, BS_CHURCH, BS_GAS, BS_HOUSE, BS_HOTEL, BS_DEPOT,
        BS_SHOWROOM, BS_POLICE, BS_HOSPITAL, BS_GARAGE, BS_BANK, /* style budynków (ta sama kolejność co S_* w town_bld.c i STYLE w tools/mapa/dzielnice.py) */
        BS_ROWHOUSE, BS_MANSION, BS_VILLA, BS_COTTAGE, BS_FARMHOUSE, BS_BARN, BS_CABIN, BS_COURT, BS_SKY, BS_MARKET, BS_DINER, BS_SCHOOL, BS_ELEVATOR, BS_STADIUM, BS_GLASSHOUSE, BS_PAVILION,
-       BS_LIGHTHOUSE, BS_BOATHOUSE, BS_CHAPEL, BS_RESORT /* biały dom nad wodą: restauracja, sala taneczna, kąpielisko */ };
+       BS_LIGHTHOUSE, BS_BOATHOUSE, BS_CHAPEL, BS_RESORT /* biały dom nad wodą: restauracja, sala taneczna, kąpielisko */, BS_WARSZTAT /* garaż wujka: warsztat.c */ };
 typedef struct { short p0, n; } CRail;
 typedef struct { float x, z; u8 rail; char name[24]; } CStation;
 typedef struct { u8 kind; float x, z, yaw, s; } CDeco;
@@ -458,6 +458,8 @@ int cars_camera(RCam *cam, float alpha);
 int cars_mirror(const RCam *cam, RMirror *m); /* lusterko wsteczne w kadrze z kabiny */
 int cars_near(void);
 int cars_enter(void);
+int cars_stand_at(float x, float z, float r); int cars_gen(void); /* zmienia się, gdy lista aut zaczyna się od nowa */
+int cars_place_y(int type, int col, float x, float y, float z, float ang, int keep); void cars_lid(int i, int dr, float k); void cars_carry(int i, float dy); /* nad podłogą na wysokości y; pokrywa DR_*; podnoszenie razem z podłogą */
 int cars_place(int type, int col, float x, float z, float ang, int keep); /* postaw auto; keep = nie znika z daleka */
 typedef struct { float x, y, z, ang, speed, hp; int type, col, own, cop, ai, police; } CarInfo; /* own: 1 własne, 2 kradzione */
 enum { VT_SEDAN, VT_COUPE, VT_ROADSTER, VT_LIMO, VT_TAXI, VT_POLICE, VT_VAN, VT_PICKUP, VT_TRUCK, VT_COAL, VT_TANKER, VT_BOXTRUCK,

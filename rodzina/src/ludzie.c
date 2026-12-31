@@ -836,6 +836,8 @@ static void ped_walk(Ped *p, float dt) {
   else if (p->cross) sp *= wk_green(t, p->x, p->z, fabsf(sz) > fabsf(sx)) < 0.5f ? 1.75f : 1.25f; /* światło się zmienia: podbiega */
   if (d > p->lastD - sp * dt * 0.2f) { p->stuckT += dt; if (p->stuckT > 1.4f) { p->stuckT = 0; p->shift = p->shift > 0 ? -0.3f : 0.3f; p->side = -p->side; if (++p->jam > 2) { p->jam = 0; p->ghost = 1.0f; } } } else if (p->stuckT > 0) p->stuckT -= dt * 0.5f;
   p->lastD = d;
+  { /* celuje w punkt kilka kroków dalej na swojej linii, nie od razu w jej koniec: zepchnięty na trawnik wraca na chodnik, zamiast iść prosto w róg domu */
+    float wzd = (p->x - ax) * sx + (p->z - az) * sz, bok = (p->x - ax) * -sz + (p->z - az) * sx - p->shift; if (fabsf(bok) > 0.35f && wzd + 1.8f < sl) { vx = sx * 1.8f + sz * bok; vz = sz * 1.8f - sx * bok; } }
   ped_go(p, vx, vz, sp, dt);
   if (!p->far && p->panicT <= 0 && wk_kind(p->x, p->z) == WK_ROAD) { /* tłum zepchnął go z pasów albo z krawężnika: wraca bokiem na swoją linię */
     float e = (p->z - az) * sx - (p->x - ax) * sz, k = CLAMP(e, -2.0f * dt, 2.0f * dt); p->x += sz * k; p->z -= sx * k;

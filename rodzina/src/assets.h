@@ -35,11 +35,12 @@ enum {
   L_LIGUSTR, /* żywopłot: u wzdłuż, v 0..0.70 gęsta ściana liści, 0.72..1 gałązki nad wierzchem (wycięte) */
   L_KWIATY, /* chryzantemy w kępach, cztery ćwiartki: kremowe, żółte, rdzawe, bordowe */
   L_AFISZE, /* afisze na murach: 5 druków 170x256 (3 kolumny, 2 rzędy), w szóstej kratce tarcza zegara 170x170 i dwie tabliczki 170x43; wycinane */
-  L_MEB0, L_MEB_LAST = L_MEB0 + 37, /* dalszy ciąg L_PROP0: meble i drobiazgi do mieszkań (tools/props/meble_spec.py) */
+  L_MEB0, L_MEB_LAST = L_MEB0 + 43, /* dalszy ciąg L_PROP0: meble i drobiazgi do mieszkań (tools/props/meble_spec.py), sprzęt warsztatów (garaz_spec.py) */
   L_DESKI, L_DESKI_C, L_DESKI_S, L_KLEPKA, /* podłogi: dębowe deseczki, ciemne i wytarte, surowe z czynszówki, klepka w cegiełkę */ L_LINO, L_LINO2, L_LASTRYKO, L_POSADZKA, /* linoleum (barwione), lastryko, marmurowa szachownica */
   L_TYNK, L_TYNK_ZLY, /* gładki i odłażący tynk wewnętrzny */
   L_TAP0, L_TAP_LAST = L_TAP0 + 7, /* tapety barwione: TAP_* (tools/props/tapety.py) */
   L_DYWAN0, L_DYWAN_LAST = L_DYWAN0 + 5, /* całe dywany, tło barwione */ L_FIRANKA,
+  L_BIELONA, /* cegła malowana wapnem albo farbą olejną: barwę daje odcień */ L_MLECZNE, /* mleczne szkło ze żłobkami: alfa = ile zasłania */ L_FABULA, /* szyldy i tablice miejsc z fabuły (t_fabula): prostokąty FAB_* */
   L_COUNT
 };
 
@@ -54,6 +55,9 @@ enum { SG_STEAK = 48, SG_CAFE, SG_OYSTER, SG_CAFETERIA, SG_LUNCH, SG_PIEROGI, SG
        SG_RADIO, SG_FURNITURE, SG_PHOTO, SG_LOANS, SG_DENTIST, SG_FUNERAL, SG_DANCE, SG_BOWLING, SG_CINEMA, SG_RIALTO, SG_GRAND, SG_LAKESIDE, SG_ROOMS, SG_ICECREAM, SG_BICYCLES, SG_LOCKSMITH,
        SG_GUNSMITH, SG_CIGARS, SG_NEWS, SG_PAINT, SG_PLUMBER, SG_SALOON, SG_WINEBAR, SG_GYM, SG_POST, SG_FIRE, SG_SCHOOL, SG_UNION, SG_DEPOT, SG_FEED, SG_GENERAL, SG_ROADHOUSE,
        SG_AUTOPARTS, SG_AUTOSALON, SG_USEDCARS, SG_DEPARTMENT, SG_OPERA, SG_MUSEUM, SG_LIBRARY, SG_CITYHALL, SG_COURT, SG_EXCHANGE, SG_BREWERY, SG_LUMBER, SG_PIER, SG_CASKET, SG_TOYS, SG_OPTICIAN, NSIGNS };
+enum { FAB_SZYLD, FAB_CENNIK, FAB_TABLICA, FAB_KARTY, FAB_NIE_PALIC, FAB_RZECZY, FAB_BIURO, FAB_OLEJ, FAB_OPONY, FAB_PASY, FAB_STATEK, FAB_NABRZEZE, FAB_ASTOR, FAB_N };
+extern const short FAB_RC[FAB_N][4]; /* piksele w warstwie L_FABULA: x0 y0 szer. wys. */
+#define FAB_UV(k) FAB_RC[k][0] / 512.0f, FAB_RC[k][1] / 512.0f, (FAB_RC[k][0] + FAB_RC[k][2]) / 512.0f, (FAB_RC[k][1] + FAB_RC[k][3]) / 512.0f
 extern const char *SIGN_TEXT[NSIGNS]; /* szyldy (po 8 rzędów x 2 w warstwach L_SIGNS, L_SIGNS2, L_SIGNS3 i L_SIGNS4..7) */
 int street_sign_row(const char *name); /* wiersz tabliczki z nazwą ulicy w L_STREETS (32 wiersze) albo -1 */
 
@@ -66,7 +70,8 @@ enum { TAP_ROZE, TAP_GAZKI, TAP_ADAM, TAP_WACHL, TAP_PASY, TAP_WIERZ, TAP_DECO, 
   X(LOZKO_F) X(LOZKO_FD) X(POSC_S) X(POSC_D) X(POSC_Z) X(POSC_P) X(OBRUS_K) X(OBRUS_O) X(OBRUS_F) X(SERWIS) X(DZBANEK) X(CZAJNIK) X(GAR) X(RONDEL) \
   X(POPIERSIE) X(KON) X(WAZA) X(SWIECZNIK) X(BUDZIK) X(SZACHY) X(ENCYKLOP) X(RAMKA_S) X(WAZON1) X(WAZON2) X(WAZON3) X(APARAT) X(SLON) X(WALIZKA) \
   X(WIADRO) X(BALIA) X(KOSZ_W) X(LATARNIA) X(KUFER) X(OWOCE) X(BANANY) X(TORT) X(ROGAL) X(BULKA) X(CEBULA) X(SER) X(JABLKO) X(PARAWAN_C) X(KASA) \
-  X(ZYR_K) X(ZYR_L) X(ZYR_S) X(PAPROC) X(KALATEA) X(ROSLINKA) X(LUSTRO_O) X(POJ_NARZ) X(SKRZ_NARZ) X(DRABINA) X(WOZEK_R) X(PODUSZKI) X(KOLO_R)
+  X(ZYR_K) X(ZYR_L) X(ZYR_S) X(PAPROC) X(KALATEA) X(ROSLINKA) X(LUSTRO_O) X(POJ_NARZ) X(SKRZ_NARZ) X(DRABINA) X(WOZEK_R) X(PODUSZKI) X(KOLO_R) \
+  X(WIERTARKA) X(BUTLE) X(SPREZARKA) X(MIOTLA) X(WOZEK_N) X(REGAL_M) X(TABORET_S) X(BECZKA_S) X(BECZKA_R) X(OPONA) X(BANKA) X(TABLICA_N) X(STOL_W)
 
 /* modele rekwizytów */
 enum {

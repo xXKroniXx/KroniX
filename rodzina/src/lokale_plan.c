@@ -12,7 +12,7 @@ static const u8 PROG[64] = {
   [BS_HOUSE] = PR_DOM, [BS_ROWHOUSE] = PR_DOM, [BS_MANSION] = PR_DOM, [BS_VILLA] = PR_DOM, [BS_COMMERCIAL] = PR_SKLEPY, [BS_DINER] = PR_SKLEPY, [BS_GAS] = PR_SKLEPY,
   [BS_OFFICE] = PR_BIURO, [BS_DECO] = PR_BIURO, [BS_SKY] = PR_BIURO, [BS_HOTEL] = PR_HOTEL, [BS_CIVIC] = PR_URZAD, [BS_POLICE] = PR_POLICJA, [BS_HOSPITAL] = PR_SZPITAL, [BS_SCHOOL] = PR_SZKOLA, [BS_BANK] = PR_BANK,
   [BS_WAREHOUSE] = PR_HALA, [BS_FACTORY] = PR_HALA, [BS_SHED] = PR_HALA, [BS_GARAGE] = PR_HALA, [BS_SHOWROOM] = PR_HALA, [BS_BARN] = PR_HALA, [BS_BOATHOUSE] = PR_HALA, [BS_CHURCH] = PR_HALA, [BS_CHAPEL] = PR_HALA,
-  [BS_MARKET] = PR_HALA, [BS_THEATRE] = PR_HALA, [BS_GLASSHOUSE] = PR_HALA, [BS_DEPOT] = PR_HALA, [BS_RESORT] = PR_HALA,
+  [BS_MARKET] = PR_HALA, [BS_THEATRE] = PR_HALA, [BS_GLASSHOUSE] = PR_HALA, [BS_DEPOT] = PR_HALA, [BS_RESORT] = PR_HALA, [BS_WARSZTAT] = PR_HALA,
 };
 float lok_fy(const Dom *D, int f) {
   if (!f) { float y = D->dop >= 0 ? D->op[D->dop].y0 : 0.105f; return y < 0.02f ? 0.02f : y; }
@@ -54,6 +54,8 @@ static int drz(Pietro *F, int a, int b, float at, float w, int kind, float open)
   int k = kxho_door(&F->P, a, b, at, w, 1.08f, kind); if (k < 0) return k; unsigned h = lok_h(F->h, (unsigned)k * 31 + 5);
   F->opk[k] = -1; F->wej[k] = 0; F->tgt[k] = F->ang[k] = kind == KXHO_DOOR && (h & 1023) < open * 1023 ? 1.45f + (h >> 12 & 7) * 0.02f : 0; F->klucz[k] = 0; F->kier[k] = (h >> 16 & 1) ? 1 : -1; return k;
 }
+int lok_pokoj(Pietro *F, float x0, float z0, float x1, float z1, int typ, int flat) { return pokoj(F, x0, z0, x1, z1, typ, flat); }
+int lok_drz(Pietro *F, int a, int b, float at, float w, int kind, float open) { return drz(F, a, b, at, w, kind, open); }
 typedef struct { u8 t; float d; } Seg; /* pokój w szeregu: rodzaj i pożądana głębokość */
 /* szereg pokoi wzdłuż korytarza, od frontu (zt) do tyłu (zb); zwraca ich liczbę */
 static int szereg(Pietro *F, float xa, float xb, float zt, float zb, const Seg *s, int n, int flat, int *out) {
@@ -274,6 +276,7 @@ static void barwiona(KxhoStyle *s, unsigned h) { /* lokale: dawne wzory rysowane
   s->wall = w == L_WP_DAMASK ? D[h & 3] : w == L_WP_STRIPE ? P[h % 3] : K[h % 3]; s->wuv = 1.22f; s->wallC2 = s->wall == L_TAP0 + TAP_ADAM ? jasn(s->wallC, 1.12f) : NEUT;
 }
 static int styl(Pietro *F, int r) {
+  if (rk_miejsce(F->D) && F->nst < NSTY) { KxhoStyle *s = &F->st[F->nst]; memset(s, 0, sizeof *s); if (rk_styl(F, r, s)) { F->sth[F->nst] = -1 - r; F->sts[F->nst] = 0; return F->nst++; } }
   const KxhoRoom *R = &F->P.r[r]; int t = R->type, th = lok_theme(F, r); unsigned seed = lok_h(F->D->h, (unsigned)(F->flat[r] * 17 + (t == PK_SALON || t == PK_JADALNIA || t == PK_HOL || t == PK_KORYTARZ ? 1 : t == PK_SYPIALNIA || t == PK_DZIECI || t == PK_GABINET ? 2 + (r & 1) : t)));
   int key = th * 64 + t; if (t == PK_JADALNIA || t == PK_HOL || (t == PK_KORYTARZ && F->D->prog < PR_SKLEPY)) key = th * 64 + PK_SALON; if (t == PK_DZIECI || t == PK_GABINET) key = th * 64 + PK_SYPIALNIA;
   for (int i = 0; i < F->nst; i++) if (F->sth[i] == key && F->sts[i] == seed) return i; if (F->nst >= NSTY) { for (int i = 0; i < F->nst; i++) if (F->sth[i] == key) return i; return 0; }
@@ -296,7 +299,7 @@ static int styl(Pietro *F, int r) {
   if (t == PK_SALA || (t == PK_RESTAURACJA && F->D->prog == PR_HALA)) { /* kurort: bielona boazeria, parkiet, blaszany sufit */
     unsigned k = lok_h(seed, 51); static const uint32_t SC_[4] = {0xFFE8DCC0, 0xFFC4D4CC, 0xFFE4C8A8, 0xFFC0CCD8}; s->curt = -1; s->blind = 0; s->corn = 0.14f; s->wall = L_PLASTER; s->wallC = t == PK_SALA ? 0xFFD8A070 : SC_[k & 3]; s->wallC2 = 0; s->wuv = 0.6f; s->wain = L_PAINT; s->wainC = t == PK_SALA ? 0xFF6A2E2C : 0xFFF4F0E4; s->wauv = 1; s->wainH = 0.62f; s->trim = L_PAINT; s->trimC = s->railC = 0xFFF6F2E8; s->pict = 0; if (t == PK_SALA) podloga(s, L_PARQUET, 0xFFE8B878, 0.8f); else podloga(s, k >> 4 & 1 ? L_CHECKER : L_POSADZKA, 0xFFF0ECE0, 0.9f); s->ceil = L_TIN_CEILING; s->ceilC = 0xFFF0E8D4;
   } else if (F->D->prog == PR_HALA && (R->h > 1.6f || t >= PK_MAGAZYN)) {
-    s->curt = -1; s->corn = 0; s->wain = -1; s->wuv = 0.7f; s->wall = t == PK_NAWA || t == PK_WIDOWNIA || t == PK_AUTA || t == PK_POCZEKALNIA ? L_PLASTER : t == PK_STODOLA ? L_PLANKS : L_BRICK; s->wallC = t == PK_NAWA ? 0xFFF0E8D8 : t == PK_WIDOWNIA ? 0xFFB06050 : t == PK_AUTA || t == PK_POCZEKALNIA ? 0xFFF0E6D0 : t == PK_STODOLA ? 0xFFC8B090 : 0xFFE0D4C8;
+    s->curt = -1; s->corn = 0; s->wain = -1; s->wuv = 0.7f; s->wall = t == PK_NAWA || t == PK_WIDOWNIA || t == PK_AUTA || t == PK_POCZEKALNIA ? L_PLASTER : t == PK_STODOLA ? L_PLANKS : seed >> 5 & 1 ? L_BIELONA : L_BRICK; s->wallC = t == PK_NAWA ? 0xFFF0E8D8 : t == PK_WIDOWNIA ? 0xFFB06050 : t == PK_AUTA || t == PK_POCZEKALNIA ? 0xFFF0E6D0 : t == PK_STODOLA ? 0xFFC8B090 : s->wall == L_BIELONA ? 0xFFDCD6C8 : 0xFFE0D4C8; if (s->wall == L_BIELONA) { static const uint32_t LAM[4] = {0xFF55705F, 0xFF7C6A50, 0xFF566878, 0xFF6E3E34}; s->wain = L_BIELONA; s->wauv = 0.7f; s->wainC = LAM[seed >> 6 & 3]; s->wainH = 0.62f; } /* bielona cegła z olejną lamperią */
     s->floor = t == PK_NAWA || t == PK_AUTA || t == PK_PALMY || t == PK_POCZEKALNIA ? L_MARBLE : t == PK_WIDOWNIA ? L_CARPET : t == PK_STODOLA ? L_PLANKS : L_CONCRETE; s->floorC = t == PK_WIDOWNIA ? 0xFF8A3030 : 0xFFD8D4CC; s->fuv = 0.5f; s->ceil = t == PK_NAWA || t == PK_STODOLA ? L_WOOD : t == PK_AUTA || t == PK_WIDOWNIA || t == PK_POCZEKALNIA ? L_TIN_CEILING : L_CORRUGATED; s->ceilC = t == PK_NAWA ? 0xFF8A6444 : 0xFFD8D0C4;
     if (t == PK_AUTA || t == PK_POCZEKALNIA || t == PK_NAWA) { s->wain = t == PK_NAWA ? L_WOOD : L_MARBLE; s->wainC = t == PK_NAWA ? 0xFF7A5234 : 0xFFC8C4B8; s->wainH = 0.6f; }
   }
@@ -352,8 +355,8 @@ int lok_plan(Dom *D, Pietro *F, int f) {
 #undef BL
     D->nblok = n;
   }
-  if (D->prog == PR_SKLEPY) sklepy(D, F); else if (D->prog == PR_HALA) hala(D, F); else if (D->prog == PR_PARTER) parter(D, F); else rdzen(D, F, f);
+  int recz = rk_plan(D, F); if (recz) ; else if (D->prog == PR_SKLEPY) sklepy(D, F); else if (D->prog == PR_HALA) hala(D, F); else if (D->prog == PR_PARTER) parter(D, F); else rdzen(D, F, f);
   if (!F->P.nr) return 0;
-  podziel(D, F); dolacz(F, f); kxho_assign(&F->P); for (int r = 0; r < F->P.nr; r++) { F->P.r[r].style = styl(F, r); lampy(F, r); }
+  if (!recz) { podziel(D, F); dolacz(F, f); } kxho_assign(&F->P); for (int r = 0; r < F->P.nr; r++) { F->P.r[r].style = styl(F, r); lampy(F, r); }
   return 1;
 }

@@ -14,6 +14,7 @@ extern KxWeather g_wx;
 int city_tile(int x, int z);
 
 #include "auta_int.h"
+#include "lokale.h"
 #include "graf.h"
 #include "tramwaj.h"
 #include "woda.h"
@@ -22,6 +23,7 @@ int city_tile(int x, int z);
 
 Car cars[MAXCARS];
 int ncars, drive = -1;
+static int genCars; /* ile razy lista aut zaczynała się od nowa: numery aut sprzed tego są nieważne */
 static int enterT;
 static GMesh carFar[VT_N][2]; /* na dal: wszystko poza lakierem i szybami, razem z kołami */
 static GMesh carPaint[VT_N][3], carRest[VT_N][3], carGlass[VT_N][3], carSign[VT_N][4], wheelMesh[3][3], steerMesh[VT_N][2] /* każda klasa auta ma swoją kierownicę */; /* [..][1] = wersja uproszczona na średnią odległość, [2] = na dal i do cieni */
@@ -73,7 +75,7 @@ static int copSoft; /* zatrzymanie do kontroli: patrol trzyma się z tyłu, nie 
 #define GRAV 5.16f /* 9,81 m/s² w kaflach (1 kafel ≈ 1,9 m) */
 const float VMASS[VT_N] = {1400, 1250, 1100, 2300, 1450, 1550, 1900, 1650, 3300, 4600, 4200, 3800, 1000, 1600, 1500, 1380, 880, 2050, 2450, 2350};
 static const CityDef *Gr;
-static float phys_ground(void *ctx, float x, float y, float z) { (void)ctx; float g = world_ground_at(x, y, z), n; return y < g - 0.28f && Gr && woda_wall(x, z, &n, &n, &n) ? -99 : g; } /* pod koroną nabrzeża jest mur, nie ulica */
+static float phys_ground(void *ctx, float x, float y, float z) { (void)ctx; float g, n; if (Gr && lok_hala(x, y, z, &g)) return g; g = world_ground_at(x, y, z); return y < g - 0.28f && Gr && woda_wall(x, z, &n, &n, &n) ? -99 : g; } /* pod koroną nabrzeża jest mur, nie ulica */
 static float phys_water(void *ctx, float x, float z, float *vx, float *vz) { (void)ctx; if (!Gr || kxwa_sd(x, z) < -0.5f) return -1e6f; kxwa_flow(x, z, vx, vz); return kxwa_h(x, z); }
 static int phys_level(void *ctx, float x, float y, float z) { (void)ctx; return town_level(x, y, z); }
 static int phys_barrier(void *ctx, V3 p, V3 *n, float *depth) {
@@ -81,12 +83,13 @@ static int phys_barrier(void *ctx, V3 p, V3 *n, float *depth) {
   n->y = 0;
   return town_barrier(p.x, p.y, p.z, 0, &n->x, &n->z, depth) || (Gr && woda_barrier(p.x, p.y, p.z, &n->x, &n->z, depth));
 }
+static int phys_inside(void *ctx, int body, V3 p, V3 *n, float *depth) { (void)ctx; const KxBody *b = kxp_body(body); return Gr && b && lok_auto(b->p, p, n, depth); }
 static int phys_solid(void *ctx, int ix, int iz) { (void)ctx; int c = city_tile(ix, iz); return c != '~' && tile_move_solid(c); } /* do wody można wpaść */
 static void phys_surface(void *ctx, float x, float y, float z, float *mu, float *roll);
 static void phys_world_setup(void) {
   KxPhysWorld *w = kxp_world();
   w->gravity = v3(0, -GRAV, 0);
-  w->ground = phys_ground; w->solid = phys_solid; w->level = phys_level; w->barrier = phys_barrier; w->surface = phys_surface; w->water = phys_water; w->ctx = NULL;
+  w->ground = phys_ground; w->solid = phys_solid; w->level = phys_level; w->barrier = phys_barrier; w->inside = phys_inside; w->surface = phys_surface; w->water = phys_water; w->ctx = NULL;
   w->coll = city_coll(); w->collH = 0.7f; w->collMask = KXC_CAR;
   w->substeps = 4; w->iters = 6;
 }
@@ -163,6 +166,7 @@ static const float OBRYS[VT_N][6] = {
 static int car_spawn_phys(Car *c) {
   KxVehicle t = veh_template(c->type, &rideH[c->type]);
   float g = world_ground_at(c->x, c->y, c->z);
+  if (c->y != 0) for (int k = 0; k < 4; k++) { const float l = (k & 1 ? 0.7f : -0.7f) * OBRYS[c->type][0], s = (k & 2 ? 0.86f : -0.86f) * OBRYS[c->type][1]; g = fmaxf(g, world_ground_at(c->x + fwdx(c->ang) * l - fwdz(c->ang) * s, c->y, c->z + fwdz(c->ang) * l + fwdx(c->ang) * s)); } /* najazdy podnośnika: grunt jest tylko pod kołami */
   c->veh = kxv_create(v3(c->x, g + rideH[c->type], c->z), c->ang, v3(OBRYS[c->type][0], 0.25f, OBRYS[c->type][1]), VMASS[c->type], &t);
   if (c->veh >= 0) { const float *o = OBRYS[c->type]; KxBody *b = kxp_body(kxv(c->veh)->body); float y0 = 0.60f; b->topHe = v3((o[3] - o[2]) * 0.5f, (o[5] - y0) * 0.5f, o[4]); b->topC = v3((o[2] + o[3]) * 0.5f, (o[5] + y0) * 0.5f - rideH[c->type], 0); }
   c->hp = 100;
@@ -187,7 +191,7 @@ int cars_push_out(float *x, float *z, float gy, float r) {
   int any = 0;
   for (int i = 0; i < ncars; i++) {
     Car *c = &cars[i];
-    if (!c->alive || i == drive || fabsf(c->y - gy) > 1.0f) continue;
+    if (!c->alive || i == drive || c->y - gy > 0.62f || gy - c->y > 1.0f) continue; /* pod autem na podnośniku się przechodzi */
     float dx = *x - c->x, dz = *z - c->z, fx = fwdx(c->ang), fz = fwdz(c->ang), a = VS[c->type].L * g_spaceK + r + 0.04f, b = VS[c->type].W * g_spaceK + r + 0.03f;
     if (dx * dx + dz * dz > (a + b) * (a + b)) continue;
     float l = dx * fx + dz * fz, s = -dx * fz + dz * fx;
@@ -202,7 +206,7 @@ int cars_push_out(float *x, float *z, float gy, float r) {
 int cars_block(float x, float z, float r) {
   for (int i = 0; i < ncars; i++) {
     Car *c = &cars[i];
-    if (!c->alive || i == drive || fabsf(c->y - W.gy) > 1) continue;
+    if (!c->alive || i == drive || c->y - W.gy > 0.62f || W.gy - c->y > 1) continue;
     /* prostokąt auta w jego układzie */
     float dx = x - c->x, dz = z - c->z;
     float lx = dx * fwdx(c->ang) + dz * fwdz(c->ang);
@@ -596,7 +600,7 @@ static void traffic_stream(int init) {
 static void cars_spawn_all(void);
 void cars_init_map(void) {
   audio_engine(0, 0);
-  ncars = 0;
+  ncars = 0; genCars++;
   drive = -1;
   camInit = 0; captive = capHold = 0; lookK = 0; copSoft = 0;
   copWant = 0; chT = -9999;
@@ -610,7 +614,10 @@ void cars_init_map(void) {
   traffic_stream(1);
 }
 /* auto postawione przez grę (salon, misja, garaż); zwraca indeks. Zawsze ma miejsce: gdy lista jest pełna, znika najdalsze auto z ulicy. */
-int cars_place(int type, int col, float x, float z, float ang, int keep) {
+int cars_place(int type, int col, float x, float z, float ang, int keep) { return cars_place_y(type, col, x, 0, z, ang, keep); }
+int cars_stand_at(float x, float z, float r) { for (int i = 0; i < ncars; i++) { const Car *c = &cars[i]; if (!c->alive) continue; float dx = x - c->x, dz = z - c->z, f = fabsf(dx * fwdx(c->ang) + dz * fwdz(c->ang)), b = fabsf(dx * fwdz(c->ang) - dz * fwdx(c->ang)); if (f < 1.2f + r && b < 0.5f + r) return i + 1; } return 0; } /* auto stojące w punkcie (numer + 1) */
+int cars_gen(void) { return genCars; }
+int cars_place_y(int type, int col, float x, float y, float z, float ang, int keep) { /* y: nad jaką podłogą (0 = na gruncie) */
   Car *c = car_new();
   if (!c) {
     int far_ = -1; float bd = 0;
@@ -621,7 +628,7 @@ int cars_place(int type, int col, float x, float z, float ang, int keep) {
     if (far_ >= 0) { car_drop(far_); c = car_new(); }
   }
   if (!c) return -1;
-  c->x = x; c->z = z; c->ang = ang; c->type = CLAMP(type, 0, VT_N - 1); c->col = col % NCOL; c->keep = keep;
+  c->x = x; c->y = y; c->z = z; c->ang = ang; c->type = CLAMP(type, 0, VT_N - 1); c->col = col % NCOL; c->keep = keep;
   return car_start(c, 0) ? (int)(c - cars) : -1;
 }
 /* ---- dostęp dla policji i garażu (law.c, garage.c) */
@@ -640,6 +647,8 @@ int cars_spec(int t, VehInfo *o) {
 u32 cars_color(int k) { return COLS[((k % NCOL) + NCOL) % NCOL]; }
 void cars_set(int i, int own, float hp, int show) { if (i >= 0 && i < ncars) { cars[i].own = own; cars[i].hp = hp; cars[i].show = show; } }
 void cars_paint(int i, int col) { if (i >= 0 && i < ncars) cars[i].col = ((col % NCOL) + NCOL) % NCOL; }
+void cars_lid(int i, int dr, float k) { if (i >= 0 && i < ncars && cars[i].alive) cars[i].open[dr] = cars[i].openTo[dr] = k; } /* maska, drzwi albo bagażnik od razu w tym położeniu */
+void cars_carry(int i, float dy) { if (i < 0 || i >= ncars || !cars[i].alive || !kxv(cars[i].veh)) return; KxBody *b = kxp_body(kxv(cars[i].veh)->body); b->p.y += dy; cars[i].y += dy; b->v = b->w = v3(0, 0, 0); b->sleeping = 1; } /* podnośnik niesie auto: koła stoją w rynnach, więc jedzie dokładnie z najazdami i nic go nie zepchnie */
 void cars_remove(int i) { if (i >= 0 && i < ncars && cars[i].alive && i != drive) car_drop(i); }
 void cars_fix(int i, int body) { if (i >= 0 && i < ncars && cars[i].alive) auto_fix(&cars[i], body); }
 /* kula trafiła człowieka w fotelu (seat 0 kierowca, 1 obok): ranny ucieka, zabity osuwa się, a auto toczy się dalej bez kierowcy */
@@ -807,6 +816,7 @@ int cars_out_spot(int i, float *ox, float *oz) {
   float cand[4][2] = {{lx * 0.95f, lz * 0.95f}, {-lx * 0.95f, -lz * 0.95f}, {-fx * 1.6f, -fz * 1.6f}, {fx * 1.6f, fz * 1.6f}};
   for (int k = 0; k < 4; k++) {
     float x = c->x + cand[k][0], z = c->z + cand[k][1];
+    if (Gr && lok_inside(x, c->y, z)) { float qx = x, qz = z; lok_resolve(&qx, &qz, c->y, 0.18f); if (fabsf(qx - x) + fabsf(qz - z) > 0.12f) continue; *ox = qx; *oz = qz; return 1; } /* w hali decydują jej ściany i sprzęty, nie bryła domu */
     if (!town_level(x, c->y, z) && (world_solid_at(x - 0.2f, z - 0.2f) || world_solid_at(x + 0.2f, z + 0.2f) || world_solid_at(x - 0.2f, z + 0.2f) || world_solid_at(x + 0.2f, z - 0.2f))) continue;
     { float bnx, bnz, bd; if (town_barrier(x, c->y, z, 0.25f, &bnx, &bnz, &bd)) continue; }
     *ox = x; *oz = z;
@@ -1030,7 +1040,7 @@ static void ai_drive(int i) {
       int go, late = c->waitN > 540; /* dziewięć sekund ustępowania wszystkim: w końcu powoli wjeżdża */
       if (rule != 3) {
         go = 1;
-        if (rule == 2) { int st = gr_light(c->e, c->dir); go = st == 2 || (st == 1 && dist < sp * sp / 6.0f); }
+        if (rule == 2) { int st = gr_light(c->e, c->dir); go = st == 2 || (st == 1 && dist < sp * sp / 6.0f && dist + 0.4f < sp * gr_green(c->e, c->dir)); } /* na żółtym jedzie tylko ten, kto już nie stanie łagodnie i zdąży przed czerwonym */
         else if (rule == 1 && c->stopN != n + 1) { go = 0; if (dist < 0.7f && sp < 0.25f && ++c->waitN > 40) { c->stopN = n + 1; c->waitN = 0; } } /* STOP: koła muszą stanąć */
         if (go && dist < 5 && !rush && !late && !cross_clear(i, c, &T, n, rule)) go = 0;
         if (!go && dist < 1 && sp < 0.3f && (rule == 2 ? gr_light(c->e, c->dir) == 2 : rule == 1 ? c->stopN == n + 1 : 1)) c->waitN++; /* ile czeka mimo wolnej drogi według znaków */
@@ -1420,7 +1430,7 @@ void cars_update(void) {
         if (in.held[BTN_SL] || in.held[BTN_LEFT]) st += 1;
         if (in.held[BTN_SR] || in.held[BTN_RIGHT]) st -= 1;
         if (in.held[BTN_JUMP]) v->handbrake = 1;
-        { static int trab; if (in.pressed[BTN_FIRE]) trab = 9; else if (trab > 0) trab--; int cz = !c->burnt && (in.held[BTN_FIRE] || trab); audio_horn(horn_of(c->type), cz, 0.5f, crew_fpp() && !car_roofless(i) ? 2600 : 5200); }
+        { static int trab; if (in.pressed[BTN_FIRE]) { trab = 9; if (Mi) lok_klakson(c->x, c->z); } else if (trab > 0) trab--; int cz = !c->burnt && (in.held[BTN_FIRE] || trab); audio_horn(horn_of(c->type), cz, 0.5f, crew_fpp() && !car_roofless(i) ? 2600 : 5200); }
         if (in.pressed[BTN_RUN]) { g_sport ^= 1; modeT = g_time; settings_save(); sfx_play(SFX_BLIP); }
         if (pilot != 2) { v->eco = g_sport ? 0 : 1; v->limit = g_sport ? 0 : limMph / 4.25f; v->assist = g_sport ? 0.5f : 0.85f; }
         { /* auto ani drgnie mimo gazu albo leży na boku: podpowiedź i powrót na jezdnię */
@@ -1817,7 +1827,7 @@ void cars_draw(void) {
 /* test: wszystkie typy aut w rzędzie przed graczem */
 void cars_showcase(int from, float ang) {
   for (int i = 0; i < ncars; i++) kxv_remove(cars[i].veh);
-  ncars = 0;
+  ncars = 0; genCars++;
   for (int k = 0, t = from; t < VT_N; t++, k++) {
     Car *c = &cars[ncars++];
     memset(c, 0, sizeof *c);

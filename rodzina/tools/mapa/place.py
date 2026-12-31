@@ -7,7 +7,7 @@ from scipy import ndimage as nd
 import dzielnice as dz
 import miejsca
 
-RODZAJE = 'ZAGRODY BOCZNICA DRZEWO WEGIEL ZLOM OGRODKI BOISKO PRANIE RUINA UGOR CIEZAROWKI SKLAD BUDY PLACZABAW GARAZE SKWER BUDOWA KORT SAD RONDO MUSZLA PERGOLA OGROD POMOST MPLAC MPASAZ TARG NABRZEZE LODZIE LUNAPARK TARAS CYPEL CMENTARZ PLOT GOLF PLAZA'.split()
+RODZAJE = 'ZAGRODY BOCZNICA DRZEWO WEGIEL ZLOM OGRODKI BOISKO PRANIE RUINA UGOR CIEZAROWKI SKLAD BUDY PLACZABAW GARAZE SKWER BUDOWA KORT SAD RONDO MUSZLA PERGOLA OGROD POMOST MPLAC MPASAZ TARG NABRZEZE LODZIE LUNAPARK TARAS CYPEL CMENTARZ PLOT GOLF PLAZA WARSZTAT'.split()
 PL = {n: i for i, n in enumerate(RODZAJE)}
 #            rodzaj: (najmniejsza szerokość, głębokość, największa szerokość, głębokość, podłoże: znak kafla)
 WYM = {'ZAGRODY': (14, 12, 48, 40, 'l'), 'BOCZNICA': (30, 9, 64, 30, '/'), 'DRZEWO': (12, 9, 30, 26, 'l'), 'WEGIEL': (11, 9, 26, 24, 'l'), 'ZLOM': (10, 8, 28, 26, 'l'),
@@ -15,7 +15,7 @@ WYM = {'ZAGRODY': (14, 12, 48, 40, 'l'), 'BOCZNICA': (30, 9, 64, 30, '/'), 'DRZE
        'CIEZAROWKI': (14, 11, 32, 26, 'c'), 'SKLAD': (8, 7, 34, 30, 'l'), 'BUDY': (10, 9, 34, 30, 'l'), 'PLACZABAW': (9, 9, 15, 13, 'l'), 'GARAZE': (9, 6, 26, 9, 'l'),
        'SKWER': (9, 9, 34, 30, '"'), 'BUDOWA': (12, 12, 24, 22, 'l'), 'KORT': (11, 19, 26, 26, '"'), 'SAD': (9, 9, 30, 28, '"'),
        'RONDO': (9, 9, 19, 19, '/'), 'MUSZLA': (15, 13, 20, 17, '/'), 'PERGOLA': (9, 5, 16, 5, '/'), 'OGROD': (17, 13, 22, 24, '"'), 'POMOST': (9, 9, 9, 9, '"'),  # od RONDA tylko w parkach (parki.py)
-       'MPLAC': (20, 40, 24, 48, '='), 'MPASAZ': (14, 5, 40, 10, '='), 'TARG': (16, 9, 60, 40, ':'), 'NABRZEZE': (12, 5, 40, 14, ':'), 'LODZIE': (9, 9, 14, 12, '='), 'LUNAPARK': (56, 32, 56, 32, '='), 'TARAS': (9, 5, 24, 24, '='), 'CYPEL': (18, 32, 18, 32, '='), 'CMENTARZ': (12, 8, 40, 40, None), 'PLOT': (4, 1, 200, 2, None), 'GOLF': (8, 8, 40, 90, None), 'PLAZA': (20, 8, 60, 16, None)}  # molo.c: stawiane ręcznie (miejsca.PLAC_WPROST)
+       'MPLAC': (20, 40, 24, 48, '='), 'MPASAZ': (14, 5, 40, 10, '='), 'TARG': (16, 9, 60, 40, ':'), 'NABRZEZE': (12, 5, 40, 14, ':'), 'LODZIE': (9, 9, 14, 12, '='), 'LUNAPARK': (56, 32, 56, 32, '='), 'TARAS': (9, 5, 24, 24, '='), 'CYPEL': (18, 32, 18, 32, '='), 'CMENTARZ': (12, 8, 40, 40, None), 'WARSZTAT': (10, 12, 20, 30, 'l'), 'PLOT': (4, 1, 200, 2, None), 'GOLF': (8, 8, 40, 90, None), 'PLAZA': (20, 8, 60, 16, None)}  # molo.c: stawiane ręcznie (miejsca.PLAC_WPROST)
 BIEDNE = [(3, 'UGOR'), (3, 'PRANIE'), (2, 'RUINA'), (2, 'BOISKO'), (2, 'PLACZABAW'), (2, 'OGRODKI'), (2, 'GARAZE'), (1, 'SKLAD')]
 ZWYKLE = [(3, 'OGRODKI'), (2, 'BOISKO'), (2, 'PLACZABAW'), (2, 'SAD'), (2, 'GARAZE'), (1, 'UGOR'), (1, 'SKWER'), (1, 'PRANIE')]
 MIX = {'loop': [(3, 'SKWER'), (2, 'BUDOWA'), (1, 'CIEZAROWKI')], 'obrzeze': [(3, 'SKWER'), (2, 'BUDOWA'), (2, 'CIEZAROWKI'), (1, 'UGOR')], 'rivernorth': [(3, 'CIEZAROWKI'), (3, 'SKLAD'), (2, 'DRZEWO'), (1, 'BUDOWA'), (1, 'UGOR')],
@@ -51,6 +51,7 @@ def znajdz(D, W, H, log=print):
     _, (dz_, dx_) = nd.distance_transform_edt(I <= 0, return_indices=True)  # najbliższy dom daje kierunek, najbliższa ulica zwrot
     dom = I[dz_, dx_]
     _, (uz_, ux_) = nd.distance_transform_edt(D.wk > 0, return_indices=True)
+    D.id[D.id == -6500] = 0  # miejsce trzymane dla działek ustawionych ręcznie (buduj.py)
     D.plac = []
     for k, x, z, w, d, fr, r, kafel in miejsca.PLAC_WPROST:
         n = np.array({'N': (0, -1), 'S': (0, 1), 'W': (-1, 0), 'E': (1, 0)}[fr], float)

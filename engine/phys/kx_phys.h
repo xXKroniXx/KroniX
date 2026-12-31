@@ -96,6 +96,8 @@ typedef struct {
   float (*ground)(void *ctx, float x, float y, float z); /* wysokość podłoża pod punktem (y rozstrzyga: na wiadukcie czy pod nim) */
   int (*level)(void *ctx, float x, float y, float z);    /* opcjonalnie: 1 = punkt jest na wyższym poziomie (wiadukt) i nie zderza się z kaflami ani z siatką kolizji pod nim */
   int (*barrier)(void *ctx, V3 p, V3 *n, float *depth);  /* opcjonalnie: bariery na wysokości (balustrady wiaduktów) */
+  /* opcjonalnie, wnętrza: 1 = punkt p bryły jest w otwartym wnętrzu albo w bramie, więc dom (KXC_HOLLOW) go nie zatrzymuje; *depth > 0: wchodzi w ścianę lub mebel, n wypycha */
+  int (*inside)(void *ctx, int body, V3 p, V3 *n, float *depth);
   void (*surface)(void *ctx, float x, float y, float z, float *mu, float *roll); /* opcjonalnie: przyczepność i opór toczenia podłoża (1 = suchy asfalt) */
   float (*water)(void *ctx, float x, float z, float *vx, float *vz); /* opcjonalnie: wysokość lustra wody (z falą) i nurt; brak wody: -1e6 */
   int (*solid)(void *ctx, int ix, int iz);      /* 1 = kafel jest ścianą (dowolnie wysoką) */

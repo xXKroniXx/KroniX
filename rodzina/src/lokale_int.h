@@ -17,6 +17,12 @@ enum { PR_NIC, PR_PARTER, PR_DOM, PR_KAMIENICA, PR_SKLEPY, PR_BIURO, PR_HOTEL, P
 enum { LF = 24 /* pięter w spisie */, NDOM = 20, NPIE = R_NROOM, NIT = 1000, NSIT = 110, NSTY = 24 };
 #define FLO 1.5f
 
+/* rzeczy, które nie są gotowym modelem (LokIt.md) */
+enum { RZ_DYWAN = -1, RZ_REGAL = -2, RZ_NABAR = -3, RZ_NALADE = -4, RZ_KASA = -5, RZ_WIESZAK = -6, RZ_MANEKIN = -7, RZ_PRZYMIERZALNIA = -8, RZ_TABLICA = -9, RZ_EKRAN = -10, RZ_TALERZE = -11, RZ_PIANINO = -12, RZ_AUTO = -13, RZ_LAMPKA = -14, RZ_ESTRADA = -15, RZ_GIRLANDA = -16,
+       RZ_RECZNE = -17 /* bryła z warsztat.c: tint = los * 64 + numer */, RZ_AUTOW = -18 /* auto w naprawie: tint = typ | lakier << 8 | maska otwarta << 16 | na podnośniku << 20 */ };
+/* miejsca urządzone ręcznie (warsztat.c) */
+enum { RK_NIC, RK_WARSZTAT };
+
 typedef struct { short md; u8 room, low; float x, y, z, yaw, s; uint32_t tint, tint2; } LokIt;      /* mebel: układ planu */
 enum { SI_KRZESLO, SI_LOZKO, SI_LADA /* sprzedawca */, SI_STOI /* klient, ktoś przy pracy */, SI_KUCHARZ, SI_KANAPA };
 typedef struct { float x, z, yaw, h; u8 kind, room; short grp; int who; } LokSit;              /* miejsce dla człowieka; yaw: dokąd patrzy; grp: wspólny stół */
@@ -63,13 +69,24 @@ void lok_program(Dom *D);                    /* po spisaniu otworów: program, p
 float lok_fy(const Dom *D, int f);           /* poziom podłogi piętra nad progiem domu */
 int lok_plan(Dom *D, Pietro *F, int f);      /* pokoje, drzwi, schody, lampy; 0 = nie ma czego urządzać */
 int lok_theme(const Pietro *F, int room);
+int lok_pokoj(Pietro *F, float x0, float z0, float x1, float z1, int typ, int flat); int lok_drz(Pietro *F, int a, int b, float at, float w, int kind, float open);
 /* lokale_meble.c */
 void lok_meble(Pietro *F, int room);         /* rozstawia wyposażenie jednego pokoju (plan i spis) */
 void lok_ludzie_widac(void); /* kto siedzi w pokoju, którego nie widać, ten się nie rysuje */
 void lok_meble_siatka(Pietro *F, int room, int poziom); /* jedna siatka z całego pokoju; poziom 1..3 jak mebOk */
 void lok_meble_free(Pietro *F);
+LokIt *lok_rzecz(Pietro *F, int r, int md, float x, float y, float z, float yaw, uint32_t tint); LokIt *lok_model(Pietro *F, int r, int md, float x, float z, float przod, uint32_t tint);
+void lok_blok(Pietro *F, int r, float x, float z, float w, float d, float yaw, float h); void lok_miejsce(Pietro *F, int r, int kind, float x, float z, float yaw, float h, int grp);
 const float *model_bb(int md);
 int lok_polki(int md, float *y, int max);     /* wysokości półek i blatu */
+/* warsztat.c: miejsca urządzone ręcznie */
+int rk_miejsce(const Dom *D);                /* RK_* */
+int rk_plan(Dom *D, Pietro *F); int rk_styl(const Pietro *F, int r, KxhoStyle *s); int rk_meble(Pietro *F, int r); void rk_rzecz(MB *o, int nr, unsigned t); void rk_ekstra(Pietro *F, MB *o); void rk_kolizje(Pietro *F);
+void rk_auta(Pietro *F, int r, unsigned h0);
+void rk_stan(void);
+void rk_auto_stop(const Pietro *F, float *wx, float *wz); /* podnośnik zatrzymuje wjeżdżające auto */
+float rk_dol(const Pietro *F, float lx, float lz); /* o ile podłoga jest tu niżej (kanał) */
+int rk_podnosnik(const Pietro *F, float lx, float lz); int rk_podn_stan(void); void rk_podn_przelacz(void); void rk_update(float dt); void rk_draw(void); void rk_reset(void);
 /* lokale.c */
 Pietro *lok_drzwi_teraz(int *k);             /* drzwi przed graczem */
 /* lokale_ludzie.c */

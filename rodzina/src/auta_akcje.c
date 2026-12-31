@@ -40,7 +40,7 @@ static int zone(int *car, V3 *lp) {
   float best = 0.62f; int z = Z_NONE;
   for (int i = 0; i < ncars; i++) {
     Car *c = &cars[i];
-    if (!c->alive || c->show || c->burnt || fabsf(c->x - W.px) > 3 || fabsf(c->z - W.pz) > 3 || fabsf(c->y - W.gy) > 0.8f) continue;
+    if (!c->alive || c->show || c->burnt || fabsf(c->x - W.px) > 3 || fabsf(c->z - W.pz) > 3 || c->y - W.gy > 0.42f || W.gy - c->y > 0.8f) continue;
     V3 l = car_to_local(c, v3(W.px, W.gy, W.pz)); float L = VS[c->type].L, Wd = VS[c->type].W;
     float ox = fmaxf(0, fabsf(l.x) - L), oz = fmaxf(0, fabsf(l.z) - Wd), d = sqrtf(ox * ox + oz * oz);
     if (d >= best) continue;

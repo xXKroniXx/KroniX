@@ -2,6 +2,13 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## 2.9.5 — do środka autem i przez szybę
+**Auto w otwartym wnętrzu (`kx_phys`)**
+* `KxPhysWorld.inside`: gra mówi, czy punkt bryły jest w otwartej hali albo w bramie. Wtedy zderza się ona ze ścianami i sprzętami środka, a nie z bryłą domu, więc przez otwartą bramę wjeżdża się prosto z ulicy.
+**Plan domu (`kx_house`)**
+* `kxho_pane`: okno między dwoma pokojami (szyba albo mleczne szkło), widoczne z obu stron.
+* `kxho_visible`: patrząc z dworu tuż przy murze, silnik bierze pod uwagę także sąsiednie okna. Wcześniej pokój za nimi mógł zniknąć na ułamek sekundy.
+
 ## 2.9.4 — ludzie na alejkach i test obrazu, który patrzy tam, gdzie trzeba
 **Spacer po sieci ścieżek (`kx_path`)**
 * `kxpa_go_at`, `kxpa_go`, `kxpa_go_pos`: przechodzień dostaje punkt na najbliższej alejce i idzie nią, na skrzyżowaniach skręca, na ślepym końcu zawraca. Trzyma się prawej strony, więc ludzie z naprzeciwka się mijają.

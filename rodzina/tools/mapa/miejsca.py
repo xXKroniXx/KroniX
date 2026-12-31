@@ -46,7 +46,7 @@ MIEJSCA = [
     M('szpital', 'Szpital Hrabstwa Cook', 'HOSPITAL', 1340, 1440, 72, 34, 7, 'hospital', 'E', cof=2, park=0),
     M('policja_zachod', 'Komisariat Maxwell Street', 'POLICE', 1478, 1518, 16, 16, 3, 'police', 'S', park=12),
     M('stadion', 'Hala bokserska Madison', 'STADIUM', 1220, 1262, 44, 40, 3, None, 'S', cof=1),
-    M('warsztat_gino', "Warsztat Gina", 'GARAGE', 1520, 1254, 16, 15, 1, 'garage', 'W', cof=0, park=12),
+    M('warsztat_gino', "Warsztat Gina", 'WARSZTAT', 1530, 1716.5, 13, 17, 2, None, 'E', cof=0.4),  # między Archer a nasypem; obok podwórko (PLAC_WPROST)
     M('lombard', 'Lombard na Maxwell', 'COMMERCIAL', 1448, 1541, 9, 13, 2, 'pawn', 'N', kl=0),
     M('czynszowka', 'Pokoje na wynajem przy Halsted', 'TENEMENT', 1530, 1476, 12, 14, 4, 'rooms', 'E', kl=0),
     # --- Polonia
@@ -134,6 +134,7 @@ PLAC_WPROST = [
     ('TARG', 2302, 1045.6, 42, 8.8, 'S', 0, '='), ('NABRZEZE', 2341, 1023, 32, 10, 'N', 0, '='), ('MPASAZ', 2341, 1045.5, 32, 9, 'S', 1, '='),
     ('TARAS', 2335.6, 1061, 10, 21, 'S', 0, '='), ('TARAS', 2366.4, 1061, 10, 21, 'S', 0, '='), ('TARAS', 2351, 1053.4, 20.6, 6.2, 'N', 1, '='),
     ('LUNAPARK', 2386, 1034, 56, 32, 'S', 0, '='), ('MPASAZ', 2424, 1020.8, 19, 5.6, 'N', 1, '='), ('MPASAZ', 2424, 1047.2, 19, 5.6, 'S', 1, '='), ('CYPEL', 2443, 1034, 18, 32, 'S', 0, '='),
+    ('WARSZTAT', 1525, 1731.6, 16, 24, 'E', 0, 'l'),  # podwórko warsztatu wujka
     ('TARG', 1631, 1380, 48, 13, 'E', 1, ':'),  # targ pod gołym niebem za dworcem
 ]
 # promenady: którędy spacerują ludzie poza chodnikami i parkami (połowa szerokości, punkty)

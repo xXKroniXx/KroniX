@@ -11,6 +11,8 @@ typedef unsigned short u16;
 typedef struct { u16 name; u8 typ, kl; } MZone;                    /* dzielnica: rodzaj (kolejność TYPY z dzielnice.py) i klasa mieszkańców 0..4 */
 typedef struct { float x, z, y, w, d, yaw; u16 id, n; } MPark;     /* parking boczny */
 typedef struct { u16 id, name; short idx; u8 typ, r; float x, z, yaw; } MPlace; /* nazwane miejsce: typ 0 budynek, 1 obiekt, 2 parking; punkt przed wejściem */
+enum { PL_ZAGRODY, PL_BOCZNICA, PL_DRZEWO, PL_WEGIEL, PL_ZLOM, PL_OGRODKI, PL_BOISKO, PL_PRANIE, PL_RUINA, PL_UGOR, PL_CIEZAROWKI, PL_SKLAD, PL_BUDY, PL_PLACZABAW, PL_GARAZE, PL_SKWER, PL_BUDOWA, PL_KORT, PL_SAD, PL_RONDO, PL_MUSZLA, PL_PERGOLA, PL_OGROD, PL_POMOST,
+       PL_MPLAC, PL_MPASAZ, PL_TARG, PL_NABRZEZE, PL_LODZIE, PL_LUNAPARK, PL_TARAS, PL_CYPEL, /* molo.c: nabrzeża, targi i wesołe miasteczko */ PL_CMENTARZ, PL_PLOT, PL_GOLF, PL_PLAZA, PL_WARSZTAT, /* tereny.c */ PL_N };
 typedef struct { float x, z, w, d, yaw; u16 h; u8 k, r; } MPlac;    /* zagospodarowana działka (tools/mapa/place.py): rodzaj PL_* z place.c, h = ziarno; r bit 0: front przy ulicy */
 typedef struct { u16 n; u8 naw, r; float hw; } MAleja;              /* alejka: liczba punktów, nawierzchnia (park.c), połowa szerokości */
 typedef struct { u16 x, z; u8 r, s; } MDrzewo;                      /* drzewo w parku: miejsce * 16, rodzaj, wielkość w % */

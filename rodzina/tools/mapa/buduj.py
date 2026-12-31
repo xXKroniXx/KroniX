@@ -606,6 +606,9 @@ def main():
             if 6 < p[0] < W - 6 and 6 < p[1] < H - 6:
                 D.zajmij(p[0], p[1], a[3] + 1.5, 4, k, -5000)
     kotw = ustaw_miejsca(D)
+    for q in mj.PLAC_WPROST:
+        if q[0] in ('WARSZTAT',):
+            D.zajmij(q[1], q[2], q[3], q[4], np.array(STR[q[5]], float), -6500)
     log('miejsca: %d domów, %d parkingów' % (len(D.b), len(D.park)))
     parki.rezerwuj(D, W, H, UW)
     pierzeje(D, s.edges)

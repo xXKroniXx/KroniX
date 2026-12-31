@@ -148,7 +148,7 @@ static void typedesk(void) { /* biurko z maszyną do pisania */
   papers(0.26f, 0.425f, 0.05f, 5); papers(-0.28f, 0.425f, 0.08f, 3); deskphone(-0.32f, 0.425f, -0.12f); lampsmall(0.32f, 0.425f, -0.13f, 0xFF3A7A54); mug(0.17f, 0.425f, -0.13f, 0xFFE8E4DA);
 }
 static void enginestand(void) { /* silnik na stojaku */
-  pt(0xFFB04028, L_CARPAINT); for (int s = -1; s <= 1; s += 2) { bm(s * 0.22f, 0.03f, -0.20f, s * 0.22f, 0.03f, 0.20f, 0.016f); bm(s * 0.22f, 0.03f, 0, s * 0.22f, 0.26f, 0, 0.018f); } bm(-0.22f, 0.03f, 0, 0.22f, 0.03f, 0, 0.016f);
+  pt(0xFF6A2A20, L_CARPAINT); for (int s = -1; s <= 1; s += 2) { bm(s * 0.22f, 0.03f, -0.20f, s * 0.22f, 0.03f, 0.20f, 0.016f); bm(s * 0.22f, 0.03f, 0, s * 0.22f, 0.26f, 0, 0.018f); } bm(-0.22f, 0.03f, 0, 0.22f, 0.03f, 0, 0.016f);
   pt(0xFF4A5258, L_METAL); rb(-0.20f, 0.24f, -0.085f, 0.20f, 0.42f, 0.085f, 0.012f); rb(-0.18f, 0.18f, -0.065f, 0.16f, 0.25f, 0.065f, 0.010f); pt(0xFF3A6A54, L_CARPAINT); rb(-0.19f, 0.42f, -0.055f, 0.19f, 0.455f, 0.055f, 0.010f); pt(0xFF8A8E92, L_CHROME); for (int k = 0; k < 6; k++) { cy(-0.155f + k * 0.062f, 0.455f, 0, 0.010f, 0.008f, 0.03f, 8, 2); bm(-0.155f + k * 0.062f, 0.38f, -0.085f, -0.155f + k * 0.062f, 0.33f, -0.14f, 0.014f); } pt(0xFF6A4A38, L_METAL); cx(0, 0.32f, -0.15f, 0.024f, 0.40f, 10); pt(0xFF1E1E20, L_TIRE); mb_cyl_x(F_, v3(0.215f, 0.33f, 0), 0.075f, 0.02f, 18, 3); pt(0xFF8A8E92, L_CHROME); for (int k = 0; k < 4; k++) { float a = k * 0.785f; bm(0.235f, 0.33f - cosf(a) * 0.10f, -sinf(a) * 0.10f, 0.235f, 0.33f + cosf(a) * 0.10f, sinf(a) * 0.10f, 0.009f); }
   pt(0xFF1A1816, L_METAL); cy(0.02f, 0, 0.02f, 0.14f, 0.17f, 0.03f, 16, 1); pt(0xFF0E0C0A, L_CARPAINT); cy(0.02f, 0.02f, 0.02f, 0.155f, 0.155f, 0.002f, 16, 2);
 }

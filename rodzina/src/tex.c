@@ -1008,7 +1008,7 @@ static void livery_cell(int x0, int y0, int w, int h, uint32_t bg, uint32_t fg, 
   }
   float sz = h * (b ? 0.46f : 0.66f); while (text_w(FONT_SERIF, sz, a, 1) > w - 26 && sz > 9) sz -= 0.5f;
   text_center(FONT_SERIF, sz, x0 + w / 2, y0 + (b ? h * 0.36f : h * 0.5f) + sz * 0.35f, a, rgb(fg), 1, 0.05f);
-  if (b) { float s2 = h * 0.23f; while (text_w(FONT_BOLD, s2, b, 1) > w - 30 && s2 > 8) s2 -= 0.5f; text_center(FONT_BOLD, s2, x0 + w / 2, y0 + h * 0.76f + s2 * 0.35f, b, rgb(rim), 1, 0.03f); }
+  if (b) { float s2 = h * 0.23f; while (text_w(FONT_BOLD, s2, b, 1) > w - 26 && s2 > 5.5f) s2 -= 0.25f; text_center(FONT_BOLD, s2, x0 + w / 2, y0 + h * 0.76f + s2 * 0.35f, b, rgb(rim), 1, 0.03f); }
   for (int y = y0; y < y0 + h; y++) for (int x = x0; x < x0 + w; x++) { float d = fbm((float)x / N, (float)y / N, 7, 5, seed + 1); if (d > 0.60f) PX(x, y) = mixc(PX(x, y), rgb(0x5A4E40), (d - 0.60f) * 1.6f); } /* kurz i zacieki */
 }
 static void t_livery(void) {
@@ -1041,6 +1041,49 @@ static void t_livery(void) {
     text_center(FONT_BOLD, 13, x0 + 64, y0 + 76, D[i], rgb(ink), 2, 0.03f);
     for (int y = y0; y < 512; y++) for (int x = x0; x < x0 + 128; x++) if (fbm((float)x / N, (float)y / N, 60, 3, 790) > 0.60f) PX(x, y) = mixc(PX(x, y), rgb(0xB49C74), 0.55f);
   }
+}
+/* miejsca z fabuły: szyld warsztatu, cennik, tablica zleceń, karty zegarowe, tabliczki, burta statku */
+const short FAB_RC[FAB_N][4] = {{0, 0, 512, 128}, {0, 128, 160, 192}, {160, 128, 256, 192}, {416, 128, 96, 192}, {0, 320, 128, 64}, {128, 320, 160, 64}, {288, 320, 128, 64}, {416, 320, 96, 96}, {0, 384, 128, 64}, {128, 384, 160, 32}, {0, 448, 256, 64}, {256, 448, 256, 64}, {288, 384, 128, 64}};
+static void t_fabula(void) {
+  fill(rgb(0x6A6258), 0.4f);
+  { /* szyld: malowane deski, ciemna zieleń, kremowe litery z cieniem, czerwona obwódka */
+    for (int y = 0; y < 128; y++) for (int x = 0; x < 512; x++) {
+      int p = y / 32; float g = fbm((float)x / N * 0.25f, (float)y / N, 40, 4, 901 + p); C4 c = mulc(rgb(0x1C3A2E), 0.80f + 0.36f * g); if (y % 32 < 1) c = mulc(c, 0.55f);
+      int e = x < 511 - x ? x : 511 - x, f = y < 127 - y ? y : 127 - y; e = e < f ? e : f; if (e < 4) c = mulc(rgb(0x4A1512), 0.9f + 0.2f * g); else if (e >= 8 && e < 11) c = mulc(rgb(0xD8B868), 0.85f + 0.2f * g); c.a = 0.4f; PX(x, y) = c;
+    }
+    const char *A = "BALDINI\xe2\x80\x99S GARAGE"; float sz = 74; while (text_w(FONT_SERIF, sz, A, 2) > 452) sz -= 0.5f; float yb = 46 + sz * 0.35f;
+    text_center(FONT_SERIF, sz, 259, yb + 3, A, rgb(0x3A0E0A), 2, 0.06f); text_center(FONT_SERIF, sz, 256, yb, A, rgb(0xF2E6C6), 2, 0.05f);
+    { const char *B = "REPAIRS \xe2\x80\xa2 TIRES \xe2\x80\xa2 OIL \xe2\x80\xa2 BRAKES RELINED"; sz = 21; while (text_w(FONT_BOLD, sz, B, 1.2f) > 444) sz -= 0.5f; text_center(FONT_BOLD, sz, 256, 107, B, rgb(0xE0B860), 1.2f, 0.02f); }
+    for (int k = 0; k < 2; k++) for (int x = 24; x < 488; x++) for (int y = 0; y < 2; y++) if (abs(x - 256) > 20) PX(x, 82 + y) = rgb(0xC09A50);
+    for (int y = 0; y < 128; y++) for (int x = 0; x < 512; x++) { float d = fbm((float)x / N, (float)y / N, 9, 5, 915), z = fbm((float)x / N * 6, (float)y / N * 0.6f, 9, 4, 917); if (d > 0.62f) PX(x, y) = mixc(PX(x, y), rgb(0x7A7060), (d - 0.62f) * 2.2f); if (z > 0.66f) PX(x, y) = mulc(PX(x, y), 1 - (z - 0.66f) * 1.4f); }
+  }
+  { /* cennik na kartonie */
+    int X = 0, Y = 128; for (int y = 0; y < 192; y++) for (int x = 0; x < 160; x++) { C4 c = mulc(rgb(0xE6DAB8), 0.88f + 0.18f * fbm((float)x / N, (float)y / N, 12, 4, 921)); int e = x < 159 - x ? x : 159 - x, f = y < 191 - y ? y : 191 - y; e = e < f ? e : f; if (e < 3) c = rgb(0x4A3422); else if (e >= 6 && e < 8) c = rgb(0x7A1E18); c.a = 0.2f; PX(X + x, Y + y) = c; }
+    text_center(FONT_SERIF, 24, X + 80, Y + 32, "Shop Rates", rgb(0x7A1E18), 1, 0.05f);
+    static const char *const R_[8][2] = {{"Labor, per hour", ".90"}, {"Oil & grease", "1.25"}, {"Flat repaired", ".50"}, {"Brakes relined", "4.75"}, {"Valves ground", "6.50"}, {"Tune-up", "2.00"}, {"Battery charged", ".35"}, {"Wash & polish", "1.50"}};
+    for (int i = 0; i < 8; i++) { float yb = (float)(Y + 54 + i * 15); kxp_text(FONT_TYPE, 11.5f, X + 13, yb, R_[i][0], rgb(0x2A221A), 0, 0.04f); kxp_text(FONT_TYPE, 11.5f, X + 147 - text_w(FONT_TYPE, 11.5f, R_[i][1], 0), yb, R_[i][1], rgb(0x2A221A), 0, 0.05f); }
+    text_center(FONT_BOLD, 9, X + 80, Y + 177, "CASH ONLY", rgb(0x7A1E18), 1, 0.02f);
+  }
+  { /* tablica zleceń: kreda na łupku, starte smugi, jedno zlecenie skreślone */
+    int X = 160, Y = 128; for (int y = 0; y < 192; y++) for (int x = 0; x < 256; x++) { float g = fbm((float)x / N * 0.8f, (float)y / N * 2.4f, 10, 5, 931); C4 c = mixc(rgb(0x1E2A26), rgb(0x586660), fmaxf(0, fminf((g - 0.42f) * 1.3f, 0.42f))); int e = x < 255 - x ? x : 255 - x, f = y < 191 - y ? y : 191 - y; e = e < f ? e : f; if (e < 7) c = mulc(rgb(0x8A5E38), 0.75f + 0.4f * fbm((float)(x + y) / N, (float)(e < f ? y : x) / N, 30, 3, 932)); c.a = 0.1f; PX(X + x, Y + y) = c; }
+    static const char *const Z[7] = {"Sedan, Mr. Kowalski: brakes", "Milk truck no. 4: clutch", "Doctor\xe2\x80\x99s coupe: valves", "Bakery van: 2 tires", "Police sedan: radiator", "Phaeton: paint, left door", "Call about the pistons!"};
+    text_center(FONT_HAND, 26, X + 128, Y + 32, "This week", rgb(0xF0EEE2), 1, 0.06f); for (int x = 74; x < 184; x++) PX(X + x, Y + 38 + (x % 23 == 0)) = rgb(0xD8D8CC);
+    for (int i = 0; i < 7; i++) { C4 k = rgb(i == 6 ? 0xF0D878 : 0xE2E4DA); float sz = 17; while (text_w(FONT_HAND, sz, Z[i], 0.4f) > 224) sz -= 0.5f; kxp_text(FONT_HAND, sz, X + 16, Y + 60 + i * 20, Z[i], k, 0.4f, 0.03f); if (i == 1 || i == 3) for (int x = 14; x < 20 + (int)text_w(FONT_HAND, sz, Z[i], 0.4f); x++) PX(X + x, Y + 55 + i * 20 + (x / 40 & 1)) = rgb(0xD8DAD0); }
+  }
+  { /* karty zegarowe w przegródkach: trzy nazwiska, reszta pusta */
+    int X = 416, Y = 128; for (int y = 0; y < 192; y++) for (int x = 0; x < 96; x++) { C4 c = mulc(rgb(0x2E3830), 0.85f + 0.3f * fbm((float)x / N, (float)y / N, 20, 3, 941)); c.a = 0.4f; PX(X + x, Y + y) = c; }
+    text_center(FONT_BOLD, 10, X + 48, Y + 14, "TIME CARDS", rgb(0xD8C890), 0.5f, 0); static const char *const N_[3] = {"B. Nowak", "E. Ricci", "S. O\xe2\x80\x99" "Dea"};
+    for (int i = 0; i < 8; i++) for (int k = 0; k < 2; k++) { int x0 = X + 6 + k * 44, y0 = Y + 22 + i * 21, n = i * 2 + k, jest = n < 3 || n == 5 || n == 8; for (int y = 0; y < 17; y++) for (int x = 0; x < 40; x++) PX(x0 + x, y0 + y) = jest && y < 13 ? mulc(rgb(0xE8DEC0), 0.9f + 0.1f * ((x * 7 + y) & 1)) : mulc(rgb(0x18201A), y == 16 ? 2.2f : 1); if (n < 3) kxp_text(FONT_HAND, 11, x0 + 2, y0 + 11, N_[n], rgb(0x26305A), 0, 0.05f); }
+  }
+  livery_cell(0, 320, 128, 64, 0xE8DCC0, 0x8A1E18, 0x8A1E18, "NO SMOKING", "GASOLINE", 951); livery_cell(128, 320, 160, 64, 0xE8DCC0, 0x24201C, 0x24201C, "Not Responsible", "FOR ARTICLES LEFT IN CARS", 953);
+  livery_cell(288, 320, 128, 64, 0x20140E, 0xE0B860, 0xC09A50, "OFFICE", "G. BALDINI, PROP.", 955);
+  for (int y = 0; y < 96; y++) for (int x = 0; x < 96; x++) { float r = hypotf(x - 47.5f, y - 47.5f); C4 c = r < 26 ? rgb(0xE8E0CC) : r < 44 ? rgb(0x9A2018) : r < 46.5f ? rgb(0xE8E0CC) : rgb(0x5A1410); c = mulc(c, 0.88f + 0.2f * fbm((float)x / N, (float)y / N, 18, 4, 957)); c.a = 0.7f; PX(416 + x, 320 + y) = c; }
+  text_center(FONT_BOLD, 30, 464, 379, "OIL", rgb(0x1E2A4A), 1, 0.06f);
+  livery_cell(0, 384, 128, 64, 0x1E2A4A, 0xF0E4C4, 0xE0B860, "TIRES", "NEW & USED", 959);
+  for (int y = 0; y < 32; y++) for (int x = 0; x < 160; x++) { int k = ((x + y) / 14) & 1; C4 c = mulc(rgb(k ? 0xD8A830 : 0x1C1A18), 0.72f + 0.45f * fbm((float)x / N, (float)y / N, 22, 4, 961)); c.a = 0.2f; PX(128 + x, 384 + y) = c; } /* ostrzegawcze pasy */
+  for (int y = 416; y < 448; y++) for (int x = 128; x < 288; x++) PX(x, y) = PX(x, y - 32);
+  livery_cell(0, 448, 256, 64, 0x14181E, 0xF0EADA, 0x14181E, "LAKE EMPRESS", "BUFFALO", 963); livery_cell(256, 448, 256, 64, 0xE8E0CC, 0x1E3A5A, 0x1E3A5A, "PASSENGERS", "CUSTOMS \xe2\x80\xa2 BAGGAGE \xe2\x80\xa2 STREETCARS", 965);
+  livery_cell(288, 384, 128, 64, 0x9A7434, 0x2A1C0E, 0x5A3E1A, "1260 Astor", "RESIDENTS & GUESTS", 967);
 }
 static void t_neon(void) {
   fill(rgb(0x0A0A0C), 0.3f);
@@ -1168,6 +1211,12 @@ static void t_mullion(void) { /* stalowe okno fabryczne: małe szybki, część 
       if (ex < 4 || ey < 4 || (px % 4 == 0 && ex < 9) || (py % 4 == 0 && ey < 9)) { c = rgb(0x2C3230); c.a = 0.2f; }
       PX(x, y) = c;
     }
+}
+static void t_mleczne(void) { /* szkło żłobkowane, od środka matowane: widać za nim tylko sylwetki */
+  for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) {
+    float f = sinf(x * (6.2831853f * 24 / N)), k = 0.95f + 0.05f * f, p = fbm((float)x / N, (float)y / N, 6, 4, 611); C4 c = mulc(mixc(rgb(0xE2E8DE), rgb(0xCFD8CE), p), k); /* żłobki pionowe i osad w rogach */
+    c.a = fminf(0.98f, 0.86f + 0.06f * f + 0.10f * p); PX(x, y) = c;
+  }
 }
 static void t_garage(void) {
   for (int y = 0; y < N; y++)
@@ -1312,6 +1361,7 @@ static const Mat MT[] = {
   {L_SIDEWALK, "concrete_floor_worn_001", 0, 0.45f, 2, 0.9f, 1, 1, MK_GROUND, 0.26f},
   {L_COBBLE, "cobblestone_01", 0x5C5752, -1, 1, 1.2f, 1, 1, MK_ROAD, 0.22f},
   {L_BRICK, "red_brick_03", 0x7C5848, -1, 1, 1.1f, 3, 1, MK_PLAIN, 0.30f},
+  {L_BIELONA, "red_brick_03", 0xD6D0C2, -1, 1, 1.0f, 4, 1, MK_PLAIN, 0.12f},
   {L_BRICK_DARK, "brick_wall_001", 0x5E4C40, -1, 1, 1.1f, 2, 1, MK_PLAIN, 0.30f},
   {L_STONE, "marble_01", 0xB4AA96, -1, 1, 1.1f, 2, 1, MK_PLAIN, 0.24f},
   {L_GRANITE, "concrete_floor_02", 0x98958F, -1, 1, 0.5f, 1, 1, MK_PLAIN, 0.14f},
@@ -1402,8 +1452,8 @@ static const Mat *mat_of(int L) {
 /* jedna warstwa (woła wiele wątków naraz) */
 static void warstwa(int L) {
   const Mat *mt = mat_of(L);
-  if (L == L_DIRT) kxp_scan_saturation(0.30f); else if (L == L_GRASS) kxp_scan_saturation(0.40f); else kxp_scan_saturation(1); /* ruda ziemia i jesienne liście z oryginałów dawały czerwone plamy */
-  if (L == L_CLOTH || L == L_TWEED || L == L_HERRINGBONE || L == L_PINSTRIPE) kxp_scan_even(0.9f); else kxp_scan_even(0); /* wełna ma być równa: plamy ze zdjęcia robiły z garnituru zamsz */
+  if (L == L_DIRT) kxp_scan_saturation(0.30f); else if (L == L_GRASS) kxp_scan_saturation(0.40f); else if (L == L_BIELONA) kxp_scan_saturation(0.12f); else kxp_scan_saturation(1); /* ruda ziemia i jesienne liście z oryginałów dawały czerwone plamy */
+  if (L == L_BIELONA) kxp_scan_even(0.7f); else if (L == L_CLOTH || L == L_TWEED || L == L_HERRINGBONE || L == L_PINSTRIPE) kxp_scan_even(0.9f); else kxp_scan_even(0); /* wełna ma być równa: plamy ze zdjęcia robiły z garnituru zamsz */
   if (mt && mt->scan && mt->detail < 0 && kxp_scan(mt->scan, mt->mean, -1, mt->rep, mt->nscan)) { kxp_layer_store(L); return; }
   switch (L) {
     case L_WHITE: t_white(); break;
@@ -1494,6 +1544,8 @@ static void warstwa(int L) {
     case L_MULLION: t_mullion(); break;
     case L_GARAGE: t_garage(); break;
     case L_GHOST: t_ghost(); break;
+    case L_FABULA: t_fabula(); break;
+    case L_MLECZNE: t_mleczne(); break;
     case L_AFISZE: t_afisze(); break;
     case L_STREETS: t_streets(0); break;
     case L_STREETS2: t_streets(1); break;

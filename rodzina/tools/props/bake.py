@@ -195,6 +195,15 @@ def barrel_low(sc):
     return as_low(W.lathe([(0.0015, 0.002)] + q + [(e, H), (e, H * 0.955), (0.0015, H * 0.955)], W.mat(), 22))
 
 
+def drum_low(sc):
+    """beczka stalowa: prosty walec z obręczami i zagłębionym wiekiem, resztę niosą normalne"""
+    g = np.random.default_rng(3).dirichlet((1, 1, 1), (4, len(sc.F))); P = (sc.P[sc.F] * g[..., None]).sum(2).reshape(-1, 3); H = sc.P[:, 1].max(); r = np.hypot(P[:, 0], P[:, 2]); R0 = np.quantile(r[(P[:, 1] > H * 0.45) & (P[:, 1] < H * 0.55)], 0.9); R1 = np.hypot(sc.P[:, 0], sc.P[:, 2]).max()
+    q = [(0.0015, 0.0), (R1 * 0.97, 0.0), (R1, H * 0.012), (R0, H * 0.03)]
+    for y in (0.345, 0.655):
+        q += [(R0, H * (y - 0.018)), (R1, H * y), (R0, H * (y + 0.018))]
+    return as_low(W.lathe(q + [(R0, H * 0.972), (R1, H * 0.985), (R1, H), (R1 * 0.94, H), (R1 * 0.94, H * 0.972), (0.0015, H * 0.972)], W.mat(), 20))
+
+
 def with_box(*b):
     """dokłada do uproszczonej siatki pełną skrzynię (korpus), żeby nie było prześwitów"""
     def fn(sc, P, F):
@@ -226,7 +235,7 @@ def decimate(P, F, target, tol=0.012):
         t *= 1.35
 
 
-def simplify(ms, sc, target, hang, alpha, rng):
+def simplify(ms, sc, target, hang, alpha, rng, tol=0.012):
     P, F = sc.P, sc.F
     # w plikach bywają ścianki nawinięte odwrotnie niż ich normalne
     f = (np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]) * sc.N[F].sum(1)).sum(1) < 0; F[f] = F[f][:, ::-1]; sc.m = trimesh.Trimesh(P, F, process=False)
@@ -251,7 +260,7 @@ def simplify(ms, sc, target, hang, alpha, rng):
                 if len(F) < target * 1.12:
                     break
         else:
-            P, F = decimate(P, F, target)
+            P, F = decimate(P, F, target, tol)
     F = np.asarray(F, int); P = np.asarray(P, float)
     a = np.linalg.norm(np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]), axis=1); F = F[a > 1e-9]
     u, inv = np.unique(F, return_inverse=True); return P[u], inv.reshape(-1, 3)
@@ -348,7 +357,7 @@ def layer(a):
         sc = rt.Scene().add(ms).done()
         if opt.get('alpha'):
             sc.any_alpha = True
-        low = opt['low'](sc) if 'low' in opt else simplify(ms, sc, target, opt.get('hang'), opt.get('alpha'), rng)
+        low = opt['low'](sc) if 'low' in opt else simplify(ms, sc, target, opt.get('hang'), opt.get('alpha'), rng, opt.get('tol', 0.012))
         items.append((name, sc, half(opt['extra'](sc, *low) if 'extra' in opt else low, opt.get('sym', '')), opt))
     at, tpu = unwrap([it[2] for it in items])
     C, NM, A, OK = np.zeros((R, R, 3)), np.tile([0.0, 0, 0.6], (R, R, 1)), np.ones((R, R)), np.zeros((R, R), bool); res = []
@@ -491,6 +500,8 @@ if __name__ == '__main__':
     sys.modules['bake'] = sys.modules['__main__']
     import meble_spec
     SPEC += meble_spec.SPEC2
+    import garaz_spec
+    SPEC += garaz_spec.SPEC3
     only = [x for x in sys.argv[2:] if x.isupper()]; os.makedirs(TMP, exist_ok=True)
     FORCE = {i for i, s in enumerate(SPEC) if any(x[0] in only for x in s) or 'od-nowa' in sys.argv}
     with Pool(4) as p:

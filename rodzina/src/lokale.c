@@ -75,7 +75,7 @@ static void kolizje(Pietro *F) {
   }
 #undef SCIANA
 #undef PODLOGA
-  for (int k = 0; k < P->no; k++) if (F->did[k] >= 0) kxlv_enable(Lk.lv, F->did[k], fabsf(F->ang[k]) < 0.6f);
+  for (int k = 0; k < P->no; k++) if (F->did[k] >= 0) kxlv_enable(Lk.lv, F->did[k], fabsf(F->ang[k]) < 0.6f); rk_kolizje(F);
 }
 static void siatka(Pietro *F) {
   Dom *D = F->D; Mb.n = Gl.n = 0; float u = mb_uvXZ; mb_uvXZ = 1; kxho_mesh_rooms(&F->P, F->st, &Mb, &Gl, Tlo.mk);
@@ -101,6 +101,7 @@ static Pietro *nowe(Dom *D, int f) {
   return NULL;
 }
 static void koniec(Pietro *F) { kxlv_drop(Lk.lv, F->tag); r_room_off(F->slot); if (F->hasShell) gm_free(&F->shell); if (F->glass.n) gm_free(&F->glass); if (F->szyb.n) gm_free(&F->szyb); memset(&F->glass, 0, sizeof F->glass); memset(&F->szyb, 0, sizeof F->szyb); kxbt_free(&F->klosz); F->hasShell = 0; lok_meble_free(F); F->D = NULL; F->gotowe = 0; F->P.nr = F->P.no = 0; }
+static float dol(const Pietro *F) { float d = 0; for (int k = 0; k < F->P.nv; k++) if (F->P.v[k].floor) d = fmaxf(d, rk_dol(F, (F->P.v[k].x0 + F->P.v[k].x1) * 0.5f, (F->P.v[k].z0 + F->P.v[k].z1) * 0.5f)); return d; } /* najgłębsze wgłębienie w podłodze */
 static int krok(Pietro *F) { /* jeden kawałek pracy; 1 = piętro gotowe, 2 = trzeba zaczekać na wątek w tle */
   Dom *D = F->D; const CBld *b = lok_b(D);
   if (F->krok == 0) { if (!lok_plan(D, F, F->f)) { F->krok = -1; return 1; } F->krok = 1; return 0; }
@@ -110,7 +111,7 @@ static int krok(Pietro *F) { /* jeden kawałek pracy; 1 = piętro gotowe, 2 = tr
   if (g_render && r == 1) { if (!tlo_odbierz(0)) return 2; siatka(F); F->krok++; return 0; }
   if (g_render && r == 2) { if (!F->hasShell && Tlo.F == F && !tlo_odbierz(0)) return 2; F->krok++; return 0; }
   float cx, cz, hx = (F->P.x1 - F->P.x0) * 0.5f + 0.1f, hz = (F->P.z1 - F->P.z0) * 0.5f + 0.1f; lok_wsp(D, (F->P.x0 + F->P.x1) * 0.5f, (F->P.z0 + F->P.z1) * 0.5f, &cx, &cz);
-  r_room(F->slot, cx, cz, b->yaw, hx, hz, b->y + F->P.y - 0.12f, b->y + F->P.y + F->P.h + 0.06f); { float w[R_ROOMOUT][5]; int n = kxho_porches(&F->P, hx, hz, b->y, w, R_ROOMOUT); r_room_out(F->slot, (const float (*)[5])w, n); }
+  r_room(F->slot, cx, cz, b->yaw, hx, hz, b->y + F->P.y - 0.12f - dol(F), b->y + F->P.y + F->P.h + 0.06f); { float w[R_ROOMOUT][5]; int n = kxho_porches(&F->P, hx, hz, b->y, w, R_ROOMOUT); r_room_out(F->slot, (const float (*)[5])w, n); }
   F->gotowe = 1; lok_zamki(F); D->mask |= 1u << F->f; if (!F->f) kxc_hollow(city_coll(), b->cx, b->cz, 1); r_shadow_dirty(0); return 1;
 }
 
@@ -142,7 +143,7 @@ static void gdzie(void) { /* w którym domu i na którym piętrze stoi gracz */
   Lk.in = -1; Lk.inf = 0; int k = lok_room(W.px, W.gy + 0.5f, W.pz, NULL); if (k < 0) return; const Pietro *F = Lk.pie[k]; Lk.in = (int)(F->D - Lk.dom); Lk.inf = F->f; Dom *D = &Lk.dom[Lk.in]; unsigned w = 0; for (int f = Lk.inf - 1; f <= Lk.inf + 1; f++) if (f >= 0 && f < D->nfl) w |= 1u << f; D->want = w;
 }
 int lok_room(float x, float y, float z, int *room) {
-  for (int i = 0; i < NPIE; i++) { const Pietro *F = Lk.pie[i]; if (!F || !F->D || !F->gotowe) continue; const CBld *b = lok_b(F->D); if (y < b->y + F->P.y - 0.2f || y > b->y + F->P.y + FLO * (F->f + 1 < F->D->nfl ? 1 : 4)) continue; float lx, lz; lok_lok(F->D, x, z, &lx, &lz); if (lx < F->P.x0 - 0.05f || lx > F->P.x1 + 0.05f || lz < F->P.z0 - 0.05f || lz > F->P.z1 + 0.05f) continue; if (room) *room = kxho_at(&F->P, CLAMP(lx, F->P.x0, F->P.x1), CLAMP(lz, F->P.z0, F->P.z1)); return i; }
+  for (int i = 0; i < NPIE; i++) { const Pietro *F = Lk.pie[i]; if (!F || !F->D || !F->gotowe) continue; const CBld *b = lok_b(F->D); if (y < b->y + F->P.y - 1.2f || y > b->y + F->P.y + FLO * (F->f + 1 < F->D->nfl ? 1 : 4)) continue; float lx, lz; lok_lok(F->D, x, z, &lx, &lz); if (y < b->y + F->P.y - 0.2f - rk_dol(F, lx, lz)) continue; if (lx < F->P.x0 - 0.05f || lx > F->P.x1 + 0.05f || lz < F->P.z0 - 0.05f || lz > F->P.z1 + 0.05f) continue; if (room) *room = kxho_at(&F->P, CLAMP(lx, F->P.x0, F->P.x1), CLAMP(lz, F->P.z0, F->P.z1)); return i; }
   return -1;
 }
 static void drzwi_ruch(void) {
@@ -173,11 +174,13 @@ static int praca(float ms) { /* 1 = coś jeszcze zostało */
     if ((kx_time_now() - t0) * 1000 > ms) return 1; }
   return zost;
 }
-void lok_reset(void) { lok_akcje_reset(); for (int i = 0; i < NPIE; i++) if (Lk.pie[i] && Lk.pie[i]->D) koniec(Lk.pie[i]); for (int k = 0; k < NDOM; k++) { if (Lk.dom[k].on && G) kxc_hollow(city_coll(), lok_b(&Lk.dom[k])->cx, lok_b(&Lk.dom[k])->cz, 0); Lk.dom[k].on = 0; } Lk.in = -1; }
+static struct { Pietro *F; const CBld *b; float r; } Bramy[8]; static int nbram; /* partery z bramą: tylko w nich mogą być auta */
+static void bramy(void) { nbram = 0; if (Lk.lv) for (int i = 0; i < NPIE && nbram < 8; i++) { Pietro *F = Lk.pie[i]; if (!F || !F->D || !F->gotowe || F->f) continue; for (int k = 0; k < F->P.no; k++) if (F->P.o[k].kind == KXHO_GATE && F->P.o[k].r0 >= 0 && F->P.o[k].r1 < 0 && F->opk[k] >= 0) { Bramy[nbram].F = F; Bramy[nbram].b = lok_b(F->D); Bramy[nbram].r = hypotf(F->P.x1 - F->P.x0, F->P.z1 - F->P.z0) * 0.5f + 2.5f; nbram++; break; } } }
+void lok_reset(void) { rk_reset(); lok_akcje_reset(); for (int i = 0; i < NPIE; i++) if (Lk.pie[i] && Lk.pie[i]->D) koniec(Lk.pie[i]); for (int k = 0; k < NDOM; k++) { if (Lk.dom[k].on && G) kxc_hollow(city_coll(), lok_b(&Lk.dom[k])->cx, lok_b(&Lk.dom[k])->cz, 0); Lk.dom[k].on = 0; } Lk.in = -1; }
 void lok_update(void) {
   if (!Mi) return;
   static int t; if (!Lk.lv) Lk.lv = kxlv_create((float)Mi->w, (float)Mi->h, 3); if (!nieMa) nieMa = (u8 *)calloc((size_t)G->nb + 1, 1); if (!Lk.lv || !nieMa) return;
-  bld_open_set(otwarte); if (t++ % 4 == 0) wybor(W.px, W.pz); gdzie(); drzwi_ruch(); if (!g_render) { praca(1.0f); return; }
+  bld_open_set(otwarte); if (t++ % 4 == 0) wybor(W.px, W.pz); gdzie(); drzwi_ruch(); bramy(); rk_update(1 / 60.0f); if (!g_render) { praca(1.0f); return; }
   int wolne = tlo_odbierz(0); praca(1.0f); meble_praca(1);
   if (t % 10 == 0 && wolne && !Tlo.F) for (int i = 0; i < NPIE; i++) { Pietro *F = Lk.pie[i]; if (F && F->D && F->gotowe && F->swiatlo != podpis(F)) { swiatlo(F, 2); break; } }
 }
@@ -190,6 +193,23 @@ void lok_sync(float x, float z) { /* po przeniesieniu gracza: wszystko w pobliż
 int lok_ground(float x, float y, float z, float *g) { if (!Lk.lv || !kxlv_count(Lk.lv)) return 0; KxlvHit h; if (!kxlv_ground(Lk.lv, x, y, z, 0.34f, &h) || y - h.y > 2.6f) return 0; *g = h.y; return 1; }
 int lok_inside(float x, float y, float z) { return lok_room(x, y + 0.3f, z, NULL) >= 0; }
 int lok_resolve(float *x, float *z, float y, float r) { return Lk.lv ? kxlv_resolve(Lk.lv, x, z, y + 0.33f, y + 0.95f, r) | kxlv_resolve(Lk.lv, x, z, y + 0.08f, y + 0.34f, r * 0.8f) * 0 : 0; }
+int lok_auto(V3 c, V3 p, V3 *n, float *gl) {
+  for (int i = 0; i < nbram; i++) {
+    Pietro *F = Bramy[i].F; const CBld *b = Bramy[i].b; float dx = p.x - b->cx, dz = p.z - b->cz; if (dx * dx + dz * dz > Bramy[i].r * Bramy[i].r || !F->D || !F->gotowe) continue;
+    const float y = b->y + F->P.y; if (p.y < y - 0.6f || p.y > y + 2.2f) continue; const KxhoPlan *P = &F->P; float x, z, cx, cz; lok_lok(F->D, p.x, p.z, &x, &z); lok_lok(F->D, c.x, c.z, &cx, &cz);
+    if (x < P->x0 - 0.5f || x > P->x1 + 0.5f || z < P->z0 - 0.5f || z > P->z1 + 0.5f) continue;
+    int w = cx > P->x0 && cx < P->x1 && cz > P->z0 && cz < P->z1, g = x > P->x0 + 0.25f && x < P->x1 - 0.25f && z > P->z0 + 0.25f && z < P->z1 - 0.25f; /* środek auta już w hali; punkt dawno za ścianą */
+    for (int k = 0; k < P->no && !w; k++) { const KxhoHole *o = &P->o[k]; if (o->kind != KXHO_GATE || o->r0 < 0 || o->r1 >= 0 || F->opk[k] < 0 || F->ang[k] < 0.8f) continue; if (g) w = 1; float u = o->side < 2 ? x : z, v = o->side < 2 ? z : x; if (u > o->a - 0.04f && u < o->b + 0.04f && fabsf(v - o->p) < 0.9f) w = 1; }
+    if (!w) return 0;
+    float qx = p.x, qz = p.z; lok_people_push(&qx, &qz, y, 0.02f); rk_auto_stop(F, &qx, &qz); kxlv_resolve(Lk.lv, &qx, &qz, p.y - 0.05f, p.y + 0.05f, 0.07f); float ex = qx - p.x, ez = qz - p.z, d = sqrtf(ex * ex + ez * ez); if (d > 1e-5f) { *n = v3(ex / d, 0, ez / d); *gl = fminf(d, 0.25f); } return 1;
+  }
+  return 0;
+}
+int lok_hala(float x, float y, float z, float *g) { for (int i = 0; i < nbram; i++) { const Pietro *F = Bramy[i].F; const CBld *b = Bramy[i].b; const float fy = b->y + F->P.y; if (!F->D || fabsf(x - b->cx) + fabsf(z - b->cz) > Bramy[i].r * 1.5f || y < fy - 0.8f || y > fy + 2.4f) continue; float lx, lz; lok_lok(F->D, x, z, &lx, &lz); if (lx > F->P.x0 && lx < F->P.x1 && lz > F->P.z0 && lz < F->P.z1) { *g = fy; return 1; } } return 0; }
+void lok_klakson(float x, float z) {
+  for (int i = 0; i < nbram; i++) { Pietro *F = Bramy[i].F; if (!F->D || !lok_otwarte(PK_WARSZTAT, F->D->prog, NULL, NULL)) continue; float lx, lz; lok_lok(F->D, x, z, &lx, &lz); int bk = -1; float bd = 5.0f; for (int k = 0; k < F->P.no; k++) { const KxhoHole *o = &F->P.o[k]; if (o->kind != KXHO_GATE || o->r1 >= 0 || o->r0 < 0 || F->opk[k] < 0 || F->tgt[k] > 0.5f) continue; float m = (o->a + o->b) * 0.5f, d = o->side < 2 ? hypotf(lx - m, lz - o->p) : hypotf(lx - o->p, lz - m); if (d < bd) { bd = d; bk = k; } }
+    if (bk >= 0) { F->tgt[bk] = 1.0f; sfx_play_at(SFX_DOOR, bd); return; } }
+}
 int lok_ray(V3 a, V3 b, KxRayHit *h) { if (!Lk.lv || !kxlv_count(Lk.lv)) return 0; float t, p[3] = {a.x, a.y, a.z}, q[3] = {b.x, b.y, b.z}; if (!kxlv_ray(Lk.lv, p, q, &t)) return 0; memset(h, 0, sizeof *h); h->t = t; return 1; }
 int lok_roof(float x, float y, float z) { return lok_room(x, y + 0.3f, z, NULL) >= 0; }
 
@@ -208,7 +228,7 @@ int lok_prog(float *x, float *z, float *yaw) { if (!Mi || Lk.in < 0) return 0; c
 int lok_door_use(void) {
   Pietro *F = NULL; int k = drzwi_blisko(&F); if (k < 0) return 0; F->samo[k] = 0; if (fabsf(F->tgt[k]) <= 0.1f && lok_zamkniete(F, k)) return lok_pukaj(F, k); const KxhoHole *o = &F->P.o[k];
   float lx, lz; lok_lok(F->D, W.px, W.pz, &lx, &lz); float q = (o->side < 2 ? lz : lx) - o->p, out = o->side & 1 ? 1.0f : -1.0f; /* q * out > 0: gracz po zewnętrznej stronie pokoju r0 */
-  if (fabsf(F->tgt[k]) > 0.1f) { float m = (o->a + o->b) * 0.5f, a = o->side < 2 ? lx : lz; if (fabsf(q) < 0.30f && fabsf(a - m) < 0.4f) return 1; F->tgt[k] = 0; }
+  if (fabsf(F->tgt[k]) > 0.1f) { float m = (o->a + o->b) * 0.5f, a = o->side < 2 ? lx : lz; if (fabsf(q) < 0.30f && fabsf(a - m) < 0.4f) return 1; if (o->kind == KXHO_GATE) { float gx, gz; if (o->side < 2) lok_wsp(F->D, m, o->p, &gx, &gz); else lok_wsp(F->D, o->p, m, &gx, &gz); if (cars_stand_at(gx, gz, 0.3f)) { ui_toast("Auto stoi w bramie."); return 1; } } F->tgt[k] = 0; }
   else { F->tgt[k] = o->kind == KXHO_GATE ? 1.0f : q * out > 0 ? 1.45f : -1.45f; sfx_play(SFX_DOOR); } /* skrzydło ucieka od gracza: dodatni kąt do środka pokoju r0 */
   return 1;
 }
@@ -248,7 +268,7 @@ static int widac(V3 oko) { /* zwraca dom, w którym jest oko, albo -1 */
   int dom = -1; for (int i = 0; i < NPIE; i++) { const Pietro *F = Lk.pie[i]; float x, z; if (!F || !F->D || !F->gotowe) continue; lok_lok(F->D, oko.x, oko.z, &x, &z); if (x > F->P.x0 - 0.1f && x < F->P.x1 + 0.1f && z > F->P.z0 - 0.1f && z < F->P.z1 + 0.1f && oko.y < lok_b(F->D)->y + F->D->hh + 0.2f) dom = (int)(F->D - Lk.dom); }
   for (int i = 0; i < NPIE; i++) {
     Pietro *F = Lk.pie[i]; if (!F || !F->D || !F->gotowe) continue; if (rzut) { memset(F->vis, 1, sizeof F->vis); F->byl = 1; continue; }
-    u8 shut[KXHO_NHOLE]; const float y = lok_b(F->D)->y + F->P.y; int tu = dom == (int)(F->D - Lk.dom), nasze = tu && oko.y > y - 0.1f && oko.y < y + FLO - 0.05f; float x, z; lok_lok(F->D, oko.x, oko.z, &x, &z);
+    u8 shut[KXHO_NHOLE]; const float y = lok_b(F->D)->y + F->P.y; int tu = dom == (int)(F->D - Lk.dom), nasze; float x, z; lok_lok(F->D, oko.x, oko.z, &x, &z); nasze = tu && oko.y > y - 0.1f - rk_dol(F, x, z) && oko.y < y + (F->f + 1 < F->D->nfl ? FLO - 0.05f : 9);
     for (int k = 0; k < F->P.no; k++) shut[k] = F->P.o[k].r1 >= 0 && F->P.o[k].kind == KXHO_DOOR && fabsf(F->ang[k]) < 0.02f;
     kxho_visible(&F->P, x, z, nasze || !tu, shut, F->vis); F->byl = 1;
   }
@@ -267,7 +287,7 @@ void lok_draw(void) {
     for (int r = 0; r < F->P.nr; r++) { const KxhoRoom *q = &F->P.r[r]; if (!F->vis[r] || !F->mebOk[r] || !F->meb[r].low) continue; float hx = (q->x1 - q->x0) * 0.5f, hz = (q->z1 - q->z0) * 0.5f; lok_wsp(F->D, q->x0 + hx, q->z0 + hz, &x, &z); float rr = hypotf(hx, hz); if (!r_visible_sphere(x, b->y + F->P.y + q->h * 0.5f, z, rr + 0.5f)) continue; kxbt_draw(&F->meb[r], pok_odl(F, r, oko) > (wDomu ? 5.0f : 2.6f)); }
     if (F->glass.n) r_draw_glass(&F->glass, ident(), 0x1CFFFFFF);
   }
-  r_rooms_use(0);
+  r_rooms_use(0); rk_draw();
 }
 void lok_lights(void) { /* poświata przy lampach */ }
 
@@ -279,7 +299,7 @@ static void test_widoku(const Pietro *F, unsigned h, long *prob, long *brak, lon
   const KxhoPlan *P = &F->P; u8 shut[KXHO_NHOLE], vis[KXHO_NROOM]; for (int k = 0; k < P->no; k++) shut[k] = P->o[k].r1 >= 0 && P->o[k].kind == KXHO_DOOR && lok_h(h, (unsigned)k) & 1;
   for (int e = 0; e < 14; e++) { unsigned q = lok_h(h, 700u + (unsigned)e); float x, z; if (e & 1) { int r = (int)(q % (unsigned)P->nr); x = P->r[r].x0 + (P->r[r].x1 - P->r[r].x0) * (0.04f + (q >> 8 & 255) / 277.0f); z = P->r[r].z0 + (P->r[r].z1 - P->r[r].z0) * (0.04f + (q >> 16 & 255) / 277.0f); } else { float a = (q & 1023) * 0.0061359f, d = 0.6f + (q >> 12 & 7); x = (P->x0 + P->x1) * 0.5f + cosf(a) * ((P->x1 - P->x0) * 0.5f + d); z = (P->z0 + P->z1) * 0.5f + sinf(a) * ((P->z1 - P->z0) * 0.5f + d); }
     *widac_ += kxho_visible(P, x, z, 1, shut, vis); *razem += P->nr;
-    for (int t = 0; t < 40; t++) { unsigned w = lok_h(q, (unsigned)t); int r = (int)(w % (unsigned)P->nr); if (vis[r]) continue; float bx = P->r[r].x0 + (P->r[r].x1 - P->r[r].x0) * (0.04f + (w >> 8 & 255) / 277.0f), bz = P->r[r].z0 + (P->r[r].z1 - P->r[r].z0) * (0.04f + (w >> 16 & 255) / 277.0f); ++*prob; if (promien(P, shut, x, z, bx, bz)) { if (++*brak <= 5) { fprintf(stderr, "pominiety pokoj %d z %.2f %.2f (pokoj %d) cel %.2f %.2f\n", r, x, z, kxho_at(P, x, z), bx, bz); } } } }
+    for (int t = 0; t < 40; t++) { unsigned w = lok_h(q, (unsigned)t); int r = (int)(w % (unsigned)P->nr); if (vis[r]) continue; float bx = P->r[r].x0 + (P->r[r].x1 - P->r[r].x0) * (0.04f + (w >> 8 & 255) / 277.0f), bz = P->r[r].z0 + (P->r[r].z1 - P->r[r].z0) * (0.04f + (w >> 16 & 255) / 277.0f); ++*prob; if (promien(P, shut, x, z, bx, bz)) { if (++*brak <= 5) { fprintf(stderr, "pominiety pokoj %d z %.3f %.3f (pokoj %d) cel %.3f %.3f, budynek %d pietro %d\n", r, x, z, kxho_at(P, x, z), bx, bz, F->D ? F->D->b : -1, F->f); } } } }
 }
 static void plany(int nr, int pf) {
   long prob = 0, brakW = 0, wid = 0, raz = 0, nadS = 0; float najS = 0;
@@ -336,7 +356,8 @@ void lok_debug(const char *a, const char *b, const char *c) {
   if (!strcmp(a, "koszt")) { long A = 0, Bb = 0, C = 0; for (int i = 0; i < NPIE; i++) { Pietro *F = Lk.pie[i]; if (!F || !F->D || !F->gotowe) continue; long f = 0, l = 0; int nv = 0; for (int r = 0; r < F->P.nr; r++) { if (!F->vis[r]) continue; nv++;  f += F->meb[r].full; l += F->meb[r].low; }
       { long m1 = 0, m2 = 0; for (int r = 0; r <= F->P.nr; r++) if (r == F->P.nr || F->vis[r]) { m1 += F->mk[r + 1] - F->mk[r]; m2 += F->mk2[r + 1] - F->mk2[r]; } fprintf(stderr, "  widoczne sciany: grube %ld, cienkie %ld trojkatow; wspolne %d; klosz %d drzwi/szyby %d\n", m1 / 3, m2 / 3, (F->mk[F->P.nr + 1] - F->mk[F->P.nr]) / 3, F->klosz.full / 3, F->szyb.n / 3); }
       fprintf(stderr, "koszt: slot %d dom %d prog %d pietro %d odl %.1f pokoi %d (widac %d) skorupa %d (%d, %d) szklo %d meble %ld / %ld\n", i, F->D->b, F->D->prog, F->f, F->D->dist, F->P.nr, nv, F->shell.n / 3, F->shell.nmid / 3, F->shell.nbig / 3, F->glass.n / 3, f / 3, l / 3); A += F->shell.n / 3; Bb += f / 3; C += l / 3; } fprintf(stderr, "koszt razem: skorupy %ld, meble %ld / %ld\n", A, Bb, C); return; }
-  if (!strcmp(a, "stan")) { for (int k = 0; k < NDOM; k++) if (Lk.dom[k].on) { Dom *D = &Lk.dom[k]; fprintf(stderr, "dom %d: budynek %d styl %d prog %d pietra %d (%.1f x %.1f) want %x mask %x sent %x face %x, otwory %d, kl %d\n", k, D->b, lok_b(D)->style, D->prog, D->nfl, lok_b(D)->fw, lok_b(D)->fd, D->want, D->mask, D->sent, D->face, D->nop, lok_b(D)->kl); } { Pietro *F = NULL; int k = drzwi_blisko(&F); float g = -99; lok_ground(W.px, W.gy, W.pz, &g); float x = W.px, z = W.pz; int r = lok_resolve(&x, &z, W.gy, 0.19f); fprintf(stderr, "gracz %.2f %.3f %.2f: drzwi %d (stan %d), podloga %.3f, sciana %d (%.3f %.3f), bryla %d\n", W.px, W.gy, W.pz, k, lok_door(), g, r, x - W.px, z - W.pz, kxc_overlap(city_coll(), W.px, W.pz, 0.2f, KXC_SOLID | KXC_INSIDE)); if (k >= 0) { const KxhoHole *o = &F->P.o[k]; fprintf(stderr, "  otwor %d strona %d %.2f..%.2f p %.2f dep %.2f kat %.2f\n", k, o->side, o->a, o->b, o->p, o->dep, F->ang[k]); } }
+  if (!strcmp(a, "warsztat")) { rk_stan(); return; }
+  if (!strcmp(a, "stan")) { for (int k = 0; k < NDOM; k++) if (Lk.dom[k].on) { Dom *D = &Lk.dom[k]; fprintf(stderr, "dom %d: budynek %d styl %d (%.2f %.2f kat %.3f) prog %d pietra %d (%.1f x %.1f) want %x mask %x sent %x face %x, otwory %d, kl %d\n", k, D->b, lok_b(D)->style, lok_b(D)->cx, lok_b(D)->cz, lok_b(D)->yaw, D->prog, D->nfl, lok_b(D)->fw, lok_b(D)->fd, D->want, D->mask, D->sent, D->face, D->nop, lok_b(D)->kl); } { Pietro *F = NULL; int k = drzwi_blisko(&F); float g = -99; lok_ground(W.px, W.gy, W.pz, &g); float x = W.px, z = W.pz; int r = lok_resolve(&x, &z, W.gy, 0.19f); fprintf(stderr, "gracz %.2f %.3f %.2f: drzwi %d (stan %d), podloga %.3f, sciana %d (%.3f %.3f), bryla %d\n", W.px, W.gy, W.pz, k, lok_door(), g, r, x - W.px, z - W.pz, kxc_overlap(city_coll(), W.px, W.pz, 0.2f, KXC_SOLID | KXC_INSIDE)); if (k >= 0) { const KxhoHole *o = &F->P.o[k]; fprintf(stderr, "  otwor %d strona %d %.2f..%.2f p %.2f dep %.2f kat %.2f\n", k, o->side, o->a, o->b, o->p, o->dep, F->ang[k]); } }
     fprintf(stderr, "gracz: dom %d pietro %d, ksztalty %d\n", Lk.in, Lk.inf, Lk.lv ? kxlv_count(Lk.lv) : 0); return; }
   if (!strcmp(a, "plan") || !strcmp(a, "plany")) { plany(!strcmp(a, "plan") ? atoi(b) : -1, atoi(c)); return; }
   if (!strcmp(a, "teren")) {

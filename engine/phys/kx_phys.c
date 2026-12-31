@@ -171,6 +171,12 @@ static void point_static(int id, V3 P, float r) {
     if (PW.barrier(PW.ctx, P, &bn, &bd)) add_contact(id, -1, P, bn, bd);
   }
   if (PW.level && PW.level(PW.ctx, P.x, P.y - r, P.z)) return;
+  unsigned mask = PW.collMask;
+  if (PW.inside) {
+    V3 wn;
+    float wd = 0;
+    if (PW.inside(PW.ctx, id, P, &wn, &wd)) { mask |= KXC_INSIDE; if (wd > 0) add_contact(id, -1, P, wn, wd); }
+  }
   float ox, oz;
   if (wall_push(P.x, P.z, r, &ox, &oz)) {
     float d = sqrtf(ox * ox + oz * oz);
@@ -178,7 +184,7 @@ static void point_static(int id, V3 P, float r) {
   }
   if (PW.coll && P.y - r < g + PW.collH) {
     float px = P.x, pz = P.z;
-    if (kxc_resolve(PW.coll, &px, &pz, r + 0.01f, PW.collMask)) {
+    if (kxc_resolve(PW.coll, &px, &pz, r + 0.01f, mask)) {
       float dx = px - P.x, dz = pz - P.z, d = sqrtf(dx * dx + dz * dz);
       if (d > 1e-5f) add_contact(id, -1, P, v3(dx / d, 0, dz / d), d);
     }

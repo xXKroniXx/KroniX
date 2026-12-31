@@ -9,6 +9,9 @@ int lok_ground(float x, float y, float z, float *g);
 int lok_inside(float x, float y, float z);                         /* 1 = punkt jest w urządzonym domu */
 int lok_room(float x, float y, float z, int *room);                /* numer piętra w pamięci (i pokoju) albo -1 */
 int lok_resolve(float *x, float *z, float y, float r);
+int lok_auto(V3 srodek, V3 p, V3 *n, float *gl);                   /* auto w hali: 1 = punkt p bryły o tym środku jest w środku albo w otwartej bramie; *gl > 0: ściana, mebel, człowiek */
+int lok_hala(float x, float y, float z, float *g);                 /* podłoga hali pod autem: równa także nad kanałem naprawczym i pod podniesionym najazdem */
+void lok_klakson(float x, float z);                                /* klakson przed zamkniętą bramą: w godzinach pracy ktoś otwiera */
 int lok_ray(V3 a, V3 b, KxRayHit *h);
 int lok_roof(float x, float y, float z);
 int lok_hole(int k, float o[6]);                                   /* k-ty otwarty parter: środek, cos, sin, połówki; grunt się tam wycina */

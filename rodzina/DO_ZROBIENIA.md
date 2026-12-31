@@ -133,7 +133,9 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
       Zrobione: 96 skwerów o kształcie kwartału i 63 kliny zieleni między ulicami, a w dużych parkach alejki dochodzą do chodników i znikły puste paski przy ulicach.
 - [x] **Żywopłoty bez prześwitów (2.9.4)** (życzenie z testów): „zywopłoty mają prześwity ogarnij to”. Narożniki i końce zaokrąglone, odcinki bez szpar i bez kresek na łączeniach,
       przy domach i w parkach. Rysuje je moduł silnika `kx_hedge`.
-- [ ] **Warsztat wujka** przeniesiony ok. kilometr dalej wzdłuż Halsted, żeby droga do pracy miała sens. Kanał, podnośnik, biuro za mleczną szybą, żaluzje.
+- [x] **Warsztat wujka (2.9.5)** przeniesiony ok. kilometr dalej wzdłuż Halsted, żeby droga do pracy miała sens. Hala z kanałem, do którego się schodzi, podnośnik na dźwignię (auto jedzie razem z nim), biuro za mleczną szybą, szatnia, magazyn części, podwórko.
+      - Klakson otwiera bramę, a do środka wjeżdża się autem prosto z ulicy (tak samo w każdym innym warsztacie i garażu z bramą). W pozostałych warsztatach też stoją auta w naprawie i nowy sprzęt.
+      - Przechodzień zepchnięty na trawnik wraca na chodnik, zamiast odbijać się w rogu domu. Kierowcy na żółtym wjeżdżają tylko wtedy, gdy zdążą przed czerwonym.
 - [ ] **Mieszkanie wujka** z widokiem na jezioro i winda. **Mieszkanie matki:** stół, sześć krzeseł, zegary, maszyna do szycia, pokój bohatera.
 - [ ] **Statek pasażerski**, sceny na pokładzie i na molu.
 - [ ] Trasa z mola przez śródmieście do Małej Italii dopracowana dom po domu, bo jedzie się nią w pierwszych minutach gry.

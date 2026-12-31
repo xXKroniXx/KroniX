@@ -338,6 +338,9 @@ void ul_init(void) {
   icw = Mi->w / 16 + 1; icell = (int *)malloc(sizeof(int) * (size_t)(icw * icw)); for (int i = 0; i < icw * icw; i++) icell[i] = -1;
   occ0 = (int *)malloc(sizeof(int) * (size_t)(R->nedge + 1)); int n = 0; for (int e = 0; e < R->nedge; e++) { occ0[e] = n; n += (int)(R->edge[e].len * 2) + 2; } occ = (u8 *)calloc((size_t)n + 1, 1);
   rules(); lots();
+  for (int i = 0; i < G->nb; i++) { const CBld *b = &G->b[i]; if (b->style != BS_GARAGE && b->style != BS_WARSZTAT) continue; /* bramy garaży: nikt nie parkuje i nic nie stoi na chodniku przed nimi */
+    float c = cosf(b->yaw), n = sinf(b->yaw), lx = b->style == BS_WARSZTAT ? b->fw * 0.125f : 0, lz = b->fd * 0.5f + 1, s, l; int e = kxr_near(R, b->cx + lx * c + lz * n, b->cz - lx * n + lz * c, 14, &s, &l); if (e >= 0) { float hw = b->style == BS_WARSZTAT ? b->fw * 0.375f : b->fw * 0.5f; mark(e, s, l, hw); mark_gate(e, s, l, hw + 0.4f); } }
+  for (int i = 0; i < Mi->nplac; i++) { const MPlac *q = &Mi->plac[i]; if (q->k != PL_WARSZTAT) continue; float c = cosf(q->yaw), n = sinf(q->yaw), s, l; int e = kxr_near(R, q->x + 2.7f * c + q->d * 0.5f * n, q->z - 2.7f * n + q->d * 0.5f * c, 14, &s, &l); if (e >= 0) { mark(e, s, l, 1.9f); mark_gate(e, s, l, 2.4f); } }
   for (int i = 0; i < Mi->npark; i++) { V3 p = ploc(&Mi->park[i], 0, Mi->park[i].d * 0.5f + 1); float s, l; int e = kxr_near(R, p.x, p.z, 14, &s, &l); if (e >= 0) { mark(e, s, l, 2.6f); mark_gate(e, s, l, 3.2f); } }
   for (int i = 0; i < Mi->npl; i++) { float s, l; int e = kxr_near(R, Mi->pl[i].x, Mi->pl[i].z, 14, &s, &l); if (e >= 0) mark(e, s, l, 1.4f); }
   trm_plan(); kol_plan(); trm_levels(); /* tory; słupy i schody kolei: przed latarniami, żeby nic na nich nie stanęło */

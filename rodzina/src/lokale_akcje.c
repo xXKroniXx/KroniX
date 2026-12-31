@@ -5,7 +5,7 @@
 #include "assets.h"
 #include "kx_ui.h"
 
-enum { CE_NIC, CE_OSOBA, CE_SIAD, CE_LOZKO, CE_LUP, CE_SCHOWEK, CE_SZAFA, CE_RADIO, CE_LAMPA, CE_AUTOMAT, CE_BILARD, CE_AUTO, CE_DRZWI, CE_LODOWKA };
+enum { CE_NIC, CE_OSOBA, CE_SIAD, CE_LOZKO, CE_LUP, CE_SCHOWEK, CE_SZAFA, CE_RADIO, CE_LAMPA, CE_AUTOMAT, CE_BILARD, CE_AUTO, CE_DRZWI, CE_LODOWKA, CE_PODNOSNIK };
 static struct { int co, nr, room; Pietro *F; long kl; } C;          /* nr: człowiek, mebel, miejsce albo auto */
 static struct { Pietro *F; int sit, room, st, danie, kesy, kelner; float t, x, y, z; float bx; } J; /* przy stoliku; st: 0 nic, 1 kuchnia robi, 2 kelner niesie, 3 na stole */
 static struct { Pietro *F; int it; float t; } Sz;                    /* przeszukiwanie */
@@ -131,6 +131,7 @@ static void cel(void) {
   if (F) {
     for (int i = 0; i < Sal.n; i++) { CarInfo c; if (Sal.b != F->D->b || !cars_info(Sal.car[i], &c)) continue; float dx = c.x - W.px, dz = c.z - W.pz, d = hypotf(dx, dz); if (d < 1.9f && dx * sinf(W.yaw) + dz * cosf(W.yaw) > 0.4f * d) { C.co = CE_AUTO; C.nr = i; return; } }
     float px, pz, qx, qz; lok_lok(F->D, W.px, W.pz, &px, &pz); lok_lok(F->D, W.px + sinf(W.yaw), W.pz + cosf(W.yaw), &qx, &qz); qx -= px; qz -= pz; int bi = -1, bk = 0; float bt = 9;
+    if (rk_podnosnik(F, px + qx * 0.45f, pz + qz * 0.45f)) { C.co = CE_PODNOSNIK; C.nr = 0; return; }
     for (int i = 0; i < F->nit; i++) { const LokIt *q = &F->it[i]; if (q->room != room || fabsf(q->x - px) > 1.9f || fabsf(q->z - pz) > 1.9f) continue; int k = rodzaj(F, q); if (!k) continue; static const float KB[4] = {-0.16f, -0.14f, 0.16f, 0.14f}; const float *b = q->md >= 0 ? model_bb(q->md) : KB; float c = cosf(q->yaw), s = sinf(q->yaw);
       for (float t = 0.12f; t < 0.98f && t < bt; t += 0.14f) { float dx = px + qx * t - q->x, dz = pz + qz * t - q->z, u = dx * c - dz * s, v = dx * s + dz * c; if (u > b[0] - 0.09f && u < b[2] + 0.09f && v > b[1] - 0.09f && v < b[3] + 0.09f) { bt = t; bi = i; bk = k; } } }
     if (bk == CE_SIAD) { const LokIt *q = &F->it[bi]; int s = wolne_miejsce(F, q->x, q->z, px, pz); if (s < 0) bk = 0; else bi = s; } if (bk && !(dr && bt > 0.55f)) { C.co = bk; C.nr = bi; return; }
@@ -169,6 +170,7 @@ static void salon_postaw(int i, const Pietro *F) { /* auto stoi tam, gdzie plan 
 }
 static void salon(void) {
   const Pietro *F = NULL; for (int i = 0; i < NPIE && !F; i++) { const Pietro *q = Lk.pie[i]; if (q && q->D && q->gotowe && !q->f) for (int k = 0; k < q->nit; k++) if (q->it[k].md == -13) { F = q; break; } }
+  if (Sal.b >= 0 && F && F->D->b == Sal.b) for (int i = 0; i < Sal.n; i++) { CarInfo c; const LokIt *q = &F->it[Sal.it[i]]; float x, z; lok_wsp(F->D, q->x, q->z, &x, &z); if (Sal.car[i] >= 0 && (!cars_info(Sal.car[i], &c) || c.type != Sal.typ[i] || hypotf(c.x - x, c.z - z) > 1.5f)) { Sal.b = -1; Sal.n = 0; break; } } /* mapa wczytana od nowa: lista aut jest pusta */
   if (Sal.b >= 0 && (!F || F->D->b != Sal.b)) { for (int i = 0; i < Sal.n; i++) cars_remove(Sal.car[i]); Sal.b = -1; Sal.n = 0; } if (!F || Sal.b >= 0) return; Sal.b = F->D->b; Sal.n = 0; int uz = lok_b(F->D)->sign == SG_USEDCARS || F->kl <= 1; unsigned h = lok_h(F->D->h, (unsigned)(H.day / 3));
   for (int k = 0; k < F->nit && Sal.n < 7; k++) if (F->it[k].md == -13) { int i = Sal.n++; Sal.it[i] = k; Sal.typ[i] = uz ? OFERTA[(h + (unsigned)i * 2u) % 6] : OFERTA[(h + (unsigned)i * (F->kl >= 3 ? 5u : 7u)) % 12]; Sal.kol[i] = (int)(lok_h(h, (unsigned)i) % 8); salon_postaw(i, F); }
 }
@@ -196,6 +198,7 @@ int lok_use(void) {
     case CE_LAMPA: { int r = F->it[C.nr].room; F->zapal[r] = F->zapal[r] == 1 ? 2 : F->zapal[r] == 2 ? 1 : g_nightK > 0.35f ? 2 : 1; F->swiatlo = 0; sfx_play(SFX_TICK); return 1; }
     case CE_AUTOMAT: { if (H.gold < 1) { ui_toast("Nie masz drobnych"); return 1; } H.gold--; int a = rand() % 100, w = a < 2 ? 40 : a < 8 ? 10 : a < 28 ? 2 : 0; H.gold += w; sfx_play(w ? SFX_LEVEL : SFX_TICK); if (w) snprintf(b, sizeof b, "%s Wygrałeś $%d", w == 40 ? "Trzy siódemki!" : w == 10 ? "Trzy dzwonki!" : "Dwie wisienki.", w); else snprintf(b, sizeof b, "Cytryna, śliwka, cytryna. Nic"); ui_toast(b); return 1; }
     case CE_BILARD: { if (H.gold < 5) { ui_toast("Stawka to pięć dolarów"); return 1; } H.clock += 20; if (rand() % 100 < 47) { H.gold += 5; ui_toast("Ósemka do łuzy! Wygrałeś $5"); sfx_play(SFX_LEVEL); } else { H.gold -= 5; ui_toast("Bila zatańczyła na krawędzi. Przegrałeś $5"); sfx_play(SFX_CANCEL); } return 1; }
+    case CE_PODNOSNIK: rk_podn_przelacz(); return 1;
     case CE_DRZWI: return lok_door_use();
   }
   return 0;
@@ -207,6 +210,7 @@ const char *lok_prompt(void) {
     case CE_OSOBA: { int s = lok_osoba_stan(C.nr), rola = 0; lok_osoba(1.30f, &rola, NULL, NULL, NULL, NULL); if (s == 1) return ""; if (s == 2) return rola == 1 ? "Zabierz utarg" : "Zabierz portfel"; char n[64]; lok_osoba_nazwa(C.nr, n, sizeof n); int t = F->P.r[C.room].type; const char *kto = rola != 1 ? n : t == PK_RECEPCJA ? "recepcja" : t == PK_RESTAURACJA ? "kelner" : t == PK_BAR ? "barman" : t == PK_SKLEP || t == PK_ODZIEZ || t == PK_TARG ? "sprzedawca" : t == PK_AUTA ? "sprzedawca aut" : t == PK_FRYZJER ? "fryzjer" : n; snprintf(b, sizeof b, "Rozmawiaj  \xe2\x80\x94  %s", kto); return b; }
     case CE_SIAD: return "Usiądź"; case CE_LOZKO: return lok_moje(F->D, F->f, lok_nr(F, C.room)) ? "Idź spać" : ""; case CE_SCHOWEK: return "Schowek"; case CE_SZAFA: return "Szafa  \xe2\x80\x94  ubrania, wystrój, sprzedaż"; case CE_LODOWKA: return "Zjedz coś";
     case CE_LUP: if (szbyl(F, C.nr)) return ""; if (F->it[C.nr].md == MD_SAFE || F->it[C.nr].md == MD_BIGSAFE) return "Otwórz sejf"; { int sp = lok_sprzedawca(F, F->it[C.nr].room); if (!lok_intruz(F, 0) && !(sp >= 0 && lok_osoba_stan(sp) >= 2) && (sp >= 0 || lok_domownicy(F, lok_nr(F, F->it[C.nr].room), NULL))) return ""; } snprintf(b, sizeof b, "Przeszukaj %s", szname(F->it[C.nr].md)); return b;
+    case CE_PODNOSNIK: return rk_podn_stan() ? "Opuść auto" : "Podnieś auto";
     case CE_RADIO: return radio ? "Wyłącz muzykę" : "Włącz muzykę"; case CE_LAMPA: return "Zapal albo zgaś światło"; case CE_AUTOMAT: return "Zagraj  \xe2\x80\x94  $1"; case CE_BILARD: return "Partia bilardu  \xe2\x80\x94  $5";
     case CE_AUTO: { VehInfo v; if (!cars_spec(Sal.typ[C.nr], &v)) return ""; snprintf(b, sizeof b, "%s  \xe2\x80\x94  $%d", v.name, v.price); return b; }
     case CE_DRZWI: { int s = lok_door(); if (s == 3) { int k; Pietro *Q = lok_drzwi_teraz(&k); return Q ? lok_opis(Q, k) : "Zamknięte"; } return s == 2 ? "Zamknij drzwi" : "Otwórz drzwi"; }

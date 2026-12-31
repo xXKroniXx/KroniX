@@ -112,7 +112,7 @@ int kxho_visible(const KxhoPlan *P, float x, float z, int same, const unsigned c
   if (!same) for (int i = 0; i < P->nv; i++) for (int r = 0; r < P->nr; r++) { if (P->v[i].x1 > P->r[r].x0 && P->v[i].x0 < P->r[r].x1 && P->v[i].z1 > P->r[r].z0 && P->v[i].z0 < P->r[r].z1) widz(&w, r, NULL, NULL, -1, 0); }
   else {
     for (int r = 0; r < P->nr; r++) if (x > P->r[r].x0 - e && x < P->r[r].x1 + e && z > P->r[r].z0 - e && z < P->r[r].z1 + e) { w_srodku = 1; widz(&w, r, NULL, NULL, -1, 0); }
-    if (!w_srodku) for (int i = 0; i < P->no; i++) { /* z dworu: przez otwory w ścianach zwróconych do patrzącego */
+    if (!w_srodku || kxho_at(P, x, z) < 0) for (int i = 0; i < P->no; i++) { /* z dworu, także tuż przy murze: przez otwory w ścianach zwróconych do patrzącego */
       const KxhoHole *o = &P->o[i]; if (o->r1 >= 0 || o->r0 < 0 || o->kind == KXHO_BLIND || o->kind == KXHO_FROST || (shut && shut[i])) continue; float d = ((o->side < 2 ? z : x) - o->p) * (o->side & 1 ? 1.0f : -1.0f); if (d < -0.02f) continue;
       float A[2], B[2], q = (d < 0.4f ? 0.5f : 0.05f); if (o->side < 2) { A[0] = o->a - q - x; B[0] = o->b + q - x; A[1] = B[1] = o->p - z; } else { A[1] = o->a - q - z; B[1] = o->b + q - z; A[0] = B[0] = o->p - x; }
       if (d < 0.2f) { widz(&w, o->r0, NULL, NULL, i, 1); continue; } int zam = A[0] * B[1] - A[1] * B[0] < 0; widz(&w, o->r0, zam ? B : A, zam ? A : B, i, 1); }

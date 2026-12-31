@@ -3,7 +3,7 @@
 # ---------------------------------------------------------------- style budynków (kolejność jak BS_* w engine.h)
 STYLE = ['TENEMENT', 'TWOFLAT', 'BUNGALOW', 'COMMERCIAL', 'OFFICE', 'DECO', 'WAREHOUSE', 'FACTORY', 'SHED', 'CIVIC', 'THEATRE', 'CHURCH', 'GAS', 'HOUSE', 'HOTEL', 'DEPOT',
          'SHOWROOM', 'POLICE', 'HOSPITAL', 'GARAGE', 'BANK',
-         'ROWHOUSE', 'MANSION', 'VILLA', 'COTTAGE', 'FARMHOUSE', 'BARN', 'CABIN', 'COURT', 'SKY', 'MARKET', 'DINER', 'SCHOOL', 'ELEVATOR', 'STADIUM', 'GLASSHOUSE', 'PAVILION', 'LIGHTHOUSE', 'BOATHOUSE', 'CHAPEL', 'RESORT']
+         'ROWHOUSE', 'MANSION', 'VILLA', 'COTTAGE', 'FARMHOUSE', 'BARN', 'CABIN', 'COURT', 'SKY', 'MARKET', 'DINER', 'SCHOOL', 'ELEVATOR', 'STADIUM', 'GLASSHOUSE', 'PAVILION', 'LIGHTHOUSE', 'BOATHOUSE', 'CHAPEL', 'RESORT', 'WARSZTAT']
 ST = {n: i for i, n in enumerate(STYLE)}
 
 # ---------------------------------------------------------------- szyldy: nazwa -> tekst (kolejność = numer w atlasie)

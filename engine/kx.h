@@ -15,7 +15,7 @@
 #include <string.h>
 #include <math.h>
 
-#define KX_VERSION "2.9.4"
+#define KX_VERSION "2.9.5"
 #define KX_VERSION_NUM 20902 /* major*10000 + minor*100 + patch */
 
 typedef uint32_t u32;

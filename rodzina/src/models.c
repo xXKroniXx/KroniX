@@ -604,11 +604,11 @@ static void m_clock(void) { /* stojący zegar z pracowni Vitale: wskazówki na 3
   }
 }
 static void m_lockers(void) { /* skrytki dworcowe z numerami */
-  PNT(0xFF3E4A44, L_METAL); rbx(-0.5f, 0, -0.2f, 0.5f, 1.15f, 0.2f, 0.01f);
+  PNT(0xFF3E4A44, L_PAINT); rbx(-0.5f, 0, -0.2f, 0.5f, 1.15f, 0.2f, 0.01f);
   for (int r = 0; r < 3; r++) for (int c = 0; c < 4; c++) {
     float x = -0.48f + c * 0.242f, y = 0.06f + r * 0.36f;
-    PNT((r * 4 + c) % 5 == 2 ? 0xFF5A6A60 : 0xFF50605A, L_METAL); box(x, y, 0.2f, x + 0.23f, y + 0.34f, 0.212f);
-    PNT(0xFFC8A040, L_BRASS); box(x + 0.09f, y + 0.25f, 0.212f, x + 0.15f, y + 0.29f, 0.216f); mb_cyl_z(M_, v3(x + 0.19f, y + 0.15f, 0.214f), 0.014f, 0.012f, 8, 3);
+    PNT((r * 4 + c) % 5 == 2 ? 0xFF5A6A60 : 0xFF50605A, L_PAINT); box(x, y, -0.212f, x + 0.23f, y + 0.34f, -0.2f);
+    PNT(0xFFC8A040, L_BRASS); box(x + 0.09f, y + 0.25f, -0.216f, x + 0.15f, y + 0.29f, -0.212f); mb_cyl_z(M_, v3(x + 0.19f, y + 0.15f, -0.214f), 0.014f, 0.012f, 8, 3);
   }
 }
 static void m_sax(void) {

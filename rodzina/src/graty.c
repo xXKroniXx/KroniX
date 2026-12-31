@@ -143,7 +143,7 @@ void gr_front(int i, int lev, KxColl *c) {
     if (LOS(0, 1) < (bieda ? 0.75f : 0.35f)) postaw(&f, bieda && LOS(0, 1) < 0.6f ? GR_ASH3 : GR_ASH, LOS(0, 1) < 0.5f ? W - 0.75f : -W + 0.75f, 0);
     if (LOS(0, 1) < 0.35f) postaw(&f, GR_HATCH, LOS(-W + 0.7f, W - 0.7f), 0); if (LOS(0, 1) < 0.3f) postaw(&f, GR_CHUTE, LOS(-W + 0.6f, W - 0.6f), 0);
     if (LOS(0, 1) < 0.28f) postaw(&f, GR_BIKE, LOS(-W + 0.7f, W - 0.7f), 0); if (LOS(0, 1) < 0.22f) postaw(&f, GR_PRAM, dx + (LOS(0, 1) < 0.5f ? -0.95f : 0.95f), 0); if (bieda && LOS(0, 1) < 0.25f) postaw(&f, GR_CRATES, LOS(-W + 0.7f, W - 0.7f), 0);
-  } else if (mag || st == BS_GARAGE) {
+  } else if (mag || st == BS_GARAGE || st == BS_WARSZTAT) {
     static const u8 M[8] = {GR_CRATES, GR_BARRELS, GR_SACKS, GR_CRATES, GR_OIL, GR_LUMBER, GR_BOXES, GR_ASH}, A[4] = {GR_TIRES, GR_OIL, GR_ASH, GR_CRATES}; int n = 1 + (int)(b->fw / 6); if (n > 6) n = 6;
     for (int k = 0; k < n; k++) { int t = mag ? M[(int)LOS(0, 7.99f)] : A[(int)LOS(0, 3.99f)]; postaw(&f, t, LOS(-W + 0.9f, W - 0.9f), 0); }
   } else if (LOS(0, 1) < 0.3f) postaw(&f, GR_HATCH, LOS(-W + 0.7f, W - 0.7f), 0);
