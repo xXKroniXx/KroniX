@@ -568,10 +568,11 @@ static void gable_roof(float x0, float z0, float x1, float z1, float y, float ri
     mb_quad_world(O, v3(x1, y, z0), v3(x0, y, z0), v3(xm, y + rise, z0), v3(xm, y + rise, z0)); mb_quad_world(O, v3(x0, y, z1), v3(x1, y, z1), v3(xm, y + rise, z1), v3(xm, y + rise, z1));
   }
 }
-static void chimney_stack(float x, float z, float y, float h) {
-  mb_paint(0xFFE8D0C0, L_BRICK_DARK); P_.uvs = 1.2f; mb_box_faces(O, v3(x - 0.18f, y - 0.6f, z - 0.18f), v3(x + 0.18f, y + h, z + 0.18f), 63 & ~4);
+static void komin(float x, float z, float y, float h, float dol) { /* dol: ile trzonu schodzi pod dach; na płaskim dachu nic, bo pod spodem jest czyjś pokój */
+  mb_paint(0xFFE8D0C0, L_BRICK_DARK); P_.uvs = 1.2f; mb_box_faces(O, v3(x - 0.18f, y - dol, z - 0.18f), v3(x + 0.18f, y + h, z + 0.18f), 63 & ~4);
   mb_paint(0xFFC0B8A8, L_STONE); mb_box(O, v3(x - 0.23f, y + h, z - 0.23f), v3(x + 0.23f, y + h + 0.07f, z + 0.23f));
 }
+static void chimney_stack(float x, float z, float y, float h) { komin(x, z, y, h, 0.6f); } /* spadzisty dach: y przy kalenicy */
 
 /* ---------------------------------------------------------------- ściany boczne i tylne: zwykły mur, rzadkie okna */
 static void plain_side(const CBld *b, const Look *l, const Face *f, float n, float H, int street, uint32_t h) {
@@ -653,7 +654,7 @@ static void roof_clutter(const CBld *b, float H) {
   if (A > 60 && (g >> 6 & 3)) for (int k = 0, n = A > 200 ? 3 : 1 + (g >> 8 & 1); k < n; k++) { float hx = 0.45f, hz = 0.9f, sx = x0 + w * (0.22f + 0.28f * k), sz = z0 + d * (g >> (9 + k) & 1 ? 0.24f : 0.76f); if (fabsf(sx - cx) < 1.9f && fabsf(sz - cz) < 2.1f) continue; if (sx - hx < x0 + 0.4f || sx + hx > x0 + w - 0.4f || sz - hz < z0 + 0.4f || sz + hz > z0 + d - 0.4f) continue; swietlik(sx, sz, y, hx, hz); }
   if ((b->style == S_OFFICE || b->style == S_WAREHOUSE) && b->floors >= 3 && b->kl > 0 && H32(b->seed, 12, 53) % 5 == 0) { Face f; float n; side_face(b, b->front, &f, &n); if (n >= 7) roof_sign(&f, n, H, g >> 3); }
   /* kominy przy ścianach szczytowych */
-  for (int k = 0, n = 1 + (int)(A / 90); k < n && k < 4; k++) chimney_stack(k & 1 ? x0 + w - 0.45f : x0 + 0.45f, z0 + d * (0.7f - 0.5f * (k >> 1) - 0.08f * (k & 1)), y, 0.7f + (g >> (12 + k) & 3) * 0.12f);
+  for (int k = 0, n = 1 + (int)(A / 90); k < n && k < 4; k++) komin(k & 1 ? x0 + w - 0.45f : x0 + 0.45f, z0 + d * (0.7f - 0.5f * (k >> 1) - 0.08f * (k & 1)), y, 0.7f + (g >> (12 + k) & 3) * 0.12f, 0.02f);
   if (far) return;
   /* pasy i łaty papy, żeby wielki dach nie był jednym kocem */
   if (A > 30) { mb_paint(0xFF6E6862, L_ROOF); P_.uvs = 0.5f; for (float s = 1.4f; s < w - 0.6f; s += 1.9f) mb_quad_world(O, v3(x0 + s, y + 0.006f, z0 + 0.14f), v3(x0 + s, y + 0.006f, z0 + d - 0.14f), v3(x0 + s + 0.06f, y + 0.006f, z0 + d - 0.14f), v3(x0 + s + 0.06f, y + 0.006f, z0 + 0.14f));
@@ -1209,7 +1210,7 @@ static void style_rowh(const CBld *b, const Look *l, float H, int far) { /* kami
     cornice(&f, l, n, H, !far); parapet_roof(b, H); roof_clutter(b, H);
     if (kind == 2) { mb_paint(l->wc, l->wall); P_.uvs = l->uvs; for (int k = 0; k < 3; k++) fb(&f, n * (0.16f + k * 0.12f), n * (0.84f - k * 0.12f), H + k * 0.3f - 0.01f, H + (k + 1) * 0.3f, -0.18f, 0); mb_paint(l->tc, l->trim); fb(&f, n * 0.36f, n * 0.64f, H + 0.88f, H + 0.97f, -0.22f, 0.05f); }
   }
-  chimney_stack(b->x + 0.45f, b->z + b->d * 0.45f, H, 1.0f + (kind == 1));
+  komin(b->x + 0.45f, b->z + b->d * 0.45f, H, 1.0f + (kind == 1), 0.24f);
 }
 static void porch(const Face *f, float a, float b, float d, float y1, int posts, uint32_t col, uint32_t roof, int far) { /* ganek na słupkach */
   mb_paint(0xFFB8A890, L_WOODFLOOR); P_.uvs = 0.8f; fb_(f, a, b, 0, 0.12f, 0, d, 27);
@@ -1388,7 +1389,7 @@ static void style_other(const CBld *b, const Look *l, float H, int far) {
       sign_quad(&f, c, fminf(3.0f, n * 0.6f), H + 0.12f, H + 0.62f, -0.1f, b->sign >= 0 ? b->sign : 20); mb_paint(0xFF22252A, L_METAL); fb(&f, c - fminf(1.55f, n * 0.32f), c + fminf(1.55f, n * 0.32f), H + 0.1f, H + 0.65f, -0.18f, -0.11f); V3 p = fp(&f, c, H + 0.2f, 0.7f); if (!far) addlight(p.x, p.y, p.z, 2.6f, 1.6f, 1.2f, 4.5f, 1);
     } break;
     case S_SCHOOL: for (int k = 0; k < 4; k++) { Face s; float m; side_face(b, k, &s, &m); if (far) { wall_far(&s, l, m, 0, H); continue; } if (k == b->front) { floor_row(&s, l, 0, c - 1.3f, 0, FL, 1, 0, b->seed, 20); floor_row(&s, l, c + 1.3f, m, 0, FL, 1, 0, b->seed + 1, 20); mb_paint(0xFFE8E0D0, L_STONE); P_.uvs = 0.5f; fq(&s, c - 1.3f, c + 1.3f, 0, FL, 0); for (int q = -1; q <= 1; q++) drzwi(&s, c + q * 0.6f - 0.26f, c + q * 0.6f + 0.26f, 0.06f, 1.2f, 0.02f, 0xFFD8C0A0, 0); fb(&s, c - 1.4f, c + 1.4f, FL, FL + 0.3f, 0, 0.25f); if (b->sign >= 0) sign_quad(&s, c, 2.0f, FL + 0.02f, FL + 0.28f, 0.255f, b->sign); for (float y = FL; y < H - 0.3f; y += FL) floor_row(&s, l, 0, m, y, y + FL > H - 0.3f ? H - y : FL, 1, 0, b->seed + (int)y, 20); } else for (float y = 0; y < H - 0.3f; y += FL) floor_row(&s, l, 0, m, y, y + FL > H - 0.3f ? H - y : FL, street_side(&s, m), 0, b->seed + (int)y + k, 20); cornice(&s, l, m, H, 0); }
-      parapet_roof(b, H); mb_paint(0xFFE8E0D0, L_STONE); for (int k = 0; k < 3; k++) fb(&f, c - 1.6f + k * 0.4f, c + 1.6f - k * 0.4f, H + k * 0.28f - 0.02f, H + (k + 1) * 0.28f, -0.3f, 0.02f); flagpole(cx, H, cz, 2.4f); chimney_stack(b->x + w * 0.8f, b->z + d * 0.3f, H, 1.8f); break;
+      parapet_roof(b, H); mb_paint(0xFFE8E0D0, L_STONE); for (int k = 0; k < 3; k++) fb(&f, c - 1.6f + k * 0.4f, c + 1.6f - k * 0.4f, H + k * 0.28f - 0.02f, H + (k + 1) * 0.28f, -0.3f, 0.02f); flagpole(cx, H, cz, 2.4f); komin(b->x + w * 0.8f, b->z + d * 0.3f, H, 1.8f, 0.24f); break;
     case S_ELEVATOR: { /* elewator zbożowy */
       int nx = (int)(w / 4), nz = (int)(d / 4); if (nx < 1) nx = 1; if (nz < 1) nz = 1; float rx = w / nx * 0.5f, rz = d / nz * 0.5f, r = fminf(rx, rz);
       for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) { if (i > 0 && i < nx - 1 && j > 0 && j < nz - 1) continue; mb_paint(0xFFECE8E0, L_CONCRETE); P_.uvs = 0.4f; mb_cyl(O, v3(b->x + rx * (2 * i + 1), 0, b->z + rz * (2 * j + 1)), r, r, H, far ? 9 : 16, 0); }
@@ -1463,7 +1464,7 @@ static void style_warsztat(const CBld *b, const Look *l, float H, int far) {
       if (!far) { mb_paint(0xFFFFFFFF, L_FABULA); float s = lewa ? n - 1.0f : 0.35f; fquv(&f, s, s + 0.70f, 0.90f, 1.25f, 0.012f, FAB_UV(FAB_OPONY)); mb_paint(l->sc, l->side); P_.uvs = l->suvs; for (int i = 0; i <= 5; i++) { float q = CLAMP(i * n / 5, 0.12f, n - 0.12f); fb_(&f, q - 0.12f, q + 0.12f, 0, 0.36f, 0, 0.06f, 27 | 8); } } }
   }
   parapet_roof(b, H); float y = H - (dachLod ? 0.10f : 0.22f); for (int e = 0; e < 3; e++) swietlik(b->x + w * 0.5f, b->z + d * (0.42f + e * 0.19f), y, 0.7f, 1.25f);
-  chimney_stack(b->x + 0.55f, b->z + d * 0.64f, y, 0.95f); if (far) return;
+  komin(b->x + 0.55f, b->z + d * 0.64f, y, 0.95f, 0.02f); if (far) return;
   mb_paint(0xFF9A9C98, L_CORRUGATED); for (int e = -1; e <= 1; e += 2) { mb_cyl(O, v3(b->x + w * 0.5f + e * 3.6f, y, b->z + d * 0.52f), 0.17f, 0.17f, 0.34f, 9, 0); mb_sphere(O, v3(b->x + w * 0.5f + e * 3.6f, y + 0.46f, b->z + d * 0.52f), 0.27f, 0.20f, 0.27f, 9); }
 }
 static void style_resort(const CBld *b, const Look *l, float H, int far) { /* biały drewniany dom nad jeziorem: wysokie okna z półokrągłym naświetlem, portyk, dach czterospadowy z wieżyczką, nocą sznury żarówek */

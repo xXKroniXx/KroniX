@@ -249,7 +249,7 @@ int kxr_query(const KxRoads *r, float x, float z, KxrHit *q) {
       if (r->isle0 && isle_at(r, nd, x, z)) { q->kind = KXR_MEDIAN; return 1; }
       q->y -= node_cu(r, &r->node[nd], x, z); return 1;
     }
-    if (al < p->med * 0.5f) { q->kind = KXR_MEDIAN; return 1; }
+    if (al < p->med * 0.5f && bs > E->ta + 1.6f + CROSSW && bs < E->len - E->tb - 1.6f - CROSSW) { q->kind = KXR_MEDIAN; return 1; } /* pas zieleni kończy się przed pasami, tak jak w siatce */
     if (p->walk > 0 && ((bs < E->ta + CROSSW && r->node[E->a].deg > 2) || (bs > E->len - E->tb - CROSSW && r->node[E->b].deg > 2))) q->kind = KXR_CROSS;
     else q->kind = p->park > 0 && al > kxr_half(p) - p->park ? KXR_PARK : KXR_ROAD;
     if (p->curb) q->y -= KXR_CURB;
