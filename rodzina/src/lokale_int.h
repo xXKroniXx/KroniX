@@ -14,7 +14,7 @@ enum { PK_NIC, PK_KLATKA, PK_HOL, PK_KORYTARZ, PK_SALON, PK_JADALNIA, PK_KUCHNIA
        PK_MAGAZYN, PK_FABRYKA, PK_WARSZTAT, PK_AUTA, PK_NAWA, PK_WIDOWNIA, PK_TARG, PK_STODOLA, PK_PALMY, PK_SALA /* sala taneczna */, PK_WINDA /* szyb windy */, PK_N };
 /* program budynku */
 enum { PR_NIC, PR_PARTER, PR_DOM, PR_KAMIENICA, PR_SKLEPY, PR_BIURO, PR_HOTEL, PR_URZAD, PR_POLICJA, PR_SZPITAL, PR_SZKOLA, PR_BANK, PR_HALA };
-enum { LF = 24 /* pięter w spisie */, NDOM = 20, NPIE = R_NROOM - 1 /* ostatni numer ma szyb windy */, NIT = 1000, NSIT = 110, NSTY = 24 };
+enum { LF = 24 /* pięter w spisie */, NDOM = 20, NPIE = R_NROOM - 1 /* ostatni numer ma szyb windy */, NIT = 1000, NSIT = 110, NSTY = 48 };
 #define FLO 1.5f
 
 /* rzeczy, które nie są gotowym modelem (LokIt.md) */
@@ -54,6 +54,7 @@ typedef struct Pietro {
   LokIt it[NIT]; int nit;
   LokSit sit[NSIT]; int nsit;
   struct { float x, z, y, r, g, b; int room; } lampa[48]; int nlampa; /* świecące punkty: kinkiety i lampy stojące */
+  int recz; short rec0, recN, recd;           /* mieszkanie urządzone ręcznie (mieszkania.c): MZ_*, pierwszy pokój, ile pokoi, drzwi w regale */
   int towar[KXHO_NROOM];                      /* GD_* + 1 dla sklepu */
   int sign[KXHO_NROOM];
   GMesh shell, glass, szyb; int mk[KXHO_NROOM + 2], mk2[KXHO_NROOM + 2]; /* pokoje w siatce ścian: duże trójkąty i osobno drobne listwy */ int hasShell; /* szyb: ściany nad otworem na schody, dopóki wyższe piętro nie stoi */ KxbtMesh meb[KXHO_NROOM]; u8 mebOk[KXHO_NROOM] /* 0 brak, 1 z ulicy, 2 uproszczone, 3 dokładne */, vis[KXHO_NROOM], byl /* vis już policzone */; /* pokoje, które widać z oka kamery */ int mebRoom;
@@ -81,11 +82,17 @@ void lok_meble_free(Pietro *F);
 LokIt *lok_rzecz(Pietro *F, int r, int md, float x, float y, float z, float yaw, uint32_t tint); LokIt *lok_model(Pietro *F, int r, int md, float x, float z, float przod, uint32_t tint);
 void lok_blok(Pietro *F, int r, float x, float z, float w, float d, float yaw, float h); void lok_miejsce(Pietro *F, int r, int kind, float x, float z, float yaw, float h, int grp);
 const float *model_bb(int md);
+float lok_wys(int md); void lok_zastaw(Pietro *F, int r, const LokIt *m, const short *L, int n, int ile, unsigned los); void lok_blat(Pietro *F, int r, const LokIt *m, float y, float hmax, float zw, const short *L, int n, int ile, unsigned los); /* drobiazgi na półkach i na blacie */
 int lok_polki(int md, float *y, int max);     /* wysokości półek i blatu */
 /* warsztat.c: miejsca urządzone ręcznie */
 int rk_miejsce(const Dom *D);                /* RK_* */
 typedef struct { int q, prawo, tyl, hol, nr; float mx, mz, U, V, uc, vh, vk; } LokRog; /* narożnik wieżowca przeznaczony na mieszkanie (lokale_plan.c: wieza) */
+/* mieszkania.c: mieszkania urządzone ręcznie */
 int rk_mieszkanie(Dom *D, Pietro *F, const LokRog *R); /* 1 = to mieszkanie jest urządzone ręcznie */
+int mz_pokoj(const Pietro *F, int r); int mz_styl(const Pietro *F, int r, KxhoStyle *s); int mz_meble(Pietro *F, int r); int mz_lampy(Pietro *F, int r); int mz_oprawa(const Pietro *F, int r); void mz_rzecz(MB *o, int nr, unsigned t); int mz_jak(uint32_t tint);
+int mz_regal(const Pietro *F, int k); void mz_kolizje(Pietro *F); void mz_update(void); void mz_draw(void);
+int lok_to(const Dom *D, const char *id);    /* czy to dom o tej nazwie na mapie */
+const char *mz_gospodarz(const Dom *D, int f, int flat); /* nazwisko, gdy mieszka tu ktoś z fabuły: nie ma losowych lokatorów i mieszkania nie da się kupić */
 int rk_plan(Dom *D, Pietro *F); int rk_styl(const Pietro *F, int r, KxhoStyle *s); int rk_meble(Pietro *F, int r); void rk_rzecz(MB *o, int nr, unsigned t); void rk_ekstra(Pietro *F, MB *o); void rk_kolizje(Pietro *F);
 void rk_auta(Pietro *F, int r, unsigned h0);
 void rk_stan(void);

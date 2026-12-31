@@ -1577,7 +1577,7 @@ static void warstwa(int L) {
     case L_MULLION: t_mullion(); break;
     case L_GARAGE: t_garage(); break;
     case L_GHOST: t_ghost(); break;
-    case L_FABULA: t_fabula(); break; case L_WINDA: t_winda(); break;
+    case L_FABULA: t_fabula(); break; case L_WINDA: t_winda(); break; case L_OBRAZY: t_obrazy(); break;
     case L_MLECZNE: t_mleczne(); break;
     case L_AFISZE: t_afisze(); break;
     case L_STREETS: t_streets(0); break;

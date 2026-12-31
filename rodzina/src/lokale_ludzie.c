@@ -20,7 +20,7 @@ static int miedzy(int h, int a, int b) { return a <= b ? h >= a && h < b : h >= 
 /* ---------------------------------------------------------------- kto tu mieszka i pracuje */
 static int zawod(unsigned h, int sex) { static const u8 K[6] = {J_HOUSEWIFE, J_CLERK, J_SHOP, J_HOUSEWIFE, J_PENSIONER, J_ARTIST}, M[7] = {J_WORKER, J_CLERK, J_SHOP, J_WORKER, J_PENSIONER, J_WORKER, J_ARTIST}; return sex ? K[h % 6] : M[h % 7]; }
 int lok_rodzina(const Dom *D, int f, int flat, Osoba *o) { /* mieszkańcy lokalu, zawsze ci sami; 0 = pustostan */
-  if (D->prog == PR_DOM || D->prog == PR_PARTER) f = 0; unsigned s = lok_klucz(D, f, flat); int n = 0, kl = lok_b(D)->kl; if (lok_pusty(D, f, flat)) return 0;
+  if (D->prog == PR_DOM || D->prog == PR_PARTER) f = 0; unsigned s = lok_klucz(D, f, flat); int n = 0, kl = lok_b(D)->kl; if (lok_pusty(D, f, flat) || mz_gospodarz(D, f, flat)) return 0;
   Osoba r[24]; int m = people_home(D->b, r, 24), nf = D->nfl * 2; for (int i = 0; i < m && n < 2; i++) if ((i * 5 + (int)(lok_h((unsigned)D->b, 4) % (unsigned)nf)) % nf == (f * 2 + (flat > 1)) % nf) o[n++] = r[i];
   if (D->prog == PR_HOTEL) { s ^= (unsigned)(H.day / 2) * 7919u; if (lok_h(s, 1) % 5 < 2) return 0; people_make(s, lok_h(s, 2) & 1 ? J_BOSS : J_NIGHT, -1, &o[0]); n = 1; if (lok_h(s, 3) % 3 == 0) people_make(s + 9, J_NIGHT, !o[0].sex, &o[n++]); return n; }
   if (!n) { int sx = (int)(lok_h(s, 11) & 1); people_make(s, kl >= 3 && !sx ? J_BOSS : zawod(lok_h(s, 12), sx), sx, &o[n++]); }

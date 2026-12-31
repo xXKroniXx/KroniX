@@ -167,5 +167,25 @@ wait 60
 debug lokal do lozko
 wait 10
 expect cel 3
+# mieszkanie wujka: regał z książkami odsuwa się i wchodzi się za niego na nogach (4 = salon)
+debug warp chicago 2113 655 1
+wait 5
+debug time 14
+debug lokal miejsce apartament 1.5
+wait 20
+debug lokal oko 7:-7.10:-7.40 0:-0.1
+wait 90
+expect pietro 7
+expect pokoj 4
+keep up 20
+wait 30
+expect pokoj 4
+debug lokal oko 7:-7.10:-7.40 0:-0.1
+wait 10
+press a
+wait 130
+keep up 60
+wait 70
+expect pokoj 16
 log lokale gotowe
 quit

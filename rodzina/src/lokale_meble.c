@@ -156,6 +156,9 @@ static const short B_SALON[] = {MD_ZEGAR_KOM, MD_WAZA, MD_SWIECZNIK, MD_RAMKA_S,
 static void lista(int t, int kl, const short **L, int *n) { if (t == PK_KUCHNIA) *L = B_KUCH, *n = ILE(B_KUCH); else if (t == PK_JADALNIA) *L = B_KREDENS, *n = ILE(B_KREDENS); else if (t == PK_SYPIALNIA || t == PK_DZIECI || t == PK_HOTELOWY) *L = B_SYP, *n = ILE(B_SYP); else if (t == PK_SPIZARNIA) *L = B_SPIZ, *n = ILE(B_SPIZ); else if (kl >= 3) *L = B_BOGAT, *n = ILE(B_BOGAT); else *L = B_SALON, *n = ILE(B_SALON); }
 static void polki(Pietro *F, int r, const LokIt *m, const short *L, int n, int ile) { if (!m) return; float y[8]; int md = m->md, k = lok_polki(md, y, 8); LokIt q = *m; for (int i = 0; i < k; i++) { float h = (i + 1 < k ? y[i + 1] : y[i] + 0.36f) - y[i] - 0.025f; if (h > 0.05f) blat(F, r, &q, y[i], h, 0.90f, L, n, 1 + (int)(los() % (unsigned)ile)); } }
 static void nad(Pietro *F, int r, const KxhoSpot *s, int md, float y, int na) { float D = model_bb(md)[3] - model_bb(md)[1], sx = sinf(s->yaw), cz = cosf(s->yaw); LokIt *i = rzecz(F, r, na, s->x - sx * (D * 0.5f + 0.008f), P->y + y, s->z - cz * (D * 0.5f + 0.008f), s->yaw + PI_F, 0); if (i) i->low = 2; }
+float lok_wys(int md) { return wys(md); }
+void lok_zastaw(Pietro *F, int r, const LokIt *m, const short *L, int n, int ile, unsigned h) { ziarno = lok_h(h, 71); polki(F, r, m, L, n, ile); }
+void lok_blat(Pietro *F, int r, const LokIt *m, float y, float hmax, float zw, const short *L, int n, int ile, unsigned h) { ziarno = lok_h(h, 73); blat(F, r, m, y, hmax, zw, L, n, ile); }
 /* mebel pod ścianę razem z tym, co na nim stoi i nad nim wisi */
 static LokIt *stawiaj(Pietro *F, int r, const Gust *g, int md, int fl) {
   int t = P->r[r].type, n; const short *L; KxhoSpot s; LokIt *i = meb2(F, r, g, md, KXHO_WALL | fl, md == MD_KWIETNIK || md == MD_KUFER || md == MD_ZEGAR_ST ? 0.12f : 0.34f, &s); if (!i) return NULL; LokIt M = *i; lista(t, g->kl, &L, &n);
@@ -357,7 +360,7 @@ static void inny_pokoj(Pietro *F, int r, int t) {
 static int th_metal(const Pietro *F) { return F->D->prog == PR_SZPITAL; } /* biały sprzęt szpitalny zostaje biały */
 void lok_meble(Pietro *F, int r) {
   int t = P->r[r].type; if (t == PK_WINDA) return; ziarno = lok_h(F->h, (unsigned)r * 977u + 3);
-  int od = F->nit; if (rk_meble(F, r)) ; else if (t >= PK_SKLEP && t <= PK_BILARD) sklep_pokoj(F, r, t); else if (t >= PK_HOL && t <= PK_SPIZARNIA) dom_pokoj(F, r, t); else inny_pokoj(F, r, t);
+  int od = F->nit; if (rk_meble(F, r) || mz_meble(F, r)) ; else if (t >= PK_SKLEP && t <= PK_BILARD) sklep_pokoj(F, r, t); else if (t >= PK_HOL && t <= PK_SPIZARNIA) dom_pokoj(F, r, t); else inny_pokoj(F, r, t);
   /* co nie dostało barwy w przepisie, dostaje drewno i obicie tego lokalu */
   static const short BA[] = {MD_CHAIR, MD_STOOL, MD_COUCH, MD_ARMCHAIR, MD_SOFA, MD_DRESSER, MD_WARDROBE, MD_TABLE, MD_KTABLE, MD_PUBTABLE, MD_COFFEETABLE, MD_COUNTER, MD_BAR, MD_SHELF, MD_BOOKCASE, MD_DESK, MD_SIDEBOARD, MD_VITRINE, MD_DISPLAYC, MD_DISPLAYF, MD_SHOWCASE, MD_CLOCKTALL, MD_CABINET, MD_TYPEDESK}; Gust g = gust(F, r); if (th_metal(F)) g.dm = 0xFFFFFFFF;
   for (int i = od; i < F->nit; i++) { LokIt *q = &F->it[i]; if (q->room != r || q->tint || q->tint2 || q->md < 0) continue; int ok = q->md >= MD_SKAN0; for (int k = 0; k < ILE(BA) && !ok; k++) ok = BA[k] == q->md; if (ok) maluj(q, &g); }

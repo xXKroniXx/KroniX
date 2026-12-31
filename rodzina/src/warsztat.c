@@ -14,7 +14,6 @@ enum { WR_HALA, WR_BIURO, WR_SZATNIA, WR_WC, WR_CZESCI };
 static const float KH = 0.28f, KZ0 = 1.0f, KZ1 = 5.2f, KD = 0.78f, KS = 1.05f; /* pół szerokości, początek schodków, koniec, głębokość, długość schodków */
 static const float PX = 1.625f, PZ = 3.3f, PH = 0.95f;     /* podnośnik: oś, środek, wysokość podniesionego */
 
-int rk_mieszkanie(Dom *D, Pietro *F, const LokRog *R) { (void)D; (void)F; (void)R; return 0; }
 int rk_plan(Dom *D, Pietro *F) {
   KxhoPlan *P = &F->P; if (rk_miejsce(D) != RK_WARSZTAT || F->f) return 0; const float x0 = P->x0, x1 = P->x1, z0 = P->z0;
   int h = lok_pokoj(F, x0, ZB, x1, P->z1, PK_WARSZTAT, 0), b = lok_pokoj(F, x0, z0, -0.9f, ZB, PK_BIURO, 0), s = lok_pokoj(F, -0.9f, z0, 2.0f, ZB, PK_ZAPLECZE, 0), w = lok_pokoj(F, 2.0f, z0, 3.3f, ZB, PK_WC, 0), c = lok_pokoj(F, 3.3f, z0, x1, ZB, PK_MAGAZYN, 0);
@@ -58,6 +57,7 @@ static void silnik(MB *o, V3 c, float s) { /* blok czterocylindrowy: kadłub, g�
 }
 static void lancuch(MB *o, V3 a, V3 b) { mb_paint(0xFF6E7274, L_PAINT); int n = (int)(v3len(v3sub(b, a)) / 0.032f) + 1; for (int i = 0; i < n; i++) { V3 p = v3add(a, v3mul(v3sub(b, a), (i + 0.1f) / n)), q = v3add(a, v3mul(v3sub(b, a), (i + 0.9f) / n)); mb_beam(o, p, q, i & 1 ? 0.0065f : 0.0045f); } }
 void rk_rzecz(MB *o, int nr, unsigned t) {
+  if (nr >= 32) { mz_rzecz(o, nr, t); return; }
   switch (nr) {
     case RW_SKRZYNKA: { /* niska skrzynka po częściach: dobra do siedzenia */
       mb_paint(0xFF77807E, L_CRATE); P_.uvs = 1; for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 2; k++) { bx(o, -0.19f, 0.02f + k * 0.125f, s * 0.140f - 0.009f, 0.19f, 0.13f + k * 0.125f, s * 0.140f + 0.009f); bx(o, s * 0.180f - 0.009f, 0.02f + k * 0.125f, -0.131f, s * 0.180f + 0.009f, 0.13f + k * 0.125f, 0.131f); }

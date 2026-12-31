@@ -11,6 +11,8 @@ Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego 
 * Tablica świateł pomieszczeń (`R_NROOM`) ma 27 miejsc: ostatnie należy do kabiny, która jeździ między piętrami.
 **Plan domu (`kx_house`)**
 * `kxho_pane`: okno między dwoma pokojami (szyba albo mleczne szkło), widoczne z obu stron.
+* `kxho_unsplit`: ścianka, która doszłaby do fasady w środku okna, odsuwa się razem z drzwiami w najbliższy filar. Całe piętro ma dalej tyle samo miejsca, a pokoje nie robią się węższe niż 1,35.
+* Do 72 lamp na piętrze (wcześniej 48), żeby urządzone ręcznie mieszkanie mogło mieć kinkiety i lampy stojące.
 * `kxho_visible`: patrząc z dworu tuż przy murze, silnik bierze pod uwagę także sąsiednie okna. Wcześniej pokój za nimi mógł zniknąć na ułamek sekundy.
 
 ## 2.9.4 — ludzie na alejkach i test obrazu, który patrzy tam, gdzie trzeba

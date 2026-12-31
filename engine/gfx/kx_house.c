@@ -53,14 +53,37 @@ void kxho_assign(KxhoPlan *P) { /* otwór na granicy dwóch pokoi dzieli się na
     }
   }
 }
+static int cut_ok(const KxhoPlan *P, int alongZ, float v) { /* czy ścianka w tym miejscu nie dojdzie do fasady w środku okna */
+  const float m = P->t * 0.5f + 0.07f; for (int i = 0; i < P->no; i++) { const KxhoHole *o = &P->o[i]; if (o->r1 >= 0 || o->kind == KXHO_BLIND || (o->side < 2) != alongZ) continue; if (v > o->a - m && v < o->b + m) return 0; } return 1;
+}
 float kxho_cut(const KxhoPlan *P, int alongZ, float want, float lo, float hi) {
-  float best = want < lo ? lo : want > hi ? hi : want, bd = 1e9f; const float m = P->t * 0.5f + 0.07f;
-  for (int k = 0; k <= 80; k++) {
-    float v = lo + (hi - lo) * k / 80.0f, d = fabsf(v - want); int ok = 1;
-    for (int i = 0; i < P->no && ok; i++) { const KxhoHole *o = &P->o[i]; if (o->r1 >= 0 || o->kind == KXHO_BLIND || (o->side < 2) != alongZ) continue; if (v > o->a - m && v < o->b + m) ok = 0; }
-    if (ok && d < bd) { bd = d; best = v; }
-  }
+  float best = want < lo ? lo : want > hi ? hi : want, bd = 1e9f;
+  for (int k = 0; k <= 80; k++) { float v = lo + (hi - lo) * k / 80.0f, d = fabsf(v - want); if (d < bd && cut_ok(P, alongZ, v)) { bd = d; best = v; } }
   return best;
+}
+/* linia ściany (alongZ: x = c) to wszystkie pokoje stykające się krawędzią c, spięte wzdłuż ściany; ręka w rękę przesuwają się o tyle samo */
+static float *kr_(KxhoRoom *r, int alongZ, int hi) { return alongZ ? hi ? &r->x1 : &r->x0 : hi ? &r->z1 : &r->z0; }
+static int w_oknie(const KxhoPlan *P, const signed char *kl, int alongZ, float c, float m) { /* czy linia złożona z pokoi kl dochodzi do fasady w oknie (m: zapas od szyby) */
+  for (int i = 0; i < P->no; i++) { const KxhoHole *o = &P->o[i]; if (o->r1 >= 0 || o->kind == KXHO_BLIND || (o->side < 2) != alongZ || c <= o->a - m || c >= o->b + m) continue; for (int r = 0; r < P->nr; r++) if (kl[r] && fabsf(side_p(&P->r[r], o->side) - o->p) < 0.02f && o->y0 < P->y + P->r[r].h - 0.10f) return 1; } return 0;
+}
+static int przesun(KxhoPlan *P, const signed char *kl, int alongZ, float c, float d) { /* na próbę: 1 = da się i zrobione */
+  KxhoRoom R0[KXHO_NROOM]; KxhoHole O0[KXHO_NHOLE]; memcpy(R0, P->r, sizeof *R0 * (size_t)P->nr); memcpy(O0, P->o, sizeof *O0 * (size_t)P->no); int ok = 1; const float e = P->t * 0.5f + 0.045f;
+  for (int r = 0; r < P->nr && ok; r++) if (kl[r]) { float *a = kr_(&P->r[r], alongZ, kl[r] == 1), *b = kr_(&P->r[r], alongZ, kl[r] != 1), w0 = fabsf(*a - *b); *a = c + d; float w = kl[r] == 1 ? *a - *b : *b - *a; if (w < FMIN(w0 - 0.001f, 1.35f)) ok = 0; }
+  for (int k = 0; k < P->no && ok; k++) { KxhoHole *o = &P->o[k]; if (o->r1 < 0 || o->r0 < 0 || (!kl[o->r0] && !kl[o->r1])) continue; if ((o->side >= 2) == alongZ) { if (kl[o->r0] && kl[o->r1] && fabsf(o->p - c) < 0.01f) o->p = c + d; continue; } /* przejście w ścianie poprzecznej: musi zmieścić się we wspólnym odcinku */
+    float lo = FMAX(*kr_(&P->r[o->r0], alongZ, 0), *kr_(&P->r[o->r1], alongZ, 0)) + e, hi = FMIN(*kr_(&P->r[o->r0], alongZ, 1), *kr_(&P->r[o->r1], alongZ, 1)) - e, w = o->b - o->a; if (hi - lo < w - 0.002f) { ok = 0; break; } if (o->a < lo) { o->a = lo; o->b = lo + w; } else if (o->b > hi) { o->b = hi; o->a = hi - w; } }
+  if (!ok) { memcpy(P->r, R0, sizeof *R0 * (size_t)P->nr); memcpy(P->o, O0, sizeof *O0 * (size_t)P->no); } return ok;
+}
+int kxho_unsplit(KxhoPlan *P, const unsigned char *stale) {
+  int n = 0; for (int alongZ = 1; alongZ >= 0; alongZ--) for (int r = 0; r < P->nr; r++) for (int s = 0; s < 2; s++) {
+    const float c = *kr_(&P->r[r], alongZ, s); signed char kl[KXHO_NROOM] = {0}; kl[r] = s ? 1 : -1; const float zap = P->t * 0.5f + 0.03f; if (!w_oknie(P, kl, alongZ, c, zap)) continue;
+    int zm = 1, ok = 1; while (zm) { zm = 0; for (int i = 0; i < P->nr; i++) if (!kl[i]) { int h = fabsf(*kr_(&P->r[i], alongZ, 1) - c) < 0.004f ? 1 : fabsf(*kr_(&P->r[i], alongZ, 0) - c) < 0.004f ? -1 : 0; if (!h) continue; for (int j = 0; j < P->nr; j++) if (kl[j] == -h && FMIN(*kr_(&P->r[i], !alongZ, 1), *kr_(&P->r[j], !alongZ, 1)) - FMAX(*kr_(&P->r[i], !alongZ, 0), *kr_(&P->r[j], !alongZ, 0)) > 0.02f) { kl[i] = (signed char)h; zm = 1; break; } } }
+    float L[2] = {0, 0}; for (int i = 0; i < P->nr; i++) if (kl[i]) { L[kl[i] > 0] += *kr_(&P->r[i], !alongZ, 1) - *kr_(&P->r[i], !alongZ, 0); if (stale && stale[i]) ok = 0; } if (fabsf(L[0] - L[1]) > 0.03f) ok = 0; /* po obu stronach musi stać tyle samo ściany: inaczej to mur zewnętrzny */
+    for (int i = 0; i < P->nb && ok; i++) if (P->b[i].room >= 0 && P->b[i].room < P->nr && kl[P->b[i].room]) ok = 0; if (!ok) continue;
+    int gotowe = 0; for (int pr = 0; pr < 2 && !gotowe; pr++) { /* najpierw całą grubością w filar; gdy filary są węższe od ścianki, chociaż jej osią */
+      const float m = pr ? 0 : zap; if (pr && !w_oknie(P, kl, alongZ, c, 0)) break;
+      for (int k = 1; k <= 140 && !gotowe; k++) { float d = 0.01f * (float)k; for (int z = 0; z < 2 && !gotowe; z++, d = -d) if (!w_oknie(P, kl, alongZ, c + d, m) && przesun(P, kl, alongZ, c, d)) gotowe = 1; } } n += gotowe;
+  }
+  return n;
 }
 int kxho_split(KxhoPlan *P, int r, int alongZ, float want, float lo, float hi) { /* ścianka omija okna, drzwi i rzeczy już ustawione w tym pokoju; przejścia po drugiej stronie dostają nowy pokój */
   if (r < 0 || r >= P->nr || P->nr >= KXHO_NROOM || hi < lo) return -1; KxhoRoom *R = &P->r[r]; const float m = P->t * 0.5f + 0.07f; float best = 0, bd = 1e9f;

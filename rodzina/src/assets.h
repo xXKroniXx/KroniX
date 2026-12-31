@@ -42,8 +42,13 @@ enum {
   L_DYWAN0, L_DYWAN_LAST = L_DYWAN0 + 5, /* całe dywany, tło barwione */ L_FIRANKA,
   L_BIELONA, /* cegła malowana wapnem albo farbą olejną: barwę daje odcień */ L_MLECZNE, /* mleczne szkło ze żłobkami: alfa = ile zasłania */ L_FABULA, /* szyldy i tablice miejsc z fabuły (t_fabula): prostokąty FAB_* */
   L_WINDA, /* windy: cyfry, brązowe drzwi, intarsja, tabliczki (t_winda): prostokąty WND_* */
+  L_OBRAZY, /* płótna olejne, ikona i fotografia (obrazy.c): prostokąty OBR_* */
   L_COUNT
 };
+enum { OBR_ZATOKA, OBR_ZAGIEL, OBR_DROGA, OBR_IKONA, OBR_RODZINA, OBR_N };
+extern const short OBR_RC[OBR_N][4];
+#define OBR_UV(k) OBR_RC[k][0] / 512.0f, OBR_RC[k][1] / 512.0f, (OBR_RC[k][0] + OBR_RC[k][2]) / 512.0f, (OBR_RC[k][1] + OBR_RC[k][3]) / 512.0f
+void t_obrazy(void);
 
 enum { WND_CYFRY /* 0..9 i P, jedenaście komórek w rzędzie */, WND_DRZWI, WND_INTARSJA, WND_FIRMA, WND_GUZIK, WND_KARTA, WND_KROK, WND_N };
 extern const short WND_RC[WND_N][4];

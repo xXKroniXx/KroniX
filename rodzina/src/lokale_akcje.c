@@ -116,6 +116,7 @@ void lok_sejf_otwarty(Pietro *F, int it) { lup(F, it); }
 
 /* ---------------------------------------------------------------- co jest przed graczem */
 static int rodzaj(const Pietro *F, const LokIt *q) {
+  if (q->md == RZ_RECZNE) { int j = mz_jak(q->tint); if (j == MD_ICEBOX) return lok_moje(F->D, F->f, lok_nr(F, q->room)) ? CE_LODOWKA : CE_LUP; return 0; }
   int t = F->P.r[q->room].type, nr = lok_nr(F, q->room), m = lok_moje(F->D, F->f, nr);
   switch (jak(q->md)) {
     case MD_CHAIR: case MD_STOOL: case MD_COUCH: case MD_ARMCHAIR: case MD_PEW: case MD_BENCH: case MD_SEATSROW: return CE_SIAD; case MD_BED: case MD_BUNK: return CE_LOZKO;
@@ -214,7 +215,7 @@ const char *lok_prompt(void) {
     case CE_WINDA: return winda_opis(C.nr); case CE_PODNOSNIK: return rk_podn_stan() ? "Opuść auto" : "Podnieś auto";
     case CE_RADIO: return radio ? "Wyłącz muzykę" : "Włącz muzykę"; case CE_LAMPA: return "Zapal albo zgaś światło"; case CE_AUTOMAT: return "Zagraj  \xe2\x80\x94  $1"; case CE_BILARD: return "Partia bilardu  \xe2\x80\x94  $5";
     case CE_AUTO: { VehInfo v; if (!cars_spec(Sal.typ[C.nr], &v)) return ""; snprintf(b, sizeof b, "%s  \xe2\x80\x94  $%d", v.name, v.price); return b; }
-    case CE_DRZWI: { int s = lok_door(); if (s == 3) { int k; Pietro *Q = lok_drzwi_teraz(&k); return Q ? lok_opis(Q, k) : "Zamknięte"; } return s == 2 ? "Zamknij drzwi" : "Otwórz drzwi"; }
+    case CE_DRZWI: { int s = lok_door(); if (s == 3) { int k; Pietro *Q = lok_drzwi_teraz(&k); return Q ? lok_opis(Q, k) : "Zamknięte"; } { int k; Pietro *Q = lok_drzwi_teraz(&k); if (Q && mz_regal(Q, k)) return s == 2 ? "Zasuń regał" : "Odsuń regał"; } return s == 2 ? "Zamknij drzwi" : "Otwórz drzwi"; }
   }
   return NULL;
 }
@@ -286,6 +287,7 @@ int lok_var(const char *n, int *v) { if (winda_var(n, v)) return 1; /* dla test�
   if (!strcmp(n, "klucz_hotel")) { *v = lok_hotel_mam(); return 1; }
   if (!strcmp(n, "mieszkan")) { *v = lok_dom_ile(); return 1; }
   if (!strcmp(n, "pietro")) { *v = Lk.in < 0 ? -1 : Lk.inf; return 1; }
+  if (!strcmp(n, "pokoj")) { int r = -1, k = lok_room(W.px, W.gy + 0.5f, W.pz, &r); *v = k >= 0 && r >= 0 ? Lk.pie[k]->P.r[r].type : -1; return 1; } /* rodzaj pokoju, w którym stoi gracz (PK_*) */
   if (!strcmp(n, "wytrych_trwa")) { *v = lok_wlam_trwa(); return 1; }
   return 0;
 }

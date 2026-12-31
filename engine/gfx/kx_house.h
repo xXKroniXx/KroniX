@@ -16,7 +16,7 @@
 #include "render.h"
 #include "kx_level.h"
 
-enum { KXHO_NROOM = 48, KXHO_NHOLE = 150, KXHO_NBOX = 420, KXHO_NLAMP = 48, KXHO_NVOID = 3 };
+enum { KXHO_NROOM = 48, KXHO_NHOLE = 150, KXHO_NBOX = 420, KXHO_NLAMP = 72, KXHO_NVOID = 3 };
 enum { KXHO_BACK, KXHO_FRONT, KXHO_LEFT, KXHO_RIGHT };                            /* -z, +z, -x, +x */
 enum { KXHO_WIN, KXHO_SHOP, KXHO_DOOR, KXHO_ARCH, KXHO_FROST, KXHO_GATE, KXHO_BLIND /* nic: ściana pełna, tylko pamięta miejsce */ };
 typedef struct {
@@ -51,6 +51,7 @@ int kxho_open(KxhoPlan *P, int side, float a, float b, float y0, float y1, int k
 int kxho_open_at(KxhoPlan *P, int side, float edge, float a, float b, float y0, float y1, int kind, float dep); /* na innej krawędzi niż obrys (skrzydła domu) */
 void kxho_assign(KxhoPlan *P);                                                     /* po dodaniu wszystkich pokoi: który otwór jest w którym pokoju */
 float kxho_cut(const KxhoPlan *P, int alongZ, float want, float lo, float hi);     /* położenie ścianki (alongZ: x = const) omijające okna */
+int kxho_unsplit(KxhoPlan *P, const unsigned char *stale);                                    /* po pokojach i przejściach, przed kxho_assign: linie ścian, które doszły do fasady w środku okna, odsuwają się razem z drzwiami; stale[pokój] = 1: nie ruszać (klatka, szyb). Zwraca, ile linii przesunięto */
 int kxho_split(KxhoPlan *P, int room, int alongZ, float want, float lo, float hi); /* dzieli gotowy pokój ścianką (przed kxho_assign); zwraca nowy pokój po dalszej stronie albo -1 */
 int kxho_door(KxhoPlan *P, int r0, int r1, float at, float w, float h, int kind);  /* at 0..1 wzdłuż wspólnej ściany; zwraca numer otworu albo -1 */
 int kxho_pane(KxhoPlan *P, int r0, int r1, float at, float w, float y0, float y1, int kind); /* okno między pokojami (y od podłogi): KXHO_WIN przezroczyste, KXHO_FROST mleczne; szyba i żaluzje według stylu pokoju r0 */

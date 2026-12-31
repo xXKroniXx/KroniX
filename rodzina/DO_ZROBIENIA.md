@@ -136,7 +136,11 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
 - [x] **Warsztat wujka (2.9.5)** przeniesiony ok. kilometr dalej wzdłuż Halsted, żeby droga do pracy miała sens. Hala z kanałem, do którego się schodzi, podnośnik na dźwignię (auto jedzie razem z nim), biuro za mleczną szybą, szatnia, magazyn części, podwórko.
       - Klakson otwiera bramę, a do środka wjeżdża się autem prosto z ulicy (tak samo w każdym innym warsztacie i garażu z bramą). W pozostałych warsztatach też stoją auta w naprawie i nowy sprzęt.
       - Przechodzień zepchnięty na trawnik wraca na chodnik, zamiast odbijać się w rogu domu. Kierowcy na żółtym wjeżdżają tylko wtedy, gdy zdążą przed czerwonym.
-- [ ] **Mieszkanie wujka** z widokiem na jezioro i winda. **Mieszkanie matki:** stół, sześć krzeseł, zegary, maszyna do szycia, pokój bohatera.
+- [x] **Winda i wieżowce z mieszkaniami (2.9.5).** Prawdziwa kabina: przywołanie, krata, panel z guzikami i nazwiskami lokatorów, tarcza ze strzałką. 25 wieżowców z holem, portierem i skrzynkami na listy.
+- [x] **Mieszkanie wujka (2.9.5):** ósme piętro przy Astor Street, trzynaście pokoi, każdy mebel ustawiony ręcznie. Widok na jezioro z lunetą, gramofon, kominek, elektryczna lodówka, malowane obrazy,
+      a w ścianie z książkami regał, który się odsuwa, i barek za nim.
+      Przy okazji w całym mieście ścianki działowe omijają okna (zostało 2 %, tam gdzie stoją klatki schodowe).
+- [ ] **Mieszkanie matki:** stół, sześć krzeseł, zegary, maszyna do szycia, pokój bohatera.
 - [ ] **Statek pasażerski**, sceny na pokładzie i na molu.
 - [ ] Trasa z mola przez śródmieście do Małej Italii dopracowana dom po domu, bo jedzie się nią w pierwszych minutach gry.
 - [ ] Sprawdzone od początku do końca: kupno domu, włamanie, lekarz, kino.
