@@ -1123,7 +1123,7 @@ void world_draw(void) {
   if (fabsf(W.px - W.ppx) + fabsf(W.pz - W.ppz) > 1.0f) a = 1;
   float cx = W.ppx + (W.px - W.ppx) * a, cz = W.ppz + (W.pz - W.ppz) * a, cb = W.pbob + (W.bob - W.pbob) * a;
   float gy = plyw_on() ? W.gy : world_ground_at(cx, W.gy, cz);
-  static double lastT;
+  static double lastT; camY += winda_oko(&gy);
   float target = W.seated ? gy + W.seatEye : gy + 0.78f - 0.33f * W.crouch;
   if (fabsf(camY - target) > 0.5f) camY = target;
   float dt = (float)(g_time - lastT);

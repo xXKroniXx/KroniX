@@ -29,8 +29,12 @@ static float edge(const Dom *D, int sd, float ya, float yb) {
   for (int i = 1; i < n; i++) { float v = q[i]; int j = i; for (; j > 0 && q[j - 1] > v; j--) q[j] = q[j - 1]; q[j] = v; }
   float m = q[n / 2]; return m < e - 0.45f ? m : e;
 }
+static void obrys(const Dom *D, int f, float ya, float yb, float *x0, float *z0, float *x1, float *z1) { /* wnętrze murów na piętrze */
+  const CBld *b = lok_b(D); const float i = 0.16f; (void)f; *x0 = -edge(D, 2, ya, yb) + i; *x1 = edge(D, 3, ya, yb) - i; *z0 = -edge(D, 0, ya, yb) + i; *z1 = edge(D, 1, ya, yb) - i; if (b->style == BS_COURT) *z0 = -b->fd * 0.5f + i;
+}
+static int mieszkalna(float x, float z) { int t = mi_zone_typ(x, z); return t != DT_LOOP && t != DT_OBRZEZE && t != DT_NIC; } /* wieżowce poza śródmieściem to mieszkania */
 void lok_program(Dom *D) {
-  const CBld *b = lok_b(D); D->h = lok_h(0x51u + (unsigned)D->b * 7919u, (unsigned)b->seed); D->nunit = D->nblok = 0; D->dop = -1; D->dx = 0; D->hh = bld_height(b); D->prog = PROG[b->style & 63]; D->nfl = 1; D->zamek = 0;
+  const CBld *b = lok_b(D); D->h = lok_h(0x51u + (unsigned)D->b * 7919u, (unsigned)b->seed); D->nunit = D->nblok = 0; D->dop = -1; D->dx = 0; D->hh = bld_height(b); D->prog = PROG[b->style & 63]; D->nfl = 1; D->zamek = D->wieza = D->winda = 0;
   float best = 1e9f; for (int i = 0; i < D->nop; i++) { const BldOpen *o = &D->op[i]; if (o->side != 1 || o->kind != BO_DOOR || o->y0 > 0.4f) continue; float m = fabsf((o->a + o->b) * 0.5f); if (m < best) { best = m; D->dop = i; D->dx = (o->a + o->b) * 0.5f; } }
   int gate = 0; for (int i = 0; i < D->nop; i++) gate |= D->op[i].kind == BO_GATE && D->op[i].side == 1;
   if (D->dop < 0 && !(gate && D->prog == PR_HALA)) { D->prog = PR_NIC; return; }
@@ -45,6 +49,8 @@ void lok_program(Dom *D) {
     default: break;
   }
   if (D->nfl > LF) D->nfl = LF; if (D->nfl < 1) D->nfl = 1;
+  if (D->prog == PR_BIURO && b->style == BS_SKY && D->nfl >= 4 && mieszkalna(b->cx, b->cz)) { float x0, z0, x1, z1, y = lok_fy(D, 1); obrys(D, 1, y - 0.05f, y + 1.3f, &x0, &z0, &x1, &z1); if (x1 - x0 >= 13 && z1 - z0 >= 15) { D->prog = PR_KAMIENICA; D->wieza = 1; } }
+  D->winda = D->wieza || (D->nfl >= 4 && (D->prog == PR_BIURO || D->prog == PR_HOTEL || D->prog == PR_SZPITAL || D->prog == PR_URZAD));
   if (b->style == BS_VILLA && D->nfl > 1) { int up = 0; for (int i = 0; i < D->nop; i++) up |= D->op[i].side == 1 && D->op[i].y0 > FLO; if (!up) D->nfl = 1; }
 }
 
@@ -78,17 +84,26 @@ static void okna(Dom *D, Pietro *F, int f, float top) { /* otwory elewacji tego 
   }
 }
 static void lampy(Pietro *F, int r) { /* lampy pod sufitem: im większy pokój, tym więcej */
-  KxhoPlan *P = &F->P; const KxhoRoom *R = &P->r[r]; int t = R->type; if (t == PK_NIC) return; float w = R->x1 - R->x0, d = R->z1 - R->z0; int nx = (int)ceilf(w / 3.6f), nz = (int)ceilf(d / 3.6f); if (nx > 5) nx = 5; if (nz > 6) nz = 6;
+  KxhoPlan *P = &F->P; const KxhoRoom *R = &P->r[r]; int t = R->type; if (t == PK_NIC || t == PK_WINDA) return; float w = R->x1 - R->x0, d = R->z1 - R->z0; int nx = (int)ceilf(w / 3.6f), nz = (int)ceilf(d / 3.6f); if (nx > 5) nx = 5; if (nz > 6) nz = 6;
   int zimne = t == PK_LAZIENKA || t == PK_WC || t == PK_CHORYCH || t == PK_ZABIEGOWY || t == PK_KLASA || t == PK_FRYZJER, bogato = F->kl >= 3;
   float k = t == PK_KORYTARZ || t == PK_KLATKA ? 0.50f : t == PK_SPIZARNIA || t == PK_ZAPLECZE ? 0.55f : t == PK_BAR || t == PK_BILARD ? 0.62f : t == PK_SALA ? 0.90f : t == PK_NAWA || t == PK_WIDOWNIA ? 0.60f : bogato ? 0.95f : 0.80f; if (R->h > 1.9f) k *= 1.0f + fminf(R->h - 1.9f, 2.4f) * 0.85f; /* z wysoka: mocniejsze oprawy */
   for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) kxho_lamp(P, r, R->x0 + w * (i + 0.5f) / nx, P->y + R->h - (R->h > 1.9f ? 0.7f : 0.34f), R->z0 + d * (j + 0.5f) / nz, k * 1.0f, k * (zimne ? 0.92f : 0.76f), k * (zimne ? 0.78f : 0.47f));
   if (t == PK_SALA) for (int e = -1; e <= 1; e += 2) kxho_lamp(P, r, (R->x0 + R->x1) * 0.5f + e * 1.7f, P->y + 1.95f, R->z0 + 2.1f, 1.25f, 0.95f, 0.62f); /* reflektory estrady */
 }
 
+/* ---------------------------------------------------------------- winda: szyb w tym samym miejscu na każdym piętrze, drzwi od frontu */
+static const float WSZ = 1.30f, WGL = 1.12f; /* szerokość i głębokość szybu między osiami ścianek */
+static void winda_szyb(Pietro *F, int przed, float x0, float z0, float x1, float z1, int f) {
+  KxhoPlan *P = &F->P; int r = pokoj(F, x0, z0, x1, z1, PK_WINDA, 0); if (r < 0) return; const KxhoRoom *A = &P->r[przed]; float a = fmaxf(A->x0, x0), b = fminf(A->x1, x1), m = fmid(x0, x1); (void)a; (void)b;
+  int k = kxho_door(P, przed, r, (m - fmaxf(A->x0, x0)) / (fminf(A->x1, x1) - fmaxf(A->x0, x0)), 0.62f, 1.08f, KXHO_DOOR); if (k < 0) return;
+  F->opk[k] = -1; F->wej[k] = 0; F->tgt[k] = F->ang[k] = 0; F->klucz[k] = 0; F->kier[k] = 1; F->win = (short)k; F->winR = (short)r; F->winH = (short)przed;
+  kxho_void(P, x0, z0, x1, z1, f > 0, f + 1 < F->D->nfl); kxho_block(P, r, x0, z0, x1, z1, 9, 1); kxho_block(P, przed, m - 0.62f, z1, m + 0.72f, z1 + 0.45f, 9, 1); /* przed windą i na ścianie obok niej jest pusto */
+}
+
 /* ---------------------------------------------------------------- domy i biura: trzon ze schodami, korytarz, pokoje po bokach */
 static void rdzen(Dom *D, Pietro *F, int f) {
   KxhoPlan *P = &F->P; const float x0 = P->x0, x1 = P->x1, z0 = P->z0, z1 = P->z1, W = x1 - x0; unsigned h = D->h; int pr = D->prog, biuro = pr >= PR_BIURO, bogaty = F->kl >= 3;
-  float pw = biuro ? 1.05f : 0.80f, sw = biuro ? 0.72f : SW * 0.01f, run = 2.40f, cw = biuro ? 1.0f : 0.74f;
+  float pw = biuro ? 1.05f : 0.80f, sw = biuro ? 0.72f : SW * 0.01f, run = 2.40f, cw = biuro ? 1.0f : 0.74f; const int szyb = D->winda && W >= 8.4f && z1 - z0 >= 12.2f; if (szyb) pw = cw + WSZ - sw;
   float band = biuro ? cl((z1 - z0) * 0.30f, 3.0f, 4.4f) : 0, zf = z1 - band, zs = zf - (biuro ? 0.80f : 0.62f), zl = zs - run, zc = zl - (biuro ? 0.80f : 0.60f);
   float dx = biuro ? cl(D->dx, x0 + 3.0f, x1 - 3.0f) : D->dx; int prawo = dx > 0.4f ? 0 : dx < -0.4f ? 1 : (int)(h >> 3 & 1); /* schody od strony środka domu */
   float hx0 = dx - pw * 0.5f, hx1 = dx + pw * 0.5f, sx0; if (prawo) hx1 += sw; else hx0 -= sw;
@@ -148,12 +163,15 @@ static void rdzen(Dom *D, Pietro *F, int f) {
   float mn = biuro ? 2.2f : 1.9f, cx0; int dwie = W >= cw + 2 * mn;
   if (dwie) { float a = hx0, b = hx1 - cw; if (prawo ? 0 : 1) { float t = a; a = b; b = t; } cx0 = a - x0 >= mn && x1 - a - cw >= mn ? a : b - x0 >= mn && x1 - b - cw >= mn ? b : cl(fmid(x0, x1) - cw * 0.5f, x0 + mn, x1 - mn - cw); } else cx0 = D->dx <= 0 ? x0 : x1 - cw;
   float cx1 = cx0 + cw, fx0 = fminf(hx0, cx0), fx1 = fmaxf(hx1, cx1), fd_ = biuro ? 1.0f : 0.80f, zfo = zc - fd_ - z0 < 1.2f ? z0 : zc - fd_, Lt = cx0 < hx0 - 0.01f ? zc : zfo, Rt = cx1 > hx1 + 0.01f ? zc : zfo, zk = kuch > 0 && zfo - z0 > kuch + 0.9f ? kxho_cut(P, 0, z0 + kuch, z0 + 1.9f, z0 + 3.2f) : z0;
+  int wP = szyb && dwie && zfo - WGL - z0 > 1.9f ? fabsf(cx0 - hx0) < 0.02f && hx1 - cx1 > WSZ - 0.02f ? 1 : fabsf(cx1 - hx1) < 0.02f && cx0 - hx0 > WSZ - 0.02f ? -1 : 0 : 0; /* szyb za klatką, obok korytarza: drzwi windy wychodzą na korytarz za schodami */
+  if (wP > 0) Rt = zfo - WGL; if (wP < 0) Lt = zfo - WGL;
   int foy = pokoj(F, fx0, zfo, fx1, zc, PK_KORYTARZ, fl), cor = zfo - zk > 0.5f ? pokoj(F, cx0, zk, cx1, zfo, PK_KORYTARZ, fl) : -1, kc = -1, ka[8], kb[8], n1 = 0, n2 = 0, L = -1, R = -1;
   if (kuch > 0 && zk > z0 + 0.5f) { /* kuchnia z tyłu zajmuje też koniec korytarza */ if (dwie) kc = pokoj(F, x0, z0, cx1, zk, PK_KUCHNIA, fl); else kc = pokoj(F, x0, z0, x1, zk, PK_KUCHNIA, fl); }
   if (maFront && hx0 - x0 > 1.2f) L = pokoj(F, x0, Lt, hx0, zf, fl_, fl); if (maFront && x1 - hx1 > 1.2f) R = pokoj(F, hx1, Rt, x1, zf, L < 0 && pr != PR_HOTEL ? fl_ : fr, fl);
   if (!dwie && !biuro) { /* jeden szereg: łazienka i sypialnie razem */ nb = 0; B[nb++] = pr == PR_DOM && !f ? (Seg){PK_JADALNIA, 2.7f} : (Seg){PK_SYPIALNIA, 2.7f}; B[nb++] = (Seg){PK_LAZIENKA, 1.35f}; B[nb++] = (Seg){pr == PR_DOM && !f ? PK_GABINET : PK_DZIECI, 2.7f}; B[nb++] = (Seg){PK_SYPIALNIA, 2.7f}; memcpy(A, B, sizeof A); na = nb; }
   if (cx0 - x0 > 0.9f) n1 = szereg(F, x0, cx0, Lt, kc >= 0 ? zk : z0, A, na, fl, ka); if (x1 - cx1 > 0.9f) n2 = szereg(F, cx1, x1, Rt, kc >= 0 && !dwie ? zk : z0, B, nb, fl, kb);
   int w = drz(F, core, foy, prawo ? 0.1f : 0.9f, pr == PR_KAMIENICA ? 0.46f : biuro ? 0.9f : 0.62f, pr == PR_KAMIENICA ? KXHO_DOOR : KXHO_ARCH, 0); if (w >= 0 && pr == PR_KAMIENICA) F->wej[w] = (u8)fl;
+  if (wP) { float a = wP > 0 ? cx1 : cx0 - WSZ, b = a + WSZ; winda_szyb(F, foy, a, zfo - WGL, b, zfo, f); float ra = wP > 0 ? b : hx0, rb = wP > 0 ? hx1 : a; if (rb - ra > 0.75f) { int q = pokoj(F, ra, zfo - WGL, rb, zfo, PK_ZAPLECZE, 0); drz(F, foy, q, 0.5f, 0.44f, KXHO_DOOR, 0.3f); } }
   if (cor >= 0) drz(F, foy, cor, 0.5f, 9, KXHO_ARCH, 1); int kr = cor >= 0 ? cor : foy;
   if (L >= 0) { if (pr == PR_DOM && !f && prawo) drz(F, core, L, 0.75f, 0.9f, KXHO_ARCH, 1); if (drz(F, foy, L, 0.5f, 0.46f, KXHO_DOOR, 0.6f) < 0) drz(F, core, L, 0.1f, 0.46f, KXHO_DOOR, 0.6f); }
   if (R >= 0) { if (pr == PR_DOM && !f && !prawo) drz(F, core, R, 0.75f, 0.9f, KXHO_ARCH, 1); if (drz(F, foy, R, 0.5f, 0.46f, KXHO_DOOR, 0.6f) < 0) drz(F, core, R, 0.1f, 0.46f, KXHO_DOOR, 0.6f); }
@@ -162,6 +180,51 @@ static void rdzen(Dom *D, Pietro *F, int f) {
   if (L >= 0 && n1 && !biuro && fl_ == PK_SALON && (P->r[ka[0]].type == PK_JADALNIA || P->r[ka[0]].type == PK_SALON)) drz(F, L, ka[0], 0.5f, 0.95f, KXHO_ARCH, 1);
   if (L < 0 && R >= 0 && n2 && !biuro && P->r[kb[0]].type == PK_JADALNIA) drz(F, R, kb[0], 0.5f, 0.95f, KXHO_ARCH, 1);
   for (int s = 0; s < 2; s++) { int *k = s ? kb : ka, n = s ? n2 : n1; for (int i = 0; i < n; i++) { float op = P->r[k[i]].type == PK_LAZIENKA || P->r[k[i]].type == PK_WC ? 0.25f : P->r[k[i]].type == PK_HOTELOWY ? 0.12f : 0.55f; if (drz(F, kr, k[i], 0.5f, 0.46f, KXHO_DOOR, op) >= 0 || drz(F, foy, k[i], 0.5f, 0.46f, KXHO_DOOR, op) >= 0) continue; if (i && drz(F, k[i - 1], k[i], 0.5f, 0.46f, KXHO_DOOR, 0.6f) >= 0) continue; if (kc >= 0) drz(F, kc, k[i], 0.5f, 0.46f, KXHO_DOOR, 0.6f); } }
+}
+
+/* ---------------------------------------------------------------- wieżowiec mieszkalny: hol z windą i klatką w środku, cztery mieszkania po rogach */
+static void wieza(Dom *D, Pietro *F, int f) {
+  KxhoPlan *P = &F->P; const float x0 = P->x0, x1 = P->x1, z0 = P->z0, z1 = P->z1, sw = 0.72f, kl_ = 0.93f, rx = 0.5f * (kl_ + sw + WSZ); /* klatka: przejście i bieg; obok szyb */
+  const float mx = cl(D->dx, fmid(x0, x1) - 0.4f, fmid(x0, x1) + 0.4f), hx0 = mx - rx, hx1 = mx + rx, xs = hx0 + kl_ + sw; /* ścianka między klatką a szybem */
+  const float mz = fmid(z0, z1), hz0 = mz - 1.2f, hz1 = mz + 1.2f, kb = hz0 - 3.75f, zs = hz0 - 0.68f, zl = zs - 2.40f; int hasUp = f + 1 < D->nfl, hasDn = f > 0;
+  int hol = pokoj(F, hx0, hz0, hx1, hz1, PK_LOBBY, 0), kla = pokoj(F, hx0, kb, xs, hz0, PK_KLATKA, 0); winda_szyb(F, hol, xs, hz0 - WGL, hx1, hz0, f); drz(F, hol, kla, 0.28f, 0.62f, KXHO_ARCH, 1);
+  { const float sx0 = xs - sw, vz1 = zs - 0.62f; if (hasUp) { F->sch[F->nsch++] = (LokSch){sx0, zl, xs, zs, lok_fy(D, f + 1) - P->y, 3, 1 | 4 | (f ? 0 : 8), f ? 1 : 2}; kxho_block(P, kla, sx0, zl, xs, zs, 1.4f, 0); kxho_void(P, sx0, zl, xs, vz1, 0, 1); }
+    if (hasDn) kxho_void(P, sx0, zl, xs, vz1, 1, 0); kxho_block(P, kla, hx0, kb, xs, hz0, 9, 1);
+    if (hasDn && !hasUp) { F->por[F->npor].x0 = F->por[F->npor].x1 = sx0; F->por[F->npor].z0 = zl; F->por[F->npor++].z1 = vz1; F->por[F->npor].x0 = sx0; F->por[F->npor].x1 = xs; F->por[F->npor].z0 = F->por[F->npor].z1 = vz1; F->npor++; } }
+  float la = mx, lb = mx; /* parter: od ulicy szeroki hol z ladą portiera, za nim węższy ze skrzynkami na listy */
+  if (!f) { la = kxho_cut(P, 1, mx - 2.7f, mx - 3.4f, mx - 1.6f); lb = kxho_cut(P, 1, mx + 2.7f, mx + 1.6f, mx + 3.4f); const float V = z1 - mz, dv0 = cl(V * 0.44f, 2.6f, 4.9f), zq = kxho_cut(P, 0, z1 - dv0, z1 - dv0 - 0.4f, z1 - dv0 + 0.4f); /* ta sama linia dzieli salony od reszty mieszkań */
+    int lob = pokoj(F, la, zq, lb, z1, PK_LOBBY, 0), sr = pokoj(F, hx0, hz1, hx1, zq, PK_LOBBY, 0); drz(F, lob, sr, 0.5f, 1.9f, KXHO_ARCH, 1); drz(F, sr, hol, 0.5f, 1.9f, KXHO_ARCH, 1); }
+  for (int q = 0; q < 4; q++) { /* mieszkanie: u od ściany bocznej ku środkowi, v od frontu albo tyłu ku środkowi */
+    const int pr_ = q & 1, tyl = q >> 1; /* prawa strona, tył */ int nr = f * 4 + q + 1;
+    const float U = pr_ ? x1 - mx : mx - x0, V = tyl ? mz - z0 : z1 - mz, uc = U - rx, vh = V - 1.2f, vk = V - (mz - kb); /* ściana holu; koniec holu; od jakiego miejsca stoi klatka */
+    { LokRog R = {q, pr_, tyl, hol, nr, mx, mz, U, V, uc, vh, vk}; if (rk_mieszkanie(D, F, &R)) continue; }
+    const int sr = !f && !tyl; const float Um = sr ? pr_ ? x1 - lb : la - x0 : U; /* na parterze od frontu część zabiera hol */
+#define XX(u) (pr_ ? x1 - (u) : x0 + (u))
+#define ZZ(v) (tyl ? z0 + (v) : z1 - (v))
+#define POK(u0, v0, u1, v1, t) pokoj(F, fminf(XX(u0), XX(u1)), fminf(ZZ(v0), ZZ(v1)), fmaxf(XX(u0), XX(u1)), fmaxf(ZZ(v0), ZZ(v1)), t, nr)
+#define CIU(w, a, b) (pr_ ? x1 - kxho_cut(P, 1, x1 - (w), x1 - (b), x1 - (a)) : kxho_cut(P, 1, x0 + (w), x0 + (a), x0 + (b)) - x0)
+#define CIV(w, a, b) (tyl ? kxho_cut(P, 0, z0 + (w), z0 + (a), z0 + (b)) - z0 : z1 - kxho_cut(P, 0, z1 - (w), z1 - (b), z1 - (a)))
+    float du = CIU(fminf(U * 0.37f, 4.3f), 2.3f, fminf(4.7f, uc - 1.9f)), dv0 = cl(V * 0.44f, 2.6f, 4.9f); int spz = 0; if (tyl && vk - dv0 < 0.95f) dv0 = vk; else if (tyl) spz = 1; float dv = CIV(dv0, tyl && !spz ? vk : dv0 - 0.4f, tyl ? vk - (spz ? 0.9f : 0) : dv0 + 0.4f); if (tyl && !spz) dv = vk;
+    float su = CIU(fmaxf(du + 1.25f, U * 0.46f), du + 1.15f, du + 2.2f), sk = Um - su > 5.0f ? CIU(Um - 2.75f, su + 2.1f, Um - 2.0f) : su; /* salon w rogu, jadalnia, kuchnia przy ścianie sąsiadów */
+    if (Um - su < 1.7f) su = sk = Um; /* wąsko: sam salon od ulicy */
+    int sal = POK(0, 0, su, dv, PK_SALON), jad = sk > su + 0.5f ? POK(su, 0, sk, dv, PK_JADALNIA) : -1, ku = sk < Um - 0.5f ? POK(sk, 0, Um, dv, PK_KUCHNIA) : -1;
+    float fd = cl(vh - dv - 1.9f + 1.2f, 1.2f, 2.9f); if (V - fd - dv < 1.55f) fd = 1.2f; float vf = V - fd; /* przedpokój sięga od ściany holu */
+    int fo = POK(du, vf, uc, V, PK_HOL), kor = POK(du, dv, du + 0.95f, vf, PK_KORYTARZ);
+    { int k = drz(F, hol, fo, 0.5f, 0.50f, KXHO_DOOR, 0); if (k >= 0) F->wej[k] = (u8)nr; }
+    drz(F, kor, fo, 0.5f, 0.72f, KXHO_ARCH, 1); drz(F, kor, sal, 0.5f, 0.62f, KXHO_ARCH, 1); if (jad >= 0) drz(F, sal, jad, 0.5f, 0.95f, KXHO_ARCH, 1); if (ku >= 0) drz(F, jad >= 0 ? jad : sal, ku, 0.4f, 0.46f, KXHO_DOOR, 0.7f);
+    /* pokoje od ściany bocznej: jeden albo dwa */
+    { float L = V - dv; int n = L > 4.4f ? 2 : 1; float m = n > 1 ? CIV(dv + L * 0.5f, dv + 1.9f, V - 1.9f) : V; int a = POK(0, dv, du, m, n > 1 ? (lok_h(F->h, 90u + (unsigned)q) & 1 ? PK_GABINET : PK_DZIECI) : PK_SYPIALNIA); if (drz(F, kor, a, 0.5f, 0.46f, KXHO_DOOR, 0.5f) < 0) drz(F, fo, a, 0.5f, 0.46f, KXHO_DOOR, 0.5f); if (n > 1) { int b = POK(0, m, du, V, PK_SYPIALNIA); if (drz(F, fo, b, 0.5f, 0.46f, KXHO_DOOR, 0.5f) < 0) drz(F, kor, b, 0.5f, 0.46f, KXHO_DOOR, 0.5f); } }
+    /* środek bez okien: łazienka, garderoba, spiżarnia za kuchnią */
+    { float a = du + 0.95f, b = uc, bl = fminf(1.9f, b - a); int laz = POK(a, dv, a + bl > b - 1.1f ? b : a + bl, vf, PK_LAZIENKA); if (drz(F, kor, laz, 0.5f, 0.44f, KXHO_DOOR, 0.25f) < 0) drz(F, fo, laz, 0.5f, 0.44f, KXHO_DOOR, 0.25f); if (a + bl <= b - 1.1f) { int g = POK(a + bl, dv, b, vf, PK_SPIZARNIA); drz(F, fo, g, 0.5f, 0.44f, KXHO_DOOR, 0.3f); }
+      if (tyl && spz && ku >= 0) { int s = POK(uc, dv, U, vk, PK_SPIZARNIA); drz(F, ku, s, 0.5f, 0.44f, KXHO_DOOR, 0.5f); }
+      if (!tyl && !sr) { int s = POK(uc, dv, U, vh, PK_SPIZARNIA); if (ku < 0 || drz(F, ku, s, 0.5f, 0.44f, KXHO_DOOR, 0.5f) < 0) drz(F, fo, s, 0.5f, 0.44f, KXHO_DOOR, 0.5f); }
+      if (sr) { /* między mieszkaniem a holem parteru: portiernia i schowek */ float w0 = Um, w1 = pr_ ? x1 - lb : la - x0; (void)w1; if (w0 > uc + 0.8f) { int s = POK(uc, dv, w0, vh, PK_SPIZARNIA); drz(F, ku >= 0 ? ku : fo, s, 0.5f, 0.44f, KXHO_DOOR, 0.4f); } } }
+#undef XX
+#undef ZZ
+#undef POK
+#undef CIU
+#undef CIV
+  }
 }
 
 /* ---------------------------------------------------------------- domek parterowy: od progu wchodzi się do salonu */
@@ -275,10 +338,15 @@ static void barwiona(KxhoStyle *s, unsigned h) { /* lokale: dawne wzory rysowane
   int w = s->wall; if (w == L_PLASTER) { s->wall = L_TYNK; s->wuv = 0.6f; } if (s->ceil == L_PLASTER) s->ceil = L_TYNK; if (w != L_WP_DAMASK && w != L_WP_STRIPE && w != L_WP_FLORAL) return;
   s->wall = w == L_WP_DAMASK ? D[h & 3] : w == L_WP_STRIPE ? P[h % 3] : K[h % 3]; s->wuv = 1.22f; s->wallC2 = s->wall == L_TAP0 + TAP_ADAM ? jasn(s->wallC, 1.12f) : NEUT;
 }
+static void hol_wiezy(KxhoStyle *s, const Dom *D, int t) { /* części wspólne w wieżowcu z mieszkaniami: każdy dom ma swój zestaw, cały dom ten sam */
+  const int w = (int)(D->h >> 14) % 3; static const uint32_t SC[3] = {0xFFE8D8B4, 0xFFC4D0BC, 0xFFE6CCAC}, LA[3] = {0xFF7A5238, 0xFFE0D6C2, 0xFF5E4030}, PO[3] = {0xFFFFFAF0, 0xFFF0ECE2, 0xFFF0E8DA};
+  s->wall = L_PLASTER; s->wallC = SC[w]; s->wallC2 = 0; s->wuv = 0.6f; s->wain = w == 1 ? L_MARBLE : L_WOOD; s->wainC = LA[w]; s->wainH = w == 1 ? 0.62f : t == PK_KLATKA ? 0.62f : 0.94f; s->panel = w == 1 ? 0 : 0.42f; s->wauv = w == 1 ? 0.8f : 1.0f; s->trim = L_WOOD; s->trimC = s->railC = w == 1 ? 0xFF5A3A26 : jasn(LA[w], 0.82f); s->pict = 0; s->net = -1;
+  s->floor = w == 0 ? L_LASTRYKO : w == 1 ? L_POSADZKA : L_CHECKER; s->floorC = PO[w]; s->floorC2 = 0; s->fuv = w ? 0.8f : 0.7f; s->ceil = L_PLASTER; s->ceilC = 0xFFF4EEE0; s->corn = t == PK_KLATKA ? 0 : 0.12f; s->curt = -1; s->blind = 0;
+}
 static int styl(Pietro *F, int r) {
   if (rk_miejsce(F->D) && F->nst < NSTY) { KxhoStyle *s = &F->st[F->nst]; memset(s, 0, sizeof *s); if (rk_styl(F, r, s)) { F->sth[F->nst] = -1 - r; F->sts[F->nst] = 0; return F->nst++; } }
   const KxhoRoom *R = &F->P.r[r]; int t = R->type, th = lok_theme(F, r); unsigned seed = lok_h(F->D->h, (unsigned)(F->flat[r] * 17 + (t == PK_SALON || t == PK_JADALNIA || t == PK_HOL || t == PK_KORYTARZ ? 1 : t == PK_SYPIALNIA || t == PK_DZIECI || t == PK_GABINET ? 2 + (r & 1) : t)));
-  int key = th * 64 + t; if (t == PK_JADALNIA || t == PK_HOL || (t == PK_KORYTARZ && F->D->prog < PR_SKLEPY)) key = th * 64 + PK_SALON; if (t == PK_DZIECI || t == PK_GABINET) key = th * 64 + PK_SYPIALNIA;
+  if (r == F->winH) seed ^= 0x5a17; int key = th * 64 + t; if (t == PK_JADALNIA || t == PK_HOL || (t == PK_KORYTARZ && F->D->prog < PR_SKLEPY)) key = th * 64 + PK_SALON; if (t == PK_DZIECI || t == PK_GABINET) key = th * 64 + PK_SYPIALNIA;
   for (int i = 0; i < F->nst; i++) if (F->sth[i] == key && F->sts[i] == seed) return i; if (F->nst >= NSTY) { for (int i = 0; i < F->nst; i++) if (F->sth[i] == key) return i; return 0; }
   RoomStyle q = room_style_of(th, seed); KxhoStyle *s = &F->st[F->nst]; F->sth[F->nst] = key; F->sts[F->nst] = seed;
   static const int WL[4] = {L_WOOD, L_TILE_WHITE, L_PLASTER, L_MARBLE}; static const uint32_t KC[6] = {0xFF7A3430, 0xFF4A5E4A, 0xFFB89A60, 0xFF56607A, 0xFF8A5A3E, 0xFFD8CDB4}, KZ[4] = {0xFFD8C08A, 0xFFB4C4B0, 0xFFC8D0D4, 0xFFE4C8A0};
@@ -290,7 +358,7 @@ static int styl(Pietro *F, int r) {
     if (F->kl) { if (k >> 1 & 1) { s->wall = L_TYNK; s->wallC = jasn(OL[k >> 3 & 3], 1.08f); s->wallC2 = 0; s->wuv = 0.6f; } s->trim = L_PAINT; s->trimC = 0xFFE4DFD0; s->railC = OL[(k >> 5) % 6]; s->wain = kaf ? L_TILE_WHITE : L_PAINT; s->wainC = kaf ? 0xFFF2F2EC : OL[(k >> 8) % 6]; s->wauv = kaf ? 1.6f : 1; s->wainH = 0.64f; s->panel = 0; s->curt = L_LINEN; s->curtC = 0xFFE8DCC8; if (k >> 12 & 3) lino(s, k >> 14 & 1 ? L_LINO2 : L_LINO, k >> 16, 1); else podloga(s, L_CHECKER, k >> 14 & 1 ? 0xFFFFFFFF : 0xFFD8C8B0, 1.3f); }
   }
   if (th == TH_HOSPITAL) { s->floor = L_HEXTILE; s->floorC = 0xFFFFFFFF; s->fuv = 1.6f; s->wainH = 0.62f; s->wauv = 1.8f; s->trim = L_PAINT; s->trimC = 0xFFE8E8E0; s->railC = 0xFFC8D0CC; s->corn = 0; s->curt = -1; s->blind = 0.5f; if (t == PK_WC || t == PK_LAZIENKA) { unsigned k = lok_h(seed, 31); s->wallC = KZ[seed >> 4 & 3]; if (t == PK_LAZIENKA) { static const uint32_t KF[5] = {0xFFF2F4EE, 0xFFC4DCD0, 0xFFE8D8B8, 0xFFBCD0DC, 0xFFE4C4BC}; s->wainC = KF[k % 5]; if (k >> 4 & 1) lino(s, L_LINO2, k >> 6, 1); else if (F->kl >= 3) podloga(s, L_POSADZKA, 0xFFFFFFFF, 1.2f); if (F->kl == 0) { s->wain = L_PAINT; s->wainC = jasn(KF[k % 5], 0.8f); s->wauv = 1; podloga(s, L_DESKI_S, 0xFFE0D0BC, 1); } } } }
-  if (t == PK_KLATKA) { s->curt = -1; s->corn = 0; if (F->D->prog >= PR_BIURO) { s->floor = L_MARBLE; s->floorC = 0xFFD8D0C0; } else { s->floor = L_HEXTILE; s->floorC = 0xFFE8E0D0; s->fuv = 1.4f; } }
+  if (t == PK_KLATKA) { s->curt = -1; s->corn = 0; if (F->D->prog >= PR_BIURO || F->D->wieza) { s->floor = L_MARBLE; s->floorC = 0xFFD8D0C0; } else { s->floor = L_HEXTILE; s->floorC = 0xFFE8E0D0; s->fuv = 1.4f; } }
   if (t == PK_LOBBY || t == PK_RECEPCJA || t == PK_BANK || t == PK_POCZEKALNIA) { s->floor = L_MARBLE; s->floorC = seed & 16 ? 0xFFE8E0D0 : 0xFFC8CCC4; s->fuv = 0.55f; s->wainH = 0.62f; s->corn = 0.14f; s->curt = -1; if (t == PK_POCZEKALNIA) { s->floor = L_CHECKER; s->fuv = 0.9f; } }
   if (t == PK_KORYTARZ && F->D->prog >= PR_BIURO) { s->wall = L_PLASTER; s->wallC = 0xFFE4DCC4; s->wain = L_WOOD; s->wainC = 0xFF7A5638; s->floor = L_HEXTILE; s->floorC = 0xFFE0DCD0; s->curt = -1; }
   if (t == PK_BIURO) { s->curt = -1; s->blind = 0.4f; }
@@ -303,7 +371,8 @@ static int styl(Pietro *F, int r) {
     s->floor = t == PK_NAWA || t == PK_AUTA || t == PK_PALMY || t == PK_POCZEKALNIA ? L_MARBLE : t == PK_WIDOWNIA ? L_CARPET : t == PK_STODOLA ? L_PLANKS : L_CONCRETE; s->floorC = t == PK_WIDOWNIA ? 0xFF8A3030 : 0xFFD8D4CC; s->fuv = 0.5f; s->ceil = t == PK_NAWA || t == PK_STODOLA ? L_WOOD : t == PK_AUTA || t == PK_WIDOWNIA || t == PK_POCZEKALNIA ? L_TIN_CEILING : L_CORRUGATED; s->ceilC = t == PK_NAWA ? 0xFF8A6444 : 0xFFD8D0C4;
     if (t == PK_AUTA || t == PK_POCZEKALNIA || t == PK_NAWA) { s->wain = t == PK_NAWA ? L_WOOD : L_MARBLE; s->wainC = t == PK_NAWA ? 0xFF7A5234 : 0xFFC8C4B8; s->wainH = 0.6f; }
   }
-  barwiona(s, lok_h(seed, 9)); return F->nst++;
+  barwiona(s, lok_h(seed, 9)); if (F->D->wieza && !F->flat[r] && (t == PK_LOBBY || t == PK_KLATKA)) hol_wiezy(s, F->D, t); if (r == F->winH) s->corn = s->pict = 0; /* nad drzwiami windy musi się zmieścić tarcza ze strzałką */
+  return F->nst++;
 }
 
 /* za duże pokoje dzielą się na dwa: w mieszkaniu nie ma pustych sal. Druga część dostaje brakujący pokój tego mieszkania, a pokój hotelowy własną łazienkę */
@@ -325,7 +394,7 @@ static void podziel(Dom *D, Pietro *F) {
 
 static void dolacz(Pietro *F, int f) { /* pokój, do którego nie da się dojść, dostaje drzwi od sąsiada */
   KxhoPlan *P = &F->P; u8 s[KXHO_NROOM] = {0}; int zm = 1;
-  if (f) { for (int r = 0; r < P->nr; r++) s[r] = P->r[r].type == PK_KLATKA || P->r[r].type == PK_HOL; } else for (int k = 0; k < P->no; k++) { const KxhoHole *o = &P->o[k]; if (F->opk[k] < 0 || (o->kind != KXHO_DOOR && o->kind != KXHO_GATE)) continue; float m = fmid(o->a, o->b); for (int r = 0; r < P->nr; r++) { const KxhoRoom *R = &P->r[r]; if (o->side < 2 ? m > R->x0 && m < R->x1 && fabsf((o->side ? R->z1 : R->z0) - o->p) < 1 : m > R->z0 && m < R->z1 && fabsf((o->side == 3 ? R->x1 : R->x0) - o->p) < 1) s[r] = 1; } }
+  if (f) { for (int r = 0; r < P->nr; r++) s[r] = P->r[r].type == PK_KLATKA || (P->r[r].type == PK_HOL && !F->D->wieza); } else for (int k = 0; k < P->no; k++) { const KxhoHole *o = &P->o[k]; if (F->opk[k] < 0 || (o->kind != KXHO_DOOR && o->kind != KXHO_GATE)) continue; float m = fmid(o->a, o->b); for (int r = 0; r < P->nr; r++) { const KxhoRoom *R = &P->r[r]; if (o->side < 2 ? m > R->x0 && m < R->x1 && fabsf((o->side ? R->z1 : R->z0) - o->p) < 1 : m > R->z0 && m < R->z1 && fabsf((o->side == 3 ? R->x1 : R->x0) - o->p) < 1) s[r] = 1; } }
   while (zm) {
     zm = 0; for (int k = 0; k < P->no; k++) { const KxhoHole *o = &P->o[k]; if (o->r1 < 0 || o->r0 < 0 || (o->kind != KXHO_DOOR && o->kind != KXHO_ARCH)) continue; if (s[o->r0] != s[o->r1]) { s[o->r0] = s[o->r1] = 1; zm = 1; } }
     if (zm) continue;
@@ -336,11 +405,10 @@ static void dolacz(Pietro *F, int f) { /* pokój, do którego nie da się dojś�
 int lok_plan(Dom *D, Pietro *F, int f) {
   const CBld *b = lok_b(D); float y = lok_fy(D, f), top = f + 1 < D->nfl ? lok_fy(D, f + 1) - 0.12f : fminf(lok_fy(D, f + 1) - 0.12f, D->hh - 0.10f /* pod podbitką okapu */); if (b->style == BS_DECO && !f) top = 2.25f - 0.12f;
   if (D->prog == PR_HALA) top = fminf(D->hh - 0.3f, b->style == BS_CHURCH || b->style == BS_THEATRE ? 5.0f : 3.8f); if (D->prog == PR_NIC || f >= D->nfl) return 0;
-  float ya = y - 0.05f, yb = top, i = 0.16f, x0 = -edge(D, 2, ya, yb) + i, x1 = edge(D, 3, ya, yb) - i, z0 = -edge(D, 0, ya, yb) + i, z1 = edge(D, 1, ya, yb) - i;
-  F->D = D; F->f = f; F->h = lok_h(D->h, (unsigned)f + 11); F->nst = F->nsch = F->nit = F->nsit = F->npor = F->nlampa = 0; F->kl = b->kl; memset(F->wej, 0, sizeof F->wej); memset(F->zapal, 0, sizeof F->zapal); for (int k = 0; k < KXHO_NHOLE; k++) { F->opk[k] = -1; F->did[k] = -1; }
+  float ya = y - 0.05f, yb = top, x0, z0, x1, z1; const float i = 0.16f; obrys(D, f, ya, yb, &x0, &z0, &x1, &z1);
+  F->D = D; F->f = f; F->h = lok_h(D->h, (unsigned)f + 11); F->nst = F->nsch = F->nit = F->nsit = F->npor = F->nlampa = 0; F->win = F->winR = F->winH = -1; F->kl = b->kl; memset(F->wej, 0, sizeof F->wej); memset(F->zapal, 0, sizeof F->zapal); for (int k = 0; k < KXHO_NHOLE; k++) { F->opk[k] = -1; F->did[k] = -1; }
   if (b->style == BS_MANSION || b->style == BS_VILLA) F->kl = 4; else if (b->style == BS_HOUSE && F->kl < 3) F->kl = 3; else if (b->style == BS_CABIN) F->kl = 0;
   lok_wystroj(D, f, &F->kl, &F->h); memset(F->samo, 0, sizeof F->samo);
-  if (b->style == BS_COURT) z0 = -b->fd * 0.5f + i;
   if (D->prog >= PR_BIURO && D->prog <= PR_BANK) { /* bardzo duże gmachy: urządzona jest część środkowa */ float mw = 17, md = 16; if (x1 - x0 > mw) { float c = cl(D->dx, x0 + mw * 0.5f, x1 - mw * 0.5f); x0 = c - mw * 0.5f; x1 = c + mw * 0.5f; } if (z1 - z0 > md) z0 = z1 - md; }
   if (D->prog == PR_SKLEPY) { float md = 9.6f; if (z1 - z0 > md) z0 = z1 - md; }
   if (D->prog == PR_HALA && z1 - z0 > 26) z0 = z1 - 26; if (D->prog == PR_HALA && x1 - x0 > 26) { float c = cl(D->dx, x0 + 13, x1 - 13); x0 = c - 13; x1 = c + 13; }
@@ -355,7 +423,7 @@ int lok_plan(Dom *D, Pietro *F, int f) {
 #undef BL
     D->nblok = n;
   }
-  int recz = rk_plan(D, F); if (recz) ; else if (D->prog == PR_SKLEPY) sklepy(D, F); else if (D->prog == PR_HALA) hala(D, F); else if (D->prog == PR_PARTER) parter(D, F); else rdzen(D, F, f);
+  int recz = rk_plan(D, F); if (recz) ; else if (D->prog == PR_SKLEPY) sklepy(D, F); else if (D->prog == PR_HALA) hala(D, F); else if (D->prog == PR_PARTER) parter(D, F); else if (D->wieza) wieza(D, F, f); else rdzen(D, F, f);
   if (!F->P.nr) return 0;
   if (!recz) { podziel(D, F); dolacz(F, f); } kxho_assign(&F->P); for (int r = 0; r < F->P.nr; r++) { F->P.r[r].style = styl(F, r); lampy(F, r); }
   return 1;

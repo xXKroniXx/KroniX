@@ -14,6 +14,7 @@ enum { WR_HALA, WR_BIURO, WR_SZATNIA, WR_WC, WR_CZESCI };
 static const float KH = 0.28f, KZ0 = 1.0f, KZ1 = 5.2f, KD = 0.78f, KS = 1.05f; /* pół szerokości, początek schodków, koniec, głębokość, długość schodków */
 static const float PX = 1.625f, PZ = 3.3f, PH = 0.95f;     /* podnośnik: oś, środek, wysokość podniesionego */
 
+int rk_mieszkanie(Dom *D, Pietro *F, const LokRog *R) { (void)D; (void)F; (void)R; return 0; }
 int rk_plan(Dom *D, Pietro *F) {
   KxhoPlan *P = &F->P; if (rk_miejsce(D) != RK_WARSZTAT || F->f) return 0; const float x0 = P->x0, x1 = P->x1, z0 = P->z0;
   int h = lok_pokoj(F, x0, ZB, x1, P->z1, PK_WARSZTAT, 0), b = lok_pokoj(F, x0, z0, -0.9f, ZB, PK_BIURO, 0), s = lok_pokoj(F, -0.9f, z0, 2.0f, ZB, PK_ZAPLECZE, 0), w = lok_pokoj(F, 2.0f, z0, 3.3f, ZB, PK_WC, 0), c = lok_pokoj(F, 3.3f, z0, x1, ZB, PK_MAGAZYN, 0);

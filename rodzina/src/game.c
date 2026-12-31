@@ -661,7 +661,7 @@ void kx_game_frame(void) {
     case MODE_FIT: fit_update(); break;
     case MODE_COURT: wyrok_ui_update(); break;
   }
-  g_want_mouse_capture = g_mode == MODE_WORLD && !script_blocking();
+  g_want_mouse_capture = g_mode == MODE_WORLD && !script_blocking() && !winda_zajeta();
   if (g_autofade && g_mode == MODE_WORLD) {
     g_fade -= 12;
     if (g_fade <= 0) { g_fade = 0; g_autofade = 0; }
@@ -721,6 +721,6 @@ void kx_game_draw(void) {
   if (g_fade > 0) d2_rect(-400, -400, UI_W + 800, UI_H + 800, WITH_A(0x000000, g_fade));
   if ((g_mode != MODE_WORLD || !mission_title_draw()) && !patrol_scene()) ui_toast_draw();
   if (g_prof_show) d2_prof_overlay(14, UI_H - 200);
-  if (g_mode != MODE_WORLD || script_blocking()) ui_cursor();
+  if (g_mode != MODE_WORLD || script_blocking() || winda_zajeta()) ui_cursor();
   d2_end();
 }

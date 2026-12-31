@@ -48,6 +48,7 @@ float mi_terrain(float x, float z);           /* powierzchnia gruntu bez dróg *
 float mi_ground(float x, float y, float z);   /* na czym się stoi: jezdnia, chodnik, most, grunt */
 float mi_sd(float x, float z);
 int mi_zone(float x, float z);                /* numer dzielnicy albo -1 */
+int mi_zone_typ(float x, float z);            /* DT_* */
 int mi_wall(float x, float z);                /* brzeg w tym miejscu jest murem */
 const MPlace *mi_place(const char *id);
 const char *mi_street(float x, float z, int k); /* k-ta nazwa ulicy w tym miejscu (na skrzyżowaniu są dwie) albo NULL */

@@ -53,13 +53,13 @@ static int obsada(Pietro *F, Rola *R, int max) {
   Dom *D = F->D; int n = 0, h = godz(), dz = H.day, kl = F->kl; unsigned z = lok_h(D->h, (unsigned)(dz * 24 + h) + (unsigned)F->f * 7u);
 #define DODAJ(OS, S, RO, HA, TY) do { if (n < max) { R[n].o = (OS); R[n].sit = (short)(S); R[n].rola = (RO); R[n].hat = (HA); R[n].typ = (TY); n++; } } while (0)
   if (D->prog <= PR_KAMIENICA || D->prog == PR_HOTEL) { /* mieszkania: domownicy według planu dnia */
-    u8 byl[32] = {0};
-    for (int q = 0; q < F->P.nr; q++) { int fl = lok_nr(F, q); if (!fl || fl >= 32 || byl[fl] || lok_moje(D, F->f, fl)) continue; byl[fl] = 1; Osoba o[6]; int m = lok_rodzina(D, F->f, fl, o);
+    u8 byl[128] = {0};
+    for (int q = 0; q < F->P.nr; q++) { int fl = lok_nr(F, q); if (!fl || fl >= 128 || byl[fl] || lok_moje(D, F->f, fl)) continue; byl[fl] = 1; Osoba o[6]; int m = lok_rodzina(D, F->f, fl, o);
       for (int i = 0; i < m; i++) { if (people_at(&o[i]) != AT_HOME) continue; int spi = people_asleep(&o[i]), best = -1, bs = -1; unsigned u = lok_h(o[i].seed, (unsigned)(dz * 24 + h));
         if (D->prog == PR_DOM && D->nfl > 1) { int gora = spi ? 1 + i % (D->nfl - 1) : u % 4 == 0 ? 1 : 0; if (gora != F->f) continue; } /* śpią na górze, żyją na dole */
         for (int s = 0; s < F->nsit; s++) { const LokSit *w = &F->sit[s]; if (lok_nr(F, w->room) != fl || !wolne(F, R, n, s)) continue; int k = (int)(lok_h(u, (unsigned)s) % 100); if (spi) { if (w->kind != SI_LOZKO) continue; k += (o[i].job == J_KID) == (F->P.r[w->room].type == PK_DZIECI) ? 200 : 0; } else { if (w->kind == SI_LOZKO || w->kind == SI_LADA) continue; if (w->kind == SI_KUCHARZ) k += o[i].sex && o[i].job != J_KID && (h == 7 || h == 12 || h == 18) ? 300 : o[i].sex && o[i].job != J_KID ? 0 : -400; } if (k > bs) { bs = k; best = s; } }
         if (best >= 0 && bs >= 0) DODAJ(o[i], best, RO_DOM, 0, NULL); } }
-    if (D->prog != PR_HOTEL) return n;
+    if (D->prog != PR_HOTEL && !D->wieza) return n; /* w wieżowcu na dole siedzi portier */
   }
   int tlok = miedzy(h, 11, 14) || miedzy(h, 17, 22) ? 60 : 28;
   for (int e = 0; e < 2; e++) for (int s = 0; s < F->nsit && n < max; s++) { /* najpierw obsługa, potem goście: przy pełnej sali nie może zabraknąć kelnera */
@@ -72,7 +72,7 @@ static int obsada(Pietro *F, Rola *R, int max) {
       case PK_RESTAURACJA: case PK_BAR: case PK_BILARD:
         if (w->kind == SI_LADA) DODAJ(ktos(st, 3, 2), s, RO_LADA, 0, "kelner"); else if (w->kind == SI_KUCHARZ) DODAJ(ktos(st, 1, 1), s, RO_PRACA, 0, "piekarz"); else if ((int)(lok_h(z, (unsigned)w->grp + 77u) % 100) < tlok + (t == PK_BAR ? 10 : 0) && p < 72) { Osoba o = ktos(q, kl, 0); if (o.job == J_KID) break; DODAJ(o, s, RO_GOSC, t != PK_RESTAURACJA, NULL); } break;
       case PK_BIURO: case PK_ARCHIWUM: case PK_BANK: if (w->kind == SI_LADA || p < 72) DODAJ(ktos(w->kind == SI_STOI ? q : st, kl, w->kind == SI_STOI ? 0 : 2), s, w->kind == SI_STOI ? RO_GOSC : RO_PRACA, w->kind == SI_STOI, NULL); break;
-      case PK_LOBBY: case PK_RECEPCJA: case PK_POCZEKALNIA: if (w->kind == SI_LADA) DODAJ(ktos(st, 2, 2), s, RO_LADA, 0, D->prog == PR_POLICJA ? "gliniarz" : NULL); else if (p < 34) DODAJ(ktos(q, kl, 0), s, RO_GOSC, 1, NULL); break;
+      case PK_LOBBY: case PK_RECEPCJA: case PK_POCZEKALNIA: if (w->kind == SI_LADA) DODAJ(ktos(st, 2, 2), s, RO_LADA, D->wieza, D->prog == PR_POLICJA ? "gliniarz" : D->wieza ? "konduktor" : NULL); else if (p < 34) DODAJ(ktos(q, kl, 0), s, RO_GOSC, 1, NULL); break;
       case PK_KLASA: if (h < 14 || w->kind == SI_LADA) DODAJ(ktos(st, 1, w->kind == SI_LADA ? 2 : 3), s, w->kind == SI_LADA ? RO_PRACA : RO_GOSC, 0, NULL); break;
       case PK_CHORYCH: if (w->kind == SI_LOZKO) { if (st % 100 < 60) DODAJ(ktos(st ^ (unsigned)(dz / 4), 1, 0), s, RO_CHORY, 0, NULL); } else if (p < 45) DODAJ(ktos(q, 1, 0), s, RO_GOSC, 0, NULL); break;
       case PK_ZABIEGOWY: if (w->kind != SI_LOZKO && p < 60) DODAJ(ktos(st, 2, 2), s, RO_PRACA, 0, NULL); break;
@@ -131,7 +131,7 @@ static int rusz(Gosc *g, const Pietro *F, int cel) { /* cel: miejsce albo -2 = w
   if (cel < 0) { g->pt[n][0] = x; g->pt[n][1] = F->P.z1 + 0.55f; n++; g->pt[n][0] = x; g->pt[n][1] = F->P.z1 + 1.6f; n++; } g->np = n; g->ip = 0; g->cel = (short)cel; g->st = GS_IDZIE; g->czeka = 0; people_in_act(g->ped, -1, PR_NONE, 0); return 1;
 }
 static void drzwi_npc(Pietro *F, float x, float z, float ax, float az) { /* skrzydło otwiera się przed idącym i zamyka za nim */
-  for (int k = 0; k < F->P.no; k++) { const KxhoHole *o = &F->P.o[k]; if (o->kind != KXHO_DOOR || o->r0 < 0 || (o->r1 < 0 && F->opk[k] < 0)) continue; float m = (o->a + o->b) * 0.5f, dx = (o->side < 2 ? m : o->p) - x, dz = (o->side < 2 ? o->p : m) - z; if (dx * dx + dz * dz > 0.45f || dx * ax + dz * az < -0.1f || F->tgt[k] != 0) continue;
+  for (int k = 0; k < F->P.no; k++) { const KxhoHole *o = &F->P.o[k]; if (o->kind != KXHO_DOOR || k == F->win || o->r0 < 0 || (o->r1 < 0 && F->opk[k] < 0)) continue; float m = (o->a + o->b) * 0.5f, dx = (o->side < 2 ? m : o->p) - x, dz = (o->side < 2 ? o->p : m) - z; if (dx * dx + dz * dz > 0.45f || dx * ax + dz * az < -0.1f || F->tgt[k] != 0) continue;
     float q = o->side < 2 ? -dz : -dx, out = o->side & 1 ? 1.0f : -1.0f; F->tgt[k] = q * out > 0 ? 1.45f : -1.45f; F->samo[k] = 110; float wx, wz; lok_wsp(F->D, x, z, &wx, &wz); float d = hypotf(wx - W.px, wz - W.pz); if (d < 9) sfx_play_at(SFX_DOOR, d); }
 }
 static void idz(Gosc *g, Pietro *F, float dt) {

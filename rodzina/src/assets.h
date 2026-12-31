@@ -41,9 +41,13 @@ enum {
   L_TAP0, L_TAP_LAST = L_TAP0 + 7, /* tapety barwione: TAP_* (tools/props/tapety.py) */
   L_DYWAN0, L_DYWAN_LAST = L_DYWAN0 + 5, /* całe dywany, tło barwione */ L_FIRANKA,
   L_BIELONA, /* cegła malowana wapnem albo farbą olejną: barwę daje odcień */ L_MLECZNE, /* mleczne szkło ze żłobkami: alfa = ile zasłania */ L_FABULA, /* szyldy i tablice miejsc z fabuły (t_fabula): prostokąty FAB_* */
+  L_WINDA, /* windy: cyfry, brązowe drzwi, intarsja, tabliczki (t_winda): prostokąty WND_* */
   L_COUNT
 };
 
+enum { WND_CYFRY /* 0..9 i P, jedenaście komórek w rzędzie */, WND_DRZWI, WND_INTARSJA, WND_FIRMA, WND_GUZIK, WND_KARTA, WND_KROK, WND_N };
+extern const short WND_RC[WND_N][4];
+#define WND_UV(k) WND_RC[k][0] / 512.0f, WND_RC[k][1] / 512.0f, (WND_RC[k][0] + WND_RC[k][2]) / 512.0f, (WND_RC[k][1] + WND_RC[k][3]) / 512.0f
 int prop_layer(int li);                     /* numer warstwy wypieku (bake.py) -> warstwa tekstur */
 int prop_layer_flags(int L);                /* flagi modeli na tej warstwie: 1 liście z alfą, 16 barwione (MK_DYE); -1 = to nie warstwa mebli */
 int street_sign_row(const char *name);

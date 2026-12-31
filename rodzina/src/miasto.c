@@ -121,6 +121,7 @@ static int gi(float x, float z) { return CLAMP((int)(z / C4 + 0.5f), 0, Md->gn -
 int mi_wall(float x, float z) { return Md->las[gi(x, z)] >> 7; }
 int mi_zone(float x, float z) { int d = Md->dz[CLAMP((int)(z / C4), 0, Md->gn - 1) * Md->gn + CLAMP((int)(x / C4), 0, Md->gn - 1)]; return d < Md->nzone ? d : -1; }
 static int ztyp(float x, float z) { int d = mi_zone(x, z); return d < 0 ? DT_NIC : Md->zone[d].typ; }
+int mi_zone_typ(float x, float z) { return Md ? ztyp(x, z) : DT_NIC; }
 const char *mi_zone_name(float x, float z) { int d = Md ? mi_zone(x, z) : -1; return d < 0 ? NULL : Md->txt + Md->zone[d].name; }
 const char *mi_street(float x, float z, int k) {
   float s, l; int e = Md ? kxr_near(&Md->road, x, z, 9, &s, &l) : -1; if (e < 0) return NULL;

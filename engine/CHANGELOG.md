@@ -5,6 +5,10 @@ Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego 
 ## 2.9.5 — do środka autem i przez szybę
 **Auto w otwartym wnętrzu (`kx_phys`)**
 * `KxPhysWorld.inside`: gra mówi, czy punkt bryły jest w otwartej hali albo w bramie. Wtedy zderza się ona ze ścianami i sprzętami środka, a nie z bryłą domu, więc przez otwartą bramę wjeżdża się prosto z ulicy.
+**Winda (`kx_elev`)**
+* Sam przebieg jazdy, bez grafiki: wezwania i wciśnięte guziki, płynne ruszanie i hamowanie równo z piętrem, drzwi, które czekają na pasażera i nie zamykają się na nim. Gra dostaje zdarzenia (ruszyła, mija piętro, otwiera drzwi)
+  i na nich opiera dźwięk, strzałkę nad drzwiami i wczytywanie piętra, do którego winda jedzie.
+* Tablica świateł pomieszczeń (`R_NROOM`) ma 27 miejsc: ostatnie należy do kabiny, która jeździ między piętrami.
 **Plan domu (`kx_house`)**
 * `kxho_pane`: okno między dwoma pokojami (szyba albo mleczne szkło), widoczne z obu stron.
 * `kxho_visible`: patrząc z dworu tuż przy murze, silnik bierze pod uwagę także sąsiednie okna. Wcześniej pokój za nimi mógł zniknąć na ułamek sekundy.

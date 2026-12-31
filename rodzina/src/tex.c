@@ -1083,7 +1083,40 @@ static void t_fabula(void) {
   for (int y = 0; y < 32; y++) for (int x = 0; x < 160; x++) { int k = ((x + y) / 14) & 1; C4 c = mulc(rgb(k ? 0xD8A830 : 0x1C1A18), 0.72f + 0.45f * fbm((float)x / N, (float)y / N, 22, 4, 961)); c.a = 0.2f; PX(128 + x, 384 + y) = c; } /* ostrzegawcze pasy */
   for (int y = 416; y < 448; y++) for (int x = 128; x < 288; x++) PX(x, y) = PX(x, y - 32);
   livery_cell(0, 448, 256, 64, 0x14181E, 0xF0EADA, 0x14181E, "LAKE EMPRESS", "BUFFALO", 963); livery_cell(256, 448, 256, 64, 0xE8E0CC, 0x1E3A5A, 0x1E3A5A, "PASSENGERS", "CUSTOMS \xe2\x80\xa2 BAGGAGE \xe2\x80\xa2 STREETCARS", 965);
-  livery_cell(288, 384, 128, 64, 0x9A7434, 0x2A1C0E, 0x5A3E1A, "1260 Astor", "RESIDENTS & GUESTS", 967);
+  livery_cell(288, 384, 128, 64, 0x9A7434, 0x2A1C0E, 0x5A3E1A, "1300 Astor", "RESIDENTS & GUESTS", 967);
+}
+/* windy: emaliowane cyfry, para brązowych skrzydeł z promieniami, intarsja z forniru, tabliczka wytwórni, płytka z guzikami, świadectwo przeglądu */
+const short WND_RC[WND_N][4] = {{0, 0, 506, 64}, {0, 64, 256, 448}, {256, 64, 256, 224}, {256, 288, 256, 56}, {256, 352, 64, 112}, {328, 352, 88, 116}, {420, 352, 88, 56}};
+static float wnd_relief(float x, float y) { /* wypukłość skrzydeł: x 0..256, y 0..448 od góry; środek pary w x = 128 */
+  float ax = fabsf(x - 128), h = 0; const float dx = ax, dy = 452 - y; /* promienie wychodzą ze środka progu */
+  if (ax < 1.5f) return -0.9f; /* szczelina między skrzydłami */
+  float e = fminf(fminf(ax - 2, 126 - ax), fminf(y - 2, 446 - y)); if (e < 9) return e < 2 ? -0.5f : 0.75f; if (e < 13) return -0.35f; /* rama */
+  if (y < 96) { float k = fmodf(y + ax * 0.55f, 22); return k < 11 ? 0.55f - k * 0.03f : 0.05f; } /* jodełka u góry */
+  if (y < 104) return 0.8f; if (y > 372) { float k = fmodf(ax, 16); return (y - 372) < 7 ? 0.8f : k < 8 ? 0.45f : 0.05f; } /* cokół w prążki */
+  { float r = sqrtf(dx * dx + (372 - y) * (372 - y)), a = atan2f(372 - y, dx) / 1.5707963f; (void)dy; if (r < 34) return 0.9f - r * 0.004f; if (r < 40) return -0.2f; float seg = a * 7, f = seg - floorf(seg); h = f < 0.5f ? 0.55f - fabsf(f - 0.25f) * 1.2f : 0.02f; float lim = 250 + 18 * cosf(seg * 6.2831853f); if (r > lim) h = -0.05f; }
+  return h;
+}
+static void t_winda(void) {
+  fill(rgb(0x8A7048), 0.35f);
+  for (int k = 0; k < 11; k++) { /* emaliowane tabliczki */
+    for (int y = 0; y < 64; y++) for (int x = 0; x < 46; x++) { int e = x < 45 - x ? x : 45 - x, f = y < 63 - y ? y : 63 - y; e = e < f ? e : f; C4 c = mulc(rgb(e < 2 ? 0x2A2420 : 0xEDE6D2), 0.93f + 0.1f * fbm((float)(k * 46 + x) / N, (float)y / N, 14, 3, 1101)); c.a = 0.75f; PX(k * 46 + x, y) = c; }
+    char s[2] = {(char)(k < 10 ? '0' + k : 'P'), 0}; text_center(FONT_BOLD, 50, k * 46 + 23, 50, s, rgb(0x1E1A18), 1, 0.03f);
+  }
+  for (int y = 0; y < 448; y++) for (int x = 0; x < 256; x++) { /* skrzydła: światło pada z góry i z lewej, w zagłębieniach siedzi ciemna patyna */
+    float h = wnd_relief((float)x, (float)y), gx = wnd_relief(x + 1.0f, (float)y) - wnd_relief(x - 1.0f, (float)y), gy = wnd_relief((float)x, y + 1.0f) - wnd_relief((float)x, y - 1.0f), n = fbm((float)x / N, (float)y / N, 18, 4, 1103); float k = 0.80f + 0.26f * h - 0.22f * gx - 0.30f * gy * -1.0f + 0.14f * (n - 0.5f); k = fmaxf(0.22f, fminf(k, 1.45f));
+    C4 c = mulc(mixc(rgb(0x5E4A2A), rgb(0xB48A4A), fmaxf(0, fminf(0.45f + h * 0.55f, 1))), k); if (n > 0.62f && h < 0.2f) c = mixc(c, rgb(0x4E6A58), (n - 0.62f) * 1.4f); c.a = 0.7f; PX(x, 64 + y) = c;
+  }
+  for (int y = 0; y < 224; y++) for (int x = 0; x < 256; x++) { /* fornir składany na cztery z rombem i wachlarzem pośrodku */
+    float ax = fabsf(x - 127.5f), ay = fabsf(y - 111.5f), g = fbm(ax / N * 1.2f + ay / N * 0.8f, (ay - ax * 0.4f) / N * 0.18f + 0.3f, 60, 4, 1107), d = ax / 100 + ay / 88; C4 c = mulc(rgb(0xC89A68), 0.72f + 0.55f * g);
+    if (d < 1) { float a = atan2f(ay, ax) / 1.5707963f * 6; int s = (int)a & 1; c = mulc(rgb(s ? 0xE2BE88 : 0x9A6438), 0.78f + 0.42f * fbm(ax / N, ay / N, 40, 4, 1109)); } if (fabsf(d - 1) < 0.022f || fabsf(d - 0.30f) < 0.03f) c = rgb(0x2E1C10); if (d < 0.27f) c = mulc(rgb(0xE8D8B0), 0.9f + 0.2f * g);
+    int e = x < 255 - x ? x : 255 - x, f = y < 223 - y ? y : 223 - y; e = e < f ? e : f; if (e < 5) c = mulc(rgb(0x3A2414), 0.8f + 0.4f * g); else if (e >= 11 && e < 14) c = rgb(0xE0C48C); c.a = 0.55f; PX(256 + x, 64 + y) = c;
+  }
+  livery_cell(256, 288, 256, 56, 0xA88448, 0x2A1C0E, 0x4A3418, "Lakeside Elevator Works", "CHICAGO \xe2\x80\xa2 CAPACITY 8 PERSONS \xe2\x80\xa2 1200 LBS", 1111);
+  for (int y = 0; y < 112; y++) for (int x = 0; x < 64; x++) { /* płytka: dwa gniazda na guziki, strzałki wygrawerowane */
+    int e = x < 63 - x ? x : 63 - x, f = y < 111 - y ? y : 111 - y; e = e < f ? e : f; C4 c = mulc(rgb(0xC09A52), (e < 3 ? 1.2f : e < 5 ? 0.6f : 0.95f) * (0.9f + 0.2f * fbm((float)x / N * 0.3f, (float)y / N * 3, 40, 3, 1113))); for (int s = 0; s < 2; s++) { float r = hypotf(x - 31.5f, y - (s ? 76.0f : 36.0f)); if (r < 13 && r > 10.5f) c = rgb(0x4A3818); } int ty = y - 9, by = 103 - y; if ((ty >= 0 && ty < 9 && abs(x - 32) <= ty) || (by >= 0 && by < 9 && abs(x - 32) <= by)) c = rgb(0x2A1E10); c.a = 0.8f; PX(256 + x, 352 + y) = c; }
+  for (int y = 0; y < 116; y++) for (int x = 0; x < 88; x++) { C4 c = mulc(rgb(0xE8DEC2), 0.9f + 0.14f * fbm((float)x / N, (float)y / N, 12, 4, 1117)); int e = x < 87 - x ? x : 87 - x, f = y < 115 - y ? y : 115 - y; e = e < f ? e : f; if (e < 4) c = rgb(0x3A2818); else if (e == 7) c = rgb(0x5A6A54); c.a = 0.4f; PX(328 + x, 352 + y) = c; }
+  text_center(FONT_BOLD, 9, 372, 372, "CITY OF CHICAGO", rgb(0x2A2620), 0.3f, 0.02f); text_center(FONT_SERIF, 12, 372, 386, "Certificate", rgb(0x7A1E18), 0.3f, 0.03f); text_center(FONT_TYPE, 8.5f, 372, 398, "of inspection", rgb(0x2A2620), 0, 0.03f); for (int i = 0; i < 4; i++) for (int x = 340; x < 404 - (i == 3) * 20; x++) PX(x, 408 + i * 8) = rgb(0x8A8068); kxp_text(FONT_HAND, 13, 352, 450, "J. Murphy", rgb(0x26305A), 0, 0.05f); text_center(FONT_BOLD, 9, 372, 462, "1932", rgb(0x7A1E18), 0.6f, 0.02f);
+  livery_cell(420, 352, 88, 56, 0x20140E, 0xE0B860, 0xC09A50, "Face front", "WATCH YOUR STEP", 1119);
 }
 static void t_neon(void) {
   fill(rgb(0x0A0A0C), 0.3f);
@@ -1544,7 +1577,7 @@ static void warstwa(int L) {
     case L_MULLION: t_mullion(); break;
     case L_GARAGE: t_garage(); break;
     case L_GHOST: t_ghost(); break;
-    case L_FABULA: t_fabula(); break;
+    case L_FABULA: t_fabula(); break; case L_WINDA: t_winda(); break;
     case L_MLECZNE: t_mleczne(); break;
     case L_AFISZE: t_afisze(); break;
     case L_STREETS: t_streets(0); break;

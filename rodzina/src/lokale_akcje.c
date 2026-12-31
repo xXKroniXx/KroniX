@@ -5,7 +5,7 @@
 #include "assets.h"
 #include "kx_ui.h"
 
-enum { CE_NIC, CE_OSOBA, CE_SIAD, CE_LOZKO, CE_LUP, CE_SCHOWEK, CE_SZAFA, CE_RADIO, CE_LAMPA, CE_AUTOMAT, CE_BILARD, CE_AUTO, CE_DRZWI, CE_LODOWKA, CE_PODNOSNIK };
+enum { CE_NIC, CE_OSOBA, CE_SIAD, CE_LOZKO, CE_LUP, CE_SCHOWEK, CE_SZAFA, CE_RADIO, CE_LAMPA, CE_AUTOMAT, CE_BILARD, CE_AUTO, CE_DRZWI, CE_LODOWKA, CE_WINDA, CE_PODNOSNIK };
 static struct { int co, nr, room; Pietro *F; long kl; } C;          /* nr: człowiek, mebel, miejsce albo auto */
 static struct { Pietro *F; int sit, room, st, danie, kesy, kelner; float t, x, y, z; float bx; } J; /* przy stoliku; st: 0 nic, 1 kuchnia robi, 2 kelner niesie, 3 na stole */
 static struct { Pietro *F; int it; float t; } Sz;                    /* przeszukiwanie */
@@ -128,6 +128,7 @@ static int wolne_miejsce(const Pietro *F, float x, float z, float lx, float lz) 
 static void cel(void) {
   if (C.kl == g_frame) return; C.kl = g_frame; C.co = CE_NIC; int room = -1; Pietro *F = tu(&room); C.F = F; C.room = room; if (!Mi || car_player() >= 0 || W.ride) return; int os = -1, op = 0; if (F) { Pietro *G2; os = lok_osoba(1.30f, NULL, NULL, NULL, &G2, &op); if (os >= 0 && G2 != F) os = -1; }
   if (os >= 0) { C.co = CE_OSOBA; C.nr = os; C.room = op; return; } int dr = lok_door();
+  { int wn; if (winda_cel(&wn) && !(wn == 1 && dr)) { C.co = CE_WINDA; C.nr = wn; return; } }
   if (F) {
     for (int i = 0; i < Sal.n; i++) { CarInfo c; if (Sal.b != F->D->b || !cars_info(Sal.car[i], &c)) continue; float dx = c.x - W.px, dz = c.z - W.pz, d = hypotf(dx, dz); if (d < 1.9f && dx * sinf(W.yaw) + dz * cosf(W.yaw) > 0.4f * d) { C.co = CE_AUTO; C.nr = i; return; } }
     float px, pz, qx, qz; lok_lok(F->D, W.px, W.pz, &px, &pz); lok_lok(F->D, W.px + sinf(W.yaw), W.pz + cosf(W.yaw), &qx, &qz); qx -= px; qz -= pz; int bi = -1, bk = 0; float bt = 9;
@@ -198,7 +199,7 @@ int lok_use(void) {
     case CE_LAMPA: { int r = F->it[C.nr].room; F->zapal[r] = F->zapal[r] == 1 ? 2 : F->zapal[r] == 2 ? 1 : g_nightK > 0.35f ? 2 : 1; F->swiatlo = 0; sfx_play(SFX_TICK); return 1; }
     case CE_AUTOMAT: { if (H.gold < 1) { ui_toast("Nie masz drobnych"); return 1; } H.gold--; int a = rand() % 100, w = a < 2 ? 40 : a < 8 ? 10 : a < 28 ? 2 : 0; H.gold += w; sfx_play(w ? SFX_LEVEL : SFX_TICK); if (w) snprintf(b, sizeof b, "%s Wygrałeś $%d", w == 40 ? "Trzy siódemki!" : w == 10 ? "Trzy dzwonki!" : "Dwie wisienki.", w); else snprintf(b, sizeof b, "Cytryna, śliwka, cytryna. Nic"); ui_toast(b); return 1; }
     case CE_BILARD: { if (H.gold < 5) { ui_toast("Stawka to pięć dolarów"); return 1; } H.clock += 20; if (rand() % 100 < 47) { H.gold += 5; ui_toast("Ósemka do łuzy! Wygrałeś $5"); sfx_play(SFX_LEVEL); } else { H.gold -= 5; ui_toast("Bila zatańczyła na krawędzi. Przegrałeś $5"); sfx_play(SFX_CANCEL); } return 1; }
-    case CE_PODNOSNIK: rk_podn_przelacz(); return 1;
+    case CE_PODNOSNIK: rk_podn_przelacz(); return 1; case CE_WINDA: winda_uzyj(C.nr); return 1;
     case CE_DRZWI: return lok_door_use();
   }
   return 0;
@@ -210,7 +211,7 @@ const char *lok_prompt(void) {
     case CE_OSOBA: { int s = lok_osoba_stan(C.nr), rola = 0; lok_osoba(1.30f, &rola, NULL, NULL, NULL, NULL); if (s == 1) return ""; if (s == 2) return rola == 1 ? "Zabierz utarg" : "Zabierz portfel"; char n[64]; lok_osoba_nazwa(C.nr, n, sizeof n); int t = F->P.r[C.room].type; const char *kto = rola != 1 ? n : t == PK_RECEPCJA ? "recepcja" : t == PK_RESTAURACJA ? "kelner" : t == PK_BAR ? "barman" : t == PK_SKLEP || t == PK_ODZIEZ || t == PK_TARG ? "sprzedawca" : t == PK_AUTA ? "sprzedawca aut" : t == PK_FRYZJER ? "fryzjer" : n; snprintf(b, sizeof b, "Rozmawiaj  \xe2\x80\x94  %s", kto); return b; }
     case CE_SIAD: return "Usiądź"; case CE_LOZKO: return lok_moje(F->D, F->f, lok_nr(F, C.room)) ? "Idź spać" : ""; case CE_SCHOWEK: return "Schowek"; case CE_SZAFA: return "Szafa  \xe2\x80\x94  ubrania, wystrój, sprzedaż"; case CE_LODOWKA: return "Zjedz coś";
     case CE_LUP: if (szbyl(F, C.nr)) return ""; if (F->it[C.nr].md == MD_SAFE || F->it[C.nr].md == MD_BIGSAFE) return "Otwórz sejf"; { int sp = lok_sprzedawca(F, F->it[C.nr].room); if (!lok_intruz(F, 0) && !(sp >= 0 && lok_osoba_stan(sp) >= 2) && (sp >= 0 || lok_domownicy(F, lok_nr(F, F->it[C.nr].room), NULL))) return ""; } snprintf(b, sizeof b, "Przeszukaj %s", szname(F->it[C.nr].md)); return b;
-    case CE_PODNOSNIK: return rk_podn_stan() ? "Opuść auto" : "Podnieś auto";
+    case CE_WINDA: return winda_opis(C.nr); case CE_PODNOSNIK: return rk_podn_stan() ? "Opuść auto" : "Podnieś auto";
     case CE_RADIO: return radio ? "Wyłącz muzykę" : "Włącz muzykę"; case CE_LAMPA: return "Zapal albo zgaś światło"; case CE_AUTOMAT: return "Zagraj  \xe2\x80\x94  $1"; case CE_BILARD: return "Partia bilardu  \xe2\x80\x94  $5";
     case CE_AUTO: { VehInfo v; if (!cars_spec(Sal.typ[C.nr], &v)) return ""; snprintf(b, sizeof b, "%s  \xe2\x80\x94  $%d", v.name, v.price); return b; }
     case CE_DRZWI: { int s = lok_door(); if (s == 3) { int k; Pietro *Q = lok_drzwi_teraz(&k); return Q ? lok_opis(Q, k) : "Zamknięte"; } return s == 2 ? "Zamknij drzwi" : "Otwórz drzwi"; }
@@ -218,7 +219,7 @@ const char *lok_prompt(void) {
   return NULL;
 }
 int lok_klawisz_r(void) { if (!Mi || Z_zajety() || world_enemies_alive()) return 0; if (lok_door() != 3) return 0; int k; Pietro *F = lok_drzwi_teraz(&k); return F ? lok_wlam(F, k) : 0; }
-int lok_busy(void) { return Z_zajety() || Sz.t > 0; }
+int lok_busy(void) { return Z_zajety() || Sz.t > 0 || winda_zajeta(); }
 int Z_zajety(void) { return lok_wlam_trwa(); }
 
 /* ---------------------------------------------------------------- co krok i obraz */
@@ -228,7 +229,7 @@ void lok_akcje_update(void) {
   lok_ludzie_update(dt); if (g_frame % 16 == 0) salon(); if (J.F && !W.seated) memset(&J, 0, sizeof J); jedzenie(dt);
   if (Sz.t > 0) { if (in.pressed[BTN_B] || !Sz.F->D) { Sz.t = 0; return; } if ((Sz.t += dt / 1.7f) >= 1) { Sz.t = 0; lup(Sz.F, Sz.it); } }
 }
-void lok_akcje_hud(void) { lok_wlam_hud(); if (Sz.t > 0) { float w = 240, x = UI_W / 2 - w / 2, y = UI_H - 190; kxu_caps_c(FONT_BOLD, 13, UI_W / 2, y - 24, "Przeszukujesz", 0.16f, UI_CREAM); d2_rrect(x, y, w, 12, 6, 0xB0000000); d2_rrect_grad(x + 2, y + 2, (w - 4) * Sz.t, 8, 4, 0xFFF0C868, 0xFFB0802C); } }
+void lok_akcje_hud(void) { lok_wlam_hud(); winda_hud(); if (Sz.t > 0) { float w = 240, x = UI_W / 2 - w / 2, y = UI_H - 190; kxu_caps_c(FONT_BOLD, 13, UI_W / 2, y - 24, "Przeszukujesz", 0.16f, UI_CREAM); d2_rrect(x, y, w, 12, 6, 0xB0000000); d2_rrect_grad(x + 2, y + 2, (w - 4) * Sz.t, 8, 4, 0xFFF0C868, 0xFFB0802C); } }
 void lok_akcje_reset(void) { for (int i = 0; i < Sal.n; i++) cars_remove(Sal.car[i]); Sal.b = -1; Sal.n = 0; memset(&J, 0, sizeof J); memset(&C, 0, sizeof C); C.kl = -1; Sz.t = 0; radio = 0; lok_ludzie_reset(); }
 
 static GMesh nacz[NA_N], tresc[NA_N], tab; static int gotowe_;
@@ -277,7 +278,7 @@ int lok_do(const char *co, int n, int typ) { /* typ: tylko w pokoju tego rodzaju
   W.px = W.ppx = px; W.pz = W.ppz = pz; W.gy = gy; W.yaw = yaw; fprintf(stderr, "BŁĄD: nie ma celu %s %d (znalezione %d)\n", co, n, nb); return 0;
 }
 
-int lok_var(const char *n, int *v) { /* dla testów: cel przed graczem, stolik, zamek, mieszkania */
+int lok_var(const char *n, int *v) { if (winda_var(n, v)) return 1; /* dla testów: cel przed graczem, stolik, zamek, mieszkania */
   if (!strcmp(n, "cel")) { C.kl = -1; cel(); *v = C.co; return 1; }
   if (!strcmp(n, "stolik")) { *v = J.F ? 10 + J.st : 0; return 1; }
   if (!strcmp(n, "zamek")) { *v = lok_door(); return 1; }

@@ -29,4 +29,5 @@ int lok_prog(float *x, float *z, float *yaw);                      /* gracz w ś
 void lok_draw(void);
 void lok_lights(void);
 void lok_debug(const char *a, const char *b, const char *c);
+float winda_oko(float *gy); /* kamera gracza jadącego windą */ int winda_zajeta(void); /* otwarty panel z piętrami */
 #endif

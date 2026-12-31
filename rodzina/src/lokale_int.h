@@ -11,10 +11,10 @@
 enum { PK_NIC, PK_KLATKA, PK_HOL, PK_KORYTARZ, PK_SALON, PK_JADALNIA, PK_KUCHNIA, PK_SYPIALNIA, PK_DZIECI, PK_LAZIENKA, PK_GABINET, PK_SPIZARNIA, PK_HOTELOWY,
        PK_SKLEP, PK_ODZIEZ, PK_RESTAURACJA, PK_BAR, PK_FRYZJER, PK_PRALNIA, PK_BILARD, PK_ZAPLECZE, PK_WC,
        PK_LOBBY, PK_RECEPCJA, PK_BIURO, PK_ARCHIWUM, PK_KLASA, PK_CHORYCH, PK_ZABIEGOWY, PK_KOMISARIAT, PK_CELA, PK_BANK, PK_SKARBIEC, PK_POCZEKALNIA,
-       PK_MAGAZYN, PK_FABRYKA, PK_WARSZTAT, PK_AUTA, PK_NAWA, PK_WIDOWNIA, PK_TARG, PK_STODOLA, PK_PALMY, PK_SALA /* sala taneczna */, PK_N };
+       PK_MAGAZYN, PK_FABRYKA, PK_WARSZTAT, PK_AUTA, PK_NAWA, PK_WIDOWNIA, PK_TARG, PK_STODOLA, PK_PALMY, PK_SALA /* sala taneczna */, PK_WINDA /* szyb windy */, PK_N };
 /* program budynku */
 enum { PR_NIC, PR_PARTER, PR_DOM, PR_KAMIENICA, PR_SKLEPY, PR_BIURO, PR_HOTEL, PR_URZAD, PR_POLICJA, PR_SZPITAL, PR_SZKOLA, PR_BANK, PR_HALA };
-enum { LF = 24 /* pięter w spisie */, NDOM = 20, NPIE = R_NROOM, NIT = 1000, NSIT = 110, NSTY = 24 };
+enum { LF = 24 /* pięter w spisie */, NDOM = 20, NPIE = R_NROOM - 1 /* ostatni numer ma szyb windy */, NIT = 1000, NSIT = 110, NSTY = 24 };
 #define FLO 1.5f
 
 /* rzeczy, które nie są gotowym modelem (LokIt.md) */
@@ -34,6 +34,8 @@ typedef struct Dom {
   BldOpen op[BLD_NOPEN]; u8 use[BLD_NOPEN]; BldUnit unit[6]; struct { float x0, z0, x1, z1; } blok[6];
   unsigned mask, want, sent, face; /* piętra: urządzone, potrzebne, wysłane do przebudowy elewacji, otwarte w elewacji */
   float dx; int dop;              /* drzwi główne: położenie i numer otworu */
+  int wieza;                      /* wieżowiec z mieszkaniami: cztery na piętrze wokół holu z windą */
+  int winda;                      /* plan ma zostawić miejsce na szyb */
   int zamek;                      /* 1 = drzwi od ulicy zamknięte na klucz */
   int tag;
 } Dom;
@@ -43,6 +45,7 @@ typedef struct Pietro {
   KxhoPlan P; KxhoStyle st[NSTY]; int nst, sth[NSTY]; unsigned sts[NSTY];
   int kl;                                     /* klasa mieszkańców 0..4 */
   LokSch sch[2]; int nsch;
+  short win, winR, winH;                      /* winda: numer drzwi, pokój szybu, pokój przed nią; win = -1: nie ma */
   struct { float x0, z0, x1, z1; } por[4]; int npor; /* balustrady wokół otworu na schody */
   u8 flat[KXHO_NROOM];                        /* mieszkanie albo lokal (0 = wspólne) */
   u8 wej[KXHO_NHOLE];                         /* drzwi wejściowe do mieszkania nr - 1 */
@@ -81,12 +84,17 @@ const float *model_bb(int md);
 int lok_polki(int md, float *y, int max);     /* wysokości półek i blatu */
 /* warsztat.c: miejsca urządzone ręcznie */
 int rk_miejsce(const Dom *D);                /* RK_* */
+typedef struct { int q, prawo, tyl, hol, nr; float mx, mz, U, V, uc, vh, vk; } LokRog; /* narożnik wieżowca przeznaczony na mieszkanie (lokale_plan.c: wieza) */
+int rk_mieszkanie(Dom *D, Pietro *F, const LokRog *R); /* 1 = to mieszkanie jest urządzone ręcznie */
 int rk_plan(Dom *D, Pietro *F); int rk_styl(const Pietro *F, int r, KxhoStyle *s); int rk_meble(Pietro *F, int r); void rk_rzecz(MB *o, int nr, unsigned t); void rk_ekstra(Pietro *F, MB *o); void rk_kolizje(Pietro *F);
 void rk_auta(Pietro *F, int r, unsigned h0);
 void rk_stan(void);
 void rk_auto_stop(const Pietro *F, float *wx, float *wz); /* podnośnik zatrzymuje wjeżdżające auto */
 float rk_dol(const Pietro *F, float lx, float lz); /* o ile podłoga jest tu niżej (kanał) */
 int rk_podnosnik(const Pietro *F, float lx, float lz); int rk_podn_stan(void); void rk_podn_przelacz(void); void rk_update(float dt); void rk_draw(void); void rk_reset(void);
+/* winda.c */
+void winda_update(float dt); void winda_draw(void); void winda_reset(void); void winda_ekstra(Pietro *F, MB *o); int winda_pokoj(float x, float y, float z, int *room); unsigned winda_chce(const Dom *D);
+int winda_cel(int *co); void winda_uzyj(int co); const char *winda_opis(int co); int winda_debug(const char *a, const char *b); void winda_hud(void); int winda_var(const char *n, int *v);
 /* lokale.c */
 Pietro *lok_drzwi_teraz(int *k);             /* drzwi przed graczem */
 /* lokale_ludzie.c */

@@ -72,7 +72,7 @@ static int lada(Pietro *F, int r, int s, float u0, float u1, int lmd, int gd, in
   if (regal) for (float u = u0 + 0.5f; u + 0.5f <= u1 + 0.01f; u += 1.01f) { if (okno(F, &b, u - 0.5f, u + 0.5f)) continue; if (bstaw(F, r, &b, regal, u, 0.16f, 0, 0) && gd >= 0) { float x, zz; bpt(&b, u, 0.16f, &x, &zz); LokIt *i = rzecz(F, r, regal == MD_SHELF ? RZ_REGAL : RZ_NABAR, x, regal == MD_SHELF ? P->y : P->y + 0.6f, zz, b.yaw + PI_F, los()); if (i) i->s = (float)gd; } }
   for (float u = u0 + w * 0.5f; u + w * 0.5f <= u1 + 0.01f; u += w * 0.985f) {
     if (!bstaw(F, r, &b, lmd, u, za + dd * 0.5f, 0, 0)) continue; n++; float x, zz; bpt(&b, u, za + dd * 0.5f, &x, &zz);
-    if (!kasa) { LokIt *i = rzecz(F, r, RZ_KASA, x, P->y + wys(lmd), zz, b.yaw + PI_F, 0); (void)i; kasa = 1; pu = u; bpt(&b, u + 0.1f, za - 0.24f, &px, &pz); } else if (gd >= 0) { LokIt *i = rzecz(F, r, lmd == MD_BAR ? RZ_NABAR : RZ_NALADE, x, P->y + wys(lmd), zz, b.yaw + PI_F, los()); if (i) i->s = (float)gd; }
+    if (!kasa) { LokIt *i = F->D->wieza ? rzecz(F, r, RZ_LAMPKA, x, P->y + wys(lmd), zz, b.yaw + PI_F, los()) : rzecz(F, r, RZ_KASA, x, P->y + wys(lmd), zz, b.yaw + PI_F, 0); (void)i; kasa = 1; pu = u; bpt(&b, u + 0.1f, za - 0.24f, &px, &pz); } else if (gd >= 0) { LokIt *i = rzecz(F, r, lmd == MD_BAR ? RZ_NABAR : RZ_NALADE, x, P->y + wys(lmd), zz, b.yaw + PI_F, los()); if (i) i->s = (float)gd; }
     if (stolki) for (int k = -1; k <= 1; k += 2) { float sx, sz; bpt(&b, u + k * 0.24f, za + dd + 0.17f, &sx, &sz); if (kxho_freebox(P, r, sx - 0.12f, sz - 0.12f, sx + 0.12f, sz + 0.12f)) krzeslo(F, r, sx, sz, b.yaw + PI_F, MD_STOOL, 0x4000 + r, 0); }
   }
   if (n) { miejsce(F, r, SI_LADA, px, pz, b.yaw, 0, 0); float x, zz; bpt(&b, pu, za + dd + 0.34f, &x, &zz); miejsce(F, r, SI_STOI, x, zz, b.yaw + PI_F, 0, 0); if (n > 2) { bpt(&b, pu + 1.6f, za - 0.24f, &x, &zz); miejsce(F, r, SI_LADA, x, zz, b.yaw, 0, 1); } }
@@ -297,7 +297,16 @@ static void sklep_pokoj(Pietro *F, int r, int t) {
     default: break;
   }
 }
+static void hol_wiezy(Pietro *F, int r) { /* wieżowiec z mieszkaniami: od ulicy portier i kanapy, dalej skrzynki na listy, przy windzie konsola z lustrem */
+  Gust g = gust(F, r); if (r == F->winH) { float x0, z0, x1, z1; kxho_clear(P, r, &x0, &z0, &x1, &z1); dywan(F, r, (x0 + x1) * 0.5f, z0 + 1.15f, 0.95f, 0.52f, 0); if (F->f) stawiaj(F, r, &g, MD_KONSOLA, KXHO_CENTRE); stawiaj(F, r, &g, MD_KRZESLO_R, KXHO_LOW); stawiaj(F, r, &g, F->f & 1 ? MD_KWIETNIK : MD_PLANTSTAND, KXHO_CORNER | KXHO_LOW); sciany(F, r, 2); return; }
+  if (P->r[r].z1 < P->z1 - 0.2f) { chodnik(F, r); mebel(F, r, MD_MAILBOXES, KXHO_WALL | KXHO_CENTRE, 0.25f, 0, NULL); mebel(F, r, MD_PHONEBOOTH, KXHO_WALL | KXHO_CORNER, 0.35f, 0, NULL); stawiaj(F, r, &g, MD_KONSOLA, 0); stawiaj(F, r, &g, MD_KRZESLO_R, KXHO_LOW); stawiaj(F, r, &g, MD_KWIETNIK, KXHO_CORNER); sciany(F, r, 4); return; }
+  { Bok l = bok(F, r, KXHO_LEFT); const float u = l.L * 0.5f + 0.15f; const int md = los() & 1 ? MD_FOTEL_L : MD_ARMCHAIR, so = los() & 1 ? MD_SOFA3 : MD_COUCH; float x, z; const float w = model_bb(so)[3] - model_bb(so)[1]; lada(F, r, KXHO_RIGHT, l.L - 2.75f, l.L - 0.70f, MD_COUNTER, -1, 0, 0);
+    bpt(&l, u, 0.92f, &x, &z); dywan(F, r, x, z, 1.05f, 0.72f, PI_F * 0.5f); if (bstaw(F, r, &l, so, u, w * 0.5f + 0.06f, 0, 0)) { maluj(&F->it[F->nit - 1], &g); bpt(&l, u, w * 0.5f + 0.06f, &x, &z); miejsce(F, r, SI_KANAPA, x, z - 0.24f, l.yaw, 0.25f, 0x3200); miejsce(F, r, SI_KANAPA, x, z + 0.24f, l.yaw, 0.25f, 0x3200); }
+    bpt(&l, u, 0.92f, &x, &z); model(F, r, MD_COFFEETABLE, x, z, PI_F * 0.5f, g.dm); blok(F, r, x, z, 0.34f, 0.6f, 0, 0.42f); for (int e = -1; e <= 1; e += 2) { bpt(&l, u + e * 0.86f, 0.92f, &x, &z); maluj(model(F, r, md, x, z, e < 0 ? 0 : PI_F, 0), &g); blok(F, r, x, z, 0.40f, 0.40f, 0, 0.55f); miejsce(F, r, SI_KANAPA, x, z, e < 0 ? 0 : PI_F, 0.25f, 0x3201 + e); } }
+  kaloryfer(F, r); rog(F, r, MD_CLOCKTALL); mebel(F, r, MD_FLOORLAMP, KXHO_WALL | KXHO_CORNER, 0.1f, 0, NULL); rosliny(F, r, 2); stawiaj(F, r, &g, MD_KWIETNIK, KXHO_CORNER); rog(F, r, MD_UMBRELLAS); powies(F, r, MD_LUSTRO_O); sciany(F, r, 5);
+}
 static void inny_pokoj(Pietro *F, int r, int t) {
+  if (F->D->wieza && t == PK_LOBBY) { hol_wiezy(F, r); return; }
   float A = pole(F, r), x0, z0, x1, z1, u0 = 0, u1 = 0; KxhoSpot s; kxho_clear(P, r, &x0, &z0, &x1, &z1);
   switch (t) {
     case PK_KLATKA: if (F->D->prog == PR_KAMIENICA && !F->f) { mebel(F, r, MD_MAILBOXES, KXHO_WALL, 0.25f, 0, NULL); if (szansa(50)) rog(F, r, szansa(50) ? MD_PRAM : MD_BICYCLE); } mebel(F, r, MD_RADIATOR, KXHO_WALL, 0, 0, NULL); if (szansa(40)) rog(F, r, MD_UMBRELLAS); sciany(F, r, 2); break;
@@ -347,7 +356,7 @@ static void inny_pokoj(Pietro *F, int r, int t) {
 }
 static int th_metal(const Pietro *F) { return F->D->prog == PR_SZPITAL; } /* biały sprzęt szpitalny zostaje biały */
 void lok_meble(Pietro *F, int r) {
-  int t = P->r[r].type; ziarno = lok_h(F->h, (unsigned)r * 977u + 3);
+  int t = P->r[r].type; if (t == PK_WINDA) return; ziarno = lok_h(F->h, (unsigned)r * 977u + 3);
   int od = F->nit; if (rk_meble(F, r)) ; else if (t >= PK_SKLEP && t <= PK_BILARD) sklep_pokoj(F, r, t); else if (t >= PK_HOL && t <= PK_SPIZARNIA) dom_pokoj(F, r, t); else inny_pokoj(F, r, t);
   /* co nie dostało barwy w przepisie, dostaje drewno i obicie tego lokalu */
   static const short BA[] = {MD_CHAIR, MD_STOOL, MD_COUCH, MD_ARMCHAIR, MD_SOFA, MD_DRESSER, MD_WARDROBE, MD_TABLE, MD_KTABLE, MD_PUBTABLE, MD_COFFEETABLE, MD_COUNTER, MD_BAR, MD_SHELF, MD_BOOKCASE, MD_DESK, MD_SIDEBOARD, MD_VITRINE, MD_DISPLAYC, MD_DISPLAYF, MD_SHOWCASE, MD_CLOCKTALL, MD_CABINET, MD_TYPEDESK}; Gust g = gust(F, r); if (th_metal(F)) g.dm = 0xFFFFFFFF;
@@ -413,6 +422,6 @@ void lok_meble_siatka(Pietro *F, int r, int poziom) {
 }
 void lok_meble_free(Pietro *F) { for (int r = 0; r < KXHO_NROOM; r++) { kxbt_free(&F->meb[r]); F->mebOk[r] = 0; } }
 void lok_ekstra(Pietro *F, MB *o) { /* balustrady wokół otworu na schody */
-  rk_ekstra(F, o);
+  rk_ekstra(F, o); winda_ekstra(F, o);
   for (int i = 0; i < F->npor; i++) { float x0 = F->por[i].x0, z0 = F->por[i].z0, x1 = F->por[i].x1, z1 = F->por[i].z1, L = hypotf(x1 - x0, z1 - z0), y = F->P.y; int n = (int)(L / 0.13f); mb_paint(0xFF7A4E30, L_WOOD); mb_beam(o, v3(x0, y + 0.48f, z0), v3(x1, y + 0.48f, z1), 0.022f); mb_beam(o, v3(x0, y + 0.05f, z0), v3(x1, y + 0.05f, z1), 0.014f); for (int k = 0; k <= n; k++) { float t = (float)k / n, x = x0 + (x1 - x0) * t, zz = z0 + (z1 - z0) * t; if (k == 0 || k == n) { mb_box(o, v3(x - 0.03f, y, zz - 0.03f), v3(x + 0.03f, y + 0.56f, zz + 0.03f)); mb_sphere(o, v3(x, y + 0.59f, zz), 0.035f, 0.035f, 0.035f, 8); } else mb_cyl(o, v3(x, y + 0.05f, zz), 0.009f, 0.009f, 0.43f, 5, 3); } }
 }
