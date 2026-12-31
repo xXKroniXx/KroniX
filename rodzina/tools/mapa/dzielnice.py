@@ -3,7 +3,7 @@
 # ---------------------------------------------------------------- style budynków (kolejność jak BS_* w engine.h)
 STYLE = ['TENEMENT', 'TWOFLAT', 'BUNGALOW', 'COMMERCIAL', 'OFFICE', 'DECO', 'WAREHOUSE', 'FACTORY', 'SHED', 'CIVIC', 'THEATRE', 'CHURCH', 'GAS', 'HOUSE', 'HOTEL', 'DEPOT',
          'SHOWROOM', 'POLICE', 'HOSPITAL', 'GARAGE', 'BANK',
-         'ROWHOUSE', 'MANSION', 'VILLA', 'COTTAGE', 'FARMHOUSE', 'BARN', 'CABIN', 'COURT', 'SKY', 'MARKET', 'DINER', 'SCHOOL', 'ELEVATOR', 'STADIUM', 'GLASSHOUSE', 'PAVILION', 'LIGHTHOUSE', 'BOATHOUSE', 'CHAPEL']
+         'ROWHOUSE', 'MANSION', 'VILLA', 'COTTAGE', 'FARMHOUSE', 'BARN', 'CABIN', 'COURT', 'SKY', 'MARKET', 'DINER', 'SCHOOL', 'ELEVATOR', 'STADIUM', 'GLASSHOUSE', 'PAVILION', 'LIGHTHOUSE', 'BOATHOUSE', 'CHAPEL', 'RESORT']
 ST = {n: i for i, n in enumerate(STYLE)}
 
 # ---------------------------------------------------------------- szyldy: nazwa -> tekst (kolejność = numer w atlasie)
@@ -66,6 +66,13 @@ def P(x0, z0, x1, z1): return [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
 
 DZIELNICE = [
     ('nic', 'Hrabstwo Cook', P(0, 0, 2640, 2640)),
+    # łaty w środku miasta, których nie obejmowała żadna dzielnica (dalsze wpisy je przykrywają)
+    ('barakowa', 'Packingtown', P(1310, 2040, 1545, 2130)),
+    ('chinatown', 'Chinatown', P(1745, 1700, 1870, 1775)),
+    ('rivernorth', 'Fulton Market', P(1600, 1000, 1706, 1170)),
+    ('fabryki', 'Goose Island', P(1600, 890, 1690, 1010)),
+    ('fabryki', 'Canal Street', P(1636, 1550, 1706, 1706)),
+    ('zachodb', 'Pilsen', P(1300, 1556, 1430, 1660)),
     ('zachod', 'West Side', P(560, 740, 960, 1300)),
     ('zachodb', 'Garfield', P(560, 1295, 960, 1700)),
     ('zachod', 'Logan Square', P(960, 540, 1190, 1165)),
@@ -115,6 +122,8 @@ TEREN = [
     ('{', 8, [(0, 0), (1180, 0), (1180, 300), (1010, 420), (880, 450), (740, 560), (640, 700), (480, 740), (430, 880), (220, 960), (0, 980)]),
     (';', 2, [(850, 440), (1180, 280), (1400, 0), (1560, 0), (1560, 250), (1540, 560), (960, 556), (700, 736), (640, 700), (740, 560)]),
     ('"', 3, P(1560, 0, 2320, 250)),
+    (';', 6, [(1180, 285), (1286, 252), (1288, 340), (1302, 424), (1400, 482), (1530, 500), (1430, 527), (1330, 472), (1180, 405)]),  # łęgi nad rzeką
+    ('(', 0, [(1188, 300), (1276, 268), (1280, 336), (1210, 362)]), ('}', 0, [(1150, 436), (1200, 456), (1236, 500), (1230, 530), (1168, 526), (1140, 500), (1128, 460)]), ('(', 0, [(1250, 500), (1310, 512), (1330, 534), (1250, 534)]),
     ('"', 2, [(1290, 320), (1380, 250), (1470, 210), (1530, 260), (1530, 480), (1400, 470), (1320, 420)]),  # pole golfowe
     ('"', 3, [(2112, 256), (2190, 256), (2196, 420), (2198, 556), (2114, 556), (2106, 440), (2076, 360), (2066, 256)]),  # Lincoln Park
     ('"', 3, P(1078, 748, 1182, 892)),   # Humboldt Park

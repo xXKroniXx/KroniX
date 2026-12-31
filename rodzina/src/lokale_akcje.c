@@ -220,6 +220,7 @@ int Z_zajety(void) { return lok_wlam_trwa(); }
 /* ---------------------------------------------------------------- co krok i obraz */
 void lok_akcje_update(void) {
   const float dt = 1 / 60.0f; stroj_update(); lok_dom_update(dt); if (!Mi) return; if (huk > 0) huk--; if (Lk.in < 0) { zbrodnia = 0; if (radio) { radio = 0; music_play(S.maps[W.map].music); } }
+  if (Lk.in >= 0 && !radio && g_frame % 30 == 0) { const CBld *b = lok_b(&Lk.dom[Lk.in]); if (b->style == BS_RESORT && b->sign == SG_DANCE && lok_otwarte(PK_SALA, PR_HALA, NULL, NULL)) { radio = 1; music_play("bar"); } } /* orkiestra gra na żywo */
   lok_ludzie_update(dt); if (g_frame % 16 == 0) salon(); if (J.F && !W.seated) memset(&J, 0, sizeof J); jedzenie(dt);
   if (Sz.t > 0) { if (in.pressed[BTN_B] || !Sz.F->D) { Sz.t = 0; return; } if ((Sz.t += dt / 1.7f) >= 1) { Sz.t = 0; lup(Sz.F, Sz.it); } }
 }

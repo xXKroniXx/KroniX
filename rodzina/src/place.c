@@ -5,15 +5,8 @@
 #include "kx_prof.h"
 #include "kx_weather.h"
 
-enum { PL_ZAGRODY, PL_BOCZNICA, PL_DRZEWO, PL_WEGIEL, PL_ZLOM, PL_OGRODKI, PL_BOISKO, PL_PRANIE, PL_RUINA, PL_UGOR, PL_CIEZAROWKI, PL_SKLAD, PL_BUDY, PL_PLACZABAW, PL_GARAZE, PL_SKWER, PL_BUDOWA, PL_KORT, PL_SAD, PL_RONDO, PL_MUSZLA, PL_PERGOLA, PL_OGROD, PL_POMOST, PL_N };
-enum { FN_NONE, FN_PLANK, FN_PICKET, FN_IRON, FN_HEDGE, FN_WIRE }; /* jak w ulica.c */
-enum { Q_KROWA, Q_KROWA2, Q_KROWA3, Q_KROWA4, Q_KROWAL, Q_KROWAL2, Q_KORYTO, Q_SIANO, Q_KORRAL, Q_POMOST, Q_TOR, Q_KOZIOL, Q_WAGON, Q_WAGON2, Q_WAGON3, Q_CYSTERNA, Q_WEGLARKA, Q_ZWROT, Q_PODKLADY,
-       Q_STOS, Q_STOS2, Q_STOS3, Q_HALDA, Q_BOKS, Q_WIEZA, Q_OPONY, Q_WRAK, Q_WRAK2, Q_ZLOM, Q_KAPUSTA, Q_DYNIE, Q_KUKURYDZA, Q_SKOPANA, Q_STRACH, Q_BECZKA, Q_BACKSTOP, Q_LAWKA, Q_TRYBUNA, Q_BAZA,
-       Q_PRANIE, Q_PRANIE2, Q_GRUZ, Q_MUR, Q_MUR2, Q_MUR3, Q_BELKI, Q_CHWAST, Q_CHWAST2, Q_BILL, Q_RURY, Q_BEBEN, Q_DZWIGARY, Q_CEGLY, Q_PLANDEKA, Q_BECZKI, Q_BUDA, Q_BUDA2, Q_BUDA3, Q_OGIEN,
-       Q_HUSTAWKA, Q_ZJEZDZ, Q_ROWNOW, Q_PIASKOWN, Q_DERRICK, Q_PIACH, Q_TACZKA, Q_SIATKAT, Q_DRABINA, Q_KOSZ, Q_UL, Q_KLOMB, Q_POMNIK, Q_WOZEK, Q_KROKODYL,
-       Q_FONTANNA, Q_JEZDZIEC, Q_DZIALO, Q_MASZT, Q_MUSZLA, Q_KRZESLO, Q_PULPIT, Q_PERGOLA, Q_RABATA, Q_URNA, Q_ZEGAR, Q_PRZYSTAN, Q_LODKA, Q_N };
-typedef struct { float hx, hz; u8 m, far_; } QD; /* pół wymiaru bryły kolizji (hz < 0: koło), 1 zatrzymuje, 2 także kule; far_: widać z daleka */
-static const QD DQ[Q_N] = {
+#include "place_int.h"
+static const QD DQ[Q_MOLO] = {
   [Q_KROWA] = {0.55f, 0.2f, 1, 1}, [Q_KROWA2] = {0.55f, 0.2f, 1, 1}, [Q_KROWA3] = {0.55f, 0.2f, 1, 1}, [Q_KROWA4] = {0.55f, 0.2f, 1, 1}, [Q_KROWAL] = {0.5f, 0.28f, 1, 1}, [Q_KROWAL2] = {0.5f, 0.28f, 1, 1},
   [Q_KORYTO] = {0.9f, 0.18f, 1, 1}, [Q_SIANO] = {0.75f, -1, 1, 1}, [Q_KORRAL] = {1.0f, 0.05f, 1, 1}, [Q_POMOST] = {0, 0, 0, 1}, [Q_TOR] = {0, 0, 0, 1}, [Q_KOZIOL] = {0.25f, 0.55f, 2, 1}, [Q_WAGON] = {3.1f, 0.78f, 2, 2},
   [Q_WAGON2] = {3.1f, 0.78f, 2, 2}, [Q_WAGON3] = {3.1f, 0.78f, 2, 2}, [Q_CYSTERNA] = {3.1f, 0.72f, 2, 2}, [Q_WEGLARKA] = {3.1f, 0.78f, 2, 2}, [Q_ZWROT] = {0.12f, -1, 1, 0}, [Q_PODKLADY] = {0.72f, 0.5f, 2, 1},
@@ -25,19 +18,21 @@ static const QD DQ[Q_N] = {
   [Q_OGIEN] = {0.17f, -1, 1, 0}, [Q_HUSTAWKA] = {0, 0, 0, 1}, [Q_ZJEZDZ] = {0.95f, 0.22f, 1, 1}, [Q_ROWNOW] = {0, 0, 0, 1}, [Q_PIASKOWN] = {0, 0, 0, 1}, [Q_DERRICK] = {0.5f, 0.5f, 1, 2}, [Q_PIACH] = {1.0f, -1, 1, 1},
   [Q_TACZKA] = {0.4f, 0.2f, 1, 0}, [Q_SIATKAT] = {3.1f, 0.03f, 1, 1}, [Q_UL] = {0.18f, 0.18f, 1, 0}, [Q_KOSZ] = {0.3f, 0.18f, 1, 0}, [Q_KLOMB] = {1.0f, -1, 1, 1}, [Q_POMNIK] = {0.6f, 0.6f, 2, 1}, [Q_WOZEK] = {0.75f, 0.42f, 1, 1}, [Q_KROKODYL] = {0.62f, 0.32f, 1, 0},
   [Q_FONTANNA] = {2.7f, -1, 1, 2}, [Q_JEZDZIEC] = {1.3f, 0.9f, 2, 2}, [Q_DZIALO] = {0.75f, 0.42f, 1, 1}, [Q_MASZT] = {0.95f, -1, 2, 2}, [Q_MUSZLA] = {2.4f, -1, 2, 2}, [Q_KRZESLO] = {0, 0, 0, 0}, [Q_PULPIT] = {0, 0, 0, 0},
-  [Q_PERGOLA] = {0, 0, 0, 1}, [Q_RABATA] = {1.6f, 0.8f, 1, 1}, [Q_URNA] = {0.26f, 0.26f, 2, 1}, [Q_ZEGAR] = {0.4f, -1, 2, 1}, [Q_PRZYSTAN] = {0, 0, 0, 1}, [Q_LODKA] = {0, 0, 0, 1}};
+  [Q_PERGOLA] = {0, 0, 0, 1}, [Q_RABATA] = {1.6f, 0.8f, 1, 1}, [Q_LAWKA_O] = {0.66f, -1, 1, 1}, [Q_URNA] = {0.26f, 0.26f, 2, 1}, [Q_ZEGAR] = {0.4f, -1, 2, 1}, [Q_PRZYSTAN] = {0, 0, 0, 1}, [Q_LODKA] = {0, 0, 0, 1}};
+#define Q_N (Q_MOLO + MQ_N)
 static MB qm[Q_N][2]; static int gotowe;
+static const QD *qd(int q) { return q < Q_MOLO ? &DQ[q] : &MQD[q - Q_MOLO]; }
 
 /* ---------------------------------------------------------------- modele: środek w (0,0,0), podłoga y = 0 */
 #define P3(x, y, z) v3(x, y, z)
-static V3 v3lerp(V3 a, V3 b, float t) { return v3add(a, v3mul(v3sub(b, a), t)); }
-static void bx(float x0, float y0, float z0, float x1, float y1, float z1) { mb_box_faces(O, v3(x0, y0, z0), v3(x1, y1, z1), 63 & ~4); }
-static void ba(float x0, float y0, float z0, float x1, float y1, float z1) { mb_box(O, v3(x0, y0, z0), v3(x1, y1, z1)); }
-static void bm(float x0, float y0, float z0, float x1, float y1, float z1, float r) { mb_beam(O, v3(x0, y0, z0), v3(x1, y1, z1), r); }
-static uint32_t Mr; /* losowanie w modelach: zawsze to samo */
-static float mr(float a, float b) { Mr = Mr * 1664525u + 1013904223u; return a + (b - a) * (float)(Mr >> 16 & 1023) / 1023.0f; }
-static uint32_t ton(uint32_t c, float k) { int r = (int)((c >> 16 & 255) * k), g = (int)((c >> 8 & 255) * k), b = (int)((c & 255) * k); return 0xFF000000u | (uint32_t)(r > 255 ? 255 : r) << 16 | (uint32_t)(g > 255 ? 255 : g) << 8 | (uint32_t)(b > 255 ? 255 : b); }
-static void kopa(float rx, float rz, float h, int seg, int layer, uint32_t c, float uvs) { /* nieregularna sterta */
+V3 v3lerp(V3 a, V3 b, float t) { return v3add(a, v3mul(v3sub(b, a), t)); }
+void bx(float x0, float y0, float z0, float x1, float y1, float z1) { mb_box_faces(O, v3(x0, y0, z0), v3(x1, y1, z1), 63 & ~4); }
+void ba(float x0, float y0, float z0, float x1, float y1, float z1) { mb_box(O, v3(x0, y0, z0), v3(x1, y1, z1)); }
+void bm(float x0, float y0, float z0, float x1, float y1, float z1, float r) { mb_beam(O, v3(x0, y0, z0), v3(x1, y1, z1), r); }
+uint32_t Mr; /* losowanie w modelach: zawsze to samo */
+float mr(float a, float b) { Mr = Mr * 1664525u + 1013904223u; return a + (b - a) * (float)(Mr >> 16 & 1023) / 1023.0f; }
+uint32_t ton(uint32_t c, float k) { int r = (int)((c >> 16 & 255) * k), g = (int)((c >> 8 & 255) * k), b = (int)((c & 255) * k); return 0xFF000000u | (uint32_t)(r > 255 ? 255 : r) << 16 | (uint32_t)(g > 255 ? 255 : g) << 8 | (uint32_t)(b > 255 ? 255 : b); }
+void kopa(float rx, float rz, float h, int seg, int layer, uint32_t c, float uvs) { /* nieregularna sterta */
   V3 r0[24], r1[24], r2[24]; if (seg > 24) seg = 24;
   for (int i = 0; i < seg; i++) { float a = i * 6.2832f / seg, j = mr(0.86f, 1.12f), k = mr(0.86f, 1.14f); r0[i] = v3(cosf(a) * rx * j, -0.06f, sinf(a) * rz * j); r1[i] = v3(cosf(a) * rx * 0.62f * k, h * mr(0.42f, 0.58f), sinf(a) * rz * 0.62f * k); r2[i] = v3(cosf(a) * rx * 0.24f * k, h * mr(0.84f, 0.96f), sinf(a) * rz * 0.24f * k); }
   V3 t = v3(0, h, 0); mb_paint(c, layer); P_.uvs = uvs;
@@ -90,7 +85,7 @@ static void grzadka(int k) { /* zagon 2 x 0,7 z ziemi, na nim uprawa */
     else if (k == 1) { mb_paint(i % 3 ? 0xFFE07A24 : 0xFFD0691C, L_CLOTH); float r = mr(0.07f, 0.105f); mb_sphere(O, v3(x, 0.07f + r * 0.72f, z), r, r * 0.8f, r, 9); mb_paint(0xFF90A95C, L_PLANKS); bm(x, 0.07f + r * 1.45f, z, x + 0.02f, 0.07f + r * 1.45f + 0.05f, z, 0.011f); mb_paint(0xFF7A8A50, L_LEAF); P_.flags = VF_ALPHATEST; mb_quad_world(O, v3(x - 0.17f, 0.10f, z - 0.14f), v3(x - 0.17f, 0.10f, z + 0.14f), v3(x + 0.17f, 0.115f, z + 0.14f), v3(x + 0.17f, 0.115f, z - 0.14f)); }
     else { mb_paint(0xFFB0925A, L_LINEN); float hh = mr(0.75f, 1.0f); bm(x, 0.05f, z, x + mr(-0.05f, 0.05f), hh, z + mr(-0.05f, 0.05f), 0.011f); for (int q = 0; q < 6; q++) { float t = q * 2.4f + i, y = 0.2f + q * hh * 0.125f; V3 p = v3(x, y, z), m = v3(x + cosf(t) * 0.12f, y + 0.09f, z + sinf(t) * 0.12f), r = v3(x + cosf(t) * 0.24f, y - 0.03f, z + sinf(t) * 0.24f), s = v3(-sinf(t) * 0.02f, 0, cosf(t) * 0.02f); mb_quad_world(O, v3sub(p, s), v3add(p, s), v3add(m, s), v3sub(m, s)); mb_quad_world(O, v3add(p, s), v3sub(p, s), v3sub(m, s), v3add(m, s)); mb_quad_world(O, v3sub(m, s), v3add(m, s), r, r); mb_quad_world(O, v3add(m, s), v3sub(m, s), r, r); } } }
 }
-static void szmata(float x, float y, float z, float w, float h, uint32_t c, int kr) { /* wiszące pranie; kr: 1 koszula, 2 spodnie */
+void szmata(float x, float y, float z, float w, float h, uint32_t c, int kr) { /* wiszące pranie; kr: 1 koszula, 2 spodnie */
   mb_paint(c, L_LINEN); P_.uvs = 1.3f; float d = mr(-0.05f, 0.05f);
 #define SZ(x0, y0, x1, y1, d0, d1) do { V3 a_ = v3(x0, y0, z + d0), b_ = v3(x1, y0, z + d0), c_ = v3(x1, y1, z + d1), e_ = v3(x0, y1, z + d1); mb_quad_world(O, a_, b_, c_, e_); mb_quad_world(O, b_, a_, e_, c_); } while (0)
   if (kr == 2) { SZ(x - w * 0.5f, y - h * 0.3f, x + w * 0.5f, y, d * 0.3f, 0); SZ(x - w * 0.5f, y - h, x - w * 0.06f, y - h * 0.3f, d, d * 0.3f); SZ(x + w * 0.06f, y - h, x + w * 0.5f, y - h * 0.3f, d * 1.2f, d * 0.3f); }
@@ -115,7 +110,7 @@ static void buda(int k) { /* sklecona z desek, blachy i skrzyń; front +z */
   mb_paint(0xFF3A3432, L_METAL); mb_cyl(O, v3(-w * 0.55f, hb, -d * 0.4f), 0.05f, 0.05f, 0.42f, 8, 1); mb_cyl(O, v3(-w * 0.55f, hb + 0.45f, -d * 0.4f), 0.09f, 0.02f, 0.05f, 8, 0);
   mb_paint(0xFF6A6460, L_ROCK); for (int i = 0; i < 4; i++) mb_sphere(O, v3(mr(-w, w), hb + (hf - hb) * 0.5f + 0.06f, mr(-0.2f, 0.2f)), 0.06f, 0.045f, 0.06f, 5); /* kamienie trzymają blachę */
 }
-static void kepa_kw(float x, float y, float z, float r, int kol, float a) { /* kępa kwiatów: dwie karty na krzyż i czapa z góry, lekko przechylona, więc wygląda dobrze i z boku, i z wysoka */
+void kepa_kw(float x, float y, float z, float r, int kol, float a) { /* kępa kwiatów: dwie karty na krzyż i czapa z góry, lekko przechylona, więc wygląda dobrze i z boku, i z wysoka */
   mb_paint(0xFFFFFFFF, L_KWIATY); P_.flags = VF_ALPHATEST | VF_FOLIAGE; float u = (kol & 1) * 0.5f, v = (kol >> 1) * 0.5f, h = r * 1.15f; int n0 = O->n;
   for (int k = 0; k < 2; k++) { float b = a + k * 1.5708f, c = cosf(b) * r * 1.1f, s = sinf(b) * r * 1.1f; V3 p0 = v3(x - c, y, z - s), p1 = v3(x + c, y, z + s), p2 = v3(x + c, y + h, z + s), p3 = v3(x - c, y + h, z - s); mb_quad(O, p0, p1, p2, p3, u, v, u + 0.5f, v + 0.5f); mb_quad(O, p1, p0, p3, p2, u + 0.5f, v, u, v + 0.5f); }
   { float c = cosf(a + 0.8f) * r * 1.25f, s = sinf(a + 0.8f) * r * 1.25f, t = r * 0.16f, y1 = y + h * 0.80f; V3 p0 = v3(x - c + s, y1 - t, z - s - c), p1 = v3(x - c - s, y1 + t, z - s + c), p2 = v3(x + c - s, y1 + t, z + s + c), p3 = v3(x + c + s, y1 - t, z + s - c); mb_quad(O, p0, p1, p2, p3, u + 0.05f, v + 0.02f, u + 0.45f, v + 0.34f); }
@@ -177,7 +172,7 @@ static void qbuild(int q) {
     case Q_DZWIGARY: for (int k = 0; k < 7; k++) { mb_paint(k & 1 ? 0xFF8A4A38 : 0xFF7A4232, L_RIVET); float z = -0.3f + (k % 4) * 0.2f + (k > 3 ? 0.1f : 0), y = 0.1f + (k > 3 ? 0.24f : 0); ba(-1.95f, y, z - 0.07f, 1.95f, y + 0.02f, z + 0.07f); ba(-1.95f, y + 0.18f, z - 0.07f, 1.95f, y + 0.20f, z + 0.07f); ba(-1.95f, y, z - 0.012f, 1.95f, y + 0.2f, z + 0.012f); } mb_paint(0xFFA98966, L_PLANKS); for (int s = -1; s <= 1; s += 2) bx(s * 1.3f - 0.07f, 0, -0.42f, s * 1.3f + 0.07f, 0.1f, 0.46f); break;
     case Q_CEGLY: mb_paint(0xFFC3A073, L_PLANKS); for (int k = -1; k <= 1; k++) bx(k * 0.36f - 0.05f, 0, -0.45f, k * 0.36f + 0.05f, 0.06f, 0.45f); mb_paint(0xFFE0B09C, L_BRICK); P_.uvs = 1.1f; ba(-0.44f, 0.06f, -0.44f, 0.44f, 0.72f, 0.44f); ba(-0.44f, 0.72f, -0.44f, 0.12f, 0.80f, 0.2f); break;
     case Q_PLANDEKA: { mb_paint(0xFF6A6A54, L_LINEN); P_.uvs = 0.9f; V3 g[4][5]; for (int j = 0; j < 4; j++) for (int i = 0; i < 5; i++) { float u = i / 2.0f - 1, w = j / 1.5f - 1; int brz = i == 0 || i == 4 || j == 0 || j == 3; g[j][i] = v3(u * (brz ? 0.98f : 0.86f), brz ? 0.02f : mr(0.55f, 0.72f), w * (brz ? 0.68f : 1.3f)); if (!brz) g[j][i].z = w * 1.55f; } for (int j = 0; j < 3; j++) for (int i = 0; i < 4; i++) mb_quad_world(O, g[j + 1][i], g[j + 1][i + 1], g[j][i + 1], g[j][i]); mb_paint(0xFF3A342C, L_CLOTH); bm(-0.4f, 0.02f, 0.72f, -0.4f, 0.68f, 0.45f, 0.01f); bm(0.4f, 0.02f, 0.72f, 0.4f, 0.68f, 0.45f, 0.01f); bm(-0.4f, 0.68f, 0.45f, -0.4f, 0.68f, -0.45f, 0.01f); bm(0.4f, 0.68f, 0.45f, 0.4f, 0.68f, -0.45f, 0.01f); break; }
-    case Q_BECZKI: for (int k = 0; k < 7; k++) { static const uint32_t C[4] = {0xFF4A5A4E, 0xFF8A4A34, 0xFF3E4A5A, 0xFF7A6A40}; mb_paint(C[(k * 3) & 3], L_RIVET); P_.uvs = 0.8f; if (k < 6) { float x = -0.42f + (k % 3) * 0.42f, z = k > 2 ? 0.18f : -0.2f; mb_cyl(O, v3(x, 0, z), 0.17f, 0.17f, 0.5f, 14, 1); for (int r = 0; r < 3; r++) mb_cyl(O, v3(x, 0.01f + r * 0.235f, z), 0.177f, 0.177f, 0.02f, 14, 0); } else mb_cyl_x(O, v3(-0.05f, 0.68f, -0.02f), 0.17f, 0.5f, 14, 3); } break;
+    case Q_BECZKI: for (int k = 0; k < 7; k++) { static const uint32_t C[4] = {0xFF4A5A4E, 0xFF8A4A34, 0xFF3E4A5A, 0xFF7A6A40}; mb_paint(C[(k * 3) & 3], L_RIVET); P_.uvs = 0.8f; if (k < 6) { float x = -0.42f + (k % 3) * 0.42f, z = k > 2 ? 0.18f : -0.2f; mb_cyl(O, v3(x, 0, z), 0.17f, 0.17f, 0.48f, 14, 2); for (int r = 0; r < 3; r++) mb_cyl(O, v3(x, 0.01f + r * 0.235f, z), 0.177f, 0.177f, 0.02f, 14, 0); } else mb_cyl_x(O, v3(-0.05f, 0.68f, -0.02f), 0.17f, 0.5f, 14, 3); } break;
     case Q_BUDA: buda(0); break; case Q_BUDA2: buda(1); break; case Q_BUDA3: buda(2); break;
     case Q_OGIEN: mb_paint(0xFF5A4034, L_RIVET); mb_cyl(O, v3(0, 0, 0), 0.165f, 0.165f, 0.46f, 14, 0); mb_paint(0xFF3A2C26, L_METAL); for (int r = 0; r < 3; r++) mb_cyl(O, v3(0, 0.02f + r * 0.21f, 0), 0.172f, 0.172f, 0.02f, 14, 0); mb_paint(0xFF1A1412, L_ROCK); mb_cyl(O, v3(0, 0.38f, 0), 0.155f, 0.155f, 0.01f, 12, 1); mb_paint(0xFF5C4330, L_PLANKS); for (int k = 0; k < 4; k++) bm(cosf(k * 1.6f) * 0.1f, 0.36f, sinf(k * 1.6f) * 0.1f, cosf(k * 1.6f + 2) * 0.12f, 0.60f, sinf(k * 1.6f + 2) * 0.12f, 0.014f); break;
     case Q_HUSTAWKA: mb_paint(0xFF5A6A62, L_PAINT); for (int s = -1; s <= 1; s += 2) { bm(s * 1.6f, 0, -0.6f, s * 1.6f, 1.75f, 0, 0.035f); bm(s * 1.6f, 0, 0.6f, s * 1.6f, 1.75f, 0, 0.035f); } bm(-1.65f, 1.75f, 0, 1.65f, 1.75f, 0, 0.04f); for (int k = 0; k < 3; k++) { float x = -1.0f + k, z = (k - 1) * 0.12f; mb_paint(0xFF6A6C6E, L_METAL); for (int s = -1; s <= 1; s += 2) bm(x + s * 0.16f, 1.72f, 0, x + s * 0.16f, 0.36f, z, 0.007f); mb_paint(0xFFB08A58, L_PLANKS); ba(x - 0.19f, 0.33f, z - 0.07f, x + 0.19f, 0.355f, z + 0.07f); } break;
@@ -194,6 +189,9 @@ static void qbuild(int q) {
     case Q_KOSZ: for (int k = 0; k < 2; k++) { float x = k ? 0.19f : -0.18f; mb_paint(0xFFC8A470, L_BARREL); mb_cyl(O, v3(x, 0, 0), 0.115f, 0.155f, 0.2f, 12, 0); for (int i = 0; i < 12; i++) { float a = i * 2.4f, r = 0.03f * sqrtf((float)i); mb_paint(i % 3 ? 0xFFB83A24 : 0xFFC8883A, L_CLOTH); mb_sphere(O, v3(x + cosf(a) * r, 0.205f - r * 0.2f, sinf(a) * r), 0.034f, 0.034f, 0.034f, 6); } } break;
     case Q_UL: mb_paint(0xFFE8E2D0, L_PAINT); for (int s = 0; s < 4; s++) bx(s & 1 ? 0.12f : -0.16f, 0, s & 2 ? 0.12f : -0.16f, s & 1 ? 0.16f : -0.12f, 0.15f, s & 2 ? 0.16f : -0.12f); ba(-0.17f, 0.15f, -0.17f, 0.17f, 0.32f, 0.17f); ba(-0.165f, 0.325f, -0.165f, 0.165f, 0.48f, 0.165f); mb_paint(0xFF8A9098, L_METAL); ba(-0.19f, 0.48f, -0.19f, 0.19f, 0.51f, 0.19f); mb_paint(0xFF1A1614, L_CLOTH); ba(-0.09f, 0.165f, 0.168f, 0.09f, 0.18f, 0.172f); break;
     case Q_KLOMB: mb_paint(0xFFC8C0B0, L_STONE); mb_cyl(O, v3(0, 0, 0), 1.02f, 0.98f, 0.14f, 22, 0); mb_paint(0xFF8A6A54, L_DIRT); mb_cyl(O, v3(0, 0.12f, 0), 0.96f, 0.3f, 0.12f, 18, 2); for (int k = 0; k < 24; k++) { float a = k * 2.4f, r = 0.175f * sqrtf((float)k); kepa_kw(cosf(a) * r, 0.24f - r * 0.14f, sinf(a) * r, 0.17f, r < 0.32f ? 3 : r < 0.60f ? 1 : 2, a); } break;
+    case Q_LAWKA_O: /* ławka dookoła pnia: osiem trapezów siedziska i oparcie od środka */ for (int k = 0; k < 8; k++) { float a = k * 0.7854f, b = a + 0.7854f, C = cosf(a), Z = sinf(a), c = cosf(b), z = sinf(b); mb_paint(k & 1 ? 0xFF8A6E50 : 0xFF94785A, L_PLANKS); P_.uvs = 0.9f; for (int e = 0; e < 3; e++) { float r0 = 0.36f + e * 0.105f, r1 = r0 + 0.095f; mb_quad_world(O, v3(C * r0, 0.235f, Z * r0), v3(c * r0, 0.235f, z * r0), v3(c * r1, 0.235f, z * r1), v3(C * r1, 0.235f, Z * r1)); if (e == 2) mb_quad_world(O, v3(C * r1, 0.235f, Z * r1), v3(c * r1, 0.235f, z * r1), v3(c * r1, 0.20f, z * r1), v3(C * r1, 0.20f, Z * r1)); }
+        for (int e = 0; e < 2; e++) { float y = 0.30f + e * 0.10f, r = 0.335f - e * 0.02f; mb_quad_world(O, v3(C * r, y + 0.075f, Z * r), v3(c * r, y + 0.075f, z * r), v3(c * r, y, z * r), v3(C * r, y, Z * r)); mb_quad_world(O, v3(c * (r - 0.02f), y + 0.075f, z * (r - 0.02f)), v3(C * (r - 0.02f), y + 0.075f, Z * (r - 0.02f)), v3(C * (r - 0.02f), y, Z * (r - 0.02f)), v3(c * (r - 0.02f), y, z * (r - 0.02f))); mb_quad_world(O, v3(C * (r - 0.02f), y + 0.075f, Z * (r - 0.02f)), v3(c * (r - 0.02f), y + 0.075f, z * (r - 0.02f)), v3(c * r, y + 0.075f, z * r), v3(C * r, y + 0.075f, Z * r)); }
+        mb_paint(0xFF4A4642, L_PAINT); bm(C * 0.62f, 0, Z * 0.62f, C * 0.62f, 0.22f, Z * 0.62f, 0.016f); bm(C * 0.34f, 0, Z * 0.34f, C * 0.32f, 0.46f, Z * 0.32f, 0.014f); bm(C * 0.34f, 0.21f, Z * 0.34f, C * 0.64f, 0.21f, Z * 0.64f, 0.013f); } break;
     case Q_POMNIK: mb_paint(0xFFD8D0C0, L_GRANITE); P_.uvs = 0.6f; bx(-0.75f, 0, -0.75f, 0.75f, 0.12f, 0.75f); bx(-0.58f, 0.12f, -0.58f, 0.58f, 0.26f, 0.58f); bx(-0.42f, 0.26f, -0.42f, 0.42f, 1.15f, 0.42f); ba(-0.48f, 1.15f, -0.48f, 0.48f, 1.25f, 0.48f); { V3 a[4], t[4]; for (int k = 0; k < 4; k++) { float x = k == 0 || k == 3 ? -1 : 1, z = k < 2 ? 1 : -1; a[k] = v3(x * 0.27f, 1.25f, z * 0.27f); t[k] = v3(x * 0.17f, 3.5f, z * 0.17f); } for (int k = 0; k < 4; k++) { int j = (k + 1) & 3; mb_quad_world(O, a[k], a[j], t[j], t[k]); mb_quad_world(O, t[k], t[j], v3(0, 3.8f, 0), v3(0, 3.8f, 0)); } } mb_paint(0xFF8A6A3A, L_BRASS); ba(-0.26f, 0.5f, 0.42f, 0.26f, 0.9f, 0.435f); break;
     case Q_WOZEK: mb_paint(0xFF9A7A54, L_PLANKS); ba(-0.7f, 0.42f, -0.36f, 0.7f, 0.48f, 0.36f); for (int s = -1; s <= 1; s += 2) ba(-0.7f, 0.48f, s * 0.36f - 0.02f, 0.7f, 0.66f, s * 0.36f + 0.02f); mb_paint(0xFF8A3A2A, L_PAINT); for (int s = -1; s <= 1; s += 2) { for (int k = 0; k < 2; k++) { float x = k ? 0.45f : -0.45f, z = s * 0.42f; for (int i = 0; i < 8; i++) { float a = i * 0.785f; bm(x, 0.29f, z, x + cosf(a) * 0.27f, 0.29f + sinf(a) * 0.27f, z, 0.011f); } mb_paint(0xFF4A4642, L_METAL); for (int i = 0; i < 14; i++) { float a = i * 0.4488f, b = a + 0.4488f; bm(x + cosf(a) * 0.28f, 0.29f + sinf(a) * 0.28f, z, x + cosf(b) * 0.28f, 0.29f + sinf(b) * 0.28f, z, 0.016f); } mb_paint(0xFF8A3A2A, L_PAINT); } } mb_paint(0xFFC39C73, L_PLANKS); for (int s = -1; s <= 1; s += 2) bm(0.7f, 0.44f, s * 0.28f, 1.6f, 0.12f, s * 0.22f, 0.024f); break;
     /* --- parki */
@@ -235,7 +233,7 @@ static void qbuild(int q) {
       for (int k = 0; k < 26; k++) { float x = mr(-1.2f, 1.2f), z = mr(-1.15f, 1.15f), s = mr(0.22f, 0.34f), y = 1.90f + mr(-0.05f, 0.08f), a = mr(0, 3.1f); int q = k & 3; float u = (q & 1) * 0.5f, v = (q >> 1) * 0.5f; mb_paint(ton(0xFF8E9C66, mr(0.75f, 1.05f)), L_LEAF); P_.flags = VF_ALPHATEST | VF_FOLIAGE; float c = cosf(a) * s, d = sinf(a) * s; if (k % 3) mb_quad(O, v3(x - c - d, y, z - d + c), v3(x + c - d, y + 0.05f, z + d + c), v3(x + c + d, y, z + d - c), v3(x - c + d, y - 0.04f, z - d - c), u, v, u + 0.5f, v + 0.5f); else { float zz = z > 0 ? 1.12f : -1.12f; mb_quad(O, v3(x - s, y - 0.85f * s * 2, zz), v3(x + s, y - 0.85f * s * 2, zz), v3(x + s, y, zz), v3(x - s, y, zz), u, v, u + 0.5f, v + 0.5f); } } break; }
     case Q_RABATA: { /* prostokątna rabata 3.2 x 1.6 w obwódce z bukszpanu; kwiaty w pasach */
       mb_paint(0xFF7A5E4A, L_DIRT); P_.uvs = 0.6f; { V3 g[4][2] = {{{-1.6f, 0.03f, -0.8f}, {-1.6f, 0.03f, 0.8f}}, {{1.6f, 0.03f, 0.8f}, {1.6f, 0.03f, -0.8f}}}; mb_quad_world(O, g[0][0], g[0][1], g[1][0], g[1][1]); }
-      for (int s = -1; s <= 1; s += 2) { ul_hedge(v3(-1.6f, 0, s * 0.72f), v3(1.6f, 0, s * 0.72f), 0.21f, 0.42f, 0); ul_hedge(v3(s * 1.52f, 0, -0.795f), v3(s * 1.52f, 0, 0.795f), 0.21f, 0.42f, 0); }
+      for (int s = -1; s <= 1; s += 2) { ul_hedge(v3(-1.6f, 0, s * 0.72f), v3(1.6f, 0, s * 0.72f), 0.21f, 0.42f, 0, 3, 0, 1, 0); ul_hedge(v3(s * 1.52f, 0, -0.795f), v3(s * 1.52f, 0, 0.795f), 0.21f, 0.42f, 0, 3, 0, 0, 1); }
       for (int j = 0; j < 5; j++) for (int i = 0; i < 11; i++) { static const u8 K[5] = {2, 1, 0, 3, 2}; kepa_kw(-1.25f + i * 0.25f + mr(-0.04f, 0.04f), 0.02f, -0.46f + j * 0.23f + mr(-0.03f, 0.03f), mr(0.155f, 0.19f), K[j], mr(0, 6.28f)); } break; }
     case Q_URNA: mb_paint(0xFFD4CCBC, L_STONE); P_.uvs = 0.8f; bx(-0.26f, 0, -0.26f, 0.26f, 0.08f, 0.26f); bx(-0.19f, 0.08f, -0.19f, 0.19f, 0.52f, 0.19f); ba(-0.24f, 0.52f, -0.24f, 0.24f, 0.58f, 0.24f); mb_cyl(O, v3(0, 0.58f, 0), 0.12f, 0.06f, 0.10f, 12, 0); mb_cyl(O, v3(0, 0.68f, 0), 0.08f, 0.24f, 0.24f, 14, 0); mb_cyl(O, v3(0, 0.92f, 0), 0.28f, 0.28f, 0.04f, 14, 3); for (int k = 0; k < 7; k++) { float a = k * 1.047f, r = k == 6 ? 0 : 0.15f; kepa_kw(cosf(a) * r, 0.93f, sinf(a) * r, 0.16f, 2, a); } break;
     case Q_ZEGAR: mb_paint(0xFFD4CCBC, L_STONE); P_.uvs = 0.8f; mb_cyl(O, v3(0, 0, 0), 0.62f, 0.62f, 0.12f, 20, 2); mb_cyl(O, v3(0, 0.12f, 0), 0.26f, 0.15f, 0.42f, 12, 0); mb_cyl(O, v3(0, 0.54f, 0), 0.15f, 0.32f, 0.08f, 16, 0); mb_paint(0xFF7A6A44, L_BRASS); mb_cyl(O, v3(0, 0.62f, 0), 0.30f, 0.30f, 0.025f, 20, 2); { V3 a = v3(0, 0.645f, 0.16f), b = v3(0, 0.645f, -0.16f), c = v3(0, 0.84f, -0.13f); mb_quad_world(O, a, b, c, c); mb_quad_world(O, b, a, c, c); } break;
@@ -249,13 +247,13 @@ static void qbuild(int q) {
       mb_paint(0xFFD8D0BC, L_PLANKS); { V3 a = v3(-1.0f, -0.12f, 0), b = v3(-1.0f, 0.26f, -0.24f), c = v3(-1.0f, 0.26f, 0.24f); mb_quad_world(O, a, c, b, b); mb_quad_world(O, a, b, c, c); } mb_paint(0xFFB09A7C, L_PLANKS); ba(-0.88f, 0.13f, -0.28f, -0.66f, 0.16f, 0.28f); ba(-0.12f, 0.13f, -0.36f, 0.12f, 0.16f, 0.36f); ba(0.52f, 0.15f, -0.27f, 0.70f, 0.18f, 0.27f);
       mb_paint(0xFFC0AC8A, L_PLANKS); for (int s = -1; s <= 1; s += 2) { mb_beam(O, v3(-0.75f, 0.20f, s * 0.12f), v3(0.62f, 0.24f, s * 0.16f), 0.018f); ba(-1.02f, 0.18f, s * 0.12f - 0.05f, -0.72f, 0.20f, s * 0.12f + 0.05f); } break; }
     case Q_KROKODYL: mb_paint(0xFF9A8464, L_PLANKS); ba(-0.62f, 0.40f, -0.32f, 0.62f, 0.44f, 0.32f); mb_paint(0xFFA98C6C, L_PLANKS); for (int s = -1; s <= 1; s += 2) { bm(s * 0.5f, 0, -0.26f, s * 0.44f, 0.4f, 0.1f, 0.022f); bm(s * 0.5f, 0, 0.26f, s * 0.44f, 0.4f, -0.1f, 0.022f); } mb_paint(0xFF8A9098, L_METAL); mb_cyl(O, v3(-0.2f, 0.44f, 0), 0.13f, 0.16f, 0.12f, 12, 0); mb_cyl(O, v3(0.28f, 0.44f, 0.05f), 0.06f, 0.08f, 0.14f, 10, 0); break; /* stół z miednicą */
-    default: break;
+    default: molo_qbuild(q - Q_MOLO); break;
   }
 }
 static void prep(void) {
   if (gotowe) return; gotowe = 1; MB *o = O;
   for (int q = 0; q < Q_N; q++) {
-    mb_init(&qm[q][0]); mb_init(&qm[q][1]); O = &qm[q][0]; qbuild(q); if (!DQ[q].far_) continue;
+    mb_init(&qm[q][0]); mb_init(&qm[q][1]); O = &qm[q][0]; qbuild(q); if (!qd(q)->far_) continue;
     float r = 0; for (int i = 0; i < O->n; i++) r = fmaxf(r, fmaxf(fabsf(O->v[i].p[0]), fmaxf(O->v[i].p[1], fabsf(O->v[i].p[2])))); mb_cluster(&qm[q][0], CLAMP(r * 0.11f, 0.09f, 0.34f), &qm[q][1]);
   }
   O = o;
@@ -263,35 +261,36 @@ static void prep(void) {
 }
 
 /* ---------------------------------------------------------------- stawianie: układ działki, front ku +z */
-static const MPlac *P; static int Pi; static float Ps, Pc, X0, Z0, X1, Z1; static int Lv; static KxColl *Cl; static uint32_t Rn; static int Np; static void (*Ck)(void *, int, float, float, float); static void *Cx;
-static float rf(float a, float b) { Rn = Rn * 1664525u + 1013904223u; return a + (b - a) * (float)(Rn >> 16 & 4095) / 4095.0f; }
-static int ri(int n) { Rn = Rn * 1664525u + 1013904223u; return (int)((Rn >> 16) % (unsigned)n); }
-static V3 pt(float lx, float lz) { float x = P->x + lx * Pc + lz * Ps, z = P->z - lx * Ps + lz * Pc; return v3(x, 0, z); }
-static int tu(V3 p) { return Cl || (p.x >= X0 && p.x < X1 && p.z >= Z0 && p.z < Z1); }
-static void bryla(float lx, float lz, float hx, float hz, float a, unsigned m) { V3 p = pt(lx, lz); if (hz < 0) kxc_circle(Cl, p.x, p.z, hx, m); else kxc_box(Cl, p.x, p.z, hx, hz, P->yaw + a, m); }
-static void puts_(int q, float lx, float lz, float a, float s, float dy) {
+const MPlac *P; static int Pi; static float Ps, Pc, X0, Z0, X1, Z1; int Lv; KxColl *Cl; uint32_t Rn; static int Np; void (*Ck)(void *, int, float, float, float); static void *Cx;
+float rf(float a, float b) { Rn = Rn * 1664525u + 1013904223u; return a + (b - a) * (float)(Rn >> 16 & 4095) / 4095.0f; }
+int ri(int n) { Rn = Rn * 1664525u + 1013904223u; return (int)((Rn >> 16) % (unsigned)n); }
+V3 pt(float lx, float lz) { float x = P->x + lx * Pc + lz * Ps, z = P->z - lx * Ps + lz * Pc; return v3(x, 0, z); }
+int tu(V3 p) { return Cl || (p.x >= X0 && p.x < X1 && p.z >= Z0 && p.z < Z1); }
+void bryla(float lx, float lz, float hx, float hz, float a, unsigned m) { V3 p = pt(lx, lz); if (hz < 0) kxc_circle(Cl, p.x, p.z, hx, m); else kxc_box(Cl, p.x, p.z, hx, hz, P->yaw + a, m); }
+void puts_(int q, float lx, float lz, float a, float s, float dy) {
   if (Ck) return; V3 p = pt(lx, lz); if (!tu(p)) return;
-  if (Cl) { const QD *d = &DQ[q]; { float hx = d->m && q != Q_KORRAL ? d->hx : q == Q_KAPUSTA || q == Q_DYNIE || q == Q_KUKURYDZA || q == Q_SKOPANA ? 0.95f : q == Q_PIASKOWN ? 1.0f : 0, hz = d->m ? fabsf(d->hz) : q == Q_PIASKOWN ? 1.0f : 0.42f; if (d->hz < 0) hz = hx; if (hx > 0.15f && !(q >= Q_KROWA && q <= Q_KROWAL2)) zj_add(p.x, p.z, P->yaw + a, hx * s, hz * s, d->hz < 0); }
+  if (Cl) { const QD *d = qd(q); { float hx = d->m && q != Q_KORRAL ? d->hx : q == Q_KAPUSTA || q == Q_DYNIE || q == Q_KUKURYDZA || q == Q_SKOPANA ? 0.95f : q == Q_PIASKOWN ? 1.0f : 0, hz = d->m ? fabsf(d->hz) : q == Q_PIASKOWN ? 1.0f : 0.42f; if (d->hz < 0) hz = hx; if (hx > 0.15f && !(q >= Q_KROWA && q <= Q_KROWAL2)) zj_add(p.x, p.z, P->yaw + a, hx * s, hz * s, d->hz < 0); }
     if (d->m) bryla(lx, lz, d->hx * s, d->hz < 0 ? -1 : d->hz * s, a, KXC_SOLID | KXC_CAR | (d->m == 2 ? KXC_BULLET : 0)); return; }
   if ((q == Q_CHWAST || q == Q_CHWAST2) && mi_wolne(p.x, p.z) < 0.30f) return; /* zielsko nie wyrasta z chodnika */
-  if (!g_render || (Lv == 2 && DQ[q].far_ < 2)) return; const MB *m = &qm[q][Lv ? 1 : 0]; if (!m->n) return;
+  if (!g_render || (Lv == 2 && qd(q)->far_ < 2)) return; const MB *m = &qm[q][Lv ? 1 : 0]; if (!m->n) return;
   mb_append_tf(O, m, m4_mul(m4_translate(p.x, mi_terrain(p.x, p.z) + dy, p.z), m4_mul(m4_roty(P->yaw + a), m4_scale(s, s, s))));
 }
-static void put(int q, float lx, float lz, float a, float s) { puts_(q, lx, lz, a, s, 0); }
-static void mdl(int md, float lx, float lz, float a, float s, float hx, float hz) { /* model z rekwizytorni: tylko z bliska */
+void put(int q, float lx, float lz, float a, float s) { puts_(q, lx, lz, a, s, 0); }
+void mdl(int md, float lx, float lz, float a, float s, float hx, float hz) { /* model z rekwizytorni: tylko z bliska */
   if (Ck) return; V3 p = pt(lx, lz); if (!tu(p)) return; if (Cl) { if (hx > 0) bryla(lx, lz, hx, hz, a, KXC_SOLID | KXC_CAR); return; }
   if (Lv || !g_render) return; model_add(O, md, p.x, mi_terrain(p.x, p.z), p.z, P->yaw + a, s, 0);
 }
-static void plot(float ax, float az, float bx_, float bz, int kind, uint32_t col, float g0, float g1) { /* płot w kawałkach, g0..g1: brama */
+int pl__konce = 3; /* które końce następnego płotu są wolne */
+void plot(float ax, float az, float bx_, float bz, int kind, uint32_t col, float g0, float g1) { /* płot w kawałkach, g0..g1: brama */
   if (Ck) return; float L = hypotf(bx_ - ax, bz - az); int n = (int)(L / 4 + 0.99f); if (n < 1 || Lv > 1) return;
   float br[4] = {0, L, 0, 0}; int nb = 1; if (g1 > g0) { br[1] = CLAMP(g0, 0, L); br[2] = CLAMP(g1, 0, L); br[3] = L; nb = 2; }
-  for (int q = 0; q < nb; q++) { float s0 = br[q * 2], len = br[q * 2 + 1] - s0; if (len < 0.4f) continue; int m = (int)(len / 4 + 0.99f); for (int i = 0; i < m; i++) { float t0 = (s0 + len * i / m) / L, t1 = (s0 + len * (i + 1) / m) / L; V3 a = pt(ax + (bx_ - ax) * t0, az + (bz - az) * t0), b = pt(ax + (bx_ - ax) * t1, az + (bz - az) * t1); if (!tu(v3((a.x + b.x) * 0.5f, 0, (a.z + b.z) * 0.5f))) continue; if (Cl || g_render) ul_fence(a, b, kind, col, Lv, Cl); } }
+  for (int q = 0; q < nb; q++) { float s0 = br[q * 2], len = br[q * 2 + 1] - s0; if (len < (kind == FN_HEDGE ? 0.05f : 0.4f)) continue; int m = (int)(len / 4 + 0.99f); for (int i = 0; i < m; i++) { float t0 = (s0 + len * i / m) / L, t1 = (s0 + len * (i + 1) / m) / L; V3 a = pt(ax + (bx_ - ax) * t0, az + (bz - az) * t0), b = pt(ax + (bx_ - ax) * t1, az + (bz - az) * t1); if (!tu(v3((a.x + b.x) * 0.5f, 0, (a.z + b.z) * 0.5f))) continue; if (Cl || g_render) ul_fence(a, b, kind, col, Lv, Cl, (i == 0 ? pl__konce & 1 : 0) | (i == m - 1 ? pl__konce & 2 : 0), s0 + len * i / m); } }
 }
-static void ogrodz(int kind, uint32_t col, float bramka, float bx_) { /* dookoła, brama od frontu w bx_ */
+void ogrodz(int kind, uint32_t col, float bramka, float bx_) { /* dookoła, brama od frontu w bx_ */
   float W = P->w * 0.5f - 0.15f, D = P->d * 0.5f - 0.15f; plot(-W, D, W, D, kind, col, bramka > 0 ? W + bx_ - bramka : 0, bramka > 0 ? W + bx_ + bramka : 0); plot(-W, -D, W, -D, kind, col, 0, 0); plot(-W, -D, -W, D, kind, col, 0, 0); plot(W, -D, W, D, kind, col, 0, 0);
 }
 static void korral(float ax, float az, float bx_, float bz) { float L = hypotf(bx_ - ax, bz - az), a = atan2f(-(bz - az), bx_ - ax); int n = (int)(L / 2 + 0.5f); if (n < 1) return; for (int i = 0; i < n; i++) { float t = (i + 0.5f) / n; put(Q_KORRAL, ax + (bx_ - ax) * t, az + (bz - az) * t, a, L / n / 2); } }
-static void szopa(float lx, float lz, float a, float hx, float hz, float h, float dach, uint32_t c, uint32_t r, int drzwi) { V3 p = pt(lx, lz); if (Ck || !tu(p)) return; if (Cl) { bryla(lx, lz, hx, hz, a, KXC_SOLID | KXC_CAR | KXC_BULLET); return; } if (g_render && Lv < 2) ul_shed(p.x, p.z, P->yaw + a, hx, hz, h, dach, c, r, drzwi); }
+void szopa(float lx, float lz, float a, float hx, float hz, float h, float dach, uint32_t c, uint32_t r, int drzwi) { V3 p = pt(lx, lz); if (Ck || !tu(p)) return; if (Cl) { bryla(lx, lz, hx, hz, a, KXC_SOLID | KXC_CAR | KXC_BULLET); return; } if (g_render && Lv < 2) ul_shed(p.x, p.z, P->yaw + a, hx, hz, h, dach, c, r, drzwi); }
 /* plama innego podłoża o miękkim brzegu: środek w warstwie la, brzeg przechodzi w grunt, który leży pod spodem */
 /* grunt nałożony na grunt: w = udział tego, co leży pod spodem; barwa liczona tak, żeby przejście było równe w jasności */
 static uint32_t mieszaj(int la, uint32_t a, int lb, uint32_t b, float w) {
@@ -307,10 +306,10 @@ void pl_ground(const float p[3][2], const float w[3], float up, int la, uint32_t
 static GP gpt(float wx, float wz, float up, float w) { return (GP){v3(wx, mi_terrain(wx, wz) + up, wz), w}; }
 /* żwir w parkach i na skwerach nie jest łatą, tylko częścią sieci alejek (park.c): ma krawężnik i nie wchodzi na płyty */
 static void (*Cal)(void *, const float (*)[2], int, float); static void *Cac;
-static int zwir(int la) { return la == L_GRAVEL && (P->k == PL_SKWER || (P->k >= PL_RONDO && P->k <= PL_POMOST)); }
+static int zwir(int la) { return la == L_GRAVEL && P->k >= PL_RONDO && P->k <= PL_POMOST; }
 static void alejka(const float (*k)[2], int n, float hw) { float q[16][2]; if (!Cal) return; if (n > 16) n = 16; for (int i = 0; i < n; i++) { V3 p = pt(k[i][0], k[i][1]); q[i][0] = p.x; q[i][1] = p.z; } Cal(Cac, (const float (*)[2])q, n, hw); }
 static float warstwa(void) { return (Lv ? 0.05f : 0.012f) + (Np & 7) * 0.004f; } /* nakładające się łaty leżą na różnej wysokości */
-static void plama(float lx, float lz, float rx, float rz, int la, uint32_t col) {
+void plama(float lx, float lz, float rx, float rz, int la, uint32_t col) {
   Np++; if (zwir(la)) { alejka((const float[1][2]){{lx, lz}}, 1, fminf(rx, rz)); return; } if (Cl) { V3 q = pt(lx, lz); zj_add(q.x, q.z, P->yaw, rx * 0.86f, rz * 0.86f, 1); }
   if (Ck || Cl || !g_render || Lv > 1) return; V3 p = pt(lx, lz); uint32_t h = Rn ^ (uint32_t)(int)(p.x * 7) * 73856093u; if (!tu(p)) return;
   int lb; uint32_t cb; mi_surf(p.x, p.z, &lb, &cb); float up = warstwa(); enum { N = 14 }; GP q[4][N]; static const float R[4] = {0, 0.60f, 0.80f, 1.0f}, WG[4] = {0, 0, 0.5f, 1};
@@ -318,7 +317,7 @@ static void plama(float lx, float lz, float rx, float rz, int la, uint32_t col) 
   for (int i = 0; i < N; i++) { int j = (i + 1) % N; gp3(&q[0][0], &q[1][j], &q[1][i], la, col, lb, cb); for (int k = 1; k < 3; k++) { gp3(&q[k][i], &q[k][j], &q[k + 1][j], la, col, lb, cb); gp3(&q[k][i], &q[k + 1][j], &q[k + 1][i], la, col, lb, cb); } }
 }
 /* wydeptana ścieżka: łamana w układzie działki, brzegi nierówne i miękkie */
-static void sciezka(const float (*k)[2], int n, float hw, int la, uint32_t col) {
+void sciezka(const float (*k)[2], int n, float hw, int la, uint32_t col) {
   Np++; if (zwir(la)) { alejka(k, n, hw); return; } if (Cl) for (int s = 0; s + 1 < n; s++) { V3 a = pt(k[s][0], k[s][1]), b = pt(k[s + 1][0], k[s + 1][1]); zj_add((a.x + b.x) * 0.5f, (a.z + b.z) * 0.5f, atan2f(-(b.z - a.z), b.x - a.x), hypotf(b.x - a.x, b.z - a.z) * 0.5f, hw * 0.72f, 0); }
   if (Ck || Cl || !g_render || Lv > 1) return; int lb; uint32_t cb; V3 m = pt(k[n / 2][0], k[n / 2][1]); mi_surf(m.x, m.z, &lb, &cb); float up = warstwa(); GP a[5], b[5]; int jest = 0; uint32_t h = Rn; static const float WG[5] = {1, 0.45f, 0, 0.45f, 1}, X[5] = {-1.0f, -0.72f, 0, 0.72f, 1.0f};
   for (int s = 0; s + 1 < n; s++) { float ax = k[s][0], az = k[s][1], dx = k[s + 1][0] - ax, dz = k[s + 1][1] - az, L = hypotf(dx, dz); if (L < 0.05f) continue; int m2 = (int)(L / 0.9f) + 1; float nx = dz / L, nz = -dx / L;
@@ -327,21 +326,22 @@ static void sciezka(const float (*k)[2], int n, float hw, int la, uint32_t col) 
       if (jest && tu(v3mul(v3add(a[2].p, b[2].p), 0.5f))) for (int e = 0; e < 4; e++) { gp3(&a[e], &b[e + 1], &a[e + 1], la, col, lb, cb); gp3(&a[e], &b[e], &b[e + 1], la, col, lb, cb); }
       jest = 1; } }
 }
-static void lata(float ax, float az, float bx_, float bz, int la, uint32_t col, float dy) { /* prostokąt po ziemi, osiami jak działka */
+void lata(float ax, float az, float bx_, float bz, int la, uint32_t col, float dy) { /* prostokąt po ziemi, osiami jak działka */
   if (zwir(la)) { float cx = (ax + bx_) * 0.5f, cz = (az + bz) * 0.5f, x = bx_ - ax, z = bz - az; if (x > z) alejka((const float[2][2]){{ax, cz}, {bx_, cz}}, 2, z * 0.5f); else alejka((const float[2][2]){{cx, az}, {cx, bz}}, 2, x * 0.5f); return; } if (Cl) { V3 q = pt((ax + bx_) * 0.5f, (az + bz) * 0.5f); zj_add(q.x, q.z, P->yaw, (bx_ - ax) * 0.5f, (bz - az) * 0.5f, 0); }
   if (Ck || Cl || !g_render || Lv > 1) return; float st = Lv ? 4.0f : 1.6f, up = (Lv ? 0.05f : 0.014f) + dy; int nx = (int)((bx_ - ax) / st + 0.99f), nz = (int)((bz - az) / st + 0.99f); if (nx < 1) nx = 1; if (nz < 1) nz = 1; mb_paint(col, la); P_.uvs = 0.5f;
   for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) { float x0 = ax + (bx_ - ax) * i / nx, x1 = ax + (bx_ - ax) * (i + 1) / nx, z0 = az + (bz - az) * j / nz, z1 = az + (bz - az) * (j + 1) / nz; if (!tu(pt((x0 + x1) * 0.5f, (z0 + z1) * 0.5f))) continue; V3 a = pt(x0, z0), b = pt(x0, z1), c = pt(x1, z1), d = pt(x1, z0); a.y = mi_terrain(a.x, a.z) + up; b.y = mi_terrain(b.x, b.z) + up; c.y = mi_terrain(c.x, c.z) + up; d.y = mi_terrain(d.x, d.z) + up; mb_quad_world(O, a, b, c, d); }
 }
-static void drzewo(float lx, float lz, int kind, float s) { if (Ck) return; V3 p = pt(lx, lz); uint32_t h = (uint32_t)(int)(p.x * 13) * 73856093u ^ (uint32_t)(int)(p.z * 13) * 19349663u; if (!tu(p) || mi_wolne(p.x, p.z) < 0.28f) return; if (Cl) { bryla(lx, lz, 0.13f * s + 0.03f, -1, 0, KXC_SOLID | KXC_CAR | KXC_BULLET); return; } if (!g_render || Lv > 1) return; tree_add_s(p.x, mi_terrain(p.x, p.z) - 0.03f, p.z, kind, Lv ? 1 : 0, h, s); if (!Lv && kind != 1) gr_leaves(p.x, p.z, 1.6f * s, 6, h); }
-static void latarnia(float lx, float lz) { V3 p = pt(lx, lz); if (Ck || !tu(p)) return; if (Cl) { bryla(lx, lz, 0.09f, -1, 0, KXC_SOLID | KXC_CAR); return; } if (Lv) return; float y = mi_terrain(p.x, p.z); if (g_render) model_add(O, MD_LAMP, p.x, y, p.z, P->yaw, 1, 0); addlight(p.x, y + 2.05f, p.z, 3.0f, 2.2f, 1.3f, 7.0f, 3); }
-static void lawka(float lx, float lz, float a) { mdl(MD_BENCH, lx, lz, a + PI_F, 1, 0.5f, 0.17f); /* model ma siedzisko od strony -z, człowiek patrzy w stronę a */ if (Ck) { V3 p = pt(lx, lz); Ck(Cx, PS_LAWKA, p.x, p.z, P->yaw + a); } }
-static void ognisko(float lx, float lz) { put(Q_OGIEN, lx, lz, 0, 1); V3 p = pt(lx, lz); if (Ck) { Ck(Cx, PS_OGIEN, p.x, p.z, P->yaw); return; } if (!Cl && !Lv && tu(p)) addlight(p.x, mi_terrain(p.x, p.z) + 0.75f, p.z, 3.4f, 1.7f, 0.6f, 5.5f, 2); }
-static void miejsce(int k, float lx, float lz, float a) { if (Ck) { V3 p = pt(lx, lz); Ck(Cx, k, p.x, p.z, P->yaw + a); } }
+void drzewo(float lx, float lz, int kind, float s) { if (Ck) return; V3 p = pt(lx, lz); uint32_t h = (uint32_t)(int)(p.x * 13) * 73856093u ^ (uint32_t)(int)(p.z * 13) * 19349663u; if (!tu(p) || (kind < 8 && mi_wolne(p.x, p.z) < 0.28f)) return; kind &= 7; /* +8: drzewo na placyku, w ławce dookoła pnia */ if (Cl) { bryla(lx, lz, 0.13f * s + 0.03f, -1, 0, KXC_SOLID | KXC_CAR | KXC_BULLET); return; } if (!g_render || Lv > 1) return; tree_add_s(p.x, mi_terrain(p.x, p.z) - 0.03f, p.z, kind, Lv ? 1 : 0, h, s); if (!Lv && kind != 1) gr_leaves(p.x, p.z, 1.6f * s, 6, h); }
+void latarnia(float lx, float lz) { V3 p = pt(lx, lz); if (Ck || !tu(p)) return; if (Cl) { bryla(lx, lz, 0.09f, -1, 0, KXC_SOLID | KXC_CAR); return; } if (Lv) return; float y = mi_terrain(p.x, p.z); if (g_render) model_add(O, MD_LAMP, p.x, y, p.z, P->yaw, 1, 0); addlight(p.x, y + 2.05f, p.z, 3.0f, 2.2f, 1.3f, 7.0f, 3); }
+void lawka(float lx, float lz, float a) { mdl(MD_BENCH, lx, lz, a + PI_F, 1, 0.5f, 0.17f); /* model ma siedzisko od strony -z, człowiek patrzy w stronę a */ if (Ck) { V3 p = pt(lx, lz); Ck(Cx, PS_LAWKA, p.x, p.z, P->yaw + a); } }
+void ognisko(float lx, float lz) { put(Q_OGIEN, lx, lz, 0, 1); V3 p = pt(lx, lz); if (Ck) { Ck(Cx, PS_OGIEN, p.x, p.z, P->yaw); return; } if (!Cl && !Lv && tu(p)) addlight(p.x, mi_terrain(p.x, p.z) + 0.75f, p.z, 3.4f, 1.7f, 0.6f, 5.5f, 2); }
+void miejsce(int k, float lx, float lz, float a) { if (Ck) { V3 p = pt(lx, lz); Ck(Cx, k, p.x, p.z, P->yaw + a); } }
 static void chwasty(int n) { float W = P->w * 0.5f - 0.5f, D = P->d * 0.5f - 0.5f; if (n > 70) n = 70; for (int i = 0; i < n; i++) { float x = rf(-W, W), z = rf(-D, D), a = rf(0, 6.28f), s = rf(0.7f, 1.3f); if (!Cl && !Ck && !Lv) put(ri(3) ? Q_CHWAST : Q_CHWAST2, x, z, a, s); else ri(3); } }
 static void graty(float lx, float lz) { int k = ri(7); float a = rf(0, 6.28f); switch (k) { case 0: mdl(MD_CRATES, lx, lz, a, 0.9f, 0.42f, 0.42f); break; case 1: put(Q_OPONY, lx, lz, a, 0.8f); break; case 2: mdl(MD_BOXES, lx, lz, a, 1.1f, 0.3f, 0.2f); break; case 3: put(Q_BECZKA, lx, lz, a, 1); break; case 4: put(Q_GRUZ, lx, lz, a, 0.6f); break; case 5: mdl(MD_BATHTUB, lx, lz, a, 1, 0.45f, 0.25f); break; default: mdl(MD_SOFA, lx, lz, a, 1, 0.6f, 0.3f); break; } }
 
 /* ---------------------------------------------------------------- co stoi na działce */
 static const uint32_t DE[4] = {0xFF8A7862, 0xFF7A6E60, 0xFF9A8468, 0xFF706858};
+static float skwer_s(const MPlac *p) { float W = p->w * 0.5f; switch (p->r & 3) { case 0: return CLAMP(W * 0.42f, 0.5f, 1.3f); case 1: return W > 2.5f ? 1.0f : 0.7f; case 2: return 0.52f; default: return 1; } } /* skala tego, co stoi na środku skweru */
 static void gen(int i) {
   P = &Mi->plac[i]; Pi = i; Ps = sinf(P->yaw); Pc = cosf(P->yaw); Rn = (uint32_t)P->h * 2654435761u ^ 0x5bd1e995u; Rn |= 1; Np = 0; float W = P->w * 0.5f, D = P->d * 0.5f; uint32_t kol = DE[P->h & 3];
   switch (P->k) {
@@ -404,10 +404,16 @@ static void gen(int i) {
       for (int k = 0; k < (int)(P->w * P->d / 26); k++) plama(rf(-W + 1, W - 1), rf(-D + 1, D - 1), rf(0.9f, 1.9f), rf(0.8f, 1.5f), L_DIRT, ri(2) ? 0xFFB09880 : 0xFF8A7866); chwasty((int)(P->w * P->d / 18)); break; }
     case PL_PLACZABAW: ogrodz(FN_WIRE, 0xFF7A8A78, 0.7f, 0); put(Q_HUSTAWKA, -W + 2.4f, -D + 1.7f, 0, 1); if (P->w > 12) put(Q_ZJEZDZ, W - 2.2f, -D + 1.6f, PI_F, 1); put(Q_ROWNOW, W - 2.2f, rf(-0.6f, 0.4f), 0, 1); put(Q_PIASKOWN, -W + 2.2f, D - 2.5f, 0, fminf(1, P->w / 11)); lawka(W - 1.2f, D - 0.9f, PI_F); plama(-W + 2.4f, -D + 1.7f, 2.2f, 1.2f, L_SAND, 0xFFE8D8B8); miejsce(PS_ZABAWA | 0, -W + 2.4f, D - 3.6f, 0); miejsce(PS_ZABAWA | 16, 0.3f, 0, 2); miejsce(PS_ZABAWA | 32, W - 3.0f, 1.2f, 4); if (P->w * P->d > 150) { drzewo(W - 1.6f, D - 3.2f, 0, 0.8f); drzewo(0, -D + 1.2f, 0, 0.8f); } break;
     case PL_GARAZE: { int n = (int)((P->w - 0.4f) / 2.15f); static const uint32_t SC[4] = {0xFFE8E0D0, 0xFFB8C0B0, 0xFFC8B090, 0xFFA8A8A0}; for (int k = 0; k < n; k++) { int c = ri(4); if (!ri(8)) { graty((k - (n - 1) * 0.5f) * 2.15f, -D + 1.6f); continue; } szopa((k - (n - 1) * 0.5f) * 2.15f, -D + 1.8f, 0, 0.98f, 1.6f, 1.35f, 0.5f, SC[c], 0xFF6A625A, 1); } for (int k = 0; k < n; k += 2) plama((k - (n - 1) * 0.5f) * 2.15f, D - 1.4f, 1.0f, 1.2f, L_DIRT, 0xFFA89480); put(Q_OPONY, W - 0.9f, D - 0.8f, 0, 0.7f); break; }
-    case PL_SKWER: {
-      int duzy = P->w > 17 && P->d > 15; float k = duzy ? 1.0f : 0.62f; lata(-W, -k, W, k, L_GRAVEL, 0xFFE8DCC4, 0); lata(-k, -D, k, -k, L_GRAVEL, 0xFFE8DCC4, 0); lata(-k, k, k, D, L_GRAVEL, 0xFFE8DCC4, 0); float r = duzy ? 3.0f : 1.7f; plama(0, 0, r * 1.25f, r * 1.25f, L_GRAVEL, 0xFFE8DCC4); put(duzy && ri(2) ? Q_POMNIK : Q_KLOMB, 0, 0, 0, duzy ? 1.15f : 0.8f);
-      for (int s = -1; s <= 1; s += 2) { plot(-W + 0.3f, s * (D - 0.3f), W - 0.3f, s * (D - 0.3f), FN_HEDGE, 0, W - 0.3f - k - 0.3f, W - 0.3f + k + 0.3f); plot(s * (W - 0.3f), -D + 0.3f, s * (W - 0.3f), D - 0.3f, FN_HEDGE, 0, D - 0.3f - k - 0.3f, D - 0.3f + k + 0.3f); for (int t = -1; t <= 1; t += 2) { lawka(s * (r + 0.7f), t * (k + 0.35f), t > 0 ? PI_F : 0); if (duzy) { lawka(s * (k + 0.35f), t * (r + 1.8f), s > 0 ? -PI_F / 2 : PI_F / 2); latarnia(s * (k + 0.5f), t * (r + 0.4f)); drzewo(s * W * 0.42f, t * D * 0.72f, 0, 0.9f); put(Q_KLOMB, s * W * 0.72f, t * D * 0.36f, 0, 0.7f); } drzewo(s * (W * 0.64f), t * (D * 0.62f), ri(4) ? 0 : 1, duzy ? 1.05f : 0.85f); } }
-      if (!duzy) latarnia(k + 0.4f, r + 0.6f); mdl(MD_TRASH, r + 1.9f, k + 0.4f, 0, 1, 0.13f, -1); break; }
+    case PL_SKWER: { /* środek skweru: sam plac i alejki idą z mapy (tools/mapa/skwery.py), tutaj to, co na nich stoi. r: 0 klomb, 1 obelisk, 2 fontanna, 3 drzewo z ławką dookoła, 4 | n: to samo na małym placyku,
+       * 8 rabata na trawniku, 9 obelisk w klinie, 10 maszt w klinie; h: które z szesnastu stron zajmują wyloty alejek */
+      int r = P->r; if (r & 8) { if (r == 9) { put(Q_POMNIK, 0, 0, 0, 0.8f); for (int k = 0; k < 4; k++) put(Q_KLOMB, k & 1 ? 0 : k ? 1.15f : -1.15f, k & 1 ? k == 1 ? 1.15f : -1.15f : 0, 0, 0.42f); } else if (r == 10) put(Q_MASZT, 0, 0, 0, 0.72f); else if (P->h & 1) put(Q_RABATA, 0, 0, 0, 0.72f); else put(Q_KLOMB, 0, 0, 0, fminf(1, W * 0.86f)); break; }
+      float s = skwer_s(P), q = W > 2.1f ? W - 0.30f : W + 0.34f; int m = r & 3; if (m == 0) put(Q_KLOMB, 0, 0, 0, s); else if (m == 1) put(Q_POMNIK, 0, 0, 0, s); else if (m == 2) { put(Q_FONTANNA, 0, 0, 0, s); miejsce(PS_FONTANNA | 16, 0, 0, 0); } else { drzewo(0, 0, 8, 1.25f); put(Q_LAWKA_O, 0, 0, 0, s); for (int k = 0; k < 4; k++) if (Ck) miejsce(PS_LAWKA, sinf(k * 1.5708f + 0.4f) * 0.52f * s, cosf(k * 1.5708f + 0.4f) * 0.52f * s, k * 1.5708f + 0.4f); }
+      if (m == 1 && W > 2.5f) for (int k = 0; k < 4; k++) put(Q_KLOMB, sinf(k * 1.5708f + 0.7854f) * 1.02f, cosf(k * 1.5708f + 0.7854f) * 1.02f, 0, 0.36f);
+      int co = (int)(1.30f / (q * 0.3927f)) + 1, od = co, lamp = 0, kosz = 0, n = 0; if (co < 2) co = 2; /* ławki twarzą do środka tam, gdzie nie wychodzi alejka */
+      for (int k = 0; k < 16; k++) { float a = k * 0.3927f; if (P->h >> k & 1) { od = co; continue; } if (od >= co) { if (P->h >> ((k + 1) & 15) & 1 && q * 0.3927f < 0.62f) continue; if (n < 6) lawka(sinf(a) * q, cosf(a) * q, a + PI_F); n++; od = 0; }
+        else if (od * q * 0.3927f > 0.60f && (co - od) * q * 0.3927f > 0.60f) { if (lamp < (W > 2.6f ? 3 : 1)) { latarnia(sinf(a) * (W + 0.30f), cosf(a) * (W + 0.30f)); lamp++; } else if (!kosz) { mdl(MD_TRASH, sinf(a) * (W + 0.30f), cosf(a) * (W + 0.30f), 0, 1, 0.13f, -1); kosz = 1; } }
+        od++; }
+      break; }
     case PL_BUDOWA: {
       ogrodz(FN_PLANK, 0xFF9A8468, 1.5f, -W + 3.2f); int nx = (int)((P->w - 6) / 3.2f), nz = (int)((P->d - 5.5f) / 3.2f), nf = 3 + (P->h & 1); if (nx < 1) nx = 1; if (nz < 1) nz = 1; float ox = W - 1.6f - nx * 3.2f, oz = -D + 1.4f; V3 c = pt(ox + nx * 1.6f, oz + nz * 1.6f);
       if (Cl) { for (int j = 0; j <= nz; j++) for (int k = 0; k <= nx; k++) bryla(ox + k * 3.2f, oz + j * 3.2f, 0.14f, 0.14f, 0, KXC_SOLID | KXC_CAR | KXC_BULLET); }
@@ -435,7 +441,7 @@ static void gen(int i) {
       float b = -D - 3; for (; b < D; b += 0.25f) { V3 q = pt(0, b); if (mi_sd(q.x, q.z) > -0.15f) break; } b -= 0.55f; V3 q = pt(0, b + 3.4f); float lv = mi_water(q.x, q.z) + 0.30f; if (Cl) { for (int k = 0; k < 4; k++) for (int s = -1; s <= 1; s += 2) bryla(s * 0.80f, b + 0.4f + k * 1.4f, 0.09f, -1, 0, KXC_SOLID); break; }
       q = pt(0, b + 2.4f); puts_(Q_PRZYSTAN, 0, b + 2.4f, 0, 1, lv - mi_terrain(q.x, q.z)); static const float L[4][3] = {{-1.62f, 2.7f, 1.45f}, {1.62f, 3.1f, 1.70f}, {-0.35f, 5.95f, 0.12f}, {1.66f, 5.3f, 1.50f}}; for (int k = 0; k < 4; k++) { q = pt(L[k][0], b + L[k][1]); if (mi_sd(q.x, q.z) < 0.5f) continue; puts_(Q_LODKA, L[k][0], b + L[k][1], L[k][2] + (k & 1 ? PI_F : 0), 1.1f, mi_water(q.x, q.z) + 0.05f - mi_terrain(q.x, q.z)); }
       if (b > -D) sciezka((const float[2][2]){{0, -D}, {0, b + 0.2f}}, 2, 0.8f, L_GRAVEL, 0xFFE8DCC4); latarnia(1.35f, b - 0.55f); break; }
-    default: break;
+    default: molo_gen(P->k, W, D); break;
   }
 }
 
@@ -456,24 +462,32 @@ void pl_spots(float x, float z, float r, void (*cb)(void *ctx, int kind, float x
 }
 static void nic(void *ctx, int kind, float x, float z, float yaw) { (void)ctx; (void)kind; (void)x; (void)z; (void)yaw; }
 void pl_alejki(void (*cb)(void *ctx, const float (*p)[2], int n, float hw), void *ctx) { /* sam przebieg po działkach parkowych: siatki, kolizje i ludzie są pomijani */
-  Cl = NULL; Ck = nic; Cx = NULL; Lv = 0; Cal = cb; Cac = ctx; X0 = Z0 = -1e9f; X1 = Z1 = 1e9f; for (int i = 0; i < Mi->nplac; i++) if (Mi->plac[i].k == PL_SKWER || (Mi->plac[i].k >= PL_RONDO && Mi->plac[i].k <= PL_POMOST)) gen(i); Cal = NULL; Ck = NULL;
+  Cl = NULL; Ck = nic; Cx = NULL; Lv = 0; Cal = cb; Cac = ctx; X0 = Z0 = -1e9f; X1 = Z1 = 1e9f; for (int i = 0; i < Mi->nplac; i++) if (Mi->plac[i].k >= PL_RONDO && Mi->plac[i].k <= PL_POMOST) gen(i); Cal = NULL; Ck = NULL;
+}
+int pl_srodki(float (*o)[3], int max) {
+  int n = 0; for (int i = 0; i < Mi->nplac && n < max; i++) { const MPlac *p = &Mi->plac[i]; float r = 0;
+    if (p->k == PL_RONDO) r = (p->r & 3) == 0 ? 3.1f : (p->r & 3) == 1 ? 1.25f : (p->r & 3) == 2 ? (p->w > 14 ? 1.9f : 1.35f) : 2.9f; else if (p->k == PL_OGROD) r = 0.75f; else if (p->k == PL_SKWER && p->r < 8) { static const float B[4] = {1.02f, 0.78f, 2.7f, 0.72f}; r = skwer_s(p) * B[p->r & 3]; if ((p->r & 3) == 1 && p->w > 5) r = 1.35f; }
+    if (r > 0) { o[n][0] = p->x; o[n][1] = p->z; o[n++][2] = r; } }
+  return n;
 }
 int pl_truck(int i, int k, float *x, float *z, float *ang) { /* k-ta ciężarówka na placu przewozowym i */
   const MPlac *p = &Mi->plac[i]; if (p->k != PL_CIEZAROWKI) return 0; int n = (int)((p->w - 1.2f) / 2.4f), rz = p->d > 17 ? 2 : 1; if (k >= n * rz) return 0; float s = sinf(p->yaw), c = cosf(p->yaw), lx = (k % n - (n - 1) * 0.5f) * 2.4f, lz = -p->d * 0.5f + 2.8f + (k / n) * 6.2f;
   *x = p->x + lx * c + lz * s; *z = p->z - lx * s + lz * c; *ang = p->yaw; return 1;
 }
 /* płomienie i dym nad beczkami, przy których grzeją się ludzie */
-static struct { float x, z; } Og[24]; static int nOg; static struct { float x, z; } Fo[6]; static int nFo; static float Ox = -1e9f, Oz;
-static void og_cb(void *ctx, int kind, float x, float z, float yaw) { (void)ctx; (void)yaw; if (kind == PS_OGIEN && nOg < 24) { Og[nOg].x = x; Og[nOg++].z = z; } if (kind == PS_FONTANNA && nFo < 6) { Fo[nFo].x = x; Fo[nFo++].z = z; } }
+static struct { float x, z; } Og[24]; static int nOg; static struct { float x, z, s; } Fo[6]; static int nFo; static float Ox = -1e9f, Oz;
+static void og_cb(void *ctx, int kind, float x, float z, float yaw) { (void)ctx; (void)yaw; if (kind == PS_OGIEN && nOg < 24) { Og[nOg].x = x; Og[nOg++].z = z; } if ((kind & 15) == PS_FONTANNA && nFo < 6) { Fo[nFo].s = kind >> 4 ? 0.52f : 1; Fo[nFo].x = x; Fo[nFo++].z = z; } }
 void pl_dynamic(void) {
   if (!Mi || !Mi->nplac) return; V3 c = g_camPos; if (fabsf(c.x - Ox) + fabsf(c.z - Oz) > 12) { Ox = c.x; Oz = c.z; nOg = nFo = 0; pl_spots(c.x, c.z, 60, og_cb, NULL); }
   float t = g_time; if (nFo && kxw_temperature(game_doy(), 13) > 2) for (int i = 0; i < nFo; i++) { /* fontanny: strumień w górę, zasłona z dużej czaszy i łuki z obrzeża; zimą woda jest zakręcona */
     float x = Fo[i].x, z = Fo[i].z, dx = x - c.x, dz = z - c.z, d2 = dx * dx + dz * dz; if (d2 > 60 * 60) continue; float y = mi_terrain(x, z), lum = 0.25f + 0.75f * (1 - g_nightK); if (!r_visible_sphere(x, y + 1.6f, z, 3.2f)) continue; int g = d2 < 22 * 22; float c[3] = {0.70f * lum, 0.76f * lum, 0.80f * lum}; const float G9 = 5.2f; /* 9,8 m/s2 w jednostkach */
-    r_jet(v3(x, y + 2.46f, z), v3(0.05f, 2.9f, 0.03f), G9, 0.62f, 0.035f, 0.07f, g ? 5 : 3, c, 0.85f, 0.1f + i * 0.07f);
-    for (int k = 0; k < (g ? 9 : 4); k++) { float a = k * (g ? 0.698f : 1.571f), r = 0.42f + 0.10f * (k & 1); r_jet(v3(x, y + 2.46f, z), v3(cosf(a) * r, 2.5f + 0.25f * (k % 3), sinf(a) * r), G9, 1.02f, 0.018f, 0.075f, g ? 7 : 4, c, 0.60f, k * 0.381f + 0.05f); }
-    for (int k = 0; k < (g ? 14 : 7); k++) { float a = k * (g ? 0.4488f : 0.8976f), C = cosf(a), Z = sinf(a); r_jet(v3(x + C * 0.58f, y + 2.18f, z + Z * 0.58f), v3(C * 0.34f, 0.05f, Z * 0.34f), G9, 0.55f, g ? 0.15f : 0.28f, g ? 0.21f : 0.36f, g ? 4 : 2, c, 0.40f, k * 0.271f); }
-    for (int k = 0; k < (g ? 24 : 12); k++) { float a = k * (g ? 0.2618f : 0.5236f) + 0.1f, C = cosf(a), Z = sinf(a); r_jet(v3(x + C * 1.17f, y + 1.43f, z + Z * 1.17f), v3(C * 0.40f, 0.04f, Z * 0.40f), G9, 0.62f, g ? 0.18f : 0.34f, g ? 0.24f : 0.44f, g ? 4 : 2, c, 0.36f, k * 0.173f); }
-    for (int k = 0; k < 8; k++) { float a = k * 0.7854f + 0.39f, C = cosf(a), Z = sinf(a); r_jet(v3(x + C * 2.42f, y + 0.58f, z + Z * 2.42f), v3(-C * 1.15f, 3.0f, -Z * 1.15f), G9, 1.20f, 0.016f, 0.06f, g ? 8 : 4, c, 0.72f, k * 0.119f); }
+    float fs = Fo[i].s, fv = sqrtf(fs);
+#define JET(a, b, c_, vx, vy, vz, T, w0, w1) r_jet(v3(x + (a) * fs, y + (b) * fs, z + (c_) * fs), v3((vx) * fv, (vy) * fv, (vz) * fv), G9, (T) * fv, (w0) * fs, (w1) * fs,
+    JET(0, 2.46f, 0, 0.05f, 2.9f, 0.03f, 0.62f, 0.035f, 0.07f) g ? 5 : 3, c, 0.85f, 0.1f + i * 0.07f);
+    for (int k = 0; k < (g ? 9 : 4); k++) { float a = k * (g ? 0.698f : 1.571f), r = 0.42f + 0.10f * (k & 1); JET(0, 2.46f, 0, cosf(a) * r, 2.5f + 0.25f * (k % 3), sinf(a) * r, 1.02f, 0.018f, 0.075f) g ? 7 : 4, c, 0.60f, k * 0.381f + 0.05f); }
+    for (int k = 0; k < (g ? 14 : 7); k++) { float a = k * (g ? 0.4488f : 0.8976f), C = cosf(a), Z = sinf(a); JET(C * 0.58f, 2.18f, Z * 0.58f, C * 0.34f, 0.05f, Z * 0.34f, 0.55f, g ? 0.15f : 0.28f, g ? 0.21f : 0.36f) g ? 4 : 2, c, 0.40f, k * 0.271f); }
+    for (int k = 0; k < (g ? 24 : 12); k++) { float a = k * (g ? 0.2618f : 0.5236f) + 0.1f, C = cosf(a), Z = sinf(a); JET(C * 1.17f, 1.43f, Z * 1.17f, C * 0.40f, 0.04f, Z * 0.40f, 0.62f, g ? 0.18f : 0.34f, g ? 0.24f : 0.44f) g ? 4 : 2, c, 0.36f, k * 0.173f); }
+    for (int k = 0; k < 8; k++) { float a = k * 0.7854f + 0.39f, C = cosf(a), Z = sinf(a); JET(C * 2.42f, 0.58f, Z * 2.42f, -C * 1.15f, 3.0f, -Z * 1.15f, 1.20f, 0.016f, 0.06f) g ? 8 : 4, c, 0.72f, k * 0.119f); }
   }
   for (int i = 0; i < nOg; i++) { float x = Og[i].x, z = Og[i].z, dx = x - c.x, dz = z - c.z, d2 = dx * dx + dz * dz; if (d2 > 70 * 70) continue; float y = mi_terrain(x, z) + 0.46f; if (!r_visible_sphere(x, y + 0.8f, z, 1.6f)) continue;
     { float gk = 0.30f + 0.70f * g_nightK; r_glow(x, y + 0.14f, z, (0.34f + 0.24f * g_nightK) + 0.04f * sinf(t * 11 + i), 1.1f * gk, 0.5f * gk, 0.14f * gk); } for (int k = 0; k < 6; k++) { float ph = fmodf(t * 1.3f + k * 0.167f + i * 0.31f, 1.0f); r_puff(x + sinf(t * 5 + k * 2.1f) * 0.05f * ph, y + ph * 0.36f, z + cosf(t * 4 + k * 1.7f) * 0.05f * ph, 0.10f * (1 - ph * 0.55f), 2.6f * (1 - ph * 0.4f), 1.2f * (1 - ph * 0.7f), 0.28f * (1 - ph), 0.55f * (1 - ph)); }

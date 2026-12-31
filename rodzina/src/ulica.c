@@ -6,6 +6,7 @@
 #include "kolej.h"
 #include "tramwaj.h"
 #include "kx_prof.h"
+#include "kx_hedge.h"
 
 typedef struct { float x, y, z, yaw; u8 kind, sub; short ref; int next; } UIt;
 static UIt *it; static int nit, cit, *icell, icw;
@@ -168,7 +169,7 @@ static float reach(int i, float lx, float lz, float dx, float dz, float max, int
     if (dz < 0) for (int s = -1; s <= 1; s += 2) { V3 q = loc(b, lx + s * b->fw * 0.45f, lz + dz * d); if (pl_at(q.x, q.z)) return d - 0.6f; } }
   return max;
 }
-enum { FN_NONE, FN_PLANK, FN_PICKET, FN_IRON, FN_HEDGE, FN_WIRE };
+enum { FN_NONE, FN_PLANK, FN_PICKET, FN_IRON, FN_HEDGE, FN_WIRE, FN_NISKI /* płotek przy trawniku: pałąki do pół łydki */ };
 static void lots(void) {
   lot = (Lot *)calloc((size_t)G->nb + 1, sizeof(Lot));
   for (int i = 0; i < G->nb; i++) {
@@ -191,36 +192,26 @@ static void lots(void) {
 static float drive_x(const CBld *b, const Lot *l) { return l->drive == 2 ? b->fw * 0.5f + fminf(l->r, 2.4f) * 0.5f + 0.05f : -b->fw * 0.5f - fminf(l->l, 2.4f) * 0.5f - 0.05f; }
 /* płot od a do b po ziemi; ga..gb: przerwy (w jednostkach od a) */
 static uint32_t jasniej(uint32_t c) { uint32_t r = 0xFF; for (int s = 16; s >= 0; s -= 8) { uint32_t v = (c >> s & 255) * 3 / 2; r = r << 8 | (v > 255 ? 255 : v); } return r; }
-/* żywopłot: przycięty, ale żywy. Przekrój o miękkich krawędziach, ściany lekko faluje ten sam szum po obu stronach złącza, nad wierzch wystają gałązki.
- * Razem z liśćmi mieści się w 0.23 od osi, o tyle odsuwa go od chodnika run(). */
-static float fala(float x, float y, float z) { return 0.5f * sinf(x * 5.3f + z * 3.9f + y * 4) + 0.3f * sinf(x * 11.7f - z * 9.1f + y * 9) + 0.2f * sinf(z * 17.3f + x * 6.1f - y * 13); }
-void ul_hedge(V3 p, V3 q, float hh, float gr, int lev) { /* gr: grubość, 1 = 0.36 */
-  static const float PX_[8][2] = {{-0.165f, 0}, {-0.195f, 0.42f}, {-0.180f, 0.86f}, {-0.105f, 0.985f}, {0.105f, 0.985f}, {0.180f, 0.86f}, {0.195f, 0.42f}, {0.165f, 0}}; /* bok, wysokość */
-  static const float LX_[4][2] = {{-0.18f, 0}, {-0.17f, 1}, {0.17f, 1}, {0.18f, 0}};
-  float L = hypotf(q.x - p.x, q.z - p.z), dx = (q.x - p.x) / L, dz = (q.z - p.z) / L; int m = lev ? 1 : (int)(L / 0.30f + 0.5f), np = lev ? 4 : 8; if (m < 1) m = 1; if (L < 0.02f) return; V3 r[2][8], nr[2][8];
-  mb_paint(0xFFD0D0BC, L_LIGUSTR); P_.flags = 0; float u[2] = {0, 0};
-#define TOP_(y) (0.62f + 0.38f * (y)) /* przy ziemi ciemniej */
-  for (int i = 0; i <= m; i++) {
-    float t = (float)i / m; V3 c = v3(p.x + (q.x - p.x) * t, 0, p.z + (q.z - p.z) * t); c.y = p.y + (q.y - p.y) * t; memcpy(r[0], r[1], sizeof r[0]); memcpy(nr[0], nr[1], sizeof nr[0]); u[0] = u[1]; u[1] = (c.x * dx + c.z * dz) * 1.1f;
-    for (int k = 0; k < np; k++) { const float *P0 = lev ? LX_[k] : PX_[k]; float s = P0[0] * gr, y = P0[1] * hh, f = lev ? 0 : fala(c.x + s * 2, y, c.z - s * 2); s *= 1 + 0.13f * f; if (P0[1] > 0.5f) y += 0.022f * f; r[1][k] = v3(c.x - dz * s, c.y + y - (P0[1] == 0 ? 0.08f : 0), c.z + dx * s); float up = P0[1] > 0.95f ? 0.9f : P0[1] > 0.7f ? 0.45f : 0.1f, si = (s < 0 ? -1.0f : 1.0f) * sqrtf(1 - up * up); nr[1][k] = v3norm(v3(-dz * si + 0.25f * f * dx, up, dx * si + 0.25f * f * dz)); }
-    if (i) for (int k = 0; k + 1 < np; k++) { int n0 = O->n; const float *A = lev ? LX_[k] : PX_[k], *B = lev ? LX_[k + 1] : PX_[k + 1]; static const float V_[2][7][2] = {{{0, 0.28f}, {0.28f, 0.58f}, {0.58f, 0.68f}, {0.12f, 0.33f}, {0.68f, 0.58f}, {0.58f, 0.28f}, {0.28f, 0}}, {{0, 0.60f}, {0.10f, 0.42f}, {0.60f, 0}}}; float va = V_[lev > 0][k][0], vb = V_[lev > 0][k][1], du = k >= np / 2 ? 0.37f : 0; mb_quad(O, r[0][k], r[0][k + 1], r[1][k + 1], r[1][k], 0, 0, 1, 1);
-      for (int e = n0; e < O->n; e++) { Vert *w = &O->v[e]; int bi = 0, bk = 0; float bd = 1e9f; for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) { V3 z = r[a][k + b]; float d = fabsf(z.x - w->p[0]) + fabsf(z.y - w->p[1]) + fabsf(z.z - w->p[2]); if (d < bd) { bd = d; bi = a; bk = b; } } V3 nn = nr[bi][k + bk]; w->n[0] = nn.x; w->n[1] = nn.y; w->n[2] = nn.z; w->uv[0] = u[bi] + du; w->uv[1] = bk ? vb : va; float g = TOP_(bk ? B[1] : A[1]); w->c[0] = (u8)(w->c[0] * g); w->c[1] = (u8)(w->c[1] * g); w->c[2] = (u8)(w->c[2] * g); } }
-    if (i == 0 || i == m) { int d = i ? 1 : -1; for (int k = 1; k + 1 < np; k++) { int n0 = O->n; static const float Z2[2] = {0, 0}; if (d > 0) mb_tri(O, r[1][0], r[1][k + 1], r[1][k], Z2, Z2, Z2); else mb_tri(O, r[1][0], r[1][k], r[1][k + 1], Z2, Z2, Z2); for (int e = n0; e < O->n; e++) { Vert *w = &O->v[e]; w->uv[0] = (w->p[0] * -dz + w->p[2] * dx) * 1.1f; w->uv[1] = CLAMP((w->p[1] - c.y) * 0.95f, 0, 0.69f); w->n[0] = dx * d; w->n[1] = 0.1f; w->n[2] = dz * d; } } }
-  }
-#undef TOP_
-  if (lev) return; mb_paint(0xFFC0C0A8, L_LIGUSTR); P_.flags = VF_ALPHATEST | VF_FOLIAGE; float u0 = (p.x * dx + p.z * dz) * 1.1f, u1 = (q.x * dx + q.z * dz) * 1.1f;
-  for (int k = -1; k <= 1; k++) { float s = k * 0.125f * gr, ph = 0.31f * (k + 2), y0 = hh * (k ? 0.90f : 0.96f), h = (k ? 0.135f : 0.15f) * (0.35f + 0.65f * gr), s1 = s * 1.45f; V3 a = v3(p.x - dz * s, p.y + y0, p.z + dx * s), b = v3(q.x - dz * s, q.y + y0, q.z + dx * s), c = v3(q.x - dz * s1, q.y + y0 + h, q.z + dx * s1), d = v3(p.x - dz * s1, p.y + y0 + h, p.z + dx * s1); int n0 = O->n; mb_quad(O, a, b, c, d, u0 + ph, 0.99f, u1 + ph, 0.735f); mb_quad(O, b, a, d, c, u1 + ph, 0.99f, u0 + ph, 0.735f); for (int e = n0; e < O->n; e++) { O->v[e].n[0] = -dz * k * 0.5f; O->v[e].n[1] = 0.85f; O->v[e].n[2] = dx * k * 0.5f; } }
-}
-static void run(V3 a, V3 b, int kind, uint32_t col, int lev, KxColl *c, float g0, float g1, float g2, float g3) {
-  float L = hypotf(b.x - a.x, b.z - a.z); if (L < 0.4f) return;
+void ul_hedge(V3 p, V3 q, float hh, float gr, int lev, int konce, float s0, float dx, float dz) { static const KxHedge H_ = {L_LIGUSTR, 0xFFC6D6A2, 0xFFBCC69C}; kxhg_piece(O, &H_, p, q, hh, gr, lev, konce, s0, dx, dz); } /* rysuje silnik: kx_hedge */
+/* odcinki żywopłotu czekają na następny: dopiero wtedy wiadomo, czy koniec jest wolny (i dostaje zaokrąglenie), czy ktoś się do niego dokłada */
+static struct { V3 p, q; float hh, s, dx, dz; int lev, k, jest; } Zy;
+static void zy_daj(int koniec) { if (Zy.jest) ul_hedge(Zy.p, Zy.q, Zy.hh, 1, Zy.lev, Zy.k | (koniec ? 2 : 0), Zy.s, Zy.dx, Zy.dz); Zy.jest = 0; }
+/* żywopłot, który wchodziłby na chodnik albo alejkę, odsuwa się od nich zamiast znikać. Przesunięcie zależy tylko od miejsca, więc sąsiednie odcinki dalej się stykają */
+static V3 zy_odsun(V3 p, float r) { for (int i = 0; i < 3; i++) { float d = mi_wolne(p.x, p.z); if (d >= r || d < -0.25f) break; float gx = mi_wolne(p.x + 0.06f, p.z) - mi_wolne(p.x - 0.06f, p.z), gz = mi_wolne(p.x, p.z + 0.06f) - mi_wolne(p.x, p.z - 0.06f), g = hypotf(gx, gz); if (g < 0.02f) break; p.x += gx / g * (r - d + 0.005f); p.z += gz / g * (r - d + 0.005f); } return p; }
+static void run_k(V3 a, V3 b, int kind, uint32_t col, int lev, KxColl *c, float g0, float g1, float g2, float g3, int konce, float przed);
+static void run(V3 a, V3 b, int kind, uint32_t col, int lev, KxColl *c, float g0, float g1, float g2, float g3) { run_k(a, b, kind, col, lev, c, g0, g1, g2, g3, 3, 0); }
+static void run_k(V3 a, V3 b, int kind, uint32_t col, int lev, KxColl *c, float g0, float g1, float g2, float g3, int konce, float przed) {
+  float L = hypotf(b.x - a.x, b.z - a.z); if (L < (kind == FN_HEDGE ? 0.05f : 0.4f)) return;
+  if (kind == FN_HEDGE) { if (g1 > g0) { g0 -= 0.17f; g1 += 0.17f; } if (g3 > g2) { g2 -= 0.17f; g3 += 0.17f; } } /* zaokrąglenie nie zabiera szerokości furtki */
   float st = lev ? 3.0f : 1.0f; int n = (int)(L / st + 0.5f); if (n < 1) n = 1; float dx = (b.x - a.x) / L, dz = (b.z - a.z) / L, yaw = atan2f(-dz, dx);
-  static const float HH[6] = {0, 0.92f, 0.56f, 0.74f, 0.62f, 0.66f}; float hh = HH[kind];
+  static const float HH[7] = {0, 0.92f, 0.56f, 0.74f, 0.62f, 0.66f, 0.27f}; float hh = HH[kind];
   for (int i = 0; i < n; i++) {
     float s0 = L * i / n, s1 = L * (i + 1) / n, u0 = s0, u1 = s1;
     for (int k = 0; k < 2; k++) { float q0 = k ? g2 : g0, q1 = k ? g3 : g1; if (q1 <= q0) continue; if (s0 >= q0 && s1 <= q1) u1 = u0; else if (s0 < q0 && s1 > q0) u1 = fminf(u1, q0); else if (s0 < q1 && s1 > q1) u0 = fmaxf(u0, q1); }
-    if (u1 - u0 < 0.08f) continue;
+    if (u1 - u0 < (kind == FN_HEDGE ? 0.02f : 0.08f)) continue;
     V3 p = v3(a.x + dx * u0, 0, a.z + dz * u0), q = v3(a.x + dx * u1, 0, a.z + dz * u1); p.y = mi_terrain(p.x, p.z); q.y = mi_terrain(q.x, q.z);
-    { float r = kind == FN_HEDGE ? 0.24f : 0.05f; if (mi_wolne(p.x, p.z) < r || mi_wolne(q.x, q.z) < r || mi_wolne((p.x + q.x) * 0.5f, (p.z + q.z) * 0.5f) < r) { /* cały płot i żywopłot obok chodnika: kawałek, który by na niego wszedł, skraca się albo znika */
+    if (kind == FN_HEDGE) { float w = mi_wolne((p.x + q.x) * 0.5f, (p.z + q.z) * 0.5f); if (w > -0.25f && mi_wolne(p.x, p.z) > -0.25f && mi_wolne(q.x, q.z) > -0.25f) { p = zy_odsun(p, 0.245f); q = zy_odsun(q, 0.245f); p.y = mi_terrain(p.x, p.z); q.y = mi_terrain(q.x, q.z); } }
+    { float r = kind == FN_HEDGE ? 0.235f : 0.05f; if (mi_wolne(p.x, p.z) < r || mi_wolne(q.x, q.z) < r || mi_wolne((p.x + q.x) * 0.5f, (p.z + q.z) * 0.5f) < r) { /* cały płot i żywopłot obok chodnika: kawałek, który by na niego wszedł, skraca się albo znika */
         float t0 = 0, t1 = 1; while (t0 < 0.95f && mi_wolne(p.x + (q.x - p.x) * t0, p.z + (q.z - p.z) * t0) < r) t0 += 0.1f; while (t1 > t0 + 0.05f && mi_wolne(p.x + (q.x - p.x) * t1, p.z + (q.z - p.z) * t1) < r) t1 -= 0.1f; if (t1 - t0 < 0.15f) continue;
         V3 a0 = v3(p.x + (q.x - p.x) * t0, 0, p.z + (q.z - p.z) * t0), a1 = v3(p.x + (q.x - p.x) * t1, 0, p.z + (q.z - p.z) * t1); a0.y = mi_terrain(a0.x, a0.z); a1.y = mi_terrain(a1.x, a1.z); p = a0; q = a1; u1 = u0 + (u1 - u0) * (t1 - t0); } }
     if (c && kind == FN_HEDGE) zj_add((p.x + q.x) * 0.5f, (p.z + q.z) * 0.5f, yaw, (u1 - u0) * 0.5f, 0.19f, 0);
@@ -239,11 +230,15 @@ static void run(V3 a, V3 b, int kind, uint32_t col, int lev, KxColl *c, float g0
           V3 po = p; po.y += hh + 0.06f; mb_beam(O, p, po, 0.035f); }
         break;
       case FN_IRON: mb_paint(0xFFB8B0A4, L_STONE); P_.uvs = 0.7f; if (!lev) { bar(p, q, 0, 0.08f, -0.1f, 0.14f, 5); p.y += 0.14f; q.y += 0.14f; } mb_paint(0xFFFFFFFF, L_FENCE); P_.flags = VF_ALPHATEST; BOTH(0, u0, u1, 1); break;
-      case FN_HEDGE: ul_hedge(p, q, hh, 1, lev); break;
+      case FN_NISKI: mb_paint(0xFF34332F, L_PAINT); { V3 r0 = p, r1 = q; r0.y += 0.20f; r1.y += 0.20f; mb_wire(O, r0, r1, 0.011f); if (lev) break; r0.y -= 0.14f; r1.y -= 0.14f; mb_wire(O, r0, r1, 0.008f); int m = (int)(w / 0.26f + 0.5f); if (m < 1) m = 1; /* pałąki zachodzą na siebie o pół rozpiętości */
+          for (int k = 0; k < m; k++) { V3 o = p; for (int e = 0; e <= 5; e++) { float t = (k + 0.5f - cosf(e * PI_F / 5) * 0.5f * 1.5f) / m; t = CLAMP(t, 0, 1); V3 g = v3(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t + 0.06f + 0.21f * sinf(e * PI_F / 5), p.z + (q.z - p.z) * t); if (e) mb_wire(O, o, g, 0.0075f); o = g; } }
+          V3 po = p; po.y += 0.29f; mb_paint(0xFF2C2B28, L_PAINT); mb_beam(O, p, po, 0.017f); } break;
+      case FN_HEDGE: { int styk = Zy.jest && fabsf(Zy.q.x - p.x) + fabsf(Zy.q.z - p.z) < 0.004f; zy_daj(!styk); Zy.p = p; Zy.q = q; Zy.hh = hh; Zy.s = przed + u0; Zy.dx = dx; Zy.dz = dz; Zy.lev = lev; Zy.k = styk || (u0 < 0.001f && !(konce & 1)) ? 0 : 1; Zy.jest = 1; break; }
       case FN_WIRE: if (lev) break; mb_paint(0xFFC3B6A6, L_PLANKS); { V3 po = p; po.y += hh + 0.04f; mb_beam(O, p, po, 0.035f); mb_paint(0xFF9A9A98, L_METAL); for (int k = 0; k < 4; k++) { V3 r0 = p, r1 = q; r0.y += 0.14f + k * 0.16f; r1.y += 0.14f + k * 0.16f; mb_beam(O, r0, r1, 0.006f); } } break;
       default: break;
     }
   }
+  zy_daj(konce & 2 || Zy.q.x != b.x || Zy.q.z != b.z);
 }
 static int spis; /* przebieg kolizji: ścieżki trafiają do spisu zajętego gruntu */
 static void strip(const CBld *b, float x0, float z0, float x1, float z1, float hw, float up, int layer, uint32_t col) { /* ścieżka po ziemi w układzie domu */
@@ -266,7 +261,7 @@ static void pudlo(const CBld *b, float cx, float cz, float hx, float hz, float y
 #undef LX
 #undef LZ
 }
-void ul_fence(V3 a, V3 b, int kind, uint32_t col, int lev, KxColl *c) { run(a, b, kind, col, lev, c, 0, 0, 0, 0); }
+void ul_fence(V3 a, V3 b, int kind, uint32_t col, int lev, KxColl *c, int konce, float przed) { run_k(a, b, kind, col, lev, c, 0, 0, 0, 0, konce, przed); }
 void ul_shed(float x, float z, float yaw, float hx, float hz, float h, float roof, uint32_t col, uint32_t rcol, int door) { CBld b; memset(&b, 0, sizeof b); b.cx = x; b.cz = z; b.yaw = yaw; pudlo(&b, 0, 0, hx, hz, 0, h, roof, col, rcol, door); }
 static void yard(int i, int lev, KxColl *c) {
   Lot *l = &lot[i]; const CBld *b = &G->b[i]; if (!l->own) return; bld_door_x(i, &l->dx); /* furtka naprzeciwko drzwi */

@@ -165,7 +165,7 @@ float human_clip_dur(int clip);
 void human_style(int type, unsigned seed, HumanStyle *o);  /* styl dla typu; seed wybiera wariant (0 = stały styl postaci) */
 float human_walk_speed(int type, const HumanStyle *s, int run); /* naturalna prędkość klipu [jedn./s] */
 /* rzeczy trzymane w dłoniach */
-enum { PR_NONE, PR_PAPER, PR_CIG, PR_UMBRELLA, PR_CASE, PR_BROOM, PR_BAG, PR_VIOLIN, PR_PAPERS, PR_BOTTLE, PR_SPONGE, PR_CUP, PR_CANE, PR_HANDBAG, PR_CLIPBOARD, PR_CRATE, PR_LETTER, PR_BATON, PR_TORCH, PR_WHISTLE, PR_HAT, PR_FLOWERS, PR_APPLE, PR_COUNT };
+enum { PR_NONE, PR_PAPER, PR_CIG, PR_UMBRELLA, PR_CASE, PR_BROOM, PR_BAG, PR_VIOLIN, PR_PAPERS, PR_BOTTLE, PR_SPONGE, PR_CUP, PR_CANE, PR_HANDBAG, PR_CLIPBOARD, PR_CRATE, PR_LETTER, PR_BATON, PR_TORCH, PR_WHISTLE, PR_HAT, PR_FLOWERS, PR_APPLE, PR_WEDKA, PR_PALKA, PR_KIJ, PR_COUNT };
 extern uint32_t g_hatTint; /* PR_HAT: barwa trzymanego kapelusza */
 void hand_props_build(void);
 extern V3 g_cane_tip; /* PR_CANE: koniec laski w świecie */

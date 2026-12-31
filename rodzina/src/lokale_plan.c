@@ -12,7 +12,7 @@ static const u8 PROG[64] = {
   [BS_HOUSE] = PR_DOM, [BS_ROWHOUSE] = PR_DOM, [BS_MANSION] = PR_DOM, [BS_VILLA] = PR_DOM, [BS_COMMERCIAL] = PR_SKLEPY, [BS_DINER] = PR_SKLEPY, [BS_GAS] = PR_SKLEPY,
   [BS_OFFICE] = PR_BIURO, [BS_DECO] = PR_BIURO, [BS_SKY] = PR_BIURO, [BS_HOTEL] = PR_HOTEL, [BS_CIVIC] = PR_URZAD, [BS_POLICE] = PR_POLICJA, [BS_HOSPITAL] = PR_SZPITAL, [BS_SCHOOL] = PR_SZKOLA, [BS_BANK] = PR_BANK,
   [BS_WAREHOUSE] = PR_HALA, [BS_FACTORY] = PR_HALA, [BS_SHED] = PR_HALA, [BS_GARAGE] = PR_HALA, [BS_SHOWROOM] = PR_HALA, [BS_BARN] = PR_HALA, [BS_BOATHOUSE] = PR_HALA, [BS_CHURCH] = PR_HALA, [BS_CHAPEL] = PR_HALA,
-  [BS_MARKET] = PR_HALA, [BS_THEATRE] = PR_HALA, [BS_GLASSHOUSE] = PR_HALA, [BS_DEPOT] = PR_HALA,
+  [BS_MARKET] = PR_HALA, [BS_THEATRE] = PR_HALA, [BS_GLASSHOUSE] = PR_HALA, [BS_DEPOT] = PR_HALA, [BS_RESORT] = PR_HALA,
 };
 float lok_fy(const Dom *D, int f) {
   if (!f) { float y = D->dop >= 0 ? D->op[D->dop].y0 : 0.105f; return y < 0.02f ? 0.02f : y; }
@@ -78,8 +78,9 @@ static void okna(Dom *D, Pietro *F, int f, float top) { /* otwory elewacji tego 
 static void lampy(Pietro *F, int r) { /* lampy pod sufitem: im większy pokój, tym więcej */
   KxhoPlan *P = &F->P; const KxhoRoom *R = &P->r[r]; int t = R->type; if (t == PK_NIC) return; float w = R->x1 - R->x0, d = R->z1 - R->z0; int nx = (int)ceilf(w / 3.6f), nz = (int)ceilf(d / 3.6f); if (nx > 5) nx = 5; if (nz > 6) nz = 6;
   int zimne = t == PK_LAZIENKA || t == PK_WC || t == PK_CHORYCH || t == PK_ZABIEGOWY || t == PK_KLASA || t == PK_FRYZJER, bogato = F->kl >= 3;
-  float k = t == PK_KORYTARZ || t == PK_KLATKA ? 0.50f : t == PK_SPIZARNIA || t == PK_ZAPLECZE ? 0.55f : t == PK_BAR || t == PK_BILARD ? 0.62f : t == PK_NAWA || t == PK_WIDOWNIA ? 0.60f : bogato ? 0.95f : 0.80f; if (R->h > 1.9f) k *= 1.0f + fminf(R->h - 1.9f, 2.4f) * 0.85f; /* z wysoka: mocniejsze oprawy */
+  float k = t == PK_KORYTARZ || t == PK_KLATKA ? 0.50f : t == PK_SPIZARNIA || t == PK_ZAPLECZE ? 0.55f : t == PK_BAR || t == PK_BILARD ? 0.62f : t == PK_SALA ? 0.90f : t == PK_NAWA || t == PK_WIDOWNIA ? 0.60f : bogato ? 0.95f : 0.80f; if (R->h > 1.9f) k *= 1.0f + fminf(R->h - 1.9f, 2.4f) * 0.85f; /* z wysoka: mocniejsze oprawy */
   for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) kxho_lamp(P, r, R->x0 + w * (i + 0.5f) / nx, P->y + R->h - (R->h > 1.9f ? 0.7f : 0.34f), R->z0 + d * (j + 0.5f) / nz, k * 1.0f, k * (zimne ? 0.92f : 0.76f), k * (zimne ? 0.78f : 0.47f));
+  if (t == PK_SALA) for (int e = -1; e <= 1; e += 2) kxho_lamp(P, r, (R->x0 + R->x1) * 0.5f + e * 1.7f, P->y + 1.95f, R->z0 + 2.1f, 1.25f, 0.95f, 0.62f); /* reflektory estrady */
 }
 
 /* ---------------------------------------------------------------- domy i biura: trzon ze schodami, korytarz, pokoje po bokach */
@@ -214,6 +215,9 @@ static void hala(Dom *D, Pietro *F) {
   static const u8 T[64] = {[BS_WAREHOUSE] = PK_MAGAZYN, [BS_FACTORY] = PK_FABRYKA, [BS_SHED] = PK_MAGAZYN, [BS_GARAGE] = PK_WARSZTAT, [BS_SHOWROOM] = PK_AUTA, [BS_BARN] = PK_STODOLA, [BS_BOATHOUSE] = PK_STODOLA, [BS_CHURCH] = PK_NAWA, [BS_CHAPEL] = PK_NAWA, [BS_MARKET] = PK_TARG, [BS_THEATRE] = PK_WIDOWNIA, [BS_GLASSHOUSE] = PK_PALMY, [BS_DEPOT] = PK_POCZEKALNIA};
   int t = T[st & 63], tyl = (st == BS_WAREHOUSE || st == BS_FACTORY || st == BS_GARAGE || st == BS_SHOWROOM || st == BS_DEPOT) && Dp > 8 && W > 6; float zb = P->z0 + 2.6f;
   if (st == BS_THEATRE) { /* foyer i sala */ float zf = P->z1 - 3.4f; int fo = pokoj(F, P->x0, zf, P->x1, P->z1, PK_POCZEKALNIA, 0), sa = pokoj(F, P->x0, P->z0, P->x1, zf, PK_WIDOWNIA, 0); P->r[fo].h = 1.7f; drz(F, fo, sa, 0.2f, 0.9f, KXHO_DOOR, 1); drz(F, fo, sa, 0.8f, 0.9f, KXHO_DOOR, 1); return; }
+  if (st == BS_RESORT) { /* jedna sala od frontu, z tyłu kuchnia (albo garderoba), schowek i toaleta */
+    int bal = b->sign == SG_DANCE, s = pokoj(F, P->x0, P->z0 + 2.7f, P->x1, P->z1, bal ? PK_SALA : PK_RESTAURACJA, 0); static const u8 K[2][3] = {{PK_KUCHNIA, PK_WC, PK_ZAPLECZE}, {PK_ZAPLECZE, PK_WC, PK_BIURO}}; float a = P->x0, kr = bal ? 0.17f : 0.26f, u[3] = {W - 1.7f - W * kr, 1.7f, W * kr}; if (s >= 0) F->sign[s] = b->sign;
+    for (int i = 0; i < 3; i++) { float e = i == 2 ? P->x1 : a + u[i]; int r = pokoj(F, a, P->z0, e, P->z0 + 2.7f, K[bal][i], 0); if (r >= 0) P->r[r].h = 1.66f; /* wyżej niż górna krawędź okien */ drz(F, s, r, i ? 0.5f : bal ? 0.10f : 0.86f, 0.48f, KXHO_DOOR, i == 1 ? 0.2f : 0.5f); a = e; } return; } /* za sceną nie ma drzwi */
   if (!tyl) { pokoj(F, P->x0, P->z0, P->x1, P->z1, t, 0); return; }
   int s = pokoj(F, P->x0, zb, P->x1, P->z1, t, 0), n = W > 11 ? 4 : 3; static const u8 K[4] = {PK_BIURO, PK_ZAPLECZE, PK_WC, PK_ARCHIWUM}; float x = P->x0;
   for (int i = 0; i < n; i++) { float w = i == 2 ? 1.5f : (W - 1.5f) / (n - 1), e = i == n - 1 ? P->x1 : x + w; int r = pokoj(F, x, P->z0, e, zb, K[i], 0); if (r >= 0) P->r[r].h = 1.36f; drz(F, s, r, 0.5f, 0.46f, KXHO_DOOR, i == 2 ? 0.2f : 0.6f); x = e; }
@@ -225,7 +229,7 @@ int lok_theme(const Pietro *F, int r) {
     case PK_KLATKA: return TH_STAIRS; case PK_SALON: case PK_JADALNIA: case PK_SYPIALNIA: case PK_DZIECI: case PK_GABINET: case PK_HOL: case PK_KORYTARZ: return F->kl >= 3 ? TH_RICH : TH_HOME; case PK_KUCHNIA: return TH_BAKERY;
     case PK_LAZIENKA: case PK_WC: case PK_CHORYCH: case PK_ZABIEGOWY: return TH_HOSPITAL; case PK_HOTELOWY: case PK_RECEPCJA: return TH_HOTEL; case PK_RESTAURACJA: case PK_BAR: case PK_SKLEP: case PK_ODZIEZ: case PK_FRYZJER: case PK_PRALNIA: case PK_BILARD: i = szyld(F->sign[r]); return i >= 0 ? SZ[i].th : t == PK_BAR ? TH_BAR : TH_RESTAURANT;
     case PK_LOBBY: return TH_LOBBY; case PK_BIURO: return TH_OFFICE; case PK_ARCHIWUM: case PK_SPIZARNIA: case PK_ZAPLECZE: return TH_ARCHIVE; case PK_KLASA: case PK_KOMISARIAT: return TH_POLICE; case PK_CELA: return TH_JAIL; case PK_BANK: case PK_SKARBIEC: return TH_BANK; case PK_POCZEKALNIA: return TH_STATION;
-    case PK_MAGAZYN: case PK_STODOLA: return TH_WAREHOUSE; case PK_FABRYKA: return TH_FOUNDRY; case PK_WARSZTAT: return TH_GARAGE; case PK_AUTA: return TH_SALON; case PK_NAWA: return TH_CHURCH; case PK_WIDOWNIA: return TH_CINEMA; case PK_TARG: return TH_SHOP; default: return TH_HOME;
+    case PK_MAGAZYN: case PK_STODOLA: return TH_WAREHOUSE; case PK_FABRYKA: return TH_FOUNDRY; case PK_WARSZTAT: return TH_GARAGE; case PK_AUTA: return TH_SALON; case PK_NAWA: return TH_CHURCH; case PK_WIDOWNIA: return TH_CINEMA; case PK_SALA: return TH_RICH; case PK_TARG: return TH_SHOP; default: return TH_HOME;
   }
 }
 /* tapety: wzór, barwa tła i barwa ornamentu (0xFFBCBCBC = ornament w swoich kolorach). Każde mieszkanie losuje osobno salon, sypialnie i korytarz */
@@ -289,7 +293,9 @@ static int styl(Pietro *F, int r) {
   if (t == PK_BIURO) { s->curt = -1; s->blind = 0.4f; }
   if (th == TH_ARCHIVE || t == PK_CELA || t == PK_KLASA) { s->curt = -1; s->corn = 0; if (t != PK_KLASA) { s->floor = L_CONCRETE; s->floorC = 0xFFD0CCC0; } }
   if (F->D->prog == PR_SKLEPY && t != PK_KUCHNIA) { s->curt = -1; if (th == TH_SHOP || th == TH_BAKERY || th == TH_PHARMACY || t == PK_FRYZJER || F->sign[r] == 20 || F->sign[r] == SG_LUNCH || F->sign[r] == SG_ICECREAM) { unsigned k = lok_h(seed, 41); switch (k % 7) { case 0: case 1: podloga(s, L_CHECKER, k >> 4 & 1 ? 0xFFE8E4DC : 0xFFD8CDB8, k >> 5 & 1 ? 0.9f : 1.25f); break; case 2: podloga(s, L_POSADZKA, 0xFFFFFFFF, 0.9f); break; case 3: podloga(s, L_LASTRYKO, k >> 4 & 1 ? 0xFFF2ECE0 : 0xFFDCE0D8, 0.7f); break; case 4: podloga(s, L_HEXTILE, 0xFFF0ECE2, 1.6f); break; case 5: podloga(s, L_DESKI_S, 0xFFE8D8C4, 1); break; default: lino(s, k >> 4 & 1 ? L_LINO2 : L_LINO, k >> 6, 1); } } if (t == PK_SKLEP || t == PK_BAR || t == PK_RESTAURACJA) { s->ceil = L_TIN_CEILING; s->ceilC = 0xFFE8DEC8; } if (t == PK_ZAPLECZE) s->wall = L_BRICK, s->wallC = 0xFFD8CCC0, s->wain = -1, s->wuv = 0.8f; }
-  if (F->D->prog == PR_HALA && (R->h > 1.6f || t >= PK_MAGAZYN)) {
+  if (t == PK_SALA || (t == PK_RESTAURACJA && F->D->prog == PR_HALA)) { /* kurort: bielona boazeria, parkiet, blaszany sufit */
+    unsigned k = lok_h(seed, 51); static const uint32_t SC_[4] = {0xFFE8DCC0, 0xFFC4D4CC, 0xFFE4C8A8, 0xFFC0CCD8}; s->curt = -1; s->blind = 0; s->corn = 0.14f; s->wall = L_PLASTER; s->wallC = t == PK_SALA ? 0xFFD8A070 : SC_[k & 3]; s->wallC2 = 0; s->wuv = 0.6f; s->wain = L_PAINT; s->wainC = t == PK_SALA ? 0xFF6A2E2C : 0xFFF4F0E4; s->wauv = 1; s->wainH = 0.62f; s->trim = L_PAINT; s->trimC = s->railC = 0xFFF6F2E8; s->pict = 0; if (t == PK_SALA) podloga(s, L_PARQUET, 0xFFE8B878, 0.8f); else podloga(s, k >> 4 & 1 ? L_CHECKER : L_POSADZKA, 0xFFF0ECE0, 0.9f); s->ceil = L_TIN_CEILING; s->ceilC = 0xFFF0E8D4;
+  } else if (F->D->prog == PR_HALA && (R->h > 1.6f || t >= PK_MAGAZYN)) {
     s->curt = -1; s->corn = 0; s->wain = -1; s->wuv = 0.7f; s->wall = t == PK_NAWA || t == PK_WIDOWNIA || t == PK_AUTA || t == PK_POCZEKALNIA ? L_PLASTER : t == PK_STODOLA ? L_PLANKS : L_BRICK; s->wallC = t == PK_NAWA ? 0xFFF0E8D8 : t == PK_WIDOWNIA ? 0xFFB06050 : t == PK_AUTA || t == PK_POCZEKALNIA ? 0xFFF0E6D0 : t == PK_STODOLA ? 0xFFC8B090 : 0xFFE0D4C8;
     s->floor = t == PK_NAWA || t == PK_AUTA || t == PK_PALMY || t == PK_POCZEKALNIA ? L_MARBLE : t == PK_WIDOWNIA ? L_CARPET : t == PK_STODOLA ? L_PLANKS : L_CONCRETE; s->floorC = t == PK_WIDOWNIA ? 0xFF8A3030 : 0xFFD8D4CC; s->fuv = 0.5f; s->ceil = t == PK_NAWA || t == PK_STODOLA ? L_WOOD : t == PK_AUTA || t == PK_WIDOWNIA || t == PK_POCZEKALNIA ? L_TIN_CEILING : L_CORRUGATED; s->ceilC = t == PK_NAWA ? 0xFF8A6444 : 0xFFD8D0C4;
     if (t == PK_AUTA || t == PK_POCZEKALNIA || t == PK_NAWA) { s->wain = t == PK_NAWA ? L_WOOD : L_MARBLE; s->wainC = t == PK_NAWA ? 0xFF7A5234 : 0xFFC8C4B8; s->wainH = 0.6f; }

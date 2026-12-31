@@ -86,6 +86,9 @@ int kxho_door(KxhoPlan *P, int i, int j, float at, float w, float h, int kind) {
   }
   return -1;
 }
+int kxho_pane(KxhoPlan *P, int i, int j, float at, float w, float y0, float y1, int kind) {
+  int k = kxho_door(P, i, j, at, w, y1, kind); if (k >= 0) { P->o[k].y0 = P->y + y0; P->o[k].y1 = P->y + FMIN(y1, FMIN(P->r[i].h > 0 ? P->r[i].h : P->h, P->r[j].h > 0 ? P->r[j].h : P->h) - 0.03f); } return k;
+}
 void kxho_void(KxhoPlan *P, float x0, float z0, float x1, float z1, int f, int c) { if (P->nv < KXHO_NVOID) { P->v[P->nv].x0 = x0; P->v[P->nv].z0 = z0; P->v[P->nv].x1 = x1; P->v[P->nv].z1 = z1; P->v[P->nv].floor = f; P->v[P->nv].ceil = c; P->nv++; } }
 void kxho_lamp(KxhoPlan *P, int room, float x, float y, float z, float r, float g, float b) { if (P->nl < KXHO_NLAMP) P->l[P->nl++] = (KxhoLamp){x, y, z, r, g, b, room}; }
 int kxho_at(const KxhoPlan *P, float x, float z) { for (int i = 0; i < P->nr; i++) if (x >= P->r[i].x0 && x <= P->r[i].x1 && z >= P->r[i].z0 && z <= P->r[i].z1) return i; return -1; }
@@ -95,7 +98,7 @@ typedef struct { const KxhoPlan *P; const unsigned char *shut; unsigned char *vi
 static void widz(Wid *w, int room, const float *R, const float *L, int skad, int gl) { /* R, L: prawa i lewa krawędź klina (NULL = cały widok) */
   const KxhoPlan *P = w->P; if (!w->vis[room]) { w->vis[room] = 1; w->n++; } if (gl > 9 || ++w->praca > 600) return;
   for (int i = 0; i < P->no; i++) {
-    const KxhoHole *o = &P->o[i]; if (i == skad || o->r1 < 0 || (o->r0 != room && o->r1 != room) || (o->kind != KXHO_DOOR && o->kind != KXHO_ARCH && o->kind != KXHO_GATE && o->kind != KXHO_WIN && o->kind != KXHO_SHOP) || (w->shut && w->shut[i])) continue;
+    const KxhoHole *o = &P->o[i]; if (i == skad || o->r1 < 0 || (o->r0 != room && o->r1 != room) || (o->kind != KXHO_DOOR && o->kind != KXHO_ARCH && o->kind != KXHO_GATE && o->kind != KXHO_WIN && o->kind != KXHO_SHOP && o->kind != KXHO_FROST) || (w->shut && w->shut[i])) continue;
     int dal = o->r0 == room ? o->r1 : o->r0, wzdluzX = o->side < 2; float e = (wzdluzX ? w->z : w->x) - o->p, u = wzdluzX ? w->x : w->z, strona = (o->side & 1 ? -1.0f : 1.0f) * (o->r0 == room ? 1.0f : -1.0f); /* po której stronie ściany leży pokój, z którego patrzymy */
     if (e * strona < -0.12f) continue; if (fabsf(e) < 0.16f && u > o->a - 0.2f && u < o->b + 0.2f) { widz(w, dal, NULL, NULL, i, gl + 1); continue; }
     float A[2], B[2]; if (wzdluzX) { A[0] = o->a - 0.03f - w->x; B[0] = o->b + 0.03f - w->x; A[1] = B[1] = o->p - w->z; } else { A[1] = o->a - 0.03f - w->z; B[1] = o->b + 0.03f - w->z; A[0] = B[0] = o->p - w->x; }
@@ -283,6 +286,15 @@ static void wall_face(const KxhoPlan *P, const KxhoStyle *S, int ri, int side, M
       Fc g = f; g.ox += f.nx * E; g.oz += f.nz * E; casing(o, &g, st, a, b, ya, yb, 0, y); continue;
     }
     if (k->kind != KXHO_SHOP) casing(o, &f, st, a, b, ya, yb, !door && k->kind != KXHO_GATE, y);
+    if (q[i].own && k->r1 >= 0 && !door && k->kind != KXHO_GATE) { /* okno w ściance: rama i szprosy na jej osi, szyba w siatce szyb, żaluzje od strony pokoju r0 */
+      float m = -k->t * 0.5f, w = b - a, fr = 0.020f; int np = (int)(w / 0.52f + 0.5f); if (np < 1) np = 1; mb_paint(st->trimC, st->trim); P_.uvs = 1.1f;
+      barbox(o, &f, a, a + fr, ya, yb, m - 0.012f, m + 0.012f); barbox(o, &f, b - fr, b, ya, yb, m - 0.012f, m + 0.012f); barbox(o, &f, a + fr, b - fr, ya, ya + fr, m - 0.012f, m + 0.012f); barbox(o, &f, a + fr, b - fr, yb - fr, yb, m - 0.012f, m + 0.012f);
+      for (int c = 1; c < np; c++) { float s = a + w * c / np; barbox(o, &f, s - 0.011f, s + 0.011f, ya + fr, yb - fr, m - 0.012f, m + 0.012f); }
+      if (st->pane > 0 && glass) { mb_paint(st->paneC, st->pane); P_.flags |= VF_ALPHATEST; P_.uvs = 1.0f; quad(glass, &f, a + fr, b - fr, ya + fr, yb - fr, m); mb_quad_world(glass, fp_(&f, b - fr, ya + fr, m), fp_(&f, a + fr, ya + fr, m), fp_(&f, a + fr, yb - fr, m), fp_(&f, b - fr, yb - fr, m)); }
+      if (st->slat > 0) { mb_paint(st->slatC, st->trim); P_.uvs = 1.1f; const float D0 = 0.018f, sk = 0.040f; int ns = (int)((yb - ya - 0.03f) * FMIN(st->slat, 1) / sk); barbox(o, &f, a + 0.012f, b - 0.012f, yb - 0.028f, yb, D0 - 0.004f, D0 + 0.026f); /* listwa u góry */
+        for (int i2 = 0; i2 < ns; i2++) { float y1 = yb - 0.034f - i2 * sk, y0 = y1 - 0.024f; V3 A = fp_(&f, a + 0.014f, y0, D0 + 0.020f), B = fp_(&f, b - 0.014f, y0, D0 + 0.020f), C = fp_(&f, b - 0.014f, y1, D0), E = fp_(&f, a + 0.014f, y1, D0); mb_quad_world(o, A, B, C, E); mb_quad_world(o, B, A, E, C); }
+        float yd = yb - 0.034f - ns * sk; barbox(o, &f, a + 0.012f, b - 0.012f, yd - 0.012f, yd, D0, D0 + 0.022f); for (int e = 0; e < 2; e++) { float s = e ? b - 0.14f : a + 0.14f; barbox(o, &f, s - 0.004f, s + 0.004f, yd, yb - 0.02f, D0 + 0.020f, D0 + 0.023f); } }
+    }
     if (!q[i].own || k->r1 >= 0) continue;
     if (k->kind == KXHO_WIN) {
       float d = -D, w = b - a, fr = 0.022f; mb_paint(st->trimC, st->trim); P_.uvs = 1.1f; int np = w > 1.0f ? (int)(w / 0.55f + 0.5f) : w > 0.62f ? 2 : 1; float ym = ya + (yb - ya) * 0.5f;

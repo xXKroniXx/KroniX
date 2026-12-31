@@ -10,28 +10,34 @@ debug cfg auto 0
 debug hud 0
 debug wx clear
 debug free
+debug warp chicago 1391 291 1
+wait 15
+debug eye 1391 2.5 291.5 1.7 -0.35
+wait 3
+obraz trawa 0.1 0.6 0.9 1 0.23 0.30 0.08 0.05
 debug warp chicago 2262 1002 1
 wait 15
-debug eye 2240 9 1000 0.5 -0.35
+debug eye 2350 10 1100 1.57 -0.25
 wait 3
-obraz trawa 0.28 0.62 0.80 0.9 0.28 0.31 0.20 0.06
-debug eye 2350 10 1062 1.6 -0.5
+obraz woda 0.3 0.5 1 1 0.27 0.39 0.43 0.05
+debug eye 2262 0.9 1006 3.14 -0.3
 wait 3
-obraz woda 0.55 0.35 1 1 0.37 0.48 0.51 0.06
-debug eye 2262 0.9 1006 2.4 -0.1
-wait 3
-obraz plac 0 0.6 1 1 0.31 0.30 0.27 0.06
-debug warp chicago 1465 905 1
+obraz plac 0.1 0.6 0.6 1 0.21 0.20 0.18 0.05
+debug warp chicago 1433 900 1
+debug eye 1433 0.9 900 1.57 -0.08
 wait 10
 debug wx rain 1
 debug time 23
 wait 10
-obraz noc_deszcz 0 0 1 1 0.24 0.22 0.23 0.06
+[0] obraz noc_deszcz 0 0 1 1 0.28 0.22 0.19 0.06
+[123] obraz noc_deszcz 0 0 1 1 0.40 0.34 0.27 0.06
 debug wx clear
 debug time 12
-debug look 0.4 -0.2
 wait 6
-obraz ulica 0 0 1 1 0.60 0.63 0.62 0.06
+[0] obraz ulica 0 0 1 1 0.48 0.46 0.43 0.06
+[123] obraz ulica 0 0 1 1 0.41 0.40 0.39 0.06
+debug cam
+debug look 1.57 -0.1
 debug auto put 0
 debug auto own 1
 debug auto near 0
@@ -39,4 +45,5 @@ wait 20
 debug drive
 until auto 1 200
 wait 40
-obraz kabina 0 0.1 1 1 0.54 0.56 0.55 0.06
+[0] obraz kabina 0 0.1 1 1 0.48 0.44 0.40 0.06
+[123] obraz kabina 0 0.1 1 1 0.41 0.38 0.36 0.06

@@ -27,6 +27,7 @@ typedef struct {
   float blind;                                        /* roleta: jaka część okna zasłonięta (0 = brak) */
   uint32_t wallC2, floorC2;                           /* druga barwa ściany i podłogi, gdy ich warstwa jest barwiona (MK_DYE); 0 = zwykła */
   int net; uint32_t netC;                             /* firanka: warstwa z alfą (0 = brak) i barwa; trafia do siatki szyb i jest prawdziwie półprzezroczysta */
+  int pane; uint32_t paneC; float slat; uint32_t slatC; /* okna między pokojami: warstwa z alfą na szybę i jej barwa (0 = bez szyby); żaluzje: jaka część okna zasłonięta i barwa listewek */
   float panel, pict;                                  /* szerokość kwater boazerii (0 = gładka) i odstęp listwy do obrazów od sufitu (0 = brak) */
 } KxhoStyle;
 typedef struct { float x0, z0, x1, z1; int type, style; float h; } KxhoRoom;      /* granice na osiach ścianek */
@@ -52,6 +53,7 @@ void kxho_assign(KxhoPlan *P);                                                  
 float kxho_cut(const KxhoPlan *P, int alongZ, float want, float lo, float hi);     /* położenie ścianki (alongZ: x = const) omijające okna */
 int kxho_split(KxhoPlan *P, int room, int alongZ, float want, float lo, float hi); /* dzieli gotowy pokój ścianką (przed kxho_assign); zwraca nowy pokój po dalszej stronie albo -1 */
 int kxho_door(KxhoPlan *P, int r0, int r1, float at, float w, float h, int kind);  /* at 0..1 wzdłuż wspólnej ściany; zwraca numer otworu albo -1 */
+int kxho_pane(KxhoPlan *P, int r0, int r1, float at, float w, float y0, float y1, int kind); /* okno między pokojami (y od podłogi): KXHO_WIN przezroczyste, KXHO_FROST mleczne; szyba i żaluzje według stylu pokoju r0 */
 void kxho_void(KxhoPlan *P, float x0, float z0, float x1, float z1, int inFloor, int inCeil);
 int kxho_porches(const KxhoPlan *P, float hx, float hz, float y, float (*out)[5], int max); /* wnęki przed cofniętymi drzwiami, od środka planu, w skali połówek hx, hz (dla r_room_out) */
 void kxho_lamp(KxhoPlan *P, int room, float x, float y, float z, float r, float g, float b);

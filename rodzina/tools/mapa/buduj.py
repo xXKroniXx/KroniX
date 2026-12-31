@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 from scipy.spatial import cKDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import plan, siec, place, parki, dzielnice as dz, miejsca as mj
+import plan, siec, place, parki, skwery, dzielnice as dz, miejsca as mj
 from siec import PROFILE, PORDER, half, full, dlugosci, punkt, kierunek
 
 W, H, C = plan.W, plan.H, 4
@@ -612,7 +612,10 @@ def main():
     domknij(D)
     rozsun(D)
     place.znajdz(D, W, H, log)
+    parki.dociagnij(D, log)
+    skwery.zbuduj(D, W, H, log)
     parki.buduj(D, W, H, UW, log)
+    D.plac += [dict(k=r, x=x, z=z, w=w, d=d, n=np.array(n), r=odm, h=h) for r, x, z, w, d, n, odm, h in D.ploty]
     cechy(D)
     log('zabudowa: %d domów' % len(D.b))
     import collections
@@ -743,6 +746,7 @@ def kafle(R):
     chod = np.isin(pr, [PORDER.index(c) for c in 'SMBPD'])
     G[(wk < 0) & chod] = ord(',')
     G[(wk < 0) & ~chod] = ord('/')
+    G[(wk < 0) & (pr == PORDER.index('H')) & (nd.distance_transform_edt(D.parkm == 0) < 5)] = ord('"')  # trawa parku dochodzi do samej jezdni obwodnicy
     G[rd < 0] = ord('.')
     G[(rd < 0) & (pr == PORDER.index('G'))] = ord('l')
     G[(sd > -0.5) & (wk < 0) & (rd < 0)] = ord('+')
@@ -776,16 +780,18 @@ def kafle(R):
     G[(I > 0).sum((1, 3)) >= 2] = ord('U')
     las[maxi != 0] = 0
     G[(D.parkm > 0) & (rd > 0) & (wk > 0) & np.isin(G, (ord(';'), ord('"'), ord('/'), ord('l'), ord('o')))] = ord('"')
-    las[D.parkm > 0] = 0
+    las[(D.parkm > 0) | D.skm] = 0
+    G[D.skm & (rd > 0.4) & (wk > -1.0) & np.isin(G, (ord(';'), ord('/'), ord('l'), ord('o'), ord(':'), ord('='), ord(',')))] = ord('"')  # także pod skrajem chodnika: trawa dochodzi do samych płyt
     park = ((I < 0) & (I > -1000)).sum((1, 3)) >= 2
     G[park] = ord('c')
     for i, b in enumerate(D.lot):
         if b['w']:
             G[(I == -1001 - i).sum((1, 3)) >= 2] = ord('o' if b['k'] == 'GASSTATION' else 'l')
-    zn = np.array([ord(place.WYM[p['k']][4]) for p in D.plac] or [0], np.uint8)
+    zn = np.array([ord(p.get('kafel', place.WYM[p['k']][4]) or '\0') for p in D.plac] or [0], np.uint8)
     I2 = np.where((I <= -7001) & (I > -9000), -7000 - I, 0)
     m = (I2 > 0).sum((1, 3)) >= 2
-    G[m] = zn[I2.max((1, 3))[m] - 1]
+    q = zn[I2.max((1, 3))[m] - 1]
+    G[m] = np.where(q > 0, q, G[m])  # 0: działka na wodzie albo na cudzym podłożu
     las[m] = 0
     G[D.aleje & (D.parkm > 0) & (rd > 0) & (wk > 0) & np.isin(G, (ord('"'), ord('v')))] = ord('/')
     las[(wk < 1.5)] = 0
@@ -911,6 +917,12 @@ def zapisz(R, plik):
     for p in D.plac:
         q += struct.pack('<5fHBB', p['x'], p['z'], p['w'], p['d'], math.atan2(p['n'][0], p['n'][1]), p['h'], place.PL[p['k']], p['r'])
     sek('PLAC', q)
+    q, pts = b'', b''
+    for hw, p in mj.PROMENADY:
+        q += struct.pack('<HBBf', len(p), 0, 0, hw)
+        pts += np.array(p, '<f4').tobytes()
+    sek('PROM', q)
+    sek('PROP', pts)
     q, pts = b'', b''
     for hw, naw, szp, p in D.alejki:
         q += struct.pack('<HBBf', len(p), naw, 0, hw)

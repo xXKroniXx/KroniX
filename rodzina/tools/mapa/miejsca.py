@@ -97,6 +97,8 @@ MIEJSCA = [
     M('gospoda', 'Gospoda Riverside', 'COMMERCIAL', 302, 1216, 12, 13, 2, 'saloon', None, cof=0.5, park=14, kl=2),
     M('mlyn', 'Młyn', 'ELEVATOR', 236, 1010, 14, 14, 4, 'feed', None, cof=4),
     M('stacja_wies', 'Stacja Riverside', 'DEPOT', 500, 1116, 18, 8, 1, 'depot', None, cof=2, park=16),
+    M('farma_rzeka', 'Gospodarstwo nad rzeką', 'FARMHOUSE', 1108, 462, 10, 8, 2, None, None, cof=6),
+    M('stodola_rzeka', 'Stodoła nad rzeką', 'BARN', 1130, 478, 14, 10, 1, None, None, cof=9),
     # --- wzgórza i okolice
     M('zajazd', 'Zajazd Pod Wilkiem', 'CABIN', 800, 380, 18, 12, 2, 'roadhouse', None, cof=6, park=20, kl=2),
     M('mysliwska', 'Domek myśliwski', 'CABIN', 566, 164, 16, 11, 2, None, None, cof=8),
@@ -119,8 +121,26 @@ WPROST = [
     W('hala_przyjazd', 'Hala przyjazdów Navy Pier', 'CIVIC', 2302, 1034.5, 40, 12, 2, None, 'N'),
     W('hala_molo', 'Hala towarowa Navy Pier', 'WAREHOUSE', 2341, 1034.5, 32, 12, 2, None, 'N'),
     W('oranzeria', 'Oranżeria w Garfield Park', 'GLASSHOUSE', 1047, 1402, 24, 13, 1, None, 'W'),
+    W('kaplica_cmentarz', 'Kaplica cmentarna', 'CHAPEL', 1071, 482, 8, 13, 1, None, 'W'),
+    W('laznia_plaza', 'Pawilon plażowy', 'PAVILION', 2212.5, 512, 18, 8, 1, None, 'E'),
     W('przystan_humboldt', 'Przystań wioślarska', 'BOATHOUSE', 1086, 700, 11, 8, 1, None, 'E'),
-    W('sala_molo', 'Sala balowa Navy Pier', 'PAVILION', 2424, 1034, 20, 18, 1, 'dance', 'W'),
+    W('sala_molo', 'Sala balowa Navy Pier', 'RESORT', 2424, 1034, 20, 18, 1, 'dance', 'W', kl=3),
+    W('restauracja_molo', 'Restauracja „Oyster House” na molo', 'RESORT', 2351, 1063.5, 20, 12, 1, 'oyster', 'N', kl=3),
+]
+# działki ustawione ręcznie (src/molo.c): (rodzaj, x, z, szerokość wzdłuż frontu, głębokość, front, odmiana, kafel podłoża albo None = bez zmian)
+PLAC_WPROST = [
+    ('MPLAC', 2251.75, 1036.35, 24.9, 52.5, 'S', 0, '='), ('LODZIE', 2252, 1069, 14, 12, 'S', 0, None),
+    ('MPASAZ', 2302, 1023, 40, 10, 'N', 0, '='), ('MPASAZ', 2273, 1020.6, 17, 5.2, 'N', 1, '='), ('MPASAZ', 2273, 1047.4, 17, 5.2, 'S', 1, '='),
+    ('TARG', 2302, 1045.6, 42, 8.8, 'S', 0, '='), ('NABRZEZE', 2341, 1023, 32, 10, 'N', 0, '='), ('MPASAZ', 2341, 1045.5, 32, 9, 'S', 1, '='),
+    ('TARAS', 2335.6, 1061, 10, 21, 'S', 0, '='), ('TARAS', 2366.4, 1061, 10, 21, 'S', 0, '='), ('TARAS', 2351, 1053.4, 20.6, 6.2, 'N', 1, '='),
+    ('LUNAPARK', 2386, 1034, 56, 32, 'S', 0, '='), ('MPASAZ', 2424, 1020.8, 19, 5.6, 'N', 1, '='), ('MPASAZ', 2424, 1047.2, 19, 5.6, 'S', 1, '='), ('CYPEL', 2443, 1034, 18, 32, 'S', 0, '='),
+    ('TARG', 1631, 1380, 48, 13, 'E', 1, ':'),  # targ pod gołym niebem za dworcem
+]
+# promenady: którędy spacerują ludzie poza chodnikami i parkami (połowa szerokości, punkty)
+PROMENADY = [
+    (1.2, [(2242.5, 1021), (2262, 1021), (2283, 1020.8), (2321, 1021), (2358, 1021.4), (2364, 1025.4), (2380, 1026.2), (2396, 1026.2), (2411, 1025), (2416, 1021), (2434, 1021), (2440, 1026), (2449.5, 1026)]),  # molo: strona statków
+    (1.2, [(2242.5, 1048.5), (2262, 1048.4), (2283, 1047.6), (2321, 1046.4), (2358, 1046.6), (2364, 1042.8), (2380, 1041.8), (2396, 1041.8), (2411, 1043), (2416, 1047), (2434, 1047), (2440, 1042), (2449.5, 1042)]),  # molo: strona targu
+    (0.9, [(2246, 1021), (2246, 1034), (2246, 1048.5)]), (0.9, [(2364, 1025.4), (2364, 1034), (2364, 1042.8)]), (0.9, [(2411, 1025), (2409.5, 1034), (2411, 1043)]), (0.9, [(2449.5, 1026), (2449.5, 1034), (2449.5, 1042)]),
 ]
 PARKINGI_WPROST = [('p_przystan', 2253, 1003, 22, 13, 'S')]
 
@@ -140,7 +160,7 @@ CHATY = [(480, 184), (520, 476), (610, 470), (740, 300), (700, 250), (330, 180),
 
 # pojedyncze obiekty: (rodzaj DK_*, x, z, yaw°, skala)
 OBIEKTY = [
-    ('LIGHTHOUSE', 2445, 1034, 0, 1.2), ('FERRIS', 2374, 1034, 90, 1.0), ('CAROUSEL', 2392, 1034, 0, 1.0), ('STALL', 2360, 1029, 0, 1.0), ('STALL', 2360, 1039, 180, 1.0), ('STALL', 2402, 1027, 0, 1.0), ('STALL', 2402, 1041, 180, 1.0), ('LIGHTHOUSE', 2318, 1335, 0, 0.7), ('BOAT', 2300, 295, 80, 1.0), ('BOAT', 2320, 311, 260, 1.0), ('BOAT', 2300, 2115, 85, 1.0), ('BOAT', 2326, 2132, 265, 1.0), ('STALL', 2290, 2123, 90, 1.0), 
+    ('LIGHTHOUSE', 2445, 1034, 0, 1.2), ('FERRIS', 2374, 1034, 90, 1.0), ('CAROUSEL', 2392, 1034, 0, 1.0), ('LIGHTHOUSE', 2318, 1335, 0, 0.7), ('BOAT', 2300, 295, 80, 1.0), ('BOAT', 2320, 311, 260, 1.0), ('BOAT', 2300, 2115, 85, 1.0), ('BOAT', 2326, 2132, 265, 1.0), ('STALL', 2290, 2123, 90, 1.0), 
     ('LOOKOUT', 196, 62, 0, 1.0), ('RADIOMAST', 330, 90, 0, 1.4), ('WHITECITY', 1950, 2426, 0, 1.0),
     ('RACETRACK', 450, 2110, 90, 1.0), ('STOCKGATE', 1296, 2040, 90, 1.0), ('GASHOLDER', 1490, 1650, 0, 1.0), ('GASHOLDER', 1452, 1642, 0, 0.9), ('GASHOLDER', 1700, 850, 0, 1.0),
     ('FREIGHTER', 2380, 2433, 90, 1.0), ('FREIGHTER', 2384, 2493, 90, 1.0), ('CRANE', 2326, 2416, 0, 1.0), ('CRANE', 2326, 2512, 0, 1.0), ('CRANE', 2336, 2580, 0, 1.0),

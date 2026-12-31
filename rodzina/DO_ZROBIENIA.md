@@ -127,20 +127,28 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
 
 ## Etap 3. Miejsca prologu
 - [ ] **Mała Italia** z charakterem: targ, wózki, sznury z praniem, kapliczka, kolejka po zupę, zaułki, balkony.
+- [x] **Parki dopasowane do ulic (2.9.4)** (życzenie z testów, robione przed warsztatem). Słowa użytkownika: „nie rób że wszystkie parki muszą być kwadratowe możesz je dostosować
+      do ulicy jak jedzie tak samo inne parki zamiast robić szpary to dostosować parki nawet do kątów zagięć itp”. Brzeg parku idzie równo z ulicą: po łukach, skosach i zagięciach,
+      a trawa, krawężnik i ogrodzenie dochodzą do samego chodnika. Dotyczy wszystkich parków, także tych, które już stoją.
+      Zrobione: 96 skwerów o kształcie kwartału i 63 kliny zieleni między ulicami, a w dużych parkach alejki dochodzą do chodników i znikły puste paski przy ulicach.
+- [x] **Żywopłoty bez prześwitów (2.9.4)** (życzenie z testów): „zywopłoty mają prześwity ogarnij to”. Narożniki i końce zaokrąglone, odcinki bez szpar i bez kresek na łączeniach,
+      przy domach i w parkach. Rysuje je moduł silnika `kx_hedge`.
 - [ ] **Warsztat wujka** przeniesiony ok. kilometr dalej wzdłuż Halsted, żeby droga do pracy miała sens. Kanał, podnośnik, biuro za mleczną szybą, żaluzje.
 - [ ] **Mieszkanie wujka** z widokiem na jezioro i winda. **Mieszkanie matki:** stół, sześć krzeseł, zegary, maszyna do szycia, pokój bohatera.
 - [ ] **Statek pasażerski**, sceny na pokładzie i na molu.
 - [ ] Trasa z mola przez śródmieście do Małej Italii dopracowana dom po domu, bo jedzie się nią w pierwszych minutach gry.
 - [ ] Sprawdzone od początku do końca: kupno domu, włamanie, lekarz, kino.
-- [ ] **Molo pełne życia** (życzenie z testów): restauracja nad wodą z salą i tarasem, bar z ostrygami, kapela i parkiet w hali, strzelnica, budki
-      z jedzeniem, fotograf, kasy statków, poczekalnia, wypożyczalnia łódek, skład rybny, magazyny z rozładunkiem. Wszędzie ludzie, którzy mają tam zajęcie.
-      Przy okazji przegląd całej mapy: spis miejsc, na których na dużej powierzchni nic nie ma, i plan, co gdzie stanie.
+- [x] **Molo pełne życia i puste miejsca (2.9.4)** (życzenie z testów). Molo: terminal z poczekalnią, nabrzeże towarowe z dźwigami, restauracja z salą i tarasem,
+      sala balowa z orkiestrą i parkietem, wesołe miasteczko, budki z jedzeniem, fotograf, łodzie, wędkarze na końcu.
+      Przegląd całej mapy: w pustych miejscach stanęły targ za dworcem, cmentarz z kaplicą, dwie plaże, pole golfowe, promenada nad jeziorem, bulwar nad rzeką i trzy skwery.
+      Ludzie spacerują alejkami parków i mola, a każdy stały punkt ma swoją obsługę.
 - [x] **Bogatsze wnętrza** (życzenie z testów). 52 nowe meble ze skanów (kanapy, fotele, krzesła, kredensy, szafy, komody, łóżka, stoły, zegary, konsole),
       każdy z osobno barwioną ramą i obiciem, do tego nowe drobiazgi na półkach, blatach i ścianach.
       - Osiem rodzin tapet, tynk malowany i odrapany, sześć wzorów dywanów, dziewięć podłóg (deski, parkiety, linoleum, lastryko, posadzka), firanki z haftem.
       - Każde mieszkanie losuje własny gust: drewno, obicie, tapetę, dywan, drzwi, klamki i lampy. Biedne ma odrapany tynk i patchwork, bogate boazerię i kryształy.
       - Sklepy mają jedną z siedmiu podłóg, fryzjer do pięciu stanowisk z lustrami i umywalkami, magazyny i warsztaty wyglądają jak hale.
-      - Rysują się tylko pokoje, które widać, więc mimo dwa razy większej liczby mebli ulica chodzi tak samo szybko.
+      - Rysują się tylko pokoje, które widać. Mimo to pomiar (2.9.3 wobec 2.9.1) pokazał na ruchliwej ulicy klatkę dłuższą o 25–45%. Do odzyskania w etapie 10:
+        prostsze meble widziane z daleka, dalekie auta jako jedna bryła, progi zależne od jakości.
 - [x] **Ubrania w osobnych, pełnych warstwach** (życzenie z testów). Koszula to jedna całość z kołnierzem, mankietami i plisą, marynarka druga, kamizelka
       i płaszcz następne. Każdą zakłada się i zdejmuje osobno: 64 rzeczy w dziesięciu miejscach, do tego rozpięty kołnierzyk, podwinięte rękawy, rozpięta marynarka.
       - Rzecz spodnia dopasowuje się do wierzchniej: pod marynarką koszula przylega do ciała, więc postać nie grubieje.
@@ -179,6 +187,7 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
       rachunku przy oddaniu klucza. Kto wyjdzie bez płacenia, ma u portiera opinię.
 
 ## Etap 4. Prolog. Zwykły człowiek
+> Umowa z użytkownikiem: po skończeniu całego etapu 3 (3c, 3d, 3e) zatrzymać się, wydać wersję z listą do sprawdzenia, wyłączyć zaplanowane zadanie i czekać na znak. Słowa użytkownika: „jak skonczysz caly etap 3 to zatrzymaj sie i daj mi znac”.
 - [ ] **Dzień 1:** statek, wujek na molu, przejażdżka, jego mieszkanie, rozmowa, pierwsza jazda, propozycja pracy pod kamienicą, matka, sen.
 - [ ] **Dzień 2:** droga z adresem w ręku, dwie usługi, wujek w eleganckiej furze, upływ dnia w jednym ujęciu, dniówka, zakupy, które stoją potem na stole.
 - [ ] **Dzień 3:** wujek wpada za szybko, drogie garnitury, krzyki, podbite oko. Godzinę później przypadkiem wpadają starzy znajomi wujka. Vincent
@@ -302,6 +311,7 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
 - [ ] Zmierzony prawdziwy czas gry i wspólne wydłużanie tam, gdzie za krótko.
 
 ## Etap 10. Życie i szlif
+- [ ] Skrzyżowanie Lake Street i LaSalle Street (1895, 1165): kilku pieszych schodzi z chodnika na środek jezdni zamiast na pasy. Było tak już w 2.9.1.
 - [ ] Radio z muzyką i wiadomościami o tym, co zrobiłeś.
 - [ ] Zajęcia: wyścigi, łódki, taksówka, wędkowanie, kręgle, zlecenia poboczne. Kolejne scenki: dzieciak kradnie jabłko, pies z kiełbasą, stłuczka i awantura.
 - [ ] Kolejne animacje: potknięcie, szarpanina, wołanie, zmęczenie, zimno. Ruch zależny od wieku, tuszy, nastroju i pogody.

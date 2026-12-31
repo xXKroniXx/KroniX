@@ -2,6 +2,17 @@
 
 Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego kodu.
 
+## 2.9.4 — ludzie na alejkach i test obrazu, który patrzy tam, gdzie trzeba
+**Spacer po sieci ścieżek (`kx_path`)**
+* `kxpa_go_at`, `kxpa_go`, `kxpa_go_pos`: przechodzień dostaje punkt na najbliższej alejce i idzie nią, na skrzyżowaniach skręca, na ślepym końcu zawraca. Trzyma się prawej strony, więc ludzie z naprzeciwka się mijają.
+  Działa na tych samych danych, z których powstaje nawierzchnia, więc nikt nie schodzi na trawę.
+* Okrągłe przeszkody (`KxPaths.om`): fontannę, pomnik czy klomb na środku placyku ludzie obchodzą łukiem. Alejka, która dochodzi do ulicy, kończy się równo z chodnikiem.
+**Żywopłot bez szpar (`kx_hedge`)**
+* `kxhg_piece`: odcinki jednego żywopłotu mają wspólny przekrój i ciągły wzór liści, więc łączeń nie widać także na nierównym terenie. Wolne końce i narożniki są zaokrąglone i schodzą się pod każdym kątem.
+**Test `obraz`**
+* Ujęcia „noc_deszcz”, „ulica” i „kabina” od początku (2.9.3) oglądały parking przy molo, bo kamera z poprzedniego ujęcia nie była wyłączana. Teraz stoją na prawdziwej ulicy i we wnętrzu auta.
+* Linia zaczynająca się od `[0]` albo `[123]` działa tylko na wymienionych poziomach jakości. Najniższy poziom, bez cieni i odbić, ma własny wzorzec.
+
 ## 2.9.3 — prawdziwy bark
 **Obojczyk i łopatka (`kx_skel`)**
 * Staw barkowy nie jest przykręcony do klatki. `kxsk_shoulder` prowadzi go za ręką: ręka w górze unosi bark, wyciągnięta daleko do przodu go wysuwa, cofnięta ściąga.

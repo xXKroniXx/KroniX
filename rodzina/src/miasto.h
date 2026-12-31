@@ -27,6 +27,7 @@ typedef struct Miasto {
   MZone *zone; int nzone;
   MPark *park; int npark;
   MPlac *plac; int nplac;
+  MAleja *prom; int nprom; float (*promp)[2]; /* promenady: którędy spacerują ludzie poza chodnikami i parkami (molo, nabrzeża, targi) */
   MAleja *al; int nal; float (*alp)[2]; MDrzewo *drz; int ndrz; /* parki: alejki, ich punkty i drzewa */
   MPlace *pl; int npl;
   float (*wall)[2]; int (*wrun)[2], nwrun; /* mury nabrzeży: ląd po lewej */
@@ -72,11 +73,11 @@ void liscie_update(float dt); /* liscie.c: lecące liście */
 void gr_leaves(float x, float z, float R, int n, uint32_t h); /* opadłe liście pod drzewem */
 int gr_dziury(float x0, float z0, float x1, float z1, KxHole *o, int max); /* otwory w chodniku: zejścia do piwnic */
 void gr_litter(float x0, float z0, float x1, float z1); /* papiery i liście na chodnikach */
-void ul_hedge(V3 p, V3 q, float hh, float gr, int lev); /* sama bryła żywopłotu, bez terenu */
-void ul_fence(V3 a, V3 b, int kind, uint32_t col, int lev, KxColl *c); /* płot po ziemi: 1 deski, 2 sztachety, 3 żelazny, 4 żywopłot, 5 drut */
+void ul_hedge(V3 p, V3 q, float hh, float gr, int lev, int konce, float s0, float dx, float dz); /* sama bryła żywopłotu, bez terenu */
+void ul_fence(V3 a, V3 b, int kind, uint32_t col, int lev, KxColl *c, int konce /* bity: wolny początek, wolny koniec */, float przed /* długość płotu przed tym odcinkiem */); /* płot po ziemi: 1 deski, 2 sztachety, 3 żelazny, 4 żywopłot, 5 drut */
 void ul_shed(float x, float z, float yaw, float hx, float hz, float h, float roof, uint32_t col, uint32_t rcol, int door); /* szopa albo garaż z dwuspadowym dachem */
 /* place.c: zagospodarowane działki */
-enum { PS_LAWKA, PS_OGIEN, PS_GRZEJE, PS_PRACA, PS_OGROD, PS_MECZ, PS_PRANIE, PS_ZABAWA, PS_FONTANNA }; /* co się na nich dzieje */
+enum { PS_LAWKA, PS_OGIEN, PS_GRZEJE, PS_PRACA, PS_OGROD, PS_MECZ, PS_PRANIE, PS_ZABAWA, PS_FONTANNA, PS_HANDEL /* za ladą */, PS_KLIENT, PS_WEDKARZ, PS_KELNER, PS_GOSC /* przy stoliku */, PS_TRAGARZ, PS_FOTOGRAF }; /* co się na nich dzieje */
 void pl_build(float x0, float z0, float x1, float z1, int lev);
 int pl_at(float x, float z);
 void pl_scan(KxColl *c);
@@ -87,6 +88,7 @@ void pl_ground(const float p[3][2], const float w[3], float up, int la, uint32_t
 /* park.c */
 #define PK_KRAW 0.09f                         /* szerokość krawężnika alejki */
 const KxPaths *pk_paths(void);
+const KxPaths *pk_spacer(void); /* którędy spacerują ludzie: alejki parków i promenady */
 /* trawa.c: zajęty grunt, odstępy dla krzaków i mapa gruntu dla źdźbeł */
 void zj_reset(void);
 void zj_add(float x, float z, float yaw, float hx, float hz, int elipsa);
@@ -95,6 +97,7 @@ float mi_miejsce(float x, float z);           /* to samo, ale liczą się też r
 void mi_grass(int sync);
 void mi_zielen(MB *out, float x0, float z0, float x1, float z1);
 int mi_audyt(int gadaj);                      /* rośliny nad chodnikami: 0 = wszystko się mieści */
+int pl_srodki(float (*o)[3], int max); /* co stoi na środku placyków i klombów (x, z, promień razem z miejscem na przejście) */
 void pl_alejki(void (*cb)(void *ctx, const float (*p)[2], int n, float hw), void *ctx); /* żwirowe ścieżki parków i skwerów z place.c */
 float pk_path(float x, float z);              /* odległość od brzegu alejki (< 0: na niej), najwyżej 3 */
 void pk_build(float x0, float z0, float x1, float z1, int lev);

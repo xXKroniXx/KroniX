@@ -43,7 +43,7 @@ done
 wait
 # obraz na każdym poziomie jakości: woda, trawa, deszcz nocą, ulica i kabina bez czarnych i wypalonych plam
 for q in 0 1 2 3; do
-  ( mkdir -p "$TMP/obraz.$q" && cd "$TMP/obraz.$q" && { sed "s/JAKOSC/$q/" "$ROOT/tests/obraz/obraz.txt"; echo quit; } >s.txt && timeout 200 ../kronix_test --render --size 240 135 --script s.txt >out 2>&1 ) &
+  ( mkdir -p "$TMP/obraz.$q" && cd "$TMP/obraz.$q" && { sed "s/JAKOSC/$q/; s/^\[[0-9]*$q[0-9]*\] //; /^\[/d" "$ROOT/tests/obraz/obraz.txt"; echo quit; } >s.txt && timeout 200 ../kronix_test --render --size 240 135 --script s.txt >out 2>&1 ) &
 done
 wait
 # ubrania warstwami i stroje szyte w całości (calosc): piętnaście póz, sześć stron, każda budowa ciała osobno; spod wierzchniej części nic nie wychodzi, nigdzie nie ma dziury, a każdy losowy zestaw da się złożyć
@@ -53,8 +53,8 @@ for b in m0 m1 m2 d calosc; do
 done
 wait
 wait
-# ruch uliczny i piesi w trzech dzielnicach: nikt nie jedzie na czerwonym ani nie chodzi po jezdni
-for p in "1842 1396" "1250 1012" "1700 2323"; do
+# ruch uliczny i piesi w trzech dzielnicach i w parku: nikt nie jedzie na czerwonym, nie chodzi po jezdni ani nie wchodzi w ścianę i fontannę
+for p in "1842 1396" "1250 1012" "1700 2323" "1130 822"; do
   ( d="$TMP/ruch.${p% *}"; mkdir -p "$d" && cd "$d" && { cat "$ROOT/tests/miasto/ruch.txt"; echo "debug warp chicago $p 1"; echo "wait 5"; echo "debug ruch 1"; echo "wait 2405"; echo "debug ruch 0"; echo quit; } >s.txt &&
     KX_PEDDBG=1 timeout 120 ../kronix_test --script s.txt --frames 100000 >out 2>&1 ) &
 done

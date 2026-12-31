@@ -4,7 +4,7 @@
 #include "engine.h"
 #include "assets.h"
 
-enum { NG = 30 };
+enum { NG = 44 };
 enum { RO_DOM, RO_LADA, RO_GOSC, RO_PRACA, RO_CHORY, RO_GLINA };
 enum { GS_JEST, GS_IDZIE, GS_SPI, GS_STRACH /* ręce w górze */, GS_KRZYK, GS_KULI };
 typedef struct { int ped; Dom *D; int f; Osoba o; u8 st, rola, dano, wolal, nog; short sit, cel; float t, x, z, y, yaw, halas, czeka, patrzy; float pt[28][2]; int np, ip; const char *mowi; } Gosc;
@@ -40,7 +40,7 @@ int lok_otwarte(int t, int prog, int *od, int *do_) { /* pokój publiczny danego
   int a = 0, b = 24;
   switch (t) {
     case PK_SKLEP: case PK_TARG: a = 8; b = 20; break; case PK_ODZIEZ: a = 9; b = 19; break; case PK_RESTAURACJA: a = 7; b = 24; break; case PK_BAR: a = 11; b = 3; break; case PK_BILARD: a = 12; b = 3; break;
-    case PK_FRYZJER: a = 8; b = 19; break; case PK_PRALNIA: a = 7; b = 19; break; case PK_AUTA: a = 9; b = 19; break; case PK_WARSZTAT: a = 7; b = 19; break; case PK_BANK: a = 9; b = 16; break; case PK_WIDOWNIA: a = 13; b = 1; break; case PK_NAWA: a = 6; b = 21; break;
+    case PK_FRYZJER: a = 8; b = 19; break; case PK_PRALNIA: a = 7; b = 19; break; case PK_AUTA: a = 9; b = 19; break; case PK_WARSZTAT: a = 7; b = 19; break; case PK_BANK: a = 9; b = 16; break; case PK_WIDOWNIA: a = 13; b = 1; break; case PK_SALA: a = 16; b = 2; break; case PK_NAWA: a = 6; b = 21; break;
     case PK_MAGAZYN: case PK_FABRYKA: a = 6; b = 18; break; case PK_BIURO: case PK_ARCHIWUM: a = 8; b = 18; break; case PK_RECEPCJA: if (prog != PR_HOTEL && prog != PR_SZPITAL && prog != PR_POLICJA) { a = 8; b = 18; } break; case PK_KLASA: a = 7; b = 16; break; case PK_STODOLA: a = 5; b = 20; break; case PK_PALMY: a = 9; b = 18; break;
     case PK_LOBBY: if (prog != PR_HOTEL && prog != PR_SZPITAL && prog != PR_POLICJA) { a = 7; b = 20; } break; default: break;
   }
@@ -68,6 +68,7 @@ static int obsada(Pietro *F, Rola *R, int max) {
       case PK_SKLEP: case PK_ODZIEZ: case PK_PRALNIA: case PK_TARG:
         if (w->kind == SI_LADA) { if (!w->grp || F->P.r[w->room].x1 - F->P.r[w->room].x0 > 6) DODAJ(ktos(st, 2, t == PK_PRALNIA || (st & 1) ? 2 : 0), s, RO_LADA, 0, F->towar[w->room] == GD_PIEKARNIA + 1 && !w->grp ? "piekarz" : NULL); } else if (p < (w->kind == SI_STOI ? 34 : 16)) DODAJ(ktos(q, kl, 0), s, RO_GOSC, 1, NULL); break;
       case PK_FRYZJER: if (w->kind == SI_LADA || w->kind == SI_STOI) { if (w->kind == SI_LADA || p < 60) DODAJ(ktos(st, 2, 2), s, RO_LADA, 0, NULL); } else if (p < 45) DODAJ(ktos(q, kl, 0), s, RO_GOSC, 0, NULL); break;
+      case PK_SALA: if (w->grp >= 0x5000 && w->grp < 0x5100) { static const char *const OR_[5] = {"flapper", "muzyk", "muzyk", "muzyk", "muzyk"}; if (w->grp < 0x5005) DODAJ(ktos(st, 3, 2), s, RO_LADA, 0, OR_[w->grp - 0x5000]); break; } if (w->grp >= 0x5100) { if ((int)(lok_h(z, (unsigned)w->grp) % 100) < tlok + 15) DODAJ(ktos((q & ~1u) | (unsigned)(s & 1), 3, 0), s, RO_GOSC, 0, NULL); break; } /* fallthrough */
       case PK_RESTAURACJA: case PK_BAR: case PK_BILARD:
         if (w->kind == SI_LADA) DODAJ(ktos(st, 3, 2), s, RO_LADA, 0, "kelner"); else if (w->kind == SI_KUCHARZ) DODAJ(ktos(st, 1, 1), s, RO_PRACA, 0, "piekarz"); else if ((int)(lok_h(z, (unsigned)w->grp + 77u) % 100) < tlok + (t == PK_BAR ? 10 : 0) && p < 72) { Osoba o = ktos(q, kl, 0); if (o.job == J_KID) break; DODAJ(o, s, RO_GOSC, t != PK_RESTAURACJA, NULL); } break;
       case PK_BIURO: case PK_ARCHIWUM: case PK_BANK: if (w->kind == SI_LADA || p < 72) DODAJ(ktos(w->kind == SI_STOI ? q : st, kl, w->kind == SI_STOI ? 0 : 2), s, w->kind == SI_STOI ? RO_GOSC : RO_PRACA, w->kind == SI_STOI, NULL); break;
@@ -100,8 +101,9 @@ static void poza(Gosc *g, const Pietro *F) {
     else if (u % 5 == 0 && g->o.job != J_KID) { k = KL("read_paper"); pr = PR_PAPER; } else if (u % 5 == 1 && !g->o.sex && g->o.job != J_KID) { k = KL("smoke"); pr = PR_CIG; } else k = u % 5 == 2 ? KL("sit_cross") : u % 5 == 3 ? KL("sit_relax") : KL("sit_rest");
     people_in_act(g->ped, k, pr, 2); return;
   }
+  if (t == PK_SALA && w->grp >= 0x5000) { static const char *const TA[5] = {"dance1", "dance2", "dance3", "dance4", "dance5"}; k = w->grp == 0x5001 ? KL("piano") : w->grp == 0x5000 ? KL("happy") : w->grp < 0x5100 ? KL("violin") : human_clip(TA[(w->grp + (int)(u % 2)) % 5]); people_in_act(g->ped, k, w->grp > 0x5001 && w->grp < 0x5100 ? PR_VIOLIN : PR_NONE, 0); return; }
   if (w->kind == SI_KUCHARZ) k = u & 1 ? KL("soup") : KL("brew");
-  else if (w->kind == SI_LADA) { if (t == PK_BAR || t == PK_RESTAURACJA) k = KL("barkeep"); else if (t == PK_KLASA) k = KL("talk_teach"); else if (t == PK_NAWA) k = KL("pray"); else k = u % 3 == 0 ? KL("arms_cross") : u % 3 == 1 ? KL("idle_wait") : KL("hands_back"); }
+  else if (w->kind == SI_LADA) { if (t == PK_BAR || t == PK_RESTAURACJA || t == PK_SALA) k = KL("barkeep"); else if (t == PK_KLASA) k = KL("talk_teach"); else if (t == PK_NAWA) k = KL("pray"); else k = u % 3 == 0 ? KL("arms_cross") : u % 3 == 1 ? KL("idle_wait") : KL("hands_back"); }
   else if (t == PK_FABRYKA || t == PK_WARSZTAT) k = u % 3 == 0 ? KL("wrench") : u % 3 == 1 ? KL("hammer") : KL("bend_work");
   else if (t == PK_MAGAZYN || t == PK_STODOLA) { if (u % 3 == 0) { k = KL("clipboard"); pr = PR_CLIPBOARD; } else if (u % 3 == 1) { k = KL("broom"); pr = PR_BROOM; } else k = KL("idle_strong"); }
   else if (t == PK_FRYZJER) k = KL("shave"); else if (t == PK_BILARD) k = u & 1 ? KL("idle_hip") : KL("lean_rail"); else k = u % 4 == 0 ? KL("chin_think") : u % 4 == 1 ? KL("idle_look") : u % 4 == 2 ? KL("idle_wait2") : KL("hands_back");
@@ -109,7 +111,7 @@ static void poza(Gosc *g, const Pietro *F) {
 }
 static void postaw(Gosc *g, const Pietro *F, int skok) { /* położenie z mebla do świata */
   const LokSit *w = &F->sit[g->sit]; const CBld *b = lok_b(F->D); int si = w->kind == SI_KRZESLO || w->kind == SI_KANAPA; g->x = w->x; g->z = w->z; g->yaw = w->yaw;
-  float x, z; lok_wsp(F->D, w->x, w->z, &x, &z); g->y = b->y + F->P.y + (si ? w->h - 0.24f : w->kind == SI_LOZKO ? w->h : 0); people_rail_set(g->ped, v3(x, g->y, z), b->yaw + w->yaw, si ? 2 : 0, skok);
+  float x, z; lok_wsp(F->D, w->x, w->z, &x, &z); g->y = b->y + F->P.y + (si ? w->h - 0.24f : w->kind == SI_LOZKO || w->kind == SI_LADA ? w->h : 0); people_rail_set(g->ped, v3(x, g->y, z), b->yaw + w->yaw, si ? 2 : 0, skok);
 }
 static void zwolnij(Gosc *g) { if (g->ped >= 0 && people_rail_ok(g->ped)) people_rail_free(g->ped, 0); g->ped = -1; g->D = NULL; }
 static int zajete(const Dom *D, int f, int sit) { for (int i = 0; i < ngs; i++) if (gs[i].D == D && gs[i].f == f && (gs[i].st == GS_IDZIE ? gs[i].cel : gs[i].sit) == sit) return 1; return 0; }
@@ -179,13 +181,13 @@ static int ustap(const Dom *D, int tu) {
   zwolnij(g); return 1;
 }
 void lok_ludzie_update(float dt) {
-  int zyje = 0; for (int i = 0; i < ngs; i++) zyje += gs[i].D != NULL; int limit = g_pedBudget / 2; if (limit > NG) limit = NG; if (limit < 8) limit = 8; static int krok_; krok_++;
+  int zyje = 0; for (int i = 0; i < ngs; i++) zyje += gs[i].D != NULL; int limit = g_pedBudget / 2; if (Lk.in >= 0) limit = g_pedBudget * 4 / 5; /* gracz w środku: ulica oddaje ludzi sali */ if (limit > NG) limit = NG; if (limit < 8) limit = 8; static int krok_; krok_++;
   for (int i = 0; i < NPIE; i++) { /* zapełnianie pięter */
     Pietro *F = Lk.pie[i]; if (!F) continue; int ok = F->D && F->gotowe && widac(F->D, F->f);
     if (!ok) { if (Ob[i].D && (!F->D || !F->gotowe || Ob[i].D != F->D || Ob[i].b != F->D->b || F->D->dist > 27 || (Lk.in >= 0 && &Lk.dom[Lk.in] != F->D))) { for (int k = 0; k < ngs; k++) if (gs[k].D == Ob[i].D && gs[k].f == Ob[i].f) zwolnij(&gs[k]); Ob[i].D = NULL; } continue; }
     if (Ob[i].D != F->D || Ob[i].f != F->f || Ob[i].b != F->D->b) { if (Ob[i].D) for (int k = 0; k < ngs; k++) if (gs[k].D == Ob[i].D && gs[k].f == Ob[i].f) zwolnij(&gs[k]); Ob[i].D = F->D; Ob[i].f = F->f; Ob[i].b = F->D->b; Ob[i].godz = godz(); Ob[i].i = 0; Ob[i].n = obsada(F, Ob[i].r, 40); }
     if (Ob[i].i < Ob[i].n && zyje >= limit) { int tu = Lk.in >= 0 && &Lk.dom[Lk.in] == F->D && Lk.inf == F->f; while (ustap(F->D, tu)) { zyje--; if (!g_headless || limit - zyje >= Ob[i].n - Ob[i].i) break; } }
-    if (Ob[i].i < Ob[i].n && zyje < limit && (g_headless || krok_ % 3 == 0)) { do { nowy(F, &Ob[i].r[Ob[i].i++]); zyje++; } while (g_headless && Ob[i].i < Ob[i].n && zyje < limit); }
+    if (Ob[i].i < Ob[i].n && zyje < limit && (g_headless || krok_ % 3 == 0)) { do { if (!nowy(F, &Ob[i].r[Ob[i].i])) break; /* brak miejsca: spróbuje później, nikt nie wypada z listy */ Ob[i].i++; zyje++; } while (g_headless && Ob[i].i < Ob[i].n && zyje < limit); }
     if (Ob[i].godz != godz() && Ob[i].i >= Ob[i].n) { /* nowa godzina: kto ma wyjść, wychodzi, na wolne miejsca przychodzą inni */
       Ob[i].godz = godz(); static Rola R[40]; int n = obsada(F, R, 40), tu = Lk.in >= 0 && &Lk.dom[Lk.in] == F->D;
       if (!tu) { for (int k = 0; k < ngs; k++) if (gs[k].D == F->D && gs[k].f == F->f) zwolnij(&gs[k]); memcpy(Ob[i].r, R, sizeof R); Ob[i].n = n; Ob[i].i = 0; }
@@ -203,7 +205,7 @@ void lok_ludzie_update(float dt) {
     if ((g->t -= dt) > 0 || drogi) continue; g->t = 25 + (float)(lok_h(g->o.seed, (unsigned)W.time) % 500) * 0.1f;
     if (g->nog) { g->nog = 0; drogi = 1; if (rusz(g, F, g->cel)) continue; }
     if (g->st == GS_SPI || g->rola == RO_LADA || g->rola == RO_CHORY || g->rola == RO_GLINA) { if (g->rola == RO_LADA) poza(g, F); continue; }
-    const LokSit *w = &F->sit[g->sit]; int t = F->P.r[w->room].type; unsigned u = lok_h(g->o.seed, (unsigned)W.time); if (t == PK_WIDOWNIA || t == PK_NAWA || t == PK_KLASA || t == PK_CELA) continue; if (u % 3 == 0) { poza(g, F); continue; }
+    const LokSit *w = &F->sit[g->sit]; int t = F->P.r[w->room].type; unsigned u = lok_h(g->o.seed, (unsigned)W.time); if (t == PK_WIDOWNIA || t == PK_NAWA || t == PK_KLASA || t == PK_CELA) continue; if (w->grp >= 0x5100 && t == PK_SALA && u % 3) continue; if (u % 3 == 0) { poza(g, F); continue; }
     if (g->rola == RO_GOSC && u % 5 == 1 && t != PK_RESTAURACJA) { drogi = 1; if (rusz(g, F, -2)) continue; }
     int c = -1, m = 0; for (int s = 0; s < F->nsit; s++) { const LokSit *q = &F->sit[s]; if (s == g->sit || lok_nr(F, q->room) != lok_nr(F, w->room) || q->kind == SI_LOZKO || q->kind == SI_LADA || (q->kind == SI_KUCHARZ && (!g->o.sex || g->o.job == J_KID)) || zajete(F->D, F->f, s)) continue; if (g->rola != RO_DOM && q->room != w->room) continue; if (g->rola == RO_PRACA && q->kind != w->kind) continue; if (lok_h(u, (unsigned)s) % (unsigned)++m == 0) c = s; }
     if (c >= 0) { drogi = 1; rusz(g, F, c); }

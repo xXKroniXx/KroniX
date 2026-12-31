@@ -54,6 +54,42 @@ float kxpa_dist_kind(const KxPaths *w, float x, float z, float maxd, int kind) {
   return best;
 }
 
+/* ---------------------------------------------------------------- spacer po sieci */
+static float osd(const KxpaPath *p, int i, float x, float z, float *t) { const float *a = p->p[i], *b = p->p[i + 1]; float dx = b[0] - a[0], dz = b[1] - a[1], L = hypotf(dx, dz), q = L > 1e-5f ? ((x - a[0]) * dx + (z - a[1]) * dz) / L : 0; q = q < 0 ? 0 : q > L ? L : q; *t = q; return L > 1e-5f ? hypotf(x - a[0] - dx * q / L, z - a[1] - dz * q / L) : hypotf(x - a[0], z - a[1]); }
+int kxpa_go_at(const KxPaths *w, float x, float z, float maxd, KxpaGo *g) {
+  float best = maxd; int ok = 0; if (!w->head) return 0; float fx = x - w->x0, fz = z - w->z0; if (fx < -maxd || fz < -maxd || fx > w->cw * w->cell + maxd || fz > w->ch * w->cell + maxd) return 0;
+  int i0 = ci((fx - maxd) / w->cell, w->cw), i1 = ci((fx + maxd) / w->cell, w->cw), j0 = ci((fz - maxd) / w->cell, w->ch), j1 = ci((fz + maxd) / w->cell, w->ch);
+  for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) for (int k = w->head[j * w->cw + i]; k >= 0; k = w->next[k]) { const KxpaPath *p = &w->path[w->seg[k].path]; if (p->n < 2) continue; float t, d = osd(p, w->seg[k].i, x, z, &t); if (d < best) { best = d; *g = (KxpaGo){w->seg[k].path, w->seg[k].i, t, 0, 1}; ok = 1; } }
+  return ok;
+}
+/* skrzyżowanie: inne alejki, których oś mija ten punkt; oba kierunki, byle nie w ścianę */
+static int skret(const KxPaths *w, KxpaGo *g, float x, float z, int koniec, unsigned los) {
+  KxpaGo o[12]; int n = 0; int c0 = ci((x - w->x0) / w->cell, w->cw), c1 = ci((z - w->z0) / w->cell, w->ch);
+  for (int k = w->head[c1 * w->cw + c0]; k >= 0 && n < 12; k = w->next[k]) {
+    int q = w->seg[k].path, i = w->seg[k].i; const KxpaPath *p = &w->path[q]; if (p->n < 2) continue; float t, d = osd(p, i, x, z, &t), L = hypotf(p->p[i + 1][0] - p->p[i][0], p->p[i + 1][1] - p->p[i][1]);
+    if (q == g->path && (!koniec || abs(i - g->i) < 2)) continue; if (d > (koniec ? p->hw + w->path[g->path].hw + 0.3f : 0.55f)) continue;
+    for (int e = -1; e <= 1; e += 2) { if ((e > 0 ? L - t : t) < 0.8f && (e > 0 ? i + 2 >= p->n : i == 0)) continue; if (n < 12) o[n++] = (KxpaGo){(short)q, (short)i, t, 0, (signed char)e}; }
+  }
+  if (!n) return 0; *g = o[los % (unsigned)n]; return 1;
+}
+int kxpa_go(const KxPaths *w, KxpaGo *g, float ds, unsigned los) {
+  int z = 0; if (g->path < 0 || g->path >= w->npath) return 0;
+  while (ds > 0) {
+    float s = ds > 1 ? 1 : ds; ds -= s; const KxpaPath *p = &w->path[g->path]; const float *a = p->p[g->i], *b = p->p[g->i + 1]; float L = hypotf(b[0] - a[0], b[1] - a[1]), od0 = g->od; g->t += s * g->dir; g->od += s;
+    if (g->t > L || g->t < 0) { int j = g->i + g->dir; float r = g->t > L ? g->t - L : -g->t;
+      if (j < 0 || j > p->n - 2) { const float *e = g->dir > 0 ? b : a; if (!skret(w, g, e[0], e[1], 1, los)) { g->t = g->dir > 0 ? L : 0; g->dir = (signed char)-g->dir; g->od = 0; z = 1; } los = los * 1103515245u + 12345u; continue; }
+      g->i = (short)j; const float *c = p->p[j], *d = p->p[j + 1]; float M = hypotf(d[0] - c[0], d[1] - c[1]); g->t = g->dir > 0 ? (r > M ? M : r) : (r > M ? 0 : M - r); continue; }
+    if (g->od > 6 && (int)od0 != (int)g->od) { los = los * 1103515245u + 12345u; float k = L > 1e-5f ? g->t / L : 0; if ((los >> 16) % 100 < 40) skret(w, g, a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, 0, los >> 5); }
+  }
+  return z;
+}
+void kxpa_go_pos(const KxPaths *w, const KxpaGo *g, float lane, float *x, float *z) {
+  const KxpaPath *p = &w->path[g->path]; const float *a = p->p[g->i], *b = p->p[g->i + 1]; float dx = b[0] - a[0], dz = b[1] - a[1], L = hypotf(dx, dz); if (L < 1e-5f) { *x = a[0]; *z = a[1]; return; } dx /= L; dz /= L;
+  float o = lane * p->hw * g->dir, cx = a[0] + dx * g->t, cz = a[1] + dz * g->t, st = o < 0 || (o == 0 && g->dir < 0) ? -1.0f : 1.0f;
+  for (int i = 0; i < w->nom; i++) { float ex = cx - w->om[i][0], ez = cz - w->om[i][1], R = w->om[i][2] + fabsf(o); if (ex * ex + ez * ez > R * R) continue; float s = ex * dx + ez * dz, n = -ex * dz + ez * dx, q = sqrtf(fmaxf(R * R - s * s, 0)) * st - n; if (q * st > o * st) o = q; } /* po łuku wokół przeszkody, każdy swoją stroną */
+  *x = cx - dz * o; *z = cz + dx * o;
+}
+
 /* ---------------------------------------------------------------- podział na nawierzchnie z ostrym brzegiem */
 typedef struct { float x, z, f[KXPA_NK + 1]; } AV; /* f[k]: odległość od nawierzchni k; ostatnie: granica (dodatnia = wolno) */
 static AV alerp(const AV *a, const AV *b, float t) { AV r; r.x = a->x + (b->x - a->x) * t; r.z = a->z + (b->z - a->z) * t; for (int k = 0; k <= KXPA_NK; k++) r.f[k] = a->f[k] + (b->f[k] - a->f[k]) * t; return r; }

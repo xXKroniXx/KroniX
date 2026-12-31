@@ -119,7 +119,7 @@ typedef struct {
 enum { BS_TENEMENT, BS_TWOFLAT, BS_BUNGALOW, BS_COMMERCIAL, BS_OFFICE, BS_DECO, BS_WAREHOUSE, BS_FACTORY, BS_SHED, BS_CIVIC, BS_THEATRE, BS_CHURCH, BS_GAS, BS_HOUSE, BS_HOTEL, BS_DEPOT,
        BS_SHOWROOM, BS_POLICE, BS_HOSPITAL, BS_GARAGE, BS_BANK, /* style budynków (ta sama kolejność co S_* w town_bld.c i STYLE w tools/mapa/dzielnice.py) */
        BS_ROWHOUSE, BS_MANSION, BS_VILLA, BS_COTTAGE, BS_FARMHOUSE, BS_BARN, BS_CABIN, BS_COURT, BS_SKY, BS_MARKET, BS_DINER, BS_SCHOOL, BS_ELEVATOR, BS_STADIUM, BS_GLASSHOUSE, BS_PAVILION,
-       BS_LIGHTHOUSE, BS_BOATHOUSE, BS_CHAPEL };
+       BS_LIGHTHOUSE, BS_BOATHOUSE, BS_CHAPEL, BS_RESORT /* biały dom nad wodą: restauracja, sala taneczna, kąpielisko */ };
 typedef struct { short p0, n; } CRail;
 typedef struct { float x, z; u8 rail; char name[24]; } CStation;
 typedef struct { u8 kind; float x, z, yaw, s; } CDeco;

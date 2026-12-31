@@ -63,6 +63,7 @@ int miasto_load(void) {
   s = sek(raw, rl, "NDZI"); m->nzone = s.n / 4; m->zone = (MZone *)kopia(s);
   s = sek(raw, rl, "PARK"); m->npark = s.n / 28; m->park = (MPark *)kopia(s);
   s = sek(raw, rl, "PLAC"); m->nplac = s.n / 24; m->plac = (MPlac *)kopia(s);
+  s = sek(raw, rl, "PROM"); m->nprom = s.n / 8; m->prom = (MAleja *)kopia(s); m->promp = kopia(sek(raw, rl, "PROP"));
   s = sek(raw, rl, "ALEJ"); m->nal = s.n / 8; m->al = (MAleja *)kopia(s); m->alp = kopia(sek(raw, rl, "ALEP")); s = sek(raw, rl, "DRZE"); m->ndrz = s.n / 6; m->drz = (MDrzewo *)kopia(s);
   s = sek(raw, rl, "MIEJ"); m->npl = s.n / 20; m->pl = (MPlace *)kopia(s);
   s = sek(raw, rl, "MURY"); m->nwrun = s.n / 8; m->wrun = kopia(s); m->wall = kopia(sek(raw, rl, "MURP"));
@@ -151,7 +152,10 @@ static int base_char(float x, float z) { /* podłoże pod domami i ulicami */
   }
 }
 static MSurf surf(int c, float x, float z) {
-  if (c == '.' || c == ',' || c == 'U' || c == '+' || c == '*' || c == 'x') c = base_char(x, z);
+  if (c == '.' || c == ',' || c == 'U' || c == '+' || c == '*' || c == 'x') { /* pod skrajem chodnika i pod ścianą leży to, co obok: trawnik skweru dochodzi do samych płyt i do muru */
+    int d = base_char(x, z), ix = (int)x, iz = (int)z; if (d == 'o' && c != 'x') for (int k = 0; k < 24; k++) { static const signed char S_[24][2] = {{1,0},{-1,0},{0,1},{0,-1},{1,1},{-1,1},{1,-1},{-1,-1},{2,0},{-2,0},{0,2},{0,-2},{2,1},{-2,1},{2,-1},{-2,-1},{1,2},{-1,2},{1,-2},{-1,-2},{2,2},{-2,2},{2,-2},{-2,-2}}; int n = tl(ix + S_[k][0], iz + S_[k][1]); if (n == 'o') break; if (n == '"') { d = n; break; } }
+    c = d;
+  }
   if (c == '~') c = kxwa_big(x, z) ? 'v' : '/';
   switch (c) {
     case '"': return (MSurf){L_GRASS, 0xFFF4F6E8};

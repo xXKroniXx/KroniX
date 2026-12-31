@@ -2,6 +2,7 @@
  * a fontanny, muszle, pergole i klomby są działkami z place.c. */
 #include "miasto.h"
 #include "kx_prof.h"
+int city_tile(int x, int z);
 
 static KxPaths Al; static KxpaPath *Pt; static const Miasto *dla; static int *gl, *nast, dw; static float (*Dp)[2]; static int nPt, nDp, cPt, cDp;
 #define DK 24
@@ -18,6 +19,22 @@ const KxPaths *pk_paths(void) {
   kxpa_init(&Al, Pt, nPt, 16);
   for (int i = 0; i < dw * dw; i++) gl[i] = -1; for (int i = 0; i < Mi->ndrz; i++) { int c = Mi->drz[i].z / 16 / DK * dw + Mi->drz[i].x / 16 / DK; nast[i] = gl[c]; gl[c] = i; }
   return &Al;
+}
+static int przejdzie(float ax, float az, float bx, float bz, float hw) { /* spacerowicz mieści się na całej szerokości tego odcinka, żaden dom na niego nie wchodzi */
+  float dx = bx - ax, dz = bz - az, L = hypotf(dx, dz); int n = (int)(L / 0.45f) + 1; if (L < 1e-4f) return 1; float nx = -dz / L * (hw * 0.92f + 0.22f), nz = dx / L * (hw * 0.92f + 0.22f);
+  for (int i = 0; i <= n; i++) { float x = ax + dx * i / n, z = az + dz * i / n; for (int e = -1; e <= 1; e++) if (city_tile((int)floorf(x + nx * e), (int)floorf(z + nz * e)) == 'U') return 0; }
+  return 1;
+}
+const KxPaths *pk_spacer(void) { /* kopia sieci alejek i promenad pocięta tam, gdzie wchodzi na nią mur; za krótkie kawałki odpadają */
+  static KxPaths S_; static KxpaPath *q; static float (*sp)[2]; static const Miasto *kto; const KxPaths *a = pk_paths(); if (!a || !Mi) return NULL; if (kto == Mi) return &S_;
+  kxpa_free(&S_); free(q); free(sp); kto = Mi; int np = 0, m = 0, k = 0, p0 = 0, nsrc = nPt + Mi->nprom; for (int i = 0; i < nPt; i++) np += Pt[i].n; for (int i = 0; i < Mi->nprom; i++) np += Mi->prom[i].n;
+  q = (KxpaPath *)malloc(sizeof *q * (size_t)(np + 1)); sp = (float (*)[2])malloc(sizeof *sp * (size_t)(np + 1)); if (!q || !sp) { free(q); free(sp); q = NULL; sp = NULL; memset(&S_, 0, sizeof S_); return &S_; }
+  for (int i = 0; i < nsrc; i++) {
+    KxpaPath t = i < nPt ? Pt[i] : (KxpaPath){(const float (*)[2])(Mi->promp + p0), Mi->prom[i - nPt].n, Mi->prom[i - nPt].naw, Mi->prom[i - nPt].hw, 0}; if (i >= nPt) p0 += t.n; else if (i >= Mi->nal) { if (t.hw > 2) continue; if (t.hw > 1.2f) t.hw = 0.35f; } /* widownia przed muszlą to nie droga, a pod pergolą po bokach stoją ławki */
+    for (int s = 0; s + 1 < t.n;) { int e = s; float L = 0; while (e + 1 < t.n && przejdzie(t.p[e][0], t.p[e][1], t.p[e + 1][0], t.p[e + 1][1], t.hw)) { L += hypotf(t.p[e + 1][0] - t.p[e][0], t.p[e + 1][1] - t.p[e][1]); e++; }
+      if (e > s && L > (i < Mi->nal || i >= nPt ? 4 : 12)) { q[m] = t; q[m].p = (const float (*)[2])(sp + k); q[m++].n = e - s + 1; memcpy(sp + k, t.p + s, sizeof *sp * (size_t)(e - s + 1)); k += e - s + 1; } s = e > s ? e : s + 1; }
+  }
+  kxpa_init(&S_, q, m, 16); static float om[400][3]; S_.om = (const float (*)[3])om; S_.nom = pl_srodki(om, 400); return &S_;
 }
 float pk_path(float x, float z) { const KxPaths *a = pk_paths(); return a && a->head ? kxpa_dist(a, x, z, 3, NULL) : 3; }
 

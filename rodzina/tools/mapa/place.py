@@ -5,15 +5,17 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 import dzielnice as dz
+import miejsca
 
-RODZAJE = 'ZAGRODY BOCZNICA DRZEWO WEGIEL ZLOM OGRODKI BOISKO PRANIE RUINA UGOR CIEZAROWKI SKLAD BUDY PLACZABAW GARAZE SKWER BUDOWA KORT SAD RONDO MUSZLA PERGOLA OGROD POMOST'.split()
+RODZAJE = 'ZAGRODY BOCZNICA DRZEWO WEGIEL ZLOM OGRODKI BOISKO PRANIE RUINA UGOR CIEZAROWKI SKLAD BUDY PLACZABAW GARAZE SKWER BUDOWA KORT SAD RONDO MUSZLA PERGOLA OGROD POMOST MPLAC MPASAZ TARG NABRZEZE LODZIE LUNAPARK TARAS CYPEL CMENTARZ PLOT GOLF PLAZA'.split()
 PL = {n: i for i, n in enumerate(RODZAJE)}
 #            rodzaj: (najmniejsza szerokość, głębokość, największa szerokość, głębokość, podłoże: znak kafla)
 WYM = {'ZAGRODY': (14, 12, 48, 40, 'l'), 'BOCZNICA': (30, 9, 64, 30, '/'), 'DRZEWO': (12, 9, 30, 26, 'l'), 'WEGIEL': (11, 9, 26, 24, 'l'), 'ZLOM': (10, 8, 28, 26, 'l'),
        'OGRODKI': (8, 7, 26, 24, '"'), 'BOISKO': (19, 19, 34, 32, '"'), 'PRANIE': (6, 6, 16, 14, 'l'), 'RUINA': (7, 8, 14, 18, 'l'), 'UGOR': (6, 6, 40, 40, ';'),
        'CIEZAROWKI': (14, 11, 32, 26, 'c'), 'SKLAD': (8, 7, 34, 30, 'l'), 'BUDY': (10, 9, 34, 30, 'l'), 'PLACZABAW': (9, 9, 15, 13, 'l'), 'GARAZE': (9, 6, 26, 9, 'l'),
        'SKWER': (9, 9, 34, 30, '"'), 'BUDOWA': (12, 12, 24, 22, 'l'), 'KORT': (11, 19, 26, 26, '"'), 'SAD': (9, 9, 30, 28, '"'),
-       'RONDO': (9, 9, 19, 19, '/'), 'MUSZLA': (15, 13, 20, 17, '/'), 'PERGOLA': (9, 5, 16, 5, '/'), 'OGROD': (17, 13, 22, 24, '"'), 'POMOST': (9, 9, 9, 9, '"')}  # ostatnie tylko w parkach (parki.py)
+       'RONDO': (9, 9, 19, 19, '/'), 'MUSZLA': (15, 13, 20, 17, '/'), 'PERGOLA': (9, 5, 16, 5, '/'), 'OGROD': (17, 13, 22, 24, '"'), 'POMOST': (9, 9, 9, 9, '"'),  # od RONDA tylko w parkach (parki.py)
+       'MPLAC': (20, 40, 24, 48, '='), 'MPASAZ': (14, 5, 40, 10, '='), 'TARG': (16, 9, 60, 40, ':'), 'NABRZEZE': (12, 5, 40, 14, ':'), 'LODZIE': (9, 9, 14, 12, '='), 'LUNAPARK': (56, 32, 56, 32, '='), 'TARAS': (9, 5, 24, 24, '='), 'CYPEL': (18, 32, 18, 32, '='), 'CMENTARZ': (12, 8, 40, 40, None), 'PLOT': (4, 1, 200, 2, None), 'GOLF': (8, 8, 40, 90, None), 'PLAZA': (20, 8, 60, 16, None)}  # molo.c: stawiane ręcznie (miejsca.PLAC_WPROST)
 BIEDNE = [(3, 'UGOR'), (3, 'PRANIE'), (2, 'RUINA'), (2, 'BOISKO'), (2, 'PLACZABAW'), (2, 'OGRODKI'), (2, 'GARAZE'), (1, 'SKLAD')]
 ZWYKLE = [(3, 'OGRODKI'), (2, 'BOISKO'), (2, 'PLACZABAW'), (2, 'SAD'), (2, 'GARAZE'), (1, 'UGOR'), (1, 'SKWER'), (1, 'PRANIE')]
 MIX = {'loop': [(3, 'SKWER'), (2, 'BUDOWA'), (1, 'CIEZAROWKI')], 'obrzeze': [(3, 'SKWER'), (2, 'BUDOWA'), (2, 'CIEZAROWKI'), (1, 'UGOR')], 'rivernorth': [(3, 'CIEZAROWKI'), (3, 'SKLAD'), (2, 'DRZEWO'), (1, 'BUDOWA'), (1, 'UGOR')],
@@ -23,7 +25,7 @@ MIX = {'loop': [(3, 'SKWER'), (2, 'BUDOWA'), (1, 'CIEZAROWKI')], 'obrzeze': [(3,
        'fabryki': [(4, 'SKLAD'), (3, 'DRZEWO'), (3, 'WEGIEL'), (3, 'BOCZNICA'), (2, 'ZLOM'), (2, 'CIEZAROWKI'), (2, 'UGOR')], 'huta': [(4, 'WEGIEL'), (4, 'SKLAD'), (3, 'BOCZNICA'), (2, 'ZLOM')],
        'rzeznie': [(9, 'ZAGRODY'), (2, 'BOCZNICA'), (1, 'CIEZAROWKI'), (1, 'SKLAD')]}
 DOMY = {dz.ST[n] for n in ('TENEMENT', 'TWOFLAT', 'BUNGALOW', 'HOUSE', 'ROWHOUSE', 'MANSION', 'VILLA', 'COTTAGE', 'COURT')}
-BEZ = [(1560, 0, 2320, 250), (1290, 210, 1530, 480), (2066, 256, 2198, 556), (1078, 748, 1182, 892), (968, 1303, 1064, 1482), (2152, 1170, 2214, 1700), (2206, 1100, 2300, 1700), (2136, 2138, 2270, 2370), (2226, 1700, 2300, 2130),
+BEZ = [(2236, 1000, 2456, 1076), (1560, 0, 2320, 250), (1290, 210, 1530, 480), (2066, 256, 2198, 556), (1078, 748, 1182, 892), (968, 1303, 1064, 1482), (2152, 1170, 2214, 1700), (2206, 1100, 2300, 1700), (2136, 2138, 2270, 2370), (2226, 1700, 2300, 2130),
        (566, 1966, 956, 2376), (1950 - 62, 2426 - 34, 1950 + 62, 2426 + 34)]  # parki, plaże, lotnisko, wesołe miasteczko
 
 
@@ -50,6 +52,14 @@ def znajdz(D, W, H, log=print):
     dom = I[dz_, dx_]
     _, (uz_, ux_) = nd.distance_transform_edt(D.wk > 0, return_indices=True)
     D.plac = []
+    for k, x, z, w, d, fr, r, kafel in miejsca.PLAC_WPROST:
+        n = np.array({'N': (0, -1), 'S': (0, 1), 'W': (-1, 0), 'E': (1, 0)}[fr], float)
+        px, pz = D.siatka(x, z, w, d, n, 0.0)
+        kol = int((D.id[(pz * D.K).astype(int), (px * D.K).astype(int)] > 0).sum())
+        if kol > 60:
+            log('UWAGA działka %s (%d, %d) wchodzi na domy (%d)' % (k, x, z, kol))
+        D.plac.append(dict(x=float(x), z=float(z), w=float(w), d=float(d), n=n, k=k, h=(int(x * 7) * 31 + int(z * 5)) % 65536, r=r, kafel=kafel))
+        D.zajmij(x, z, w, d, n, -7000 - len(D.plac))
     ost = []
 
     def sprawdz(c, u, n, a0, a1, b0, b1):

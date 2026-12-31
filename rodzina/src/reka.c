@@ -121,6 +121,13 @@ void hand_props_build(void) {
         for (int i = 0; i < 11; i++) { float a = i * 2.399f, r = 0.011f * sqrtf((float)i); mb_paint(0xFF3E6A30, L_WHITE); mb_sphere(&b, v3(sinf(a) * r * 1.1f, 0.066f, cosf(a) * r * 1.1f), 0.010f, 0.008f, 0.010f, 6); mb_paint(KW[i % 4], L_WHITE); mb_sphere(&b, v3(sinf(a) * r, 0.080f + 0.006f * (i % 3), cosf(a) * r), 0.0105f, 0.0090f, 0.0105f, 8); }
         break;
       }
+      case PR_WEDKA: { /* wędka wzdłuż +z od dłoni, kołowrotek, żyłka od szczytówki do wody (dłoń trzyma ją zawsze pod tym samym kątem) */
+        mb_paint(0xFFC89A60, L_WOOD); V3 a = v3(0, 0, -0.16f), q = v3(0, 0, 0.10f); mb_beam(&b, a, q, 0.011f); mb_paint(0xFF7A4A28, L_WOOD); V3 v = q; for (int k = 1; k <= 8; k++) { float t = k / 8.0f; V3 w = v3(0, -0.10f * t * t, 0.10f + 1.35f * t); mb_beam(&b, v, w, 0.0062f - 0.0045f * t); v = w; }
+        mb_paint(0xFF9AA0A6, L_METAL); mb_cyl_x(&b, v3(0, -0.028f, 0.13f), 0.020f, 0.028f, 10, 3); mb_paint(0xFFE8E4DC, L_CLOTH); mb_wire(&b, v, v3(0, -1.55f, 0.55f), 0.0016f); break; }
+      case PR_PALKA: /* kij baseballowy wzdłuż +z, początek między dłońmi */
+        mb_paint(0xFFC89A5E, L_WOOD_LIGHT); mb_cyl_z(&b, v3(0, 0, -0.062f), 0.0125f, 0.010f, 10, 3); for (int k = 0; k < 7; k++) { static const float RR[8] = {0.0070f, 0.0072f, 0.0085f, 0.0110f, 0.0145f, 0.0172f, 0.0180f, 0.0165f}; float z0 = -0.058f + k * 0.072f, z1 = z0 + 0.072f; for (int i = 0; i < 10; i++) { float a = i * 0.6283f, c = a + 0.6283f; mb_quad_world(&b, v3(sinf(a) * RR[k], cosf(a) * RR[k], z0), v3(sinf(c) * RR[k], cosf(c) * RR[k], z0), v3(sinf(c) * RR[k + 1], cosf(c) * RR[k + 1], z1), v3(sinf(a) * RR[k + 1], cosf(a) * RR[k + 1], z1)); } } mb_sphere(&b, v3(0, 0, 0.446f), 0.0165f, 0.0165f, 0.010f, 10); break;
+      case PR_KIJ: /* kij golfowy wzdłuż +z: skórzany uchwyt, stalowy trzonek, główka */
+        mb_paint(0xFF3A2A22, L_LEATHER); mb_cyl_z(&b, v3(0, 0, 0), 0.0068f, 0.14f, 8, 3); mb_paint(0xFFB8B4AC, L_CHROME); mb_cyl_z(&b, v3(0, 0, 0.26f), 0.0036f, 0.40f, 7, 0); mb_paint(0xFF7A4A2A, L_CARPAINT); mb_sphere(&b, v3(0.018f, 0, 0.462f), 0.030f, 0.017f, 0.015f, 10); break;
       case PR_APPLE: mb_paint(0xFFB02A22, L_WHITE); mb_sphere(&b, v3(0, 0, 0), 0.019f, 0.017f, 0.019f, 12); mb_paint(0xFF4A3018, L_WOOD); cylv(&b, v3(0, 0.014f, 0), 0.0012f, 0.0010f, 0.011f, 5); break;
       case PR_COUNT: mb_paint(0xFF5A3420, L_WOOD); mb_cyl_z(&b, v3(0, 0, 0.15f), 0.0028f, 0.40f, 6, 3); mb_paint(0xFFE8E0D0, L_CLOTH); mb_box(&b, v3(-0.002f, -0.010f, -0.04f), v3(0.002f, -0.008f, 0.34f)); break;
     }
@@ -180,6 +187,10 @@ void hand_prop_place(int prop, const PropAt *a, PropHold *h, M4 *m) {
     case PR_LETTER: { V3 f = v3norm(v3(-0.15f, 0.62f, 1)); m[0] = basis(v3add(a->pinch[0], v3mul(f, 0.018f)), f, up); h[0].pose = PH_PINCH; break; }
     case PR_BATON: { V3 d = v3norm(v3add(v3add(v3mul(dr, 0.55f), v3mul(fw, 0.75f)), v3(0, 0.25f, 0))); m[0] = basis(hr, d, up); BAR(1, hr, d, 0.0112f, 0.8f); h[1].pose = PH_DIAG; break; } /* przedłuża przedramię, lekko uniesiona */
     case PR_TORCH: { hr.y = fminf(hr.y, a->neck.y - 0.30f); hr.z *= 0.85f; /* przy biodrze, przedramię lekko w dół */ V3 d = v3norm(v3add(fw, v3add(v3mul(dr, 0.45f), v3(0, -0.10f, 0)))); m[0] = basis(hr, d, up); BAR(1, hr, d, 0.0115f, 1); h[1].pose = PH_DIAG; break; }
+    case PR_PALKA: case PR_KIJ: { /* obie dłonie jedna za drugą, prawa bliżej końca */
+      V3 d = v3sub(a->palm[1], a->palm[0]), c = v3mul(v3add(a->palm[0], a->palm[1]), 0.5f); if (v3len(d) < 0.02f) d = v3add(up, fw); d = v3norm(v3add(v3norm(d), v3mul(v3cross(rt, dr), 0.25f))); m[0] = basis(c, d, fabsf(d.y) > 0.9f ? fw : up);
+      for (int k = 0; k < 2; k++) BAR(k, v3add(c, v3mul(d, k ? 0.024f : -0.024f)), d, prop == PR_KIJ ? 0.0068f : 0.0074f, 0); break; }
+    case PR_WEDKA: { hr.y = fminf(hr.y, a->neck.y - 0.26f); V3 d = v3norm(v3add(fw, v3(0, 0.42f, 0))); m[0] = basis(hr, d, up); BAR(1, hr, d, 0.0112f, 1); break; }
     case PR_WHISTLE: m[0] = basis(a->pinch[1], fw, up); h[1].pose = PH_PINCH; break;
     case PR_HAT: m[0] = basis(v3add(a->pinch[1], v3mul(rt, 0.088f)), fw, up); h[1].pose = PH_PINCH; break; /* za rondo */
     case PR_APPLE: m[0] = basis(v3add(hr, v3mul(dr, 0.02f)), fw, up); h[1].pose = PH_CRADLE; break;
