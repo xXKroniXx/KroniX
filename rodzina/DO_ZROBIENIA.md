@@ -140,7 +140,10 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
 - [x] **Mieszkanie wujka (2.9.5):** ósme piętro przy Astor Street, trzynaście pokoi, każdy mebel ustawiony ręcznie. Widok na jezioro z lunetą, gramofon, kominek, elektryczna lodówka, malowane obrazy,
       a w ścianie z książkami regał, który się odsuwa, i barek za nim.
       Przy okazji w całym mieście ścianki działowe omijają okna (zostało 2 %, tam gdzie stoją klatki schodowe).
-- [ ] **Mieszkanie matki:** stół, sześć krzeseł, zegary, maszyna do szycia, pokój bohatera.
+- [x] **Mieszkanie matki (2.9.5).** Życzenie z testów: „tylko mieszkanie matki ma być z tych biedniejszych”, „8 stojących zegarów brzmi dziwnie dużo xD”.
+      Czynszówka przy Polk Street, trzecie piętro. Odrapany tynk, surowe deski, meble z drugiej ręki i ze skrzynek, gołe żarówki. Kuchnia ze stołem i sześcioma krzesłami,
+      piec na węgiel, blaszana wanna, lodówka na lód, pranie na sznurze, trzy zegary po ojcu. Pokój od ulicy z maszyną do szycia, stołem do krojenia i łóżkiem matki
+      za zasłoną, pokój Tessy z biurkiem z desek, pokój braci z łóżkiem Vincenta pod oknem. Bohater ma tu szafę, schowek, lodówkę i łóżko.
 - [ ] **Statek pasażerski**, sceny na pokładzie i na molu.
 - [ ] Trasa z mola przez śródmieście do Małej Italii dopracowana dom po domu, bo jedzie się nią w pierwszych minutach gry.
 - [ ] Sprawdzone od początku do końca: kupno domu, włamanie, lekarz, kino.
@@ -233,7 +236,7 @@ Plansza ma dziesięć typów: gangster, żołnierz mafii, szef, policjant, polit
 
 ## Etap 6. Akt II. Swój człowiek
 - [ ] **Zima w całym mieście** (na systemie pór roku z etapu 5): zaspy, odśnieżone ulice, lód, para z ust, płaszcze, zimowe zachowania ludzi, śnieżki.
-- [ ] Misje: kierowca, wrak, po lodzie, indyki, rzeźnie, śnieżyca, pierwszy, Wigilia, przysięga, osiem zegarów, siedem dziur.
+- [ ] Misje: kierowca, wrak, po lodzie, indyki, rzeźnie, śnieżyca, pierwszy, Wigilia, przysięga, trzy zegary, siedem dziur.
 - [ ] Rzeźnie i place kolejowe wypełnione: zagrody, bocznice, wagony, wiadukty, rampy. Śródmieście świąteczne: wystawy, neony, dworzec, kino z filmem.
 - [ ] Ubrania warstwami z własnym ruchem: poły płaszcza, szaliki, spódnice.
 

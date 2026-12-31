@@ -149,13 +149,18 @@ static void rdzen(Dom *D, Pietro *F, int f) {
   int maFront = zf - zc > 1.2f;
   if (dwa) { /* dwa mieszkania na piętrze, lustrzane */
     float m = fmid(hx0, hx1), c0 = hx0, c1 = hx1, zt = zc - 0.72f; if (hx0 <= x0 + 0.1f || hx1 >= x1 - 0.1f) { m = fmid(x0, x1); c0 = m - 0.7f; c1 = m + 0.7f; }
-    for (int s = 0; s < 2; s++) {
+    float tyl = z0; for (int s = 0; s < 2; s++) {
+      if (!s && mz_kamienica(D, F, core, x0, c0, m, zc, zf, fl, &tyl)) continue;
       float xa = s ? c1 : x0, xb = s ? x1 : c0, ka = s ? m : x0, kb = s ? x1 : m, zk = fminf(kxho_cut(P, 0, z0 + kuch, z0 + 1.9f, z0 + 3.0f), zt);
       int sal = pokoj(F, s ? hx1 : x0, zt, s ? x1 : hx0, zf, PK_SALON, fl + s), kor = pokoj(F, s ? m : c0, zk, s ? c1 : m, zc, PK_KORYTARZ, fl + s), kc = pokoj(F, ka, z0, kb, zk, PK_KUCHNIA, fl + s), r[8];
       Seg C[4] = {{PK_JADALNIA, 2.6f}, {PK_LAZIENKA, 1.35f}, {PK_SYPIALNIA, 2.7f}, {PK_DZIECI, 2.7f}}; if (lok_h(F->h, 40 + s) & 1) C[0].t = PK_SYPIALNIA; int n = szereg(F, xa, xb, zt, zk, C, 4, fl + s, r);
       int w = drz(F, core, kor, 0.5f, 0.46f, KXHO_DOOR, 0); if (w >= 0) F->wej[w] = (u8)(fl + s);
       drz(F, sal, kor, 0.2f, 0.46f, KXHO_DOOR, 0.7f); drz(F, kor, kc, 0.5f, 0.46f, KXHO_DOOR, 0.7f); if (n && C[0].t == PK_JADALNIA) drz(F, sal, r[0], 0.5f, 0.9f, KXHO_ARCH, 1);
       for (int i = 0; i < n; i++) if (drz(F, kor, r[i], 0.5f, 0.44f, KXHO_DOOR, P->r[r[i]].type == PK_LAZIENKA ? 0.25f : 0.55f) < 0 && i) drz(F, r[i - 1], r[i], 0.5f, 0.44f, KXHO_DOOR, 0.6f);
+      if (tyl > z0) { /* pokoje za mieszkaniem urządzonym ręcznie: pierwszy od kuchni, dalsze z korytarza */
+        float v = kxho_cut(P, 1, m - 1.9f, m - 2.6f, m - 1.4f); int a = pokoj(F, v, z0, m, zk, PK_SYPIALNIA, fl + s), b = pokoj(F, x0, z0, v, zk, PK_SYPIALNIA, fl + s); drz(F, kc, a, 0.6f, 0.44f, KXHO_DOOR, 0.5f); drz(F, a, b, 0.4f, 0.44f, KXHO_DOOR, 0.6f);
+        if (tyl - zk > 1.4f) { float c = tyl - zk > 3.0f ? kxho_cut(P, 0, (tyl + zk) * 0.5f, zk + 1.3f, tyl - 1.3f) : tyl; a = pokoj(F, x0, zk, m, c, PK_DZIECI, fl + s); drz(F, kor, a, 0.5f, 0.44f, KXHO_DOOR, 0.5f); if (c < tyl - 0.1f) { a = pokoj(F, x0, c, m, tyl, PK_GABINET, fl + s); drz(F, kor, a, 0.5f, 0.44f, KXHO_DOOR, 0.5f); } }
+      }
     }
     return;
   }

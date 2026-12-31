@@ -37,7 +37,7 @@ static void oprawy(Pietro *F) { /* lampy, które widać: rodzaj zależy od pokoj
     else if (kl >= 3 && (t == PK_SALON || t == PK_JADALNIA || t == PK_RESTAURACJA || t == PK_NAWA)) k = KXHO_L_ARMS;
     else if (t == PK_NAWA || t == PK_BANK) k = KXHO_L_ARMS; else if (t == PK_LOBBY || t == PK_RESTAURACJA || t == PK_BAR || t == PK_SALON || t == PK_JADALNIA || t == PK_SYPIALNIA || t == PK_HOTELOWY) k = q & 1 ? KXHO_L_BOWL : KXHO_L_GLOBE; else k = KXHO_L_GLOBE;
     /* bogate domy, restauracje, banki i kościoły: prawdziwe żyrandole ze skanów */
-    const int zy = mz_oprawa(F, r); if (zy >= 0) k = KXHO_L_ARMS;
+    const int zy = mz_oprawa(F, r); if (zy >= 0) k = KXHO_L_ARMS; else if (zy == -2) k = KXHO_L_BULB, d = 0.20f;
     if ((k == KXHO_L_ARMS || (k == KXHO_L_BOWL && kl >= 2 && (t == PK_LOBBY || t == PK_RESTAURACJA))) && h > 1.25f) {
       int md = zy >= 0 ? zy : t == PK_NAWA ? MD_ZYR_L : t == PK_LOBBY || t == PK_BANK || (kl >= 3 && q >> 3 & 1) ? MD_ZYR_S : q >> 4 & 1 ? MD_ZYR_K : MD_ZYR_L, n0 = B.nv; float sk = fminf(h > 1.9f ? h * 0.62f : 1.0f, (h - 0.92f) / 0.46f); if (sk < 0.72f) sk = 0.72f;
       if (h * 1.0f > 1.9f) { mb_paint(0xFF3A2E22, L_METAL); mb_cyl(&Mb, v3(l->x, yc - h * 0.16f, l->z), 0.006f, 0.006f, h * 0.16f, 6, 0); }
@@ -257,8 +257,8 @@ static void drzwi_rysuj(const Pietro *F, V3 oko) {
     if (o->kind == KXHO_GATE || e >= 0) { r_draw(&skrz[o->kind == KXHO_GATE ? 2 : 0], &m, o->kind == KXHO_GATE ? 0xFFB0A090 : D->op[e].col ? D->op[e].col : 0); continue; }
     if (!F->vis[o->r0] && (o->r1 < 0 || !F->vis[o->r1])) continue; /* wzór i okucia jednakowe w całym mieszkaniu; malowana stolarka: skrzydło w barwie futryny */
     int m1 = F->flat[o->r0], m2 = o->r1 >= 0 ? F->flat[o->r1] : m1; unsigned hd = lok_h(D->h, 40u + (unsigned)(D->wieza && (!m1 || !m2) ? 0 : m1 > m2 ? m1 : m2)); int biuro = D->prog >= PR_BIURO, bied = F->kl <= 0; const KxhoStyle *st = &F->st[F->P.r[o->r0].style], *s2 = o->r1 >= 0 ? &F->st[F->P.r[o->r1].style] : st;
-    int farba = !biuro && st->trim == L_PAINT && s2->trim == L_PAINT && hd % 5 < 3, wz_ = biuro ? KXHO_D_DWIE : F->kl >= 3 ? (hd >> 4 & 1 ? KXHO_D_SZESC : KXHO_D_DWIE) : (int)(hd >> 4 & 3) == 3 ? KXHO_D_CZTERY : (int)(hd >> 4 & 3); const int reczne = mz_pokoj(F, o->r0) || (o->r1 >= 0 && mz_pokoj(F, o->r1)); if (reczne) { farba = 0; wz_ = KXHO_D_DWIE; }
-    r_draw(&pokojowe[wz_][farba], &m, farba ? st->trimC : reczne ? 0xFF6E4830 : KOL[biuro ? 4 : F->kl >= 3 ? 3 + (int)(hd >> 8 & 1) * 2 : (int)(hd >> 8) % 5]); if (v3len(v3sub(q, oko)) < 9) r_draw(&okucie[bied ? 2 - (int)(hd >> 12 & 1) : farba && hd >> 12 & 1 ? 1 : 0], &m, 0);
+    int farba = !biuro && st->trim == L_PAINT && s2->trim == L_PAINT && hd % 5 < 3, wz_ = biuro ? KXHO_D_DWIE : F->kl >= 3 ? (hd >> 4 & 1 ? KXHO_D_SZESC : KXHO_D_DWIE) : (int)(hd >> 4 & 3) == 3 ? KXHO_D_CZTERY : (int)(hd >> 4 & 3); const int reczne = mz_pokoj(F, o->r0) || (o->r1 >= 0 && mz_pokoj(F, o->r1)); if (reczne) { farba = 0; wz_ = F->recz == MZ_MATKA ? KXHO_D_CZTERY : KXHO_D_DWIE; }
+    r_draw(&pokojowe[wz_][farba], &m, farba ? st->trimC : reczne ? F->recz == MZ_MATKA ? 0xFF8A7252 : 0xFF6E4830 : KOL[biuro ? 4 : F->kl >= 3 ? 3 + (int)(hd >> 8 & 1) * 2 : (int)(hd >> 8) % 5]); if (v3len(v3sub(q, oko)) < 9) r_draw(&okucie[bied ? 2 - (int)(hd >> 12 & 1) : farba && hd >> 12 & 1 ? 1 : 0], &m, 0);
   }
 }
 

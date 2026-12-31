@@ -187,5 +187,18 @@ wait 130
 keep up 60
 wait 70
 expect pokoj 16
+# mieszkanie matki: lodówka na lód, szafa z desek i łóżko Vincenta są nasze, bez klucza i czynszu
+debug lokal miejsce dom_matki 1.5
+wait 20
+debug lokal oko 3:-1.25:4.20 1.57:-0.35
+wait 60
+expect pietro 3
+expect cel 13
+debug lokal oko 3:-1.60:-1.15 3.14:-0.2
+wait 30
+expect cel 6
+debug lokal oko 3:-3.55:-1.15 3.14:-0.6
+wait 30
+expect cel 3
 log lokale gotowe
 quit

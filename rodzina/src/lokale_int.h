@@ -91,6 +91,8 @@ typedef struct { int q, prawo, tyl, hol, nr; float mx, mz, U, V, uc, vh, vk; } L
 int rk_mieszkanie(Dom *D, Pietro *F, const LokRog *R); /* 1 = to mieszkanie jest urządzone ręcznie */
 int mz_pokoj(const Pietro *F, int r); int mz_styl(const Pietro *F, int r, KxhoStyle *s); int mz_meble(Pietro *F, int r); int mz_lampy(Pietro *F, int r); int mz_oprawa(const Pietro *F, int r); void mz_rzecz(MB *o, int nr, unsigned t); int mz_jak(uint32_t tint);
 int mz_regal(const Pietro *F, int k); void mz_kolizje(Pietro *F); void mz_update(void); void mz_draw(void);
+enum { MZ_NIC, MZ_WUJEK, MZ_MATKA }; /* Pietro.recz */
+int mz_kamienica(const Dom *D, Pietro *F, int core, float x0, float c0, float m, float zc, float zf, int nr, float *tyl); int mz_matki(const Dom *D, int f, int flat); /* dom rodzinny: gracz zawsze jest tu u siebie */
 int lok_to(const Dom *D, const char *id);    /* czy to dom o tej nazwie na mapie */
 const char *mz_gospodarz(const Dom *D, int f, int flat); /* nazwisko, gdy mieszka tu ktoś z fabuły: nie ma losowych lokatorów i mieszkania nie da się kupić */
 int rk_plan(Dom *D, Pietro *F); int rk_styl(const Pietro *F, int r, KxhoStyle *s); int rk_meble(Pietro *F, int r); void rk_rzecz(MB *o, int nr, unsigned t); void rk_ekstra(Pietro *F, MB *o); void rk_kolizje(Pietro *F);

@@ -1,11 +1,11 @@
 /* Miejsca urządzone ręcznie, część 2: mieszkania. Generator pięter (lokale_plan.c) oddaje tu głos, gdy trafia na mieszkanie, które ma swojego gospodarza:
  * układ pokoi, wykończenie, każdy mebel i każda lampa na swoim miejscu. Układ planu: front domu ku +z, x w prawo; współrzędne są w układzie budynku.
+ * Mieszkanie matki jest w mieszkania_matka.h.
  *
  * Mieszkanie wujka: Astor, ósma kondygnacja, narożnik od jeziora. Z progu widać przez hol, galerię i salon prosto na wodę. W ścianie z książkami jest regał, który się odsuwa. */
 #include "lokale_int.h"
 #include "town_int.h"
 #define ILE(a) ((int)(sizeof(a) / sizeof(a)[0]))
-enum { MZ_NIC, MZ_WUJEK, MZ_MATKA };
 enum { UW_HOL, UW_GALERIA, UW_SALON, UW_JADALNIA, UW_KUCHNIA, UW_SPIZARNIA, UW_BAREK, UW_GARDEROBA, UW_GABINET, UW_SYPIALNIA, UW_LAZIENKA, UW_WC, UW_PLASZCZE, UW_N };
 enum { TYL, FRONT, LEWA, PRAWA }; /* ściany pokoju: -z, +z, -x, +x */
 
@@ -34,7 +34,7 @@ static void swiatlo(Pietro *F, int r, float x, float y, float z, float k) { kxho
 static void lampaStoj(Pietro *F, int r, float x, float z, float k) { w(F, r, MD_FLOORLAMP, x, z, 0, 0, 0); (void)k; }
 
 /* ---------------------------------------------------------------- bryły własne; środek na podłodze albo blacie, przód ku +z */
-enum { MW_KSIAZKI = 32, MW_GZYMS, MW_LAMPA, MW_KWIATY, MW_OBRAZ, MW_LUNETA, MW_LODOWKA, MW_BUTELKI, MW_LADA, MW_PLYTY, MW_TACA, MW_RECZNIKI, MW_ZEGAR, MW_KAPLICZKA, MW_SZNUR, MW_POPIELNICA, MW_STOLIK, MW_KONSOLA, MW_KREDENS, MW_STOLKUCH };
+enum { MW_KSIAZKI = 32, MW_GZYMS, MW_LAMPA, MW_KWIATY, MW_OBRAZ, MW_LUNETA, MW_LODOWKA, MW_BUTELKI, MW_LADA, MW_PLYTY, MW_TACA, MW_RECZNIKI, MW_ZEGAR, MW_KAPLICZKA, MW_SZNUR, MW_POPIELNICA, MW_STOLIK, MW_KONSOLA, MW_KREDENS, MW_STOLKUCH, MW_ABAZUR, MW_PIEC, MW_ZLEW, MW_FORMA, MW_KROJ, MW_BELE, MW_WIESZAKI, MW_BUTY, MW_SAMOLOT, MW_DESKA, MW_STOLNICA, MW_DROBNE /* 63: więcej się nie zmieści */ };
 #define ORZ 0xFF5E3C28 /* orzech */
 #define MOS 0xFFC09A50 /* mosiądz */
 static void b3(MB *o, float x0, float y0, float z0, float x1, float y1, float z1) { mb_box(o, v3(x0, y0, z0), v3(x1, y1, z1)); }
@@ -148,14 +148,7 @@ static void stolKuch(MB *o) { /* stół kuchenny z emaliowanym blatem */
   const float W = 0.44f, D = 0.29f, H = 0.40f; mb_paint(0xFFF0F0EC, L_PAINT); mb_rbox(o, v3(-W, H - 0.018f, -D), v3(W, H, D), 0.007f); mb_paint(0xFF3E6A60, L_PAINT); b3(o, -W - 0.001f, H - 0.014f, -D - 0.001f, W + 0.001f, H - 0.008f, D + 0.001f); mb_paint(0xFFE4DCC4, L_PAINT); b3(o, -W + 0.03f, H - 0.075f, -D + 0.03f, W - 0.03f, H - 0.018f, D - 0.03f); for (int a = -1; a <= 1; a += 2) for (int b = -1; b <= 1; b += 2) { mb_cyl(o, v3(a * (W - 0.045f), 0, b * (D - 0.045f)), 0.014f, 0.024f, H - 0.03f, 12, 0); mb_paint(0xFF3E6A60, L_PAINT); mb_cyl(o, v3(a * (W - 0.045f), 0.055f, b * (D - 0.045f)), 0.0165f, 0.0175f, 0.014f, 12, 0); mb_paint(0xFFE4DCC4, L_PAINT); }
   mb_paint(0xFFB8BCC0, L_CHROME); mb_sphere(o, v3(0, H - 0.047f, D - 0.022f), 0.009f, 0.009f, 0.009f, 8);
 }
-void mz_rzecz(MB *o, int nr, unsigned t) {
-  switch (nr) {
-    case MW_KSIAZKI: ksiazki(o, (t & 63) * 0.025f, t >> 6 & 0xffff, 0); break;
-    case MW_GZYMS: { float w_ = (t & 255) * 0.0125f; mb_paint(ORZ, L_WOOD); P_.uvs = 1.2f; b3(o, -w_, 0, 0, w_, 0.030f, RG_D + 0.010f); b3(o, -w_, 0.030f, 0, w_, 0.052f, RG_D + 0.026f); b3(o, -w_, 0.052f, 0, w_, 0.066f, RG_D + 0.040f); break; }
-    case MW_LAMPA: lampa(o, t); break; case MW_KWIATY: kwiaty(o, t & 0xffff, t >> 16 ? 0.72f : 1.0f); break; case MW_OBRAZ: obraz(o, t); break; case MW_LUNETA: luneta(o); break; case MW_LODOWKA: lodowka(o); break; case MW_BUTELKI: butelki(o); break; case MW_LADA: lada(o); break; case MW_PLYTY: plyty(o, t); break; case MW_TACA: taca(o); break; case MW_RECZNIKI: reczniki(o); break; case MW_POPIELNICA: popielnica(o); break; case MW_STOLIK: stolik(o, t); break; case MW_KONSOLA: konsola(o); break; case MW_KREDENS: kredensK(o, t); break; case MW_STOLKUCH: stolKuch(o); break;
-  }
-}
-int mz_jak(uint32_t t) { return (int)(t & 63) == MW_LODOWKA ? MD_ICEBOX : -1; } /* co gracz może z tym zrobić */
+int mz_jak(uint32_t t) { if ((t & 63) == MW_DROBNE) switch (t >> 6 & 15) { case 5: return MD_WARDROBE; case 7: return MD_DRESSER; case 14: return MD_ICEBOX; } return (int)(t & 63) == MW_LODOWKA ? MD_ICEBOX : -1; } /* co gracz może z tym zrobić */
 
 /* ---------------------------------------------------------------- mieszkanie wujka */
 static const float XS = -5.13f, XK = -2.20f, XG = -6.35f, ZS = -6.60f, ZG = -3.66f; /* salon i jadalnia, jadalnia i kuchnia, galeria; salon od reszty, gabinet i sypialnia */
@@ -236,16 +229,29 @@ static void wujek_lampy(Pietro *F, int r, int k) { /* żyrandol jeden na pokój,
   }
 }
 
+#include "mieszkania_matka.h"
+
 /* ---------------------------------------------------------------- co z tego widzi reszta gry */
+void mz_rzecz(MB *o, int nr, unsigned t) {
+  switch (nr) {
+    case MW_KSIAZKI: ksiazki(o, (t & 63) * 0.025f, t >> 6 & 0xffff, 0); break;
+    case MW_GZYMS: { float w_ = (t & 255) * 0.0125f; mb_paint(ORZ, L_WOOD); P_.uvs = 1.2f; b3(o, -w_, 0, 0, w_, 0.030f, RG_D + 0.010f); b3(o, -w_, 0.030f, 0, w_, 0.052f, RG_D + 0.026f); b3(o, -w_, 0.052f, 0, w_, 0.066f, RG_D + 0.040f); break; }
+    case MW_LAMPA: lampa(o, t); break; case MW_KWIATY: kwiaty(o, t & 0xffff, t >> 16 ? 0.72f : 1.0f); break; case MW_OBRAZ: obraz(o, t); break; case MW_LUNETA: luneta(o); break; case MW_LODOWKA: lodowka(o); break; case MW_BUTELKI: butelki(o); break; case MW_LADA: lada(o); break; case MW_PLYTY: plyty(o, t); break; case MW_TACA: taca(o); break; case MW_RECZNIKI: reczniki(o); break; case MW_POPIELNICA: popielnica(o); break; case MW_STOLIK: stolik(o, t); break; case MW_KONSOLA: konsola(o); break; case MW_KREDENS: kredensK(o, t); break; case MW_STOLKUCH: stolKuch(o); break;
+    case MW_ZEGAR: zegar(o, t); break; case MW_KAPLICZKA: kapliczka(o); break; case MW_SZNUR: sznur(o, (t & 255) * 0.05f, t >> 8); break; case MW_ABAZUR: klosz(o); break; case MW_PIEC: piec(o); break; case MW_ZLEW: zlew(o); break; case MW_FORMA: forma(o, t); break; case MW_KROJ: kroj(o); break; case MW_BELE: polkaS(o); break; case MW_WIESZAKI: wieszaki(o); break; case MW_BUTY: buty(o, t); break; case MW_SAMOLOT: samolot(o); break; case MW_DESKA: deska(o); break; case MW_STOLNICA: stolnica(o); break; case MW_DROBNE: drobne(o, t); break;
+  }
+}
 int lok_to(const Dom *D, const char *id) { int p = lok_b(D)->place; return Mi && p >= 0 && p < Mi->npl && !strcmp(Mi->txt + Mi->pl[p].id, id); }
 static int wujka(const Dom *D, int f, int flat) { return f == 7 && flat == 31 && lok_to(D, "apartament"); }
-const char *mz_gospodarz(const Dom *D, int f, int flat) { return wujka(D, f, flat) ? "Baldini" : NULL; }
+int mz_matki(const Dom *D, int f, int flat) { return f == 3 && flat == 7 && lok_to(D, "dom_matki"); }
+const char *mz_gospodarz(const Dom *D, int f, int flat) { return wujka(D, f, flat) ? "Baldini" : mz_matki(D, f, flat) ? "Vitale" : NULL; }
+/* kamienica z dwoma mieszkaniami na piętrze: 1 = to mieszkanie jest urządzone ręcznie i pokoje już stoją; pas od tylnej ściany do *tyl zostaje wolny, dostaje go sąsiad */
+int mz_kamienica(const Dom *D, Pietro *F, int core, float x0, float c0, float m, float zc, float zf, int nr, float *tyl) { if (!mz_matki(D, F->f, nr)) return 0; matka_plan(F, core, x0, c0, m, zc, zf, nr); *tyl = MT_TYL; return 1; }
 int rk_mieszkanie(Dom *D, Pietro *F, const LokRog *R) { return wujka(D, F->f, R->nr) ? wujek_plan(D, F, R) : 0; }
-int mz_styl(const Pietro *F, int r, KxhoStyle *s) { int k = pokoj_nr(F, r); if (k < 0) return 0; if (F->recz == MZ_WUJEK) wujek_styl(k, s); return 1; }
-int mz_meble(Pietro *F, int r) { int k = pokoj_nr(F, r); if (k < 0) return 0; if (F->recz == MZ_WUJEK) wujek_meble(F, r, k); return 1; }
-int mz_lampy(Pietro *F, int r) { int k = pokoj_nr(F, r); if (k < 0) return 0; if (F->recz == MZ_WUJEK) wujek_lampy(F, r, k); return 1; }
+int mz_styl(const Pietro *F, int r, KxhoStyle *s) { int k = pokoj_nr(F, r); if (k < 0) return 0; if (F->recz == MZ_WUJEK) wujek_styl(k, s); else matka_styl(k, s); return 1; }
+int mz_meble(Pietro *F, int r) { int k = pokoj_nr(F, r); if (k < 0) return 0; if (F->recz == MZ_WUJEK) wujek_meble(F, r, k); else matka_meble(F, r, k); return 1; }
+int mz_lampy(Pietro *F, int r) { int k = pokoj_nr(F, r); if (k < 0) return 0; if (F->recz == MZ_WUJEK) wujek_lampy(F, r, k); else matka_lampy(F, r, k); return 1; }
 int mz_oprawa(const Pietro *F, int r) { /* co wisi pod sufitem: numer żyrandola albo -1 (według rodzaju pokoju) */
-  int k = pokoj_nr(F, r); if (k < 0 || F->recz != MZ_WUJEK) return -1; return k == UW_SALON ? MD_ZYR_S : k == UW_JADALNIA ? MD_ZYR_L : k == UW_HOL ? MD_ZYR_K : -1;
+  int k = pokoj_nr(F, r); if (k < 0) return -1; if (F->recz == MZ_MATKA) return -2; /* gołe żarówki */ return k == UW_SALON ? MD_ZYR_S : k == UW_JADALNIA ? MD_ZYR_L : k == UW_HOL ? MD_ZYR_K : -1;
 }
 
 /* ---------------------------------------------------------------- regał, za którym jest barek: skrzydło na zawiasach z lewej, z prawdziwą kolizją */

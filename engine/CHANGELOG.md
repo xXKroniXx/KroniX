@@ -14,6 +14,8 @@ Silnik rośnie razem z grami. Każda gra dopisuje tu, co wniosła do wspólnego 
 * `kxho_unsplit`: ścianka, która doszłaby do fasady w środku okna, odsuwa się razem z drzwiami w najbliższy filar. Całe piętro ma dalej tyle samo miejsca, a pokoje nie robią się węższe niż 1,35.
 * Do 72 lamp na piętrze (wcześniej 48), żeby urządzone ręcznie mieszkanie mogło mieć kinkiety i lampy stojące.
 * `kxho_visible`: patrząc z dworu tuż przy murze, silnik bierze pod uwagę także sąsiednie okna. Wcześniej pokój za nimi mógł zniknąć na ułamek sekundy.
+**Drogi (`kx_road`)**
+* `kxr_query`: pas zieleni kończy się przed pasami tak samo jak w siatce ulicy. Wcześniej środek przejścia na bulwarze był liczony jako zieleń i miał niewidzialny próg.
 
 ## 2.9.4 — ludzie na alejkach i test obrazu, który patrzy tam, gdzie trzeba
 **Spacer po sieci ścieżek (`kx_path`)**

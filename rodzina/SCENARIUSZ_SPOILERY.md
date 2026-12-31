@@ -52,7 +52,7 @@ a ten człowiek przez rok nakrywał do stołu na dwie osoby i myślał, że sios
 - **Dzień 3.** Wujek wieczorem mówi, że "stary pozwolił mu odejść". Za drugim razem słychać, że już wie, że odejdzie jeszcze raz.
 - **Czwartek.** Miejsce, które wujek pokazuje za miastem, to domek nad jeziorem. Tam go w końcu znajdziemy.
 - **Sobota.** "Drobna przysługa" to zawiezienie walizki na stację Riverside. To jego własne rzeczy.
-- **Niedziela.** Ściska wszystkich o sekundę za długo. "Naprawia" osiem zegarów ojca i od tej pory każdy chodzi źle. To wiadomość.
+- **Niedziela.** Ściska wszystkich o sekundę za długo. "Naprawia" trzy zegary ojca i od tej pory każdy chodzi źle. To wiadomość.
 - **Pogrzeb.** Matka patrzy na rzeczy w torbie: "To nie jego buty". Wszyscy myślą, że to rozpacz.
 - **Wrak.** Skrzynia biegów na luzie: auto stoczono, nie prowadzono. Brakuje zegarka.
 - **Zima.** Co miesiąc matka znajduje w skrzynce kopertę bez nadawcy, przynoszą ją ludzie Dona. Papier pachnie dymem z drewna.
@@ -87,7 +87,7 @@ a ten człowiek przez rok nakrywał do stołu na dwie osoby i myślał, że sios
 ## PROLOG. Uzupełnienie do wersji jawnej
 - **Dzień 1, kolacja u wujka.** Gino odkłada widelec: "Vincenzo. Ojciec nie żyje. Od marca". Dlatego zabrał go najpierw do siebie. Mówi "wypadek przy pracy".
   Na dole, pod kamienicą, prawie mówi resztę.
-- **Mieszkanie matki.** Dwa puste krzesła: ojca i szóste, "dla gościa". Na ścianie osiem zegarów, żaden nie chodzi, odkąd nie ma kto nakręcać.
+- **Mieszkanie matki.** Dwa puste krzesła: ojca i szóste, "dla gościa". Na ścianie trzy zegary, żaden nie chodzi, odkąd nie ma kto nakręcać.
 - **Dzień 3, krzyki.** Strzępy, jeśli ściszysz radio: "…do soboty…", "…siostra ma ładne okna od ulicy…", "…wszystkie numery…".
 - **Trzy zasady warsztatu.** Nie pytasz. Nie zaglądasz do bagażnika. Nie podwozisz.
 - **Niedziela.** Gino siada na szóstym krześle. Oddaje Vincentowi klucz "zapasowy". Zegarka nie oddaje, bo się nim żegna: przykłada mu do ucha, jak w dzieciństwie.
@@ -101,7 +101,7 @@ Finał: po wyborach warsztat zostaje przetrząśnięty. Zeszyt leży na wierzchu
 - Marino podsuwają trop: to Russo. Fabrizio tego pilnuje, bo wojna z Russo jest na rękę Kane'owi.
 - **Pierwszy.** Człowiek Russo przysięga, że nie zna żadnego Gina. Mówi prawdę. Można zabić, puścić, oddać Nicowi. Gracz dowie się dopiero w Akcie V,
   co naprawdę zrobił.
-- **Osiem zegarów.** Wujek nastawił każdy o inną liczbę minut źle. To numery stron w zeszycie. Vincent zdejmuje z lady swój własny zeszyt zleceń.
+- **Trzy zegary.** Wujek nastawił każdy o inną liczbę minut źle. To numery stron w zeszycie. Vincent zdejmuje z lady swój własny zeszyt zleceń.
 - **Siedem dziur.** Strona z marca: "Sedan, 7 otworów w szybie zakładu, prowadził S.V.". Sandro. Wybór: wyrzucić, wybaczyć, oddać Donowi.
 
 ## AKT III. Zeszyt

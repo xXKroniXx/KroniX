@@ -153,7 +153,7 @@ Na każdym stopniu zmienia się to, jak ludzie z tobą rozmawiają: na ulicy, w 
 7. **Pierwszy.** Człowiek, którego szukaliśmy. Ta decyzja zostaje na zawsze.
 8. **Wigilia.** Ostatni raz pełny stół.
 9. **Przysięga.** Świeca, obrazek, cisza.
-10. **Osiem zegarów.** Zagadka, która cały czas wisiała na ścianie.
+10. **Trzy zegary.** Zagadka, która cały czas wisiała na ścianie.
 11. **Siedem dziur.** Prawda o czymś, co wydarzyło się, zanim wróciliśmy.
 
 ## AKT III. Zeszyt
